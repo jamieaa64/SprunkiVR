@@ -202,10 +202,7 @@ async function start() {
       (m.hero === 'J' || m.hero === 'E') &&
       (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla' || m.mode === 'dino')
     ) {
-      if (m.mode === 'vanilla' && !m.enabled && enabled) {
-        menu.clearGate()
-        phaseSetting(false)
-      }
+      if (m.mode === 'vanilla') phaseSetting(menu.phaseAllowed && m.enabled === true)
       menu.follow(m.mode, m.hero, m.enabled === true)
       return
     }
@@ -237,7 +234,7 @@ async function start() {
     setCast(false)
     menu.clearGate()
     restore()
-    phaseSetting(false)
+    phaseSetting(menu.phaseAllowed)
     layout()
   }
   let hovered = home
@@ -699,7 +696,7 @@ async function start() {
           (dino
             ? 'Dinosaur Jam uses invented calls. Tap the green sound button to switch between Calls, Music and Blend. Each dinosaur has its own instrument.'
             : band.original
-              ? 'To allow Phase 2, open Games, solve the sum and drag Mr Black onto the stage. Turn it off in Games. Sprunki by NyankoBfLol.'
+              ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage. Sprunki by NyankoBfLol.'
               : 'Built-in synths'),
     )
   const audioMode = element('dino-sound')

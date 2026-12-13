@@ -530,6 +530,16 @@ h2 {
   font-size: 3.25cqw;
   border-width: 0.49cqw;
 }
+.parents button {
+  height: 10cqw;
+  font-size: 4cqw;
+  border-width: 0.55cqw;
+  background: #fffdf5;
+}
+#parent-done {
+  background: #ffe266;
+}
+.parents [aria-pressed='true'],
 #phase[aria-pressed='true'] {
   background: #79edc3;
 }

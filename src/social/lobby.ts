@@ -28,6 +28,8 @@ export function lobby(
   choose: () => void,
   unlock: () => void,
   waiting: () => boolean,
+  multiplayer: () => boolean,
+  controls: () => void,
 ) {
   let edit: '' | 'name' | 'join' = '',
     value = ''
@@ -40,7 +42,7 @@ export function lobby(
         book.rename(value)
         edit = ''
       }
-      if (edit === 'join' && value.length === 8) {
+      if (edit === 'join' && multiplayer() && value.length === 8) {
         edit = ''
         unlock()
         room.open(book.current.name, value)
@@ -175,7 +177,9 @@ export function lobby(
         room.error ||
           (!book.available
             ? 'Cookies unavailable • progress is temporary'
-            : 'Private multiplayer  •  two players'),
+            : multiplayer()
+              ? 'Private multiplayer  •  two players'
+              : 'Multiplayer is off'),
         20,
         443,
         1160,
@@ -184,9 +188,13 @@ export function lobby(
         undefined,
         39,
       )
+      if (!multiplayer()) {
+        card('player-controls', 'Parental Controls', 20, 565, 1160, 132, sunny, controls)
+        return items
+      }
       card('create', 'Create Server', 20, 565, 566, 132, sunny, () => {
         unlock()
-        room.open(name)
+        if (multiplayer()) room.open(name)
       })
       card('join', 'Join Server', 614, 565, 566, 132, sunny, () => start('join'))
     }

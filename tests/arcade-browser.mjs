@@ -41,6 +41,10 @@ try {
     const prompt = await page.locator('#prompt').innerText()
     const [a, b] = prompt.match(/\d+/g).map(Number)
     for (const digit of String(a + b)) await click('key-' + digit)
+    assert.equal(await page.getAttribute('#allow-multiplayer', 'aria-pressed'), 'false')
+    await shot('parental-controls')
+    await click('allow-phase2')
+    await click('parent-done')
   }
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#phase')
@@ -110,6 +114,7 @@ try {
   )
   await click('games')
   await click('phase')
+  await unlock()
   await click('vanilla')
   assert.equal(await labels.count(), 19)
   assert.match(await page.getAttribute('#timer', 'aria-label'), /4.8/)
@@ -192,6 +197,8 @@ try {
       const i = digit === '0' ? 10 : Number(digit) - 1
       await menuTap(204 + (i % 3) * 396, 340 + Math.floor(i / 3) * 151)
     }
+    await menuTap(600, 357)
+    await menuTap(600, 730)
   }
   // Exercise the world-space controls and game picker with a controller ray.
   // Build a new home one row beyond the road on the right.
@@ -239,6 +246,10 @@ try {
   assert.equal(await page.textContent('#profile-2'), '3  •  J')
   await menuTap(205, 348)
   await menuTap(300, 65)
+  // The permission is shared across profiles. Turn it off again before testing Back.
+  assert.equal(await labels.count(), 20)
+  await menuTap(600, 820)
+  await unlockXR()
   await menuTap(600, 820)
   await menuTap(204, 793) // Back
   assert.equal(await page.locator('#phase').getAttribute('aria-pressed'), 'false')
@@ -274,6 +285,7 @@ try {
   await menuTap(300, 410)
   await press(-0.92, 3.04, -2.67)
   await menuTap(600, 820)
+  await unlockXR()
   assert.equal(await labels.count(), 19)
   await page.evaluate(() => session.end())
   assert.deepEqual(errors, [])

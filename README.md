@@ -21,13 +21,13 @@ The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig ge
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 starts off and Mr Black stays locked after reloading or changing profiles. Arcade rounds start fresh after a reload.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer start off after a reload and share their settings across profiles in this tab. Arcade rounds start fresh after a reload.
 
 The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles.
 
 ### Play together
 
-1. Open **Players** on both devices. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
+1. Open **Players → Parental Controls** on both devices. Solve the sum, turn on **Multiplayer**, then **Save & close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
 2. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J and the other player gets the remaining hero. Each player must pass their own maths check to enable scary content. Either player can back out.
@@ -53,19 +53,19 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 
 Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. On Quest, point at a tile or a performer to see its name in the timer. This game always stays in daylight.
 
-Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
+Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. The big green Tyrannosaurus growls in key between stomps. Look for the smaller orange Velociraptor with swept feathers on shaker. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
 
 The cast and musical parts are in [dinosaurs.mjs](src/characters/dinosaurs.mjs). After changing the models or cast order, run `node scripts/dino-portraits.mjs` with Chrome installed to update the two WebP images from the rigs. The audio renders on demand in a worker.
 
-### Allowing Phase 2
+### Parental Controls
 
-Phase 2 has scary images and sounds. **It starts off every time the page loads.**
+**Phase 2 gore** and **Multiplayer** start off each time the page loads. They are independent switches. No PIN is stored. Anyone who can solve the addition can change these settings.
 
-1. Open **Games → Regular Sprunki Games → Phase 2 off • Enable**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels.
+1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Save & close** to allow scary images and sounds.
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
-3. To return to Phase 1 and hide Mr Black, choose **Games → Regular Sprunki Games → Phase 2 enabled • Turn off**. Clearing the stage alone keeps the current phase.
+3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and save. Clearing the stage alone keeps the current phase.
 
-Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Solving it unlocks all three for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Turning on Phase 2 after solving the sum unlocks all three for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ### Other Sprunki Games
 
@@ -74,7 +74,7 @@ Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster 
 Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
-- **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 Sprunkis to shrink them into followers. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black three times to unlock the portal. Bring your followers to the portal to free them one at a time. They regain their daytime colours as they enter. Mr Black becomes a golden note. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+- **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 Sprunkis to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black three times to unlock the portal. Bring your followers to the portal to free them one at a time. Mr Black becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 - **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
 City saves edits and updates the selected profile every five seconds during play. Opening City in slot 1 imports an existing town from the original local storage save and keeps that copy up to date.

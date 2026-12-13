@@ -40,10 +40,20 @@ const name = async (p, n) => {
   await p.keyboard.type(n)
   await click(p, 'submit-entry')
 }
-const solve = async (p) => {
+const solve = async (p, setting = 'phase2') => {
   await wait(p, '#key-1')
   const [a, b] = (await p.textContent('#prompt')).match(/\d+/g).map(Number)
   for (const d of String(a + b)) await click(p, 'key-' + d)
+  assert.equal(await p.getAttribute('#allow-' + setting, 'aria-pressed'), 'false')
+  await click(p, 'allow-' + setting)
+  await click(p, 'parent-done')
+}
+const allowMultiplayer = async (p) => {
+  await click(p, 'players')
+  assert.equal(await p.locator('#create, #join').count(), 0)
+  await click(p, 'player-controls')
+  await solve(p, 'multiplayer')
+  assert.equal(await p.locator('.name').count(), 19)
 }
 try {
   for (const p of [host, guest]) {
@@ -70,7 +80,7 @@ try {
           : 'http://' + lan + ':4173/'
         : server.resolvedUrls.local[0],
     )
-    await click(p, 'players')
+    await allowMultiplayer(p)
   }
   await name(host, 'ZJ')
   assert.equal(await host.textContent('#profile-0'), '1  •  J')
@@ -82,7 +92,7 @@ try {
   await click(host, 'vanilla')
   await mix(host, 1, 'stage')
   await click(host, 'games')
-  await click(host, 'players')
+  await allowMultiplayer(host)
   await click(host, 'profile-1')
   await click(host, 'regular')
   await click(host, 'vanilla')
@@ -201,7 +211,7 @@ try {
   // Create a second room with a controller in immersive VR. The guest stays on screen.
   await host.addInitScript({ content: questRuntime })
   await host.reload()
-  await click(host, 'players')
+  await allowMultiplayer(host)
   await click(host, 'vr')
   await host.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   const { menuTap, press } = questControls(host)

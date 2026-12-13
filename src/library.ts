@@ -60,6 +60,11 @@ export function library(
   let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
     allowed = false,
+    multiplayer = false,
+    editing = false,
+    fromPlayers = false,
+    draftPhase = false,
+    draftMulti = false,
     challenge = false,
     answer = '',
     error = false,
@@ -78,12 +83,14 @@ export function library(
     () => category(false),
     unlock,
     () => !!pending,
+    () => multiplayer,
+    () => gate(true),
   )
   function showPeople() {
     if (invitation && room.live) room.send({ type: 'menu' })
     social = true
     choose = invitation = undefined
-    challenge = false
+    challenge = editing = false
     reflect()
   }
   function roomChanged() {
@@ -148,6 +155,7 @@ export function library(
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
   function play(mode: Mode, hero: Hero = 'E') {
+    if ((mode === 'hop' || mode === 'blaster') && !allowed) return
     if (room.live && mode === 'city') return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
@@ -172,7 +180,7 @@ export function library(
     invitation = undefined
     open = false
     choose = undefined
-    challenge = false
+    challenge = editing = false
     selected = mode
     start(mode, hero)
     reflect()
@@ -187,7 +195,7 @@ export function library(
     social = false
     other = alt
     choose = undefined
-    challenge = false
+    challenge = editing = false
     reflect()
   }
   function games(notify = true) {
@@ -199,7 +207,25 @@ export function library(
     reset()
     category(previous !== 'vanilla' && previous !== 'dino')
   }
-  function gate() {
+  function saveControls() {
+    if (!editing) return
+    editing = false
+    allowed = draftPhase
+    multiplayer = draftMulti
+    enable(allowed)
+    if (!multiplayer && room.state !== 'idle') return room.leave()
+    if (invitation) {
+      if (!allowed) return showPeople()
+      return play(invitation.mode, invitation.hero)
+    }
+    if (!allowed) choose = undefined
+    if (fromPlayers) return showPeople()
+    reflect()
+  }
+  function gate(players = false) {
+    fromPlayers = players
+    social = editing = false
+    people.close()
     x = 8 + Math.floor(Math.random() * 10)
     y = 4 + Math.floor(Math.random() * 6)
     answer = ''
@@ -214,13 +240,10 @@ export function library(
     else answer += digit
     if (answer.length >= 2) {
       if (Number(answer) === x + y) {
-        allowed = true
         challenge = false
-        enable(true)
-        if (invitation) {
-          play(invitation.mode, invitation.hero)
-          return
-        }
+        editing = true
+        draftPhase = allowed
+        draftMulti = multiplayer
       } else {
         answer = ''
         error = true
@@ -260,8 +283,34 @@ export function library(
       return ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Back', '0', 'Clear'].map((d) => ({
         id: 'key-' + d,
         label: d,
-        action: () => (d === 'Back' ? category(other) : input(d)),
+        action: () => (d === 'Back' ? (fromPlayers ? showPeople() : category(other)) : input(d)),
       }))
+    if (editing)
+      return [
+        {
+          id: 'allow-phase2',
+          label: 'Phase 2 gore  •  ' + (draftPhase ? 'On' : 'Off'),
+          lit: draftPhase,
+          action() {
+            draftPhase = !draftPhase
+            reflect()
+          },
+        },
+        {
+          id: 'allow-multiplayer',
+          label: 'Multiplayer  •  ' + (draftMulti ? 'On' : 'Off'),
+          lit: draftMulti,
+          action() {
+            draftMulti = !draftMulti
+            reflect()
+          },
+        },
+        {
+          id: 'parent-done',
+          label: room.live && !draftMulti ? 'Save & leave server' : 'Save & close',
+          action: saveControls,
+        },
+      ]
     if (choose)
       return (['E', 'J'] as const).map((hero) => ({
         id: 'hero-' + hero,
@@ -280,16 +329,9 @@ export function library(
     if (full)
       list.push({
         id: 'phase',
-        label: allowed ? 'Phase 2 enabled • Turn off' : 'Phase 2 off • Enable',
-        lit: allowed,
-        action() {
-          if (!allowed) gate()
-          else {
-            allowed = false
-            enable(false)
-            reflect()
-          }
-        },
+        label: 'Parental Controls',
+        lit: allowed || multiplayer,
+        action: () => gate(),
       })
     return list
   }
@@ -335,14 +377,14 @@ export function library(
           if (action) hits.push({ x, y: y + 144, w, h, action })
         }
       } else {
-        if (choose || challenge)
+        if (choose || challenge || editing)
           pill(
             16,
             148,
             1168,
             100,
             '#fffdf5',
-            (challenge ? 'Scary Phase 2 • ' : '') + byId('prompt').textContent!,
+            (challenge ? 'Parental Controls • ' : '') + byId('prompt').textContent!,
             47,
           )
         const actions = items()
@@ -356,6 +398,9 @@ export function library(
             y = 276 + Math.floor(i / 3) * 151
             w = 372
             h = 128
+          } else if (editing) {
+            y = 280 + i * 187
+            h = 155
           } else if (choose) {
             x += i * 594
             y = 282
@@ -438,14 +483,29 @@ export function library(
     const prompt = byId('prompt')
     prompt.textContent = challenge
       ? (error ? 'Try again   ' : '') + x + ' + ' + y + ' = ' + answer.padEnd(2, '_')
-      : choose
-        ? 'Choose your character'
-        : ''
-    prompt.hidden = !choose && !challenge
-    byId('explain').hidden = !challenge
-    shelf.className = challenge ? 'keypad' : choose ? 'heroes' : other ? 'collection' : 'regular'
+      : editing
+        ? 'Parental Controls'
+        : choose
+          ? 'Choose your character'
+          : ''
+    prompt.hidden = !choose && !challenge && !editing
+    const explain = byId('explain')
+    explain.hidden = !challenge && !editing
+    explain.textContent = editing
+      ? 'Applies to all profiles until reload. Phase 2 includes scary images and sounds.'
+      : (choose || invitation ? 'Phase 2 is off. ' : fromPlayers ? 'Multiplayer is off. ' : '') +
+        'Ask a grown-up to solve the sum for Parental Controls.'
+    shelf.className = challenge
+      ? 'keypad'
+      : editing
+        ? 'parents'
+        : choose
+          ? 'heroes'
+          : other
+            ? 'collection'
+            : 'regular'
     shelf.classList.toggle('paired', room.live)
-    shelf.classList.toggle('duet', full && !other && !choose && !challenge)
+    shelf.classList.toggle('duet', full && !other && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     for (const item of social ? [] : items()) {
@@ -479,7 +539,7 @@ export function library(
         sub.textContent = item.subtitle
         b.append(sub)
       }
-      if (item.id === 'phase') b.setAttribute('aria-pressed', String(allowed))
+      if (item.lit !== undefined) b.setAttribute('aria-pressed', String(item.lit))
       shelf.append(b)
       if (b.id === focus && !renderer.xr.isPresenting) b.focus()
     }
@@ -516,9 +576,11 @@ export function library(
     confirmed,
     roomChanged,
     remoteMenu: () => games(false),
+    get phaseAllowed() {
+      return allowed
+    },
     clearGate() {
-      allowed = false
-      challenge = false
+      challenge = editing = false
       invitation = undefined
     },
     reflect,
