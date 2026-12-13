@@ -1,0 +1,228 @@
+import type { Link } from './link'
+import type { profiles } from './saves.mjs'
+
+type SaveBook = ReturnType<typeof profiles>
+type Card = {
+  id: string
+  label: string
+  x: number
+  y: number
+  w: number
+  h: number
+  bg: string
+  action?: () => void
+  size: number
+}
+const cream = '#fffdf5',
+  mint = '#85edc1',
+  sunny = '#ffe266',
+  pink = '#ffaea8'
+
+// The desktop and headset use the same controls and coordinates, including
+// an alphabet for input without a hardware or virtual keyboard.
+export function lobby(
+  book: SaveBook,
+  room: Link,
+  changeProfile: (n: number) => void,
+  redraw: () => void,
+  choose: () => void,
+  unlock: () => void,
+  waiting: () => boolean,
+) {
+  let edit: '' | 'name' | 'join' = '',
+    value = ''
+  const key = (letter: string) => {
+    if (!edit) return
+    if (letter === 'Backspace') value = value.slice(0, -1)
+    else if (letter === 'Escape') edit = ''
+    else if (letter === 'Enter') {
+      if (edit === 'name' && value.length === 1) {
+        book.rename(value)
+        edit = ''
+      }
+      if (edit === 'join' && value.length === 8) {
+        edit = ''
+        unlock()
+        room.open(book.current.name, value)
+      }
+    } else if (/^[a-zA-Z]$/.test(letter))
+      value = edit === 'name' ? letter.toUpperCase() : (value + letter.toUpperCase()).slice(0, 8)
+    redraw()
+  }
+  const start = (mode: 'name' | 'join') => {
+    edit = mode
+    value = ''
+    redraw()
+  }
+  function cards() {
+    const items: Card[] = []
+    function card(
+      id: string,
+      label: string,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      bg = cream,
+      action?: () => void,
+      size = 48,
+    ) {
+      items.push({ id, label, x, y, w, h, bg, action, size })
+    }
+    const title = (label: string) => card('room-title', label, 20, 10, 1160, 104, cream, undefined, 51)
+    const sub = (label: string) => card('room-hint', label, 20, 137, 1160, 82, cream, undefined, 36)
+    const exit = () => room.leave()
+    const name = book.current.name
+    if (edit) {
+      title(edit === 'name' ? 'Pick one letter' : 'Enter the private code')
+      card(
+        'entry',
+        value
+          .padEnd(edit === 'name' ? 1 : 8, '_')
+          .split('')
+          .join('  '),
+        250,
+        134,
+        700,
+        91,
+        mint,
+      )
+      for (let i = 0; i < 28; i++) {
+        const letter = i === 26 ? '⌫' : i === 27 ? 'Back' : String.fromCharCode(65 + i)
+        card(
+          'letter-' + i,
+          letter,
+          20 + (i % 7) * 167,
+          247 + Math.floor(i / 7) * 92,
+          150,
+          76,
+          i > 25 ? pink : cream,
+          () => key(i === 26 ? 'Backspace' : i === 27 ? 'Escape' : letter),
+          39,
+        )
+      }
+      card(
+        'submit-entry',
+        edit === 'name' ? 'Save name' : 'Request to join',
+        220,
+        628,
+        760,
+        94,
+        sunny,
+        () => key('Enter'),
+      )
+    } else if (room.live) {
+      title('Playing together  •  ' + name + ' + ' + room.peer)
+      sub(
+        waiting()
+          ? 'Waiting for ' + room.peer + ' to be ready'
+          : room.role === 'host'
+            ? 'Choose a game for both players'
+            : 'Waiting for ' + room.peer + ' to choose a game',
+      )
+      if (waiting()) card('cancel-start', 'Cancel', 160, 290, 880, 133, sunny, choose)
+      else if (room.role === 'host')
+        card('choose-game', 'Choose game', 160, 290, 880, 133, sunny, choose)
+      card('leave-room', 'Leave server', 240, 508, 720, 112, pink, exit)
+    } else if (room.state !== 'idle') {
+      const host = room.state === 'hosting'
+      title(host ? 'Private server' : room.state === 'waiting' ? 'Waiting for approval' : 'Connecting…')
+      sub(
+        room.pending
+          ? room.pending + ' wants to join. Is that your friend?'
+          : host
+            ? 'Share this code only with your friend. It expires in 5 minutes.'
+            : 'Keep this window open',
+      )
+      if (room.code) card('room-code', room.code, 200, 255, 800, 124, mint, undefined, 78)
+      if (room.pending) {
+        card('accept', 'Accept', 65, 423, 515, 118, sunny, () => {
+          unlock()
+          room.decide(true)
+        })
+        card('reject', 'Reject', 620, 423, 515, 118, pink, () => room.decide(false))
+      }
+      card('cancel-room', host ? 'Close server' : 'Cancel', 300, 605, 600, 95, cream, exit)
+    } else {
+      title('Local profiles')
+      book.list.forEach((p, i) =>
+        card(
+          'profile-' + i,
+          i + 1 + '  •  ' + p.name,
+          20 + i * 393,
+          141,
+          372,
+          125,
+          i === book.active ? mint : cream,
+          () => changeProfile(i),
+          61,
+        ),
+      )
+      card('rename', 'Change name', 22, 305, 405, 87, cream, () => start('name'), 39)
+      card(
+        'records',
+        'Best   •   Hop ' + book.current.hop + ' m   •   Blaster ' + book.current.blaster,
+        454,
+        305,
+        725,
+        87,
+        cream,
+        undefined,
+        34,
+      )
+      card(
+        'room-hint',
+        room.error ||
+          (!book.available
+            ? 'Cookies unavailable • progress is temporary'
+            : 'Private multiplayer  •  two players'),
+        20,
+        443,
+        1160,
+        82,
+        room.error ? pink : cream,
+        undefined,
+        39,
+      )
+      card('create', 'Create Server', 20, 565, 566, 132, sunny, () => {
+        unlock()
+        room.open(name)
+      })
+      card('join', 'Join Server', 614, 565, 566, 132, sunny, () => start('join'))
+    }
+    return items
+  }
+  const panel = document.getElementById('social')!
+  function render() {
+    panel.replaceChildren()
+    for (const item of cards()) {
+      const el = document.createElement(item.action ? 'button' : 'div')
+      el.id = item.id
+      el.textContent = item.label
+      if (item.action) el.onclick = item.action
+      if (item.id === 'room-hint') el.setAttribute('role', 'status')
+      if (item.id.startsWith('profile-'))
+        el.setAttribute('aria-pressed', String(item.id === 'profile-' + book.active))
+      Object.assign(el.style, {
+        left: item.x / 12 + '%',
+        top: item.y / 7.4 + '%',
+        width: item.w / 12 + '%',
+        height: item.h / 7.4 + '%',
+        background: item.bg,
+        fontSize: item.size / 12 + 'cqw',
+      })
+      panel.append(el)
+    }
+  }
+  return {
+    cards,
+    render,
+    key,
+    close() {
+      edit = ''
+    },
+    get editing() {
+      return !!edit
+    },
+  }
+}

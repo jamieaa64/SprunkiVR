@@ -16,10 +16,12 @@
     "test:browser": "node tests/browser.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:render": "node tests/render-cost.mjs",
-    "test:night": "node tests/night.mjs"
+    "test:night": "node tests/night.mjs",
+    "test:multiplayer": "node tests/multiplayer.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.2.0",
+    "@vercel/functions": "^4.0.0",
     "three": "npm:super-three@0.185.0"
   },
   "devDependencies": {

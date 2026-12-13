@@ -20,7 +20,7 @@ import {
 } from './common'
 
 const radius = 4.9
-export function blaster({ actor, sound }: Parts, who: Hero): Game {
+export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
   const world = new T.Group(),
     arena = group(world)
   disk(arena, '#342557', 0, -0.43, 0, 5.38, 0.68)
@@ -43,22 +43,41 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     ball(arena, '#c6aeff', x * (11 + (i % 4)), (i % 7) - 2, z * 11, 0.045)
   }
   bake(arena)
-  const player = hero(world, who)
-  player.root.scale.setScalar(1.65)
-  player.shade.scale.set(1.22, 0.71, 1)
-  const ring = group(world)
-  for (let i = 0; i < 12; i++)
-    box(
+  const pair = room.live
+  function makePlayer(who: Hero) {
+    const player = hero(world, who)
+    player.root.scale.setScalar(1.65)
+    player.shade.scale.set(1.22, 0.71, 1)
+    const ring = group(world)
+    for (let i = 0; i < 12; i++)
+      box(
+        ring,
+        '#fff58a',
+        0.57 * Math.sin((i * Math.PI) / 6),
+        0.024,
+        0.57 * Math.cos((i * Math.PI) / 6),
+        0.21,
+        0.02,
+        0.055,
+      ).rotation.y = (i * Math.PI) / 6
+    bake(ring)
+
+    return {
+      player,
       ring,
-      '#fff58a',
-      0.57 * Math.sin((i * Math.PI) / 6),
-      0.024,
-      0.57 * Math.cos((i * Math.PI) / 6),
-      0.21,
-      0.02,
-      0.055,
-    ).rotation.y = (i * Math.PI) / 6
-  bake(ring)
+      origin: player.root.position,
+      aim: vec(),
+      goal: vec(),
+      cooldown: 0,
+      auto: false,
+      move: false,
+      held: false,
+      stride: 0,
+    }
+  }
+  const team = [makePlayer(who)]
+  if (pair) team.push(makePlayer(who === 'J' ? 'E' : 'J'))
+  const me = team[pair && room.role === 'guest' ? 1 : 0]
   const foes = Array.from({ length: cast.length }, (_, i) => {
     const root = group(world)
     root.visible = false
@@ -96,19 +115,13 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     root.visible = false
     return { root, dir: vec(), bounced: false }
   })
-  const origin = player.root.position,
-    aim = vec(),
-    goal = vec()
   let wave = 1,
     lives = 3,
     score = 0,
     time = 0,
-    invincible = 0,
-    cooldown = 0,
-    auto = false,
-    move = false,
-    held = false
-  let state: 'ready' | 'live' | 'won' | 'lost' | 'paused' = 'ready'
+    invincible = 0
+  const states = ['ready', 'live', 'won', 'lost', 'paused'] as const
+  let state: (typeof states)[number] = 'ready'
   function spawn() {
     const count = wave + 3
     for (let j = 0; j < count; j++) {
@@ -131,18 +144,23 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     for (const f of [...foes, ...shots]) f.root.visible = false
     lives = 3
     wave = 1
-    player.root.rotation.set(-0.28, 0, 0)
-    auto = false
-    score = time = invincible = cooldown = 0
-    held = move = false
-    origin.set(0, 0.02, 0)
-    goal.copy(origin)
-    player.root.visible = true
+    score = time = invincible = 0
+    team.forEach((p, i) => {
+      p.player.root.rotation.set(-0.28, 0, 0)
+      p.cooldown = p.stride = 0
+      p.auto = p.held = p.move = false
+      p.origin.set(pair ? (i ? 0.79 : -0.79) : 0, 0.02, 0)
+      p.goal.copy(p.origin)
+      p.ring.position.copy(p.origin)
+      p.player.root.visible = true
+      p.player.pose(0.4, 0)
+    })
     state = 'ready'
     spawn()
   }
   reset()
-  function fire() {
+  function fire(p: typeof me) {
+    const { player, origin, aim, held } = p
     const b = shots.find((b) => !b.root.visible)
     if (!b) return
     let target = aim
@@ -165,7 +183,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     b.bounced = false
     b.root.visible = true
     player.root.rotation.y = Math.atan2(b.dir.x, b.dir.z)
-    cooldown = 0.18
+    p.cooldown = 0.18
     sound(680, 320, 0.07)
   }
   const start = () => {
@@ -176,12 +194,13 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     sky: '#221942',
     title: 'Sprunki Blaster',
     help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. A hit changes a Sprunki into Phase 2. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
+    best: () => score,
     controls: () =>
       state === 'lost' || state === 'won'
         ? [['again', 'Play again', true]]
         : [
-            ['auto', auto ? 'Auto fire on' : 'Auto fire', auto],
-            ['move', move ? 'Tap to move' : 'Move here', move],
+            ['auto', me.auto ? 'Auto fire on' : 'Auto fire', me.auto],
+            ['move', me.move ? 'Tap to move' : 'Move here', me.move],
             ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
           ],
     status: () =>
@@ -190,61 +209,140 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       score +
       ' changed   •   ' +
       '♥'.repeat(lives),
-    action(key) {
+    action(key, i = 0) {
+      const p = team[i]
       if (key === 'again') reset()
       if (key === 'auto') {
-        auto = !auto
+        p.auto = !p.auto
         start()
       }
-      if (key === 'move') move = !move
+      if (key === 'move') p.move = !p.move
       if (key === 'start') state = state === 'live' ? 'paused' : 'live'
     },
-    point(ray, down) {
+    point(ray, down, i = 0) {
+      const p = team[i],
+        { move, goal, aim } = p
       if (state === 'won' || state === 'lost' || state === 'paused') return
       const at = ray.intersectPlane(floor, vec())
       if (!at) return
       if (down && move) {
         goal.copy(at).clampLength(0, 4.55)
-        move = false
+        p.move = false
         start()
         return
       }
       if (down) {
-        held = true
+        p.held = true
         start()
       }
-      if (held) {
+      if (p.held) {
         // Aim at the body if the pointer was over a head above the floor.
         const picked = foes
           .filter((f) => f.root.visible && !f.changed)
           .find((f) => ray.distanceToPoint(vec().copy(f.root.position).setY(0.57)) < 0.57)
         aim.copy(picked ? picked.root.position : at)
-        if (down && cooldown <= 0) fire()
+        if (down && p.cooldown <= 0) fire(p)
       }
     },
-    release() {
-      held = false
+    release(i = 0) {
+      team[i].held = false
     },
     camera: (aspect) => board(aspect, 5.84, 6.33, 0.715, 37),
-    update(dt, input) {
-      if (state === 'ready' && (input.fire || input.x || input.z)) start()
-      if (state !== 'live') player.pose(time + 0.4, 0, state === 'won')
+    pack: () => [
+      time,
+      score,
+      lives,
+      wave,
+      states.indexOf(state),
+      ...team.flatMap((p) => [
+        p.origin.x,
+        p.origin.z,
+        p.player.root.rotation.y,
+        p.stride,
+        +p.player.root.visible,
+        p.cooldown,
+        +p.auto,
+        +p.move,
+      ]),
+      ...shots.flatMap((b) => [+b.root.visible, b.root.position.x, b.root.position.z]),
+      ...foes.flatMap((f) => [
+        +f.root.visible,
+        +f.changed,
+        ...f.root.position.toArray(),
+        f.root.rotation.y,
+        f.root.scale.x,
+      ]),
+    ],
+    apply(data) {
+      let k = 0
+      time = data[k++]
+      if (data[k] > score) sound(440, 990, 0.24)
+      score = T.MathUtils.clamp(Math.floor(data[k++]), 0, 30)
+      lives = T.MathUtils.clamp(data[k++], 0, 3)
+      wave = data[k++]
+      state = states[data[k++]] ?? 'ready'
+      for (const p of team) {
+        p.origin.set(data[k++], 0.02, data[k++])
+        p.player.root.rotation.y = data[k++]
+        p.stride = data[k++]
+        p.player.root.visible = !!data[k++]
+        p.cooldown = data[k++]
+        p.auto = !!data[k++]
+        p.move = !!data[k++]
+        p.ring.position.copy(p.origin)
+        p.player.pose(time, p.stride, p.cooldown > 0.11)
+      }
+      for (const b of shots) {
+        b.root.visible = !!data[k++]
+        b.root.position.set(data[k++], 0.51, data[k++])
+      }
+      foes.forEach((f, i) => {
+        f.shade.visible = f.root.visible = !!data[k++]
+        f.halo.visible = f.changed = !!data[k++]
+        f.root.position.fromArray(data, k)
+        k += 3
+        f.root.rotation.y = data[k++]
+        f.root.scale.setScalar(data[k++])
+        if (!f.root.visible) return
+        f.shade.position.set(f.root.position.x, 0.012, f.root.position.z)
+        f.face.visible = !f.changed
+        f.face.rotation.x = -0.33
+        if (f.changed) {
+          if (!f.night) {
+            f.night = createSprunki(cast[i].id, 2)
+            f.root.add(f.night.root)
+          }
+          f.halo.rotation.z = time * 2
+          f.night.animate(time, 0.54, false, undefined, -0.55)
+        }
+        if (f.night) f.night.root.visible = f.changed
+      })
+    },
+    update(dt, input, guest) {
+      if (state === 'ready' && (input.fire || input.x || input.z || guest?.x || guest?.z || guest?.fire))
+        start()
+      if (state !== 'live') for (const p of team) p.player.pose(time + 0.4, 0, state === 'won')
       if (state !== 'live') return
       time += dt
       invincible -= dt
-      cooldown -= dt
-      const stride = vec(input.x, 0, input.z)
-      if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * 3.3)
-      const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
-      const delta = vec()
-        .subVectors(goal, origin)
-        .setY(0)
-        .clampLength(0, dt * 3.3)
-      origin.add(delta).setY(0).clampLength(0, 4.55).y = 0.02
-      ring.position.copy(origin)
-      player.pose(time, walking ? Math.sin(time * 12) : 0, cooldown > 0.11)
-      player.root.visible = invincible < 0 || Math.sin(time * 30) > -0.38
-      if ((input.fire || auto || held) && cooldown <= 0) fire()
+      for (const [i, p] of team.entries()) {
+        const { origin, goal, player, ring, auto, held } = p
+        p.cooldown -= dt
+        const control = i ? guest! : input
+        const stride = vec(control.x, 0, control.z)
+        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * 3.3)
+        const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
+        const delta = vec()
+          .subVectors(goal, origin)
+          .setY(0)
+          .clampLength(0, dt * 3.3)
+        origin.add(delta).setY(0).clampLength(0, 4.55).y = 0.02
+        ring.position.copy(origin)
+        p.stride = walking ? Math.sin(time * 12) : 0
+        player.pose(time, p.stride, p.cooldown > 0.11)
+        player.root.visible = invincible < 0 || Math.sin(time * 30) > -0.38
+        if ((control.fire || auto || held) && p.cooldown <= 0) fire(p)
+      }
       for (const b of shots) {
         if (!b.root.visible) continue
         b.root.position.addScaledVector(b.dir, dt * 11)
@@ -286,6 +384,9 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
           if (f.life <= 0) f.shade.visible = f.root.visible = false
           continue
         }
+        const origin = team.reduce((a, b) =>
+          a.origin.distanceToSquared(pos) < b.origin.distanceToSquared(pos) ? a : b,
+        ).origin
         const dir = vec().subVectors(origin, pos).setY(0)
         if (dir.length() < 0.64) {
           if (invincible <= 0) {
@@ -294,7 +395,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
             sound(230, 70, 0.34)
             if (!lives) {
               state = 'lost'
-              player.root.visible = true
+              for (const p of team) p.player.root.visible = true
               return
             }
           }

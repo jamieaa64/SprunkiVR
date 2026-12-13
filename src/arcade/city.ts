@@ -20,7 +20,6 @@ import {
 } from './common'
 import { shadow } from '../meadow'
 
-const key = 'sprunkivr.city.1'
 const halfX = (cols - 1) / 2,
   halfZ = (rows - 1) / 2
 const terrain = new Map<string, T.Group>()
@@ -154,21 +153,13 @@ function vehicle(rail: boolean) {
   return bake(g)
 }
 
-export function city({ actor, sound }: Parts): Game {
-  let saved
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw && raw.length <= 65536) saved = JSON.parse(raw)
-  } catch {}
-  const model = town(saved),
+export function city({ actor, sound, book }: Parts): Game {
+  const saves = book.city()
+  const model = town(saves.load()),
     world = new T.Group(),
     land = group(world)
   const save = () => {
-    try {
-      localStorage.setItem(key, JSON.stringify(model.save()))
-    } catch {
-      info('Save unavailable on this browser')
-    }
+    if (!saves.save(model.save())) info('Save unavailable on this browser')
   }
   const plots = model.cells.map((_, i) => group(world, col(i) - halfX, 0, row(i) - halfZ))
   const settling = plots.map(() => spring(18, 8))

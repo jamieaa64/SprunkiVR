@@ -1,8 +1,7 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { Vector3, Quaternion } from 'three'
+import { questControls, questRuntime } from './quest-controls.mjs'
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 const server = await preview({ preview: { host: '127.0.0.1', port: 4181 } })
@@ -25,13 +24,8 @@ try {
   }
   await page.addInitScript({
     content:
-      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
-      `
-    window.quest=new IWER.XRDevice(IWER.metaQuest3)
-    quest.installRuntime({forceInstall:true})
-    const request=navigator.xr.requestSession.bind(navigator.xr)
-    navigator.xr.requestSession=async(...args)=>window.session=await request(...args)
-    window.starts=[]
+      questRuntime +
+      `    window.starts=[]
     const play=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       window.starts.push(this.buffer.duration)
@@ -191,28 +185,7 @@ try {
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   await wait(500)
-  const aim = async (x, y, z, device = 'controllers', side = 'right') => {
-    const q = new Quaternion().setFromUnitVectors(
-      new Vector3(0, 0, -1),
-      new Vector3(x, y - 2.83, z - 0.53).normalize(),
-    )
-    await page.evaluate(
-      ([rot, device, side]) => {
-        const source = quest[device][side]
-        source.position.copy(quest.position)
-        source.quaternion.set(...rot)
-      },
-      [q.toArray(), device, side],
-    )
-    await wait(220)
-  }
-  const press = async (x, y, z) => {
-    await aim(x, y, z)
-    for (const value of [1, 0]) {
-      await page.evaluate((v) => quest.controllers.right.updateButtonValue('trigger', v), value)
-      await wait(270)
-    }
-  }
+  const { aim, press, menuTap } = questControls(page)
   // Exercise the world-space controls and game picker with a controller ray.
   // Build a new home one row beyond the road on the right.
   const site = 4 * 13 + 10
@@ -249,11 +222,14 @@ try {
   await page.evaluate(() => (quest.primaryInputMode = 'controller'))
   await wait(400)
   await press(-0.92, 3.04, -2.67)
-  // Aim at the tilted library in its own 1200 x 900 canvas coordinates.
-  const menuTap = (x, y) => {
-    const dy = (0.5 - y / 900) * 1.598
-    return press((x / 1200 - 0.5) * 2.13, 2.1 + dy * Math.cos(0.32), -1.48 - dy * Math.sin(0.32))
-  }
+  await menuTap(600, 65) // Players, using only the virtual controller.
+  await menuTap(995, 348)
+  assert.equal(await page.getAttribute('#profile-2', 'aria-pressed'), 'true')
+  await menuTap(220, 493)
+  await menuTap(429, 521) // J
+  await menuTap(600, 815)
+  assert.equal(await page.textContent('#profile-2'), '3  •  J')
+  await menuTap(205, 348)
   await menuTap(300, 65)
   await menuTap(600, 820)
   await menuTap(204, 793) // Back

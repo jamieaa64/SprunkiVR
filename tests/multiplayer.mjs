@@ -1,0 +1,212 @@
+import { questControls, questRuntime } from './quest-controls.mjs'
+import { preview } from 'vite'
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+
+const lan = process.env.SPRUNKI_TEST_LAN
+if (lan) assert.match(lan, /^(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/)
+const server = lan
+  ? null
+  : await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--disable-background-timer-throttling',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+  ],
+})
+const errors = []
+const host = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
+const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const click = (p, id) => p.locator('#' + id).click()
+const wait = (p, selector) => p.locator(selector).first().waitFor({ state: 'visible' })
+const status = (p, pattern) =>
+  p.waitForFunction(
+    (source) => new RegExp(source).test(document.querySelector('#score').textContent),
+    pattern,
+  )
+const mix = (p, i, location) =>
+  p.waitForFunction(
+    ([i, l]) => document.querySelectorAll('.name')[i].dataset.location === l,
+    [i, location],
+  )
+const name = async (p, n) => {
+  await click(p, 'rename')
+  await p.keyboard.type(n)
+  await click(p, 'submit-entry')
+}
+const solve = async (p) => {
+  await wait(p, '#key-1')
+  const [a, b] = (await p.textContent('#prompt')).match(/\d+/g).map(Number)
+  for (const d of String(a + b)) await click(p, 'key-' + d)
+}
+try {
+  for (const p of [host, guest]) {
+    p.setDefaultTimeout(14000)
+    p.on('pageerror', (e) => {
+      errors.push(e)
+      console.error(e)
+    })
+    p.on('console', (m) => {
+      if (m.type() === 'error') console.log(m.text().slice(0, 140))
+    })
+    await p.goto(
+      lan
+        ? p === host
+          ? 'https://' + lan + ':4443/'
+          : 'http://' + lan + ':4173/'
+        : server.resolvedUrls.local[0],
+    )
+    await click(p, 'players')
+  }
+  await name(host, 'ZJ')
+  assert.equal(await host.textContent('#profile-0'), '1  •  J')
+  await name(guest, 'E')
+  await click(host, 'regular')
+  await click(host, 'vanilla')
+  await host.locator('.name').nth(1).click()
+  await host.reload()
+  await click(host, 'vanilla')
+  await mix(host, 1, 'stage')
+  await click(host, 'games')
+  await click(host, 'players')
+  await click(host, 'profile-1')
+  await click(host, 'regular')
+  await click(host, 'vanilla')
+  await mix(host, 1, 'tile')
+  await click(host, 'games')
+  await click(host, 'players')
+  await click(host, 'profile-0')
+  assert.equal(await host.textContent('#profile-0'), '1  •  J')
+  console.log('Cookie reload, one-letter names and separate profiles passed')
+  await click(host, 'create')
+  const code = await host.textContent('#room-code')
+  assert.match(code, /^[A-Z]{8}$/)
+  const request = async () => {
+    await click(guest, 'join')
+    await guest.keyboard.type(code)
+    await click(guest, 'submit-entry')
+    await wait(host, '#accept')
+    assert.match(await host.textContent('#room-hint'), /^E wants/)
+    assert.equal(await guest.locator('#choose-game').count(), 0)
+  }
+  await request()
+  await click(host, 'reject')
+  await wait(guest, '#join')
+  assert.match(await guest.textContent('#room-hint'), /rejected/)
+  await request()
+  await click(host, 'accept')
+  await wait(host, '#choose-game')
+  await wait(guest, '#leave-room')
+  console.log('Private request, reject, second request and approved WebRTC session passed')
+  await click(host, 'choose-game')
+  await click(host, 'vanilla')
+  await mix(guest, 1, 'stage')
+  await guest.locator('.name').nth(2).click()
+  await mix(host, 2, 'stage')
+  await click(guest, 'clear')
+  await mix(host, 1, 'tile')
+  await mix(guest, 2, 'tile')
+  await host.mouse.move(310, 441)
+  await host.mouse.down()
+  await host.mouse.move(530, 270, { steps: 5 })
+  await guest.waitForTimeout(500)
+  await guest.mouse.move(530, 270)
+  await guest.mouse.down()
+  await guest.mouse.move(600, 179, { steps: 5 })
+  await guest.mouse.up()
+  await mix(host, 0, 'meadow')
+  await host.mouse.up()
+  await mix(guest, 0, 'meadow')
+  await click(host, 'clear')
+  await mix(guest, 0, 'tile')
+  await guest.mouse.move(310, 441)
+  await guest.mouse.down()
+  await guest.mouse.move(530, 270, { steps: 5 })
+  await host.waitForTimeout(500)
+  await host.mouse.move(530, 270)
+  await host.mouse.down()
+  await host.mouse.move(600, 179, { steps: 5 })
+  await host.mouse.up()
+  await mix(guest, 0, 'meadow')
+  await guest.mouse.up()
+  await mix(host, 0, 'meadow')
+  await click(guest, 'clear')
+  await mix(host, 0, 'tile')
+  console.log('Shared stage, guest placements, clear and handoffs in both directions passed')
+  await click(host, 'games')
+  await click(host, 'other')
+  await click(host, 'hop')
+  await click(host, 'hero-J')
+  await wait(guest, '#tool-right')
+  await guest.keyboard.down('ArrowRight')
+  await status(host, 'E [12]m')
+  await guest.keyboard.up('ArrowRight')
+  await host.keyboard.down('ArrowRight')
+  await status(guest, 'J [12]m')
+  await host.keyboard.up('ArrowRight')
+  await click(guest, 'tool-pause')
+  await host.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+  await click(host, 'games')
+  await click(host, 'blaster')
+  await solve(host)
+  await click(host, 'hero-E')
+  await wait(guest, '#key-Back')
+  await wait(host, '#cancel-start')
+  await click(guest, 'key-Back')
+  await wait(host, '#blaster')
+  await click(host, 'blaster')
+  await click(host, 'hero-E')
+  await solve(guest)
+  await wait(guest, '#tool-auto')
+  await click(guest, 'tool-auto')
+  await status(host, '[1-9] changed')
+  await status(guest, '[1-9] changed')
+  await click(guest, 'games')
+  await click(guest, 'leave-room')
+  await wait(host, '#create')
+  await click(host, 'regular')
+  await click(host, 'vanilla')
+  await mix(host, 1, 'stage')
+  assert.deepEqual(errors, [])
+  console.log(
+    'Both runners, shared pause, both maths checks, guest Blaster hits and disconnect restoration passed',
+  )
+  // Create a second room with a controller in immersive VR. The guest stays on screen.
+  await host.addInitScript({ content: questRuntime })
+  await host.reload()
+  await click(host, 'players')
+  await click(host, 'vr')
+  await host.waitForFunction(() => window.session && document.querySelector('.name').hidden)
+  const { menuTap, press } = questControls(host)
+  await menuTap(300, 775)
+  const nextCode = await host.textContent('#room-code')
+  await click(guest, 'join')
+  for (const letter of nextCode) await click(guest, 'letter-' + (letter.charCodeAt(0) - 65))
+  await click(guest, 'submit-entry')
+  const attached = (selector) => host.locator(selector).waitFor({ state: 'attached' })
+  await attached('#accept')
+  await menuTap(315, 620)
+  await attached('#choose-game')
+  await menuTap(600, 490)
+  await menuTap(600, 433)
+  await mix(guest, 1, 'stage')
+  await guest.locator('.name').nth(2).click()
+  await mix(host, 2, 'stage')
+  await press(0.92, 3.04, -2.67) // Clear from VR
+  await mix(guest, 2, 'tile')
+  await click(guest, 'games')
+  await click(guest, 'leave-room')
+  await attached('#create')
+  assert.deepEqual(errors, [])
+  console.log('Quest controller created a room, accepted a guest and cleared the shared stage')
+} catch (e) {
+  for (const p of [host, guest])
+    console.log((await p.locator('body').innerText()).slice(0, 380).replace(/[A-Z]{8}/g, '[code]'))
+  throw e
+} finally {
+  await browser.close()
+  await server?.close()
+}

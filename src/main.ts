@@ -2,6 +2,9 @@ import './style.css'
 import { fullscreen } from './fullscreen'
 import * as T from 'three'
 import { runtime, stageNear } from './runtime'
+import { profiles } from './social/saves.mjs'
+import { link, type Message } from './social/link'
+import { sharedStage } from './social/stage'
 import { Band } from './music'
 import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
@@ -72,7 +75,30 @@ async function start() {
   }
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(stageScene)
+  const book = profiles()
+  const room = link({
+    change: () => menu.roomChanged(),
+    connected() {
+      if (!full) {
+        room.leave('Multiplayer needs the complete character set')
+        return
+      }
+      band.sync([])
+      if (room.role === 'guest') {
+        positions.fill(home)
+        menu.clearGate()
+        phaseSetting(false)
+      }
+    },
+    ended() {
+      shared.reset()
+      loadProfile(book.active)
+    },
+    receive,
+  })
   const games = arcade(scene, camera, {
+    book,
+    room,
     actor: (i) => createFigure(cast[i].id),
     sound: (start, end, duration) => band.chime(start, end, duration),
   })
@@ -81,6 +107,7 @@ async function start() {
     renderer,
     players,
     () => {
+      shared.reset()
       games.stop()
       stageScene.visible = true
       visitorLight(night)
@@ -90,9 +117,17 @@ async function start() {
     },
     begin,
     phaseSetting,
+    book,
+    room,
+    loadProfile,
+    () => band.unlock(),
   )
   function begin(mode: Mode, who: Hero) {
     band.unlock()
+    if (room.live) {
+      shared.reset()
+      if (room.role === 'guest') room.send({ type: 'ready' })
+    }
     const sky = games.select(mode, who)
     stageScene.visible = !games.active
     visitorLight(night && !games.active)
@@ -113,7 +148,72 @@ async function start() {
     cancel()
     layout()
   }
-  let positions = players.map(() => home)
+  let positions: number[] = players.map(() => home)
+  const shared = sharedStage(room, walkers, {
+    positions: () => positions,
+    set(next, elapsed) {
+      positions = next
+      refresh(elapsed)
+    },
+    local: () => drag?.player ?? home,
+    root: targetRoot,
+    enabled: () => enabled,
+    night: () => night,
+    phase: switchPhase,
+    elapsed: () => band.seconds,
+    cancel: () => cancel(),
+    shuffle: () => element('mix').click(),
+    clear: () => element('clear').click(),
+  })
+  function receive(m: Message) {
+    if (m.type === 'menu') {
+      menu.remoteMenu()
+      return
+    }
+    if (
+      menu.open &&
+      m.type === 'play' &&
+      room.role === 'guest' &&
+      (m.hero === 'J' || m.hero === 'E') &&
+      (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla')
+    ) {
+      if (m.mode === 'vanilla' && !m.enabled && enabled) {
+        menu.clearGate()
+        phaseSetting(false)
+      }
+      menu.follow(m.mode, m.hero, m.enabled === true)
+      return
+    }
+    if (m.type === 'ready' && room.role === 'host') {
+      menu.confirmed()
+      return
+    }
+    if (menu.open) return
+    if (games.active) games.receive(m)
+    else shared.receive(m)
+  }
+  function restore() {
+    band.sync([])
+    if (full) {
+      positions = [...book.current.mix, home]
+      positions.forEach((p, i) => {
+        if (p !== field) return
+        walkers.marker.position.set((((i * 7) % 17) - 8) * 0.28, 0, -4.7)
+        walkers.drop(i)
+      })
+    }
+    band.muted = book.current.muted
+    soundIcon()
+  }
+  function loadProfile(i: number) {
+    if (room.live) return
+    games.select('vanilla', 'E')
+    book.select(i)
+    menu.clearGate()
+    restore()
+    phaseSetting(false)
+    layout()
+  }
   let hovered = home
   const temp = new T.Vector3()
 
@@ -155,7 +255,7 @@ async function start() {
     const slot = positions[index]
     return slot === home ? players[index].bench : pods[slot].pod
   }
-  function refresh() {
+  function refresh(elapsed?: number) {
     if (enabled && !night && positions[blackIndex] >= 0) {
       switchPhase(true)
     }
@@ -166,7 +266,7 @@ async function start() {
       const active = positions[i] !== home
       label.setAttribute('aria-pressed', String(active))
       label.dataset.location = positions[i] === field ? 'meadow' : active ? 'stage' : 'tile'
-      if (positions[i] === field) return
+      if (positions[i] === field || drag?.player === i || shared.held === i) return
       base(i).getWorldPosition(root.position)
       root.position.y += 0.031 * (active ? 1 : bench.scale.x)
       root.scale.setScalar(active ? 0.93 : bench.scale.x)
@@ -179,7 +279,8 @@ async function start() {
       trim.material.color.set(roster[occupant]?.color ?? (night ? '#ac506b' : '#71e3bf'))
       trim.material.emissive.set(night ? '#270d1a' : '#000000')
     })
-    band.sync(games.active ? [] : stageOnly(positions))
+    if (full && !room.live) book.mix(positions)
+    band.sync(games.active || menu.open ? [] : stageOnly(positions), elapsed)
     status()
   }
   let lastHint = ''
@@ -220,7 +321,6 @@ async function start() {
           : 'Drag to a + for music or the meadow to roam'
     hint.textContent = lastHint = message
   }
-  layout()
   window.addEventListener('resize', () => {
     if (!renderer.xr.isPresenting) layout()
   })
@@ -315,6 +415,8 @@ async function start() {
         slot: number
       }
     | undefined
+  restore()
+  layout()
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
     if (renderer.xr.isPresenting ? menu.select(ray) : menu.open) return
@@ -325,6 +427,7 @@ async function start() {
     }
     const player = hitPlayer(ray)
     if (player === home) return
+    shared.take(player)
     if (player >= players.length) walkers.hold(player - players.length, true)
     else {
       if (positions[player] === field) walkers.hold(player + 3, true)
@@ -404,12 +507,18 @@ async function start() {
     if (drag?.id !== id) return
     move(id, ray)
     const velocity = drag.motion.velocity(performance.now() * 0.001)
+    shared.drop(drag.player, drag.moved ? drag.slot : null, velocity)
+    if (shared.guest()) {
+      cancel(velocity, false)
+      return
+    }
     if (drag.player < players.length && drag.slot === field) walkers.drop(drag.player, velocity)
     if (drag.player < players.length)
       positions = drag.moved ? place(positions, drag.player, drag.slot) : toggle(positions, drag.player)
-    cancel(velocity)
+    cancel(velocity, false)
   }
-  function cancel(velocity?: Velocity) {
+  function cancel(velocity?: Velocity, notify = true) {
+    if (drag && notify) shared.release(drag.player)
     if (drag && drag.player >= players.length)
       walkers.hold(drag.player - players.length, false, velocity)
     if (drag && drag.player < players.length) walkers.hold(drag.player + 3, false)
@@ -549,7 +658,10 @@ async function start() {
     show(
       'How to play',
       games.help ??
-        'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
+        (room.live
+          ? 'You can both move Sprunkis. Grab one from your friend’s hand to take over. Games brings both players back to the menu.\n\n'
+          : '') +
+          'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
           'The first voice starts immediately. A clock marks voices waiting for the next loop. Lift J, E or the little T-rex, then flick and release to toss them. A gentle release sets them down. Try bouncing a visitor into a friend.' +
           '\n\n' +
           (band.original
@@ -557,29 +669,45 @@ async function start() {
             : 'Built-in synths'),
     )
   element('clear').onclick = () => {
+    if (shared.guest()) {
+      room.send({ type: 'clear' })
+      return
+    }
     positions.fill(home)
     cancel()
   }
   element('sound').onclick = () => {
     band.unlock()
     band.muted = !band.muted
+    book.mute(band.muted)
+    soundIcon()
+    band.sync(games.active || menu.open ? [] : stageOnly(positions))
+  }
+  function soundIcon() {
     const sound = element('sound')
     sound.title = band.muted ? 'Unmute' : 'Mute'
     sound.setAttribute('aria-label', sound.title)
     menu.draw()
     element('waves').setAttribute('d', band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
-    band.sync(games.active ? [] : stageOnly(positions))
   }
   players.forEach(
     ({ label }, i) =>
       (label.onclick = () => {
         band.unlock(i)
+        if (shared.guest()) {
+          room.send({ type: 'toggle', i })
+          return
+        }
         positions = toggle(positions, i)
         cancel()
       }),
   )
   element('mix').hidden = false
   element('mix').onclick = () => {
+    if (shared.guest()) {
+      room.send({ type: 'shuffle' })
+      return
+    }
     band.unlock()
     const free = pods.map((_, i) => i)
     const choices = players.map((_, i) => i).filter((i) => positions[i] !== field && i !== blackIndex)
@@ -606,7 +734,8 @@ async function start() {
     timer(frame.seconds, band.running, frame.xr, band.duration)
     if (!drag) status()
     if (night) dusk?.step(time, frame.xr)
-    walkers.update(dt, time, hovered, night)
+    if (!menu.open) shared.frame(dt)
+    walkers.update(dt, time, hovered, night, shared.guest() && !menu.open)
     players.forEach(
       (p, i) =>
         visible(i) &&
@@ -614,7 +743,7 @@ async function start() {
           frame,
           positions[i],
           hovered === i,
-          drag?.player === i,
+          drag?.player === i || shared.held === i,
           band.waiting(i),
           band.energy(i, frame.seconds),
           positions[i] === field ? walkers.actors[i + 3] : undefined,

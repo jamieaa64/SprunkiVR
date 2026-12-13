@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { blaster } from './blaster'
 import { hop } from './hop'
+import { duo } from './duo'
 import { city } from './city'
 import { vec, type Button, type Mode, type Hero, type Parts, type Game } from './common'
 
@@ -145,11 +146,25 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     document.body.dataset.game = m
     table.visible = active
     if (m === 'vanilla') return
-    const id = m === 'city' ? m : m + who
-    if (!games.has(id))
-      games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
-    game = games.get(id)!
-    title.textContent = game.title + (m === 'city' ? '' : ' · ' + who)
+    const { book, room } = parts
+    const id = book.active + m + (m === 'city' ? '' : who)
+    if (room.live) {
+      const build = m === 'hop' ? hop : blaster
+      const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
+      const key = 'pair' + m + first + room.role
+      if (!games.has(key)) games.set(key, build(parts, first))
+      const pair = games.get(key)!
+      pair.action('again')
+      game = duo(pair, room)
+    } else {
+      if (!games.has(id))
+        games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
+      game = games.get(id)!
+    }
+    title.textContent =
+      game.title +
+      (m === 'city' ? '' : ' · ' + who) +
+      (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()
     return game.sky
@@ -222,6 +237,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
       fire: keys.has('Space') || trigger,
     }
     game.update(Math.min(0.05, dt), input)
+    if (game.best) parts.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
     ui.visible = xr
     if (xr) {
@@ -272,6 +288,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
   }
   return {
     select,
+    receive(m: import('../social/link').Message) {
+      game?.receive?.(m)
+    },
     update,
     point,
     pan(id: number, dx: number) {

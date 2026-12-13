@@ -715,3 +715,59 @@ h2 {
     margin-top: 8vh;
   }
 }
+
+.categories button {
+  font-size: 2.85cqw;
+}
+.categories #players {
+  flex: 0.59;
+  background: #245589;
+}
+.categories #players[aria-pressed='true'] {
+  background: #85edc1;
+}
+#social {
+  position: relative;
+  aspect-ratio: 1200/740;
+}
+#social > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  text-align: center;
+  font-weight: 700;
+  padding: 0 0.9cqw;
+  color: var(--ink);
+  border: 0.55cqw solid var(--ink);
+  border-radius: 3.7cqw;
+}
+#social button {
+  box-shadow: 0 0.65cqw var(--ink);
+}
+#social button:active {
+  transform: translateY(0.4cqw);
+}
+#room-code,
+#entry {
+  letter-spacing: 0.7cqw;
+}
+#choices[hidden] {
+  display: none;
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  .categories button {
+    font-size: 3.35cqw;
+    line-height: 1.04;
+  }
+  #social {
+    aspect-ratio: 1.09;
+  }
+  #social button {
+    border-radius: 5cqw;
+  }
+}
+
+#choices.paired.collection {
+  grid-template-columns: repeat(2, 1fr);
+}

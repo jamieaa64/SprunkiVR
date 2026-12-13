@@ -3,6 +3,10 @@ import { shape } from './shape'
 import { createPortrait } from './characters'
 import type { Mode, Hero } from './arcade/common'
 
+import { lobby } from './social/lobby'
+import type { Link } from './social/link'
+import type { profiles } from './social/saves.mjs'
+
 type Cast = { id: string }[]
 
 // Render the game's own meshes once. A cover never starts a voice, downloads
@@ -42,6 +46,10 @@ export function library(
   reset: () => void,
   start: (mode: Mode, hero: Hero) => void,
   enable: (on: boolean) => void,
+  book: ReturnType<typeof profiles>,
+  room: Link,
+  changeProfile: (i: number) => void,
+  unlock: () => void,
 ) {
   const byId = (id: string) => document.getElementById(id)!
   const thumbnail = byId('thumbnail') as HTMLCanvasElement
@@ -59,6 +67,43 @@ export function library(
     y = 0
   let choose: Mode | undefined
   let selected: Mode = 'vanilla'
+  let social = false
+  let invitation: { mode: Mode; hero: Hero } | undefined
+  let pending: { mode: Mode; hero: Hero } | undefined
+  const people = lobby(
+    book,
+    room,
+    changeProfile,
+    reflect,
+    () => category(false),
+    unlock,
+    () => !!pending,
+  )
+  function showPeople() {
+    if (invitation && room.live) room.send({ type: 'menu' })
+    social = true
+    choose = invitation = undefined
+    challenge = false
+    reflect()
+  }
+  function roomChanged() {
+    invitation = pending = undefined
+    if (!open) {
+      open = true
+      reset()
+    }
+    people.close()
+    showPeople()
+  }
+  function follow(mode: Mode, hero: Hero, night: boolean) {
+    social = false
+    other = mode !== 'vanilla'
+    if ((night || mode === 'blaster') && !allowed) {
+      invitation = { mode, hero }
+      open = true
+      gate()
+    } else play(mode, hero)
+  }
   const canvas = document.createElement('canvas')
   canvas.width = 1200
   canvas.height = 900
@@ -103,6 +148,28 @@ export function library(
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
   function play(mode: Mode, hero: Hero = 'E') {
+    if (room.live && mode === 'city') return
+    if (room.live && room.role === 'host') {
+      // Stay in the lobby until the other player is through their own Phase 2 gate.
+      pending = { mode, hero }
+      room.send({
+        type: 'play',
+        mode,
+        hero: hero === 'E' ? 'J' : 'E',
+        enabled: allowed && mode === 'vanilla',
+      })
+      showPeople()
+      return
+    }
+    launch(mode, hero)
+  }
+  function confirmed() {
+    if (pending) launch(pending.mode, pending.hero)
+  }
+  function launch(mode: Mode, hero: Hero) {
+    pending = undefined
+    social = false
+    invitation = undefined
     open = false
     choose = undefined
     challenge = false
@@ -111,14 +178,23 @@ export function library(
     reflect()
   }
   function category(alt: boolean) {
+    if (pending) {
+      pending = undefined
+      room.send({ type: 'menu' })
+    }
+    if (room.state !== 'idle' && (!room.live || room.role === 'guest')) return showPeople()
+    people.close()
+    social = false
     other = alt
     choose = undefined
     challenge = false
     reflect()
   }
-  function games() {
-    reset()
+  function games(notify = true) {
+    pending = invitation = undefined
+    if (notify && room.live) room.send({ type: 'menu' })
     open = true
+    reset()
     category(selected !== 'vanilla')
   }
   function gate() {
@@ -139,6 +215,10 @@ export function library(
         allowed = true
         challenge = false
         enable(true)
+        if (invitation) {
+          play(invitation.mode, invitation.hero)
+          return
+        }
       } else {
         answer = ''
         error = true
@@ -147,6 +227,11 @@ export function library(
     reflect()
   }
   window.addEventListener('keydown', (e) => {
+    if (open && social && people.editing && !e.metaKey && !e.ctrlKey) {
+      if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
+      if (!e.repeat) people.key(e.key)
+      return
+    }
     if (!open || !challenge || e.repeat) return
     if (/^\d$/.test(e.key)) input(e.key)
     if (e.key === 'Backspace') input('Clear')
@@ -186,7 +271,7 @@ export function library(
       return [
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
         entry('hop', 'Meadow Hop', 'Jump & collect'),
-        entry('city', 'Sprunki City', 'Build & ride'),
+        ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
       ]
     const list = [entry('vanilla', 'Vanilla Phase 1', '')]
     if (full)
@@ -217,73 +302,91 @@ export function library(
       panel.rotation.x = -0.32
       panel.scale.set(2.13, 1.598, 1)
       for (const alt of [false, true]) {
-        const x = alt ? 613 : 13
+        const x = alt ? 745 : 13
         pill(
           x,
           13,
-          574,
+          442,
           104,
-          alt === other ? '#ffe266' : '#7055db',
+          !social && alt === other ? '#ffe266' : '#7055db',
           byId(alt ? 'other' : 'regular').textContent!,
           43,
-          alt === other ? ink : 'white',
+          !social && alt === other ? ink : 'white',
         )
-        hits.push({ x, y: 13, w: 574, h: 104, action: () => category(alt) })
+        hits.push({ x, y: 13, w: 442, h: 104, action: () => category(alt) })
       }
-      if (choose || challenge)
-        pill(
-          16,
-          148,
-          1168,
-          100,
-          '#fffdf5',
-          (challenge ? 'Scary Phase 2 • ' : '') + byId('prompt').textContent!,
-          47,
-        )
-      const actions = items()
-      actions.forEach(({ label, picture, action, lit }, i) => {
-        let x = 18,
-          y = 150,
-          w = 1164,
-          h = full ? 585 : 705
-        if (challenge) {
-          x += (i % 3) * 396
-          y = 276 + Math.floor(i / 3) * 151
-          w = 372
-          h = 128
-        } else if (choose) {
-          x += i * 594
-          y = 282
-          w = 570
-          h = 591
-        } else if (other) {
-          x += i * 396
-          y = 208
-          w = 372
-          h = 597
-        } else if (i) {
-          y = 764
-          h = 112
+      pill(
+        470,
+        13,
+        260,
+        104,
+        social ? '#85edc1' : '#245589',
+        byId('players').textContent!,
+        40,
+        social ? ink : 'white',
+      )
+      hits.push({ x: 470, y: 13, w: 260, h: 104, action: showPeople })
+      if (social) {
+        for (const { x, y, w, h, label, bg, action, size } of people.cards()) {
+          pill(x, y + 144, w, h, bg, label, size)
+          if (action) hits.push({ x, y: y + 144, w, h, action })
         }
-        hits.push({ x, y, w, h, action })
-        pill(x, y, w, h, lit ? '#84edbf' : '#fffdf5', picture ? '' : label, 52)
-        if (!picture) return
-        const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
-        const ih = h - 145
-        if (img && (img instanceof HTMLCanvasElement || img.naturalWidth)) {
-          const width = img instanceof HTMLCanvasElement ? img.width : img.naturalWidth
-          const height = img instanceof HTMLCanvasElement ? img.height : img.naturalHeight
-          const s = Math.min((w - 36) / width, ih / height)
-          ctx.drawImage(
-            img,
-            x + (w - width * s) / 2,
-            y + 18 + (ih - height * s) / 2,
-            width * s,
-            height * s,
+      } else {
+        if (choose || challenge)
+          pill(
+            16,
+            148,
+            1168,
+            100,
+            '#fffdf5',
+            (challenge ? 'Scary Phase 2 • ' : '') + byId('prompt').textContent!,
+            47,
           )
-        }
-        pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
-      })
+        const actions = items()
+        actions.forEach(({ label, picture, action, lit }, i) => {
+          let x = 18,
+            y = 150,
+            w = 1164,
+            h = full ? 585 : 705
+          if (challenge) {
+            x += (i % 3) * 396
+            y = 276 + Math.floor(i / 3) * 151
+            w = 372
+            h = 128
+          } else if (choose) {
+            x += i * 594
+            y = 282
+            w = 570
+            h = 591
+          } else if (other) {
+            x += i * (room.live ? 594 : 396)
+            y = 208
+            w = room.live ? 570 : 372
+            h = 597
+          } else if (i) {
+            y = 764
+            h = 112
+          }
+          hits.push({ x, y, w, h, action })
+          pill(x, y, w, h, lit ? '#84edbf' : '#fffdf5', picture ? '' : label, 52)
+          if (!picture) return
+          const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
+          const ih = h - 145
+          if (img && (img instanceof HTMLCanvasElement || img.naturalWidth)) {
+            const width = img instanceof HTMLCanvasElement ? img.width : img.naturalWidth
+            const height = img instanceof HTMLCanvasElement ? img.height : img.naturalHeight
+            const s = Math.min((w - 36) / width, ih / height)
+            ctx.drawImage(
+              img,
+              x + (w - width * s) / 2,
+              y + 18 + (ih - height * s) / 2,
+              width * s,
+              height * s,
+            )
+          }
+          pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
+        })
+      }
     } else {
       panel.position.set(0, 3.04, -2.67)
       panel.rotation.x = 0
@@ -313,8 +416,15 @@ export function library(
     document.body.classList.toggle('picking', open)
     section.hidden = !open || renderer.xr.isPresenting
     panel.visible = renderer.xr.isPresenting
-    byId('regular').setAttribute('aria-pressed', String(!other))
-    byId('other').setAttribute('aria-pressed', String(other))
+    byId('regular').setAttribute('aria-pressed', String(!social && !other))
+    byId('other').setAttribute('aria-pressed', String(!social && other))
+    byId('players').textContent = room.live
+      ? book.current.name + ' + ' + room.peer
+      : 'Players · ' + book.current.name
+    byId('players').setAttribute('aria-pressed', String(social))
+    byId('social').hidden = !social
+    shelf.hidden = social
+    if (social) people.render()
     const prompt = byId('prompt')
     prompt.textContent = challenge
       ? (error ? 'Try again   ' : '') + x + ' + ' + y + ' = ' + answer.padEnd(2, '_')
@@ -324,9 +434,10 @@ export function library(
     prompt.hidden = !choose && !challenge
     byId('explain').hidden = !challenge
     shelf.className = challenge ? 'keypad' : choose ? 'heroes' : other ? 'collection' : 'regular'
+    shelf.classList.toggle('paired', room.live)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
-    for (const item of items()) {
+    for (const item of social ? [] : items()) {
       const b = document.createElement('button')
       b.id = item.id
       b.onclick = item.action
@@ -363,7 +474,8 @@ export function library(
     }
     draw()
   }
-  byId('games').onclick = games
+  byId('games').onclick = () => games()
+  byId('players').onclick = showPeople
   byId('regular').onclick = () => category(false)
   byId('other').onclick = () => category(true)
   document.fonts.ready.then(draw)
@@ -389,6 +501,15 @@ export function library(
     return true
   }
   return {
+    follow,
+    confirmed,
+    roomChanged,
+    remoteMenu: () => games(false),
+    clearGate() {
+      allowed = false
+      challenge = false
+      invitation = undefined
+    },
     reflect,
     draw,
     select,

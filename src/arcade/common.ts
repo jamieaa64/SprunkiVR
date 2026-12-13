@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createHero, type Hero } from '../characters'
+import type { profiles } from '../social/saves.mjs'
+import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
 export type Mode = 'vanilla' | 'blaster' | 'hop' | 'city'
@@ -14,11 +16,15 @@ export interface Game {
   help: string
   controls: () => Button[]
   status: () => string
-  action: (key: string) => void
-  point?: (ray: T.Ray, down: boolean) => void
+  action: (key: string, seat?: number) => void
+  point?: (ray: T.Ray, down: boolean, seat?: number) => void
   pan?: (dx: number) => void
-  release?: () => void
-  update: (dt: number, input: Input) => void
+  release?: (seat?: number) => void
+  pack?: () => number[]
+  apply?: (frame: number[]) => void
+  receive?: (m: Message) => void
+  best?: () => number
+  update: (dt: number, input: Input, guest?: Input) => void
   // The same virtual camera defines the desktop view and the XR table placement.
   camera: (
     aspect: number,
@@ -26,6 +32,8 @@ export interface Game {
   ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean }
 }
 export type Parts = {
+  book: ReturnType<typeof profiles>
+  room: Link
   actor: (index: number) => T.Group
   sound: (a: number, b?: number, seconds?: number) => void
 }

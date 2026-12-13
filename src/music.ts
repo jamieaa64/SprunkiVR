@@ -160,7 +160,7 @@ export class Band {
     return pending
   }
 
-  sync(positions: number[]) {
+  sync(positions: number[], hostSeconds = 0) {
     const ctx = this.ctx
     if (!ctx) return
     const now = ctx.currentTime
@@ -168,7 +168,11 @@ export class Band {
     const empty = this.clock.epoch === null
     this.clock = schedule(this.clock, positions, now, this.duration)
     if (this.clock.epoch === null) this.starting = undefined
-    else if (empty) {
+    else if (empty && hostSeconds > 0) {
+      // Joining a running mix starts at the host's phrase offset.
+      this.clock.epoch = now - hostSeconds
+      this.clock.cues = this.clock.cues.map((cue) => (cue === null ? null : now))
+    } else if (empty) {
       // On a cold Wi-Fi load, wait for the first drop (or entire shuffle)
       // to decode. Otherwise starting partway through could lose the first kick.
       const first = this.clock.cues.flatMap((cue, i) => (cue === null ? [] : [this.load(i)]))

@@ -1,6 +1,6 @@
 # SprunkiVR
 
-SprunkiVR runs from static files on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
+SprunkiVR runs on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. Solo games run from static files. Two-player games use a small invitation service and a direct browser connection. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
 
 ## Start on the Mac
 
@@ -16,6 +16,26 @@ Use Node 22.12 or later and npm. In the project directory, run `npm ci` once. Th
 The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If another interface is in use, replace the tablet host argument with its private IPv4 address and pass the same address to `npm run quest -- <address>`. Keep devices on the same trusted Wi-Fi, avoid guest isolation, and keep the Mac awake. Allow incoming connections for Node if macOS asks. Anyone who can reach these ports can play and fetch the selected assets. Keep them off public networks and do not forward them on your router.
 
 ## Play
+
+### Players and local saves
+
+Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
+
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 starts off and Mr Black stays locked after reloading or changing profiles. Arcade rounds start fresh after a reload.
+
+The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles.
+
+### Play together
+
+1. Open **Players** on both devices. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
+2. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
+3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
+4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J and the other player gets the remaining hero. Each player must pass their own maths check to enable scary content. Either player can back out.
+5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload or lost connection also ends the session. Create a new code to reconnect.
+
+In **Vanilla** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
+
+In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the flag. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
 ### Vanilla Phase 1
 
@@ -49,7 +69,7 @@ Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small windo
 - **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 - **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
-City saves edits locally and updates the save every five seconds during play. Each browser and address has its own save. Switching between the Mac, a Wi-Fi address and a hosted site starts separate towns.
+City saves edits and updates the selected profile every five seconds during play. Opening City in slot 1 imports an existing town from the original local storage save and keeps that copy up to date.
 
 ## Quest 3
 
@@ -116,7 +136,13 @@ Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` 
 
 ### Static hosting and Vercel
 
-A clean checkout includes the full game. Use the Vite preset, `npm run build` and output directory `dist`. No backend, local extraction, development certificate or environment variables are needed. The build includes the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR.
+Deploy the repository root with the Vite preset, `npm run build` and output directory `dist`. The checkout includes all the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR. Uploading `dist` alone supports solo games only.
+
+[The Vercel function](api/room.js) handles same-origin POST requests to `/api/room` and stores short-lived invitations in [Vercel Runtime Cache](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package). Keep the function in one region so both devices read the same cache. A cache eviction can expire an invitation early. Use **Create Server** again if this happens. On the Mac the [Vite plugin](server/local.mjs) shares temporary invitation files between local servers running under the same user. Local and hosted codes are separate.
+
+The invitation service exchanges initials and WebRTC connection descriptions. After approval only a data channel connects the two browsers. The host runs the shared simulation. No voice, video, account or chat is involved. A direct connection can reveal network addresses to the other player. Play with someone you know.
+
+The default setup uses no external connection service. Start with both devices on the same Wi-Fi and turn off client isolation on that network if needed. To try different networks you can set `VITE_STUN_URL` to a trusted public STUN address before building. This value is visible to clients. No TURN relay is configured, so some routers and firewalls will prevent a connection.
 
 The local preview servers and Vercel use the headers in [vercel.json](vercel.json). The [content security policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) restricts scripts, audio and connections to the same origin and disallows framing. The permissions policy permits [WebXR tracking](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/xr-spatial-tracking) and fullscreen on the same origin and disables camera, microphone and geolocation APIs. The Vite development server uses its own hot reload connection.
 
@@ -132,9 +158,12 @@ npm run build
 npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
+npm run test:multiplayer
 npm run test:render
 npm run test:night
 ```
+
+The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.
 
 The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
 

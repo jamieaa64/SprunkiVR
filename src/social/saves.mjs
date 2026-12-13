@@ -1,0 +1,153 @@
+import { cast } from '../characters/catalog.mjs'
+import { field, home, slots } from '../mix.mjs'
+import { types, cols, rows, town } from '../arcade/town.mjs'
+
+export const initial = (value) =>
+  typeof value === 'string' && /^[A-Za-z]$/.test(value) ? value.toUpperCase() : ''
+export function validMix(list, count = cast.length) {
+  if (!Array.isArray(list) || list.length !== count) return false
+  const used = new Set()
+  for (const slot of list) {
+    if (!Number.isInteger(slot) || slot < field || slot >= slots || used.has(slot)) return false
+    if (slot >= 0) used.add(slot)
+  }
+  return true
+}
+
+// Two characters per plot preserve construction progress to 1%. The whole
+// town, including up to twelve vehicles, fits comfortably in one cookie.
+export function packTown(save) {
+  return [
+    save.people,
+    save.plots
+      .map(({ type, progress }) =>
+        ((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)).toString(36).padStart(2, '0'),
+      )
+      .join(''),
+    save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
+  ]
+}
+export function unpackTown(data) {
+  if (
+    !Array.isArray(data) ||
+    typeof data[1] !== 'string' ||
+    data[1].length !== rows * cols * 2 ||
+    !/^[0-9a-z]+$/.test(data[1]) ||
+    !Array.isArray(data[2])
+  )
+    return
+  const plots = data[1].match(/../g).map((pair) => {
+    const n = parseInt(pair, 36)
+    return { type: n < 101 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 }
+  })
+  const units = data[2].slice(0, 12).map((u) => ({ kind: types[u?.[0]], at: u?.[1] }))
+  return town({ version: 1, people: data[0], plots, units }).save()
+}
+
+export function profiles(doc = document) {
+  const key = (i) => 'sprunkivr_p' + i
+  function read(name) {
+    try {
+      const entry = doc.cookie.split('; ').find((c) => c.startsWith(name + '='))
+      if (entry) return JSON.parse(decodeURIComponent(entry.substring(name.length + 1)))
+    } catch {}
+  }
+  let available = true
+  function write(name, value) {
+    const raw = encodeURIComponent(JSON.stringify(value))
+    try {
+      doc.cookie =
+        name +
+        '=' +
+        raw +
+        '; Max-Age=31536000; Path=/; SameSite=Strict' +
+        (doc.location.protocol === 'https:' ? '; Secure' : '')
+      if (!doc.cookie.split('; ').includes(name + '=' + raw)) available = false
+    } catch {
+      available = false
+    }
+  }
+  const list = [0, 1, 2].map((i) => {
+    const raw = read(key(i))
+    return {
+      name: initial(raw?.name) || 'ABC'[i],
+      mix: validMix(raw?.mix) ? raw.mix : cast.map(() => home),
+      town: unpackTown(raw?.city),
+      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 43 ? raw.hop : 0,
+      blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
+      muted: raw?.muted === true,
+    }
+  })
+  let active = read('sprunkivr_slot')
+  if (![0, 1, 2].includes(active)) active = 0
+  function persist() {
+    const { town, ...data } = list[active]
+    write(key(active), { ...data, city: town ? packTown(town) : undefined })
+  }
+  return {
+    list,
+    get active() {
+      return active
+    },
+    get current() {
+      return list[active]
+    },
+    get available() {
+      return available
+    },
+    select(i) {
+      if (![0, 1, 2].includes(i)) return
+      active = i
+      write('sprunkivr_slot', active)
+      persist()
+    },
+    rename(letter) {
+      if (!initial(letter)) return false
+      list[active].name = initial(letter)
+      persist()
+      return true
+    },
+    mix(positions) {
+      const next = positions.slice(0, cast.length)
+      if (!validMix(next) || next.every((p, i) => list[active].mix[i] === p)) return
+      list[active].mix = next
+      persist()
+    },
+    best(mode, n) {
+      if ((mode === 'hop' || mode === 'blaster') && n > list[active][mode]) {
+        list[active][mode] = n
+        persist()
+      }
+    },
+    mute(value) {
+      list[active].muted = value
+      persist()
+    },
+    city() {
+      const slot = active
+      const legacy = 'sprunkivr.city.1'
+      if (!list[slot].town && slot === 0)
+        try {
+          const raw = doc.defaultView?.localStorage.getItem(legacy)
+          if (raw && raw.length <= 65536) {
+            list[slot].town = town(JSON.parse(raw)).save()
+            persist()
+          }
+        } catch {}
+      return {
+        load: () => list[slot].town,
+        save(value) {
+          if (slot !== active) return false
+          list[slot].town = value
+          persist()
+          // Maintain the original town for existing installations.
+          if (slot === 0)
+            try {
+              doc.defaultView?.localStorage.setItem(legacy, JSON.stringify(value))
+            } catch {}
+          return available
+        },
+      }
+    },
+  }
+}

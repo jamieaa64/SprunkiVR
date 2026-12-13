@@ -1,0 +1,245 @@
+// Use the same origin only for introductions. After approval both browsers
+// exchange game state over an ordered, data-only WebRTC channel.
+type Invitation = {
+  code?: string
+  token?: string
+  request?: string
+  offer?: string
+  answer?: string
+  name?: string
+  status?: string
+  error?: string
+}
+export type Message = { type: string; [k: string]: unknown }
+export type Role = 'host' | 'guest'
+async function post(body: object) {
+  const r = await fetch('/api/room', {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  })
+  if (!r.headers.get('content-type')?.includes('application/json'))
+    throw Error('Room service unavailable. Restart the local server.')
+  const data: Invitation = await r.json()
+  if (data.error || !r.ok) throw Error(data.error || 'Server unavailable')
+  return data
+}
+async function localDescription(pc: RTCPeerConnection) {
+  await pc.setLocalDescription()
+  if (pc.iceGatheringState !== 'complete')
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 3000)
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === 'complete') {
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+    })
+  return pc.localDescription!.sdp
+}
+export function link(events: {
+  change: () => void
+  connected: () => void
+  ended: () => void
+  receive: (m: Message) => void
+}) {
+  let code = '',
+    token = '',
+    peer = '',
+    error = '',
+    role: Role = 'host',
+    state: 'idle' | 'busy' | 'hosting' | 'waiting' | 'connected' = 'idle'
+  let request: Invitation | undefined,
+    pc: RTCPeerConnection | undefined,
+    channel: RTCDataChannel | undefined
+  let timer = 0,
+    version = 0
+  const send = (m: Message) => {
+    if (state !== 'connected' || channel?.readyState !== 'open') return
+    // Skip stale poses under load, but always deliver placements and releases.
+    if (
+      channel.bufferedAmount > 131072 &&
+      (m.type === 'motion' || m.type === 'walkers' || (m.type === 'arcade' && m.kind === 'frame'))
+    )
+      return
+    channel.send(JSON.stringify(m))
+  }
+  function leave(reason = '') {
+    const playing = state === 'connected'
+    if (playing) send({ type: 'leave' })
+    else if (token)
+      void post({ op: role === 'host' ? 'close' : 'withdraw', code, token }).catch(() => {})
+    version++
+    clearTimeout(timer)
+    state = 'idle'
+    channel?.close()
+    pc?.close()
+    pc = channel = undefined
+    peer = token = code = ''
+    request = undefined
+    error = reason
+    if (playing) events.ended()
+    events.change()
+  }
+  window.addEventListener('pagehide', () => leave())
+  function run(job: (v: number) => Promise<void>) {
+    const v = version
+    void job(v).catch((e) => {
+      if (version === v)
+        leave(
+          e instanceof Error && !(e instanceof DOMException)
+            ? e.message
+            : 'Could not connect. Try again.',
+        )
+    })
+  }
+  function connection(v: number) {
+    if (!window.RTCPeerConnection) throw Error('Open the HTTPS game for multiplayer')
+    const stun = import.meta.env.VITE_STUN_URL
+    const rtc = (pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] }))
+    const timeout = () => {
+      if (v === version) leave('Connection lost. Try the same Wi-Fi.')
+    }
+    rtc.onconnectionstatechange = () => {
+      if (rtc.connectionState === 'failed') timeout()
+    }
+    function attach(c: RTCDataChannel) {
+      if (channel || v !== version || c.label !== 'sprunki-v1') {
+        c.close()
+        return
+      }
+      channel = c
+      c.onopen = () => {
+        if (v !== version) return
+        clearTimeout(timer)
+        state = 'connected'
+        token = ''
+        request = undefined
+        events.connected()
+        events.change()
+      }
+      c.onclose = timeout
+      c.onmessage = (e) => {
+        if (v !== version || state !== 'connected') return
+        try {
+          if (typeof e.data !== 'string' || e.data.length > 16384) throw Error()
+          const m = JSON.parse(e.data)
+          if (m?.type === 'leave') leave('Other player left')
+          else if (typeof m?.type === 'string') events.receive(m)
+        } catch {
+          leave('Invalid game message')
+        }
+      }
+    }
+    if (role === 'guest') attach(rtc.createDataChannel('sprunki-v1'))
+    else rtc.ondatachannel = (e) => attach(e.channel)
+    return rtc
+  }
+  function deadline() {
+    clearTimeout(timer)
+    timer = window.setTimeout(() => leave('Could not connect. Try the same Wi-Fi.'), 16000)
+  }
+  async function poll(v: number) {
+    const data = await post({ op: role === 'host' ? 'check' : 'poll', code, token })
+    if (v !== version || state === 'connected') return
+    if (role === 'host') {
+      if (request?.request !== data.request) {
+        request = data.request ? data : undefined
+        events.change()
+      }
+    } else if (data.status === 'rejected') {
+      leave('Request rejected')
+      return
+    } else if (data.status === 'accepted') {
+      peer = data.name!
+      deadline()
+      await pc!.setRemoteDescription({ type: 'answer', sdp: data.answer! })
+      return
+    }
+    timer = window.setTimeout(() => run(poll), 1100)
+  }
+  function open(name: string, invite?: string) {
+    if (state !== 'idle') return
+    error = ''
+    role = invite ? 'guest' : 'host'
+    state = 'busy'
+    events.change()
+    run(async (v) => {
+      const offer = invite ? await localDescription(connection(v)) : undefined
+      if (v !== version) return
+      const data = await post({ op: invite ? 'join' : 'create', name, code: invite, offer })
+      if (v !== version) {
+        // Cancelling during a POST must not occupy the only waiting place.
+        void post({
+          op: invite ? 'withdraw' : 'close',
+          token: data.token,
+          code: invite ?? data.code,
+        }).catch(() => {})
+        return
+      }
+      token = data.token!
+      code = invite ?? data.code!
+      state = invite ? 'waiting' : 'hosting'
+      events.change()
+      await poll(v)
+    })
+  }
+  function decide(accept: boolean) {
+    const pending = request
+    if (!pending || role !== 'host' || state !== 'hosting') return
+    clearTimeout(timer)
+    const v = ++version
+    state = 'busy'
+    request = undefined
+    events.change()
+    run(async () => {
+      if (!accept) {
+        await post({ op: 'reject', token, code, request: pending.request })
+        if (v !== version) return
+        state = 'hosting'
+        events.change()
+        await poll(v)
+        return
+      }
+      peer = pending.name!
+      const rtc = connection(v)
+      await rtc.setRemoteDescription({ type: 'offer', sdp: pending.offer! })
+      const answer = await localDescription(rtc)
+      if (v !== version) return
+      deadline()
+      await post({ op: 'accept', token, code, request: pending.request, answer })
+    })
+  }
+  return {
+    open,
+    decide,
+    leave,
+    send,
+    get state() {
+      return state
+    },
+    get code() {
+      return code
+    },
+    get error() {
+      return error
+    },
+    get pending() {
+      return request?.name
+    },
+    get peer() {
+      return peer
+    },
+    get role() {
+      return role
+    },
+    get live() {
+      return state === 'connected'
+    },
+  }
+}
+export type Link = ReturnType<typeof link>
