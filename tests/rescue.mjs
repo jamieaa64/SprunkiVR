@@ -60,8 +60,9 @@ try {
     check(solo.status().includes('♥ 10'), 'initial lives')
     for (let i = 0; i < 2000 && !solo.status().startsWith('Try again'); i++) solo.update(dt, control(1))
     check(solo.status().startsWith('Try again') && solo.pack()[1] === 0, 'ten falls end a round')
+    check(solo.result()?.won === false && solo.result().summary.includes('rescued'), 'loss summary')
     solo.action('again')
-    check(solo.pack()[1] === 10, 'restart')
+    check(solo.pack()[1] === 10 && !solo.result(), 'restart')
     // Wait at the takeoff edge for the next patrol to enter jumping range.
     const edges = [4, 8.8, 13.3, 19, 22.6, 27, 32, 37]
     const targets = [0, 1, 2, -1, 3, 4, 5, 6]
@@ -137,6 +138,8 @@ try {
       }
       check(jumped && landed, 'a rescued friend jumps a gap independently and lands')
       check(game.status().includes('All 7 freed!'), game.status())
+      check(game.result()?.won && game.result().summary.includes('7 of 7 freed'), 'win summary')
+      if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
       check(game.best() === 43 && states.size === 4 && pauseTest, 'three stomps and parade required')
       game.action('again')
       check(

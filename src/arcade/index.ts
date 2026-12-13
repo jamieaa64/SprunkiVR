@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
+import { roundEnd } from './round-end'
 import { simon } from './simon'
 import { blaster } from './blaster'
 import { hop } from './hop'
@@ -23,6 +24,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
   const stick = thumbstick(strip, () => base.band.unlock())
+  const bar = document.getElementById('game-bar')!
+  const end = roundEnd(scene, base.sound, (choice) => {
+    if (!end.active) return
+    if (choice === 'games') document.getElementById('games')!.click()
+    else {
+      base.band.unlock()
+      game?.action('again')
+    }
+  })
   const ledger = document.createElement('div')
   ledger.id = 'city-ledger'
   ledger.hidden = true
@@ -55,7 +65,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const text = game.status()
     const data = game.ledger?.() ?? []
     const summary = data.join(' ')
-    const next = game.controls()
+    // The card owns Play again. Keep it in game.controls() for host validation.
+    const next = end.active ? [] : game.controls()
     const changed = next.length !== actions.length || next.some(([id], i) => id !== actions[i][0])
     if (
       !changed &&
@@ -176,6 +187,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     padX = padZ = 0
   }
   function stop() {
+    end.clear()
+    bar.hidden = false
     stick.show()
     game?.panel?.stop()
     game?.music?.(true)
@@ -188,6 +201,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (
       !game ||
       game.panel ||
+      end.active ||
       e.metaKey ||
       e.ctrlKey ||
       document.querySelector('dialog[open]') ||
@@ -239,6 +253,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (!games.has(id))
         games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
       game = games.get(id)!
+      if (game.result?.()) game.action('again')
       game.recast?.(pack)
     }
     title.textContent =
@@ -253,6 +268,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   function controllers(frame: XRFrame) {
     padX = padZ = 0
     trigger = false
+    if (end.active) return
     for (const src of frame.session.inputSources) {
       if (src.handedness === 'left') {
         padX = pad(src.gamepad?.axes[2])
@@ -267,6 +283,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   const plane = new T.Plane(vec(0, 0, 1), 0)
   const floor = new T.Plane(vec(0, 1, 0), 0)
   function hit(r: T.Ray) {
+    if (end.active) return end.hit(r)
     if (game?.panel) return game.panel.distance(r) !== undefined ? 'panel' : ''
     if (!ui.visible || !game) return ''
     ray.copy(r).applyMatrix4(inverse.copy(ui.matrixWorld).invert())
@@ -279,6 +296,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game) return
+    if (end.active) {
+      if (down) end.press(r)
+      return
+    }
     if (game.panel) {
       if (down) game.panel.press(r)
       return
@@ -341,9 +362,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     }
     game.update(Math.min(0.05, dt), input)
     game.music?.()
+    const result = game.result?.()
+    if (result && !end.active) {
+      resetInput()
+      stick.show()
+    }
+    end.update(result, xr, dt)
+    if (bar.hidden !== end.active) bar.hidden = end.active
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    ui.visible = xr && !game.panel
+    ui.visible = xr && !game.panel && !end.active
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the
       // world past the seat so both the head and tracked hands remain live.
@@ -383,6 +411,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (!game.panel) draw()
   }
   function distance(r: T.Ray) {
+    if (end.active) return end.distance(r)
     if (game?.panel) return game.panel.distance(r) ?? 3.35
     if (hit(r)) return r.origin.distanceTo(local.applyMatrix4(ui.matrixWorld))
     if (mode === 'hop') return 3.35
@@ -409,6 +438,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     distance,
     get mode() {
       return mode
+    },
+    get finished() {
+      return end.active
     },
     get active() {
       return !!game

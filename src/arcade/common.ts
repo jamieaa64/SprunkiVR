@@ -13,6 +13,7 @@ export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }
+export type RoundResult = { won: boolean; summary: string }
 export interface Game {
   world: T.Group
   sky: string
@@ -25,6 +26,7 @@ export interface Game {
   }
   controls: () => Button[]
   status: () => string
+  result?: () => RoundResult | undefined
   ledger?: () => string[]
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void

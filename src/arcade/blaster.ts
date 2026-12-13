@@ -263,6 +263,10 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
             ['move', me.move ? 'Tap to move' : 'Move here', me.move],
             ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
           ],
+    result() {
+      if (state !== 'lost' && state !== 'won') return
+      return { won: state === 'won', summary: 'Wave ' + wave + ' of 5   •   ' + score + ' tagged' }
+    },
     status: () => {
       const next = ranks[level(album.xp)]
       const progress = next ? next.reward + ' in ' + (next.at - album.xp) + ' XP' : 'Max level'

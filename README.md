@@ -91,6 +91,8 @@ Touchscreen controls appear automatically. In **Meadow Hop**, drag the stick lef
   - Earn faster notes at 5 XP, quicker movement at 15, an extra heart at 30 and a second bounce at 50. Upgrades carry over between rounds, heroes and packs on your profile. In a duo, the host’s level sets the team bonuses.
 - **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 characters to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black or Meteor three times to unlock the portal. Bring your followers to the portal to free them one at a time. The boss becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 
+When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
+
 ### Simon Says
 
 Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling. **Clear** erases the current entry and retry prompt on every device.
@@ -243,6 +245,7 @@ npm run build
 npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
+npm run test:round-end
 npm run test:simon
 npm run test:city
 npm run test:multiplayer

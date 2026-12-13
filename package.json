@@ -16,6 +16,7 @@
     "test:browser": "node tests/browser.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
+    "test:round-end": "node tests/round-end.mjs",
     "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs",
     "test:packs": "node tests/packs-browser.mjs",
     "test:city": "node tests/city-browser.mjs",

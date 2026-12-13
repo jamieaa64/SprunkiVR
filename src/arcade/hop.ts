@@ -251,6 +251,21 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
               ['jump', 'Jump', true],
               ['pause', paused ? 'Resume' : 'Pause'],
             ],
+    result() {
+      if (!ended) return
+      const won = ended === 'Finish!'
+      return {
+        won,
+        summary:
+          rescue.count() +
+          ' of ' +
+          rescue.total +
+          (won ? ' freed' : ' rescued') +
+          '   •   ' +
+          score +
+          (score === 1 ? ' note' : ' notes'),
+      }
+    },
     status() {
       const saved = rescue.count()
       if (ended === 'Finish!')

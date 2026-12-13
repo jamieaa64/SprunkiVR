@@ -295,7 +295,7 @@ async function start() {
       band.duration,
       clue,
       clue ? spot[clue] : '',
-      !menu.open && (!games.active || games.mode === 'blaster'),
+      !menu.open && !games.finished && (!games.active || games.mode === 'blaster'),
     )
   }
   function base(index: number) {

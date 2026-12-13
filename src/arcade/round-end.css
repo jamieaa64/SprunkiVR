@@ -1,0 +1,60 @@
+#round-end {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(96vw, 132dvh, 650px);
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  touch-action: manipulation;
+}
+#round-end::backdrop {
+  background: #15132eac;
+}
+#round-end canvas {
+  width: 100%;
+  height: auto;
+}
+#round-end button {
+  position: absolute;
+  background: transparent;
+  color: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: 1px;
+  transform: none;
+}
+#round-end button:hover {
+  background: #ffffff26;
+}
+#round-end button:active {
+  background: #33234324;
+}
+#round-end button:focus-visible {
+  outline: 4px solid #5a33ce;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #round-end[open] {
+    animation: round-arrival 320ms ease-out;
+  }
+}
+@keyframes round-arrival {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.87);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

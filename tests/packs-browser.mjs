@@ -163,6 +163,8 @@ try {
   )
   await page.waitForSelector('#tool-again', { timeout: 100000 })
   assert.match(await page.textContent('#score'), /All clear!/)
+  assert.match(await page.getAttribute('#round-end', 'aria-label'), /You did it! Wave 5 of 5/)
+  await wait(360)
   assert.match(await page.textContent('#city-ledger'), /Lv 5/)
   const earned = await saved()
   assert.equal(earned.sprunkiFoil, (1 << 19) - 1)

@@ -248,6 +248,18 @@ try {
   await click(host, 'hero-E')
   await wait(guest, '#tool-auto')
   for (const player of [host, guest]) assert.match(await player.textContent('#city-ledger'), /Dino/)
+  await click(host, 'tool-start')
+  await Promise.all([wait(host, '#tool-again'), wait(guest, '#tool-again')])
+  const result = (p) => p.getAttribute('#round-end', 'aria-label')
+  assert.match(await result(host), /Game over! Wave 1 of 5/)
+  assert.equal(await result(host), await result(guest))
+  await click(guest, 'tool-again')
+  for (const player of [host, guest]) {
+    await wait(player, '#tool-auto')
+    assert.equal(await player.locator('#round-end').count(), 0)
+    assert.match(await player.textContent('#city-ledger'), /♥ 3/)
+  }
+  console.log('Both players saw the same result and the guest restarted the round')
   await click(guest, 'tool-auto')
   await status(host, '[1-9] tagged')
   await status(guest, '[1-9] tagged')
