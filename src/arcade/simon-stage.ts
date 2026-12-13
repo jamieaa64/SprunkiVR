@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { group, bake, ball, disk, box, vec } from './common'
-import { puppet, type Star } from './simon-actor'
+import { createPerformer, type Star, type ActionAudio } from '../characters/actions'
 import { musician } from '../characters'
 
 const ink = '#2a2051'
@@ -115,7 +115,7 @@ function meadow(parent: T.Group) {
   return bake(rear)
 }
 
-export function showStage() {
+export function showStage(audio: ActionAudio) {
   const world = new T.Group()
   const rear = meadow(world)
   const speech = sign(world, true)
@@ -135,7 +135,7 @@ export function showStage() {
     bake(stage)
     const label = sign(holder)
     label.plate.position.set(0, -0.139, 1.056)
-    const performer = puppet(holder, id)
+    const performer = createPerformer(holder, id, audio)
     return { holder, label, performer, edge, name: musician(id).name }
   }
   const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
@@ -158,11 +158,11 @@ export function showStage() {
     cast.simon.performer.pose(clock, '', 0, busy, direction * 0.32)
     cast.simon.performer.anchor.rotation.z = 0.034 * Math.sin(clock * (busy ? 8 : 2))
   }
-  function act(id: Star, clock: number, cmd: string, p: number) {
+  function act(id: Star, clock: number, cmd: string, elapsed: number) {
     const actor = cast[id]
-    actor.performer.pose(clock, cmd, p, false, (pair && id === 'oren' ? 1 : -1) * 0.106)
+    actor.performer.sample(cmd, elapsed, clock, (pair && id === 'oren' ? 1 : -1) * 0.106)
     actor.label.paint(
-      cmd ? cmd[0].toUpperCase() + cmd.slice(1) + '!' : actor.name,
+      cmd === 'die' ? actor.name : cmd ? cmd[0].toUpperCase() + cmd.slice(1) + '!' : actor.name,
       cmd ? '#fffdf4' : actor.edge,
     )
   }
@@ -175,17 +175,20 @@ export function showStage() {
     const viewport = !xr && !dev ? window.visualViewport : null
     const visible = viewport ? Math.min(1, viewport.height / innerHeight) : 1
     const offset = viewport ? (viewport.offsetTop + viewport.height / 2) / innerHeight - 0.5 : 0
+    // Leave room for the halo and the balloon below the top controls, and
+    // for the spelling box below the feet. Keep the camera still across moves.
+    const framing = innerHeight * visible < 510 ? 6.95 : 6.35
     const height = Math.max(
-      xr ? 5.15 : dev && !split ? 7.12 : 5.75 / visible,
+      xr ? 5.15 : dev && !split ? 7.12 : framing / visible,
       w / (aspect * (split ? 0.635 : 0.94)),
     )
     const look = vec(
       split ? height * aspect * 0.164 : 0,
-      dev && !split && !xr ? 1.11 - 0.135 * height : xr ? 1.17 : 0.65 + offset * height,
+      dev && !split && !xr ? 1.11 - 0.135 * height : xr ? 1.17 : 1.09 + offset * height,
       0,
     )
     const distance = height / (2 * Math.tan(Math.PI / 10))
     return { eye: look.clone().add(vec(0, distance * 0.188, distance * 0.982)), look, fov: 36 }
   }
-  return { world, arrange, say, act, camera }
+  return { world, arrange, say, act, camera, stop: (id: Star) => cast[id].performer.stop() }
 }

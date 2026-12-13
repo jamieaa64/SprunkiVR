@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { commands, groups } from './commands.mjs'
 import type { missedWords } from './missed.mjs'
-import type { Star } from './simon-actor'
+import type { Star } from '../characters/actions'
 
 export const names = { oren: 'Oren', pinki: 'Pinki' }
 export const opposite = (star: Star): Star => (star === 'oren' ? 'pinki' : 'oren')

@@ -12,7 +12,11 @@ test('every gallery entry and alias selects exactly one move', () => {
   }
 })
 test('Simon understands sequences, punctuation, repeats and the longest matching phrase', () => {
-  assert.deepEqual(names('SIMON says: Oren, please jump twice, then pop!'), ['jump', 'jump', 'pop'])
+  assert.deepEqual(names('SIMON says: Oren, please jump twice, then pop!'), [
+    'jump once',
+    'jump once',
+    'pop',
+  ])
   assert.deepEqual(names('Pinki, do a back flip and clap your hands three times'), [
     'flip',
     'clap',
@@ -20,7 +24,7 @@ test('Simon understands sequences, punctuation, repeats and the longest matching
     'clap',
   ])
   assert.deepEqual(names('bounce a ball, then bounce'), ['bounce ball', 'bounce'])
-  assert.deepEqual(names('hop 3 times then explode'), ['jump', 'jump', 'jump', 'pop'])
+  assert.deepEqual(names('hop 3 times then explode'), ['jump once', 'jump once', 'jump once', 'pop'])
   assert.deepEqual(names('run 999999999 times'), Array(maxMoves).fill('run'))
   assert.deepEqual(routine('poppy overrun constructor __proto__'), [])
   assert.deepEqual(routine('x'.repeat(150) + ' jump'), [])
@@ -35,6 +39,13 @@ test('children can spell everyday words and longer phrases without shortcuts', (
   assert.deepEqual(names('blow up a balloon then pop bubbles'), ['balloon', 'bubbles'])
   assert.equal(commands[47].name, 'rocket')
   assert.equal(commands[71].name, 'teddy')
+  assert.equal(commands[77].name, 'look behind')
+  assert.deepEqual(names('jump, speak, die!'), ['jump', 'speak', 'die'])
+  assert.deepEqual(names('say hello then blow a bubble then pump up a balloon'), [
+    'speak',
+    'bubbles',
+    'balloon',
+  ])
   assert.deepEqual(names('look around, look left then look up'), ['look', 'look left', 'look up'])
   assert.deepEqual(names('Simon says look!'), ['look'])
 })

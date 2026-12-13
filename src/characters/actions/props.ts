@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { group, bake, ball, box, disk, cone, clamp } from './common'
+import { balloon, bubbles } from './air'
+import { group, bake, ball, box, disk, cone, clamp } from '../../arcade/common'
 
 const { sin, cos, PI } = Math
 const tau = 2 * PI
@@ -28,6 +29,29 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  look(g) {
+    const glasses = group(g)
+    box(glasses, ink, 0, 0.005, 0, 0.17, 0.036, 0.061)
+    for (const s of sides) {
+      const lens = group(glasses, 0.102 * s, 0, 0)
+      for (const [color, z, r, h] of [
+        [ink, 0, 0.094, 0.148],
+        [gold, 0.059, 0.097, 0.025],
+        [ink, 0.083, 0.103, 0.032],
+        [sky, 0.102, 0.081, 0.012],
+      ] as const) {
+        disk(lens, color, 0, 0, z, r, h).rotation.x = PI / 2
+      }
+      ball(lens, '#306bc6', 0, 0, 0.105, 0.065, 0.065, 0.015)
+      ball(lens, cream, -0.025, 0.029, 0.118, 0.023)
+    }
+    bake(glasses)
+    return (_p, e) => {
+      g.scale.setScalar(1)
+      glasses.scale.setScalar(e)
+      glasses.position.set(0, -0.194 * (1 - e), 0.286)
+    }
+  },
   cat(g) {
     for (const s of sides) {
       cone(g, ink, s * 0.153, 0.161, 0.04, 0.086, 0.178).rotation.z = -s * 0.27
@@ -115,30 +139,42 @@ function cake(g: T.Group) {
   }
 }
 
-function bubbles(g: T.Group) {
-  const wand = group(g, 0, 0.403, 0.29)
-  hoop(wand, gold, 0, 0, 0, 0.055, 0.009)
-  box(wand, red, 0.076, -0.095, 0, 0.022, 0.149, 0.021).rotation.z = 0.68
-  bake(wand)
-  const floating = Array.from({ length: 6 }, (_, i) => {
-    const bubble = group(g)
-    hoop(bubble, [sky, pink, mint][i % 3], 0, 0, 0, 0.067, 0.006)
-    ball(bubble, cream, -0.034, 0.035, 0.028, 0.015)
-    ball(bubble, cream, -0.047, 0.01, 0.035, 0.007)
-    return bake(bubble)
+function speech(g: T.Group) {
+  // Only fixed greetings are drawn. The player's input never becomes dialogue.
+  const cards = ['Hi!', 'Hello!'].map((text) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 448
+    canvas.height = 204
+    const ctx = canvas.getContext('2d')!
+    for (const inset of [0, 11]) {
+      ctx.fillStyle = inset ? '#fffdf0' : ink
+      ctx.beginPath()
+      ctx.roundRect(4 + inset, 4 + inset, 440 - inset * 2, 153 - inset * 2, 65)
+      ctx.moveTo(155 + inset * 2, 142 - inset)
+      ctx.lineTo(190, 198 - inset * 2)
+      ctx.lineTo(246 - inset * 2, 142 - inset)
+      ctx.fill()
+    }
+    ctx.font = '700 100px Fredoka, sans-serif'
+    ctx.fillStyle = ink
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 224, 85)
+    const map = new T.CanvasTexture(canvas)
+    map.colorSpace = T.SRGBColorSpace
+    const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+    g.add(sprite)
+    return sprite
   })
-  return (p: number, e: number) => {
-    wand.scale.setScalar(e)
-    floating.forEach((bubble, i) => {
-      const f = (p - 0.117 - i * 0.077) / 0.36
-      bubble.visible = f > 0 && f < 1
-      if (!bubble.visible) return
-      bubble.position.set(
-        (i % 2 ? 1 : -1) * (0.06 + 0.39 * f) + 0.043 * sin(7 * f + i),
-        0.425 + f * (0.42 + 0.07 * (i % 4)),
-        0.34 + 0.051 * cos(i),
-      )
-      bubble.scale.setScalar(smooth(f, 0, 0.22) * (0.88 + 0.35 * cos(i * 7) + 0.35 * smooth(f, 0.86, 1)))
+  return (p: number) => {
+    g.scale.setScalar(1)
+    cards.forEach((card, i) => {
+      const t = i ? (p - 0.449) / 0.482 : (p - 0.118) / 0.307
+      card.visible = t > 0 && t < 1
+      if (!card.visible) return
+      const size = (i ? 0.613 : 0.437) * smooth(t, 0, 0.14) * (1 - smooth(t, 0.84, 1))
+      card.scale.set(size, (size * 204) / 448, 1)
+      card.position.set(i ? 0.031 : -0.018, 1.04 + 0.024 * sin(t * PI), 0.078)
     })
   }
 }
@@ -246,17 +282,8 @@ const toys: Record<string, Build> = {
     disk(g, gold, 0, 0, 0.071, 0.045, 0.011).rotation.x = PI / 2
     g.position.set(0, 0.236, 0.252)
   },
-  balloon(g) {
-    ball(g, pink, 0, 0, 0, 0.144, 0.181, 0.144)
-    ball(g, cream, -0.059, 0.084, 0.097, 0.024, 0.045, 0.022)
-    cone(g, red, 0, -0.182, 0, 0.024, 0.039)
-    bake(g)
-    return (p, e) => {
-      const fly = smooth(p, 0.57, 1)
-      g.position.set(0.13 + 0.11 * e + 0.17 * fly, 0.48 + 0.72 * fly, 0.226)
-      g.scale.setScalar(e * (0.27 + 0.34 * smooth(p, 0.12, 0.32) + 0.39 * smooth(p, 0.37, 0.57)))
-    }
-  },
+  balloon,
+  speak: speech,
   football(g) {
     ball(g, cream, 0, 0, 0, 0.102)
     for (const i of sides)

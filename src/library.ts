@@ -79,7 +79,6 @@ export function library(
   const code = konami()
   const version = byId('version')
   const pad = byId('secret-pad')
-  let unlocked = false
   let social = false
   let cards = false
   const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
@@ -277,8 +276,6 @@ export function library(
   const atShelf = () =>
     open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
   function studio() {
-    unlocked = true
-    version.textContent = '★  Dev mode'
     pad.hidden = true
     launch('studio', 'oren')
   }
@@ -287,7 +284,6 @@ export function library(
   }
   version.onclick = () => {
     if (!atShelf()) return
-    if (unlocked) return studio()
     pad.hidden = !pad.hidden
   }
   for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {

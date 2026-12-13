@@ -95,11 +95,13 @@ Touchscreen controls appear automatically. In **Meadow Hop**, drag the stick lef
 
 Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling. **Clear** erases the current entry and retry prompt on every device.
 
-- Try **run**, **jump twice then pop**, **bounce a ball** or **Simon says do a back flip and wave**. Pop scatters the character into coloured pieces that fly back together.
+- Try **jump** for three jumps that get higher each time, or spell **jump once** or **jump twice** for an exact count. In **pop**, the performer swells up three times before bursting into coloured pieces and bouncing back together.
 - Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.
 - Try **puppy**, **elephant**, **peekaboo**, **birthday**, **blow bubbles**, **football** or **hug a teddy**.
-- Try **look** to scan the scene, or **look left**, **look right**, **look up**, **look down** and **look behind**.
-- The game recognises 78 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- Try **look** to scan the scene with binoculars, or **look left**, **look right**, **look up**, **look down** and **look behind**. Spell **speak** to get a “Hi! Hello!” in a toy voice. The greeting is synthesised on this device from a fixed set of sounds.
+- Try **balloon then bubble** to pump up and release a balloon, then blow soap bubbles through a wand.
+- Spell **die** for a cartoon tumble with X eyes and a tongue poking out. The performer grows wings and a halo, flies into the clouds and comes back.
+- The game recognises 81 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 
@@ -113,9 +115,26 @@ Choose **Missed words** in Dev mode to review unsuccessful attempts, most freque
 
 - On a keyboard use the arrow keys, then B and A. On a tablet tap the version number below the games to reveal the six buttons.
 - On Quest move the left stick once per arrow, returning it to centre between moves. Press B then A on the right controller.
-- Pick either performer and any move. Use **Loop** or **Replay** to study the animation. On Quest, the arrows change groups. Return with **Games**. The **Dev mode** shortcut below the games stays until reload. This local gallery leaves parental controls unchanged.
+- Pick either performer and any move. Use **Loop** or **Replay** to study the animation. On Quest, the arrows change groups. Return with **Games**. Enter the code again each time you want to reopen Dev mode. This local gallery leaves parental controls unchanged.
 
-The [command list](src/arcade/commands.mjs) supplies the parser, gallery and multiplayer validation. Append new actions at the end to preserve the existing numbers. Add their poses in [simon-actor.ts](src/arcade/simon-actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses.
+#### Using the animations in another game
+
+[createPerformer](src/characters/actions/index.ts) adds Oren, Pinki or Simon to a Three.js group. Create the performer once, then call `sample` each frame with the clip name, seconds since the action began and the game clock in seconds.
+
+```ts
+import { createPerformer } from '../characters/actions'
+
+const visitor = createPerformer(town, 'pinki')
+visitor.anchor.position.set(2, 0, 1)
+
+function update(now: number, startedAt: number) {
+  return visitor.sample('balloon', now - startedAt, now)
+}
+```
+
+`sample` returns false and restores the idle pose when the action ends. Call `stop()` to interrupt it. Pass an optional third argument to `createPerformer` for sound effects, water and voice cues. The [stage](src/arcade/simon-stage.ts) shows how to share one audio setup across performers.
+
+The [clip list](src/characters/actions/clips.mjs) supplies timings and names to the performer, gallery and [command parser](src/arcade/commands.mjs). Append new actions at the end to preserve existing multiplayer numbers. Add poses in [actor.ts](src/characters/actions/actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses.
 
 ### Sprunki City
 

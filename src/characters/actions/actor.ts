@@ -1,10 +1,12 @@
 import * as T from 'three'
-import { dayFigure, type Walker } from '../characters/day'
-import { musician } from '../characters'
-import { playthings } from './simon-play'
-import { bathroom } from './simon-bathroom'
-import { shadow } from '../meadow'
-import { group, disk, ball, box, bake, note, clamp } from './common'
+import { dayFigure, type Walker } from '../day'
+import { musician } from '../catalog.mjs'
+import { finale } from './finale'
+import { airPump, wandLift, blowing } from './air'
+import { playthings } from './props'
+import { bathroom } from './bathroom'
+import { shadow } from '../../meadow'
+import { group, disk, ball, box, bake, note, clamp } from '../../arcade/common'
 
 export type Star = 'oren' | 'pinki'
 const tau = 2 * Math.PI
@@ -220,6 +222,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
   const scatter = burst(anchor, tint)
   const objects = props(anchor)
   const play = playthings(anchor, hips, rig.head)
+  let angel: ReturnType<typeof finale> | undefined
   let bath: ReturnType<typeof bathroom> | undefined
   function pose(clock: number, cmd = '', p = 0, talking = false, look = 0) {
     const a = p * tau,
@@ -227,6 +230,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     const b = sin(clock * 3.4 + anchor.position.x)
     const face: Walker = { talking, kiss: 0, eyesClosed: (clock + anchor.position.x + 4) % 3.76 < 0.105 }
     if (bath) bath.root.visible = false
+    if (angel) angel.hide()
     let z = 0,
       concealed = false,
       wash = 0,
@@ -251,6 +255,34 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'die': {
+        angel ??= finale(anchor, hips, rig.head)
+        const pose = angel.play(p)
+        sx = sy = pose.size
+        x = pose.x
+        y = pose.y
+        z = pose.z
+        rz = pose.tilt
+        lift = 0.115 * pose.flying
+        spread = 0.105 * pose.flying
+        face.eyesClosed = pose.crossed
+        face.mouth = pose.crossed ? 'line' : pose.flying > 0.2 ? 'grin' : 'smile'
+        hx = -pose.flying * 0.19
+        break
+      }
+      case 'speak': {
+        const hello = smooth(p, 0.135, 0.22) - smooth(p, 0.35, 0.4)
+        const chat = smooth(p, 0.455, 0.52) - smooth(p, 0.77, 0.84)
+        const emphasis = hello + chat
+        hz = 0.12 * hello - 0.12 * chat
+        hx = -0.13 * emphasis + 0.059 * sin(5 * a) * emphasis
+        sy += 0.061 * emphasis
+        face.mouth = chat && p > 0.63 ? 'round' : emphasis > 0.12 ? 'grin' : 'smile'
+        lift = 0.115 * emphasis
+        roll = 0.92 * (hello - chat)
+        spread = 0.127 * emphasis
+        break
+      }
       case 'look':
       case 'look up':
       case 'look down':
@@ -259,7 +291,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       case 'look behind': {
         const turn =
           cmd === 'look'
-            ? 1 - 2 * smooth(p, 0.35, 0.62)
+            ? smooth(p, 0.15, 0.31) - 2 * smooth(p, 0.43, 0.6) + smooth(p, 0.7, 0.83)
             : cmd === 'look left'
               ? -1
               : cmd === 'look right' || cmd === 'look behind'
@@ -379,12 +411,26 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         face.mouth = p > 0.65 ? 'grin' : 'round'
         hx = e * 0.21 * sin(Math.PI * smooth(p, 0.45, 0.67))
         break
-      case 'bubbles':
-      case 'balloon':
-        face.mouth = 'round'
-        hx = -0.22 * e * smooth(p, 0.57, 0.8)
-        hy = cmd === 'balloon' ? 0.39 * e : 0.09 * sin(a * 3)
+      case 'bubbles': {
+        const puff = blowing(p)
+        face.mouth = puff > 0.1 ? 'round' : 'smile'
+        sx += 0.036 * puff
+        hx = -0.093 * puff - 0.32 * e * smooth(p, 0.7, 0.91)
+        hy = 0.29 * e * smooth(p, 0.7, 0.91)
         break
+      }
+      case 'balloon': {
+        const press = airPump(p)
+        const follow = smooth(p, 0.625, 0.718) * e
+        hy = 0.42 * e * (1 - follow) + follow * 0.56 * cos((p - 0.67) * 19)
+        hx = 0.24 * e - 0.16 * press - follow * 0.74
+        face.mouth = follow > 0.1 ? 'round' : press > 0.55 ? 'line' : 'grin'
+        sy -= press * 0.135
+        rz = -press * 0.085
+        lift = 0.18 * follow
+        spread = 0.084 * follow
+        break
+      }
       case 'peekaboo': {
         const hide =
           smooth(p, 0, 0.12) - smooth(p, 0.27, 0.34) + smooth(p, 0.45, 0.54) - smooth(p, 0.69, 0.76)
@@ -451,6 +497,31 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         break
       }
       case 'jump':
+      case 'jump once': {
+        // Each hop has its own crouch, ballistic flight and landing. The
+        // final jump gets the longest wind-up and the biggest reaction.
+        const single = cmd === 'jump once'
+        const t = p * (single ? 1.32 : 3.96)
+        const [takeoff, land, height] = single
+          ? [0.29, 1.01, 0.44]
+          : t < 1.16
+            ? [0.34, 0.93, 0.19]
+            : t < 2.35
+              ? [1.42, 2.11, 0.326]
+              : [2.61, 3.52, 0.505]
+        const flight = arc(clamp((t - takeoff) / (land - takeoff), 0, 1))
+        const crouch = sin(Math.PI * clamp(1 + (t - takeoff) / 0.26, 0, 1))
+        const impact = sin(Math.PI * clamp((t - land) / 0.23, 0, 1))
+        const squash = (crouch + impact) * (0.113 + height * 0.21)
+        y = flight * height
+        sx = 1 + 0.79 * squash
+        sy = 1 - squash + 0.06 * flight
+        lift = flight * (height * 0.52 + 0.065)
+        spread = flight * 0.096
+        face.mouth = height > 0.4 && flight > 0.35 ? 'grin' : flight > 0 ? 'round' : 'smile'
+        face.eyesClosed = crouch > 0.7 || impact > 0.7
+        break
+      }
       case 'bounce':
       case 'flip':
       case 'roll': {
@@ -566,7 +637,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         lift = -0.13 * e
         break
       case 'sneeze':
-        hx = e * (p < 0.43 ? -0.45 : 0.55) * (1 - smooth(p, 0.46, 0.85))
+        hx = e * (p < 0.43 ? -0.44 * abs(sin(2.95 * a)) : 0.55) * (1 - smooth(p, 0.46, 0.85))
         rx = 0.63 * hx
         sy -= 0.39 * Math.max(0, hx)
         face.mouth = 'round'
@@ -584,13 +655,32 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         y = e * 0.125 * abs(sin(a * 2))
         face.mouth = 'grin'
         break
-      case 'pop':
+      case 'pop': {
+        const swell =
+          0.25 * smooth(p, 0.04, 0.135) -
+          0.19 * smooth(p, 0.135, 0.186) +
+          0.38 * smooth(p, 0.2, 0.304) -
+          0.265 * smooth(p, 0.304, 0.36) +
+          0.51 * smooth(p, 0.37, 0.501)
+        const tension = smooth(p, 0.486, 0.584)
+        const inflate = 1 - smooth(p, 0.595, 0.625)
+        const returnSize = smooth(p, 0.828, 0.89)
+        const spring = sin(Math.PI * smooth(p, 0.88, 0.995))
+        sx = inflate * (1 + swell) + returnSize + spring * 0.1
+        sy = inflate * (1 + 0.69 * swell) + returnSize - spring * 0.14
+        hz = inflate * tension * 0.063 * sin(34 * a)
+        spread = inflate * swell * 0.108
+        lift = inflate * swell * 0.166
+        face.mouth = p < 0.83 ? 'round' : 'grin'
+        face.eyesClosed = p > 0.511 && p < 0.89
+        part = clamp((p - 0.6) / 0.29, 0, 1)
+        break
+      }
       case 'vanish': {
-        const magic = cmd === 'vanish'
         part = (p - 0.18) / 0.64
-        const size = 1 + (magic ? -0.5 : 0.24) * e
+        const size = 1 - 0.5 * e
         sx = sy = size * (1 - smooth(p, 0.17, 0.235) + smooth(p, 0.774, 0.86))
-        if (magic) ry += tau * smooth(p)
+        ry += tau * smooth(p)
         face.mouth = 'round'
         break
       }
@@ -602,11 +692,18 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         roll = e * strideWave
         break
       case 'shrink':
-        sx = sy = 1 - 0.69 * e
+      case 'grow': {
+        const change = smooth(p, 0.25, 0.44) - smooth(p, 0.75, 0.975)
+        const windup = sin(Math.PI * smooth(p, 0, 0.265))
+        const spring = sin(Math.PI * smooth(p, 0.45, 0.61))
+        const direction = cmd === 'grow' ? 1 : -1
+        sx = 1 + direction * (0.118 * windup + 0.055 * spring) + change * (direction > 0 ? 0.35 : -0.69)
+        sy = sx - 0.29 * direction * windup
+        lift = 0.129 * change
+        spread = 0.082 * change
+        face.mouth = change > 0 ? 'round' : 'smile'
         break
-      case 'grow':
-        sx = sy = 1 + 0.35 * e
-        break
+      }
       case 'freeze':
         sy = 1
         lift = 0.15 * e
@@ -696,8 +793,8 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hx = e * 0.1
         break
       case 'fall': {
-        const lean = smooth(p, 0.14, 0.34) * (1 - smooth(p, 0.69, 0.92))
-        rz = lean * 1.53
+        const lean = smooth(p, 0.31, 0.47) * (1 - smooth(p, 0.73, 0.945))
+        rz = lean * 1.53 - 0.22 * sin(Math.PI * smooth(p, 0, 0.35)) + 0.116 * sin(4 * a) * (1 - lean) * e
         x = -0.082 * lean
         y = -0.163 * lean
         face.eyesClosed = lean > 0.88
@@ -734,7 +831,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     pivot.visible = sx > 0.01 && !concealed
     shade.visible = !concealed
     pivot.scale.set(sx, sy, sx)
-    pivot.position.set(x, y + 0.4 * (part ? 1 : sy), z)
+    pivot.position.set(x, y + 0.4 * (part > 0 && part < 1 ? Math.max(1, sy) : sy), z)
     pivot.rotation.set(rx, ry, rz)
     play(cmd, p, e)
     shade.position.x = x
@@ -749,9 +846,8 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         0.236 + lift + 0.012 * b * (1 - e) + 0.139 * roll * s,
         0.057 + depth - swing * stride,
       )
-      if (cmd === 'look' && s === 1) {
-        // A mitten above the brow follows the head as it scans the horizon.
-        waveOffset.set(0.072, 0.115, 0.173).applyEuler(rig.head.rotation)
+      if (cmd === 'look') {
+        waveOffset.set(s * 0.191, 0.006, 0.271).applyEuler(rig.head.rotation)
         waveOffset.y += 0.491
         hand.position.lerp(waveOffset, e)
       }
@@ -766,9 +862,15 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hand.position.addScaledVector(waveOffset.set(0.141, 0.01 + arc((p * 4) % 1) * 0.31, 0.035), e)
       if (cmd === 'brush teeth' && s === 1)
         hand.position.lerp(waveOffset.set(0.181 + 0.052 * sin(9 * a), 0.379, 0.236), e)
-      if (cmd === 'bubbles' && s === 1) hand.position.lerp(waveOffset.set(0.101, 0.293, 0.291), e)
+      if (cmd === 'bubbles' && s === 1) {
+        const raised = wandLift(p)
+        hand.position.lerp(waveOffset.set(0.235 - 0.14 * raised, 0.166 + 0.121 * raised, 0.272), e)
+      }
       if (cmd === 'balloon' && s === 1)
-        hand.position.lerp(waveOffset.set(0.206, 0.321, 0.232), e * (1 - smooth(p, 0.56, 0.75)))
+        hand.position.lerp(
+          waveOffset.set(0.226, 0.41 - 0.157 * airPump(p), 0.231),
+          e * (1 - smooth(p, 0.612, 0.68)),
+        )
       if (wash)
         hand.position.lerp(
           waveOffset.set(s * 0.036 + 0.028 * scrub, 0.284 + 0.019 * s * scrub, 0.254 + s * 0.027),

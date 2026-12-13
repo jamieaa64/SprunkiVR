@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createHero, type Hero } from '../characters'
-import type { Star } from './simon-actor'
+import type { Star } from '../characters/actions'
 import type { resources } from '../characters/resources'
 import type { Band } from '../music'
 import type { profiles } from '../social/saves.mjs'

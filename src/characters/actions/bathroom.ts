@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { bake, ball, box, disk, group } from './common'
-import { toiletDuration, washDuration } from './commands.mjs'
+import { bake, ball, box, disk, group } from '../../arcade/common'
+import { toiletDuration, washDuration } from './clips.mjs'
 
 const { sin, cos, PI } = Math
 const smooth = T.MathUtils.smoothstep

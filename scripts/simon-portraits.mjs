@@ -13,15 +13,32 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'covers.html')
   const images = await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
-    const { puppet } = await import('/src/arcade/simon-actor.ts')
+    const { createPerformer } = await import('/src/characters/actions/index.ts')
     const { ball, disk, group, bake } = await import('/src/arcade/common.ts')
     const { commands } = await import('/src/arcade/commands.mjs')
+    // A second game needs only a parent group and a clock. Repeated frames
+    // must not retrigger voice cues or let them continue into the next action.
+    let starts = 0,
+      stops = 0
+    const visitor = createPerformer(new T.Group(), 'oren', {
+      sound() {},
+      greet() {
+        starts++
+        return () => stops++
+      },
+    })
+    for (const t of [0, 0.6, 0.67, 0.74]) visitor.sample('speak', t)
+    visitor.sample('look', 0)
+    visitor.stop()
+    if (starts !== 1 || stops !== 1)
+      throw Error('Interrupted greeting did not play and stop exactly once')
     for (const id of ['oren', 'pinki']) {
-      const actor = puppet(new T.Group(), id)
-      for (const { name } of commands) {
+      const actor = createPerformer(new T.Group(), id)
+      for (const { name, duration } of commands) {
         for (let tick = 0; tick <= 20; tick++) {
           const p = tick / 20
-          actor.pose(1 + p, name, p)
+          if (actor.sample(name, duration * p, 1 + p) !== tick < 20)
+            throw Error(name + ' duration mismatch')
           actor.anchor.updateMatrixWorld(true)
           const bounds = new T.Box3()
           actor.anchor.traverseVisible((m) => {
@@ -82,12 +99,12 @@ try {
       disk(props, '#442f83', 0, -0.12, 0, 0.82, 0.203)
       disk(props, '#fff2d6', 0, -0.02, 0, 0.827, 0.04)
       bake(props)
-      const actor = puppet(scene, id)
+      const actor = createPerformer(scene, id)
       actor.pose(0.55, trio ? 'cheer' : 'wave', trio ? 0.52 : 0.43, false, trio ? 0 : -0.22)
       if (trio) {
         actor.anchor.position.set(0, 0.152, -0.29)
         for (const s of [-1, 1]) {
-          const friend = puppet(scene, s < 0 ? 'oren' : 'pinki')
+          const friend = createPerformer(scene, s < 0 ? 'oren' : 'pinki')
           friend.anchor.position.set(s * 0.32, 0, 0.31)
           friend.anchor.scale.setScalar(0.77)
           friend.pose(0.23, '', 0, true, -s * 0.4)
