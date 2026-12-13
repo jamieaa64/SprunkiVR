@@ -602,20 +602,29 @@ async function start() {
     if (e.button !== 0 || renderer.xr.isPresenting) return
     lastX = e.clientX
     canvas.setPointerCapture(e.pointerId)
-    grab(e.pointerId, mouseRay(e))
+    const ray = mouseRay(e)
+    if (!games.cityTouch(e, ray)) grab(e.pointerId, ray)
   }
   canvas.onpointermove = (e) => {
     if (renderer.xr.isPresenting) return
+    const ray = mouseRay(e)
+    if (games.cityTouch(e, ray)) return
     if (games.active && e.isPrimary && canvas.hasPointerCapture(e.pointerId)) {
       games.pan(e.pointerId, (e.clientX - lastX) / canvas.clientWidth)
       lastX = e.clientX
     }
-    move(e.pointerId, mouseRay(e))
+    move(e.pointerId, ray)
   }
   canvas.onpointerup = (e) => {
-    if (!renderer.xr.isPresenting) release(e.pointerId, mouseRay(e))
+    if (renderer.xr.isPresenting) return
+    const ray = mouseRay(e)
+    if (!games.cityTouch(e, ray)) release(e.pointerId, ray)
+  }
+  canvas.onlostpointercapture = (e) => {
+    if (e.pointerType === 'touch') games.cityTouch(e, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {
+    if (games.cityTouch(e, mouseRay(e))) return
     games.up(e.pointerId)
     if (drag?.id === e.pointerId) cancel()
   }

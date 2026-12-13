@@ -6,6 +6,7 @@ import { blaster } from './blaster'
 import { hop } from './hop'
 import { duo } from './duo'
 import { city } from './city'
+import { cityZoom } from './city-zoom'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
@@ -24,6 +25,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
   const stick = thumbstick(strip, () => base.band.unlock())
+  const zoom = cityZoom(strip, camera, point, up)
   const bar = document.getElementById('game-bar')!
   const end = roundEnd(scene, base.sound, (choice) => {
     if (!end.active) return
@@ -181,12 +183,14 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function resetInput() {
     keys.clear()
+    zoom.cancel()
     stick.reset()
     release()
     pointer = undefined
     padX = padZ = 0
   }
   function stop() {
+    zoom.stop()
     end.clear()
     bar.hidden = false
     stick.show()
@@ -371,6 +375,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (bar.hidden !== end.active) bar.hidden = end.active
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
+    const overview = mode === 'city' && !xr && !ride
+    zoom.show(overview)
+    if (overview) zoom.frame(eye, look)
     ui.visible = xr && !game.panel && !end.active
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the
@@ -427,6 +434,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     },
     update,
     point,
+    cityTouch(e: PointerEvent, ray: T.Ray) {
+      if (mode !== 'city' || e.pointerType !== 'touch') return false
+      const grab = e.type === 'pointerdown' && actions.some(([id, , on]) => id === 'grab' && on)
+      const handled = zoom.touch(e, ray, grab)
+      if (handled && e.type === 'pointerdown') base.band.unlock()
+      return handled
+    },
     pan(id: number, dx: number) {
       if (pointer === id) game?.pan?.(dx)
     },

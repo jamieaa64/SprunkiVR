@@ -542,7 +542,7 @@ export function city({ pack, sound, book }: Parts): Game {
     },
     get help() {
       return residentsName(
-        'Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+        'Pinch with two fingers to zoom. Drag both fingers to move around the map. Tap the zoom number to show the whole city. Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
       )
     },
     controls,

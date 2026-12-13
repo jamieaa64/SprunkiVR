@@ -20,6 +20,11 @@ canvas {
   display: block;
   touch-action: none;
 }
+/* Keep the previous landscape canvas from widening the mobile viewport
+   before the renderer gets its portrait resize event. */
+#scene canvas {
+  max-width: 100vw;
+}
 header,
 footer,
 nav,

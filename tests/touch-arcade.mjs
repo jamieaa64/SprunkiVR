@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { index } from '../src/arcade/town.mjs'
 import assert from 'node:assert/strict'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4195, strictPort: true } })
@@ -83,13 +84,88 @@ try {
   await tap('city')
   await phone.locator('#tool-ride').waitFor()
   assert.equal(await stick.isVisible(), false)
+  const zoom = phone.locator('#city-zoom')
+  const scale = () => phone.textContent('#city-zoom-fit')
+  await zoom.waitFor()
+  await snap('city-landscape')
+  await phone.setViewportSize({ width: 390, height: 844 })
+  await phone.waitForTimeout(260)
+  assert.equal(await phone.evaluate(() => innerWidth), 390, 'Landscape canvas should fit after rotation')
+  await snap('city-overview')
+  assert.equal(await scale(), '1×')
+  assert.equal(await phone.isDisabled('#city-zoom-out'), true)
+  for (const value of ['1.5×', '2×', '3×', '4×']) {
+    await tap('city-zoom-in')
+    assert.equal(await scale(), value)
+  }
+  assert.equal(await phone.isDisabled('#city-zoom-in'), true)
+  await tap('city-zoom-out')
+  assert.equal(await scale(), '3×')
+  await snap('city-close')
+  await tap('city-zoom-fit')
+  assert.equal(await scale(), '1×')
+
+  // In the full portrait view plot (8,3) is at (244,383). Spread two
+  // fingers around that plot, then move both to the left together.
+  const city = () => phone.evaluate(() => JSON.parse(localStorage.getItem('sprunkivr.city.1')))
+  const pair = (x, half) => [
+    { x: x - half, y: 383, id: 1 },
+    { x: x + half, y: 383, id: 2 },
+  ]
+  await fingers('touchStart', pair(244, 34)[0])
+  await phone.waitForTimeout(240)
+  await fingers('touchStart', ...pair(244, 34))
+  await fingers('touchMove', ...pair(244, 102))
+  await phone.waitForTimeout(125)
+  assert.equal(await scale(), '3×')
+  await fingers('touchMove', ...pair(195, 102))
+  await fingers('touchEnd')
+  await phone.waitForTimeout(160)
+  assert.equal(await scale(), '3×')
+  // The first autosave may still be pending if no edit has been made.
+  const beforeTap = await city()
+  if (beforeTap) assert.equal(beforeTap.plots.filter((p) => p.type === 'home').length, 3)
+  await snap('city-pan')
+  await phone.touchscreen.tap(195, 383)
+  const built = await city()
+  assert.equal(built.plots[index(8, 3)].type, 'home')
+  assert.equal(built.plots.filter((p) => p.type === 'home').length, 4)
+
+  // Starting a pinch on a house while Erase is selected must not remove it.
+  await tap('tool-erase')
+  await fingers('touchStart', ...pair(235, 40))
+  await fingers('touchMove', ...pair(235, 12))
+  await phone.waitForTimeout(130)
+  await fingers('touchCancel')
+  assert.equal(await scale(), '1×')
+  assert.equal((await city()).plots[index(8, 3)].type, 'home')
+  await tap('tool-home')
+  await fingers('touchStart', { x: 123, y: 383, id: 1 })
+  await fingers('touchMove', { x: 195, y: 383, id: 1 })
+  await fingers('touchEnd')
+  const painted = await city()
+  for (const x of [3, 4, 5, 6]) assert.equal(painted.plots[index(x, 3)].type, 'home')
+  await tap('city-zoom-in')
+  await phone.setViewportSize({ width: 844, height: 390 })
+  await phone.waitForTimeout(220)
   await tap('tool-ride')
   await tap('tool-rideTrain')
   await stick.waitFor()
   assert.equal(await stick.getAttribute('data-axis'), 'x')
+  assert.equal(await zoom.isVisible(), false)
   await snap('ride')
   await tap('tool-exit')
   await stick.waitFor({ state: 'hidden' })
+  await zoom.waitFor()
+  assert.equal(await scale(), '1.5×')
+  await tap('games')
+  assert.equal(await zoom.isVisible(), false)
+  await tap('city')
+  await zoom.waitFor()
+  assert.equal(await scale(), '1×')
+  console.log(
+    'City zoom, centred pinch, two-finger pan, cancel, single-finger zoning and ride views passed',
+  )
   assert.deepEqual(errors, [])
   console.log('Touch movement, second-finger jump and aim, cancellation, rotation and city ride passed')
 } finally {
