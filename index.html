@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sprunki VR • Meadow Stage</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="scene" aria-label="3D music stage"></main>
+    <header>
+      <h1>Sprunki<span>VR</span></h1>
+      <nav>
+        <button id="clear" title="Clear stage" aria-label="Clear stage">
+          <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
+        </button>
+        <button id="sound" title="Mute" aria-label="Mute">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
+            <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+          </svg>
+        </button>
+        <button id="help" title="How to play" aria-label="How to play">?</button>
+        <button id="vr">
+          <svg viewBox="0 0 26 24">
+            <path d="M5 5h16q3 0 3 4v7q0 3-3 3h-3c-2 0-2-4-5-4s-3 4-5 4H5q-3 0-3-3V9q0-4 3-4Z" />
+            <path d="M8 11h.1M18 11h.1" stroke-width="4" /></svg
+          >Enter VR
+        </button>
+      </nav>
+    </header>
+    <div id="names"></div>
+    <footer>
+      <div id="hint" role="status">Loading the meadow…</div>
+      <button id="mix" hidden>
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-6q2-3 4-3h2m-3-3 3 3-3 3"
+          /></svg
+        >Shuffle
+      </button>
+    </footer>
+    <dialog>
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2></h2>
+      <div id="info"></div>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

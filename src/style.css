@@ -1,0 +1,234 @@
+@import '@fontsource/fredoka/latin-600.css';
+@import '@fontsource/fredoka/latin-700.css';
+:root {
+  font:
+    600 18px Fredoka,
+    sans-serif;
+  color: #24314e;
+  --ink: #24314e;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #93deff;
+  user-select: none;
+}
+canvas {
+  display: block;
+  touch-action: none;
+}
+header,
+footer,
+nav,
+button,
+#hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  padding: clamp(16px, 3vw, 44px);
+}
+header {
+  top: 0;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+h1 {
+  margin: 0;
+  color: white;
+  letter-spacing: -0.018em;
+  font-size: clamp(38px, 5.1vw, 84px);
+  line-height: 1;
+  transform: rotate(-6deg);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em var(--ink);
+  filter: drop-shadow(0 0.06em var(--ink)) drop-shadow(0 0.05em #25355952);
+}
+h1 span {
+  display: inline-block;
+  margin-left: 0.12em;
+  color: #ffe55b;
+  transform: rotate(10deg);
+  font-size: 0.75em;
+  -webkit-text-stroke: 0.18em var(--ink);
+}
+button,
+#hint,
+dialog,
+.name {
+  border: 3px solid var(--ink);
+  background: #fffdf5;
+  border-radius: 50px;
+  box-shadow:
+    0 4px var(--ink),
+    0 7px 0 #23314930;
+}
+button,
+#hint {
+  padding: 0 20px;
+  height: 52px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  justify-content: center;
+}
+button {
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.13s;
+}
+button:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.04);
+}
+button:active {
+  transform: translateY(2px);
+}
+button:focus-visible {
+  outline: 4px solid #ff9b38;
+}
+[hidden] {
+  display: none !important;
+}
+nav button:not(#vr),
+form button {
+  width: 52px;
+  padding: 0;
+  font-size: 29px;
+  font-weight: 700;
+}
+svg {
+  width: 25px;
+  height: 25px;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#vr {
+  color: white;
+  background: #7754eb;
+  font-size: 20px;
+}
+#vr svg {
+  width: 30px;
+  height: 30px;
+}
+#mix {
+  background: #ffe264;
+}
+footer {
+  bottom: 0;
+  justify-content: center;
+  padding-bottom: max(4vh, 20px);
+}
+.name {
+  position: absolute;
+  transform: translate(-50%, 0);
+  height: auto;
+  padding: 5px 17px;
+  font-size: clamp(14px, 2.3vh, 24px);
+  gap: 8px;
+  border-width: 2.5px;
+  box-shadow: 0 3px var(--ink);
+}
+.name:hover {
+  transform: translate(-50%, -2px);
+}
+.name::before {
+  content: '';
+  background: var(--color);
+  width: 12px;
+  height: 12px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+dialog {
+  padding: 28px;
+  max-width: min(420px, 90vw);
+  border-radius: 28px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #19243b80;
+}
+form {
+  float: right;
+}
+form button {
+  height: 38px;
+  width: 38px;
+  box-shadow: none;
+  margin-left: 12px;
+}
+h2 {
+  margin: 0 0 20px;
+}
+#info {
+  white-space: pre-line;
+  line-height: 1.4;
+}
+@media (max-width: 720px), (max-height: 580px) {
+  header,
+  footer {
+    padding: 14px 10px;
+  }
+  nav,
+  button,
+  footer {
+    gap: 6px;
+  }
+  h1 {
+    font-size: clamp(23px, 6vw, 40px);
+  }
+  button,
+  #hint {
+    height: 38px;
+    padding: 0 10px;
+    font-size: 14px;
+    border-width: 2px;
+  }
+  nav button:not(#vr) {
+    width: 38px;
+    font-size: 22px;
+  }
+  #vr {
+    font-size: 14px;
+  }
+  svg,
+  #vr svg {
+    width: 19px;
+    height: 19px;
+  }
+  .name {
+    padding: 3px 9px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .name::before {
+    width: 8px;
+    height: 8px;
+  }
+  #hint {
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 410px) {
+  #vr svg {
+    display: none;
+  }
+  nav button:not(#vr) {
+    width: 32px;
+  }
+}

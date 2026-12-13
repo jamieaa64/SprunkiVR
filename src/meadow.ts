@@ -1,0 +1,215 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { slots } from './mix.mjs'
+
+const sphere = new T.SphereGeometry(1, 28, 18)
+const cylinder = new T.CylinderGeometry(1, 1, 1, 48)
+const materials = new Map<string, T.MeshStandardMaterial>()
+
+export function shape(
+  parent: T.Object3D,
+  color: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h = w,
+  d = w,
+  geometry: T.BufferGeometry = sphere,
+) {
+  if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.66 }))
+  const mesh = new T.Mesh(geometry, materials.get(color)!)
+  mesh.position.set(x, y, z)
+  mesh.scale.set(w, h, d)
+  parent.add(mesh)
+  return mesh
+}
+
+const canvas = document.createElement('canvas')
+canvas.width = canvas.height = 128
+const context = canvas.getContext('2d')!
+const fade = context.createRadialGradient(64, 64, 0, 64, 64, 64)
+fade.addColorStop(0, 'rgba(255,255,255,.55)')
+fade.addColorStop(0.63, 'rgba(255,255,255,.28)')
+fade.addColorStop(1, 'rgba(255,255,255,0)')
+context.fillStyle = fade
+context.fillRect(0, 0, 128, 128)
+const shadowMat = new T.MeshBasicMaterial({
+  map: new T.CanvasTexture(canvas),
+  color: 0x253a43,
+  transparent: true,
+  depthWrite: false,
+})
+const plane = new T.PlaneGeometry()
+export function shadow(parent: T.Object3D, x: number, y: number, z: number, w: number, d: number) {
+  const shade = new T.Mesh(plane, shadowMat)
+  shade.scale.set(w, d, 1)
+  shade.position.set(x, y, z)
+  shade.rotation.x = -Math.PI / 2
+  parent.add(shade)
+  return shade
+}
+
+// Batch static scenery into one draw for the two headset views.
+function batch(group: T.Group) {
+  group.updateMatrixWorld()
+  const parts = group.children.map((child) => {
+    const mesh = child as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
+    const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
+    const rgb = new Float32Array(geo.attributes.position.count * 3)
+    for (let i = 0; i < rgb.length; i += 3) mesh.material.color.toArray(rgb, i)
+    geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+    return geo
+  })
+  return new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
+}
+
+export function meadow(scene: T.Scene) {
+  scene.background = new T.Color('#93dcff')
+  scene.fog = new T.FogExp2('#d5f7ff', 0.048)
+  const sky = new T.SphereGeometry(55, 36, 72)
+  const colors = []
+  for (let i = 0; i < sky.attributes.position.count; i++) {
+    const y = sky.attributes.position.getY(i) / 55
+    const c = new T.Color('#d7faff').lerp(
+      new T.Color('#48baff'),
+      T.MathUtils.smoothstep(y, -0.21, -0.015),
+    )
+    colors.push(c.r, c.g, c.b)
+  }
+  sky.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  scene.add(
+    new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })),
+  )
+  const sun = new T.DirectionalLight('#fff1da', 2.05)
+  sun.position.set(-4, 8, 5)
+  const rim = new T.DirectionalLight('#fff6cf', 1.35)
+  rim.position.set(3, 4, -5)
+  scene.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
+
+  const garden = new T.Group()
+  const puff = new T.SphereGeometry(1, 16, 12)
+  const petal = new T.SphereGeometry(1, 8, 6)
+  function blob(color: string, x: number, y: number, z: number, w: number, h = w, d = w) {
+    return shape(garden, color, x, y, z, w, h, d, w < 0.12 ? petal : puff)
+  }
+  let seed = 52
+  function random() {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+  // Rounded mountains, fluffy clouds and tree canopies surround the stage.
+  for (let i = 0; i < 26; i++) {
+    const angle = (i * Math.PI) / 13
+    const x = Math.sin(angle),
+      z = -Math.cos(angle)
+    blob(i % 2 ? '#62c9b4' : '#59b8af', x * 13, -2.74, z * 13, 3.7, 2.85 + random() * 0.38)
+    blob(i % 2 ? '#78cf60' : '#a3db52', x * 8, -2.55, z * 8, 2.85, 2.54 + random() * 0.72)
+    const y = i === 1 || i === 25 ? 1.32 : 2.4 + random() * 1.4
+    for (let j = -1; j <= 1; j++)
+      blob('#ffffff', x * 10 + j * 0.56, y, z * 10, 0.71, j === 0 ? 0.43 : 0.26, 0.5)
+  }
+  blob('#8dda53', 0, -0.55, -2, 11, 1.06, 7.5)
+  for (const side of [-1, 1]) {
+    blob('#87d654', side * 2.4, -1.41, -5.8, 2.5, 2.21, 1.6)
+    blob('#6dc358', side * 3, -1.3, -6.9, 2.3, 2.44, 1.7)
+    for (let i = 0; i < 8; i++) {
+      const x = side * (1.28 + random() * 1.8)
+      const y = 0.69 + random() * 0.28
+      blob(i % 2 ? '#53b764' : '#86d34e', x, y, -5.55, 0.29, 0.36 + random() * 0.24, 0.29)
+    }
+  }
+  seed = 210
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const x = side * (3.2 + random() * 0.72)
+      const z = -5.4 + i * 1.42
+      const h = 1.8 + random() * 0.7
+      blob('#ab6945', x, 0.65, z, 0.15, 1, 0.15)
+      blob(i % 2 ? '#38ae63' : '#6ccd42', x, h - 0.2, z, 0.66, 0.94, 0.65)
+      blob('#88d949', x + side * 0.37, h - 0.38, z, 0.56, 0.62, 0.6)
+      blob('#48b953', x - side * 0.4, h - 0.57, z, 0.48, 0.51, 0.47)
+      for (let j = 0; j < 7; j++)
+        blob(
+          j % 2 ? '#4abc59' : '#64cc44',
+          x + random() - 1,
+          0.54,
+          z + random(),
+          0.51,
+          0.3 + random() * 0.4,
+        )
+    }
+  }
+  seed = 683
+  for (let i = 0; i < 165; i++) {
+    const x = (random() - 0.5) * 7
+    const z = random() * 5.5 - 4.5
+    if (Math.abs(x) < 1.34 && z < -0.35) continue
+    const y = -0.55 + 1.06 * Math.sqrt(1 - (x / 11) ** 2 - ((z + 2) / 7.5) ** 2)
+    const r = 0.018 + random() * 0.032
+    if (i % 4 === 0) {
+      const color = ['#ffffff', '#ffabbb', '#ffeb5f'][i % 3]
+      for (let j = 0; j < 5; j++) {
+        const angle = (j * 2 * Math.PI) / 5
+        blob(color, x + Math.sin(angle) * r * 1.28, y + 0.09 + Math.cos(angle) * r, z, r, r, 0.65 * r)
+      }
+      blob('#ffab24', x, y + 0.09, z + r, r * 0.82)
+    } else {
+      for (let j = -1; j <= 1; j++)
+        blob(
+          i % 2 ? '#b1eb5a' : '#58b845',
+          x + j * r,
+          y,
+          z,
+          0.018,
+          r * (j === 0 ? 2.1 : 1.6),
+          0.022,
+        ).rotation.z = -j * 0.5
+    }
+  }
+  scene.add(batch(garden))
+}
+
+export function stage(scene: T.Scene) {
+  const row = new T.Group()
+  scene.add(row)
+  row.position.set(0, 1.06, -2.45)
+  // A layered stage with a grass lip and a recessed wooden fascia.
+  function deck(color: string, y: number, w: number, h: number, d: number) {
+    shape(row, color, 0, y, 0.05, 1, 1, 1, new RoundedBoxGeometry(w, h, d, 3, 0.075))
+  }
+  deck('#9d5032', -0.59, 4.32, 0.64, 0.87)
+  deck('#eb9053', -0.38, 4.38, 0.29, 0.9)
+  deck('#4eac48', -0.26, 4.46, 0.15, 0.96)
+  deck('#a4dc55', -0.213, 4.49, 0.105, 0.98)
+  const pods = Array.from({ length: slots }, (_, i) => {
+    const pod = new T.Group()
+    pod.position.set((i - 3) * 0.565, 0, (i - 3) ** 2 * 0.011)
+    row.add(pod)
+    shadow(pod, 0, -0.158, 0, 0.74, 0.7)
+    shape(pod, '#358879', 0, -0.132, 0, 0.257, 0.098, 0.257, cylinder)
+    const trim = shape(pod, '#71e3bf', 0, -0.094, 0, 0.262, 0.068, 0.262, cylinder)
+    shape(pod, '#fff7db', 0, -0.048, 0, 0.265, 0.072, 0.265, cylinder)
+    shape(pod, '#fffbeb', 0, -0.014, 0, 0.263, 0.042, 0.263)
+    trim.material = trim.material.clone()
+    const marker = new T.Group()
+    marker.position.y = 0.195
+    pod.add(marker)
+    const cap = new T.CapsuleGeometry(0.024, 0.088, 6, 12)
+    for (let k = 0; k < 2; k++) {
+      shape(marker, '#ffffff', 0, 0, 0, 1, 1, 1, cap).rotation.z = (Math.PI * k) / 2
+      shape(marker, '#398d80', 0, -0.009, -0.01, 1.14, 1.1, 1, cap).rotation.z = (Math.PI * k) / 2
+    }
+    const ring = new T.Mesh(
+      new T.TorusGeometry(0.246, 0.016, 8, 48),
+      new T.MeshBasicMaterial({ color: '#fff955' }),
+    )
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = 0.01
+    pod.add(ring)
+    const shade = shadow(pod, 0, 0.031, 0, 0.46, 0.42)
+    return { pod, marker, ring, trim, shade }
+  })
+  return { row, pods }
+}
