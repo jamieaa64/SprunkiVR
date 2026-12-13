@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Sprunki VR • Meadow Stage</title>
+    <title>Sprunki VR • Games</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <main id="scene" aria-label="3D music stage"></main>
+    <main id="scene" aria-label="Sprunki VR games"></main>
     <header>
       <h1>Sprunki<span>VR</span></h1>
       <nav>
@@ -51,19 +51,18 @@
           <button aria-pressed="true" id="regular">Regular Sprunki Games</button>
           <button aria-pressed="false" id="other">Other Sprunki Games</button>
         </div>
-        <button id="vanilla">
+        <div id="prompt" hidden></div>
+        <p id="explain" hidden>
+          Phase 2 has scary images and sounds. Solve the sum to enable it until you reload.
+        </p>
+        <div id="choices">
           <canvas width="1200" height="480" id="thumbnail" aria-hidden="true"></canvas>
-          <span>Vanilla Phase 1</span>
-          <strong
-            ><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" /></svg>Play</strong
-          >
-        </button>
-        <div id="empty" hidden>
-          <span aria-hidden="true">♫</span>
-          No other games yet
         </div>
+        <div class="version">Sprunki VR · 0.2</div>
       </div>
     </section>
+    <div id="game-bar"><b id="game-title"></b><span id="score" role="status"></span></div>
+    <div id="tools"></div>
     <div id="names"></div>
     <footer>
       <div id="hint" role="status">Loading the meadow…</div>

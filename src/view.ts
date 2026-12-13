@@ -47,7 +47,7 @@ export function viewpoint(player: T.Group, camera: T.PerspectiveCamera) {
   const key = (positive: string, negative: string) =>
     Number(keys.has(positive)) - Number(keys.has(negative))
   const dead = (v = 0) => (Math.abs(v) < 0.18 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.18)) / 0.82)
-  function step(dt: number, frame?: XRFrame, space?: XRReferenceSpace | null) {
+  function step(dt: number, frame?: XRFrame, space?: XRReferenceSpace | null, locked = false) {
     if (immersive && (!frame || !space)) return false
     let dx = key('KeyD', 'KeyA'),
       dz = key('KeyS', 'KeyW'),
@@ -67,6 +67,7 @@ export function viewpoint(player: T.Group, camera: T.PerspectiveCamera) {
           dy -= dead(pad.axes[3])
         }
       }
+    if (locked) dx = dz = dy = turn = 0
     if (click && !pressed) reset()
     pressed = click
     if (!needsCenter && !dx && !dz && !dy && !turn) return false

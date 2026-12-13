@@ -1,0 +1,302 @@
+import * as T from 'three'
+import { nightFigure } from '../phase'
+import { shadow } from '../meadow'
+import {
+  bake,
+  ball,
+  board,
+  box,
+  cone,
+  disk,
+  floor,
+  group,
+  hero,
+  note,
+  vec,
+  type Game,
+  type Hero,
+  type Parts,
+} from './common'
+
+const radius = 4.9
+export function blaster({ actor, sound }: Parts, who: Hero): Game {
+  const world = new T.Group(),
+    arena = group(world)
+  disk(arena, '#342557', 0, -0.43, 0, 5.38, 0.68)
+  disk(arena, '#f34fa9', 0, -0.19, 0, 5.44, 0.11)
+  disk(arena, '#4efaff', 0, -0.08, 0, 5.39, 0.08)
+  disk(arena, '#382b75', 0, -0.046, 0, 5.32, 0.09)
+  for (let i = 1; i <= 6; i++)
+    disk(arena, i % 2 ? '#6049a2' : '#524197', 0, -0.01 + i * 0.002, 0, 5.17 - i * 0.75, 0.02)
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24,
+      x = Math.sin(a),
+      z = Math.cos(a)
+    const color = i % 2 ? '#4bf1ff' : '#ff72c7'
+    box(arena, color, 5.15 * x, 0.016, 5.15 * z, 0.42, 0.024, 0.095).rotation.y = a
+    if (z < 0.38) {
+      const h = 1.3 + Math.sin(a * 9) * 0.58
+      box(arena, '#362467', x * 7.3, h * 0.5 - 1, z * 7.3, 0.65, h + 1, 0.68)
+      for (let k = 0; k < 4; k++) box(arena, color, x * 7.3, h - 0.22 * k, z * 7.3, 0.68, 0.108, 0.72)
+    }
+    ball(arena, '#c6aeff', x * (11 + (i % 4)), (i % 7) - 2, z * 11, 0.045)
+  }
+  bake(arena)
+  const player = hero(world, who)
+  player.root.scale.setScalar(1.65)
+  player.shade.scale.set(1.22, 0.71, 1)
+  const ring = group(world)
+  for (let i = 0; i < 12; i++)
+    box(
+      ring,
+      '#fff58a',
+      0.57 * Math.sin((i * Math.PI) / 6),
+      0.024,
+      0.57 * Math.cos((i * Math.PI) / 6),
+      0.21,
+      0.02,
+      0.055,
+    ).rotation.y = (i * Math.PI) / 6
+  bake(ring)
+  const foes = Array.from({ length: 19 }, (_, i) => {
+    const root = group(world)
+    root.visible = false
+    const face = actor(i)
+    root.add(face)
+    const shade = shadow(root, 0, 0.012, 0, 0.58, 0.4)
+    const halo = group(root)
+    for (let j = 0; j < 9; j++) {
+      const a = (j * Math.PI * 2) / 9
+      cone(
+        halo,
+        j % 2 ? '#f483f5' : '#ffec73',
+        Math.sin(a) * 0.51,
+        0.39 + Math.cos(a) * 0.51,
+        0,
+        0.055,
+        0.22,
+      ).rotation.z = -a
+    }
+    bake(halo)
+    return {
+      root,
+      face,
+      halo,
+      shade,
+      night: undefined as ReturnType<typeof nightFigure> | undefined,
+      life: 0,
+      changed: false,
+    }
+  })
+  const shots = Array.from({ length: 14 }, () => {
+    const root = note(world, who === 'E' ? '#ffef54' : '#74fffb', 0, 0, 0, 0.92)
+    root.visible = false
+    return { root, dir: vec() }
+  })
+  const origin = player.root.position,
+    aim = vec(),
+    goal = vec()
+  let wave = 1,
+    lives = 3,
+    score = 0,
+    time = 0,
+    invincible = 0,
+    cooldown = 0,
+    auto = false,
+    move = false,
+    held = false
+  let state: 'ready' | 'live' | 'won' | 'lost' | 'paused' = 'ready'
+  function spawn() {
+    const count = wave + 3
+    for (let j = 0; j < count; j++) {
+      const index = (j * 7 + wave * 3 - 3) % foes.length
+      const f = foes[index]
+      f.root.visible = f.face.visible = true
+      f.night ??= nightFigure(index, false)
+      f.root.add(f.night.root)
+      f.halo.visible = f.night.root.visible = f.changed = false
+      f.life = 0
+      const a = (j * Math.PI * 2) / count + wave * 0.75
+      f.root.position.set(radius * Math.sin(a), 0.018, radius * Math.cos(a))
+      f.root.scale.setScalar(1.51)
+      f.face.rotation.x = -0.33
+    }
+  }
+  function reset() {
+    for (const f of [...foes, ...shots]) f.root.visible = false
+    lives = 3
+    wave = 1
+    player.root.rotation.set(-0.28, 0, 0)
+    auto = false
+    score = time = invincible = cooldown = 0
+    held = move = false
+    origin.set(0, 0.02, 0)
+    goal.copy(origin)
+    player.root.visible = true
+    state = 'ready'
+    spawn()
+  }
+  reset()
+  function fire() {
+    const b = shots.find((b) => !b.root.visible)
+    if (!b) return
+    let target = aim
+    if (!held) {
+      let near = Infinity
+      for (const f of foes) {
+        if (!f.root.visible || f.changed) continue
+        const d = origin.distanceTo(f.root.position)
+        if (d < near) {
+          near = d
+          target = f.root.position
+        }
+      }
+      if (!isFinite(near)) return
+    }
+    b.dir.subVectors(target, origin).setY(0)
+    if (b.dir.length() < 0.02) return
+    b.dir.normalize()
+    b.root.position.copy(origin).y = 0.51
+    b.root.visible = true
+    player.root.rotation.y = Math.atan2(b.dir.x, b.dir.z)
+    cooldown = 0.18
+    sound(680, 320, 0.07)
+  }
+  const start = () => {
+    if (state === 'ready') state = 'live'
+  }
+  return {
+    world,
+    sky: '#221942',
+    title: 'Sprunki Blaster',
+    help: 'Tap or hold to fire musical notes. A hit changes a Sprunki into Phase 2. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
+    controls: () =>
+      state === 'lost' || state === 'won'
+        ? [['again', 'Play again', true]]
+        : [
+            ['auto', auto ? 'Auto fire on' : 'Auto fire', auto],
+            ['move', move ? 'Tap to move' : 'Move here', move],
+            ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
+          ],
+    status: () =>
+      (state === 'lost' ? 'Try again' : state === 'won' ? 'All clear!' : 'Wave ' + wave + ' / 5') +
+      '   •   ' +
+      score +
+      ' changed   •   ' +
+      '♥'.repeat(lives),
+    action(key) {
+      if (key === 'again') reset()
+      if (key === 'auto') {
+        auto = !auto
+        start()
+      }
+      if (key === 'move') move = !move
+      if (key === 'start') state = state === 'live' ? 'paused' : 'live'
+    },
+    point(ray, down) {
+      if (state === 'won' || state === 'lost' || state === 'paused') return
+      const at = ray.intersectPlane(floor, vec())
+      if (!at) return
+      if (down && move) {
+        goal.copy(at).clampLength(0, 4.55)
+        move = false
+        start()
+        return
+      }
+      if (down) {
+        held = true
+        start()
+      }
+      if (held) {
+        // Aim at the body if the pointer was over a head above the floor.
+        const picked = foes
+          .filter((f) => f.root.visible && !f.changed)
+          .find((f) => ray.distanceToPoint(vec().copy(f.root.position).setY(0.57)) < 0.57)
+        aim.copy(picked ? picked.root.position : at)
+        if (down && cooldown <= 0) fire()
+      }
+    },
+    release() {
+      held = false
+    },
+    camera: (aspect) => board(aspect, 5.84, 6.33, 0.715, 37),
+    update(dt, input) {
+      if (state === 'ready' && (input.fire || input.x || input.z)) start()
+      if (state !== 'live') player.pose(time + 0.4, 0, state === 'won')
+      if (state !== 'live') return
+      time += dt
+      invincible -= dt
+      cooldown -= dt
+      const stride = vec(input.x, 0, input.z)
+      if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * 3.3)
+      const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
+      const delta = vec()
+        .subVectors(goal, origin)
+        .setY(0)
+        .clampLength(0, dt * 3.3)
+      origin.add(delta).setY(0).clampLength(0, 4.55).y = 0.02
+      ring.position.copy(origin)
+      player.pose(time, walking ? Math.sin(time * 12) : 0, cooldown > 0.11)
+      player.root.visible = invincible < 0 || Math.sin(time * 30) > -0.38
+      if ((input.fire || auto || held) && cooldown <= 0) fire()
+      for (const b of shots) {
+        if (!b.root.visible) continue
+        b.root.position.addScaledVector(b.dir, dt * 11)
+        if (b.root.position.length() > 5.8) b.root.visible = false
+        for (const f of foes) {
+          if (!f.root.visible || f.changed || b.root.position.distanceToSquared(f.root.position) > 0.51)
+            continue
+          b.root.visible = false
+          f.changed = true
+          f.life = 1.65
+          score++
+          sound(440, 990, 0.24)
+          break
+        }
+      }
+      for (const [i, f] of foes.entries()) {
+        if (!f.root.visible) continue
+        const pos = f.root.position
+        if (f.changed) {
+          f.life -= dt
+          const shown = f.night!.animate(time, 0.54)
+          f.night!.root.visible = shown
+          f.night!.root.rotation.x = -0.45
+          f.face.visible = !shown
+          f.halo.visible = true
+          f.halo.rotation.z = time * 2
+          f.root.rotation.y = 0
+          f.root.scale.setScalar(Math.min(1.68, f.life * 4))
+          pos.y += dt * 0.65
+          if (f.life <= 0) f.root.visible = false
+          continue
+        }
+        const dir = vec().subVectors(origin, pos).setY(0)
+        if (dir.length() < 0.64) {
+          if (invincible <= 0) {
+            lives--
+            invincible = 1.2
+            sound(230, 70, 0.34)
+            if (!lives) {
+              state = 'lost'
+              player.root.visible = true
+              return
+            }
+          }
+          pos.copy(origin).addScaledVector(dir.normalize(), -2.2)
+        } else pos.addScaledVector(dir.normalize(), dt * (0.38 + wave * 0.17))
+        pos.y = 0.024 + 0.064 * Math.abs(Math.sin(time * 5 + i))
+        f.root.rotation.y = Math.sin(time * 4 + i) * 0.25
+      }
+      if (!foes.some((f) => f.root.visible)) {
+        if (wave === 5) state = 'won'
+        else {
+          wave++
+          spawn()
+          invincible = 0.8
+        }
+        sound(520, 1350, 0.52)
+      }
+    },
+  }
+}

@@ -1,6 +1,6 @@
 # SprunkiVR
 
-A browser music stage for desktop, touch and Quest 3. It uses Meta’s Immersive Web SDK, Three.js and Web Audio. The game runs from static files and each browser plays its own mix.
+SprunkiVR runs from static files on desktop, tablet and Quest 3 using Meta’s Immersive Web SDK, Three.js and Web Audio. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
 
 ## Start on the Mac
 
@@ -17,15 +17,37 @@ The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig ge
 
 ## Play
 
+### Vanilla Phase 1
+
 Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, point at **Games** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
 
 - Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage or visiting the meadow. Tap the performer to return it.
 - The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
 - Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
-- Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all 19 icons home.
+- Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all icons home.
 - The visitors chat with J and E and occasionally with each other. Oren and Pinki sometimes share a kiss. Dragging someone interrupts a meeting.
 - Drag J, E or the little T-rex along the far bank. They pause, wave, land and resume walking. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
 - On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
+
+### Allowing Phase 2
+
+Phase 2 has scary images and sounds. **It starts off every time the page loads.**
+
+1. Open **Games → Regular Sprunki Games → Phase 2 off • Enable**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels.
+2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music, costumes, sky and timer together. Shuffle never puts him on stage.
+3. To return to Phase 1 and hide Mr Black, choose **Games → Regular Sprunki Games → Phase 2 enabled • Turn off**. Clearing the stage alone keeps the current phase.
+
+Sprunki Blaster also uses Phase 2 imagery, so opening it asks for the same sum if the setting is off. Solving either prompt unlocks both for this page. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+
+### Other Sprunki Games
+
+Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Meadow Hop. On Quest, point at the buttons and use the trigger or pinch.
+
+- **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
+- **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger.
+- **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
+
+City saves edits locally and updates the save every five seconds during play. Each browser and address has its own save. Switching between the Mac, a Wi-Fi address and a hosted site starts separate towns.
 
 ## Quest 3
 
@@ -55,17 +77,19 @@ Use one of the simulator links above with the development server and choose **En
 4. Open [localhost on the headset](http://localhost:5173/) in Quest Browser and choose **Enter VR**.
 5. When finished run `adb reverse --remove tcp:5173`.
 
-## Phase 1 assets and timing
+## Assets and timing
 
 The 19 Phase 1 performers in `src/cast.mjs` use the supplied **Incredibox – Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
 
-`public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. Slot 20 and the phase switch are excluded. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
+`public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
+
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. SprunkiVR gives the supplied SVG silhouettes depth and switches between representative poses in time with the sound. Some characters use the same artwork for multiple poses. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ### Static hosting and Vercel
 
 A clean checkout includes the full game. Use the Vite preset, `npm run build` and output directory `dist`. No backend, local extraction, development certificate or environment variables are needed. The build includes the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR.
 
-The Scratch project alternates two 16-beat phrases at 200 BPM. The game joins each pair into a 9.6-second buffer. Web Audio schedules each voice at the correct phrase offset and drives the display and movement. The 3D poses interpret the supplied costumes. Oren, Gray, Simon and the computer use timed sequences. Other rigs animate features such as the cymbal, bucket, flowers and visor from the recorded accents and beat.
+Phase 1 alternates two 16-beat phrases at 200 BPM. The game joins each pair into a 9.6-second buffer. Web Audio schedules each voice at the correct phrase offset and drives the display and movement. The 3D poses interpret the supplied costumes. Oren, Gray, Simon and the computer use timed sequences. Other rigs animate features such as the cymbal, bucket, flowers and visor from the recorded accents and beat.
 
 ## Verify
 
@@ -76,9 +100,10 @@ npm test
 npm run build
 npm run test:browser
 npm run test:browser -- --standalone
+npm run test:arcade
 ```
 
-The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
+The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
 
 ```sh
 node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"

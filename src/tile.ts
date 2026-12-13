@@ -56,7 +56,10 @@ function icon(index: number, variant: string, local: boolean, color: string) {
       ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
-    image.src = './band/' + index + '-' + variant + '.svg'
+    const load = () =>
+      (image.src = (index === 19 ? './phase2/' : './band/') + index + '-' + variant + '.svg')
+    if (index === 19) texture.userData.load = load
+    else load()
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
@@ -73,7 +76,8 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     return { group, face }
   }
   const { group, face } = block(root, color, ready)
-  const spent = block(bench, '#e0eae2', icon(index, 'c', local, '#e0eae2')).group
+  const used = icon(index, 'c', local, '#e0eae2')
+  const spent = block(bench, '#e0eae2', used).group
   spent.rotation.x = -0.58
   spent.position.y = 0.239
   spent.scale.setScalar(0.84)
@@ -92,6 +96,11 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     progress: number,
     waiting: boolean,
   ) {
+    if (ready.map?.userData.load)
+      for (const paint of [ready, held, used]) {
+        paint.map!.userData.load()
+        delete paint.map!.userData.load
+      }
     spent.visible = active
     badge.visible = waiting
     group.visible = !active || progress < 0.36

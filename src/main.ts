@@ -6,7 +6,9 @@ import { Band } from './music'
 import { meadow, stage } from './meadow'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { performer } from './performer'
-import { cast, synthCast } from './cast.mjs'
+import { arcade } from './arcade'
+import type { Mode, Hero } from './arcade/common'
+import { black, cast, synthCast } from './cast.mjs'
 import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
@@ -42,16 +44,72 @@ async function start() {
   const { scene, camera, renderer } = world
   const canvas = renderer.domElement
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
-  meadow(scene)
-  const { row, pods } = stage(scene)
-  const roster = band.original ? cast : synthCast
-  const players = roster.map((_, i) => performer(scene, i, band.original))
-  const full = roster === cast
+  const stageScene = new T.Scene()
+  scene.add(stageScene)
+  const tint = meadow(stageScene)
+  scene.background = stageScene.background
+  scene.fog = stageScene.fog
+  const { row, pods } = stage(stageScene)
+  const full = band.original
+  const roster = full ? [...cast, black] : synthCast
+  const players = roster.map((_, i) => performer(stageScene, i, full))
+  let enabled = false,
+    night = false
+  const blackIndex = cast.length
+  const visible = (i: number) => i !== blackIndex || enabled
+  if (full) players[blackIndex].label.remove()
   element('names').classList.toggle('full', full)
-  const walkers = visitors(scene, players)
+  const walkers = visitors(stageScene, players)
   const view = viewpoint(world.player, camera)
-  const menu = library(scene, renderer, players, view.reset)
-  const timer = makeTimer(scene)
+  const timer = makeTimer(stageScene)
+  const games = arcade(scene, camera, {
+    actor(i) {
+      const body = players[i % Math.min(cast.length, players.length)].portrait(
+        0.12 + 0.14 * (i % 5),
+        true,
+      )
+      body.position.set(0, 0, 0)
+      body.scale.setScalar(1)
+      return body
+    },
+    sound: (start, end, duration) => band.chime(start, end, duration),
+  })
+  const menu = library(
+    scene,
+    renderer,
+    players,
+    () => {
+      games.stop()
+      stageScene.visible = true
+      cancel()
+      view.reset()
+    },
+    begin,
+    phaseSetting,
+  )
+  function begin(mode: Mode, who: Hero) {
+    band.unlock()
+    const sky = games.select(mode, who)
+    stageScene.visible = !games.active
+    scene.background = sky ? new T.Color(sky) : stageScene.background
+    scene.fog = sky ? null : stageScene.fog
+    view.reset()
+    layout()
+  }
+  function phaseSetting(on: boolean) {
+    if (!full) return
+    enabled = on
+    if (on) element('names').append(players[blackIndex].label)
+    else {
+      players[blackIndex].label.remove()
+      positions[blackIndex] = home
+      night = false
+      tint(false)
+      band.switchPhase(false)
+    }
+    cancel()
+    layout()
+  }
   let positions = players.map(() => home)
   let hovered = home
   const xrFocus = new Map<XRInputSource, number>()
@@ -62,6 +120,7 @@ async function start() {
     view.mode(xr)
     menu.reflect()
     if (!xr) {
+      camera.near = 0.03
       camera.aspect = innerWidth / innerHeight
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.337, 0.435 / camera.aspect)))
       camera.updateProjectionMatrix()
@@ -71,7 +130,7 @@ async function start() {
     players.forEach(({ bench, label }, i) => {
       if (full) {
         const near = i >= 10
-        const column = near ? i - 14 : i - 4.5
+        const column = near ? i - (enabled ? 14.5 : 14) : i - 4.5
         const scale = xr ? 0.384 : 0.478
         bench.scale.setScalar(scale)
         bench.position.set(
@@ -95,8 +154,15 @@ async function start() {
     return slot === home ? players[index].bench : pods[slot].pod
   }
   function refresh() {
+    if (enabled && !night && positions[blackIndex] >= 0) {
+      night = true
+      tint(true)
+      band.switchPhase(true)
+    }
     walkers.sync(positions, renderer.xr.isPresenting)
     players.forEach(({ root, label, bench }, i) => {
+      root.visible = bench.visible = visible(i)
+      if (!visible(i)) return
       const active = positions[i] !== home
       label.setAttribute('aria-pressed', String(active))
       label.dataset.location = positions[i] === field ? 'meadow' : active ? 'stage' : 'tile'
@@ -111,7 +177,7 @@ async function start() {
       shade.visible = occupant !== home
       trim.material.color.set(roster[occupant]?.color ?? '#71e3bf')
     })
-    band.sync(stageOnly(positions))
+    band.sync(games.active ? [] : stageOnly(positions))
     status()
   }
   let lastHint = ''
@@ -126,7 +192,11 @@ async function start() {
           : count === 7
             ? 'Drag to replace'
             : 'Tap a performer to remove')
-      : 'Drag to a + for music or the meadow to roam'
+      : enabled && !night
+        ? 'Drag Mr Black to a + to start Phase 2'
+        : night
+          ? 'Phase 2 · Turn off in Games'
+          : 'Drag to a + for music or the meadow to roam'
     if (message !== lastHint || hint.textContent !== message) hint.textContent = lastHint = message
   }
   layout()
@@ -158,6 +228,7 @@ async function start() {
     let best = Infinity,
       hit = home
     players.forEach(({ root }, i) => {
+      if (!visible(i)) return
       // The selector has square corners. Use its local box so that a grab
       // just above the tile cannot steal a drop intended for the row.
       if (positions[i] === home) {
@@ -223,6 +294,11 @@ async function start() {
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
     if (renderer.xr.isPresenting ? menu.select(ray) : menu.open) return
+    if (games.active) {
+      band.unlock()
+      games.point(id, ray, true)
+      return
+    }
     const player = hitPlayer(ray)
     if (player === home) return
     if (player >= players.length) walkers.hold(player - players.length, true)
@@ -247,6 +323,11 @@ async function start() {
           : 'Release on a spot to move · Drop outside to remove'
   }
   function move(id: Control, ray: T.Ray) {
+    if (menu.open) return
+    if (games.active) {
+      games.point(id, ray, false)
+      return
+    }
     if (!drag) {
       hovered = hitPlayer(ray)
       canvas.style.cursor = hovered === home ? 'default' : 'grab'
@@ -267,7 +348,7 @@ async function start() {
       return
     }
     drag.slot = hitSlot(ray)
-    if (drag.slot === home && walkers.spot(ray)) drag.slot = field
+    if (drag.slot === home && drag.player !== blackIndex && walkers.spot(ray)) drag.slot = field
     walkers.marker.visible = drag.slot === field
     const root = players[drag.player].root
     if (positions[drag.player] === home) root.scale.setScalar(full ? 0.68 : 1)
@@ -283,6 +364,10 @@ async function start() {
     }
   }
   function release(id: Control, ray: T.Ray) {
+    if (games.active) {
+      games.up(id)
+      return
+    }
     if (drag?.id !== id) return
     move(id, ray)
     if (drag.player < players.length && drag.slot === field) walkers.drop(drag.player)
@@ -299,18 +384,26 @@ async function start() {
     canvas.style.cursor = 'default'
     refresh()
   }
+  let lastX = 0
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || renderer.xr.isPresenting) return
+    lastX = e.clientX
     canvas.setPointerCapture(e.pointerId)
     grab(e.pointerId, mouseRay(e))
   }
   canvas.onpointermove = (e) => {
-    if (!renderer.xr.isPresenting) move(e.pointerId, mouseRay(e))
+    if (renderer.xr.isPresenting) return
+    if (games.active && e.isPrimary && canvas.hasPointerCapture(e.pointerId)) {
+      games.pan(e.pointerId, (e.clientX - lastX) / canvas.clientWidth)
+      lastX = e.clientX
+    }
+    move(e.pointerId, mouseRay(e))
   }
   canvas.onpointerup = (e) => {
     if (!renderer.xr.isPresenting) release(e.pointerId, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {
+    games.up(e.pointerId)
     if (drag?.id === e.pointerId) cancel()
   }
   canvas.onpointerleave = () => {
@@ -343,6 +436,7 @@ async function start() {
   }
   function removeRay(source: XRInputSource) {
     xrFocus.delete(source)
+    if (games.active) games.up(source)
     if (drag?.id === source) cancel()
     const dot = rays.get(source)
     if (dot) {
@@ -377,7 +471,8 @@ async function start() {
   world.onXRFrame((frame) => {
     const space = renderer.xr.getReferenceSpace()
     if (!space) return
-    view.step(frameDelta, frame, space)
+    view.step(frameDelta, frame, space, games.active || menu.open)
+    if (games.active && !menu.open) games.controllers(frame)
     gloves.left.mesh.visible = gloves.right.mesh.visible = false
     for (const source of frame.session.inputSources) {
       const side = source.handedness
@@ -408,6 +503,16 @@ async function start() {
         xrFocus.delete(source)
         continue
       }
+      if (games.active && !menu.open) {
+        games.point(source, r, false)
+        const distance = menu.hit(r)
+          ? Math.abs((menu.depth - r.origin.z) / r.direction.z)
+          : games.distance(r)
+        r.at(distance, dot.position)
+        dot.scale.setScalar(1)
+        dot.material.color.set(games.hit(r) ? '#ffe266' : 'white')
+        continue
+      }
       const hit = menu.open ? home : hitPlayer(r)
       xrFocus.set(source, hit)
       if (drag) move(source, r)
@@ -424,6 +529,7 @@ async function start() {
   })
   simulator?.(renderer, world.player, (ray) => {
     if (menu.open || menu.hit(ray)) return menu.depth
+    if (games.active) return ray.at(games.distance(ray), temp).z
     const i = hitPlayer(ray)
     if (i >= players.length || (drag && drag.player >= players.length)) return -4.18
     if (i !== home && !drag) return targetRoot(i).position.z
@@ -468,10 +574,13 @@ async function start() {
   element('help').onclick = () =>
     show(
       'How to play',
-      'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
-        'The first voice starts immediately. A clock marks voices waiting for the next loop. Drag J, E or the little T-rex to move them without changing the music.' +
-        '\n\n' +
-        (band.original ? 'Phase 1 · Sprunki by NyankoBfLol' : 'Built-in synths'),
+      games.help ??
+        'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
+          'The first voice starts immediately. A clock marks voices waiting for the next loop. Drag J, E or the little T-rex to move them without changing the music.' +
+          '\n\n' +
+          (band.original
+            ? 'To allow Phase 2, open Games, solve the sum and drag Mr Black onto the stage. Turn it off in Games. Sprunki by NyankoBfLol.'
+            : 'Built-in synths'),
     )
   element('clear').onclick = () => {
     positions.fill(home)
@@ -484,7 +593,7 @@ async function start() {
     sound.title = band.muted ? 'Unmute' : 'Mute'
     sound.setAttribute('aria-label', sound.title)
     element('waves').setAttribute('d', band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
-    band.sync(stageOnly(positions))
+    band.sync(games.active ? [] : stageOnly(positions))
   }
   players.forEach(
     ({ label }, i) =>
@@ -498,7 +607,7 @@ async function start() {
   element('mix').onclick = () => {
     band.unlock()
     const free = pods.map((_, i) => i)
-    const choices = players.map((_, i) => i).filter((i) => positions[i] !== field)
+    const choices = players.map((_, i) => i).filter((i) => positions[i] !== field && i !== blackIndex)
     positions = positions.map((p) => (p === field ? field : home))
     while (free.length && choices.length) {
       const i = choices.splice(Math.floor(Math.random() * choices.length), 1)[0]
@@ -508,22 +617,34 @@ async function start() {
   }
   class Performance extends createSystem({}) {
     update(dt: number, time: number) {
-      const frame = { dt, seconds: band.seconds, xr: renderer.xr.isPresenting, original: band.original }
+      const frame = {
+        dt,
+        seconds: band.seconds,
+        xr: renderer.xr.isPresenting,
+        original: band.original,
+        night,
+      }
       frameDelta = dt
-      if (!frame.xr && view.step(dt)) labels()
-      timer(frame.seconds, band.running, frame.xr)
+      if (games.active && !menu.open) {
+        games.update(dt, frame.xr)
+        return
+      }
+      if (!frame.xr && view.step(dt, undefined, undefined, menu.open)) labels()
+      timer(frame.seconds, band.running, frame.xr, band.duration)
       if (!drag) status()
       walkers.update(dt, time, hovered)
-      players.forEach((p, i) =>
-        p.animate(
-          frame,
-          positions[i] !== home,
-          hovered === i,
-          drag?.player === i,
-          band.waiting(i),
-          band.energy(i, frame.seconds),
-          positions[i] === field ? walkers.actors[i + 3] : undefined,
-        ),
+      players.forEach(
+        (p, i) =>
+          visible(i) &&
+          p.animate(
+            frame,
+            positions[i] !== home,
+            hovered === i,
+            drag?.player === i,
+            band.waiting(i),
+            band.energy(i, frame.seconds),
+            positions[i] === field ? walkers.actors[i + 3] : undefined,
+          ),
       )
       pods.forEach(({ marker, ring }, i) => {
         const queued = band.waiting(positions.indexOf(i))

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { shape } from './meadow'
 import type { performer } from './performer'
+import type { Mode, Hero } from './arcade/common'
 
 type Cast = ReturnType<typeof performer>[]
 
@@ -34,93 +35,258 @@ function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Ca
   canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height)
 }
 
-export function library(scene: T.Scene, renderer: T.WebGLRenderer, players: Cast, reset: () => void) {
+export function library(
+  scene: T.Scene,
+  renderer: T.WebGLRenderer,
+  players: Cast,
+  reset: () => void,
+  start: (mode: Mode, hero: Hero) => void,
+  enable: (on: boolean) => void,
+) {
   const byId = (id: string) => document.getElementById(id)!
   const thumbnail = byId('thumbnail') as HTMLCanvasElement
   cover(thumbnail, renderer, players)
   const section = byId('library')
+  const shelf = byId('choices')
+  const full = players.length > 3
+  let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
-    open = new URLSearchParams(location.search).get('game') !== 'vanilla'
-  const paint = document.createElement('canvas')
-  paint.width = 1200
-  paint.height = 900
-  const ctx = paint.getContext('2d')!
-  const texture = new T.CanvasTexture(paint)
+    allowed = false,
+    challenge = false,
+    answer = '',
+    error = false,
+    x = 0,
+    y = 0
+  let choose: Mode | undefined
+  let selected: Mode = 'vanilla'
+  const canvas = document.createElement('canvas')
+  canvas.width = 1200
+  canvas.height = 900
+  const ctx = canvas.getContext('2d')!
+  const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  const material = new T.MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    fog: false,
-  })
-  const panel = new T.Mesh(new T.PlaneGeometry(1, 1), material)
+  const panel = new T.Mesh(
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  )
   panel.renderOrder = 950
   scene.add(panel)
+  const covers = new Map<string, HTMLImageElement>()
+  type Item = {
+    id: string
+    label: string
+    action: () => void
+    picture?: string
+    subtitle?: string
+    lit?: boolean
+  }
+  let hits: { x: number; y: number; w: number; h: number; action: () => void }[] = []
   const ink = '#24314e'
-  function pill(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
-    bg: string,
-    title = '',
-    size = 44,
-    fg = ink,
-  ) {
+  function pill(x: number, y: number, w: number, h: number, bg: string, text = '', size = 44, fg = ink) {
     ctx.beginPath()
-    ctx.roundRect(x, y, w, h, r)
+    ctx.roundRect(x, y, w, h, Math.min(50, h * 0.4))
     ctx.fillStyle = bg
     ctx.fill()
-    ctx.lineWidth = 10
     ctx.strokeStyle = ink
+    ctx.lineWidth = 9
     ctx.stroke()
     ctx.font = '700 ' + size + 'px Fredoka,sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = fg
-    ctx.fillText(title, x + w / 2, y + h / 2, w - 26)
+    ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
+  }
+  function play(mode: Mode, hero: Hero = 'E') {
+    open = false
+    choose = undefined
+    challenge = false
+    selected = mode
+    start(mode, hero)
+    reflect()
+  }
+  function category(alt: boolean) {
+    other = alt
+    choose = undefined
+    challenge = false
+    reflect()
+  }
+  function games() {
+    reset()
+    open = true
+    category(selected !== 'vanilla')
+  }
+  function gate() {
+    x = 8 + Math.floor(Math.random() * 10)
+    y = 4 + Math.floor(Math.random() * 6)
+    answer = ''
+    error = false
+    challenge = true
+    reflect()
+  }
+  function input(digit: string) {
+    if (!challenge) return
+    error = false
+    if (digit === 'Clear') answer = ''
+    else answer += digit
+    if (answer.length >= 2) {
+      if (Number(answer) === x + y) {
+        allowed = true
+        challenge = false
+        enable(true)
+      } else {
+        answer = ''
+        error = true
+      }
+    }
+    reflect()
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!open || !challenge || e.repeat) return
+    if (/^\d$/.test(e.key)) input(e.key)
+    if (e.key === 'Backspace') input('Clear')
+    if (e.key === 'Escape') category(other)
+  })
+  function entry(id: Mode, label: string, subtitle: string): Item {
+    return {
+      id,
+      label,
+      subtitle,
+      picture: id,
+      action() {
+        if (id === 'city' || id === 'vanilla') play(id)
+        else {
+          choose = id
+          if (id === 'blaster' && !allowed) gate()
+          else reflect()
+        }
+      },
+    }
+  }
+  function items(): Item[] {
+    if (challenge)
+      return ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Back', '0', 'Clear'].map((d) => ({
+        id: 'key-' + d,
+        label: d,
+        action: () => (d === 'Back' ? category(other) : input(d)),
+      }))
+    if (choose)
+      return (['E', 'J'] as const).map((hero) => ({
+        id: 'hero-' + hero,
+        label: 'Play as ' + hero,
+        picture: hero,
+        action: () => play(choose!, hero),
+      }))
+    if (other)
+      return [
+        entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
+        entry('hop', 'Meadow Hop', 'Jump & collect'),
+        entry('city', 'Sprunki City', 'Build & ride'),
+      ]
+    const list = [entry('vanilla', 'Vanilla Phase 1', '')]
+    if (full)
+      list.push({
+        id: 'phase',
+        label: allowed ? 'Phase 2 enabled • Turn off' : 'Phase 2 off • Enable',
+        lit: allowed,
+        action() {
+          if (!allowed) gate()
+          else {
+            allowed = false
+            enable(false)
+            reflect()
+          }
+        },
+      })
+    return list
   }
   function draw() {
+    hits = []
     ctx.clearRect(0, 0, 1200, 900)
     if (open) {
       panel.position.set(0, 2.1, -1.48)
       panel.rotation.x = -0.32
       panel.scale.set(2.13, 1.598, 1)
-      const tab = (alt: boolean, title: string) =>
+      for (const alt of [false, true]) {
+        const x = alt ? 613 : 13
         pill(
-          alt ? 620 : 14,
-          25,
-          565,
-          123,
-          57,
-          other === alt ? '#ffe266' : '#7256db',
-          title,
-          44,
-          other === alt ? ink : 'white',
+          x,
+          13,
+          574,
+          104,
+          alt === other ? '#ffe266' : '#7055db',
+          byId(alt ? 'other' : 'regular').textContent!,
+          43,
+          alt === other ? ink : 'white',
         )
-      tab(false, byId('regular').innerText)
-      tab(true, byId('other').innerText)
-      pill(14, 185, 1172, 685, 62, '#fffdf3', other ? 'No other games yet' : '', 54)
-      if (!other) {
-        ctx.save()
-        ctx.beginPath()
-        ctx.roundRect(41, 210, 1118, 454, 42)
-        ctx.clip()
-        ctx.drawImage(thumbnail, 41, 210, 1118, 454)
-        ctx.restore()
-        ctx.textAlign = 'left'
-        ctx.fillText('Vanilla Phase 1', 91, 759)
-        pill(856, 704, 267, 106, 52, '#ffe266', 'Play', 56)
+        hits.push({ x, y: 13, w: 574, h: 104, action: () => category(alt) })
       }
+      if (choose || challenge)
+        pill(
+          16,
+          148,
+          1168,
+          100,
+          '#fffdf5',
+          (challenge ? 'Scary Phase 2 • ' : '') + byId('prompt').textContent!,
+          47,
+        )
+      const actions = items()
+      actions.forEach(({ label, picture, action, lit }, i) => {
+        let x = 18,
+          y = 150,
+          w = 1164,
+          h = full ? 585 : 705
+        if (challenge) {
+          x += (i % 3) * 396
+          y = 276 + Math.floor(i / 3) * 151
+          w = 372
+          h = 128
+        } else if (choose) {
+          x += i * 594
+          y = 282
+          w = 570
+          h = 591
+        } else if (other) {
+          x += i * 396
+          y = 208
+          w = 372
+          h = 597
+        } else if (i) {
+          y = 764
+          h = 112
+        }
+        hits.push({ x, y, w, h, action })
+        pill(x, y, w, h, lit ? '#84edbf' : '#fffdf5', picture ? '' : label, 52)
+        if (!picture) return
+        const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
+        const ih = h - 145
+        if (img && (img instanceof HTMLCanvasElement || img.naturalWidth)) {
+          const width = img instanceof HTMLCanvasElement ? img.width : img.naturalWidth
+          const height = img instanceof HTMLCanvasElement ? img.height : img.naturalHeight
+          const s = Math.min((w - 36) / width, ih / height)
+          ctx.drawImage(
+            img,
+            x + (w - width * s) / 2,
+            y + 18 + (ih - height * s) / 2,
+            width * s,
+            height * s,
+          )
+        }
+        pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
+      })
     } else {
       panel.position.set(-0.92, 3.04, -2.67)
       panel.rotation.x = 0
       panel.scale.set(0.46, 0.23, 1)
       ctx.save()
       ctx.scale(1, 1.5)
-      pill(24, 30, 1152, 540, 240, '#ffe266', 'Games', 264)
+      pill(24, 30, 1152, 540, '#ffe266', 'Games', 264)
       ctx.restore()
     }
     texture.needsUpdate = true
@@ -129,30 +295,60 @@ export function library(scene: T.Scene, renderer: T.WebGLRenderer, players: Cast
   function reflect() {
     document.body.classList.toggle('picking', open)
     section.hidden = !open || renderer.xr.isPresenting
+    panel.visible = renderer.xr.isPresenting
     byId('regular').setAttribute('aria-pressed', String(!other))
     byId('other').setAttribute('aria-pressed', String(other))
-    byId('vanilla').hidden = other
-    byId('empty').hidden = !other
-    panel.visible = renderer.xr.isPresenting
+    const prompt = byId('prompt')
+    prompt.textContent = challenge
+      ? (error ? 'Try again   ' : '') + x + ' + ' + y + ' = ' + answer.padEnd(2, '_')
+      : choose
+        ? 'Choose your character'
+        : ''
+    prompt.hidden = !choose && !challenge
+    byId('explain').hidden = !challenge
+    shelf.className = challenge ? 'keypad' : choose ? 'heroes' : other ? 'collection' : 'regular'
+    const focus = (document.activeElement as HTMLElement)?.id
+    shelf.replaceChildren()
+    for (const item of items()) {
+      const b = document.createElement('button')
+      b.id = item.id
+      b.onclick = item.action
+      if (item.picture) {
+        if (item.picture === 'vanilla') b.append(thumbnail)
+        else {
+          let img = covers.get(item.picture)
+          if (!img) {
+            img = new Image()
+            img.alt = ''
+            img.onload = draw
+            img.src = './covers/' + item.picture + '.webp'
+            covers.set(item.picture, img)
+          }
+          b.append(img)
+        }
+      }
+      const text = document.createElement('span')
+      text.textContent = item.label
+      b.append(text)
+      if (item.id === 'vanilla') {
+        const play = document.createElement('strong')
+        play.textContent = '▶  Play'
+        b.append(play)
+      }
+      if (item.subtitle) {
+        const sub = document.createElement('small')
+        sub.textContent = item.subtitle
+        b.append(sub)
+      }
+      if (item.id === 'phase') b.setAttribute('aria-pressed', String(allowed))
+      shelf.append(b)
+      if (b.id === focus && !renderer.xr.isPresenting) b.focus()
+    }
     draw()
   }
-  function play() {
-    open = false
-    reflect()
-  }
-  function category(alt: boolean) {
-    other = alt
-    reflect()
-  }
-  function games() {
-    reset()
-    open = true
-    category(false)
-  }
+  byId('games').onclick = games
   byId('regular').onclick = () => category(false)
   byId('other').onclick = () => category(true)
-  byId('games').onclick = games
-  byId('vanilla').onclick = play
   document.fonts.ready.then(draw)
   reflect()
   const ray = new T.Ray(),
@@ -166,8 +362,11 @@ export function library(scene: T.Scene, renderer: T.WebGLRenderer, players: Cast
   function select(r: T.Ray) {
     if (!hit(r)) return open
     if (!open) games()
-    else if (point.y > 0.312) category(point.x > 0)
-    else if (!other && point.y < 0.3) play()
+    else {
+      const u = (point.x + 0.5) * 1200,
+        v = (0.5 - point.y) * 900
+      hits.find(({ x, y, w, h }) => u >= x && u < x + w && v >= y && v < y + h)?.action()
+    }
     return true
   }
   return {

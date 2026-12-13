@@ -1,0 +1,284 @@
+import * as T from 'three'
+import { blaster } from './blaster'
+import { hop } from './hop'
+import { city } from './city'
+import { vec, type Mode, type Hero, type Parts, type Game } from './common'
+
+export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts) {
+  const table = new T.Group()
+  const sun = new T.DirectionalLight('#fff7dc', 2.03)
+  sun.position.set(-4, 9, 5)
+  table.add(sun, new T.HemisphereLight('#fff', '#fee1ee', 1.95))
+  scene.add(table)
+  table.visible = false
+  const games = new Map<string, Game>()
+  let game: Game | undefined,
+    mode: Mode = 'vanilla'
+  const keys = new Set<string>()
+  const strip = document.getElementById('tools')!,
+    title = document.getElementById('game-title')!,
+    score = document.getElementById('score')!
+  const buttons = new Map<string, HTMLButtonElement>()
+  let previous = '',
+    lastScore = '',
+    padX = 0,
+    padZ = 0,
+    trigger = false
+  const canvas = document.createElement('canvas')
+  canvas.width = 1800
+  canvas.height = 240
+  const c = canvas.getContext('2d')!
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const ui = new T.Mesh(
+    new T.PlaneGeometry(2.46, 0.328),
+    new T.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false }),
+  )
+  ui.renderOrder = 920
+  ui.visible = false
+  scene.add(ui)
+  const ink = '#24314e'
+  function draw() {
+    if (!game) return
+    const text = game.status(),
+      actions = game.controls()
+    const ids = actions.map((b) => b[0]).join()
+    if (ids !== previous) {
+      strip.replaceChildren()
+      buttons.clear()
+      for (const [id] of actions) {
+        const button = document.createElement('button')
+        button.id = 'tool-' + id
+        button.onpointerdown = (e) => {
+          if (e.button !== 0) return
+          button.setPointerCapture(e.pointerId)
+          game?.action(id)
+          draw()
+        }
+        button.onlostpointercapture = () => {
+          if (id === 'left' || id === 'right') game?.release?.()
+        }
+        button.onclick = (e) => {
+          if (e.detail === 0) {
+            game?.action(id)
+            draw()
+          }
+        }
+        button.onkeyup = () => {
+          if (id === 'left' || id === 'right') game?.release?.()
+        }
+        buttons.set(id, button)
+        strip.append(button)
+      }
+      previous = ids
+      lastScore = ''
+    }
+    const key = text + actions.join()
+    if (lastScore === key) return
+    lastScore = key
+    score.textContent = text
+    c.clearRect(0, 0, 1800, 240)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    function pill(x: number, y: number, w: number, label: string, on = false) {
+      c.beginPath()
+      c.roundRect(x, y, w, 100, 42)
+      c.fillStyle = on ? '#ffe266' : '#fffdf5'
+      c.fill()
+      c.strokeStyle = ink
+      c.lineWidth = 8
+      c.stroke()
+      c.fillStyle = ink
+      c.font = '700 47px Fredoka,sans-serif'
+      c.fillText(label, x + w / 2, y + 51, w - 18)
+    }
+    pill(355, 7, 1090, text)
+    const w = Math.min(350, 1800 / actions.length)
+    actions.forEach(([id, title, selected], i) => {
+      const el = buttons.get(id)!
+      if (el.textContent !== title) el.textContent = title
+      el.setAttribute('aria-pressed', String(!!selected))
+      pill(900 + (i - actions.length / 2) * w + 7, 126, w - 14, title, selected)
+    })
+    map.needsUpdate = true
+  }
+  function release() {
+    trigger = false
+    game?.release?.()
+  }
+  function stop() {
+    table.visible = false
+    keys.clear()
+    release()
+    pointer = undefined
+    padX = padZ = 0
+    ui.visible = false
+  }
+  window.addEventListener('blur', () => {
+    keys.clear()
+    pointer = undefined
+    release()
+  })
+  window.addEventListener('keydown', (e) => {
+    if (
+      !game ||
+      e.metaKey ||
+      e.ctrlKey ||
+      document.querySelector('dialog[open]') ||
+      document.body.classList.contains('picking')
+    )
+      return
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
+    keys.add(e.code)
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  function select(m: Mode, who: Hero) {
+    stop()
+    mode = m
+    if (game) table.remove(game.world)
+    game = undefined
+    previous = lastScore = ''
+    const active = m !== 'vanilla'
+    document.body.classList.toggle('arcade', active)
+    document.body.dataset.game = m
+    table.visible = active
+    if (m === 'vanilla') return
+    const id = m === 'city' ? m : m + who
+    if (!games.has(id))
+      games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
+    game = games.get(id)!
+    title.textContent = game.title + (m === 'city' ? '' : ' · ' + who)
+    table.add(game.world)
+    draw()
+    return game.sky
+  }
+  const pad = (v = 0) => (Math.abs(v) < 0.16 ? 0 : v)
+  function controllers(frame: XRFrame) {
+    padX = padZ = 0
+    trigger = false
+    for (const src of frame.session.inputSources) {
+      if (src.handedness === 'left') {
+        padX = pad(src.gamepad?.axes[2])
+        padZ = pad(src.gamepad?.axes[3])
+      }
+      if (src.gamepad?.buttons[4]?.pressed) trigger = true
+    }
+  }
+  const ray = new T.Ray(),
+    inverse = new T.Matrix4(),
+    local = vec()
+  const plane = new T.Plane(vec(0, 0, 1), 0)
+  const floor = new T.Plane(vec(0, 1, 0), 0)
+  function hit(r: T.Ray) {
+    if (!ui.visible || !game) return ''
+    ray.copy(r).applyMatrix4(inverse.copy(ui.matrixWorld).invert())
+    if (!ray.intersectPlane(plane, local) || Math.abs(local.x) > 1.23 || Math.abs(local.y) > 0.164)
+      return ''
+    const buttons = game.controls()
+    const w = Math.min(350, 1800 / buttons.length)
+    const i = Math.floor((local.x * 1800) / 2.46 / w + buttons.length / 2)
+    return (local.y < 0 ? buttons[i]?.[0] : null) ?? '-'
+  }
+  let pointer: number | XRInputSource | undefined
+  function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
+    if (!game) return
+    const key = hit(r)
+    if (key) {
+      if (down && key !== '-') {
+        game.action(key)
+        draw()
+      }
+      return
+    }
+    if (down) pointer = id
+    if (pointer !== undefined && pointer !== id) return
+    if (!down && typeof id === 'object' && id.handedness === 'left' && pointer === undefined) return
+    game.point?.(ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert()), down)
+  }
+  function up(id: number | XRInputSource) {
+    if (pointer === id || pointer === undefined) {
+      pointer = undefined
+      release()
+    }
+  }
+  function update(dt: number, xr: boolean) {
+    if (!game) return
+    const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+    const input = {
+      x: padX + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+      z: padZ + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
+      jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
+      fire: keys.has('Space') || trigger,
+    }
+    game.update(Math.min(0.05, dt), input)
+    const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
+    ui.visible = xr
+    if (xr) {
+      // Anchor the tabletop around the recentered eye. For a ride, move the
+      // world past the seat so both the head and tracked hands remain live.
+      const distance = eye.distanceTo(look)
+      const pitch = Math.asin((eye.y - look.y) / distance)
+      table.rotation.set(
+        ride ? 0 : pitch - 0.285,
+        ride ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
+        0,
+      )
+      const scale = ride ? 1.55 : 4.45 / distance
+      table.scale.setScalar(scale)
+      table.position.copy(eye)
+      if (!ride) table.position.lerp(look, 0.245)
+      table.position
+        .applyQuaternion(table.quaternion)
+        .multiplyScalar(-scale)
+        .add(vec(0, 2.83, 0.53))
+      ui.position.set(0, ride ? 2.19 : 1.47, ride ? -1.45 : -1.23)
+      ui.rotation.x = ride ? -0.31 : -0.81
+      ui.scale.setScalar(ride ? 0.7 : 1)
+    } else {
+      table.position.set(0, 0, 0)
+      table.rotation.set(0, 0, 0)
+      table.scale.setScalar(1)
+      camera.position.copy(eye)
+      camera.lookAt(look)
+      const near = ride ? 0.03 : 0.35
+      if (camera.fov !== fov || camera.near !== near) {
+        camera.near = near
+        camera.fov = fov
+        camera.updateProjectionMatrix()
+      }
+      camera.updateMatrixWorld()
+    }
+    table.updateMatrixWorld()
+    draw()
+  }
+  function distance(r: T.Ray) {
+    if (hit(r)) return r.origin.distanceTo(local.applyMatrix4(ui.matrixWorld))
+    if (mode === 'hop') return 3.35
+    ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
+    if (ray.intersectPlane(floor, local))
+      return Math.min(6, r.origin.distanceTo(local.applyMatrix4(table.matrixWorld)))
+    return 2.4
+  }
+  return {
+    select,
+    update,
+    point,
+    pan(id: number, dx: number) {
+      if (pointer === id) game?.pan?.(dx)
+    },
+    up,
+    stop,
+    controllers,
+    hit,
+    distance,
+    get mode() {
+      return mode
+    },
+    get active() {
+      return !!game
+    },
+    get help() {
+      return game?.help
+    },
+  }
+}

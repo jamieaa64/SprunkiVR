@@ -67,7 +67,7 @@ try {
   assert.equal(local, !standalone)
   await page.waitForSelector('#vanilla:visible')
   await page.click('#other')
-  assert.ok(await page.isVisible('#empty'))
+  for (const name of ['blaster', 'hop', 'city']) assert.ok(await page.isVisible('#' + name))
   await page.click('#regular')
   await page.click('#vanilla')
   await page.waitForSelector('#mix:visible', { timeout: 15000 })

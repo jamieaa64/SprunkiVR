@@ -1,16 +1,17 @@
 import * as T from 'three'
+import { nightFigure } from './phase'
 import { shadow, shape } from './meadow'
 import { makeTile } from './tile'
 import { expression } from './face'
 
-import { cast, synthCast } from './cast.mjs'
+import { black, cast, synthCast } from './cast.mjs'
 import { costumeParts } from './models'
 const ink = '#222036'
 
-type PerformanceFrame = { dt: number; seconds: number; xr: boolean; original: boolean }
+type PerformanceFrame = { dt: number; seconds: number; xr: boolean; original: boolean; night: boolean }
 
 export function performer(scene: T.Scene, index: number, local: boolean) {
-  const { number: n, name, part, color: tileColor } = (local ? cast : synthCast)[index]
+  const { number: n, name, part, color: tileColor } = (local ? cast : synthCast)[index] ?? black
   const color = n === 5 ? '#4dff5b' : tileColor
   const root = new T.Group()
   scene.add(root)
@@ -101,7 +102,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       tuft.rotation.z = n === 1 ? -2.35 : -0.86
     }
   }
-  const pose = [4, 8, 11, 13, 16].includes(n) ? null : expression(head, n, color, ears)
+  const pose = [4, 8, 11, 13, 16, 20].includes(n) ? null : expression(head, n, color, ears)
   const accessories = costumeParts(body, head, n, color)
   if (!local && n === 14) {
     for (let i = -1; i <= 1; i++)
@@ -122,6 +123,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   label.title = name + ' · ' + part
   document.querySelector('#names')!.append(label)
 
+  let other: ReturnType<typeof nightFigure> | undefined
   let onStage = false
   let sinceChange = Infinity
   function animate(
@@ -143,6 +145,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     contact.visible = !held
     if (label.classList.contains('waiting') !== waiting) label.classList.toggle('waiting', waiting)
     tile(active, held, focus, progress, waiting)
+    if (other) other.root.visible = false
     body.visible = active
     if (!active) return
 
@@ -154,6 +157,19 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
     const time = waiting || walker ? -1 : frame.seconds
     const amplitude = waiting || walker ? 0 : energy
+    if (frame.night) {
+      if (!other) {
+        other = nightFigure(index)
+        root.add(other.root)
+      }
+      if (other.animate(time, amplitude)) {
+        body.visible = false
+        other.root.visible = true
+        other.root.scale.copy(body.scale)
+        other.root.rotation.x = frame.xr ? -0.08 : -0.24
+        return
+      }
+    }
     head.rotation.x = frame.xr ? 0.06 : -0.248
     pose?.(time, frame.original, frame.xr, amplitude, walker)
     accessories(time, amplitude)
@@ -162,8 +178,8 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     else if (walker && [1, 6, 14].includes(n)) head.rotation.z = walker.kiss * 0.13
     if (!walker && [1, 6, 14].includes(n)) head.rotation.z = 0
   }
-  function portrait(seconds: number) {
-    pose?.(seconds, local, true, 0.7)
+  function portrait(seconds: number, roaming = false) {
+    pose?.(seconds, local, true, 0.7, roaming ? { talking: false, kiss: 0 } : undefined)
     accessories(seconds, 0.7)
     head.rotation.x = 0
     const copy = body.clone()

@@ -168,7 +168,15 @@ export function meadow(scene: T.Scene) {
         ).rotation.z = -j * 0.5
     }
   }
-  scene.add(batch(garden))
+  const land = batch(garden)
+  scene.add(land)
+  const skyMesh = scene.children[0] as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  return (night: boolean) => {
+    skyMesh.material.color.set(night ? '#852147' : '#ffffff')
+    land.material.color.set(night ? '#784192' : '#ffffff')
+    sun.color.set(night ? '#ff7f9c' : '#fff1da')
+    rim.color.set(night ? '#b09aff' : '#fff6cf')
+  }
 }
 
 export function stage(scene: T.Scene) {

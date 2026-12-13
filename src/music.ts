@@ -1,4 +1,4 @@
-import { phrase, joinPhrases, schedule } from './mix.mjs'
+import { phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
 // A portable original sound bank for a checkout without the local project.
 function synth(ctx: AudioContext, part: number) {
@@ -25,23 +25,32 @@ function synth(ctx: AudioContext, part: number) {
   return buffer
 }
 
-async function loadPart(ctx: AudioContext, index: number) {
+async function loadPart(ctx: AudioContext, index: number, night: boolean) {
+  const duration = night ? nightPhrase : phrase
   const [one, two] = await Promise.all(
     [0, 1].map(async (i) => {
-      const response = await fetch('./band/' + index + '-' + i + '.wav')
+      const response = await fetch((night ? './phase2/' : './band/') + index + '-' + i + '.wav')
       if (!response.ok) throw Error('Missing track')
       return ctx.decodeAudioData(await response.arrayBuffer())
     }),
   )
+  // OWAKCX changes from stereo to mono between Phase 2 takes. Duplicate the mono channel.
   const buffer = ctx.createBuffer(
-    one.numberOfChannels,
-    2 * Math.round(ctx.sampleRate * phrase),
+    Math.max(one.numberOfChannels, two.numberOfChannels),
+    2 * Math.round(ctx.sampleRate * duration),
     ctx.sampleRate,
   )
   for (let i = 0; i < buffer.numberOfChannels; i++) {
     buffer
       .getChannelData(i)
-      .set(joinPhrases(one.getChannelData(i), two.getChannelData(i), ctx.sampleRate))
+      .set(
+        joinPhrases(
+          one.getChannelData(i % one.numberOfChannels),
+          two.getChannelData(i % two.numberOfChannels),
+          ctx.sampleRate,
+          duration,
+        ),
+      )
   }
   return buffer
 }
@@ -74,6 +83,34 @@ export class Band {
   muted = false
   original = false
 
+  private night = false
+  get duration() {
+    return this.night ? nightPhrase : phrase
+  }
+  switchPhase(night: boolean) {
+    if (this.night === night) return
+    this.sync([])
+    this.tracks.clear()
+    this.night = night
+  }
+
+  // Short, local arcade effects share the music stage's audio context and mute button.
+  chime(hz: number, end = hz * 1.5, length = 0.12) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const osc = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      now = ctx.currentTime
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(hz, now)
+    osc.frequency.exponentialRampToValueAtTime(end, now + length)
+    gain.gain.setValueAtTime(0.11, now)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + length)
+    osc.connect(gain).connect(this.master!)
+    osc.start()
+    osc.stop(now + length)
+  }
+
   async prepare() {
     try {
       this.original = (await (await fetch('./band/available')).json()) === true
@@ -89,7 +126,7 @@ export class Band {
       this.master.connect(this.ctx.destination)
     }
     if (this.ctx.state !== 'running') void this.ctx.resume()
-    if (index !== undefined) void this.load(index)
+    if (index !== undefined && (index !== 19 || this.night)) void this.load(index)
   }
 
   private load(i: number) {
@@ -99,7 +136,7 @@ export class Band {
     const pending = (async () => {
       let audio: AudioBuffer
       try {
-        audio = this.original ? await loadPart(ctx, i) : synth(ctx, i)
+        audio = this.original ? await loadPart(ctx, i, this.night) : synth(ctx, i)
       } catch (error) {
         console.warn('Using a synth for unavailable track', i, error)
         audio = synth(ctx, i % 3)
@@ -116,7 +153,7 @@ export class Band {
     const now = ctx.currentTime
     this.master!.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.006)
     const empty = this.clock.epoch === null
-    this.clock = schedule(this.clock, positions, now)
+    this.clock = schedule(this.clock, positions, now, this.duration)
     if (this.clock.epoch === null) this.starting = undefined
     else if (empty) {
       // On a cold Wi-Fi load, wait for the first drop (or entire shuffle)
@@ -140,7 +177,7 @@ export class Band {
       gain.gain.value = this.original
         ? [
             0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26, 0.3,
-            0.25, 0.25, 0.25,
+            0.25, 0.25, 0.25, 0.23,
           ][i]
         : [0.46, 0.4, 0.28][i]
       gain.connect(this.master!)

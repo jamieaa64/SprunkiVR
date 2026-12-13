@@ -26,18 +26,18 @@ export function makeTimer(scene: T.Scene) {
     ctx.fill()
   }
   let last = ''
-  return (seconds: number, running: boolean, xr: boolean) => {
+  return (seconds: number, running: boolean, xr: boolean, duration: number) => {
     display.visible = xr
     canvas.hidden = xr
-    const { loop, left, beat } = ticker(seconds)
-    const key = [loop, left, beat, running].join('-')
+    const { loop, left, beat } = ticker(seconds, duration)
+    const key = [loop, left, beat, running, duration].join('-')
     if (key === last) return
     last = key
     canvas.setAttribute(
       'aria-label',
       running
         ? 'Loop ' + loop + ', ' + left.toFixed(1) + ' seconds remaining'
-        : 'Ready · 4.8 second loops',
+        : 'Ready · ' + duration.toFixed(1) + ' second loops',
     )
     ctx.clearRect(0, 0, 680, 120)
     rect(0, 0, 680, 120, 60, ink)
