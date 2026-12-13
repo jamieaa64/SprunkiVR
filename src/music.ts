@@ -1,5 +1,5 @@
 import { soundURL, band, black } from './characters/catalog.mjs'
-import { phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
+import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
 // A portable original sound bank for a checkout without the local project.
 function synth(ctx: AudioContext, part: number) {
@@ -132,7 +132,19 @@ export class Band {
 
   private load(i: number) {
     const existing = this.tracks.get(i)
-    if (existing) return existing
+    if (existing) {
+      this.tracks.delete(i)
+      this.tracks.set(i, existing)
+      return existing
+    }
+    // Decoded stereo loops are several MB each. Keep the seven reserved
+    // voices and a few recent previews, evicting idle tracks first.
+    if (this.tracks.size >= slots + 3)
+      for (const key of this.tracks.keys()) {
+        if (this.clock.cues[key] != null) continue
+        this.tracks.delete(key)
+        break
+      }
     const ctx = this.ctx!
     const pending = (async () => {
       let audio: AudioBuffer

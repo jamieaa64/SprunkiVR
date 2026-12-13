@@ -1,6 +1,4 @@
 import * as T from 'three'
-import { shadow, finishes } from './meadow'
-import { shape } from './shape'
 import { home } from './mix.mjs'
 import { spring } from './physics.mjs'
 import { makeTile } from './tile'
@@ -15,20 +13,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   scene.add(root)
   const bench = new T.Group()
   scene.add(bench)
-  const { paint, setNight } = finishes()
-  paint(
-    shape(bench, '#438d5a', 0, -0.16, 0, 0.276, 0.28, 0.276, new T.CylinderGeometry(1, 1, 1, 48)),
-    '#2f1b35',
-  )
-  paint(
-    shape(bench, '#fff7d7', 0, -0.016, 0, 0.304, 0.048, 0.304, new T.CylinderGeometry(1, 1, 1, 48)),
-    '#c04261',
-    '#720f1b',
-  )
-  const pad = shape(bench, tileColor, 0, 0.004, 0, 0.28, 0.024, 0.28)
   const tile = makeTile(root, bench, index, local, tileColor)
-  const contact = shadow(bench, 0, 0.031, 0, 0.49, 0.41)
-  shadow(bench, 0, -0.071, 0, 0.9, 0.76)
   const label = document.createElement('button')
   label.className = 'name'
   label.textContent = name
@@ -43,7 +28,8 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   const models = new Map<boolean, ReturnType<typeof createSprunki>>()
   let current: ReturnType<typeof createSprunki> | undefined
   const landing = spring()
-  let lastSlot = -1
+  let lastSlot = home
+  let wasWaiting = false
   let onStage = false
   let sinceChange = Infinity
   function animate(
@@ -67,9 +53,10 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     }
     const progress = Math.min(1, sinceChange / 0.32)
     sinceChange += frame.dt
-    pad.visible = !active
-    contact.visible = !held
-    if (label.classList.contains('waiting') !== waiting) label.classList.toggle('waiting', waiting)
+    if (waiting !== wasWaiting) {
+      label.classList.toggle('waiting', waiting)
+      wasWaiting = waiting
+    }
     tile(active, held, focus, progress, waiting)
     body.visible = active
     if (!active) return
@@ -97,5 +84,5 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     }
     model.animate(time, amplitude, frame.xr, walker)
   }
-  return { root, bench, label, animate, id, name, setNight }
+  return { root, bench, label, animate, id, name, tileColor }
 }

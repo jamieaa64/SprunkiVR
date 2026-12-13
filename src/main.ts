@@ -7,6 +7,7 @@ import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
 import { nightscape } from './nightscape'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
+import { tray } from './tray'
 import { performer } from './performer'
 import { arcade } from './arcade'
 import type { Mode, Hero } from './arcade/common'
@@ -16,7 +17,7 @@ import { releaseMotion, type Velocity } from './physics.mjs'
 import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
-import { glove } from './hands'
+import { tracking } from './tracking'
 import { makeTimer } from './timer'
 
 const element = (id: string) => document.getElementById(id)!
@@ -49,6 +50,7 @@ async function start() {
   const full = band.original
   const roster = full ? [...cast, black] : synthCast
   const players = roster.map((_, i) => performer(stageScene, i, full))
+  const updateTray = tray(stageScene, players)
   let enabled = false,
     night = false
   const blackIndex = cast.length
@@ -65,7 +67,6 @@ async function start() {
     visitorLight(on)
     walkers.lawn.visible = daylight.visible = !on
     setNight(on)
-    players.forEach((p) => p.setNight(on))
     stageScene.fog!.color.set(on ? '#640d2c' : '#d5f7ff')
     band.switchPhase(on)
   }
@@ -114,7 +115,6 @@ async function start() {
   }
   let positions = players.map(() => home)
   let hovered = home
-  const xrFocus = new Map<XRInputSource, number>()
   const temp = new T.Vector3()
 
   function layout() {
@@ -172,6 +172,7 @@ async function start() {
       root.scale.setScalar(active ? 0.93 : bench.scale.x)
       root.rotation.y = -root.position.x * (renderer.xr.isPresenting ? 0.45 : 0.16)
     })
+    updateTray(positions, night, home)
     pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
       shade.visible = occupant !== home
@@ -182,9 +183,28 @@ async function start() {
     status()
   }
   let lastHint = ''
+  let lastCount = -1,
+    lastWaiting = -1,
+    lastPhase = ''
   function status() {
-    const count = positions.filter((p) => p >= 0).length
-    const waiting = positions.filter((_, i) => band.waiting(i)).length
+    let count = 0,
+      waiting = 0
+    for (let i = 0; i < positions.length; i++)
+      if (positions[i] >= 0) {
+        count++
+        if (band.waiting(i)) waiting++
+      }
+    const phase = night ? 'night' : enabled ? 'enabled' : 'day'
+    if (
+      count === lastCount &&
+      waiting === lastWaiting &&
+      phase === lastPhase &&
+      hint.textContent === lastHint
+    )
+      return
+    lastCount = count
+    lastWaiting = waiting
+    lastPhase = phase
     const message = count
       ? count +
         ' / 7 on stage · ' +
@@ -198,7 +218,7 @@ async function start() {
         : night
           ? 'Phase 2 · Turn off in Games'
           : 'Drag to a + for music or the meadow to roam'
-    if (message !== lastHint || hint.textContent !== message) hint.textContent = lastHint = message
+    hint.textContent = lastHint = message
   }
   layout()
   window.addEventListener('resize', () => {
@@ -321,6 +341,7 @@ async function start() {
       moved: false,
       slot: home,
     }
+    if (player < players.length) updateTray(positions, night, player)
     canvas.style.cursor = 'grabbing'
     hint.textContent =
       player >= players.length
@@ -430,124 +451,58 @@ async function start() {
     if (e.key === 'Escape' && drag) cancel()
   })
 
-  // Quest trigger and pinch events share the same ray and snap logic as dragging.
-  const rays = new Map<XRInputSource, T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>>()
-  const gloves = { left: glove(world.player, 'left'), right: glove(world.player, 'right') }
-  const ray = new T.Ray()
-  const orientation = new T.Quaternion()
-  function target(frame: XRFrame, source: XRInputSource) {
-    const space = renderer.xr.getReferenceSpace()
-    if (!space) return
-    const pose = frame.getPose(source.targetRaySpace, space)
-    if (!pose) return
-    const p = pose.transform.position,
-      q = pose.transform.orientation
-    ray.origin.set(p.x, p.y, p.z).applyMatrix4(world.player.matrixWorld)
-    ray.direction
-      .set(0, 0, -1)
-      .applyQuaternion(orientation.set(q.x, q.y, q.z, q.w).premultiply(world.player.quaternion))
-    return ray
-  }
-  function removeRay(source: XRInputSource) {
-    xrFocus.delete(source)
-    if (games.active) games.up(source)
-    if (drag?.id === source) cancel()
-    const dot = rays.get(source)
-    if (dot) {
-      scene.remove(dot)
-      dot.geometry.dispose()
-      dot.material.dispose()
-      rays.delete(source)
-    }
-  }
-  renderer.xr.addEventListener('sessionstart', () => {
-    cancel()
-    camera.near = 0.03
-    camera.updateProjectionMatrix()
-    layout()
-    const session = renderer.xr.getSession()!
-    session.addEventListener('visibilitychange', () => {
-      if (session.visibilityState !== 'visible') {
-        games.resetInput()
-        if (drag) cancel()
-      }
-    })
-    session.addEventListener('selectstart', (e) => {
-      const r = target(e.frame, e.inputSource)
-      if (r) grab(e.inputSource, r)
-    })
-    session.addEventListener('selectend', (e) => {
-      const r = target(e.frame, e.inputSource)
-      if (r) release(e.inputSource, r)
-      else if (games.active) games.up(e.inputSource)
-      else if (drag?.id === e.inputSource) cancel()
-    })
-    session.addEventListener('inputsourceschange', (e) => e.removed.forEach(removeRay))
-  })
-  renderer.xr.addEventListener('sessionend', () => {
-    games.resetInput()
-    gloves.left.mesh.visible = gloves.right.mesh.visible = false
-    for (const source of rays.keys()) removeRay(source)
-    cancel()
-    requestAnimationFrame(layout)
-  })
-  function xrInput(frame: XRFrame, dt: number) {
-    const space = renderer.xr.getReferenceSpace()
-    if (!space || frame.session.visibilityState !== 'visible') return
-    view.step(dt, frame, space, games.active || menu.open)
-    if (games.active && !menu.open) games.controllers(frame)
-    gloves.left.mesh.visible = gloves.right.mesh.visible = false
-    for (const source of frame.session.inputSources) {
-      const side = source.handedness
-      if (side === 'left' || side === 'right') {
-        gloves[side].update(frame, source, space)
-      }
-      const r = target(frame, source)
-      let dot = rays.get(source)
-      if (!dot) {
-        dot = new T.Mesh(
-          new T.SphereGeometry(0.009, 12, 8),
-          new T.MeshBasicMaterial({
-            color: '#ffffff',
-            transparent: true,
-            opacity: 0.94,
-            depthTest: false,
-            depthWrite: false,
-          }),
-        )
-        dot.renderOrder = 1000
-        rays.set(source, dot)
-        scene.add(dot)
-      }
-      dot.visible = !!r
-      if (!r) {
-        xrFocus.delete(source)
-        continue
-      }
+  const xrInput = tracking(world, {
+    grab,
+    release,
+    start() {
+      games.resetInput()
+      cancel()
+      camera.near = 0.03
+      camera.updateProjectionMatrix()
+      layout()
+    },
+    finish() {
+      requestAnimationFrame(layout)
+    },
+    suspend() {
+      games.resetInput()
+      hovered = home
+      if (drag) cancel()
+    },
+    lost(source) {
+      if (games.active) games.up(source)
+      if (drag?.id === source) cancel()
+    },
+    update(dt, frame, space) {
+      hovered = home
+      view.step(dt, frame, space, games.active || menu.open)
+      if (games.active && !menu.open) games.controllers(frame)
+    },
+    point(source, r, dot) {
+      const overMenu = menu.hit(r)
       if (games.active && !menu.open) {
         games.point(source, r, false)
-        const distance = menu.hit(r)
+        const distance = overMenu
           ? Math.abs((menu.depth - r.origin.z) / r.direction.z)
           : games.distance(r)
         r.at(distance, dot.position)
         dot.scale.setScalar(1)
-        dot.material.color.set(games.hit(r) ? '#ffe266' : 'white')
-        continue
+        dot.material.color.set(overMenu || games.hit(r) ? '#ffe266' : 'white')
+        return
       }
-      const hit = menu.open ? home : hitPlayer(r)
-      xrFocus.set(source, hit)
+      const hit = menu.open || overMenu ? home : hitPlayer(r)
+      if (hovered === home) hovered = hit
       if (drag) move(source, r)
-      const distance = menu.hit(r)
+      const distance = overMenu
         ? Math.abs((menu.depth - r.origin.z) / r.direction.z)
         : hit === home
           ? 2.45
           : r.origin.distanceTo(targetRoot(hit).getWorldPosition(temp))
       r.at(distance, dot.position)
       dot.scale.setScalar(distance * (hit === home ? 0.4 : 0.69))
-      dot.material.color.set(hit === home ? '#fff' : '#fff332')
-    }
-    hovered = Array.from(xrFocus.values()).find((i) => i !== home) ?? home
-  }
+      dot.material.color.set(hit === home && !overMenu ? '#fff' : '#fff332')
+    },
+  })
   simulator?.(renderer, world.player, (ray) => {
     if (menu.open || menu.hit(ray)) return menu.depth
     if (games.active) return ray.at(games.distance(ray), temp).z
@@ -611,6 +566,7 @@ async function start() {
     const sound = element('sound')
     sound.title = band.muted ? 'Unmute' : 'Mute'
     sound.setAttribute('aria-label', sound.title)
+    menu.draw()
     element('waves').setAttribute('d', band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
     band.sync(games.active ? [] : stageOnly(positions))
   }
@@ -635,7 +591,7 @@ async function start() {
     cancel()
   }
   world.run((dt, time, xrFrame) => {
-    if (xrFrame) xrInput(xrFrame, dt)
+    if (xrFrame && !xrInput(xrFrame, dt)) return
     const frame = {
       dt,
       seconds: band.seconds,

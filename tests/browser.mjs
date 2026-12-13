@@ -275,6 +275,27 @@ try {
   await trigger(1)
   await trigger(0)
   await count(0)
+  // Move a tile past the stage and sweep it sideways before letting go.
+  // A meadow toss must never start a voice, even after it lands.
+  const startsBeforeThrow = await page.evaluate(() => starts.length)
+  await aim(local ? -0.94 : -0.88)
+  await trigger(1)
+  await aim(-0.18)
+  await page.evaluate(async () => {
+    const hand = quest.controllers.right
+    for (const yaw of [0.03, 0.07, 0.12, 0.18]) {
+      await new Promise((resolve) => session.requestAnimationFrame(resolve))
+      hand.quaternion
+        .set(Math.sin(-0.09), Math.sin(yaw / 2), 0, Math.cos(yaw / 2) * Math.cos(-0.09))
+        .normalize()
+    }
+  })
+  await trigger(0)
+  const tossed = page.locator('.name').nth(local ? 14 : 1)
+  assert.equal(await tossed.getAttribute('data-location'), 'meadow')
+  await page.waitForTimeout(450)
+  assert.equal(await page.evaluate(() => starts.length), startsBeforeThrow)
+  await page.evaluate(() => document.querySelector('#clear').click())
   await page.evaluate(() => (quest.primaryInputMode = 'hand'))
   await page.waitForTimeout(500)
   const pinch = async (angle, value) => {
@@ -297,7 +318,9 @@ try {
   await page.waitForSelector('.name:visible')
   assert.deepEqual(await page.evaluate(() => window.policyViolations), [])
   assert.deepEqual(errors, [])
-  console.log('Emulated Quest 3 session, controller drag, trigger removal, hand pinch and exit passed')
+  console.log(
+    'Emulated Quest 3 session, controller drag, trigger removal, silent meadow toss, hand pinch and exit passed',
+  )
 } finally {
   await server?.close()
   await browser.close()

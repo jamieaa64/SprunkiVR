@@ -21,6 +21,9 @@ const shadowMat = new T.MeshBasicMaterial({
   depthWrite: false,
 })
 const plane = new T.PlaneGeometry()
+export function shadowInstances(count: number) {
+  return new T.InstancedMesh(plane, shadowMat, count)
+}
 export function shadow(parent: T.Object3D, x: number, y: number, z: number, w: number, d: number) {
   const shade = new T.Mesh(plane, shadowMat)
   shade.scale.set(w, d, 1)
@@ -70,10 +73,11 @@ export function meadow(scene: T.Scene) {
   daylight.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
 
   const garden = new T.Group()
-  const puff = new T.SphereGeometry(1, 16, 12)
-  const petal = new T.SphereGeometry(1, 8, 6)
+  const hill = new T.SphereGeometry(1, 16, 12)
+  const puff = new T.SphereGeometry(1, 12, 8)
+  const petal = new T.SphereGeometry(1, 6, 4)
   function blob(color: string, x: number, y: number, z: number, w: number, h = w, d = w) {
-    return shape(garden, color, x, y, z, w, h, d, w < 0.12 ? petal : puff)
+    return shape(garden, color, x, y, z, w, h, d, w < 0.12 ? petal : w < 1 ? puff : hill)
   }
   let seed = 52
   function random() {

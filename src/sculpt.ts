@@ -12,9 +12,12 @@ export class Sculpt extends Piece {
     return this.add(tint, geo)
   }
   orb(tint: string, x: number, y: number, z: number, w: number, h = w, d = w, angle = 0) {
+    // Keep the full silhouette for faces, fewer rings on small details.
+    const radius = Math.max(w, h, d)
+    const sides = radius < 32 ? 12 : radius < 95 ? 18 : 24
     return this.add(
       tint,
-      new T.SphereGeometry(1, 24, 16).scale(w, h, d).rotateZ(angle).translate(x, y, z),
+      new T.SphereGeometry(1, sides, (2 * sides) / 3).scale(w, h, d).rotateZ(angle).translate(x, y, z),
     )
   }
   box(tint: string, x: number, y: number, z: number, w: number, h: number, d: number, angle = 0) {

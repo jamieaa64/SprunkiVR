@@ -208,6 +208,10 @@ export function library(
   function draw() {
     hits = []
     ctx.clearRect(0, 0, 1200, 900)
+    // Crop to a narrow strip during play, keeping the timer gap transparent.
+    const height = open ? 900 : 80
+    texture.repeat.y = height / 900
+    texture.offset.y = 1 - texture.repeat.y
     if (open) {
       panel.position.set(0, 2.1, -1.48)
       panel.rotation.x = -0.32
@@ -281,13 +285,26 @@ export function library(
         pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
       })
     } else {
-      panel.position.set(-0.92, 3.04, -2.67)
+      panel.position.set(0, 3.04, -2.67)
       panel.rotation.x = 0
-      panel.scale.set(0.46, 0.23, 1)
-      ctx.save()
-      ctx.scale(1, 1.5)
-      pill(24, 30, 1152, 540, '#ffe266', 'Games', 264)
-      ctx.restore()
+      panel.scale.set(3.75, 0.25, 1)
+      function tool(x: number, label: string, action: () => void, lit = false) {
+        const left = 600 + x * 320 - 74
+        pill(left, 7, 148, 66, lit ? '#ffe266' : '#fffdf5', label, 29)
+        hits.push({ x: left, y: 0, w: 148, h: 80, action })
+      }
+      const music = selected === 'vanilla'
+      tool(-0.92, 'Games', games, true)
+      if (music) {
+        tool(-1.44, 'Shuffle', () => byId('mix').click())
+        tool(0.92, 'Clear', () => byId('clear').click())
+      }
+      tool(
+        music ? 1.44 : 0.92,
+        byId('sound').title,
+        () => byId('sound').click(),
+        byId('sound').title === 'Unmute',
+      )
     }
     texture.needsUpdate = true
     panel.updateMatrixWorld()
@@ -357,20 +374,23 @@ export function library(
   const local = new T.Plane(new T.Vector3(0, 0, 1), 0)
   function hit(r: T.Ray) {
     ray.copy(r).applyMatrix4(inverse.copy(panel.matrixWorld).invert())
-    return !!ray.intersectPlane(local, point) && Math.abs(point.x) <= 0.5 && Math.abs(point.y) <= 0.5
+    if (!ray.intersectPlane(local, point) || Math.abs(point.x) > 0.5 || Math.abs(point.y) > 0.5)
+      return false
+    return open || !!buttonAtPoint()
+  }
+  function buttonAtPoint() {
+    const u = (point.x + 0.5) * 1200,
+      v = (0.5 - point.y) * (open ? 900 : 80)
+    return hits.find(({ x, y, w, h }) => u >= x && u < x + w && v >= y && v < y + h)
   }
   function select(r: T.Ray) {
     if (!hit(r)) return open
-    if (!open) games()
-    else {
-      const u = (point.x + 0.5) * 1200,
-        v = (0.5 - point.y) * 900
-      hits.find(({ x, y, w, h }) => u >= x && u < x + w && v >= y && v < y + h)?.action()
-    }
+    buttonAtPoint()?.action()
     return true
   }
   return {
     reflect,
+    draw,
     select,
     hit,
     get open() {

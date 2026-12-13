@@ -191,22 +191,34 @@ try {
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   await wait(500)
-  const press = async (x, y, z) => {
+  const aim = async (x, y, z, device = 'controllers', side = 'right') => {
     const q = new Quaternion().setFromUnitVectors(
       new Vector3(0, 0, -1),
       new Vector3(x, y - 2.83, z - 0.53).normalize(),
     )
-    await page.evaluate((rot) => {
-      quest.controllers.right.position.copy(quest.position)
-      quest.controllers.right.quaternion.set(...rot)
-    }, q.toArray())
+    await page.evaluate(
+      ([rot, device, side]) => {
+        const source = quest[device][side]
+        source.position.copy(quest.position)
+        source.quaternion.set(...rot)
+      },
+      [q.toArray(), device, side],
+    )
     await wait(220)
+  }
+  const press = async (x, y, z) => {
+    await aim(x, y, z)
     for (const value of [1, 0]) {
       await page.evaluate((v) => quest.controllers.right.updateButtonValue('trigger', v), value)
       await wait(270)
     }
   }
   // Exercise the world-space controls and game picker with a controller ray.
+  // Build a new home one row beyond the road on the right.
+  const site = 4 * 13 + 10
+  assert.equal((await readTown()).plots[site].type, '')
+  await press(0.77, 2, -2.85)
+  assert.equal((await readTown()).plots[site].type, 'home')
   await press(0.82, 1.405, -1.16)
   await shot('city-xr')
   assert.ok(await page.locator('#tool-rideTrain').count())
@@ -218,6 +230,24 @@ try {
   await press(0, 2.01, -1.46)
   await press(-0.53, 1.9, -1.4)
   assert.match(await page.innerText('#game-title'), /Meadow Hop/)
+  await page.evaluate(() => (quest.primaryInputMode = 'hand'))
+  await wait(400)
+  const pinch = async (side, value) => {
+    await page.evaluate(([side, value]) => quest.hands[side].updatePinchValue(value), [side, value])
+    await wait(250)
+  }
+  await aim(-0.239, 1.405, -1.16, 'hands', 'left')
+  await aim(0.239, 1.405, -1.16, 'hands', 'right')
+  await pinch('left', 1)
+  const holding = () => page.getAttribute('#tool-right', 'aria-pressed')
+  assert.equal(await holding(), 'true')
+  await pinch('right', 1)
+  await pinch('right', 0)
+  assert.equal(await holding(), 'true', 'jumping with the other hand should keep running')
+  await pinch('left', 0)
+  assert.equal(await holding(), 'false')
+  await page.evaluate(() => (quest.primaryInputMode = 'controller'))
+  await wait(400)
   await press(-0.92, 3.04, -2.67)
   // Aim at the tilted library in its own 1200 x 900 canvas coordinates.
   const menuTap = (x, y) => {
@@ -243,13 +273,32 @@ try {
   assert.equal(await labels.first().getAttribute('data-location'), 'stage')
   await wait(700)
   await shot('phase-2-xr')
+  await press(1.44, 3.04, -2.67)
+  assert.equal(await page.getAttribute('#sound', 'title'), 'Unmute')
+  await press(1.44, 3.04, -2.67)
+  assert.equal(await page.getAttribute('#sound', 'title'), 'Mute')
+  await press(0.92, 3.04, -2.67)
+  const occupied = () => page.locator('.name[data-location="stage"]').count()
+  assert.equal(await occupied(), 0)
+  await press(-1.44, 3.04, -2.67)
+  assert.equal(await occupied(), 7)
+  await press(-0.92, 3.04, -2.67)
+  await menuTap(900, 65)
+  await menuTap(204, 500)
+  await menuTap(300, 540)
+  assert.match(await page.innerText('#game-title'), /Blaster/)
+  await press(-0.478, 1.405, -1.16)
+  await page.waitForFunction(() => /[1-9]\d* changed/.test(document.querySelector('#score').textContent))
+  await press(-0.92, 3.04, -2.67)
+  await menuTap(300, 65)
+  await menuTap(600, 410)
   await press(-0.92, 3.04, -2.67)
   await menuTap(600, 820)
   assert.equal(await labels.count(), 19)
   await page.evaluate(() => session.end())
   assert.deepEqual(errors, [])
   console.log(
-    'Quest emulator city toolbar, first-person boarding, exit, library, character choice, maths keypad and Phase 2 stage passed',
+    'Quest emulator zoning, train ride, two-hand Hop, keypad, Phase 2, stage controls and Blaster passed',
   )
 } finally {
   await server.close()

@@ -162,9 +162,6 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
     release() {
       left = right = false
     },
-    point(_ray, down) {
-      if (down) queued = 0.14
-    },
     camera(aspect) {
       const distance = Math.max(8.5, 4.65 / aspect)
       return {

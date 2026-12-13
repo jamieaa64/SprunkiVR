@@ -17,22 +17,27 @@ const shell = new T.ExtrudeGeometry(outline, {
   depth: 0.08,
   bevelThickness: 0.015,
   bevelSize: 0.012,
-  bevelSegments: 4,
-  curveSegments: 8,
+  bevelSegments: 2,
+  curveSegments: 5,
 }).center()
 // Paint the cap itself. A separate decal can fight with the cap in a headset's
 // depth buffer, particularly when the tile is far away or at a sharp angle.
 const { position, normal, uv } = shell.attributes
 shell.clearGroups()
+const sides: number[] = [],
+  cap: number[] = []
 for (let i = 0; i < position.count; i += 3) {
   const front = normal.getZ(i) > 0.999 && normal.getZ(i + 1) > 0.999 && normal.getZ(i + 2) > 0.999
-  const last = shell.groups.at(-1)
-  const index = front ? 1 : 0
-  if (last && last.materialIndex === index) last.count += 3
-  else shell.addGroup(i, 3, index)
+  const indices = front ? cap : sides
+  indices.push(i, i + 1, i + 2)
   if (front)
     for (let j = i; j < i + 3; j++) uv.setXY(j, 2 * position.getX(j) + 0.5, 2 * position.getY(j) + 0.5)
 }
+
+// One material group for the sides and back, another for the painted front.
+shell.setIndex([...sides, ...cap])
+shell.addGroup(0, sides.length, 0)
+shell.addGroup(sides.length, cap.length, 1)
 
 function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: string) {
   const canvas = document.createElement('canvas')

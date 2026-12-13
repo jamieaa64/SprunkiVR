@@ -19,7 +19,7 @@ The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig ge
 
 ### Vanilla Phase 1
 
-Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, point at **Games** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
+Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, use **Shuffle**, **Games**, **Clear** and **Mute** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
 
 - Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage or visiting the meadow. Tap the performer to return it.
 - The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
@@ -46,7 +46,7 @@ Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster 
 Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
-- **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger.
+- **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 - **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
 City saves edits locally and updates the save every five seconds during play. Each browser and address has its own save. Switching between the Mac, a Wi-Fi address and a hosted site starts separate towns.
@@ -106,9 +106,17 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 
 `public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Both the stage and Blaster use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
+## Runtime and browser permissions
+
+[The runtime](src/runtime.ts) owns the Three.js renderer and one animation loop. [Tracking](src/tracking.ts) handles WebXR rays, hands, controllers and lost poses for every mode. Music stays on the Web Audio clock. Decoded loops are cached for up to ten performers, giving priority to anyone playing or waiting to join. The art and rigs remain local to the page.
+
+`npm run test:render` counts WebGL submissions and triangles over ten stereo frames in the Quest 3 emulator. Compare the same stage line-up with the same build settings. This measures work submitted to the renderer. Check frame pacing, comfort and hand tracking on a physical Quest as well.
+
 ### Static hosting and Vercel
 
 A clean checkout includes the full game. Use the Vite preset, `npm run build` and output directory `dist`. No backend, local extraction, development certificate or environment variables are needed. The build includes the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR.
+
+The local preview servers and Vercel use the headers in [vercel.json](vercel.json). The [content security policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) restricts scripts, audio and connections to the same origin and disallows framing. The permissions policy permits [WebXR tracking](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/xr-spatial-tracking) and fullscreen on the same origin and disables camera, microphone and geolocation APIs. The Vite development server uses its own hot reload connection.
 
 Phase 1 alternates two 16-beat phrases at 200 BPM. The game joins each pair into a 9.6-second buffer. Web Audio schedules each voice at the correct phrase offset and drives the display and movement. The 3D poses interpret the supplied costumes. Oren, Gray, Simon and the computer use timed sequences. Other rigs animate features such as the cymbal, bucket, flowers and visor from the recorded accents and beat.
 
@@ -122,6 +130,7 @@ npm run build
 npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
+npm run test:render
 ```
 
 The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.

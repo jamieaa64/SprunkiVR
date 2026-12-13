@@ -2,7 +2,7 @@ import * as T from 'three'
 import { blaster } from './blaster'
 import { hop } from './hop'
 import { city } from './city'
-import { vec, type Mode, type Hero, type Parts, type Game } from './common'
+import { vec, type Button, type Mode, type Hero, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts) {
   const table = new T.Group()
@@ -19,8 +19,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
   const buttons = new Map<string, HTMLButtonElement>()
-  let previous = '',
-    lastScore = '',
+  let actions: Button[] = []
+  let lastScore = '',
     padX = 0,
     padZ = 0,
     trigger = false
@@ -40,10 +40,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
   const ink = '#24314e'
   function draw() {
     if (!game) return
-    const text = game.status(),
-      actions = game.controls()
-    const ids = actions.map((b) => b[0]).join()
-    if (ids !== previous) {
+    const text = game.status()
+    const next = game.controls()
+    const changed = next.length !== actions.length || next.some(([id], i) => id !== actions[i][0])
+    if (
+      !changed &&
+      text === lastScore &&
+      next.every(([, label, on], i) => label === actions[i][1] && on === actions[i][2])
+    )
+      return
+    actions = next
+    if (changed) {
       strip.replaceChildren()
       buttons.clear()
       for (const [id] of actions) {
@@ -70,12 +77,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
         buttons.set(id, button)
         strip.append(button)
       }
-      previous = ids
-      lastScore = ''
     }
-    const key = text + actions.join()
-    if (lastScore === key) return
-    lastScore = key
+    lastScore = text
     score.textContent = text
     c.clearRect(0, 0, 1800, 240)
     c.textAlign = 'center'
@@ -135,7 +138,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     mode = m
     if (game) table.remove(game.world)
     game = undefined
-    previous = lastScore = ''
+    actions = []
+    lastScore = ''
     const active = m !== 'vanilla'
     document.body.classList.toggle('arcade', active)
     document.body.dataset.game = m
@@ -172,10 +176,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     ray.copy(r).applyMatrix4(inverse.copy(ui.matrixWorld).invert())
     if (!ray.intersectPlane(plane, local) || Math.abs(local.x) > 1.23 || Math.abs(local.y) > 0.164)
       return ''
-    const buttons = game.controls()
-    const w = Math.min(350, 1800 / buttons.length)
-    const i = Math.floor((local.x * 1800) / 2.46 / w + buttons.length / 2)
-    return (local.y < 0 ? buttons[i]?.[0] : null) ?? '-'
+    const w = Math.min(350, 1800 / actions.length)
+    const i = Math.floor((local.x * 1800) / 2.46 / w + actions.length / 2)
+    return (local.y < 0 ? actions[i]?.[0] : null) ?? '-'
   }
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
@@ -183,18 +186,28 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     const key = hit(r)
     if (key) {
       if (down && key !== '-') {
+        if (key === 'left' || key === 'right') {
+          if (pointer !== undefined && pointer !== id) return
+          pointer = id
+        }
         game.action(key)
         draw()
       }
       return
     }
-    if (down) pointer = id
+    // Hop accepts an independent jump from the other trigger or pinch.
+    // Only the hand holding a direction can release it.
+    if (mode === 'hop') {
+      if (down) game.action('jump')
+      return
+    }
     if (pointer !== undefined && pointer !== id) return
+    if (down) pointer = id
     if (!down && typeof id === 'object' && id.handedness === 'left' && pointer === undefined) return
     game.point?.(ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert()), down)
   }
   function up(id: number | XRInputSource) {
-    if (pointer === id || pointer === undefined) {
+    if (pointer === id) {
       pointer = undefined
       release()
     }
