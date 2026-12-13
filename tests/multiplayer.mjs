@@ -3,11 +3,11 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
+const hosted = process.env.SPRUNKI_TEST_RELAY === '1'
 const lan = process.env.SPRUNKI_TEST_LAN
 if (lan) assert.match(lan, /^(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/)
-const server = lan
-  ? null
-  : await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
+const server =
+  lan || hosted ? null : await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
 const browser = await chromium.launch({
   channel: 'chrome',
   args: [
@@ -58,6 +58,12 @@ const allowMultiplayer = async (p) => {
 try {
   for (const p of [host, guest]) {
     p.setDefaultTimeout(14000)
+    if (hosted) {
+      await p.addInitScript(() => {
+        // A relay-only session must work without access to any peer APIs.
+        Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
+      })
+    }
     if (!lan)
       await p.route('**/api/room', (route) => {
         const { op } = route.request().postDataJSON()
@@ -78,7 +84,9 @@ try {
         ? p === host
           ? 'https://' + lan + ':4443/'
           : 'http://' + lan + ':4173/'
-        : server.resolvedUrls.local[0],
+        : hosted
+          ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW) + '?relay=1'
+          : server.resolvedUrls.local[0],
     )
     await allowMultiplayer(p)
   }
@@ -123,7 +131,11 @@ try {
   await wait(guest, '#leave-room')
   assert.equal(misses.size, 0)
   if (!lan) console.log('Fresh invitation, polling and approval recovered after transient misses')
-  console.log('Private request, reject, second request and approved WebRTC session passed')
+  console.log(
+    'Private request, reject, second request and approved ' +
+      (hosted ? 'relay' : 'WebRTC') +
+      ' session passed',
+  )
   await click(host, 'choose-game')
   await click(host, 'vanilla')
   await mix(guest, 1, 'stage')

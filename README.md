@@ -1,6 +1,6 @@
 # SprunkiVR
 
-SprunkiVR runs on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. Solo games run from static files. Two-player games use a small invitation service and a direct browser connection. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and four more games, all in the same browser tab.
+SprunkiVR runs on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. Solo games run from static files. Two-player games use private invites, a relay on hosted sites and direct play on the home server. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and four more games, all in the same browser tab.
 
 ## Start on the Mac
 
@@ -31,7 +31,7 @@ The browser stores these as first-party cookies with a one-year lifetime. Cleari
 2. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J and the other player gets the remaining hero. Each player must pass their own maths check to enable scary content. Either player can back out.
-5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload or lost connection also ends the session. Create a new code to reconnect.
+5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 
@@ -148,11 +148,13 @@ Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` 
 
 Deploy the repository root with the Vite preset, `npm run build` and output directory `dist`. The checkout includes all the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR. Uploading `dist` alone supports solo games only.
 
-[The Vercel function](api/room.js) handles same-origin POST requests to `/api/room` and stores short-lived invitations in [Vercel Runtime Cache](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package). Keep the function in one region so both devices read the same cache. A cache eviction can expire an invitation early. Use **Create Server** again if this happens. On the Mac the [Vite plugin](server/local.mjs) shares temporary invitation files between local servers running under the same user. Local and hosted codes are separate.
+The hosted game requires a relay. Before deploying multiplayer, enable Fluid compute and connect a Redis service supporting TCP, transactions and Pub/Sub, such as [Redis Cloud on Vercel](https://vercel.com/marketplace/redis). Configure the server-only `REDIS_URL` for the deployment, preferably a TLS connection (`rediss://`). Keep credentials out of source, browser settings and `VITE_*` variables. Use separate databases for previews and production. Redeploy after changing the environment. Without the store, hosted multiplayer is unavailable and solo games still run.
 
-The invitation service exchanges initials and WebRTC connection descriptions. After approval only a data channel connects the two browsers. The host runs the shared simulation. No voice, video, account or chat is involved. A direct connection can reveal network addresses to the other player. Play with someone you know.
+[Room approval](api/room.js) issues two private, role-specific relay tickets. [The relay](api/relay.js) uses same-origin secure WebSockets and Redis Pub/Sub so two Vercel instances can relay a game. Players connect to the service and do not exchange network addresses. The hosting provider sees connections and the relay processes game data. Redis stores expiring invitations and ticket records. Live game packets are published without saving a game history. Tickets expire after two hours. [Vercel WebSockets](https://vercel.com/docs/functions/websockets) have a function time limit and incur compute and transfer usage. Redis usage can also cost money. Check the service limits before opening the game to a wider audience.
 
-The default setup uses no external connection service. Start with both devices on the same Wi-Fi and turn off client isolation on that network if needed. To try different networks you can set `VITE_STUN_URL` to a trusted public STUN address before building. This value is visible to clients. No TURN relay is configured, so some routers and firewalls will prevent a connection.
+For home play, open the Mac server by private IPv4 address on trusted Wi-Fi. The [Vite plugin](server/local.mjs) shares temporary invitation files between local servers for the same Mac user. Local and hosted codes are separate. Loopback and private IPv4 use a direct WebRTC data channel, which can disclose network addresses to the other player. A public URL always requires the relay even on home Wi-Fi. The app never falls back to direct play on a hosted site.
+
+The host runs the shared simulation. The game has no voice, video or text chat. One letter is a label anyone can choose. Confirm who is joining before you accept. Both browsers and the hosted relay check the [game protocol](src/social/protocol.mjs). They drop malformed data and close the connection after three invalid packets in ten seconds, or immediately for excessive traffic or oversized messages.
 
 The local preview servers and Vercel use the headers in [vercel.json](vercel.json). The [content security policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) restricts scripts, audio and connections to the same origin and disallows framing. The permissions policy permits [WebXR tracking](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/xr-spatial-tracking) and fullscreen on the same origin and disables camera, microphone and geolocation APIs. The Vite development server uses its own hot reload connection.
 
@@ -175,6 +177,8 @@ npm run test:motion
 npm run test:dino
 npm run test:rescue
 ```
+
+For a local relay check, run `npm run test:relay` after building, with Chrome, Docker and the `redis:7` image available. It starts a disposable localhost database and runs two browser clients against separate preview servers with WebRTC disabled.
 
 The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.
 

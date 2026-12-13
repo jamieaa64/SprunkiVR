@@ -1,7 +1,9 @@
 import { receiver } from './protocol.mjs'
 
-// Use the same origin only for introductions. After approval both browsers
-// exchange game state over an ordered, data-only WebRTC channel.
+import { localAddress } from './transport.mjs'
+
+const local = localAddress(location.hostname)
+const relay = !local || new URLSearchParams(location.search).get('relay') === '1'
 type Invitation = {
   code?: string
   token?: string
@@ -20,7 +22,7 @@ export type Role = 'host' | 'guest'
 const retryDelays = [250, 500, 850, 1300]
 async function post(body: { op: string; [key: string]: unknown }, current?: () => boolean) {
   const signal = AbortSignal.timeout(10000)
-  const payload = JSON.stringify(body)
+  const payload = JSON.stringify(relay ? { ...body, relay: true } : body)
   for (let attempt = 0; ; attempt++) {
     const r = await fetch('/api/room', {
       method: 'POST',
@@ -31,7 +33,9 @@ async function post(body: { op: string; [key: string]: unknown }, current?: () =
       signal,
     })
     if (!r.headers.get('content-type')?.includes('application/json'))
-      throw Error('Room service unavailable. Restart the local server.')
+      throw Error(
+        relay ? 'Multiplayer relay unavailable' : 'Room service unavailable. Restart the local server.',
+      )
     const data: Invitation = await r.json()
     if (!r.ok) throw Error(data.error || 'Server unavailable')
     if (!data.error) return data
@@ -70,14 +74,15 @@ export function link(events: {
     state: 'idle' | 'busy' | 'hosting' | 'waiting' | 'connected' = 'idle'
   let request: Invitation | undefined,
     pc: RTCPeerConnection | undefined,
-    channel: RTCDataChannel | undefined
+    channel: RTCDataChannel | WebSocket | undefined
   let timer = 0,
     version = 0,
     rejected = ''
   const submit = (body: Parameters<typeof post>[0], v: number) =>
     post(body, () => version === v && state !== 'connected')
   const send = (m: Message) => {
-    if (state !== 'connected' || channel?.readyState !== 'open') return
+    if (state !== 'connected' || !channel || (channel.readyState !== 'open' && channel.readyState !== 1))
+      return
     // Skip stale poses under load, but always deliver placements and releases.
     if (
       channel.bufferedAmount > 131072 &&
@@ -115,10 +120,60 @@ export function link(events: {
         )
     })
   }
+  function inbound(v: number) {
+    const read = receiver(role === 'host' ? 'guest' : 'host')
+    return (e: MessageEvent) => {
+      if (v !== version || state !== 'connected') return
+      try {
+        const m = read(e.data)
+        if (m === null) return leave('Connection closed for invalid or excessive game data')
+        if (!m) return
+        if (m.type === 'leave') leave('Other player left')
+        else events.receive(m)
+      } catch {
+        leave('Invalid game message')
+      }
+    }
+  }
+
+  function openRelay(v: number) {
+    if (v !== version) return
+    if (!local && location.protocol !== 'https:') return leave('Multiplayer requires HTTPS')
+    const url = new URL('/api/relay', location.href)
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = new WebSocket(url)
+    channel = ws
+    const current = () => v === version && channel === ws
+    const receive = inbound(v)
+    ws.onopen = () => {
+      if (current()) ws.send(token)
+    }
+    ws.onmessage = (event) => {
+      if (!current()) return
+      if (event.data !== '@ready') return receive(event)
+      clearTimeout(timer)
+      timer = 0
+      const first = state !== 'connected'
+      state = 'connected'
+      request = undefined
+      if (first) events.connected()
+      // Rejoin in the lobby so no stale inputs or partial rounds survive.
+      events.change()
+    }
+    ws.onclose = (event) => {
+      if (!current()) return
+      channel = undefined
+      if (event.code === 4001) return leave('Other player left')
+      if (event.code === 4002) return leave('Session expired. Create a new server.')
+      if (event.code === 1008 || event.code === 1009) return leave('Relay refused this session')
+      if (!timer) deadline()
+      window.setTimeout(() => openRelay(v), 900)
+    }
+  }
+
   function connection(v: number) {
     if (!window.RTCPeerConnection) throw Error('Open the HTTPS game for multiplayer')
-    const stun = import.meta.env.VITE_STUN_URL
-    const rtc = (pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] }))
+    const rtc = (pc = new RTCPeerConnection({ iceServers: [] }))
     const timeout = () => {
       if (v === version) leave('Connection lost. Try the same Wi-Fi.')
     }
@@ -141,19 +196,7 @@ export function link(events: {
         events.change()
       }
       c.onclose = timeout
-      const read = receiver(role === 'host' ? 'guest' : 'host')
-      c.onmessage = (e) => {
-        if (v !== version || state !== 'connected') return
-        try {
-          const m = read(e.data)
-          if (m === null) return leave('Connection closed for invalid or excessive game data')
-          if (!m) return
-          if (m.type === 'leave') leave('Other player left')
-          else events.receive(m)
-        } catch {
-          leave('Invalid game message')
-        }
-      }
+      c.onmessage = inbound(v)
     }
     if (role === 'guest') attach(rtc.createDataChannel('sprunki-v1'))
     else rtc.ondatachannel = (e) => attach(e.channel)
@@ -161,7 +204,11 @@ export function link(events: {
   }
   function deadline() {
     clearTimeout(timer)
-    timer = window.setTimeout(() => leave('Could not connect. Try the same Wi-Fi.'), 16000)
+    timer = window.setTimeout(
+      () =>
+        leave(relay ? 'Relay connection lost. Try again.' : 'Could not connect. Try the same Wi-Fi.'),
+      16000,
+    )
   }
   async function poll(v: number) {
     const data = await submit({ op: role === 'host' ? 'check' : 'poll', code, token }, v)
@@ -179,6 +226,7 @@ export function link(events: {
     } else if (data.status === 'accepted') {
       peer = data.name!
       deadline()
+      if (relay) return openRelay(v)
       await pc!.setRemoteDescription({ type: 'answer', sdp: data.answer! })
       return
     }
@@ -191,7 +239,7 @@ export function link(events: {
     state = 'busy'
     events.change()
     run(async (v) => {
-      const offer = invite ? await localDescription(connection(v)) : undefined
+      const offer = invite && !relay ? await localDescription(connection(v)) : undefined
       if (v !== version) return
       const data = await submit({ op: invite ? 'join' : 'create', name, code: invite, offer }, v)
       if (v !== version) {
@@ -229,6 +277,11 @@ export function link(events: {
         return
       }
       peer = pending.name!
+      if (relay) {
+        deadline()
+        await submit({ op: 'accept', token, code, request: pending.request }, v)
+        return openRelay(v)
+      }
       const rtc = connection(v)
       await rtc.setRemoteDescription({ type: 'offer', sdp: pending.offer! })
       const answer = await localDescription(rtc)
@@ -238,6 +291,7 @@ export function link(events: {
     })
   }
   return {
+    relay,
     open,
     decide,
     leave,

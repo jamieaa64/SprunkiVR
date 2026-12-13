@@ -20,12 +20,14 @@
     "test:dino": "node tests/dino-browser.mjs",
     "test:night": "node tests/night.mjs",
     "test:motion": "node tests/stage-motion.mjs",
-    "test:multiplayer": "node tests/multiplayer.mjs"
+    "test:multiplayer": "node tests/multiplayer.mjs",
+    "test:relay": "node tests/relay.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.2.0",
-    "@vercel/functions": "^4.0.0",
-    "three": "npm:super-three@0.185.0"
+    "redis": "^5.12.5",
+    "three": "npm:super-three@0.185.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/three": "^0.185.0",

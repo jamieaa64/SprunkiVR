@@ -178,7 +178,9 @@ export function lobby(
           (!book.available
             ? 'Cookies unavailable • progress is temporary'
             : multiplayer()
-              ? 'Private multiplayer  •  two players'
+              ? room.relay
+                ? 'Private relay  •  two players'
+                : 'Direct Wi-Fi  •  play with people you trust'
               : 'Multiplayer is off'),
         20,
         443,

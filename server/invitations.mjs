@@ -1,7 +1,7 @@
 import { randomBytes, randomInt, createHash } from 'node:crypto'
 
 const secret = () => randomBytes(24).toString('hex')
-const hash = (s) => createHash('sha256').update(s).digest('hex')
+export const hash = (s) => createHash('sha256').update(s).digest('hex')
 const letter = (s) => typeof s === 'string' && /^[A-Z]$/.test(s)
 const code = () => Array.from({ length: 8 }, () => String.fromCharCode(65 + randomInt(26))).join('')
 const dataOnly = (s) =>
@@ -14,8 +14,12 @@ const unavailable = { error: 'Code expired or unavailable' }
 
 // Only the invitation lives here. A decision is bound to a specific offer.
 // No directory, public status endpoint or game traffic passes through this API.
-export async function invite(store, q, now = Date.now()) {
+export async function invite(store, q, now = Date.now(), relay = false) {
   if (!q || typeof q !== 'object') return unavailable
+  // The hosted service never stores or returns a WebRTC description.
+  if (relay && (q.relay !== true || 'offer' in q || 'answer' in q))
+    return { error: 'This server requires the relay. Reload the game.' }
+  if (!relay && q.relay) return unavailable
   const get = async (key) => {
     const entry = await store.get(key)
     return entry?.expires > now ? entry : null
@@ -44,7 +48,7 @@ export async function invite(store, q, now = Date.now()) {
   const host = await get(id)
   if (!host) return unavailable
   const pending = await get(key)
-  if (q.op === 'join' && letter(q.name) && dataOnly(q.offer)) {
+  if (q.op === 'join' && letter(q.name) && (relay || dataOnly(q.offer))) {
     if (pending) return { error: 'Someone is waiting. Try again shortly.' }
     const guest = secret()
     await set(key, { guest: hash(guest), request: secret(), name: q.name, offer: q.offer }, 90)
@@ -63,7 +67,13 @@ export async function invite(store, q, now = Date.now()) {
   if (q.op === 'check')
     return pending ? { request: pending.request, name: pending.name, offer: pending.offer } : {}
   if (!pending || q.request !== pending.request) return { error: 'Request withdrawn' }
-  if (q.op === 'accept' && dataOnly(q.answer)) {
+  if (q.op === 'accept' && (relay || dataOnly(q.answer))) {
+    if (relay) {
+      // Bind each half of the approved pair to its existing unguessable
+      // token. The invitation code alone never authorises a game socket.
+      await set('seat:' + host.owner, { role: 'host', peer: pending.guest }, 7200)
+      await set('seat:' + pending.guest, { role: 'guest', peer: host.owner }, 7200)
+    }
     await set(id + '-' + pending.guest, { status: 'accepted', answer: q.answer, name: host.name }, 30)
     await store.delete(id)
   } else if (q.op === 'reject') {
@@ -74,7 +84,7 @@ export async function invite(store, q, now = Date.now()) {
 }
 
 const attempts = new Map()
-export function endpoint(store) {
+export function endpoint(store, relay = false) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store')
     res.setHeader('Content-Type', 'application/json')
@@ -111,6 +121,13 @@ export function endpoint(store) {
         if (++rate.count > 30 || attempts.size > 4096)
           return send(429, { error: 'Please wait a minute' })
         attempts.set(addr, rate)
+      }
+      if (relay) {
+        try {
+          return send(200, await store.transact(body, (db) => invite(db, body, Date.now(), true)))
+        } catch {
+          return send(503, { error: 'Multiplayer relay unavailable. Try again later.' })
+        }
       }
       send(200, await invite(store, body))
     } catch {

@@ -5,6 +5,34 @@ import { cast } from '../src/characters/catalog.mjs'
 import { field, home, slots } from '../src/mix.mjs'
 import { town } from '../src/arcade/town.mjs'
 import { invite, endpoint } from '../server/invitations.mjs'
+import { localAddress } from '../src/social/transport.mjs'
+
+test('only loopback and private IPv4 game URLs can use direct multiplayer', () => {
+  for (const host of [
+    'localhost',
+    '127.0.0.1',
+    '[::1]',
+    '10.0.0.4',
+    '192.168.1.25',
+    '172.16.0.1',
+    '172.31.255.255',
+  ])
+    assert.equal(localAddress(host), true, host)
+  for (const host of [
+    'sprunkivr.vercel.app',
+    'game.test',
+    'localhost.test',
+    '10.0.0.4.test',
+    '192.168.0.1.example',
+    '172.15.255.255',
+    '172.32.0.1',
+    '[2001:db8::1]',
+    '10.6.2.256',
+    '192.169.1.1',
+    '192.0.2.1',
+  ])
+    assert.equal(localAddress(host), false, host)
+})
 
 function cookies() {
   const values = new Map()
