@@ -140,7 +140,7 @@ function update(now: number, startedAt: number) {
 
 `sample` returns false and restores the idle pose when the action ends. Call `stop()` to interrupt it. Pass an optional third argument to `createPerformer` for sound effects, water and voice cues. The [stage](src/arcade/simon-stage.ts) shows how to share one audio setup across performers.
 
-The [clip list](src/characters/actions/clips.mjs) supplies timings and names to the performer, gallery and [command parser](src/arcade/commands.mjs). Append new actions at the end to preserve existing multiplayer numbers. Add poses in [actor.ts](src/characters/actions/actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses.
+The [clip list](src/characters/actions/clips.mjs) supplies timings and names to the performer, gallery and [command parser](src/arcade/commands.mjs). Append new actions at the end to preserve existing multiplayer numbers. Add poses in [actor.ts](src/characters/actions/actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses. Run `node scripts/arcade-portraits.mjs` to refresh the Meadow Hop and Sprunki City covers when their models change.
 
 ### Sprunki City
 
@@ -210,7 +210,7 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
-`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. The stage, Blaster and Meadow Hop use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Vanilla Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Mr. Fun Computer also uses the screen area of his idle SVG on the 3D monitor when waiting in Phase 2. The stage, Blaster and Meadow Hop use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Vanilla Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ## Runtime and browser permissions
 

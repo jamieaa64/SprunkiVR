@@ -40,15 +40,17 @@ try {
     const camera = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10)
     camera.position.z = 3
     const { resources } = await import('/src/characters/resources.ts')
+    const { nightComputerArt } = await import('/src/characters/computer.ts')
+    await nightComputerArt().decode()
     const { meteorRig } = await import('/src/characters/meteor.ts')
     const rigs = [...dinosaurs.map((_, i) => dinosaur(i, true)), meteorRig()]
     const light = new T.DirectionalLight('#fff6e9', 1.9)
     light.position.set(-3, 6, 4)
     const ambient = new T.HemisphereLight('#ffffff', '#ffe8f5', 1.85)
-    function portrait(i, x, y, size, angle, energy) {
+    function portrait(i, x, y, size, angle, energy, time = 0.26) {
       scene.clear()
       const rig = rigs[i]
-      rig.animate(0.26, energy, true)
+      rig.animate(time, energy, true)
       rig.root.rotation.y = angle
       scene.add(rig.root, light, ambient)
       const bounds = new T.Box3().setFromObject(rig.root, true)
@@ -119,6 +121,7 @@ try {
           256,
           key === 'dino' ? (i % 2 ? -0.34 : 0.34) : 0.1,
           0.3,
+          pack.cards[i].id === 'computer' ? -1 : 0.26,
         )
       }
       out.push(canvas.toDataURL('image/webp', 0.94))

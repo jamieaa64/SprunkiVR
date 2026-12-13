@@ -118,6 +118,36 @@ try {
         lineup.forEach((a) => scene.remove(a.root))
       }
     }
+    // Compare the idle costume landmarks in the rendered image, including the
+    // air above Oren's forehead and the CRT face before the first lyric.
+    const oren = createSprunki('oren')
+    const computer = createSprunki('computer')
+    oren.root.position.x = -0.32
+    computer.root.position.x = 0.32
+    for (const rig of [oren, computer]) {
+      rig.animate(-1, 0, true)
+      rig.head.rotation.x = 0
+      scene.add(rig.root)
+    }
+    camera.position.set(0, 0.4, 3)
+    camera.lookAt(0, 0.4, 0)
+    const pixels = targets[0]()
+    function colour(rig, x, y, z) {
+      const pt = rig.head.localToWorld(new T.Vector3(x, y, z)).project(camera)
+      const offset = 4 * (Math.floor((pt.x + 1) * w / 2) + w * Math.floor((pt.y + 1) * h / 2))
+      return pixels.slice(offset, offset + 3)
+    }
+    for (const side of [-1, 1]) {
+      const [r, g, b] = colour(oren, side * 0.201, 0, 0.087)
+      if (!(r > g && g > b && g > 110)) throw Error('Missing peach headphone pad')
+      if (colour(computer, side * 0.048, 0.025, 0.089).some((v) => v < 235))
+        throw Error('Missing white computer eye')
+    }
+    const [red, green] = colour(oren, 0, 0.272, 0.034)
+    if (red < 190 || green < 116 || colour(oren, 0, 0.23, 0)[2] < 235)
+      throw Error('Missing raised peach headband')
+    if (colour(computer, 0, -0.043, 0.089).some((v) => v < 235))
+      throw Error('Missing computer smile')
     renderer.setRenderTarget(null)
     renderer.dispose()
     return { scores, pics }

@@ -79,7 +79,8 @@ export function createFigure(id: string) {
     const entry = musician(id)
     if (entry === black) throw RangeError('Mr Black is reserved for Phase 2')
     const rig = dayFigure(id)
-    rig.animate(0.12 + 0.14 * ((entry.number - 1) % 5), 0.7, true, { talking: false, kiss: 0 })
+    const time = id === 'computer' ? -1 : 0.12 + 0.14 * ((entry.number - 1) % 5)
+    rig.animate(time, 0.7, true, { talking: false, kiss: 0 })
     rig.head.rotation.x = 0
     figures.set(id, freeze(rig.root))
   }

@@ -2,6 +2,8 @@ import * as T from 'three'
 import { joint } from '../cel'
 import { Sculpt, porcelain, glow } from '../sculpt'
 import { cast, black } from './catalog.mjs'
+import { orenHeadgear } from './oren'
+import { computerHousing, monitorHeight, nightDisplay } from './computer'
 
 const ink = '#100d1c',
   deep = '#060413',
@@ -92,48 +94,6 @@ function teeth(p: Sculpt, y: number, count: number, w: number, h: number, z: num
       22,
       -sign * t * 0.24,
     )
-  }
-}
-function screen(parent: T.Group) {
-  // Only the CRT display carries a texture. Its case, controls, stand and
-  // cable have geometry on all sides.
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 176
-  const ctx = c.getContext('2d')!
-  const texture = new T.CanvasTexture(c)
-  texture.colorSpace = T.SRGBColorSpace
-  const tube = new T.Mesh(new T.PlaneGeometry(270, 177), new T.MeshBasicMaterial({ map: texture }))
-  tube.position.set(0, 7, 128)
-  parent.add(tube)
-  let last = -1
-  return (time: number) => {
-    const frame = time < 0 ? 0 : Math.floor((time * 140) / 120) % 8
-    if (frame === last) return
-    last = frame
-    ctx.fillStyle = '#100b14'
-    ctx.fillRect(0, 0, 256, 176)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#eee7df'
-    if (frame === 0 || frame === 3 || frame === 6) {
-      ctx.beginPath()
-      ctx.moveTo(9, 86)
-      ctx.quadraticCurveTo(128, -37, 247, 85)
-      ctx.quadraticCurveTo(133, 214, 9, 86)
-      ctx.fill()
-      ctx.fillStyle = '#100819'
-      ctx.beginPath()
-      ctx.arc(frame === 0 ? 128 : frame === 3 ? 88 : 166, 88, 52, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = 'white'
-      ctx.fillRect(frame === 0 ? 107 : frame === 3 ? 67 : 145, 49, 12, 24)
-    } else {
-      ctx.font = 'bold 45px monospace'
-      ctx.fillText(['', 'something', 'is wrong', '', 'they', 'are all', '', 'RUN'][frame], 128, 100, 242)
-    }
-    ctx.fillStyle = '#72365060'
-    for (let y = 0; y < 176; y += 7) ctx.fillRect(0, y, 256, 2)
-    texture.needsUpdate = true
   }
 }
 
@@ -227,13 +187,9 @@ export function nightFigure(index: number) {
   switch (n) {
     case 1: {
       // Oren. The heart beats independently of the headphone band.
-      face.solid(iron, new T.TorusGeometry(212, 15, 9, 36, Math.PI))
+      orenHeadgear(face, color, true)
       body.orb('#471630', 0, 193, 76, 84, 102, 38)
       for (const s of sides) {
-        face.orb('#5a3041', 209 * s, 3, 0, 39, 98, 99)
-        face.orb('#ca5b18', 239 * s, 3, 0, 22, 73, 70)
-        face.branch(color, [s * 112, 128, 0], [s * 211, 232, 0], 14)
-        face.orb('#dd7025', s * 211, 232, 0, 46)
         eye(face, s * 82, 8, 162, 69, 0.86, '#edc6c3')
         for (let j = 0; j < 3; j++) {
           streak(face, s * (52 + 26 * j), -37, 178 - j * 5, j === 1 ? 93 : 56)
@@ -619,35 +575,9 @@ export function nightFigure(index: number) {
       streak(face, 0, 139, 155, 75)
       mouth(39, 8, 0, -109, 161, 3.5)
       break
-    case 16: {
-      body.box('#64392c', 0, 265, 0, 435, 49, 252)
-      for (const s of sides) body.box('#442735', 178 * s, 124, 0, 41, 248, 165)
-      body.sweep(ink, [
-        [0, 258, 27, 10],
-        [19, 179, 0, 10],
-        [-12, 71, 12, 9],
-        [0, 3, 46, 8],
-      ])
-      body.box('#63586f', 0, 306, 0, 205, 32, 170)
-      body.box('#4c4058', 0, 335, -4, 87, 83, 96)
-      face.form(
-        '#685f72',
-        [
-          [-121, 139, 94],
-          [-91, 164, 116],
-          [91, 164, 116],
-          [126, 140, 94],
-        ],
-        5,
-        28,
-      )
-      face.box(deep, 0, 5, 116, 277, 188, 12)
-      for (let i = 0; i < 6; i++) face.box(ink, 0, 60 - i * 16, -116, 160, 6, 6)
-      for (const s of sides) face.oval(s > 0 ? red : bone, 115 * s, -98, 111, 6, 5, 5)
-      const refresh = screen(head)
-      motions.push((t) => refresh(t))
+    case 16:
+      computerHousing(body, face, true)
       break
-    }
     case 17: {
       for (const s of sides) {
         face.branch(color, [s * 125, 97, 0], [s * 254, 272, 0], 103, 1, 15)
@@ -739,6 +669,7 @@ export function nightFigure(index: number) {
   }
   if (n !== 11) body.finish(model, porcelain)
   face.finish(head, porcelain)
+  const display = n === 16 ? nightDisplay(head) : null
   // The independent joints follow the 140 BPM grid and this voice's own envelope.
   function animate(seconds: number, energy: number, pitch = -0.31, talking = false) {
     const t = Math.max(0, seconds),
@@ -760,7 +691,10 @@ export function nightFigure(index: number) {
     if (n === 6) head.position.x = -Math.sin(phase * 0.5) * a * 20
     if (n === 9) head.rotation.z += a * Math.sin(phase * 3) * 0.22
     if (n === 12) head.position.y += Math.sin(phase * 0.5) * a * 28
-    if (n === 16) head.position.y = 440
+    if (display) {
+      head.position.y = monitorHeight
+      display(seconds)
+    }
     for (const move of motions) move(t, a, b)
   }
   return { root, animate }

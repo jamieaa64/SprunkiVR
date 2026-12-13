@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { shape, groupShapes } from '../shape'
-import { computerFrame } from './choreography.mjs'
+import { dayComputer } from './computer'
 
 const cone = new T.ConeGeometry(1, 1, 16)
 const cylinder = new T.CylinderGeometry(1, 1, 1, 32)
@@ -10,56 +10,9 @@ const gold = '#ffc633',
   ink = '#151323',
   cyan = '#4df6ff'
 
-function screen(parent: T.Group) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 384
-  canvas.height = 288
-  const ctx = canvas.getContext('2d')!
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  const mesh = new T.Mesh(new T.PlaneGeometry(0.26, 0.195), new T.MeshBasicMaterial({ map: texture }))
-  mesh.position.z = 0.11
-  parent.add(mesh)
-  let last = -1
-  function print(word: string, y: number, size: number) {
-    ctx.font = '700 ' + size + 'px sans-serif'
-    ctx.fillText(word, 192, y, 353)
-  }
-  return (t: number) => {
-    const frame = computerFrame(t)
-    if (frame === last) return
-    last = frame
-    ctx.fillStyle = '#0d1019'
-    ctx.fillRect(0, 0, 384, 288)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#fff'
-    if (frame === 0) print('◕ ▾ ◕', 146, 100)
-    else if (frame <= 2) print('Hello!', 146, frame === 1 ? 128 : 112)
-    else if (frame <= 7) {
-      print(frame === 3 ? 'Would' : 'Would you', 95, 62)
-      if (frame >= 5) print(['like', 'like to', 'like to have…'][frame - 5], 178, 53)
-    } else if (frame === 11 || frame === 12) {
-      print(frame === 11 ? '● ▾ ●' : '⌒ ▾ ⌒', 145, 105)
-    } else if (frame === 13 || frame === 14) print(frame === 13 ? 'Come' : 'Come on!', 146, 98)
-    else if (frame === 15 || frame === 16) print(frame === 15 ? '♪ ♫' : '♫ ♪', 148, 149)
-    else {
-      if (frame <= 10) print('some', 46, 58)
-      if (frame === 18) print('time', 239, 66)
-      if (frame !== 8) {
-        ctx.font = '900 156px sans-serif'
-        for (let i = 0; i < 3; i++) {
-          ctx.fillStyle = ['#ff3a16', '#ff9e1a', '#ffe900'][i]
-          ctx.fillText('FUN'[i], 81 + i * 111, frame <= 10 ? 170 : 124, 109)
-        }
-      }
-    }
-    texture.needsUpdate = true
-  }
-}
-
 // Each rig owns only the parts that move independently of its head.
 export function costumeParts(body: T.Group, head: T.Group, n: number, color: string) {
+  if (n === 16) return dayComputer(body, head)
   const crown = new T.Group()
   head.add(crown)
   const cylinderAt = (group: T.Group, c: string, y: number, r: number, h: number) =>
@@ -232,34 +185,6 @@ export function costumeParts(body: T.Group, head: T.Group, n: number, color: str
     shape(crown, '#804400', 0, 0.228, 0, 0.17, 0.038, 0.17)
     for (const s of [-1, 1])
       shape(head, '#b3946b', s * 0.149, -0.073, -0.034, 0.051, 0.163, 0.086).rotation.z = -s * 0.12
-  } else if (n === 16) {
-    shape(body, '#804400', 0, 0.259, 0, 0.398, 0.048, 0.235, box)
-    for (const s of [-1, 1]) shape(body, '#653600', s * 0.139, 0.126, 0, 0.04, 0.252, 0.14, box)
-    shape(body, ink, 0, 0.155, -0.055, 0.013, 0.306, 0.013, cylinder)
-    shape(head, color, 0, 0, 0, 0.343, 0.286, 0.199, box)
-    shape(head, ink, 0, 0, 0.08, 0.296, 0.23, 0.055, box)
-    for (let i = 0; i < 4; i++) {
-      shape(
-        head,
-        ['#fc0000', '#ffe900', '#0b00ff', '#00ff15'][i],
-        0,
-        0.138,
-        0,
-        0.122,
-        0.108,
-        0.123,
-        new T.SphereGeometry(1, 10, 8, (i * Math.PI) / 2, Math.PI / 2, 0, Math.PI / 2),
-      )
-    }
-    cylinderAt(head, '#00cc11', 0.145, 0.145, 0.013)
-    cylinderAt(head, ink, 0.261, 0.008, 0.057)
-    const fan = shape(head, '#b100ff', 0, 0.29, 0, 0.123, 0.012, 0.025)
-    const text = screen(head)
-    return (t: number, a: number) => {
-      text(t)
-      fan.rotation.y = t < 0 ? 0 : t * 8
-      head.rotation.z = t < 0 ? 0 : Math.sin((t * Math.PI) / 0.3) * a * 0.095
-    }
   } else if (n === 17) {
     for (const s of [-1, 1]) {
       shape(head, color, s * 0.138, 0.133, 0, 0.073, 0.231, 0.066, cone).rotation.z = -s * 0.39
