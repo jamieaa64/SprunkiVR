@@ -72,3 +72,14 @@ export const dinosaurs = [
 ]
 
 export const soundModes = ['Calls', 'Music', 'Blend']
+
+export const meteor = species(
+  'Meteor',
+  '#ff8758',
+  '#fff8aa',
+  '#665199',
+  'Rumble',
+  72,
+  'Star bells',
+  '0---3----2--4---',
+)

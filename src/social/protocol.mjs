@@ -81,7 +81,14 @@ function hopFrame(a) {
   return true
 }
 function blasterFrame(a) {
-  if (a.length !== 196 || !int(a[1], 0, 30) || !int(a[2], 0, 3) || !int(a[3], 1, 5) || !int(a[4], 0, 4))
+  if (
+    a.length !== 197 ||
+    !int(a[196], 1, 5) ||
+    !int(a[1], 0, 30) ||
+    !int(a[2], 0, a[196] >= 4 ? 4 : 3) ||
+    !int(a[3], 1, 5) ||
+    !int(a[4], 0, 4)
+  )
     return false
   for (let i = 5; i < 21; i += 8) {
     if (
@@ -98,10 +105,10 @@ function blasterFrame(a) {
   }
   for (let i = 21; i < 63; i += 3)
     if (!bit(a[i]) || !num(a[i + 1], -10, 10) || !num(a[i + 2], -10, 10)) return false
-  for (let i = 63; i < a.length; i += 7) {
+  for (let i = 63; i < 196; i += 7) {
     if (
       !bit(a[i]) ||
-      !bit(a[i + 1]) ||
+      !int(a[i + 1], 0, 3) ||
       !num(a[i + 2], -12, 12) ||
       !num(a[i + 3], -2, 8) ||
       !num(a[i + 4], -12, 12) ||
@@ -148,11 +155,14 @@ export function validMessage(m, sender) {
     case 'play':
       return (
         host &&
-        keys(m, 'mode', 'hero', 'enabled') &&
+        (keys(m, 'mode', 'hero', 'enabled') ||
+          (keys(m, 'mode', 'hero', 'enabled', 'pack') &&
+            (m.mode === 'hop' || m.mode === 'blaster') &&
+            (m.pack === 'dino' || m.pack === 'sprunki'))) &&
         ['E', 'J'].includes(m.hero) &&
         ['vanilla', 'dino', 'hop', 'blaster'].includes(m.mode) &&
         bool(m.enabled) &&
-        (!m.enabled || m.mode === 'vanilla')
+        (!m.enabled || m.mode === 'vanilla' || m.mode === 'dino')
       )
     case 'mix':
       return host && mix(m)

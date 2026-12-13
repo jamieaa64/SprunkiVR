@@ -57,11 +57,12 @@ try {
     console.log(label, ...result)
     await page.evaluate(() => xrSession.end())
     await page.waitForFunction(() => !document.querySelector('.name').hidden)
+    return result
   }
   const enter = async (label) => {
     await click('vr')
     await page.waitForFunction(() => document.querySelector('.name').hidden)
-    await run(label)
+    return run(label)
   }
   await page.goto(server.resolvedUrls.local[0])
   await click('phase')
@@ -87,6 +88,10 @@ try {
   await click('dino')
   for (const i of [0, 1, 2, 3, 4, 6, 14]) await page.locator('.name').nth(i).click()
   await enter('Dinosaur Jam')
+  await page.locator('.name').nth(14).click()
+  await page.locator('.name').last().click()
+  const zombie = await enter('Zombie dinosaurs')
+  assert.ok(zombie[1] > 420000, 'The moving dinosaur rigs should still be on stage after Meteor arrives')
   await click('games')
   await click('other')
   for (const id of ['blaster', 'hop', 'city']) {

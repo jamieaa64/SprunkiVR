@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { cast } from '../characters/catalog.mjs'
 import { cottage, wild, attraction, site } from './buildings'
 import { prices, district, attractions } from './districts.mjs'
 import { spring, releaseMotion } from '../physics.mjs'
@@ -179,7 +178,7 @@ function vehicle(rail: boolean) {
   return bake(g)
 }
 
-export function city({ actor, sound, book }: Parts): Game {
+export function city({ pack, sound, book }: Parts): Game {
   const saves = book.city()
   const model = town(saves.load()),
     world = new T.Group(),
@@ -191,7 +190,7 @@ export function city({ actor, sound, book }: Parts): Game {
   const settling = plots.map(() => spring(18, 8))
   const vehicles = new Map<(typeof model.units)[number], T.Group>()
   const residents = model.workers.map((w, i) => {
-    const body = actor(i)
+    const body = pack.figure(i)
     const root = group(world)
     body.scale.setScalar(0.79)
     root.add(body)
@@ -202,6 +201,11 @@ export function city({ actor, sound, book }: Parts): Game {
     bake(hat)
     return { root, body, w, hat, shade }
   })
+  function residentsName(text: string) {
+    return pack.key === 'dino'
+      ? text.replaceAll('Sprunkis', 'dinosaurs').replaceAll('Sprunki', 'dinosaur')
+      : text
+  }
   const marker = group(world)
   for (const s of [-1, 1]) {
     box(marker, '#fffead', s * 0.5, 0.127, 0, 0.045, 0.058, 1)
@@ -383,7 +387,7 @@ export function city({ actor, sound, book }: Parts): Game {
   cab.visible = false
   function info(text: string) {
     notice = 2.5
-    message = text
+    message = residentsName(text)
   }
   function edit(i: number) {
     if (model.paint(i, tool)) {
@@ -460,7 +464,8 @@ export function city({ actor, sound, book }: Parts): Game {
     held = -1
   }
   function growth() {
-    if (model.people === cast.length) return 'All ' + model.people + ' Sprunkis have arrived!'
+    if (model.people === pack.bossIndex)
+      return residentsName('All ' + model.people + ' Sprunkis have arrived!')
     if (model.stats.capacity > model.people) return 'A new neighbour is on the way'
     return model.stats.need === 'Fun near homes'
       ? 'Add fun near homes to grow'
@@ -472,7 +477,7 @@ export function city({ actor, sound, book }: Parts): Game {
     return [
       '$' + model.money,
       'Tax +$' + income + ' in ' + model.payday + 's',
-      model.people + ' Sprunkis',
+      residentsName(model.people + ' Sprunkis'),
       beds + ' beds',
       jobs + ' jobs',
       fun + ' fun',
@@ -483,7 +488,7 @@ export function city({ actor, sound, book }: Parts): Game {
     if (held >= 0) {
       const w = model.workers[held]
       return (
-        cast[held].name +
+        pack.cards[held].name +
         ' · ' +
         (w.home < 0 ? 'Needs a home' : w.job < 0 ? 'Needs a job' : w.play < 0 ? 'Needs fun' : 'Happy') +
         ' · Release to drop'
@@ -493,11 +498,12 @@ export function city({ actor, sound, book }: Parts): Game {
     if (page === 'land') {
       const sale = model.sale
       return sale
-        ? 'Next expansion · ' + sale.people + ' Sprunkis and $' + sale.price
+        ? residentsName('Next expansion · ' + sale.people + ' Sprunkis and $' + sale.price)
         : 'You own the whole island'
     }
     return (
-      hints[tool] + (page === 'build' && tool !== 'grab' && tool !== 'erase' ? ' · ' + growth() : '')
+      residentsName(hints[tool]) +
+      (page === 'build' && tool !== 'grab' && tool !== 'erase' ? ' · ' + growth() : '')
     )
   }
   function controls(): Button[] {
@@ -522,7 +528,23 @@ export function city({ actor, sound, book }: Parts): Game {
     world,
     sky: '#77d9ff',
     title: 'Sprunki City',
-    help: 'Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+    recast(next) {
+      if (next.key !== pack.key) {
+        pack = next
+        residents.forEach((r, i) => {
+          r.root.remove(r.body)
+          r.body = pack.figure(i)
+          r.body.scale.setScalar(0.79)
+          r.root.add(r.body)
+        })
+      }
+      for (let i = 0; i < model.people; i++) book.collect(pack.key, i)
+    },
+    get help() {
+      return residentsName(
+        'Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+      )
+    },
     controls,
     ledger,
     status,
@@ -638,7 +660,8 @@ export function city({ actor, sound, book }: Parts): Game {
       payday(dt)
       if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
       if (before !== model.people) {
-        info(cast[model.people - 1].name + ' moved in!')
+        book.collect(pack.key, model.people - 1)
+        info(pack.cards[model.people - 1].name + ' moved in!')
         sound(660, 1120, 0.19)
       }
       if (model.tax || model.grant || before !== model.people) save()

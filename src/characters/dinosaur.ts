@@ -10,8 +10,19 @@ const ivory = '#fff4d4',
 
 // Modelled like the meadow visitors, with one cel-shaded batch per moving joint.
 // The tail and body turn in profile while the face looks towards the audience.
-export function dinosaur(index: number, portrait = false) {
-  const { name, color, accent, belly } = dinosaurs[index]
+export function dinosaur(index: number, portrait = false, moonlit = false) {
+  const entry = dinosaurs[index]
+  const { name } = entry
+  // Retain the silhouette and use the original hue as a tint in the moonlight.
+  const color = moonlit
+    ? '#' +
+      new T.Color(entry.color)
+        .multiplyScalar(0.32)
+        .lerp(new T.Color(['#507c59', '#564972', '#456579'][index % 3]), 0.64)
+        .getHexString()
+    : entry.color
+  const accent = moonlit ? ['#b0dd58', '#e6788e', '#fab952', '#87b7bc'][index % 4] : entry.accent
+  const belly = moonlit ? '#ccca97' : entry.belly
   const is = (...kinds: string[]) => kinds.includes(name)
   const rex = is('Tyrannosaurus')
   const raptor = is('Velociraptor')
@@ -51,6 +62,22 @@ export function dinosaur(index: number, portrait = false) {
   const chest = armour ? 84 : four ? 111 : raptor ? 97 : spino ? 104 : 133
   p.orb(color, 0, 43, 0, girth, chest, depth)
   p.orb(belly, 0, 26 - chest * 0.18, depth * 0.29, girth * 0.83, chest * 0.82, depth * 0.77)
+  if (moonlit) {
+    // Open rib cage on both sides, so it reads from either side of a pad.
+    for (const s of sides)
+      p.oval('#2b2139', s * girth * 0.92, 42, 0, girth * 0.14, chest * 0.79, depth * 0.53)
+    for (const s of sides)
+      for (let j = 0; j < 4; j++) {
+        const z = depth * (0.27 - 0.17 * j)
+        const x = girth * Math.sqrt(1 - (z / depth) ** 2)
+        p.sweep(ivory, [
+          [s * x * 0.78, 43 + chest * 0.68, z, 6],
+          [s * x * 1.08, 55, z, 12],
+          [s * x * 1.06, 21, z, 10],
+          [s * x * 0.91, 43 - chest * 0.56, z - 13, 4],
+        ])
+      }
+  }
   // Taper a real neck into the shoulders, including the low grazers.
   const narrow = neck || is('Therizinosaurus')
   const throat = narrow ? 39 : plates ? 49 : bulky ? 80 : raptor ? 48 : 68
@@ -311,7 +338,23 @@ export function dinosaur(index: number, portrait = false) {
   p.orb(color, 0, 21, 0, 147, 125, 121)
   const snout = build.nose,
     width = build.muzzle
-  const lip = beak || is('Pachycephalosaurus') ? '#ffbd5f' : color
+  if (moonlit) {
+    // Mismatched seams, patches and a crooked row of stitches over the brow.
+    p.oval('#749966', -side * 49, 101, 78, 59, 34, 22, side * 0.45)
+    p.sweep(ink, [
+      [-side * 94, 99, 78, 4],
+      [-side * 50, 91, 100, 5],
+      [-side * 5, 109, 98, 4],
+    ])
+    for (let n = 0; n < 3; n++)
+      p.oval(ivory, -side * (25 + 23 * n), 96, 104 - (n === 2 ? 8 : 0), 4, 12, 6, side * 0.35)
+    for (const s of sides) {
+      p.oval(ink, s * 118, -18, 85, 33, 5, 10, s * 0.35)
+      for (let j = 0; j < 3; j++)
+        p.oval('#e8d8a8', s * (97 + j * 17), -25 + j * 6, 98 - 8 * j, 4, 11, 5, -s * 0.2)
+    }
+  }
+  const lip = moonlit ? '#b8ac7a' : beak || is('Pachycephalosaurus') ? '#ffbd5f' : color
   const snub = snout - 65
   // Loft the muzzle along the skull. Flat, flared duck bills, hooked beaks,
   // and the narrow tip and notch of a spinosaur are distinct even in profile.
@@ -497,6 +540,17 @@ export function dinosaur(index: number, portrait = false) {
   const eyes = joint(head, 0, 53, 0)
   for (const s of sides) {
     const x = s * 79
+    if (moonlit) {
+      p.oval('#1b142a', x, -6, 94, 45, 54, 29)
+      if (s === side) {
+        p.oval('#fcf39a', x, -12, 113, 29, 32, 20)
+        p.oval('#a63546', x - s * 4, -12, 130, 12, 18, 7)
+        p.oval(ink, x - s * 4, -12, 136, 5, 12, 3)
+      } else {
+        for (const diagonal of sides) p.oval('#ffe1aa', x, 0, 122, 6, 27, 6, diagonal * 0.78)
+      }
+      continue
+    }
     p.orb(ink, x, 0, 91, 34, 45, 21)
     p.oval('#6b4462', x, -16, 108, 21, 17, 6)
     p.oval('#ffffff', x - 9, 15, 110, 12, 14, 7)
@@ -511,6 +565,20 @@ export function dinosaur(index: number, portrait = false) {
   p.oval('#68263c', 0, -4, snub - 64, width - 11, 19, 74)
   p.oval('#68263c', 0, -6, snub - 32, width - 10, 21, 66)
   p.oval('#ff7177', 0, 2, snub - 8, width * 0.58, 14, 44)
+  if (moonlit) {
+    p.oval('#452a42', 0, -20, snout - 57, width - 5, 21, 55)
+    for (let k = -2; k <= 2; k++) {
+      if (k === (index % 5) - 2) continue
+      const x = width * 0.31 * k
+      p.branch(
+        ivory,
+        [x, -26, snout - 8 - 6 * k * k],
+        [x + 4, -3 + 7 * (k % 2), snout - 3 - 6 * k * k],
+        11,
+        5,
+      )
+    }
+  }
   p.finish(jaw)
   function animate(time: number, energy: number, xr = false, walker?: { talking: boolean }) {
     const t = time < 0 ? performance.now() / 1000 : time
@@ -525,7 +593,9 @@ export function dinosaur(index: number, portrait = false) {
     body.position.y = hip + 10 * Math.abs(step) + energy * (four ? 12 : 22)
     body.rotation.x = lean + (neck ? 0.038 : bulky ? 0.075 : 0.098) * beat * energy
     body.rotation.z = (frill ? 0.057 : duck ? 0.091 : 0.022) * sway * energy
-    figure.position.y = raptor && !walker ? 59 * step ** 2 : 0
+    // The pivot sits above the millimetre-scaled mesh. Its translation is in metres.
+    figure.position.y =
+      (raptor && !walker ? 0.059 * step ** 2 : 0) + (moonlit ? 0.018 + 0.015 * sway : 0)
     // On the pads curve long tails towards the back of the stage. Give them
     // room to sweep sideways again in the meadow and on the portrait sheet.
     tail.rotation.y =
@@ -547,6 +617,13 @@ export function dinosaur(index: number, portrait = false) {
     if (armour) tail.rotation.y += 0.12 * beat * energy
     jaw.rotation.x =
       0.018 + (walker?.talking ? 0.24 * (1 + beat) : energy * (rex ? 0.79 : 0.38 + 0.05 * (index % 5)))
+    if (moonlit) {
+      const lurch = Math.sin(t * 2.6 + index)
+      head.rotation.z += side * (0.22 + 0.09 * lurch)
+      jaw.rotation.x += 0.15 + 0.09 * lurch
+      body.rotation.z += 0.07 * lurch
+      body.rotation.x += 0.05 * (1 - lurch)
+    }
     eyes.scale.y = Math.max(0.085, Math.min(1, Math.abs(((t + index * 0.72) % 3.6) - 1.3) * 13))
     for (const { leg, sign, hipHeight } of feet) {
       leg.rotation.y = body.rotation.y

@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { black, cast, createSprunki } from '../characters'
 import { shadow } from '../meadow'
 import { ball, bake, clamp, group, note, vec, type Parts } from './common'
 
@@ -57,7 +56,7 @@ type Runner = { pos: T.Vector3; vx: number; vy: number; safe: number; facing: nu
 // through the gate. Only the host makes collision and ownership decisions.
 export function rescueParty(
   world: T.Group,
-  { actor, sound }: Pick<Parts, 'actor' | 'sound'>,
+  { pack, sound, book }: Pick<Parts, 'pack' | 'sound' | 'book'>,
   islands: number[][],
 ) {
   const portal = gateway(world)
@@ -71,15 +70,16 @@ export function rescueParty(
     mobs.push(makeMob(index, lo, hi, y))
   }
   function makeMob(index: number, lo: number, hi: number, y: number) {
-    const boss = index === cast.length
-    const rig = createSprunki(boss ? black.id : cast[index].id, 2)
+    const boss = index === pack.bossIndex
+    const rig = pack.performer(index, true)
     const root = group(world, (lo + hi) / 2, y, 0)
     root.add(rig.root)
-    const freed = boss ? note(world, '#ffdb48', 0, 0, 0, 1) : actor(index)
+    const freed = boss ? note(world, '#ffdb48', 0, 0, 0, 1) : pack.figure(index)
     root.add(freed)
     const shade = shadow(world, 0, y + 0.015, 0, boss ? 1.28 : 0.84, 0.48)
     const home = islands.findIndex(([a, b]) => lo >= a && hi <= b)
     const mob = {
+      index,
       home,
       island: home,
       vx: 0,
@@ -217,7 +217,10 @@ export function rescueParty(
       const age = time - m.hit
       const u =
         saved && escape >= 0 ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1) : 0
-      if (saved) order++
+      if (saved) {
+        if (rig.root.visible) book.collect(pack.key, m.index, true)
+        order++
+      }
       root.visible = u < 1
       const floor = islands.find(([a, b]) => m.trail.x >= a && m.trail.x <= b)
       shade.visible = !saved || (escape < 0 && !!floor)
@@ -254,7 +257,7 @@ export function rescueParty(
           size = (0.74 + 0.38 * Math.sin(Math.PI * u)) * (1 - T.MathUtils.smoothstep(u, 0.78, 1))
         }
       }
-      // Mr Black has no daytime form, so he leaves as a golden note.
+      // Both bosses leave as a golden note.
       rig.root.visible = !saved
       freed.visible = !rig.root.visible
       root.scale.setScalar(size)

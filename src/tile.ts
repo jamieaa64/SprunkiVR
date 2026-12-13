@@ -140,7 +140,7 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     progress: number,
     waiting: boolean,
   ) {
-    if (ready.map?.userData.load)
+    if (!dinosaur && ready.map?.userData.load)
       for (const paint of [ready, held, used]) {
         paint.map!.userData.load()
         delete paint.map!.userData.load

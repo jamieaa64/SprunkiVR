@@ -1,3 +1,4 @@
+import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
@@ -82,6 +83,7 @@ export function profiles(doc = document) {
   const list = [0, 1, 2].map((i) => {
     const raw = read(key(i))
     return {
+      album: readAlbum(raw?.album),
       name: initial(raw?.name) || 'ABC'[i],
       mix: validMix(raw?.mix) ? raw.mix : cast.map(() => home),
       dinoMix: validMix(raw?.dinoMix) ? raw.dinoMix : cast.map(() => home),
@@ -120,6 +122,22 @@ export function profiles(doc = document) {
       list[active].name = initial(letter)
       persist()
       return true
+    },
+    equip(pack) {
+      if (!isPack(pack) || list[active].album.pack === pack) return
+      list[active].album.pack = pack
+      persist()
+    },
+    collect(pack, index, foil = false, xp = 0) {
+      if (!isPack(pack) || !Number.isInteger(index) || index < 0 || index >= 20) return
+      const album = list[active].album
+      const mask = 1 << index
+      const rare = pack + 'Foil'
+      if (!xp && album[pack] & mask && (!foil || album[rare] & mask)) return
+      album[pack] |= mask
+      if (foil) album[rare] |= mask
+      if (xp === 1 || xp === 2) album.xp = Math.min(999999, album.xp + xp)
+      persist()
     },
     sound(mode) {
       if (!soundModes.includes(mode)) return

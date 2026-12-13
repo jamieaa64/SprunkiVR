@@ -26,9 +26,18 @@ export function makeTimer(scene: T.Scene) {
     ctx.fill()
   }
   let last = ''
-  return (seconds: number, running: boolean, xr: boolean, duration: number, name = '', clue = '') => {
-    display.visible = xr
-    canvas.hidden = xr
+  return (
+    seconds: number,
+    running: boolean,
+    xr: boolean,
+    duration: number,
+    name = '',
+    clue = '',
+    show = true,
+  ) => {
+    display.visible = xr && show
+    canvas.hidden = xr || !show
+    if (!show) return
     const { loop, left, beat } = ticker(seconds, duration)
     const key = [loop, left, beat, running, duration, name].join('-')
     if (key === last) return

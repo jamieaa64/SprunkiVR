@@ -785,9 +785,7 @@ h2 {
 #choices.duet {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.duet #phase {
-  grid-column: 1/-1;
-}
+
 .duet :is(#vanilla, #dino) {
   display: flex;
   flex-direction: column;
@@ -843,7 +841,7 @@ body[data-game='dino'] #names.full .name {
 }
 
 /* Keep the town accounts above the board, including portrait tablets. */
-[data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+:is([data-game='city'], [data-game='blaster']) #game-bar:has(#city-ledger:not([hidden])) {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 5px 12px;
@@ -851,7 +849,7 @@ body[data-game='dino'] #names.full .name {
   border-radius: 21px;
   font-size: clamp(14px, 1.34vw, 21px);
 }
-[data-game='city'].picking #game-bar:has(#city-ledger) {
+:is([data-game='city'], [data-game='blaster']).picking #game-bar:has(#city-ledger) {
   display: none;
 }
 #city-ledger:not([hidden]) {
@@ -919,12 +917,12 @@ body[data-game='dino'] #names.full .name {
   [data-game='city'] #tools {
     gap: 5px !important;
   }
-  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+  :is([data-game='city'], [data-game='blaster']) #game-bar:has(#city-ledger:not([hidden])) {
     font-size: 13px;
   }
 }
 @media (max-width: 800px) {
-  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+  :is([data-game='city'], [data-game='blaster']) #game-bar:has(#city-ledger:not([hidden])) {
     font-size: 12px;
     grid-template-columns: 1fr;
     padding: 5px;
@@ -953,7 +951,7 @@ body[data-game='dino'] #names.full .name {
   }
 }
 @media (max-width: 600px) {
-  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+  :is([data-game='city'], [data-game='blaster']) #game-bar:has(#city-ledger:not([hidden])) {
     max-width: 48vw;
   }
   [data-game='city'] #tools button {
@@ -965,4 +963,98 @@ body[data-game='dino'] #names.full .name {
   text-align: center;
   font-size: clamp(12px, 1.55vh, 17px);
   line-height: 1.1;
+}
+
+#card-album {
+  position: relative;
+}
+#card-album canvas {
+  width: 100%;
+  display: block;
+}
+#card-album button {
+  position: absolute;
+  min-height: 0;
+  min-width: 0;
+  box-shadow: none;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0;
+  border-radius: 1.7cqw;
+  transform: none;
+}
+#card-album button:hover,
+#card-album button:focus-visible {
+  outline: 0.46cqw solid white;
+  outline-offset: -0.34cqw;
+  background: #ffffff22;
+}
+#choices #cards {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  background: #ffdf55;
+  font-size: 3.4cqw;
+  padding: 0;
+  height: 7.2cqw;
+  border-width: 0.5cqw;
+}
+#choices.collection #cards {
+  grid-column: 1/-1;
+}
+[data-game='blaster']:not(.picking) #timer:not([hidden]) {
+  display: block;
+  position: fixed;
+  top: 2.2vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(24vw, 300px);
+}
+[data-game='blaster'] #game-bar:has(#city-ledger:not([hidden])) {
+  max-width: 34vw;
+  font-size: clamp(12px, 1.12vw, 18px);
+  grid-template-columns: 1fr;
+}
+[data-game='blaster'] #game-title {
+  display: none;
+}
+[data-game='blaster'] #city-ledger {
+  flex-wrap: wrap;
+}
+[data-game='blaster'] #score {
+  white-space: normal;
+}
+@media (max-width: 1000px) {
+  [data-game='blaster']:not(.picking) #timer:not([hidden]) {
+    top: auto;
+    bottom: calc(max(3vh, env(safe-area-inset-bottom)) + 65px);
+    width: 195px;
+  }
+  [data-game='blaster'] #game-bar:has(#city-ledger:not([hidden])) {
+    max-width: 48vw;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #choices #cards {
+    height: 11cqw;
+    font-size: 4cqw;
+  }
+}
+
+@media (max-aspect-ratio: 4/5) {
+  body:has(#card-album:not([hidden])).picking h1 {
+    display: none;
+  }
+  .shelf:has(#card-album:not([hidden])) {
+    width: min(96vw, 49dvh);
+    margin-top: 5vh;
+  }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 4/5) {
+  .shelf:has(#card-album:not([hidden])) {
+    width: min(94vw, 102vh, 940px);
+  }
 }

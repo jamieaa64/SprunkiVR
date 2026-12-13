@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { motion, flight, launch, reflectRim } from '../physics.mjs'
-import { createSprunki, cast } from '../characters'
+import { bonuses, level, ranks, cardStatus } from '../characters/packs.mjs'
+import { chorus } from './chorus.mjs'
 import { shadow } from '../meadow'
 import {
   bake,
@@ -20,7 +21,7 @@ import {
 } from './common'
 
 const radius = 4.9
-export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
+export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const world = new T.Group(),
     arena = group(world)
   disk(arena, '#342557', 0, -0.43, 0, 5.38, 0.68)
@@ -78,10 +79,10 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
   const team = [makePlayer(who)]
   if (pair) team.push(makePlayer(who === 'J' ? 'E' : 'J'))
   const me = team[pair && room.role === 'guest' ? 1 : 0]
-  const foes = Array.from({ length: cast.length }, (_, i) => {
+  const foes = Array.from({ length: pack.bossIndex }, (_, i) => {
     const root = group(world)
     root.visible = false
-    const face = actor(i)
+    const face = pack.figure(i)
     root.add(face)
     const shade = shadow(world, 0, 0.012, 0, 0.88, 0.61)
     shade.visible = false
@@ -104,7 +105,8 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
       face,
       halo,
       shade,
-      night: undefined as ReturnType<typeof createSprunki> | undefined,
+      night: undefined as ReturnType<typeof pack.performer> | undefined,
+      grace: 0,
       motion: motion(),
       life: 0,
       changed: false,
@@ -113,8 +115,37 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
   const shots = Array.from({ length: 14 }, () => {
     const root = note(world, who === 'E' ? '#ffef54' : '#74fffb', 0, 0, 0, 0.92)
     root.visible = false
-    return { root, dir: vec(), bounced: false }
+    return { root, dir: vec(), bounced: 0 }
   })
+  const chorusMix = chorus()
+  const album = book.current.album
+  let rank = level(album.xp),
+    perks = bonuses(rank)
+  let award = '',
+    awardUntil = 0
+  function applyRank(after: number) {
+    if (after <= rank || (pair && room.role === 'guest')) return
+    const next = bonuses(after)
+    lives += next.lives - perks.lives
+    rank = after
+    perks = next
+  }
+  function earn(i: number, night: boolean) {
+    const rare = cardStatus(album, pack.key, i)
+    const before = level(album.xp)
+    book.collect(pack.key, i, night, night ? 2 : 1)
+    const after = level(album.xp)
+    applyRank(after)
+    if (after > before || time >= awardUntil || rare < 1 + Number(night)) {
+      award =
+        after > before
+          ? 'Level ' + after + ' · ' + ranks[after - 1].reward
+          : pack.cards[i].name +
+            (night ? ' · +2 XP' : ' · +1 XP') +
+            (rare < 1 + Number(night) ? (night ? ' · Foil!' : ' · New card!') : '')
+      awardUntil = time + (after > before ? 2.3 : 1.15)
+    }
+  }
   let wave = 1,
     lives = 3,
     score = 0,
@@ -128,10 +159,12 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
       const index = (j * 7 + wave * 3 - 3) % foes.length
       const f = foes[index]
       f.shade.visible = f.root.visible = f.face.visible = true
-      f.night ??= createSprunki(cast[index].id, 2)
-      f.root.add(f.night.root)
+      if (!f.night) {
+        f.night = pack.performer(index, true)
+        f.root.add(f.night.root)
+      }
       f.halo.visible = f.night.root.visible = f.changed = false
-      f.life = 0
+      f.life = f.grace = 0
       const a = (j * Math.PI * 2) / count + wave * 0.75
       f.root.position.set(radius * Math.sin(a), 0.018, radius * Math.cos(a))
       f.shade.position.set(f.root.position.x, 0.012, f.root.position.z)
@@ -142,7 +175,10 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
   function reset() {
     for (const f of foes) f.shade.visible = false
     for (const f of [...foes, ...shots]) f.root.visible = false
-    lives = 3
+    rank = level(album.xp)
+    perks = bonuses(rank)
+    lives = perks.lives
+    awardUntil = 0
     wave = 1
     score = time = invincible = 0
     team.forEach((p, i) => {
@@ -167,7 +203,7 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
     if (!held) {
       let near = Infinity
       for (const f of foes) {
-        if (!f.root.visible || f.changed) continue
+        if (!f.root.visible || f.life > 0 || f.grace > 0) continue
         const d = origin.distanceTo(f.root.position)
         if (d < near) {
           near = d
@@ -180,10 +216,10 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
     if (b.dir.length() < 0.02) return
     b.dir.normalize()
     b.root.position.copy(origin).y = 0.51
-    b.bounced = false
+    b.bounced = 0
     b.root.visible = true
     player.root.rotation.y = Math.atan2(b.dir.x, b.dir.z)
-    p.cooldown = 0.18
+    p.cooldown = perks.delay
     sound(680, 320, 0.07)
   }
   const start = () => {
@@ -193,8 +229,32 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
     world,
     sky: '#221942',
     title: 'Sprunki Blaster',
-    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. A hit changes a Sprunki into Phase 2. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
+    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. Some opponents come back as zombies. Hit them again for a foil card and 2 XP. New voices join on the next loop. Earn permanent upgrades at 5, 15, 30 and 50 XP. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
     best: () => score,
+    recast: () => applyRank(level(album.xp)),
+    music(stop = false) {
+      const line = chorusMix(foes, !stop && state === 'live', band.seconds)
+      if (line) band.sync(line)
+      if (stop || state !== 'live') return
+      // Keep the pose on the local audio clock on both devices. A voice
+      // waiting for the next downbeat stays still until the sound starts.
+      const seconds = band.seconds
+      for (const [i, f] of foes.entries()) {
+        if (!f.root.visible) continue
+        const key = i + (f.changed ? 20 : 0)
+        const accent = band.waiting(key) ? 0 : band.energy(key, seconds)
+        if (f.changed) f.night?.animate(seconds, 0.16 + 0.64 * accent, false, undefined, -0.55)
+        else f.face.rotation.x = -0.33 - 0.135 * accent
+      }
+    },
+    ledger: () => [
+      'Lv ' + level(album.xp),
+      album.xp + ' XP',
+      'Wave ' + wave + '/5',
+      '♥ ' + lives,
+      '♪ ' + foes.filter((f) => f.root.visible && !f.life).length,
+      pack.key === 'dino' ? 'Dino' : 'Sprunki',
+    ],
     controls: () =>
       state === 'lost' || state === 'won'
         ? [['again', 'Play again', true]]
@@ -203,12 +263,21 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
             ['move', me.move ? 'Tap to move' : 'Move here', me.move],
             ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
           ],
-    status: () =>
-      (state === 'lost' ? 'Try again' : state === 'won' ? 'All clear!' : 'Wave ' + wave + ' / 5') +
-      '   •   ' +
-      score +
-      ' changed   •   ' +
-      '♥'.repeat(lives),
+    status: () => {
+      const next = ranks[level(album.xp)]
+      const progress = next ? next.reward + ' in ' + (next.at - album.xp) + ' XP' : 'Max level'
+      const label =
+        state === 'lost'
+          ? 'Try again'
+          : state === 'won'
+            ? 'All clear!'
+            : state === 'paused'
+              ? 'Paused'
+              : time < awardUntil
+                ? award
+                : progress
+      return score + ' tagged · ' + label
+    },
     action(key, i = 0) {
       const p = team[i]
       if (key === 'again') reset()
@@ -238,7 +307,7 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
       if (p.held) {
         // Aim at the body if the pointer was over a head above the floor.
         const picked = foes
-          .filter((f) => f.root.visible && !f.changed)
+          .filter((f) => f.root.visible && !f.life && f.grace <= 0)
           .find((f) => ray.distanceToPoint(vec().copy(f.root.position).setY(0.57)) < 0.57)
         aim.copy(picked ? picked.root.position : at)
         if (down && p.cooldown <= 0) fire(p)
@@ -267,18 +336,19 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
       ...shots.flatMap((b) => [+b.root.visible, b.root.position.x, b.root.position.z]),
       ...foes.flatMap((f) => [
         +f.root.visible,
-        +f.changed,
+        +f.changed + (f.life > 0 ? 2 : 0),
         ...f.root.position.toArray(),
         f.root.rotation.y,
         f.root.scale.x,
       ]),
+      rank,
     ],
     apply(data) {
       let k = 0
       time = data[k++]
       if (data[k] > score) sound(440, 990, 0.24)
       score = T.MathUtils.clamp(Math.floor(data[k++]), 0, 30)
-      lives = T.MathUtils.clamp(data[k++], 0, 3)
+      lives = T.MathUtils.clamp(data[k++], 0, 4)
       wave = data[k++]
       state = states[data[k++]] ?? 'ready'
       for (const p of team) {
@@ -297,8 +367,17 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
         b.root.position.set(data[k++], 0.51, data[k++])
       }
       foes.forEach((f, i) => {
-        f.shade.visible = f.root.visible = !!data[k++]
-        f.halo.visible = f.changed = !!data[k++]
+        const visible = !!data[k++]
+        const pose = data[k++]
+        const turned = (pose & 1) === 1,
+          gone = pose >= 2
+        if (visible && state === 'live' && f.root.visible && !f.life) {
+          if (!f.changed && (turned || gone)) earn(i, false)
+          if (turned && gone) earn(i, true)
+        }
+        f.shade.visible = f.root.visible = visible
+        f.halo.visible = f.changed = turned
+        f.life = gone ? 1 : 0
         f.root.position.fromArray(data, k)
         k += 3
         f.root.rotation.y = data[k++]
@@ -309,14 +388,14 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
         f.face.rotation.x = -0.33
         if (f.changed) {
           if (!f.night) {
-            f.night = createSprunki(cast[i].id, 2)
+            f.night = pack.performer(i, true)
             f.root.add(f.night.root)
           }
           f.halo.rotation.z = time * 2
-          f.night.animate(time, 0.54, false, undefined, -0.55)
         }
         if (f.night) f.night.root.visible = f.changed
       })
+      rank = data[k]
     },
     update(dt, input, guest) {
       if (state === 'ready' && (input.fire || input.x || input.z || guest?.x || guest?.z || guest?.fire))
@@ -330,12 +409,12 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
         p.cooldown -= dt
         const control = i ? guest! : input
         const stride = vec(control.x, 0, control.z)
-        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * 3.3)
+        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * perks.speed)
         const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
         const delta = vec()
           .subVectors(goal, origin)
           .setY(0)
-          .clampLength(0, dt * 3.3)
+          .clampLength(0, dt * perks.speed)
         origin.add(delta).setY(0).clampLength(0, 4.55).y = 0.02
         ring.position.copy(origin)
         p.stride = walking ? Math.sin(time * 12) : 0
@@ -347,22 +426,38 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
         if (!b.root.visible) continue
         b.root.position.addScaledVector(b.dir, dt * 11)
         if (reflectRim(b.root.position, b.dir, 5.55)) {
-          if (b.bounced) {
+          if (b.bounced >= perks.bounces) {
             b.root.visible = false
             continue
           }
-          b.bounced = true
+          b.bounced++
           sound(950, 760, 0.06)
         }
-        for (const f of foes) {
-          if (!f.root.visible || f.changed || b.root.position.distanceToSquared(f.root.position) > 0.51)
+        for (const [i, f] of foes.entries()) {
+          if (
+            !f.root.visible ||
+            f.life > 0 ||
+            f.grace > 0 ||
+            b.root.position.distanceToSquared(f.root.position) > 0.51
+          )
             continue
           b.root.visible = false
-          f.changed = true
-          launch(f.motion, f.root.position.y, { vx: 1.7 * b.dir.x, vy: 3.5, vz: 1.7 * b.dir.z })
-          f.life = 1.65
-          score++
-          sound(440, 990, 0.24)
+          earn(i, f.changed)
+          if (!f.changed) score++
+          // Only the host rolls. A phase change keeps the enemy alive,
+          // gives it time to transform and needs another deliberate hit.
+          if (!f.changed && Math.random() < 0.35) {
+            f.changed = true
+            f.grace = 0.53
+            f.face.visible = false
+            f.halo.visible = f.night!.root.visible = true
+            f.root.position.addScaledVector(b.dir, 0.78).clampLength(0, radius)
+            sound(380, 140, 0.26)
+          } else {
+            launch(f.motion, f.root.position.y, { vx: 1.7 * b.dir.x, vy: 3.5, vz: 1.7 * b.dir.z })
+            f.life = 0.94
+            sound(440, 990, 0.24)
+          }
           break
         }
       }
@@ -370,18 +465,23 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
         if (!f.root.visible) continue
         const pos = f.root.position
         if (f.changed) {
-          f.life -= dt
-          f.night!.animate(time, 0.54, false, undefined, -0.55)
-          f.night!.root.visible = true
-          f.face.visible = false
-          f.halo.visible = true
           f.halo.rotation.z = time * 2
+          f.grace = Math.max(0, f.grace - dt)
+          f.root.scale.setScalar(1.6 + 0.22 * Math.sin((Math.PI * f.grace) / 0.53))
+        }
+        if (f.life > 0) {
+          f.life = Math.max(0, f.life - dt)
           f.root.rotation.y = 0
-          f.root.scale.setScalar(Math.min(1.68, f.life * 4))
+          f.root.scale.setScalar(Math.min(1.62, f.life * 4))
           flight(f.motion, pos, dt)
           pos.y = f.motion.height + 0.018
           f.shade.position.set(pos.x, 0.012, pos.z)
           if (f.life <= 0) f.shade.visible = f.root.visible = false
+          continue
+        }
+        if (f.grace > 0) {
+          pos.y = 0.05 + 0.36 * Math.sin((Math.PI * f.grace) / 0.53)
+          f.shade.position.set(pos.x, 0.012, pos.z)
           continue
         }
         const origin = team.reduce((a, b) =>
@@ -400,7 +500,7 @@ export function blaster({ actor, sound, room }: Parts, who: Hero): Game {
             }
           }
           pos.copy(origin).addScaledVector(dir.normalize(), -2.2)
-        } else pos.addScaledVector(dir.normalize(), dt * (0.38 + wave * 0.17))
+        } else pos.addScaledVector(dir.normalize(), dt * (0.38 + wave * 0.17) * (f.changed ? 1.24 : 1))
         f.shade.position.set(pos.x, 0.012, pos.z)
         pos.y = 0.024 + 0.064 * Math.abs(Math.sin(time * 5 + i))
         f.root.rotation.y = Math.sin(time * 4 + i) * 0.25

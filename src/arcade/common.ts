@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createHero, type Hero } from '../characters'
+import type { resources } from '../characters/resources'
+import type { Band } from '../music'
 import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
@@ -25,6 +27,8 @@ export interface Game {
   apply?: (frame: number[]) => void
   receive?: (m: Message) => void
   best?: () => number
+  recast?: (pack: Parts['pack']) => void
+  music?: (stop?: boolean) => void
   update: (dt: number, input: Input, guest?: Input) => void
   // The same virtual camera defines the desktop view and the XR table placement.
   camera: (
@@ -35,7 +39,8 @@ export interface Game {
 export type Parts = {
   book: ReturnType<typeof profiles>
   room: Link
-  actor: (index: number) => T.Group
+  pack: ReturnType<typeof resources>
+  band: Band
   sound: (a: number, b?: number, seconds?: number) => void
 }
 export const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)

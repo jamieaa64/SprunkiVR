@@ -5,7 +5,7 @@ import { duo } from './duo'
 import { city } from './city'
 import { vec, type Button, type Mode, type Hero, type Parts, type Game } from './common'
 
-export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts) {
+export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
   const table = new T.Group()
   const sun = new T.DirectionalLight('#fff7dc', 2.03)
   sun.position.set(-4, 9, 5)
@@ -170,6 +170,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     padX = padZ = 0
   }
   function stop() {
+    game?.music?.(true)
+    base.band.leaveBattle()
     table.visible = ui.visible = false
     resetInput()
   }
@@ -187,7 +189,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
-  function select(m: Mode, who: Hero) {
+  function select(m: Mode, who: Hero, pack?: Parts['pack']) {
     stop()
     mode = m
     if (game) table.remove(game.world)
@@ -199,12 +201,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     document.body.dataset.game = m
     table.visible = active
     if (!active) return
+    if (!pack) throw Error('Missing arcade pack')
+    const parts = { ...base, pack }
     const { book, room } = parts
-    const id = book.active + m + (m === 'city' ? '' : who)
+    const id = book.active + m + (m === 'city' ? '' : who + pack.key)
+    if (m === 'blaster') base.band.battleMode(pack.key === 'dino', book.current.sound)
     if (room.live) {
       const build = m === 'hop' ? hop : blaster
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
-      const key = 'pair' + m + first + room.role
+      const key = 'pair' + book.active + m + first + room.role + pack.key
       if (!games.has(key)) games.set(key, build(parts, first))
       const pair = games.get(key)!
       pair.action('again')
@@ -213,6 +218,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
       if (!games.has(id))
         games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
       game = games.get(id)!
+      game.recast?.(pack)
     }
     title.textContent =
       game.title +
@@ -291,7 +297,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
       fire: keys.has('Space') || trigger,
     }
     game.update(Math.min(0.05, dt), input)
-    if (game.best) parts.book.best(mode, game.best())
+    game.music?.()
+    if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
     ui.visible = xr
     if (xr) {

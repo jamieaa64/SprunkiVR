@@ -16,19 +16,41 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { dinosaur } = await import('/src/characters/dinosaur.ts')
     const { dinosaurs } = await import('/src/characters/dinosaurs.mjs')
+    // Probe the same animations the stage uses. Bounding portraits alone
+    // would silently re-centre a rig whose parent moved it above the stage.
+    for (let i = 0; i < dinosaurs.length; i++)
+      for (const night of [true, false]) {
+        const rig = dinosaur(i, false, night)
+        for (const t of [0.1, 0.37, 1.19, 2.92]) {
+          rig.animate(t, 1, true)
+          const bounds = new T.Box3().setFromObject(rig.root, true)
+          if (!(
+            bounds.min.y > -0.25 &&
+            bounds.min.y < 0.32 &&
+            bounds.max.y < 1.33 &&
+            bounds.max.y > 0.17
+          ))
+            throw Error('Off stage: ' + dinosaurs[i].name + ' ' + bounds.min.y + ' ' + bounds.max.y)
+        }
+      }
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     const scene = new T.Scene()
     const camera = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10)
     camera.position.z = 3
-    const rigs = dinosaurs.map((_, i) => dinosaur(i, true))
+    const { resources } = await import('/src/characters/resources.ts')
+    const { meteorRig } = await import('/src/characters/meteor.ts')
+    const rigs = [...dinosaurs.map((_, i) => dinosaur(i, true)), meteorRig()]
+    const light = new T.DirectionalLight('#fff6e9', 1.9)
+    light.position.set(-3, 6, 4)
+    const ambient = new T.HemisphereLight('#ffffff', '#ffe8f5', 1.85)
     function portrait(i, x, y, size, angle, energy) {
       scene.clear()
       const rig = rigs[i]
       rig.animate(0.26, energy, true)
       rig.root.rotation.y = angle
-      scene.add(rig.root)
+      scene.add(rig.root, light, ambient)
       const bounds = new T.Box3().setFromObject(rig.root, true)
       const width = bounds.max.x - bounds.min.x,
         height = bounds.max.y - bounds.min.y
@@ -48,7 +70,7 @@ try {
     renderer.setSize(640, 640)
     canvas.width = 1280
     canvas.height = 1024
-    for (let i = 0; i < dinosaurs.length; i++)
+    for (let i = 0; i < rigs.length; i++)
       portrait(i, (i % 5) * 256, Math.floor(i / 5) * 256, 256, i % 2 ? -0.34 : 0.34, 0.48)
     const sheet = canvas.toDataURL('image/webp', 0.95)
     canvas.width = 1080
@@ -78,9 +100,38 @@ try {
     for (const x of [0, 1080])
       for (let i = 0; i < 8; i++)
         oval(x, 723, 225, 53, (x ? -1 : 1) * (-1.4 + i * 0.3), i % 2 ? '#168570' : '#1aa668')
-    return [sheet, canvas.toDataURL('image/webp', 0.94)]
+    const out = [sheet, canvas.toDataURL('image/webp', 0.94)]
+    for (const [key, night] of [
+      ['sprunki', false],
+      ['sprunki', true],
+      ['dino', true],
+    ]) {
+      canvas.width = 1280
+      canvas.height = 1024
+      const pack = resources(key)
+      for (let i = 0; i < 20; i++) {
+        rigs[i] =
+          key === 'dino' && i !== 19 ? dinosaur(i, true, true) : pack.performer(i, night || i === 19)
+        portrait(
+          i,
+          (i % 5) * 256,
+          Math.floor(i / 5) * 256,
+          256,
+          key === 'dino' ? (i % 2 ? -0.34 : 0.34) : 0.1,
+          0.3,
+        )
+      }
+      out.push(canvas.toDataURL('image/webp', 0.94))
+    }
+    return out
   })
-  for (const [i, path] of ['public/dinosaurs.webp', 'public/covers/dino.webp'].entries())
+  for (const [i, path] of [
+    'public/dinosaurs.webp',
+    'public/covers/dino.webp',
+    'public/sprunkis.webp',
+    'public/sprunkis-night.webp',
+    'public/dinosaurs-night.webp',
+  ].entries())
     await writeFile(path, Buffer.from(images[i].split(',')[1], 'base64'))
 } finally {
   await browser.close()

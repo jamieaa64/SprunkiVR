@@ -1,4 +1,4 @@
-import { dinosaurs } from './characters/dinosaurs.mjs'
+import { dinosaurs, meteor } from './characters/dinosaurs.mjs'
 import { phrase } from './mix.mjs'
 
 const tau = Math.PI * 2
@@ -31,8 +31,8 @@ const voices = {
 
 // Each mono stem has the same two-phrase length. Start both on a single
 // sample clock so the player can blend them even halfway through a roar.
-export function renderDinosaur(index) {
-  const { pitch, call, motif, instrument } = dinosaurs[index]
+export function renderDinosaur(index, moonlit = false) {
+  const { pitch, call, motif, instrument } = index === dinosaurs.length ? meteor : dinosaurs[index]
   const calls = new Float32Array(sampleRate * phrase * 2)
   const music = new Float32Array(calls.length)
   const [length, bend, rate, flutter, air, edge] = voices[call]
@@ -60,7 +60,7 @@ export function renderDinosaur(index) {
       const duration = beat * min(16 - start, length * (n === 0 ? 0.53 : n === 1 ? 0.8 : 1))
       let phase = 0,
         breath = 0
-      const hz = pitch * (n === 1 ? 1.27 : 1) * (bar ? 0.9 : 1)
+      const hz = pitch * (moonlit ? 0.78 : 1) * (n === 1 ? 1.27 : 1) * (bar ? 0.9 : 1)
       event(calls, bar * phrase + start * beat, duration, (t, u) => {
         const accent = sin(Math.PI * u)
         const vibrato = sin(tau * rate * t)
@@ -97,7 +97,7 @@ export function renderDinosaur(index) {
       if (note === '-') continue
       const degree = Number(note)
       const semitones = [0, 3, 5, 7, 10][degree] + (bar ? 5 : 0)
-      const hz = 110 * 2 ** (semitones / 12)
+      const hz = (moonlit ? 55 : 110) * 2 ** (semitones / 12)
       let last = 0
       const duration = instrument === 'Strings' ? 2.38 : instrument === 'Shaker' ? 0.14 : 0.72
       event(music, bar * phrase + k * beat, duration, (t, u) => {
@@ -128,6 +128,10 @@ export function renderDinosaur(index) {
             return 0.62 * (sin(a * 2) + 0.21 * sin(a * 8.02)) * exp(-9 * t)
           case 'Kalimba':
             return 0.51 * (sin(a * 2) + 0.22 * sin(a * 5)) * pluck
+          case 'Star bells':
+            return (
+              (0.36 * sin(a * 4 + sin(a * 2)) + 0.16 * sin(a * 8.03) + 0.14 * sin(a * 12)) * exp(-3 * t)
+            )
           case 'Bells':
             return 0.33 * (sin(a * 4) + 0.45 * sin(a * 8.12)) * exp(-3 * t)
           case 'Chimes':
@@ -150,6 +154,15 @@ export function renderDinosaur(index) {
             throw Error('Unknown instrument ' + instrument)
         }
       })
+    }
+  }
+  if (moonlit) {
+    // A quiet reply one and a half beats later, wrapped inside the loop.
+    const delay = Math.round(sampleRate * beat * 1.5)
+    for (const stem of [calls, music]) {
+      const original = stem.slice()
+      for (let k = 0; k < stem.length; k++)
+        stem[k] = 0.81 * original[k] + 0.15 * original[(k + stem.length - delay) % stem.length]
     }
   }
   return [calls, music]

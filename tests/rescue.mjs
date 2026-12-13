@@ -22,9 +22,14 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { hop } = await import('/src/arcade/hop.ts')
     const { validMessage } = await import('/src/social/protocol.mjs')
-    const { cast, createFigure } = await import('/src/characters/index.ts')
-    const make = (role) =>
-      hop({ actor: (i) => createFigure(cast[i].id), sound() {}, room: { live: !!role, role } }, 'E')
+    const { resources } = await import('/src/characters/resources.ts')
+    const { profiles } = await import('/src/social/saves.mjs')
+    const make = (role, key = 'sprunki') => {
+      const pack = resources(key)
+      const book = profiles()
+      const game = hop({ pack, book, sound() {}, room: { live: !!role, role } }, 'E')
+      return { ...game, foils: () => book.current.album[key + 'Foil'] }
+    }
     const solo = make()
     const host = make('host'),
       guest = make('guest')
@@ -140,14 +145,21 @@ try {
       )
       return true
     }
-    const result = [play(solo, false), play(host, true)]
+    const prehistoric = make(undefined, 'dino')
+    check(prehistoric.help.includes('Meteor'), 'dinosaur boss')
+    const result = [play(solo, false), play(host, true), play(prehistoric, false)]
+    for (const game of [solo, host, guest, prehistoric]) {
+      const mask = game.foils()
+      check(mask & (1 << 19), 'boss foil')
+      check(mask.toString(2).split('1').length === 8, 'six rescued foils plus the boss')
+    }
     renderer.dispose()
     return { shots, result }
   }, !!process.env.ARCADE_PREVIEW)
-  assert.deepEqual(result, [true, true])
+  assert.deepEqual(result, [true, true, true])
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
-  console.log('Meadow Hop solo and shared rescue runs passed')
+  console.log('Meadow Hop solo and shared rescues, Meteor and seven foils per run passed')
 } finally {
   await browser.close()
   await server.close()

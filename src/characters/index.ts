@@ -56,7 +56,7 @@ export function createPortrait(id: string, seconds: number, original = true) {
 // Small non-singing crowd members have a fixed pose. Bake just the visible
 // parts once per character, preserving the painted eyes and the CRT display.
 const figures = new Map<string, T.Group>()
-function freeze(root: T.Group) {
+export function freeze(root: T.Group) {
   const result = new T.Group()
   root.updateMatrixWorld()
   const pieces: T.Mesh[] = []

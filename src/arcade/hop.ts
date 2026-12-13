@@ -1,5 +1,4 @@
 import { spring } from '../physics.mjs'
-import { cast } from '../characters'
 import { rescueParty, finishX } from './rescue'
 import * as T from 'three'
 import {
@@ -32,13 +31,13 @@ const islands = [
   [38.2, 44, 1.62],
 ]
 const maxLives = 10
-export function hop({ actor, sound, room }: Parts, who: Hero): Game {
+export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   const world = new T.Group(),
     land = group(world),
     back = group(world)
   skies(back)
   const notes: { root: T.Group; x: number; y: number }[] = []
-  const rescue = rescueParty(world, { actor, sound }, islands)
+  const rescue = rescueParty(world, { pack, sound, book }, islands)
   function flag(x: number, y: number, color: string) {
     disk(land, '#5a4664', x, y + 1.13, -0.25, 0.055, 2.25)
     ball(land, '#ffdb47', x, y + 2.32, -0.25, 0.12)
@@ -71,7 +70,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
       notes.push({ root: note(world, '#ffb000', nx, ny, 0, 0.94), x: nx, y: ny })
     }
     const patrol = patrols.get(i)
-    if (i === 8) rescue.spawn(cast.length, 39.78, 41.45, y)
+    if (i === 8) rescue.spawn(pack.bossIndex, 39.78, 41.45, y)
     else if (patrol !== undefined) rescue.spawn(patrol, a + 0.63, b - 0.56, y)
     pine(land, a + 0.45, y, -0.78, 1.02 + (i % 3) * 0.46)
     for (let j = 0; j < 4; j++) {
@@ -240,7 +239,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     world,
     sky: '#77d6ff',
     title: 'Meadow Hop',
-    help: 'Save the Sprunkis! Land on a Phase 2 head to bring back its Phase 1 friend. They run and jump after you. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on Mr Black three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.',
+    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'}! Land on a Phase 2 head to bring back its Phase 1 friend. They run and jump after you. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on ${pack.boss} three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.`,
     controls: () =>
       ended
         ? [['again', 'Play again', true]]
@@ -277,7 +276,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
           ? 'Wait for friend'
           : 'Enter portal'
         : me.pos.x >= 36
-          ? 'Mr Black × ' + rescue.health
+          ? pack.boss + ' × ' + rescue.health
           : progress
       return (
         '♥ ' + lives + '  •  ' + saved + ' / ' + rescue.total + ' saved  •  ♫ ' + score + '  •  ' + goal

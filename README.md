@@ -21,7 +21,7 @@ The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig ge
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer start off after a reload and share their settings across profiles in this tab. Arcade rounds start fresh after a reload.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer start off after a reload and share their settings across profiles in this tab. Arcade rounds start fresh after a reload.
 
 The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles.
 
@@ -51,11 +51,21 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 
 ### Dinosaur Jam
 
-Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](docs/dinosaur-jam.pdf) to tick off all 19. The [spotting guide](docs/dinosaur-reference.md) has museum links and pairs to compare. This game always stays in daylight.
+Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](docs/dinosaur-jam.pdf) to tick off all 19. The [spotting guide](docs/dinosaur-reference.md) has museum links and pairs to compare. To play with zombie dinosaurs, enable **Phase 2 gore** in Parental Controls, then drag **Meteor** onto a **+**. The sun sets, the dinosaurs shamble to a lower tune and the meadow fills with fossils. Watch for broken teeth, stitched skin and ribs poking through. Take Meteor off the stage or clear the mix to bring back daylight. Shuffle never adds Meteor.
 
 Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. The big green Tyrannosaurus growls in key between stomps. Look for the smaller orange Velociraptor with swept feathers on shaker. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
 
-The cast and musical parts are in [dinosaurs.mjs](src/characters/dinosaurs.mjs). After changing the models or cast order, run `node scripts/dino-portraits.mjs` with Chrome installed to update the two WebP images from the rigs. The audio renders on demand in a worker.
+The cast and musical parts are in [dinosaurs.mjs](src/characters/dinosaurs.mjs). The audio renders on demand in a worker.
+
+### My cards and resource packs
+
+Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dinosaurs in other games** or **Use Sprunkis in other games**. Either pack is playable from the start. The choice changes the cast of Blaster, Meadow Hop and City, keeping your town and upgrades. In two-player games the host picks the pack for the round. Each player keeps their own album.
+
+- Put a performer on a music pad, meet a new resident in City or hit an opponent in Blaster to earn their numbered card.
+- Rescue a zombie in Meadow Hop or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.
+- [Print all 40 cards](docs/sprunkivr-cards.pdf) on five landscape A4 sheets. Cut them out or tick the boxes as you play. Each Sprunki card pairs a [community story](docs/characters/README.md) with a Wikipedia fact about its sound. The dinosaur cards use [museum references](docs/dinosaur-reference.md). In the PDF, tap a card for its source. Meteor is fictional.
+
+[Pack data](src/characters/packs.mjs) keeps the card text, sources and saved slots together. [The model factory](src/characters/resources.ts) supplies animated performers and lightweight crowd figures. Keep existing slots in order so saves still match. After changing the rigs, run `node scripts/dino-portraits.mjs` with Chrome installed to regenerate both packs’ day and night WebP sheets and the Dinosaur Jam cover.
 
 ### Parental Controls
 
@@ -65,16 +75,19 @@ The cast and musical parts are in [dinosaurs.mjs](src/characters/dinosaurs.mjs).
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and save. Clearing the stage alone keeps the current phase.
 
-Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Turning on Phase 2 after solving the sum unlocks all three for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ### Other Sprunki Games
 
 Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Meadow Hop. On Quest, point at the buttons and use the trigger or pinch.
 
-Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
+Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
-- **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
-- **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 Sprunkis to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black three times to unlock the portal. Bring your followers to the portal to free them one at a time. Mr Black becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+- **Sprunki Blaster** has five waves. Tap or hold to fire musical notes. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby opponents.
+  - The first group sings immediately. Watch the timer for new arrivals and transformed voices to join on the next 4.8-second loop. A character hit before its cue still gets a phrase while the round continues.
+  - A Phase 1 hit earns 1 XP. Each opponent has a 35% chance of returning as a faster zombie. A second hit earns 2 more XP and a foil.
+  - Earn faster notes at 5 XP, quicker movement at 15, an extra heart at 30 and a second bounce at 50. Upgrades carry over between rounds, heroes and packs on your profile. In a duo, the host’s level sets the team bonuses.
+- **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 characters to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black or Meteor three times to unlock the portal. Bring your followers to the portal to free them one at a time. The boss becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 
 ### Sprunki City
 
@@ -142,7 +155,7 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
-`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. The stage, Blaster and Meadow Hop use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. The stage, Blaster and Meadow Hop use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Vanilla Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ## Runtime and browser permissions
 
@@ -186,6 +199,7 @@ npm run test:render
 npm run test:night
 npm run test:motion
 npm run test:dino
+npm run test:packs
 npm run test:rescue
 ```
 

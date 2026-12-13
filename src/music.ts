@@ -140,8 +140,33 @@ export class Band {
     return pending
   }
   private night = false
+  private battle = false
+  private restoreBank?: { dino: boolean; night: boolean; sound: string }
+  battleMode(dino: boolean, sound: string) {
+    if (this.battle) return
+    this.restoreBank = { dino: this.dino, night: this.night, sound: this.sound }
+    this.sync([])
+    this.switchPhase(false)
+    this.switchDinosaurs(dino, sound)
+    this.battle = true
+  }
+  leaveBattle() {
+    const back = this.restoreBank
+    if (!back) return
+    this.sync([])
+    this.battle = false
+    this.switchDinosaurs(back.dino, back.sound)
+    this.switchPhase(back.night)
+    this.restoreBank = undefined
+  }
+  volume() {
+    if (!this.ctx) return
+    const count = this.voices.size
+    const gain = this.battle ? Math.min(0.56, 3.4 / Math.max(1, count)) : 1
+    this.master!.gain.setTargetAtTime(this.muted ? 0 : gain, this.ctx.currentTime, 0.006)
+  }
   get duration() {
-    return this.night ? nightPhrase : phrase
+    return this.night && !this.dino ? nightPhrase : phrase
   }
   switchPhase(night: boolean) {
     if (this.night === night) return
@@ -202,10 +227,11 @@ export class Band {
       }
     const ctx = this.ctx!
     const pending = (async () => {
-      if (this.dino) return this.dinosaurTrack(i)
+      const night = this.night || i >= 20
+      if (this.dino) return this.dinosaurTrack((i % 20) + (night ? 20 : 0))
       let audio: AudioBuffer
       try {
-        audio = this.original ? await loadPart(ctx, i, this.night) : synth(ctx, i)
+        audio = this.original ? await loadPart(ctx, i % 20, night) : synth(ctx, i % 3)
       } catch (error) {
         console.warn('Using a synth for unavailable track', i, error)
         audio = synth(ctx, i % 3)
@@ -220,7 +246,6 @@ export class Band {
     const ctx = this.ctx
     if (!ctx) return
     const now = ctx.currentTime
-    this.master!.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.006)
     const empty = this.clock.epoch === null
     this.clock = schedule(this.clock, positions, now, this.duration)
     if (this.clock.epoch === null) this.starting = undefined
@@ -253,8 +278,8 @@ export class Band {
           ? [
               0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26,
               0.3, 0.25, 0.25, 0.25, 0.23,
-            ][i]
-          : [0.46, 0.4, 0.28][i]
+            ][i % 20]
+          : [0.46, 0.4, 0.28][i % 3]
       const voice: Voice = { gain }
       this.voices.set(i, voice)
       void Promise.all([this.load(i), this.starting]).then(([track]) => {
@@ -282,10 +307,14 @@ export class Band {
         }
         node.buffer = audio
         node.loop = true
+        // Each recorded pair covers two phrases. Bring the slower Phase 2
+        // recordings onto the same grid as the daytime crowd in Blaster.
+        const rate = this.battle ? audio.duration / (2 * phrase) : 1
+        node.playbackRate.value = rate
         node.connect(gain)
         const when = Math.max(this.clock.cues[i]!, ctx.currentTime)
         voice.start = when
-        node.start(when, (when - this.clock.epoch!) % audio.duration)
+        node.start(when, ((when - this.clock.epoch!) * rate) % audio.duration)
       })
     })
     for (const [i, voice] of this.voices) {
@@ -299,6 +328,7 @@ export class Band {
         voice.node.stop(pending ? now : now + 0.02)
       } else voice.gain.disconnect()
     }
+    this.volume()
   }
 
   get running() {
@@ -314,7 +344,8 @@ export class Band {
   energy(index: number, seconds: number) {
     const track = this.voices.get(index)?.track
     if (!track) return 0
-    const i = Math.floor(seconds * 50) % track.energy.length
+    const speed = this.battle ? track.audio.duration / (2 * phrase) : 1
+    const i = Math.floor(seconds * speed * 50) % track.energy.length
     if (!track.music || this.sound === 'Calls') return track.energy[i]
     return this.sound === 'Music' ? track.music[i] : Math.max(track.energy[i], track.music[i])
   }

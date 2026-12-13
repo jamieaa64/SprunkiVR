@@ -41,25 +41,3 @@ export const anatomy: Record<string, ReturnType<typeof build>> = {
   Corythosaurus: build(1.0, 198, 124, 165, 185, 137, 0.81, 0.94, 0.94, 202, 105, 307, 0.57, 0.22),
   Oviraptor: build(0.84, 194, 96, 106, 208, 77, 0.82, 0.84, 1.06, 129, 82, 190, 0.5, 0.13),
 }
-
-export const spot: Record<string, string> = {
-  Tyrannosaurus: 'Two fingers per hand',
-  Triceratops: 'Three face horns',
-  Velociraptor: 'Feathers and a curved toe claw',
-  Stegosaurus: 'Tall plates and tail spikes',
-  Brachiosaurus: 'Longer front legs',
-  Ankylosaurus: 'Armour and a tail club',
-  Parasaurolophus: 'Long hollow crest',
-  Spinosaurus: 'Back sail and paddle tail',
-  Allosaurus: 'Small horns above its eyes',
-  Pachycephalosaurus: 'Thick dome of bone',
-  Diplodocus: 'Long whip-like tail',
-  Carnotaurus: 'Short snout and tiny arms',
-  Dilophosaurus: 'Two thin head crests',
-  Iguanodon: 'A spike on each thumb',
-  Styracosaurus: 'Spiky frill and nose horn',
-  Therizinosaurus: 'Three long claws per hand',
-  Kentrosaurus: 'Plates and long spikes',
-  Corythosaurus: 'Helmet-shaped crest',
-  Oviraptor: 'Curved toothless beak',
-}

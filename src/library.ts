@@ -3,6 +3,9 @@ import { shape } from './shape'
 import { createPortrait } from './characters'
 import type { Mode, Hero } from './arcade/common'
 
+import { albumView } from './album'
+import { packNames } from './characters/packs.mjs'
+import type { Pack } from './characters/resources'
 import { lobby } from './social/lobby'
 import type { Link } from './social/link'
 import type { profiles } from './social/saves.mjs'
@@ -44,7 +47,7 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
-  start: (mode: Mode, hero: Hero) => void,
+  start: (mode: Mode, hero: Hero, pack: Pack) => void,
   enable: (on: boolean) => void,
   book: ReturnType<typeof profiles>,
   room: Link,
@@ -73,7 +76,18 @@ export function library(
   let choose: Mode | undefined
   let selected: Mode = 'vanilla'
   let social = false
-  let invitation: { mode: Mode; hero: Hero } | undefined
+  let cards = false
+  const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
+  const album = albumView(book, reflect, () => {
+    cards = false
+    reflect()
+  })
+  function showCards() {
+    album.open()
+    cards = true
+    reflect()
+  }
+  let invitation: { mode: Mode; hero: Hero; pack: Pack } | undefined
   let pending: { mode: Mode; hero: Hero } | undefined
   const people = lobby(
     book,
@@ -87,6 +101,7 @@ export function library(
     () => gate(true),
   )
   function showPeople() {
+    cards = false
     if (invitation && room.live) room.send({ type: 'menu' })
     social = true
     choose = invitation = undefined
@@ -102,14 +117,15 @@ export function library(
     people.close()
     showPeople()
   }
-  function follow(mode: Mode, hero: Hero, night: boolean) {
+  function follow(mode: Mode, hero: Hero, night: boolean, pack: Pack) {
+    cards = false
     social = false
     other = mode !== 'vanilla' && mode !== 'dino'
     if ((night || mode === 'blaster' || mode === 'hop') && !allowed) {
-      invitation = { mode, hero }
+      invitation = { mode, hero, pack }
       open = true
       gate()
-    } else play(mode, hero)
+    } else play(mode, hero, pack)
   }
   const canvas = document.createElement('canvas')
   canvas.width = 1200
@@ -154,7 +170,7 @@ export function library(
     ctx.fillStyle = fg
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
-  function play(mode: Mode, hero: Hero = 'E') {
+  function play(mode: Mode, hero: Hero = 'E', pack = equipped()) {
     if ((mode === 'hop' || mode === 'blaster') && !allowed) return
     if (room.live && mode === 'city') return
     if (room.live && room.role === 'host') {
@@ -164,17 +180,18 @@ export function library(
         type: 'play',
         mode,
         hero: hero === 'E' ? 'J' : 'E',
-        enabled: allowed && mode === 'vanilla',
+        enabled: allowed && (mode === 'vanilla' || mode === 'dino'),
+        ...(mode === 'hop' || mode === 'blaster' ? { pack } : {}),
       })
       showPeople()
       return
     }
-    launch(mode, hero)
+    launch(mode, hero, pack)
   }
   function confirmed() {
     if (pending) launch(pending.mode, pending.hero)
   }
-  function launch(mode: Mode, hero: Hero) {
+  function launch(mode: Mode, hero: Hero, pack = equipped()) {
     pending = undefined
     social = false
     invitation = undefined
@@ -182,10 +199,11 @@ export function library(
     choose = undefined
     challenge = editing = false
     selected = mode
-    start(mode, hero)
+    start(mode, hero, pack)
     reflect()
   }
   function category(alt: boolean) {
+    cards = false
     if (pending) {
       pending = undefined
       room.send({ type: 'menu' })
@@ -216,7 +234,7 @@ export function library(
     if (!multiplayer && room.state !== 'idle') return room.leave()
     if (invitation) {
       if (!allowed) return showPeople()
-      return play(invitation.mode, invitation.hero)
+      return play(invitation.mode, invitation.hero, invitation.pack)
     }
     if (!allowed) choose = undefined
     if (fromPlayers) return showPeople()
@@ -323,6 +341,15 @@ export function library(
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
         entry('hop', 'Meadow Hop', 'Phase 2 • Rescue'),
         ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
+        ...(full
+          ? [
+              {
+                id: 'cards',
+                label: 'Cards  ·  Using ' + packNames[equipped()] + '  ›',
+                action: showCards,
+              },
+            ]
+          : []),
       ]
     const list = [entry('vanilla', 'Vanilla Phase 1', '')]
     if (full) list.push(entry('dino', 'Dinosaur Jam', ''))
@@ -333,6 +360,7 @@ export function library(
         lit: allowed || multiplayer,
         action: () => gate(),
       })
+    if (full) list.push({ id: 'cards', label: '★  My cards', action: showCards })
     return list
   }
   function draw() {
@@ -371,7 +399,11 @@ export function library(
         social ? ink : 'white',
       )
       hits.push({ x: 470, y: 13, w: 260, h: 104, action: showPeople })
-      if (social) {
+      if (cards) {
+        album.paint(allowed)
+        ctx.drawImage(album.sheet, 0, 144)
+        for (const target of album.targets) hits.push({ ...target, y: target.y + 144 })
+      } else if (social) {
         for (const { x, y, w, h, label, bg, action, size } of people.cards()) {
           pill(x, y + 144, w, h, bg, label, size)
           if (action) hits.push({ x, y: y + 144, w, h, action })
@@ -388,7 +420,7 @@ export function library(
             47,
           )
         const actions = items()
-        actions.forEach(({ label, picture, action, lit }, i) => {
+        actions.forEach(({ id, label, picture, action, lit }, i) => {
           let x = 18,
             y = 150,
             w = 1164,
@@ -406,20 +438,36 @@ export function library(
             y = 282
             w = 570
             h = 591
+          } else if (id === 'cards') {
+            y = 764
+            h = 112
+            if (!other) {
+              x = 687
+              w = 495
+            }
           } else if (other) {
             x += i * (room.live ? 594 : 396)
-            y = 208
+            y = 162
             w = room.live ? 570 : 372
-            h = 597
+            h = 564
           } else if (full && i < 2) {
             x += i * 594
             w = 570
           } else if (i) {
+            w = 643
             y = 764
             h = 112
           }
           hits.push({ x, y, w, h, action })
-          pill(x, y, w, h, lit ? '#84edbf' : '#fffdf5', picture ? '' : label, 52)
+          pill(
+            x,
+            y,
+            w,
+            h,
+            id === 'cards' ? '#ffdf55' : lit ? '#84edbf' : '#fffdf5',
+            picture ? '' : label,
+            52,
+          )
           if (!picture) return
           const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
           const ih = h - 145
@@ -478,7 +526,8 @@ export function library(
       : 'Players · ' + book.current.name
     byId('players').setAttribute('aria-pressed', String(social))
     byId('social').hidden = !social
-    shelf.hidden = social
+    album.panel.hidden = !cards
+    shelf.hidden = social || cards
     if (social) people.render()
     const prompt = byId('prompt')
     prompt.textContent = challenge
@@ -508,7 +557,7 @@ export function library(
     shelf.classList.toggle('duet', full && !other && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
-    for (const item of social ? [] : items()) {
+    for (const item of social || cards ? [] : items()) {
       const b = document.createElement('button')
       b.id = item.id
       b.onclick = item.action

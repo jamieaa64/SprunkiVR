@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { home } from './mix.mjs'
 import { spring } from './physics.mjs'
-import { dinosaurs } from './characters/dinosaurs.mjs'
-import { dinosaur } from './characters/dinosaur'
+import { packs } from './characters/packs.mjs'
+import { resources } from './characters/resources'
 import { makeTile } from './tile'
 import { createSprunki } from './characters'
 import { black, cast, synthCast } from './characters/catalog.mjs'
@@ -25,11 +25,11 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
 
   let dino = false
   function setDinosaur(on: boolean) {
-    if (!dinosaurs[index] || on === dino) return
+    const entry = packs.dino[index]
+    if (!entry || on === dino) return
     dino = on
-    const entry = dinosaurs[index]
     label.textContent = on ? entry.name : name
-    label.title = on ? entry.name + ' · ' + entry.call + ' / ' + entry.instrument : name + ' · ' + part
+    label.title = on ? entry.name + ' · ' + entry.part : name + ' · ' + part
     label.style.setProperty('--color', on ? entry.color : tileColor)
     tile.setDinosaur(on ? entry.color : undefined)
     lastSlot = home
@@ -41,7 +41,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   // one pivot preserves drag position, entrance scale and meadow movement.
   const body = new T.Group()
   root.add(body)
-  const models = new Map<boolean | 'dino', ReturnType<typeof createSprunki>>()
+  const models = new Map<boolean | 'dino' | 'moon', ReturnType<typeof createSprunki>>()
   let current: ReturnType<typeof createSprunki> | undefined
   const landing = spring()
   let lastSlot = home
@@ -90,10 +90,12 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
     const time = waiting || walker ? -1 : frame.seconds
     const amplitude = waiting || walker ? 0 : energy
-    const key = dino ? 'dino' : frame.night
+    const key = dino ? (frame.night ? 'moon' : 'dino') : frame.night
     let model = models.get(key)
     if (!model) {
-      model = dino ? dinosaur(index) : createSprunki(id, frame.night ? 2 : 1, local)
+      model = local
+        ? resources(dino ? 'dino' : 'sprunki').performer(index, frame.night)
+        : createSprunki(id, 1, false)
       models.set(key, model)
     }
     if (current !== model) {
@@ -119,10 +121,10 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     id,
     setDinosaur,
     get name() {
-      return dino ? dinosaurs[index].name : name
+      return dino ? packs.dino[index].name : name
     },
     get tileColor() {
-      return dino ? dinosaurs[index].color : tileColor
+      return dino ? packs.dino[index].color : tileColor
     },
   }
 }
