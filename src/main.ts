@@ -1,10 +1,14 @@
 import './style.css'
+import { fullscreen } from './fullscreen'
 import * as T from 'three'
 import { World, SessionMode, createSystem } from '@iwsdk/core'
 import { Band } from './music'
 import { meadow, stage } from './meadow'
 import { home, place, toggle } from './mix.mjs'
-import { colors, performer } from './performer'
+import { performer } from './performer'
+import { cast, synthCast } from './cast.mjs'
+import { visitors } from './visitors'
+import { makeTimer } from './timer'
 
 const element = (id: string) => document.getElementById(id)!
 const hint = element('hint')
@@ -16,6 +20,12 @@ function show(title: string, text: string) {
 }
 
 async function start() {
+  const mode = new URLSearchParams(location.search).get('quest')
+  const simulator =
+    import.meta.env.DEV && (mode === 'hands' || mode === 'controllers')
+      ? (await import('./emulator')).emulate(mode)
+      : null
+  fullscreen(element('fullscreen'))
   const band = new Band()
   const [world] = await Promise.all([
     World.create(element('scene'), {
@@ -31,8 +41,13 @@ async function start() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   meadow(scene)
   const { row, pods } = stage(scene)
-  const players = colors.map((_, i) => performer(scene, i, band.original))
-  let positions = [home, home, home]
+  const roster = band.original ? cast : synthCast
+  const players = roster.map((_, i) => performer(scene, i, band.original))
+  const full = roster === cast
+  element('names').classList.toggle('full', full)
+  const walkers = visitors(scene)
+  const timer = makeTimer(scene)
+  let positions = players.map(() => home)
   let hovered = home
   const xrFocus = new Map<XRInputSource, number>()
   const temp = new T.Vector3()
@@ -49,7 +64,21 @@ async function start() {
     }
     row.position.y = xr ? 1.41 : 1.06
     players.forEach(({ bench, label }, i) => {
-      bench.position.set((i - 1) * (xr ? 0.64 : 0.79), xr ? 0.68 : 0.58, -1.27)
+      if (full) {
+        const near = i >= 10
+        const column = near ? i - 14 : i - 4.5
+        const scale = xr ? 0.384 : 0.478
+        bench.scale.setScalar(scale)
+        bench.position.set(
+          column * (xr ? 0.245 : 0.335),
+          xr ? (near ? 0.73 : 0.952) : near ? 0.565 : 0.755,
+          xr ? (near ? -1.15 : -1.51) : near ? -0.96 : -1.51,
+        )
+        bench.rotation.y = -bench.position.x * (xr ? 0.38 : 0.16)
+      } else {
+        bench.position.set((i - 1) * (xr ? 0.64 : 0.79), xr ? 0.68 : 0.58, -1.27)
+        bench.scale.setScalar(xr ? 0.79 : 1)
+      }
       label.hidden = xr
     })
     scene.updateMatrixWorld()
@@ -61,24 +90,36 @@ async function start() {
     return slot === home ? players[index].bench : pods[slot].pod
   }
   function refresh() {
-    players.forEach(({ root, label }, i) => {
+    players.forEach(({ root, label, bench }, i) => {
       const active = positions[i] !== home
       label.setAttribute('aria-pressed', String(active))
       base(i).getWorldPosition(root.position)
-      root.position.y += 0.031
-      root.scale.setScalar(active ? 0.93 : renderer.xr.isPresenting ? 0.79 : 1)
+      root.position.y += 0.031 * (active ? 1 : bench.scale.x)
+      root.scale.setScalar(active ? 0.93 : bench.scale.x)
       root.rotation.y = -root.position.x * (renderer.xr.isPresenting ? 0.45 : 0.16)
     })
     pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
       shade.visible = occupant !== home
-      trim.material.color.set(colors[occupant] ?? '#71e3bf')
+      trim.material.color.set(roster[occupant]?.color ?? '#71e3bf')
     })
-    const count = positions.filter((p) => p !== home).length
-    hint.textContent = count
-      ? count + ' / 7 on stage · Tap a performer to remove'
-      : 'Drag an icon onto a + to bring it to life'
     band.sync(positions)
+    status()
+  }
+  let lastHint = ''
+  function status() {
+    const count = positions.filter((p) => p !== home).length
+    const waiting = positions.filter((_, i) => band.waiting(i)).length
+    const message = count
+      ? count +
+        ' / 7 on stage · ' +
+        (waiting
+          ? waiting + ' waiting for next loop'
+          : count === 7
+            ? 'Drag to replace'
+            : 'Tap a performer to remove')
+      : 'Drag an icon onto a + to bring it to life'
+    if (message !== lastHint || hint.textContent !== message) hint.textContent = lastHint = message
   }
   layout()
   window.addEventListener('resize', () => {
@@ -88,10 +129,10 @@ async function start() {
   function labels() {
     players.forEach(({ bench, label }) => {
       temp.copy(bench.position)
-      temp.z += 0.32
+      temp.z += full ? 0.082 : 0.32
       temp.project(camera)
       label.style.left = (1 + temp.x) * 50 + '%'
-      label.style.top = (1 - temp.y) * 50 + 1 + '%'
+      label.style.top = (1 - temp.y) * 50 + (full ? 0.35 : 1) + '%'
     })
   }
 
@@ -133,7 +174,12 @@ async function start() {
         }
       }
     })
-    return hit
+    if (hit !== home) return hit
+    const visitor = walkers.hit(ray)
+    return visitor === home ? home : players.length + visitor
+  }
+  function targetRoot(i: number) {
+    return i < players.length ? players[i].root : walkers.friends[i - players.length].root
   }
   function hitSlot(ray: T.Ray) {
     let best = 0.29,
@@ -168,49 +214,66 @@ async function start() {
     | undefined
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
-    band.unlock()
     const player = hitPlayer(ray)
     if (player === home) return
+    if (player >= players.length) walkers.hold(player - players.length, true)
+    else band.unlock(player)
     drag = {
       id,
       player,
       direction: ray.direction.clone(),
-      distance: players[player].root.position.distanceTo(ray.origin),
+      distance: targetRoot(player).getWorldPosition(temp).distanceTo(ray.origin),
       moved: false,
       slot: home,
     }
     canvas.style.cursor = 'grabbing'
     hint.textContent =
-      positions[player] === home
-        ? 'Release on a + to play'
-        : 'Release on a spot to move · Drop outside to remove'
+      player >= players.length
+        ? 'Release to set ' + walkers.friends[player - players.length].name + ' back on the meadow'
+        : positions[player] === home
+          ? 'Release on a + to play'
+          : 'Release on a spot to move · Drop outside to remove'
   }
   function move(id: Control, ray: T.Ray) {
     if (!drag) {
       hovered = hitPlayer(ray)
       canvas.style.cursor = hovered === home ? 'default' : 'grab'
+      const name =
+        hovered === home
+          ? ''
+          : hovered >= players.length
+            ? walkers.friends[hovered - players.length].name
+            : players[hovered].name
+      if (canvas.title !== name) canvas.title = name
       return
     }
     if (drag.id !== id) return
     drag.moved ||= drag.direction.angleTo(ray.direction) > (typeof id === 'number' ? 0.009 : 0.045)
     if (!drag.moved) return
+    if (drag.player >= players.length) {
+      walkers.move(drag.player - players.length, ray)
+      return
+    }
     drag.slot = hitSlot(ray)
     const root = players[drag.player].root
+    if (positions[drag.player] === home) root.scale.setScalar(full ? 0.68 : 1)
     if (drag.slot !== home) {
       pods[drag.slot].pod.getWorldPosition(root.position)
       root.position.y += 0.12
     } else {
       ray.at(drag.distance, root.position)
-      root.position.y -= positions[drag.player] === home ? 0.28 : 0.23
+      root.position.y -= positions[drag.player] === home ? 0.28 * root.scale.y : 0.23
     }
   }
   function release(id: Control, ray: T.Ray) {
     if (drag?.id !== id) return
     move(id, ray)
-    positions = drag.moved ? place(positions, drag.player, drag.slot) : toggle(positions, drag.player)
+    if (drag.player < players.length)
+      positions = drag.moved ? place(positions, drag.player, drag.slot) : toggle(positions, drag.player)
     cancel()
   }
   function cancel() {
+    if (drag && drag.player >= players.length) walkers.hold(drag.player - players.length, false)
     drag = undefined
     hovered = home
     canvas.style.cursor = 'default'
@@ -307,20 +370,42 @@ async function start() {
       line.quaternion.copy(orientation)
       const hit = hitPlayer(r)
       xrFocus.set(source, hit)
-      line.scale.z = hit === home ? 2.8 : r.origin.distanceTo(players[hit].root.position)
+      line.scale.z = hit === home ? 2.8 : r.origin.distanceTo(targetRoot(hit).getWorldPosition(temp))
       if (drag) move(source, r)
     }
     hovered = Array.from(xrFocus.values()).find((i) => i !== home) ?? home
+  })
+  simulator?.(renderer, (ray) => {
+    const i = hitPlayer(ray)
+    if (i >= players.length || (drag && drag.player >= players.length)) return -4.18
+    if (i !== home && !drag) return targetRoot(i).position.z
+    return -2.45
   })
   let supported = false
   try {
     supported = (await navigator.xr?.isSessionSupported('immersive-vr')) ?? false
   } catch {}
   element('vr').onclick = () => {
+    if (!window.isSecureContext && location.protocol === 'http:' && location.port === '4173') {
+      const secure = new URL('/', location.href)
+      secure.protocol = 'https:'
+      secure.port = '4443'
+      show(
+        'Open the Quest page',
+        'Immersive VR needs HTTPS. With the Quest server running on the Mac, follow this link in Quest Browser. Then choose Enter VR again.',
+      )
+      const link = document.createElement('a')
+      link.href = secure.href
+      link.textContent = 'Open ' + secure.href
+      element('info').append(document.createElement('br'), document.createElement('br'), link)
+      return
+    }
     if (!supported)
       return show(
         'Play on Quest 3',
-        'Open this game in the Quest browser using a trusted HTTPS URL or a forwarded localhost port. Then choose Enter VR.\n\nHere you can play with a mouse or touchscreen.',
+        window.isSecureContext
+          ? 'This browser did not report immersive VR support. On Quest, open this page directly in Quest Browser and check the site’s VR permissions. You can also use USB port forwarding to play through localhost.'
+          : 'Open this game in Quest Browser using HTTPS or a forwarded localhost port. Then choose Enter VR.',
       )
     band.unlock()
     world.launchXR()
@@ -334,8 +419,8 @@ async function start() {
   element('help').onclick = () =>
     show(
       'How to play',
-      'Drag a square icon onto a + spot, or tap the icon. The performer comes to life on the stage. Swap two by dragging one onto the other. Tap a performer to turn them back into an icon.\n\nOn Quest, point and hold the trigger to drag, then release. A quick trigger tap also works.\n\n' +
-        players.map(({ label }) => label.title).join('\n') +
+      'Drag a square icon onto a + spot, or tap the icon. The performer comes to life on the stage. Swap two by dragging one onto the other. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. A quick trigger tap also works.\n\n' +
+        'The first voice starts immediately. A clock marks voices waiting for the next loop. Drag J, E or the little T-rex to move them without changing the music.' +
         '\n\n' +
         (band.original ? 'Local Scratch audio · Phase 1' : 'Built-in synths'),
     )
@@ -355,7 +440,7 @@ async function start() {
   players.forEach(
     ({ label }, i) =>
       (label.onclick = () => {
-        band.unlock()
+        band.unlock(i)
         positions = toggle(positions, i)
         cancel()
       }),
@@ -364,17 +449,35 @@ async function start() {
   element('mix').onclick = () => {
     band.unlock()
     const free = pods.map((_, i) => i)
-    positions = players.map(() => free.splice(Math.floor(Math.random() * free.length), 1)[0])
+    const choices = players.map((_, i) => i)
+    positions = players.map(() => home)
+    while (free.length && choices.length) {
+      const i = choices.splice(Math.floor(Math.random() * choices.length), 1)[0]
+      positions[i] = free.splice(Math.floor(Math.random() * free.length), 1)[0]
+    }
     cancel()
   }
   class Performance extends createSystem({}) {
     update(dt: number, time: number) {
       const frame = { dt, seconds: band.seconds, xr: renderer.xr.isPresenting, original: band.original }
+      timer(frame.seconds, band.running, frame.xr)
+      if (!drag) status()
+      walkers.update(dt, time, frame.xr, hovered - players.length)
       players.forEach((p, i) =>
-        p.animate(frame, positions[i] !== home, hovered === i, drag?.player === i),
+        p.animate(
+          frame,
+          positions[i] !== home,
+          hovered === i,
+          drag?.player === i,
+          band.waiting(i),
+          band.energy(i, frame.seconds),
+        ),
       )
       pods.forEach(({ marker, ring }, i) => {
-        ring.visible = drag?.slot === i
+        const queued = band.waiting(positions.indexOf(i))
+        ring.visible = drag?.slot === i || queued
+        if (ring.visible)
+          ring.scale.setScalar(queued ? 0.95 + 0.06 * Math.cos((frame.seconds * 2 * Math.PI) / 0.3) : 1)
         marker.visible = !ring.visible && !positions.includes(i)
         marker.position.y = 0.193 + 0.012 * Math.sin(time * 2 + i)
       })

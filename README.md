@@ -1,68 +1,63 @@
 # SprunkiVR
 
-A browser music stage for Quest 3 and desktop. The first prototype has seven places and three 3D performers. It runs on the Mac using Vite, Meta’s Immersive Web SDK, Three.js and Web Audio. There is no native application to install on the headset.
+A local music stage for desktop, touch and Quest 3. It uses Meta’s Immersive Web SDK, Three.js and Web Audio. The Mac serves the game, and each browser plays its own mix.
 
-## Play on the Mac
+## Start on the Mac
 
-Use Node 22.12 or later and npm. From this repository, run the following on the first checkout.
+Use Node 22.12 or later and npm. In the project directory, run `npm ci` once. The following commands start separate servers. Leave each one running while using its URL. Use Control-C in the corresponding terminal to stop it.
 
-```sh
-npm ci
-npm run dev
-```
-
-Open [the meadow](http://127.0.0.1:5173/) in Chrome. On later runs just use `npm run dev`.
-
-- Drag a square icon to a plus sign and release to bring the 3D performer to life. A grey tile marks a voice already on stage. Tap the performer to restore the coloured icon. Tapping an icon or name also works.
-- Drag between occupied spots to swap. Dropping a new performer on an occupied spot sends the old one home.
-- Shuffle puts all three on stage. The curved arrow clears the row. Muting leaves the music clock running.
-- The help button shows the active sound bank. Sound starts on the first user interaction.
-
-## Local Phase 1 sounds and icons
-
-The Mac setup uses the existing Scratch extraction alongside this repository. Vite reads `../extracted/project.json` and serves the first two sound entries for each of the following sprites by their original asset filenames.
-
-| Performer | Part | Scratch sounds |
+| Device | Command | Where to play |
 | --- | --- | --- |
-| Oren | Kick | kick, kick2 |
-| Gray | Bass | bass1, bass2 |
-| Simon | Melody | square1, square2 |
+| Mac | `npm run dev` | [Local game](http://127.0.0.1:5173/) |
+| Mac with simulated Quest hands | `npm run dev` | [Hand tracking](http://127.0.0.1:5173/?quest=hands) or [controllers](http://127.0.0.1:5173/?quest=controllers) |
+| Tablet on Wi-Fi | `npm run tablet -- --host "$(ipconfig getifaddr en0)"` | The printed HTTP address on port 4173 |
+| Quest on Wi-Fi | `npm run quest` | The printed HTTPS address on port 4443 |
 
-If the extraction lives elsewhere, set `SCRATCH_DIR` to the directory containing `project.json` and its WAV and SVG files before starting Vite. The local middleware serves six selected WAVs and nine icon SVGs. It maps the ready, held and in-use costumes from the Scratch Icons sprite (01, 06 and 14) onto bevelled 3D tiles. Keep the server private whenever the original assets are enabled.
+The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If another interface is in use, replace the tablet host argument with its private IPv4 address and pass the same address to `npm run quest -- <address>`. Keep devices on the same trusted Wi-Fi, avoid guest isolation, and keep the Mac awake. Allow incoming connections for Node if macOS asks. Anyone who can reach these ports can play and fetch the selected assets. Keep them off public networks and do not forward them on your router.
 
-The Scratch Stage sets Phase 1 to 200 beats per minute. Its loop controller alternates two 16-beat phrases, each 4.8 seconds long. The game joins them into a 9.6-second cycle, trims excess decay, and starts all three tracks on one audio clock. Adding a character brings up its volume at the current position in the loop. The same clock drives the 3D movement.
+## Play
 
-### Animation
+- Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage. Tap the performer to return it.
+- The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
+- Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
+- Drag J, E or the little T-rex along the far bank. They pause, wave, land and resume walking. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
+- On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
 
-`src/choreography.mjs` maps elapsed audio time to Phase 1 costume numbers. The sequences follow the Scratch blocks with transitions aligned to the recorded notes. `src/face.ts` translates the costume artwork into 3D poses.
+## Quest 3
 
-- Oren lifts his head in anticipation, dips and rounds his mouth on each kick.
-- Gray shakes in pairs of poses, rests in the bass gap, raises his ears on low notes and squints in the second phrase.
-- Simon alternates open and half-closed eyes, a smile, a triangular grin and a closed-eye singing pose across two melody lines.
+### Wi-Fi
 
-The poses are 3D interpretations. The remaining roster and Phase 2 are outside this prototype.
+Open the HTTPS URL printed by `npm run quest` directly in Quest Browser and choose **Enter VR**. The tablet page also links to the HTTPS address when you press **Enter VR** over ordinary Wi-Fi HTTP. Start the Quest server first. The tablet server is optional.
 
-The Git repository and static build exclude the Scratch project, WAVs and SVGs. A fresh checkout without the extraction uses three built-in synth parts and alternate performers. Copying just `dist/` to a web host also uses that fallback.
+[Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest command uses OpenSSL to create a self-signed certificate for the Mac’s private IP address. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
 
-## Test on Quest 3 from the Mac
+Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. Tracked hands have white outlines and pointing rays. Controller mode uses the SDK’s Touch models. Use the headset’s session controls to leave VR.
 
-The [WebXR session requirements](https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API/Startup_and_shutdown) call for a secure context. A plain HTTP address on the Mac’s Wi-Fi network will generally fail. The local option is [USB reverse port forwarding](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server). It keeps the server on the Mac and makes the page available on the headset’s own localhost.
+### Mac emulator
 
-1. Start the game with `npm run dev`. Enable developer mode on the headset, connect a USB data cable and approve USB debugging on the headset. The Mac needs Android SDK Platform Tools (`adb`).
-2. In a second terminal run the following with only the intended headset connected. Check that the device is listed as authorised before forwarding.
+Use one of the simulator links above with the development server and choose **Enter VR**. Move and drag the mouse to operate the right hand or trigger. Switch input modes with the top button. Use **Exit VR** or Escape to leave. The simulator uses [Meta IWER](https://github.com/meta-quest/immersive-web-emulator) and is excluded from production builds. It checks interaction logic and appearance. Fit, hand tracking, audio and frame rate still need a physical headset check.
 
-   ```sh
-   adb devices
-   adb reverse tcp:5173 tcp:5173
-   ```
+### USB alternative
 
-3. Open **http://localhost:5173/** in the Quest browser. Choose **Enter VR** and allow the session.
-4. Point a controller at a square icon. Hold the trigger, aim at a stage spot and release. A quick trigger tap adds or removes a performer. Use the headset’s session controls to leave VR.
-5. When finished, remove the forwarding rule with `adb reverse --remove tcp:5173`.
+[Meta’s debugging guide](https://developers.meta.com/vr/documentation/web/browser-remote-debugging/) describes USB forwarding to the headset’s own localhost. Install [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools), enable developer mode, connect the headset with a USB data cable and approve USB debugging on the headset.
 
-The physical headset and USB connection still need testing. A private HTTPS URL via a Coder workspace is a possible later Wi-Fi option. No Coder configuration is required for local play.
+1. Start `npm run dev` on the Mac.
+2. In another terminal, run `adb devices` and verify only the intended headset is connected and authorised.
+3. Run `adb reverse tcp:5173 tcp:5173`.
+4. Open [localhost on the headset](http://localhost:5173/) in Quest Browser and choose **Enter VR**.
+5. When finished run `adb reverse --remove tcp:5173`.
+
+## Phase 1 assets and timing
+
+With the existing Scratch extraction in `../extracted`, the local servers serve the 19 Phase 1 performers listed in `src/cast.mjs`. To use another location, set `SCRATCH_DIR` to the directory holding `project.json` and its WAV and SVG files. The local middleware allows only two phrases and three icon states per performer, 38 WAVs and 57 SVGs in total. Slot 20 and the phase switch are excluded.
+
+The help button identifies the active sound bank. The Git repository and static build omit the Scratch assets. Without the extraction, or when hosting just `dist/`, the stage uses three built-in synth parts and alternate performers.
+
+The Scratch project alternates two 16-beat phrases at 200 BPM. The game joins each pair into a 9.6-second buffer. Web Audio schedules each voice at the correct phrase offset and drives the display and movement. The 3D poses interpret the supplied costumes. Oren, Gray, Simon and the computer use timed sequences. Other rigs animate features such as the cymbal, bucket, flowers and visor from the recorded accents and beat.
 
 ## Verify
+
+Run the following from the project directory with Google Chrome installed.
 
 ```sh
 npm test
@@ -71,6 +66,8 @@ npm run test:browser
 npm run test:browser -- --standalone
 ```
 
-The browser tests use installed Google Chrome, Playwright and Meta’s IWER emulator. They start and stop a separate local preview of the last build. They check desktop controls, synchronized non-silent buffers, entering emulated Quest 3 VR, trigger placement, removal and exit. The standalone run deliberately disables the local sound bank. The emulator can log a Three.js resize warning on session transition. Test controller comfort, audio quality and frame rate on the physical headset before wider use.
+The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
 
-To play the built version locally, run `npm start` after building and open [the local preview](http://127.0.0.1:4173/).
+```sh
+node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"
+```

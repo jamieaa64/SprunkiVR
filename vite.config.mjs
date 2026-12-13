@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
+import { cast } from './src/cast.mjs'
 
 // Serve just the selected stems and icon states. Never expose the parent tree or copy
 // Scratch assets into a distributable build.
@@ -11,17 +12,16 @@ function localBand(server) {
   const icons = new Map()
   if (existsSync(file)) {
     const { targets } = JSON.parse(readFileSync(file, 'utf8'))
-    const roles = ['Orange (Oren)', 'Gray (Gray)', 'Yellow (Simon)']
     const costumes = targets.find((t) => t.name === 'Icons')?.costumes ?? []
-    for (const [index, name] of roles.entries()) {
-      const number = ['01', '06', '14'][index]
+    for (const [index, role] of cast.entries()) {
+      const number = String(role.number).padStart(2, '0')
       for (const variant of ['a', 'b', 'c']) {
         const svg = costumes.find((c) => c.name === number + '-' + variant)?.md5ext
         if (/^[0-9a-f]{32}\.svg$/.test(svg) && existsSync(resolve(folder, svg))) {
           icons.set(index + '-' + variant + '.svg', resolve(folder, svg))
         }
       }
-      const target = targets.find((t) => t.name === name)
+      const target = targets.find((t) => t.name === role.target)
       for (const phrase of [0, 1]) {
         const wav = target?.sounds[phrase]?.md5ext
         if (/^[0-9a-f]{32}\.wav$/.test(wav) && existsSync(resolve(folder, wav))) {
@@ -30,7 +30,7 @@ function localBand(server) {
       }
     }
   }
-  const ready = tracks.size === 6
+  const ready = tracks.size === cast.length * 2 && icons.size === cast.length * 3
   console.log(ready ? 'Phase 1 · using local Scratch sounds' : 'Using built-in synths')
   server.middlewares.use('/band', (req, res) => {
     const key = req.url.slice(1)

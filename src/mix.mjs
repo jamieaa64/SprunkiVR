@@ -13,6 +13,7 @@ export function place(positions, performer, slot) {
 
 export function toggle(positions, performer) {
   const nearest = [3, 2, 4, 1, 5, 0, 6].find((i) => !positions.includes(i))
+  if (positions[performer] === home && nearest === undefined) return positions
   return place(positions, performer, positions[performer] === home ? nearest : home)
 }
 
@@ -28,4 +29,27 @@ export function joinPhrases(first, second, sampleRate) {
     }
   }
   return result
+}
+
+// A move keeps its original cue. An empty stage resets the transport.
+// Times are in AudioContext seconds so rendering delays cannot shift a cue.
+export function schedule(previous, positions, now) {
+  if (positions.every((slot) => slot === home)) return { epoch: null, cues: [] }
+  const epoch = previous.epoch ?? now + 0.025
+  const next =
+    previous.epoch === null
+      ? epoch
+      : epoch + Math.max(1, Math.floor((now - epoch) / phrase + 1e-8) + 1) * phrase
+  const cues = positions.map((slot, i) => (slot === home ? null : (previous.cues[i] ?? next)))
+  return { epoch, cues }
+}
+
+export function ticker(seconds) {
+  const cycle = Math.floor(seconds / phrase + 1e-8)
+  const phase = Math.max(0, seconds - cycle * phrase)
+  return {
+    loop: (cycle % 2) + 1,
+    beat: Math.floor((phase * 16) / phrase + 1e-8),
+    left: Math.ceil((phrase - phase) * 10 - 1e-8) / 10,
+  }
 }

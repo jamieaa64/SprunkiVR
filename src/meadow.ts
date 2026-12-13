@@ -145,7 +145,7 @@ export function meadow(scene: T.Scene) {
   for (let i = 0; i < 165; i++) {
     const x = (random() - 0.5) * 7
     const z = random() * 5.5 - 4.5
-    if (Math.abs(x) < 1.34 && z < -0.35) continue
+    if (Math.abs(x) < 1.8 && z < -0.16) continue
     const y = -0.55 + 1.06 * Math.sqrt(1 - (x / 11) ** 2 - ((z + 2) / 7.5) ** 2)
     const r = 0.018 + random() * 0.032
     if (i % 4 === 0) {

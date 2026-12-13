@@ -23,26 +23,26 @@ const front = new T.PlaneGeometry(0.5, 0.5)
 
 function icon(index: number, variant: string, local: boolean) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
+  canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
   // The standalone synth bank has instrument symbols even without a Scratch extraction.
-  ctx.font = 'bold 285px sans-serif'
+  ctx.font = 'bold 145px sans-serif'
   ctx.fillStyle = variant === 'c' ? '#879394' : '#23223a'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(['♩', '♫', '♪'][index], 256, 270)
+  ctx.fillText(['♩', '♫', '♪'][index % 3], 128, 135)
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   if (local) {
     const image = new Image()
     image.onload = () => {
-      ctx.clearRect(0, 0, 512, 512)
-      ctx.drawImage(image, 0, 0, 512, 512)
+      ctx.clearRect(0, 0, 256, 256)
+      ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
     image.src = './band/' + index + '-' + variant + '.svg'
   }
-  return new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })
+  return new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false })
 }
 
 export function makeTile(root: T.Group, bench: T.Group, index: number, local: boolean, color: string) {
@@ -59,15 +59,27 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     return { group, face }
   }
   const { group, face } = block(root, color, ready)
-  // A quiet copy stays on the pad while the corresponding voice is in use.
   const spent = block(bench, '#e0eae2', icon(index, 'c', local)).group
-  spent.rotation.x = -0.78
-  spent.position.y = 0.18
-  spent.scale.setScalar(0.69)
+  spent.rotation.x = -0.58
+  spent.position.y = 0.239
+  spent.scale.setScalar(0.84)
   spent.visible = false
-
-  function update(active: boolean, dragging: boolean, focus: boolean, progress: number) {
+  const badge = new T.Group()
+  badge.position.set(0.203, 0.203, 0.08)
+  spent.add(badge)
+  shape(badge, '#20253b', 0, 0, 0, 0.089, 0.089, 0.018)
+  shape(badge, '#ffe16c', 0, 0, 0.014, 0.071, 0.071, 0.013)
+  shape(badge, '#20253b', 0, 0.021, 0.032, 0.01, 0.031, 0.008)
+  shape(badge, '#20253b', 0.014, -0.008, 0.032, 0.01, 0.026, 0.008).rotation.z = 0.92
+  function update(
+    active: boolean,
+    dragging: boolean,
+    focus: boolean,
+    progress: number,
+    waiting: boolean,
+  ) {
     spent.visible = active
+    badge.visible = waiting
     group.visible = !active || progress < 0.36
     if (!group.visible) return
     face.material = dragging ? held : ready

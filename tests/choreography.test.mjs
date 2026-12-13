@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { costume } from '../src/choreography.mjs'
+import { costume, computerFrame } from '../src/choreography.mjs'
 import { phrase } from '../src/mix.mjs'
 
 test('Oren lifts, strikes and releases at the seven kick onsets in each phrase', () => {
@@ -47,4 +47,11 @@ test('moving or joining mid-cycle gives the same poses as continuous playback', 
       }
     }
   }
+})
+
+test('the computer changes its message and musical poses on the second phrase', () => {
+  assert.deepEqual(
+    [-1, 0, 1.95, 2.55, 3.6, 4.8, 5.7, 8.4, 9, 9.6].map(computerFrame),
+    [0, 1, 7, 9, 12, 13, 15, 17, 18, 1],
+  )
 })

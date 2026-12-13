@@ -18,6 +18,10 @@ try {
   page.on('console', (msg) => {
     if (['warning', 'error'].includes(msg.type())) console.warn(msg.text().slice(0, 250))
   })
+  const failedTracks = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('Using a synth for unavailable track')) failedTracks.push(msg.text())
+  })
   const emulator = readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8')
   await page.addInitScript({
     content:
@@ -30,13 +34,16 @@ try {
     const start = AudioBufferSourceNode.prototype.start
     window.starts = []
     AudioBufferSourceNode.prototype.start = function(...args) {
-      starts.push([args[0], this.buffer.duration, this.buffer.getChannelData(0).some(x=>Math.abs(x)>.01)])
+      starts.push([args[0], this.buffer.duration, this.buffer.getChannelData(0).some(x=>Math.abs(x)>.01),args[1],this.context.currentTime])
       return start.apply(this,args)
     }
   `,
   })
   const icons = new Set()
+  const tracks = new Set()
   page.on('response', (response) => {
+    if (response.ok() && response.url().includes('/band/') && response.url().endsWith('.wav'))
+      tracks.add(response.url())
     if (
       response.ok() &&
       response.headers()['content-type'] === 'image/svg+xml' &&
@@ -50,8 +57,23 @@ try {
   await page.waitForSelector('#mix:visible', { timeout: 15000 })
   assert.equal(await page.locator('.name').first().innerText(), local ? 'Oren' : 'Boom')
   await page.waitForLoadState('networkidle')
-  if (local) assert.equal(icons.size, 9, 'three Scratch icon states for each performer')
-  else assert.equal(icons.size, 0)
+  const total = local ? 19 : 3
+  assert.equal(await page.locator('.name').count(), total)
+  assert.equal(icons.size, local ? 57 : 0)
+  for (const file of ['19-a.svg', '19-0.wav', 'project.json']) {
+    assert.equal((await page.request.get(new URL('/band/' + file, page.url()).href)).status(), 404)
+  }
+  await page.click('#fullscreen')
+  await page.waitForFunction(
+    () => !!document.fullscreenElement && document.querySelector('#fullscreen').ariaPressed === 'true',
+  )
+  assert.equal(await page.getAttribute('#fullscreen', 'aria-label'), 'Exit full screen')
+  await page.click('#fullscreen')
+  await page.waitForFunction(
+    () => !document.fullscreenElement && document.querySelector('#fullscreen').ariaPressed === 'false',
+  )
+  assert.match(await page.getAttribute('#timer', 'aria-label'), /^Ready/)
+
   const count = async (n) =>
     assert.match(await page.locator('#hint').innerText(), new RegExp(n ? '^' + n + ' / 7' : '^Drag'))
   const drag = async (x, y, toX, toY) => {
@@ -60,39 +82,95 @@ try {
     await page.mouse.move(toX, toY, { steps: 6 })
     await page.mouse.up()
   }
-  await drag(406, 417, 100, 460)
+  // Locate the roaming friends in the same canvas hit test a player uses.
+  for (const name of ['J', 'E', 'T-rex']) {
+    const find = () =>
+      page.evaluate((name) => {
+        const canvas = document.querySelector('#scene canvas')
+        for (let y = 100; y < 215; y += 12)
+          for (let x = 132; x < 1150; x += 16) {
+            canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }))
+            if (canvas.title === name) return [x, y]
+          }
+      }, name)
+    let point
+    for (let i = 0; i < 10 && !point; i++) {
+      point = await find()
+      if (!point) await page.waitForTimeout(130)
+    }
+    assert.ok(point, name + ' can be found on the ridge')
+    await page.mouse.move(...point)
+    await page.mouse.down()
+    assert.ok((await page.locator('#hint').innerText()).includes('set ' + name + ' back'))
+    await page.mouse.move(name === 'J' ? 1000 : name === 'E' ? 420 : 260, 90, { steps: 4 })
+    await page.mouse.up()
+    await count(0)
+  }
+  assert.equal(await page.evaluate(() => starts.length), 0)
+  const iconX = local ? 210 : 406
+  await drag(iconX, 417, 100, 460)
   await count(0)
   assert.equal(
     await page.evaluate(() => starts.length),
     0,
     'missing the stage must keep the tile silent',
   )
-  await page.mouse.move(406, 417)
+  await page.mouse.move(iconX, 417)
   await page.mouse.down()
   await page.mouse.move(220, 280, { steps: 6 })
   const first = page.locator('.name').first()
   assert.equal(await first.getAttribute('aria-pressed'), 'false')
   await page.mouse.up()
   assert.equal(await first.getAttribute('aria-pressed'), 'true')
-  await page.waitForFunction(() => starts.length === 3)
-  const sounds = await page.evaluate(() => starts)
-  assert.ok(sounds.every(([t, d, audible]) => t === sounds[0][0] && d === 9.6 && audible))
+  await page.waitForFunction(() => starts.length === 1)
+  const [start] = await page.evaluate(() => starts)
+  assert.equal(start[3], 0, 'first beat is intact')
+  assert.ok(start[0] - start[4] < 0.05)
   await count(1)
-  await page.mouse.click(640, 454)
+  await page.mouse.click(local ? 688 : 640, local ? 420 : 454)
   await count(2)
+  await page.waitForFunction(() => starts.length === 2 && document.querySelector('.name.waiting'))
+  const second = await page.evaluate(() => starts[1])
+  assert.ok(Math.abs(second[0] - start[0] - 4.8) < 1e-5)
+  assert.ok(Math.abs(second[3] - 4.8) < 1e-5)
+  assert.ok(second[4] < second[0])
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.name.waiting') &&
+      document.querySelector('#timer').ariaLabel.startsWith('Loop 2'),
+    null,
+    { timeout: 7500 },
+  )
   await drag(225, 200, 640, 200)
   await count(2)
   assert.equal(
     await page.evaluate(() => starts.length),
-    3,
+    2,
     'swapping performers must preserve the clock',
   )
   await page.mouse.click(640, 200)
   assert.equal(await first.getAttribute('aria-pressed'), 'false')
   await page.mouse.click(225, 200)
   await count(0)
+  // Decode both phrases for every character, including those beyond the seven pads.
+  for (let i = 0; i < total; i += 7) {
+    const end = Math.min(total, i + 7)
+    await page.evaluate(
+      ([i, end]) => {
+        for (const label of Array.from(document.querySelectorAll('.name')).slice(i, end)) label.click()
+      },
+      [i, end],
+    )
+    await count(end - i)
+    await page.waitForFunction((n) => starts.length === n, 2 + end, { timeout: 5500 })
+    await page.click('#clear')
+  }
+  assert.deepEqual(failedTracks, [])
+  assert.equal(tracks.size, local ? 38 : 0)
+  const sounds = await page.evaluate(() => starts)
+  assert.ok(sounds.every(([, d, audible]) => d === 9.6 && audible))
   await page.click('#mix')
-  await count(3)
+  await count(Math.min(7, total))
   await page.click('#sound')
   assert.equal(await page.getAttribute('#sound', 'aria-label'), 'Unmute')
   await page.click('#sound')
@@ -119,7 +197,7 @@ try {
     await page.waitForTimeout(350)
   }
   if (process.env.XR_PREVIEW) await page.screenshot({ path: process.env.XR_PREVIEW })
-  await aim(-0.48)
+  await aim(local ? -0.66 : -0.48)
   await trigger(1)
   await aim(0)
   await trigger(0)
@@ -128,10 +206,28 @@ try {
   await trigger(1)
   await trigger(0)
   await count(0)
+  await page.evaluate(() => (quest.primaryInputMode = 'hand'))
+  await page.waitForTimeout(500)
+  const pinch = async (angle, value) => {
+    await page.evaluate(
+      ([angle, value]) => {
+        const hand = quest.hands.right
+        hand.position.set(0, 1.5, -0.32)
+        hand.quaternion.set(Math.sin(angle / 2), 0, 0, Math.cos(angle / 2))
+        hand.updatePinchValue(value)
+      },
+      [angle, value],
+    )
+    await page.waitForTimeout(350)
+  }
+  await pinch(local ? -0.66 : -0.48, 1)
+  await pinch(0, 1)
+  await pinch(0, 0)
+  await count(1)
   await page.evaluate(() => session.end())
   await page.waitForSelector('.name:visible')
   assert.deepEqual(errors, [])
-  console.log('Emulated Quest 3 session, controller drag, trigger removal and exit passed')
+  console.log('Emulated Quest 3 session, controller drag, trigger removal, hand pinch and exit passed')
 } finally {
   await server?.close()
   await browser.close()

@@ -54,3 +54,45 @@ export function costume(index, seconds, original = true) {
   if (!original) return synthTune[Math.floor(t / 0.3) % synthTune.length]
   return simon[loop].findLast(([onset]) => onset <= t)[1]
 }
+
+// The computer has a different display script in each phrase. The short
+// Scratch waits include frame yields, so keep transitions on the vocal beats.
+const screens = [
+  [
+    [0, 1],
+    [0.12, 2],
+    [0.9, 3],
+    [1.05, 4],
+    [1.35, 5],
+    [1.65, 6],
+    [1.95, 7],
+    [2.25, 8],
+    [2.55, 9],
+    [2.7, 10],
+    [3.3, 11],
+    [3.6, 12],
+    [3.9, 11],
+    [4.2, 12],
+    [4.5, 11],
+  ],
+  [
+    [0, 13],
+    [0.3, 14],
+    [0.9, 15],
+    [1.2, 16],
+    [1.5, 15],
+    [1.8, 16],
+    [2.1, 11],
+    [2.4, 12],
+    [2.7, 11],
+    [3, 12],
+    [3.3, 11],
+    [3.6, 17],
+    [4.2, 18],
+  ],
+]
+export function computerFrame(seconds) {
+  if (seconds < 0) return 0
+  const t = seconds + 1e-7
+  return screens[Math.floor(t / phrase) % 2].findLast(([onset]) => onset <= t % phrase)[1]
+}

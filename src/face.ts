@@ -59,11 +59,14 @@ function eye(head: T.Group, index: number, side: number, color: string) {
     return mesh
   }
   layer(eyeWhite, 1.008, white)
-  layer(ink, 1.016, iris)
-  if (index === 1) layer(eyeWhite, 1.024, center)
+  const pupil = layer(ink, 1.016, iris)
+  if (index === 17) layer(eyeWhite, 1.024, cap(0.5))
+  if (index === 7) pupil.position.x = side * 0.17
+  if (index === 9 && side === 1) pupil.geometry = cap(0.44)
+  if (index === 6) layer(eyeWhite, 1.024, center)
   const topEdge = layer(ink, 1.035, lid)
-  const upper = layer(index === 1 ? ink : color, 1.043, lid)
-  const lower = index === 1 ? layer(ink, 1.053, lid) : null
+  const upper = layer(index === 6 ? ink : color, 1.043, lid)
+  const lower = index === 6 ? layer(ink, 1.053, lid) : null
   const brow = shape(head, ink, side * 0.079, 0.099, 0.148, 1, 1, 1, arch)
   brow.rotation.order = 'YXZ'
   brow.rotation.set(-0.55, side * 0.45, side * 0.07)
@@ -98,8 +101,8 @@ function mouth(head: T.Group) {
   }
 }
 
-export function expression(head: T.Group, index: number, color: string, ears: T.Group[]) {
-  const eyes = [eye(head, index, -1, color), eye(head, index, 1, color)]
+export function expression(head: T.Group, n: number, color: string, ears: T.Group[]) {
+  const eyes = [eye(head, n, -1, color), eye(head, n, 1, color)]
   const lips = mouth(head)
   function lids(angle: number, brow = 0, squint = false) {
     for (const setEye of eyes) setEye(angle, brow, squint)
@@ -136,9 +139,29 @@ export function expression(head: T.Group, index: number, color: string, ears: T.
     else if (frame === 5) lips('round', 0.69, 0.74)
     else lips('grin', frame === 4 ? 1.14 : 1, frame === 3 ? 1.13 : frame === 4 ? 0.74 : 1)
   }
+  const index = [1, 6, 14].indexOf(n)
   const pose = [kick, bass, melody][index]
-  return (seconds: number, original: boolean, xr: boolean) => {
+  const teeth = n === 9 ? shape(head, eyeWhite, 0, -0.105, 0.17, 0.097, 0.042, 0.014) : null
+  return (seconds: number, original: boolean, xr: boolean, energy: number) => {
     head.rotation.x = xr ? 0.06 : -0.248
-    pose(costume(index, seconds, original))
+    if (pose) {
+      pose(seconds < 0 ? 0 : costume(index, seconds, original))
+      return
+    }
+    const a = energy
+    head.position.y = 0.426
+    const wide = [3, 7, 9, 17, 18].includes(n) || (n === 10 && a > 0.55) || (n === 19 && a > 0.44)
+    lids(wide ? -1.28 : n === 12 && a > 0.64 ? 1.56 : 0.04 - a * 0.31, a * 0.009)
+    if (teeth) {
+      const clench = seconds >= 0 && seconds % 9.6 < 0.24
+      teeth.visible = clench
+      lips(
+        clench ? 'round' : a > 0.24 ? 'grin' : 'line',
+        clench ? 4.65 : 1.13,
+        clench ? 1.73 : 0.63 + a * 0.3,
+      )
+    } else if ([5, 10, 17, 18].includes(n)) lips(a > 0.2 ? 'grin' : 'smile', 0.95, 0.4 + a * 0.85)
+    else if (n === 2 || n === 3) lips(a > 0.24 ? 'round' : 'line', 1.32, 0.35 + a * 0.46)
+    else lips(a > 0.09 ? 'round' : 'line', n === 15 ? 0.54 : 0.87, 0.45 + a * 0.82)
   }
 }

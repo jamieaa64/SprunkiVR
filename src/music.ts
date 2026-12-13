@@ -1,4 +1,4 @@
-import { home, phrase, joinPhrases } from './mix.mjs'
+import { phrase, joinPhrases, schedule } from './mix.mjs'
 
 // A portable original sound bank for a checkout without the local project.
 function synth(ctx: AudioContext, part: number) {
@@ -46,13 +46,31 @@ async function loadPart(ctx: AudioContext, index: number) {
   return buffer
 }
 
+type Voice = { node?: AudioBufferSourceNode; start?: number; gain: GainNode; energy?: Float32Array }
+
+// A short amplitude envelope lets percussion, vocals and effects react to their
+// own recorded accents without a live analyser or frame-rate dependent clock.
+function envelope(buffer: AudioBuffer) {
+  const pcm = buffer.getChannelData(0)
+  const levels = new Float32Array(Math.round(buffer.duration * 50))
+  const stride = Math.round(buffer.sampleRate / 50)
+  let peak = 0.001
+  for (let i = 0; i < levels.length; i++) {
+    let power = 0
+    for (let j = i * stride; j < (i + 1) * stride && j < pcm.length; j += 4) power += pcm[j] * pcm[j]
+    levels[i] = Math.sqrt(power)
+    peak = Math.max(peak, levels[i])
+  }
+  return levels.map((x) => Math.min(1, (x / peak) * 1.6))
+}
+
 export class Band {
   private ctx?: AudioContext
-  private tracks: AudioBuffer[] = []
-  private sources: AudioBufferSourceNode[] = []
-  private gains: GainNode[] = []
-  private start = 0
-  private positions = [home, home, home]
+  private master?: GainNode
+  private starting?: Promise<void>
+  private tracks = new Map<number, Promise<{ audio: AudioBuffer; energy: Float32Array }>>()
+  private voices = new Map<number, Voice>()
+  private clock: { epoch: number | null; cues: (number | null)[] } = { epoch: null, cues: [] }
   muted = false
   original = false
 
@@ -64,61 +82,108 @@ export class Band {
     }
   }
 
-  // Called directly from a pointer or VR entry gesture.
-  unlock() {
+  unlock(index?: number) {
     if (!this.ctx) {
       this.ctx = new AudioContext()
-      void this.load(this.ctx)
+      this.master = this.ctx.createGain()
+      this.master.connect(this.ctx.destination)
     }
     if (this.ctx.state !== 'running') void this.ctx.resume()
+    if (index !== undefined) void this.load(index)
   }
 
-  private async load(ctx: AudioContext) {
-    if (this.original) {
+  private load(i: number) {
+    const existing = this.tracks.get(i)
+    if (existing) return existing
+    const ctx = this.ctx!
+    const pending = (async () => {
+      let audio: AudioBuffer
       try {
-        this.tracks = await Promise.all([0, 1, 2].map((i) => loadPart(ctx, i)))
+        audio = this.original ? await loadPart(ctx, i) : synth(ctx, i)
       } catch (error) {
-        console.warn('Local audio unavailable, using synths', error)
-        this.original = false
+        console.warn('Using a synth for unavailable track', i, error)
+        audio = synth(ctx, i % 3)
       }
-    }
-    if (!this.original) this.tracks = [0, 1, 2].map((i) => synth(ctx, i))
-    this.gains = this.tracks.map(() => ctx.createGain())
-    this.gains.forEach((g) => {
-      g.gain.value = 0
-      g.connect(ctx.destination)
-    })
-    this.sync(this.positions)
+      return { audio, energy: envelope(audio) }
+    })()
+    this.tracks.set(i, pending)
+    return pending
   }
 
   sync(positions: number[]) {
-    this.positions = positions
     const ctx = this.ctx
-    if (!ctx || !this.tracks.length) return
+    if (!ctx) return
     const now = ctx.currentTime
-    if (positions.some((slot) => slot !== home)) {
-      if (!this.sources.length) {
-        this.start = now + 0.03
-        this.sources = this.tracks.map((track, i) => {
-          const source = ctx.createBufferSource()
-          source.buffer = track
-          source.loop = true
-          source.connect(this.gains[i])
-          source.start(this.start)
-          return source
-        })
-      }
-    } else {
-      this.sources.forEach((s) => s.stop(now + 0.025))
-      this.sources = []
+    this.master!.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.006)
+    const empty = this.clock.epoch === null
+    this.clock = schedule(this.clock, positions, now)
+    if (this.clock.epoch === null) this.starting = undefined
+    else if (empty) {
+      // On a cold Wi-Fi load, wait for the first drop (or entire shuffle)
+      // to decode. Otherwise starting partway through could lose the first kick.
+      const first = this.clock.cues.flatMap((cue, i) => (cue === null ? [] : [this.load(i)]))
+      const ready = Promise.all(first).then(() => {
+        if (this.starting !== ready) return
+        const epoch = this.clock.epoch!
+        const shift = Math.max(0, ctx.currentTime + 0.012 - epoch)
+        this.clock = {
+          epoch: epoch + shift,
+          cues: this.clock.cues.map((cue) => (cue === null ? null : cue + shift)),
+        }
+        this.starting = undefined
+      })
+      this.starting = ready
     }
-    this.gains.forEach(({ gain }, i) => {
-      gain.cancelScheduledValues(now)
-      gain.setTargetAtTime(this.muted || positions[i] === home ? 0 : [0.46, 0.4, 0.28][i], now, 0.005)
+    this.clock.cues.forEach((cue, i) => {
+      if (cue === null || this.voices.has(i)) return
+      const gain = ctx.createGain()
+      gain.gain.value = this.original
+        ? [
+            0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26, 0.3,
+            0.25, 0.25, 0.25,
+          ][i]
+        : [0.46, 0.4, 0.28][i]
+      gain.connect(this.master!)
+      const voice: Voice = { gain }
+      this.voices.set(i, voice)
+      void Promise.all([this.load(i), this.starting]).then(([{ audio, energy }]) => {
+        if (this.voices.get(i) !== voice) return
+        const node = ctx.createBufferSource()
+        voice.node = node
+        voice.energy = energy
+        node.buffer = audio
+        node.loop = true
+        node.connect(gain)
+        const when = Math.max(this.clock.cues[i]!, ctx.currentTime)
+        voice.start = when
+        node.start(when, (when - this.clock.epoch!) % audio.duration)
+      })
     })
+    for (const [i, voice] of this.voices) {
+      if (this.clock.cues[i] != null) continue
+      this.voices.delete(i)
+      const pending = (voice.start ?? Infinity) > now
+      if (pending) voice.gain.gain.setValueAtTime(0, now)
+      else voice.gain.gain.setTargetAtTime(0, now, 0.004)
+      if (voice.node) {
+        voice.node.onended = () => voice.gain.disconnect()
+        voice.node.stop(pending ? now : now + 0.02)
+      } else voice.gain.disconnect()
+    }
   }
 
+  get running() {
+    return this.clock.epoch !== null && !this.starting
+  }
   get seconds() {
-    return this.ctx && this.sources.length ? Math.max(0, this.ctx.currentTime - this.start) : 0
+    return this.running ? Math.max(0, this.ctx!.currentTime - this.clock.epoch!) : 0
+  }
+  waiting(index: number) {
+    const cue = this.clock.cues[index]
+    return cue != null && (this.ctx!.currentTime < cue || !this.voices.get(index)?.node)
+  }
+  energy(index: number, seconds: number) {
+    const levels = this.voices.get(index)?.energy
+    return levels?.[Math.floor(seconds * 50) % levels.length] ?? 0
   }
 }

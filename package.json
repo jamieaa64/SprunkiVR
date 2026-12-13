@@ -7,6 +7,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "prequest": "npm run build",
+    "quest": "node scripts/quest.mjs",
+    "pretablet": "npm run build",
+    "tablet": "vite preview --port 4173 --strictPort",
     "test": "node --test tests/*.test.mjs",
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:browser": "node tests/browser.mjs"

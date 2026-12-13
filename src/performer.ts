@@ -3,13 +3,15 @@ import { shadow, shape } from './meadow'
 import { makeTile } from './tile'
 import { expression } from './face'
 
-export const colors = ['#ff821b', '#85849b', '#ffdc18']
+import { cast, synthCast } from './cast.mjs'
+import { costumeParts } from './models'
 const ink = '#222036'
 
 type PerformanceFrame = { dt: number; seconds: number; xr: boolean; original: boolean }
 
 export function performer(scene: T.Scene, index: number, local: boolean) {
-  const color = colors[index]
+  const { number: n, name, part, color: tileColor } = (local ? cast : synthCast)[index]
+  const color = n === 5 ? '#4dff5b' : tileColor
   const root = new T.Group()
   scene.add(root)
   const body = new T.Group()
@@ -30,18 +32,18 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     ],
     36,
   )
-  shape(body, color, 0, 0, 0, 1, 1, 1, base)
-  shape(head, color, 0, 0, 0, 0.204, 0.196, 0.192)
+  if (![11, 13, 16].includes(n)) shape(body, color, 0, 0, 0, 1, 1, 1, base)
+  if (![13, 16].includes(n)) shape(head, color, 0, 0, 0, 0.204, 0.196, 0.192)
   const ears: T.Group[] = []
   const features = new T.Group()
   head.add(features)
   for (const side of [-1, 1]) {
-    if (index === 0) {
+    if (n === 1) {
       shape(features, ink, side * 0.194, 0, 0, 0.048, 0.103, 0.092)
       shape(features, '#53506a', side * 0.218, 0.004, 0, 0.039, 0.083, 0.076)
       shape(features, '#ffa334', side * 0.245, 0.004, 0, 0.017, 0.051, 0.053)
     }
-    if (index === 1) {
+    if (n === 6) {
       const ear = new T.Group()
       features.add(ear)
       ear.position.set(side * 0.128, 0.104, 0)
@@ -50,10 +52,10 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       shape(ear, '#686678', 0, 0.047, 0, 1, 1, 1, tip)
       shape(ear, '#4d495f', 0, 0.047, 0.035, 0.57, 0.63, 0.58, tip)
     }
-    if (local && index !== 1) {
-      const spread = index === 0 ? 0.66 : 0.09
-      const x = index === 0 ? 0.162 : 0.158
-      const y = index === 0 ? 0.205 : 0.227
+    if (local && (n === 1 || n === 14)) {
+      const spread = n === 1 ? 0.66 : 0.09
+      const x = n === 1 ? 0.162 : 0.158
+      const y = n === 1 ? 0.205 : 0.227
       shape(features, color, side * x, y, 0, 0.012, 0.089, 0.012).rotation.z = -side * spread
       shape(
         features,
@@ -63,7 +65,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
         0,
         0.049,
       )
-      if (index === 2) {
+      if (n === 14) {
         shape(
           features,
           color,
@@ -77,31 +79,31 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
         ).rotation.z = (-side * Math.PI) / 2
       }
     }
-    if (!local && index === 2) {
+    if (!local && n === 14) {
       shape(features, '#ffb230', side * 0.191, 0, 0.003, 0.049, 0.086, 0.069)
       shape(features, '#ff9e4a', side * 0.108, -0.065, 0.152, 0.026, 0.014, 0.009)
     }
   }
-  if (index === 0)
-    shape(head, ink, 0, 0.003, 0, 1, 1, 1, new T.TorusGeometry(0.204, 0.017, 10, 36, Math.PI))
-  if (local && index !== 1) {
+  if (n === 1) shape(head, ink, 0, 0.003, 0, 1, 1, 1, new T.TorusGeometry(0.204, 0.017, 10, 36, Math.PI))
+  if (local && (n === 1 || n === 14)) {
     for (const x of [-0.03, 0.02]) {
       const tuft = shape(
         head,
         color,
         x,
-        index === 0 ? 0.159 : 0.177,
+        n === 1 ? 0.159 : 0.177,
         0.101,
         1,
         1,
         1,
         new T.ConeGeometry(0.031, 0.087, 12),
       )
-      tuft.rotation.z = index === 0 ? -2.35 : -0.86
+      tuft.rotation.z = n === 1 ? -2.35 : -0.86
     }
   }
-  const pose = expression(head, index, color, ears)
-  if (!local && index === 2) {
+  const pose = [4, 8, 11, 13, 16].includes(n) ? null : expression(head, n, color, ears)
+  const accessories = costumeParts(body, head, n, color)
+  if (!local && n === 14) {
     for (let i = -1; i <= 1; i++)
       shape(features, '#77ba42', i * 0.04, 0.207, 0, 0.036, 0.085, 0.036).rotation.z = -i * 0.79
   }
@@ -109,30 +111,37 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   scene.add(bench)
   shape(bench, '#438d5a', 0, -0.16, 0, 0.276, 0.28, 0.276, new T.CylinderGeometry(1, 1, 1, 48))
   shape(bench, '#fff7d7', 0, -0.016, 0, 0.304, 0.048, 0.304, new T.CylinderGeometry(1, 1, 1, 48))
-  const pad = shape(bench, color, 0, 0.004, 0, 0.28, 0.024, 0.28)
-  const tile = makeTile(root, bench, index, local, color)
+  const pad = shape(bench, tileColor, 0, 0.004, 0, 0.28, 0.024, 0.28)
+  const tile = makeTile(root, bench, index, local, tileColor)
   const contact = shadow(bench, 0, 0.031, 0, 0.49, 0.41)
   shadow(bench, 0, -0.071, 0, 0.9, 0.76)
   const label = document.createElement('button')
   label.className = 'name'
-  const name = (local ? ['Oren', 'Gray', 'Simon'] : ['Boom', 'Dusk', 'Pip'])[index]
   label.textContent = name
-  label.style.setProperty('--color', color)
-  label.title = name + ' · ' + ['Kick', 'Bass', 'Melody'][index]
+  label.style.setProperty('--color', tileColor)
+  label.title = name + ' · ' + part
   document.querySelector('#names')!.append(label)
 
   let onStage = false
   let sinceChange = Infinity
-  function animate(frame: PerformanceFrame, active: boolean, focus: boolean, held: boolean) {
+  function animate(
+    frame: PerformanceFrame,
+    active: boolean,
+    focus: boolean,
+    held: boolean,
+    waiting: boolean,
+    energy: number,
+  ) {
     if (active !== onStage) {
       onStage = active
       sinceChange = 0
     }
     const progress = Math.min(1, sinceChange / 0.32)
     sinceChange += frame.dt
-    contact.visible = !held
     pad.visible = !active
-    tile(active, held, focus, progress)
+    contact.visible = !held
+    if (label.classList.contains('waiting') !== waiting) label.classList.toggle('waiting', waiting)
+    tile(active, held, focus, progress, waiting)
     body.visible = active
     if (!active) return
 
@@ -142,7 +151,11 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     const grow = 1 + 2.7 * u * u * u + 1.7 * u * u
     body.scale.setScalar(Math.max(0.001, grow))
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
-    pose(frame.seconds, frame.original, frame.xr)
+    const time = waiting ? -1 : frame.seconds
+    const amplitude = waiting ? 0 : energy
+    head.rotation.x = frame.xr ? 0.06 : -0.248
+    pose?.(time, frame.original, frame.xr, amplitude)
+    accessories(time, amplitude)
   }
   return { root, bench, label, animate, name }
 }
