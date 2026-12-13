@@ -18,6 +18,9 @@ const browser = await chromium.launch({
   ],
 })
 const errors = []
+// Reproduce the brief missing records observed between Vercel requests.
+// The second session and the two Wi-Fi previews run without simulated misses.
+const misses = new Set(lan ? [] : ['check', 'join', 'poll', 'accept', 'reject'])
 const host = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
 const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const click = (p, id) => p.locator('#' + id).click()
@@ -45,6 +48,14 @@ const solve = async (p) => {
 try {
   for (const p of [host, guest]) {
     p.setDefaultTimeout(14000)
+    if (!lan)
+      await p.route('**/api/room', (route) => {
+        const { op } = route.request().postDataJSON()
+        if (!misses.delete(op)) return route.continue()
+        const error =
+          op === 'accept' || op === 'reject' ? 'Request withdrawn' : 'Code expired or unavailable'
+        return route.fulfill({ json: { error } })
+      })
     p.on('pageerror', (e) => {
       errors.push(e)
       console.error(e)
@@ -100,6 +111,8 @@ try {
   await click(host, 'accept')
   await wait(host, '#choose-game')
   await wait(guest, '#leave-room')
+  assert.equal(misses.size, 0)
+  if (!lan) console.log('Fresh invitation, polling and approval recovered after transient misses')
   console.log('Private request, reject, second request and approved WebRTC session passed')
   await click(host, 'choose-game')
   await click(host, 'vanilla')

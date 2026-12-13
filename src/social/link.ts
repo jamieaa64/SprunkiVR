@@ -12,20 +12,33 @@ type Invitation = {
 }
 export type Message = { type: string; [k: string]: unknown }
 export type Role = 'host' | 'guest'
-async function post(body: object) {
-  const r = await fetch('/api/room', {
-    method: 'POST',
-    credentials: 'omit',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
-  })
-  if (!r.headers.get('content-type')?.includes('application/json'))
-    throw Error('Room service unavailable. Restart the local server.')
-  const data: Invitation = await r.json()
-  if (data.error || !r.ok) throw Error(data.error || 'Server unavailable')
-  return data
+// A newly written invitation can briefly be missing on the next request.
+// Only repeat explicit lookup failures. Never replay an uncertain write
+// after a network error, a timeout or a server failure.
+const retryDelays = [250, 500, 850, 1300]
+async function post(body: { op: string; [key: string]: unknown }, current?: () => boolean) {
+  const signal = AbortSignal.timeout(10000)
+  const payload = JSON.stringify(body)
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch('/api/room', {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      signal,
+    })
+    if (!r.headers.get('content-type')?.includes('application/json'))
+      throw Error('Room service unavailable. Restart the local server.')
+    const data: Invitation = await r.json()
+    if (!r.ok) throw Error(data.error || 'Server unavailable')
+    if (!data.error) return data
+    const missing = data.error === 'Code expired or unavailable' || data.error === 'Request withdrawn'
+    if (!missing || !current || body.op === 'create' || attempt >= retryDelays.length)
+      throw Error(data.error)
+    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]))
+    if (!current()) throw new DOMException('Room closed', 'AbortError')
+  }
 }
 async function localDescription(pc: RTCPeerConnection) {
   await pc.setLocalDescription()
@@ -57,7 +70,10 @@ export function link(events: {
     pc: RTCPeerConnection | undefined,
     channel: RTCDataChannel | undefined
   let timer = 0,
-    version = 0
+    version = 0,
+    rejected = ''
+  const submit = (body: Parameters<typeof post>[0], v: number) =>
+    post(body, () => version === v && state !== 'connected')
   const send = (m: Message) => {
     if (state !== 'connected' || channel?.readyState !== 'open') return
     // Skip stale poses under load, but always deliver placements and releases.
@@ -79,7 +95,7 @@ export function link(events: {
     channel?.close()
     pc?.close()
     pc = channel = undefined
-    peer = token = code = ''
+    rejected = peer = token = code = ''
     request = undefined
     error = reason
     if (playing) events.ended()
@@ -144,14 +160,16 @@ export function link(events: {
     timer = window.setTimeout(() => leave('Could not connect. Try the same Wi-Fi.'), 16000)
   }
   async function poll(v: number) {
-    const data = await post({ op: role === 'host' ? 'check' : 'poll', code, token })
+    const data = await submit({ op: role === 'host' ? 'check' : 'poll', code, token }, v)
     if (v !== version || state === 'connected') return
     if (role === 'host') {
+      if (data.request === rejected) data.request = undefined
       if (request?.request !== data.request) {
         request = data.request ? data : undefined
         events.change()
       }
     } else if (data.status === 'rejected') {
+      token = '' // The host has already cleared this request.
       leave('Request rejected')
       return
     } else if (data.status === 'accepted') {
@@ -171,7 +189,7 @@ export function link(events: {
     run(async (v) => {
       const offer = invite ? await localDescription(connection(v)) : undefined
       if (v !== version) return
-      const data = await post({ op: invite ? 'join' : 'create', name, code: invite, offer })
+      const data = await submit({ op: invite ? 'join' : 'create', name, code: invite, offer }, v)
       if (v !== version) {
         // Cancelling during a POST must not occupy the only waiting place.
         void post({
@@ -198,8 +216,9 @@ export function link(events: {
     events.change()
     run(async () => {
       if (!accept) {
-        await post({ op: 'reject', token, code, request: pending.request })
+        await submit({ op: 'reject', token, code, request: pending.request }, v)
         if (v !== version) return
+        rejected = pending.request!
         state = 'hosting'
         events.change()
         await poll(v)
@@ -211,7 +230,7 @@ export function link(events: {
       const answer = await localDescription(rtc)
       if (v !== version) return
       deadline()
-      await post({ op: 'accept', token, code, request: pending.request, answer })
+      await submit({ op: 'accept', token, code, request: pending.request, answer }, v)
     })
   }
   return {
