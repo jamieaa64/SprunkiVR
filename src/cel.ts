@@ -122,8 +122,8 @@ export function portrait(parent: T.Group, rows: Ring[], frames: T.Texture[]) {
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   const material = paint(frames[0])
   parent.add(new T.Mesh(geometry, material))
-  return (blink: boolean, speaking: boolean) => {
-    material.uniforms.portrait.value = frames[Number(blink) + 2 * Number(speaking)]
+  return (blink: boolean, speaking: boolean, expression = frames) => {
+    material.uniforms.portrait.value = expression[Number(blink) + 2 * Number(speaking)]
   }
 }
 

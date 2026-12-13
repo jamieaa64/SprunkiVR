@@ -10,6 +10,8 @@ Playful and confident. Show enthusiasm with broad gestures and quick changes of 
 
 J began as a silent meadow visitor with a pair of glowing batons. J and [E](e.md) became playable in Blaster and Meadow Hop in version 0.2.
 
+On the Phase 2 meadow, J keeps the batons closer, tilts his head and presses his lips into an uneasy frown. The usual grin returns in daylight.
+
 ## Idea for another mode
 
 Celebrate a landing by drawing two arcs of light. Leave the musical parts to the band.

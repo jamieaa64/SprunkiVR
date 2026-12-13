@@ -34,7 +34,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 Phase 2 has scary images and sounds. **It starts off every time the page loads.**
 
 1. Open **Games → Regular Sprunki Games → Phase 2 off • Enable**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels.
-2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E walk along a cracked stone path beneath three watching eyes. You can still drop performers there to roam silently. Shuffle never puts him on stage.
+2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. To return to Phase 1 and hide Mr Black, choose **Games → Regular Sprunki Games → Phase 2 enabled • Turn off**. Clearing the stage alone keeps the current phase.
 
 Sprunki Blaster also uses Phase 2 imagery, so opening it asks for the same sum if the setting is off. Solving either prompt unlocks both for this page. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
@@ -92,7 +92,7 @@ const rex = createCompanion()
 scene.add(singer.root, hero.root, rex.root, createFigure('oren'))
 // Each frame, pass time in seconds, then vocal energy or signed walking stride.
 singer.animate(seconds, energy, inVR)
-hero.animate(seconds, stride, focused, talking)
+hero.animate(seconds, stride, focused, talking, worried)
 rex.animate(seconds, stride)
 ```
 
@@ -111,6 +111,8 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 [The runtime](src/runtime.ts) owns the Three.js renderer and one animation loop. [Tracking](src/tracking.ts) handles WebXR rays, hands, controllers and lost poses for every mode. Music stays on the Web Audio clock. Decoded loops are cached for up to ten performers, giving priority to anyone playing or waiting to join. The art and rigs remain local to the page.
 
 `npm run test:render` counts WebGL submissions and triangles over ten stereo frames in the Quest 3 emulator. Compare the same stage line-up with the same build settings. This measures work submitted to the renderer. Check frame pacing, comfort and hand tracking on a physical Quest as well.
+
+Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` checks that the backdrop stays still, compares the middle of all 20 animated faces with the scenery visible and hidden from two eye positions, and checks that J and E return to their usual expressions. To save a preview, set `ARCADE_PREVIEW` to an existing output directory.
 
 ### Static hosting and Vercel
 
@@ -131,6 +133,7 @@ npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
 npm run test:render
+npm run test:night
 ```
 
 The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.

@@ -1,11 +1,15 @@
 import * as T from 'three'
 
+// Millimetre-sized facial details need more depth precision at the back
+// of the stage than the default close-up camera used by the ride.
+export const stageNear = 0.1
+
 // One render loop for the flat screen and the headset. All tracking poses are
 // relative to this rig, so recentering moves the camera and both hands together.
 export function runtime(container: HTMLElement) {
   const scene = new T.Scene()
   const player = new T.Group()
-  const camera = new T.PerspectiveCamera(45, 1, 0.03, 80)
+  const camera = new T.PerspectiveCamera(45, 1, stageNear, 80)
   player.add(camera)
   scene.add(player)
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -14,6 +18,8 @@ export function runtime(container: HTMLElement) {
   container.append(renderer.domElement)
   const { xr } = renderer
   xr.enabled = true
+  // Avoid the coarsest peripheral shading as the player looks across the row.
+  xr.setFoveation(0.25)
   // viewpoint() measures the initial head pose itself, including height.
   xr.setReferenceSpaceType('local')
   let pending = false

@@ -332,7 +332,8 @@ function face(head: T.Group, e: boolean) {
   hairstyle(p, e)
   if (e) hood(p)
   p.finish(head)
-  return express
+  return (blink: boolean, speaking: boolean, worried: boolean) =>
+    express(blink, speaking, worried ? expressions(e, true) : undefined)
 }
 
 function paw(p: Piece, x: number, y: number, z: number, scale = 1) {
@@ -687,12 +688,18 @@ export function visitor(root: T.Group, e: boolean) {
   const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e) }))
   let greeting = 0,
     previous = 0
-  return (time: number, step: number, wave: boolean, talk: boolean) => {
-    greeting = T.MathUtils.damp(greeting, Number(wave), 14, Math.max(0, time - previous))
+  return (time: number, step: number, wave: boolean, talk: boolean, worried = false) => {
+    greeting = T.MathUtils.damp(
+      greeting,
+      Number(wave) * (worried ? 0.32 : 1),
+      14,
+      Math.max(0, time - previous),
+    )
     previous = time
-    express((time + (e ? 2 : 0)) % 4.1 < 0.135, talk && Math.sin(time * 19) > 0)
-    head.rotation.x = -0.165 + 0.022 * Math.sin(time * 3) + (talk ? 0.038 * Math.sin(time * 10) : 0)
-    head.rotation.z = 0.052 * step + greeting * 0.065
+    express((time + (e ? 2 : 0)) % 4.1 < 0.135, talk && Math.sin(time * 19) > 0, worried)
+    head.rotation.x =
+      (worried ? -0.045 : -0.165) + 0.022 * Math.sin(time * 3) + (talk ? 0.038 * Math.sin(time * 10) : 0)
+    head.rotation.z = 0.052 * step + greeting * 0.065 + (worried ? (e ? -0.085 : 0.064) : 0)
     if (train) train.rotation.y = step * 0.23 + Math.sin(time * 3) * 0.13
     for (const { s, foot, upper, elbow, stick } of limbs) {
       const lift = e || s === 1 ? greeting : 0
@@ -700,7 +707,8 @@ export function visitor(root: T.Group, e: boolean) {
       foot.rotation.x = s * step * 0.49
       foot.rotation.z = s * 0.073
       upper.rotation.x = -s * step * 0.35 - 0.1
-      upper.rotation.z = s * T.MathUtils.lerp(e ? 0.48 : 0.64, 1.27 + 0.17 * swing, lift)
+      upper.rotation.z =
+        s * T.MathUtils.lerp(worried ? 0.26 : e ? 0.48 : 0.64, 1.27 + 0.17 * swing, lift)
       elbow.rotation.x = T.MathUtils.lerp(e ? -0.84 : -0.47, -0.56, lift)
       elbow.rotation.z = s * T.MathUtils.lerp(0.07, 1.05 + 0.24 * swing, lift)
       stick?.(

@@ -96,7 +96,7 @@ function screen(parent: T.Group) {
   const texture = new T.CanvasTexture(c)
   texture.colorSpace = T.SRGBColorSpace
   const tube = new T.Mesh(new T.PlaneGeometry(270, 177), new T.MeshBasicMaterial({ map: texture }))
-  tube.position.set(0, 7, 123)
+  tube.position.set(0, 7, 128)
   parent.add(tube)
   let last = -1
   return (time: number) => {
@@ -348,9 +348,9 @@ export function nightFigure(index: number) {
         for (let j = 0; j < 3; j++) streak(body, -50 + j * 46, 266, 92, 109 + j * 21)
         face.orb('#341931', 0, -124, 150, 91, 40, 25)
         teeth(face, -125, 6, 73, 28, 178, 1)
-        const light = moving(head, 76, 0, 237, (p) => p.oval('#ff3f44', 0, 0, 0, 62, 8, 6), true)
+        const light = moving(head, 76, 0, 237, (p) => p.oval('#c45261', 0, 0, 0, 62, 8, 6), true)
         motions.push((t, a) => {
-          light.scale.y = 0.25 + a * 4
+          light.scale.y = 0.95 + a * 1.8
           light.position.y = Math.sin(t * 6) * 28
         })
       }
@@ -529,9 +529,9 @@ export function nightFigure(index: number) {
       const map = new T.CanvasTexture(canvas)
       const poster = new T.Mesh(
         new T.PlaneGeometry(122, 31),
-        new T.MeshBasicMaterial({ map, transparent: true }),
+        new T.MeshBasicMaterial({ map, alphaTest: 0.5 }),
       )
-      poster.position.set(0, 240, 109)
+      poster.position.set(0, 240, 113)
       model.add(poster)
       break
     }
@@ -749,7 +749,7 @@ export function nightFigure(index: number) {
       head.position.y += Math.sin(t * 3) * 10
     }
     if (n === 11) head.position.y += Math.sin(t * 4.5) * 21
-    if (n === 6) head.position.x = (Math.floor((t * 140) / 60) % 2 ? 1 : -1) * a * 20
+    if (n === 6) head.position.x = -Math.sin(phase * 0.5) * a * 20
     if (n === 9) head.rotation.z += a * Math.sin(phase * 3) * 0.22
     if (n === 12) head.position.y += Math.sin(phase * 0.5) * a * 28
     if (n === 16) head.position.y = 440

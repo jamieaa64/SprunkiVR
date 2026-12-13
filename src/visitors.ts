@@ -145,7 +145,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
   function drop(index: number, velocity?: Velocity) {
     cast.drop(index + 3, marker.position.x, marker.position.z, 0.18, velocity)
   }
-  function update(dt: number, time: number, hover: number) {
+  function update(dt: number, time: number, hover: number, night: boolean) {
     dt = Math.min(0.05, dt)
     cast.tick(dt)
     people.forEach((person, i) => {
@@ -165,7 +165,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
       if (i < 3) {
         model.position.y = bounce
         model.rotation.z = a.held ? 0.11 * Math.sin(time * 7) : 0
-        animate?.(time, step, focus || a.held || a.talking, a.talking)
+        animate?.(time, step, focus || a.held || a.talking, a.talking, night)
       } else if (!a.held) root.position.y += bounce
       shade.visible = true
       shade.position.set(a.x, bank.position.y + 0.008, a.z)

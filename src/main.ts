@@ -1,7 +1,7 @@
 import './style.css'
 import { fullscreen } from './fullscreen'
 import * as T from 'three'
-import { runtime } from './runtime'
+import { runtime, stageNear } from './runtime'
 import { Band } from './music'
 import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
@@ -122,7 +122,7 @@ async function start() {
     view.mode(xr)
     menu.reflect()
     if (!xr) {
-      camera.near = 0.03
+      camera.near = stageNear
       camera.aspect = innerWidth / innerHeight
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.337, 0.435 / camera.aspect)))
       camera.updateProjectionMatrix()
@@ -176,8 +176,8 @@ async function start() {
     pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
       shade.visible = occupant !== home
-      trim.material.color.set(roster[occupant]?.color ?? (night ? '#ff334e' : '#71e3bf'))
-      trim.material.emissive.set(night ? '#690c20' : '#000000')
+      trim.material.color.set(roster[occupant]?.color ?? (night ? '#ac506b' : '#71e3bf'))
+      trim.material.emissive.set(night ? '#270d1a' : '#000000')
     })
     band.sync(games.active ? [] : stageOnly(positions))
     status()
@@ -457,7 +457,7 @@ async function start() {
     start() {
       games.resetInput()
       cancel()
-      camera.near = 0.03
+      camera.near = stageNear
       camera.updateProjectionMatrix()
       layout()
     },
@@ -606,7 +606,7 @@ async function start() {
     timer(frame.seconds, band.running, frame.xr, band.duration)
     if (!drag) status()
     if (night) dusk?.step(time, frame.xr)
-    walkers.update(dt, time, hovered)
+    walkers.update(dt, time, hovered, night)
     players.forEach(
       (p, i) =>
         visible(i) &&

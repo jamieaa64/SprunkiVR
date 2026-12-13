@@ -37,8 +37,8 @@ export function tray(scene: T.Scene, players: { bench: T.Group; tileColor: strin
   return (positions: number[], night: boolean, held: number) => {
     for (const batch of batches) batch.count = 0
     bases.material.color.set(night ? '#2f1b35' : '#438d5a')
-    rims.material.color.set(night ? '#c04261' : '#fff7d7')
-    rims.material.emissive.set(night ? '#720f1b' : '#000000')
+    rims.material.color.set(night ? '#903b54' : '#fff7d7')
+    rims.material.emissive.set(night ? '#240c18' : '#000000')
     players.forEach(({ bench, tileColor }, i) => {
       if (!bench.visible) return
       bench.updateMatrix()

@@ -6,10 +6,10 @@ import { Sculpt, stone, glow } from './sculpt'
 // The red horizon, black hills and three eyes are landmarks from the supplied
 // Phase 2 backdrop. Place them at different depths for binocular parallax.
 function horizon(world: T.Group) {
-  const sky = new T.SphereGeometry(54, 48, 128)
+  const sky = new T.SphereGeometry(54, 36, 72)
   const colors: number[] = []
-  const low = new T.Color('#ff5739'),
-    red = new T.Color('#ce0820'),
+  const low = new T.Color('#a24857'),
+    red = new T.Color('#8b203b'),
     wine = new T.Color('#360015'),
     high = new T.Color('#09061a')
   const c = new T.Color()
@@ -21,9 +21,13 @@ function horizon(world: T.Group) {
     colors.push(c.r, c.g, c.b)
   }
   sky.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  world.add(
-    new T.Mesh(sky, new T.MeshBasicMaterial({ side: T.BackSide, vertexColors: true, fog: false })),
+  // Paint the sky before the solid scenery. It never writes depth.
+  const backdrop = new T.Mesh(
+    sky,
+    new T.MeshBasicMaterial({ side: T.BackSide, vertexColors: true, fog: false, depthWrite: false }),
   )
+  backdrop.renderOrder = -100
+  world.add(backdrop)
   const far = new Sculpt()
   for (let j = 0; j < 28; j++) {
     const a = (j * Math.PI) / 14
@@ -71,10 +75,11 @@ function watcher(parent: T.Group, x: number, y: number, z: number, k: number) {
   return (t: number, xr: boolean) => {
     // Raise the three central eyes above the walkers on the taller XR bank.
     const overhead = xr && z < -7
+    if (xr) t = 0
     cloud.scale.setScalar(k * (overhead ? 1.35 : 1))
     cloud.position.y = y + 0.042 * Math.sin(t * 0.87 + x) + (overhead ? 1.09 : 0)
     cloud.position.x = x * (overhead ? 1.22 : 1) + 0.11 * Math.sin(t * 0.29 + x)
-    const blink = Math.max(0, Math.cos(t * 0.78 + z * 3 + x)) ** 94
+    const blink = xr ? 0 : Math.max(0, Math.cos(t * 0.78 + z * 3 + x)) ** 94
     lid.scale.y = 1 - 0.97 * blink
     iris.position.x = 0.077 * Math.sin(t * 0.55 + x * 0.4)
   }
@@ -105,9 +110,8 @@ function thorn(p: Sculpt, x: number, y: number, z: number, h: number, lean: numb
   }
 }
 function valley(world: T.Group, random: () => number) {
-  const p = new Sculpt(),
-    fire = new Sculpt()
-  p.orb('#21132a', 0, -0.66, -2, 11, 1.03, 7.9)
+  const p = new Sculpt()
+  p.oval('#21132a', 0, -0.66, -2, 11, 1.03, 7.9)
   for (const s of [-1, 1]) {
     for (let i = 0; i < 8; i++) {
       const x = s * (3.56 + random() * 0.91),
@@ -134,57 +138,16 @@ function valley(world: T.Group, random: () => number) {
         0.006,
         5,
       )
-      if (i % 4 === 0) fire.oval('#e63d40', x, ground + h * 0.58, z + 0.039, 0.014, 0.019, 0.015)
     }
-  }
-  for (let i = 0; i < 86; i++) {
-    const x = random() * 5 - 2.5,
-      z = random() * 2.6 - 1.64
-    p.oval(
-      i % 2 ? '#311932' : '#171125',
-      x,
-      0.331,
-      z,
-      0.17 + random() * 0.17,
-      0.025,
-      0.09 + random() * 0.07,
-    )
   }
   p.finish(world, stone)
-  fire.finish(world, glow)
-}
-
-// A fracture branches as it crosses the stone, with a thin hot centre. It
-// sits below the visitors' contact shadows, never coplanar with the path.
-function crack(
-  p: Sculpt,
-  light: Sculpt,
-  x: number,
-  z: number,
-  length: number,
-  s: number,
-  random: () => number,
-) {
-  for (let j = 0; j < 5; j++) {
-    const nx = x + length * (random() - 0.5) * 0.46,
-      nz = z + s * length * 0.2
-    const w = 0.03 * (1 - j * 0.15)
-    p.branch('#160c20', [x, -0.006, z], [nx, -0.006, nz], w, w * 0.8, 5)
-    light.branch('#ff4144', [x, w - 0.003, z], [nx, w * 0.8 - 0.003, nz], w * 0.36, w * 0.29, 6)
-    if (j === 2) {
-      p.branch('#1c0a1d', [x, 0, z], [x + 0.139, 0, z - 0.05], 0.016, 0)
-      light.branch('#ef283b', [x, 0.018, z], [x + 0.11, 0.005, z - 0.043], 0.006, 0)
-    }
-    x = nx
-    z = nz
-  }
 }
 
 function path(bank: T.Group, random: () => number) {
   const p = new Sculpt(),
     light = new Sculpt()
   p.solid('#231626', new RoundedBoxGeometry(6.16, 1.37, 2.62, 2, 0.19).translate(0, -0.79, 0))
-  light.solid('#ed2844', new RoundedBoxGeometry(6.24, 0.14, 2.78, 2, 0.06).translate(0, -0.193, 0))
+  light.solid('#79304c', new RoundedBoxGeometry(6.24, 0.14, 2.78, 2, 0.06).translate(0, -0.193, 0))
   p.solid('#46314e', new RoundedBoxGeometry(6.35, 0.183, 2.88, 3, 0.087).translate(0, -0.092, 0))
   // Stagger paving stones on a winding trail, leaving the walk plane level.
   for (let i = 0; i < 17; i++) {
@@ -193,18 +156,15 @@ function path(bank: T.Group, random: () => number) {
     for (const s of [-1, 1]) {
       const px = x + s * 0.06,
         pz = z + 0.181 * s
-      const tile = new T.CylinderGeometry(0.21, 0.24, 0.05, 6)
+      const tile = new T.CylinderGeometry(0.17, 0.18, 0.05, 6)
       tile
         .scale(0.93, 1, 0.89)
         .rotateY(0.1 + random() * 0.35)
-        .translate(px, -0.023 + random() * 0.003, pz)
+        .translate(px, -0.019, pz)
       p.solid(['#775570', '#674565', '#5f415c'][i % 3], tile)
     }
   }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      crack(p, light, -2.82 + i * 0.68 + random() * 0.19, 1.327 * s, 0.31 + random() * 0.52, -s, random)
-    }
     // A broken fence behind the walkers, beyond the last valid drop.
     for (let i = 0; i < 4; i++) {
       const x = s * (1.968 + 0.34 * i),
@@ -242,7 +202,7 @@ function dais(row: T.Group, random: () => number) {
   const p = new Sculpt(),
     light = new Sculpt()
   p.solid('#211426', new RoundedBoxGeometry(4.32, 0.71, 0.88, 2, 0.093).translate(0, -0.578, 0.05))
-  light.solid('#e92946', new RoundedBoxGeometry(4.44, 0.067, 0.908, 2, 0.029).translate(0, -0.304, 0.05))
+  light.solid('#79304c', new RoundedBoxGeometry(4.44, 0.067, 0.908, 2, 0.029).translate(0, -0.304, 0.05))
   p.solid('#44314c', new RoundedBoxGeometry(4.49, 0.123, 0.98, 3, 0.054).translate(0, -0.222, 0.05))
   for (let j = -10; j <= 10; j++) {
     const x = j * 0.207
@@ -254,13 +214,7 @@ function dais(row: T.Group, random: () => number) {
       0.046,
       5,
     )
-    if (j % 2) light.oval('#ff5940', x, -0.281, 0.509, 0.024, 0.041, 0.018)
-  }
-  for (let i = -3; i <= 3; i++) {
-    const x = i * 0.565,
-      z = i * i * 0.011
-    const ring = new T.TorusGeometry(0.268, 0.009, 6, 38).rotateX(Math.PI * 0.5).translate(x, -0.11, z)
-    light.solid('#ff6362', ring)
+    if (j % 2) light.oval('#ae5b68', x, -0.281, 0.509, 0.024, 0.041, 0.018)
   }
   p.finish(row, stone)
   light.finish(row, glow)
@@ -283,46 +237,19 @@ export function nightscape(scene: T.Scene, row: T.Group, bank: T.Group) {
     watcher(world, -6.92, 2.2, -3.43, 1.28),
     watcher(world, 6.92, 2.2, -3.43, 1.28),
   ]
-  const key = new T.DirectionalLight('#fff2e8', 2.12),
-    rim = new T.DirectionalLight('#ff383d', 4)
+  // Soft, steady light across the whole mix. No moving embers in front of
+  // faces, narrow glowing seams on the paving or changes to light intensity.
+  const key = new T.DirectionalLight('#fff2eb', 1.76),
+    rim = new T.DirectionalLight('#db788f', 1.06)
   key.position.set(-3, 6, 5)
   rim.position.set(1, 3, -4)
-  world.add(key, rim, new T.HemisphereLight('#f7dfff', '#8062ab', 1.48))
-  const sparks = new Sculpt()
-  for (let i = 0; i < 112; i++) {
-    const x = (i % 2 ? -1 : 1) * (2.04 + random() * 2.35)
-    const y = random() * 2.8,
-      z = -6.45 + random() * 7.13
-    sparks.oval(i % 4 ? '#fa3434' : '#ffab60', x, y, z, 0.006, 0.006 + random() * 0.013, 0.006, 0.31)
-  }
-  const motes = sparks.finish(world, glow)
-  // A second, distant layer comes into view when looking up or behind in VR.
-  for (let i = 0; i < 165; i++) {
-    const angle = random() * Math.PI * 2
-    const distance = 7 + random() * 7
-    const radius = 0.006 + random() * 0.015
-    sparks.oval(
-      i % 5 ? '#a32337' : '#f16155',
-      Math.sin(angle) * distance,
-      1.5 + random() * 9,
-      Math.cos(angle) * distance,
-      radius,
-      radius * 1.7,
-      radius,
-      0.43,
-    )
-  }
-  const embers = sparks.finish(world, glow)
+  world.add(key, rim, new T.HemisphereLight('#f0e2ff', '#9986ac', 1.68))
   return {
     show(on: boolean) {
       world.visible = platform.visible = trail.visible = on
     },
     step(t: number, xr: boolean) {
       for (const eye of eyes) eye(t, xr)
-      motes.position.set(0.095 * Math.sin(t * 0.74), 0.16 * Math.sin(t * 0.91), 0.046 * Math.sin(t))
-      embers.rotation.y = 0.031 * t
-      embers.position.y = 0.28 * Math.sin(t * 0.32)
-      rim.intensity = 3.57 + Math.sin(t * 2.3) * 0.29
     },
   }
 }
