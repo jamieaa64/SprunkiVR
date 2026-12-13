@@ -7,8 +7,19 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 let server
 try {
   const standalone = process.argv.includes('--standalone')
-  if (standalone) process.env.SCRATCH_DIR = 'dist/no-local-files'
-  server = await preview({ preview: { host: '127.0.0.1', port: 4175 } })
+  server = await preview({
+    preview: { host: '127.0.0.1', port: 4175 },
+    plugins: standalone
+      ? [
+          {
+            name: 'simulate-missing-bank',
+            configurePreviewServer(server) {
+              server.middlewares.use('/band/available', (_, res) => res.end('false'))
+            },
+          },
+        ]
+      : [],
+  })
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = []
   page.on('pageerror', (err) => {
@@ -53,7 +64,7 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0])
   const local = await (await page.request.get(new URL('/band/available', page.url()).href)).json()
-  if (standalone) assert.equal(local, false)
+  assert.equal(local, !standalone)
   await page.waitForSelector('#vanilla:visible')
   await page.click('#other')
   assert.ok(await page.isVisible('#empty'))

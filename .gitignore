@@ -6,3 +6,5 @@ dist/
 *.sb3
 *.wav
 .env*
+!public/band/*.wav
+.vercel/

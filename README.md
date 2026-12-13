@@ -1,6 +1,6 @@
 # SprunkiVR
 
-A local music stage for desktop, touch and Quest 3. It uses Meta’s Immersive Web SDK, Three.js and Web Audio. The Mac serves the game, and each browser plays its own mix.
+A browser music stage for desktop, touch and Quest 3. It uses Meta’s Immersive Web SDK, Three.js and Web Audio. The game runs from static files and each browser plays its own mix.
 
 ## Start on the Mac
 
@@ -57,9 +57,13 @@ Use one of the simulator links above with the development server and choose **En
 
 ## Phase 1 assets and timing
 
-With the existing Scratch extraction in `../extracted`, the local servers serve the 19 Phase 1 performers listed in `src/cast.mjs`. To use another location, set `SCRATCH_DIR` to the directory holding `project.json` and its WAV and SVG files. The local middleware allows only two phrases and three icon states per performer, 38 WAVs and 57 SVGs in total. Slot 20 and the phase switch are excluded.
+The 19 Phase 1 performers in `src/cast.mjs` use the supplied **Incredibox – Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
 
-The help button identifies the active sound bank. The Git repository and static build omit the Scratch assets. Without the extraction, or when hosting just `dist/`, the stage uses three built-in synth parts and alternate performers.
+`public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. Slot 20 and the phase switch are excluded. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
+
+### Static hosting and Vercel
+
+A clean checkout includes the full game. Use the Vite preset, `npm run build` and output directory `dist`. No backend, local extraction, development certificate or environment variables are needed. The build includes the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR.
 
 The Scratch project alternates two 16-beat phrases at 200 BPM. The game joins each pair into a 9.6-second buffer. Web Audio schedules each voice at the correct phrase offset and drives the display and movement. The 3D poses interpret the supplied costumes. Oren, Gray, Simon and the computer use timed sequences. Other rigs animate features such as the cymbal, bucket, flowers and visor from the recorded accents and beat.
 

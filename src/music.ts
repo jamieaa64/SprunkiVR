@@ -78,7 +78,7 @@ export class Band {
     try {
       this.original = (await (await fetch('./band/available')).json()) === true
     } catch {
-      /* Static hosting has no local asset route. */
+      /* A missing asset bank selects the portable synths. */
     }
   }
 

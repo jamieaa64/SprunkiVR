@@ -471,7 +471,7 @@ async function start() {
       'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
         'The first voice starts immediately. A clock marks voices waiting for the next loop. Drag J, E or the little T-rex to move them without changing the music.' +
         '\n\n' +
-        (band.original ? 'Local Scratch audio · Phase 1' : 'Built-in synths'),
+        (band.original ? 'Phase 1 · Sprunki by NyankoBfLol' : 'Built-in synths'),
     )
   element('clear').onclick = () => {
     positions.fill(home)
