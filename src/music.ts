@@ -118,9 +118,7 @@ export class Band {
     })
   }
 
-  get beat() {
-    return this.ctx && this.sources.length
-      ? (Math.max(0, this.ctx.currentTime - this.start) * 16) / phrase
-      : 0
+  get seconds() {
+    return this.ctx && this.sources.length ? Math.max(0, this.ctx.currentTime - this.start) : 0
   }
 }

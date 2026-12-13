@@ -35,21 +35,60 @@ try {
     }
   `,
   })
+  const icons = new Set()
+  page.on('response', (response) => {
+    if (
+      response.ok() &&
+      response.headers()['content-type'] === 'image/svg+xml' &&
+      response.url().includes('/band/')
+    )
+      icons.add(response.url())
+  })
   await page.goto(server.resolvedUrls.local[0])
   const local = await (await page.request.get(new URL('/band/available', page.url()).href)).json()
   if (standalone) assert.equal(local, false)
   await page.waitForSelector('#mix:visible', { timeout: 15000 })
   assert.equal(await page.locator('.name').first().innerText(), local ? 'Oren' : 'Boom')
+  await page.waitForLoadState('networkidle')
+  if (local) assert.equal(icons.size, 9, 'three Scratch icon states for each performer')
+  else assert.equal(icons.size, 0)
+  const count = async (n) =>
+    assert.match(await page.locator('#hint').innerText(), new RegExp(n ? '^' + n + ' / 7' : '^Drag'))
+  const drag = async (x, y, toX, toY) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(toX, toY, { steps: 6 })
+    await page.mouse.up()
+  }
+  await drag(406, 417, 100, 460)
+  await count(0)
+  assert.equal(
+    await page.evaluate(() => starts.length),
+    0,
+    'missing the stage must keep the tile silent',
+  )
   await page.mouse.move(406, 417)
   await page.mouse.down()
   await page.mouse.move(220, 280, { steps: 6 })
+  const first = page.locator('.name').first()
+  assert.equal(await first.getAttribute('aria-pressed'), 'false')
   await page.mouse.up()
+  assert.equal(await first.getAttribute('aria-pressed'), 'true')
   await page.waitForFunction(() => starts.length === 3)
   const sounds = await page.evaluate(() => starts)
   assert.ok(sounds.every(([t, d, audible]) => t === sounds[0][0] && d === 9.6 && audible))
-  const count = async (n) =>
-    assert.match(await page.locator('#hint').innerText(), new RegExp(n ? '^' + n + ' / 7' : '^Drag'))
   await count(1)
+  await page.mouse.click(640, 454)
+  await count(2)
+  await drag(225, 200, 640, 200)
+  await count(2)
+  assert.equal(
+    await page.evaluate(() => starts.length),
+    3,
+    'swapping performers must preserve the clock',
+  )
+  await page.mouse.click(640, 200)
+  assert.equal(await first.getAttribute('aria-pressed'), 'false')
   await page.mouse.click(225, 200)
   await count(0)
   await page.click('#mix')
@@ -59,7 +98,9 @@ try {
   await page.click('#sound')
   await page.click('#clear')
   await count(0)
-  console.log('Desktop drag, tap, clear, shuffle, mute and synchronized audio passed')
+  console.log(
+    'Icons, missed drop, placement, swap, removal, clear, shuffle, mute and synchronized audio passed',
+  )
   await page.click('#vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden, null, {
     timeout: 7000,

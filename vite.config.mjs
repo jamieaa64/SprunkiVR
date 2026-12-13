@@ -2,16 +2,25 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
-// Serve only the six selected stems. Never expose the parent tree or copy
+// Serve just the selected stems and icon states. Never expose the parent tree or copy
 // Scratch assets into a distributable build.
 function localBand(server) {
   const folder = resolve(process.env.SCRATCH_DIR || '../extracted')
   const file = resolve(folder, 'project.json')
   const tracks = new Map()
+  const icons = new Map()
   if (existsSync(file)) {
     const { targets } = JSON.parse(readFileSync(file, 'utf8'))
     const roles = ['Orange (Oren)', 'Gray (Gray)', 'Yellow (Simon)']
+    const costumes = targets.find((t) => t.name === 'Icons')?.costumes ?? []
     for (const [index, name] of roles.entries()) {
+      const number = ['01', '06', '14'][index]
+      for (const variant of ['a', 'b', 'c']) {
+        const svg = costumes.find((c) => c.name === number + '-' + variant)?.md5ext
+        if (/^[0-9a-f]{32}\.svg$/.test(svg) && existsSync(resolve(folder, svg))) {
+          icons.set(index + '-' + variant + '.svg', resolve(folder, svg))
+        }
+      }
       const target = targets.find((t) => t.name === name)
       for (const phrase of [0, 1]) {
         const wav = target?.sounds[phrase]?.md5ext
@@ -29,6 +38,10 @@ function localBand(server) {
     if (key === 'available') {
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify(ready))
+    } else if (ready && icons.has(key)) {
+      res.setHeader('Content-Type', 'image/svg+xml')
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+      res.end(readFileSync(icons.get(key)))
     } else if (ready && tracks.has(key)) {
       res.setHeader('Content-Type', 'audio/wav')
       res.end(readFileSync(tracks.get(key)))

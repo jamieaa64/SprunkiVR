@@ -69,16 +69,15 @@ async function start() {
       root.scale.setScalar(active ? 0.93 : renderer.xr.isPresenting ? 0.79 : 1)
       root.rotation.y = -root.position.x * (renderer.xr.isPresenting ? 0.45 : 0.16)
     })
-    pods.forEach(({ marker, trim, shade }, i) => {
+    pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
-      marker.visible = occupant === home
-      shade.visible = !marker.visible
+      shade.visible = occupant !== home
       trim.material.color.set(colors[occupant] ?? '#71e3bf')
     })
     const count = positions.filter((p) => p !== home).length
     hint.textContent = count
       ? count + ' / 7 on stage · Tap a performer to remove'
-      : 'Drag a character onto a stage spot'
+      : 'Drag an icon onto a + to bring it to life'
     band.sync(positions)
   }
   layout()
@@ -103,10 +102,27 @@ async function start() {
     raycaster.setFromCamera(mouse, camera)
     return raycaster.ray
   }
+  const tileBounds = new T.Box3(new T.Vector3(-0.285, 0, -0.17), new T.Vector3(0.285, 0.59, 0.17))
+  const tileRay = new T.Ray()
+  const inverse = new T.Matrix4()
   function hitPlayer(ray: T.Ray) {
     let best = Infinity,
       hit = home
     players.forEach(({ root }, i) => {
+      // The selector has square corners. Use its local box so that a grab
+      // just above the tile cannot steal a drop intended for the row.
+      if (positions[i] === home) {
+        root.updateWorldMatrix(true, false)
+        inverse.copy(root.matrixWorld).invert()
+        if (tileRay.copy(ray).applyMatrix4(inverse).intersectsBox(tileBounds)) {
+          const distance = root.position.distanceTo(ray.origin)
+          if (distance < best) {
+            best = distance
+            hit = i
+          }
+        }
+        return
+      }
       for (const height of [0.17, 0.42]) {
         temp.copy(root.position)
         temp.y += height * root.scale.y
@@ -125,7 +141,12 @@ async function start() {
     pods.forEach(({ pod }, i) => {
       pod.getWorldPosition(temp)
       temp.y += 0.1
-      const dist = ray.distanceToPoint(temp)
+      let dist = ray.distanceToPoint(temp)
+      // An occupied spot also accepts a drop on the performer's face.
+      if (positions.includes(i)) {
+        temp.y += 0.31
+        dist = Math.min(dist, ray.distanceToPoint(temp))
+      }
       if (dist < best) {
         best = dist
         hit = i
@@ -159,7 +180,10 @@ async function start() {
       slot: home,
     }
     canvas.style.cursor = 'grabbing'
-    hint.textContent = 'Release on a spot to play · Drop outside to remove'
+    hint.textContent =
+      positions[player] === home
+        ? 'Release on a + to play'
+        : 'Release on a spot to move · Drop outside to remove'
   }
   function move(id: Control, ray: T.Ray) {
     if (!drag) {
@@ -177,7 +201,7 @@ async function start() {
       root.position.y += 0.12
     } else {
       ray.at(drag.distance, root.position)
-      root.position.y -= 0.23
+      root.position.y -= positions[drag.player] === home ? 0.28 : 0.23
     }
   }
   function release(id: Control, ray: T.Ray) {
@@ -310,7 +334,7 @@ async function start() {
   element('help').onclick = () =>
     show(
       'How to play',
-      'Drag a performer onto a + spot, or tap to add them. Move one onto another to swap. Tap a singer on stage to send them home.\n\nOn Quest, point and hold the trigger to drag, then release. A quick trigger tap also works.\n\n' +
+      'Drag a square icon onto a + spot, or tap the icon. The performer comes to life on the stage. Swap two by dragging one onto the other. Tap a performer to turn them back into an icon.\n\nOn Quest, point and hold the trigger to drag, then release. A quick trigger tap also works.\n\n' +
         players.map(({ label }) => label.title).join('\n') +
         '\n\n' +
         (band.original ? 'Local Scratch audio · Phase 1' : 'Built-in synths'),
@@ -344,12 +368,14 @@ async function start() {
     cancel()
   }
   class Performance extends createSystem({}) {
-    update(_dt: number, time: number) {
+    update(dt: number, time: number) {
+      const frame = { dt, seconds: band.seconds, xr: renderer.xr.isPresenting, original: band.original }
       players.forEach((p, i) =>
-        p.animate(time, band.beat, positions[i] !== home, hovered === i || drag?.player === i),
+        p.animate(frame, positions[i] !== home, hovered === i, drag?.player === i),
       )
       pods.forEach(({ marker, ring }, i) => {
         ring.visible = drag?.slot === i
+        marker.visible = !ring.visible && !positions.includes(i)
         marker.position.y = 0.193 + 0.012 * Math.sin(time * 2 + i)
       })
     }
