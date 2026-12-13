@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { balloon, bubbles } from './air'
+import { decorate, wrapPresents } from './festive'
+import { blanket, anger, sadness, joy, nerves } from './reactions'
 import { group, bake, ball, box, disk, cone, clamp } from '../../arcade/common'
 
 const { sin, cos, PI } = Math
@@ -29,6 +31,10 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  angry: anger,
+  sad: sadness,
+  happy: joy,
+  scared: nerves,
   look(g) {
     const glasses = group(g)
     box(glasses, ink, 0, 0.005, 0, 0.17, 0.036, 0.061)
@@ -237,6 +243,9 @@ function bear(g: T.Group) {
 }
 
 const toys: Record<string, Build> = {
+  decorate,
+  'wrap presents': wrapPresents,
+  boo: blanket,
   birthday: cake,
   bubbles,
   'brush teeth'(g) {

@@ -49,6 +49,25 @@ test('children can spell everyday words and longer phrases without shortcuts', (
   assert.deepEqual(names('look around, look left then look up'), ['look', 'look left', 'look up'])
   assert.deepEqual(names('Simon says look!'), ['look'])
 })
+test('Christmas, boo and feelings have separate routines without stealing longer phrases', () => {
+  assert.equal(commands[80].name, 'jump once')
+  assert.deepEqual(names('Decorate a Christmas tree then wrap Christmas presents'), [
+    'decorate',
+    'wrap presents',
+  ])
+  assert.deepEqual(names('wrap a gift then decorate'), ['wrap presents', 'decorate'])
+  assert.deepEqual(names('wrap a Christmas present then wrap gift'), ['wrap presents', 'wrap presents'])
+  assert.deepEqual(names('Boo! Peek a boo!'), ['boo', 'peekaboo'])
+  assert.deepEqual(names('be angry, sad, happy and scared'), ['angry', 'sad', 'happy', 'scared'])
+  assert.deepEqual(names('happy birthday, stomp, cry and cheer'), ['birthday', 'stomp', 'cry', 'cheer'])
+  assert.deepEqual(names('mad, unhappy, glad, frightened'), ['angry', 'sad', 'happy', 'scared'])
+  assert.ok(
+    validMessage(
+      { type: 'says', moves: routine('decorate, wrap presents, boo, angry, sad, happy, scared') },
+      'guest',
+    ),
+  )
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

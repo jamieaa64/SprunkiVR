@@ -45,9 +45,16 @@ function eyebrow(head: T.Group, side: number) {
   const brow = shape(head, ink, side * 0.079, 0.099, 0.148, 1, 1, 1, arch)
   brow.rotation.order = 'YXZ'
   brow.rotation.set(-0.55, side * 0.45, side * 0.07)
-  return (browHeight: number) => {
+  let previous: Walker['mood']
+  return (browHeight: number, mood?: Walker['mood']) => {
+    if (previous !== mood) {
+      previous = mood
+      const slope = mood === 'angry' ? 0.69 : mood === 'sad' ? -0.55 : mood === 'scared' ? -0.31 : 0.07
+      brow.rotation.z = side * slope
+      brow.scale.set(mood ? 1.46 : 1, mood === 'angry' ? 2.86 : mood ? 1.76 : 1, 1)
+    }
     brow.position.y = 0.099 + browHeight
-    brow.position.z = 0.148 - browHeight * 0.7
+    brow.position.z = mood ? 0.186 - browHeight * 0.6 : 0.148 - browHeight * 0.7
   }
 }
 
@@ -61,10 +68,16 @@ function mouth(head: T.Group) {
   flat.rotation.z = Math.PI / 2
   const closed = shape(pivot, ink, 0, 0, 0, 1, 1, 1, smile)
   const open = shape(pivot, ink, 0, 0, 0, 1, 1, 1, wedge)
-  return (pose: 'round' | 'line' | 'smile' | 'grin', width = 1, height = 1) => {
+  let frowning = false
+  return (pose: NonNullable<Walker['mouth']>, width = 1, height = 1) => {
     oval.visible = pose === 'round'
     flat.visible = pose === 'line'
-    closed.visible = pose === 'smile'
+    closed.visible = pose === 'smile' || pose === 'frown'
+    if (frowning !== (pose === 'frown')) {
+      frowning = pose === 'frown'
+      closed.rotation.z = frowning ? Math.PI : 0
+      closed.scale.y = frowning ? 2.15 : 1
+    }
     open.visible = pose === 'grin'
     pivot.scale.set(width, height, 1)
   }
@@ -74,9 +87,9 @@ export function expression(head: T.Group, n: number, color: string, ears: T.Grou
   const pair = eyes(head, n, color)
   const brows = [eyebrow(head, -1), eyebrow(head, 1)]
   const lips = mouth(head)
-  function lids(angle: number, brow = 0, squint = false) {
-    pair.pose(angle, squint)
-    for (const setBrow of brows) setBrow(brow)
+  function lids(angle: number, brow = 0, squint = false, mood?: Walker['mood']) {
+    pair.pose(angle, squint, mood === 'scared')
+    for (const setBrow of brows) setBrow(brow, mood)
   }
   // Each function translates one performer's Phase 1 costume into a pose.
   function kick(frame: number) {
@@ -120,8 +133,11 @@ export function expression(head: T.Group, n: number, color: string, ears: T.Grou
       head.rotation.set(-0.18, 0, 0)
       if (teeth) teeth.visible = false
       for (const ear of ears) ear.rotation.z = -Math.sign(ear.position.x) * 0.69
-      lids(walker.eyesClosed || walker.kiss > 0.4 ? 1.57 : -0.94)
-      if (walker.mouth) lips(walker.mouth)
+      const mood = walker.mood
+      const open = mood === 'angry' ? -0.34 : mood === 'sad' ? -0.6 : mood === 'scared' ? -1.45 : -0.94
+      const rise = mood === 'angry' ? -0.049 : mood === 'scared' ? 0.016 : mood === 'sad' ? -0.018 : 0
+      lids(walker.eyesClosed || walker.kiss > 0.4 ? 1.57 : open, rise, false, mood)
+      if (walker.mouth) lips(walker.mouth, mood === 'happy' ? 1.28 : 1)
       else if (walker.kiss > 0.4) lips('round', 0.69, 0.64)
       else if (walker.talking) lips('grin', 1, 0.72 + 0.27 * Math.sin(performance.now() * 0.021))
       else lips('smile')

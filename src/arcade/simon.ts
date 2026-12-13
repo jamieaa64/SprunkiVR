@@ -12,6 +12,23 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'decorate') {
+    if (time < 1.3) return 'Decorate!'
+    if (time < 4.9) return 'Baubles!'
+    if (time < 6.2) return 'Star on top!'
+    return 'Merry Christmas!'
+  }
+  if (action === 'wrap presents') {
+    if (time < 2.3) return 'Wrap presents!'
+    if (time < 3.4) return 'Tie a bow!'
+    if (time < 6.3) return 'One more!'
+    return 'All wrapped!'
+  }
+  if (action === 'boo') {
+    if (time < 1.7) return 'BOO!'
+    if (time < 4.4) return 'Where are you?'
+    return 'There you are!'
+  }
   if (action === 'die') {
     if (time < 2.35) return 'Oh no!'
     if (time < 4.8) return 'An angel!'

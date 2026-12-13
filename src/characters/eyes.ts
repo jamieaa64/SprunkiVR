@@ -26,6 +26,8 @@ const geometry = pair()
 // pixel size, even when the viewer looks across the row at a shallow angle.
 export class EyePaint extends T.MeshStandardMaterial {
   private readonly lid = new T.Vector3(1, 0, 0)
+  private readonly pupil: T.Vector4
+  private readonly resting: T.Vector2
   constructor(index: number, color: string) {
     super({ color, roughness: 0.66 })
     const pupil = new T.Vector4(
@@ -34,6 +36,8 @@ export class EyePaint extends T.MeshStandardMaterial {
       index === 6 ? Math.cos(0.39) : index === 17 ? Math.cos(0.5) : 2,
       index === 7 ? 0.25 : 0,
     )
+    this.pupil = pupil
+    this.resting = new T.Vector2(pupil.x, pupil.y)
     this.onBeforeCompile = (shader) => {
       shader.uniforms.lid = { value: this.lid }
       shader.uniforms.pupil = { value: pupil }
@@ -78,7 +82,9 @@ export class EyePaint extends T.MeshStandardMaterial {
         )
     }
   }
-  pose(angle: number, squint: boolean) {
+  pose(angle: number, squint: boolean, startled = false) {
+    this.pupil.x = startled ? 0.966 : this.resting.x
+    this.pupil.y = startled ? 0.966 : this.resting.y
     this.lid.set(Math.cos(angle), Math.sin(angle), Number(squint))
   }
 }

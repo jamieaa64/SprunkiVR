@@ -2,6 +2,8 @@ import * as T from 'three'
 import { dayFigure, type Walker } from '../day'
 import { musician } from '../catalog.mjs'
 import { finale } from './finale'
+import { treeHand, wrappingHand } from './festive'
+import { blanketHand, peek, happyBounce } from './reactions'
 import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
@@ -234,7 +236,8 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     let z = 0,
       concealed = false,
       wash = 0,
-      scrub = 0
+      scrub = 0,
+      wipe = 0
     let x = 0,
       y = 0,
       sx = 1,
@@ -255,6 +258,124 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'boo': {
+        const leap = arc(clamp((p - 0.082) / 0.17, 0, 1))
+        const startle = smooth(p, 0.047, 0.1) - smooth(p, 0.85, 0.94)
+        const crouch = smooth(p, 0.224, 0.283) - smooth(p, 0.819, 0.94)
+        const hiding = crouch * (1 - peek(p))
+        const jumpy = sin(111 * p) * hiding
+        sy +=
+          leap * 0.132 - 0.221 * hiding - 0.106 * crouch - 0.151 * sin(Math.PI * smooth(p, 0.031, 0.082))
+        sx -= 0.053 * hiding
+        y = 0.439 * leap
+        x = 0.015 * jumpy
+        hz = 0.053 * jumpy + 0.105 * peek(p) * crouch
+        hx = -0.13 * leap + 0.29 * hiding
+        lift = 0.409 * leap + 0.245 * hiding
+        spread = 0.097 * leap - 0.111 * hiding
+        depth = 0.208 * hiding
+        face.eyesClosed = p > 0.249 && p < 0.476
+        if (startle > 0.12) face.mood = 'scared'
+        face.mouth = startle > 0.3 ? 'round' : p > 0.84 ? 'grin' : 'smile'
+        break
+      }
+      case 'angry': {
+        const stomp = sin(3 * a)
+        const pound = abs(stomp)
+        if (e > 0.12) face.mood = 'angry'
+        face.eyesClosed = false
+        face.mouth = e > 0.12 ? 'frown' : 'smile'
+        step = e * stomp
+        stride = 0.131
+        sy -= e * (0.14 - 0.105 * pound)
+        sx += e * 0.07
+        hx = 0.087 * e
+        hz = -0.107 * step
+        x = 0.011 * e * sin(15 * a)
+        lift = e * 0.104 * (1 - pound)
+        spread = e * (0.031 + 0.052 * pound)
+        depth = 0.103 * e
+        roll = step * 0.53
+        break
+      }
+      case 'sad': {
+        wipe = smooth(p, 0.528, 0.635) - smooth(p, 0.723, 0.811)
+        if (e > 0.18) face.mood = 'sad'
+        face.mouth = e > 0.18 ? 'frown' : 'smile'
+        face.eyesClosed = wipe > 0.74
+        sy -= e * 0.098
+        hx = 0.179 * e + 0.05 * sin(4 * a) * e
+        hz = -0.158 * e + 0.211 * wipe
+        lift = -0.084 * e + 0.162 * wipe
+        spread = -0.056 * e
+        depth = 0.09 * e
+        roll = 1.16 * wipe
+        break
+      }
+      case 'happy': {
+        const bounce = happyBounce(p)
+        if (e > 0.12) face.mood = 'happy'
+        face.mouth = 'grin'
+        face.eyesClosed = bounce > 0.84
+        hx = -0.097 * e
+        hz = 0.178 * e * sin(2 * a)
+        y = 0.147 * e * bounce
+        sy += e * (0.198 * bounce - 0.151)
+        rz = -0.123 * e * sin(2 * a)
+        lift = e * (0.094 + 0.291 * bounce)
+        spread = 0.107 * e
+        step = e * sin(2 * a)
+        stride = 0.047
+        break
+      }
+      case 'scared': {
+        const shiver = e * sin(19 * a)
+        if (e > 0.12) face.mood = 'scared'
+        face.eyesClosed = false
+        face.mouth = e > 0.12 ? 'round' : 'smile'
+        hy = e * (0.59 * sin(2 * a) + 0.038 * shiver)
+        hz = 0.056 * shiver
+        hx = -0.105 * e
+        x = 0.018 * shiver
+        sy += e * (-0.132 + 0.037 * cos(3 * a))
+        lift = 0.102 * e + 0.014 * shiver
+        spread = -0.126 * e
+        depth = 0.149 * e
+        roll = 0.104 * shiver
+        break
+      }
+      case 'decorate': {
+        const enter = smooth(p, 0, 0.13) - smooth(p, 0.9, 1)
+        const reach = smooth(p, 0.652, 0.736) - smooth(p, 0.766, 0.83)
+        const proud = smooth(p, 0.78, 0.83) - smooth(p, 0.903, 1)
+        x = -0.202 * enter + 0.033 * reach
+        y = 0.241 * reach + 0.068 * proud * abs(sin(7 * a))
+        step = sin(8 * a) * (1 - e) * enter
+        stride = 0.071
+        hy = 0.54 * enter - 0.53 * proud
+        hx = enter * (0.26 - 0.58 * smooth(p, 0.24, 0.72)) + 0.31 * proud
+        sy += 0.087 * reach
+        spread = 0.036 * enter + 0.071 * proud
+        depth = 0.186 * enter * (1 - proud)
+        lift = 0.301 * proud + 0.157 * reach
+        face.mouth = proud > 0.16 ? 'grin' : reach > 0.05 ? 'round' : 'smile'
+        break
+      }
+      case 'wrap presents': {
+        const t = p / 0.435
+        const u = t % 1
+        const work = t < 2 ? smooth(u, 0, 0.15) - smooth(u, 0.69, 0.877) : 0
+        const proud = smooth(p, 0.811, 0.87) - smooth(p, 0.936, 1)
+        hx = 0.48 * work
+        sy -= 0.114 * work
+        hz = 0.12 * work * sin(u * tau * 2)
+        hy = (t < 1 ? -1 : 1) * 0.39 * (e - work) * (1 - proud)
+        lift = 0.314 * proud
+        spread = 0.108 * proud
+        y = 0.084 * proud
+        face.mouth = work > 0.5 ? 'round' : 'grin'
+        break
+      }
       case 'die': {
         angel ??= finale(anchor, hips, rig.head)
         const pose = angel.play(p)
@@ -846,6 +967,26 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         0.236 + lift + 0.012 * b * (1 - e) + 0.139 * roll * s,
         0.057 + depth - swing * stride,
       )
+      // Convert the prop contact point into the moving character's local space.
+      const grip =
+        cmd === 'decorate' && s === 1
+          ? treeHand(waveOffset, p)
+          : cmd === 'wrap presents'
+            ? wrappingHand(waveOffset, p, s)
+            : cmd === 'boo'
+              ? blanketHand(waveOffset, p, s)
+              : 0
+      if (grip > 0) {
+        waveOffset
+          .sub(pivot.position)
+          .applyQuaternion(unturn.copy(pivot.quaternion).invert())
+          .divide(pivot.scale)
+          .sub(hips.position)
+        hand.position.lerp(waveOffset, grip)
+      }
+      if (wipe && s === 1) {
+        hand.position.lerp(waveOffset.set(0.094 + 0.041 * sin(11 * a), 0.438, 0.242), wipe)
+      }
       if (cmd === 'look') {
         waveOffset.set(s * 0.191, 0.006, 0.271).applyEuler(rig.head.rotation)
         waveOffset.y += 0.491
@@ -880,5 +1021,6 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     }
   }
   const waveOffset = new T.Vector3()
+  const unturn = new T.Quaternion()
   return { anchor, pose }
 }

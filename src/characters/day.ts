@@ -9,7 +9,8 @@ export type Walker = {
   talking: boolean
   kiss: number
   eyesClosed?: boolean
-  mouth?: 'round' | 'line' | 'smile' | 'grin'
+  mouth?: 'round' | 'line' | 'smile' | 'grin' | 'frown'
+  mood?: 'angry' | 'sad' | 'happy' | 'scared'
 }
 export function dayFigure(id: string, local = true) {
   const { number: n, color: tileColor } = musician(id)

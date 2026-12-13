@@ -15,6 +15,7 @@ export const groups = [
   'Pretend',
   'Look',
   'Stories',
+  'Emotions',
 ]
 export const toiletDuration = 7.5
 export const washDuration = 3
@@ -39,11 +40,11 @@ const actions = [
   ['shake', 1.75, 'wiggle|wobble|shaking|jiggle|shake it'],
   ['robot', 2.65, 'robot dance|do the robot|beep|be a robot'],
   ['laugh', 2.1, 'giggle|haha|lol|laughing|chuckle|funny'],
-  ['cry', 3.2, 'sad|crying|sob|weep|tears|unhappy'],
+  ['cry', 3.2, 'crying|sob|weep|tears'],
   ['sleep', 2.9, 'snooze|nap|sleeping|snore|go to bed|tired|go to sleep'],
   ['sneeze', 3.4, 'achoo|atchoo|sneezing|cough'],
   ['kiss', 2, 'love|hug|heart|blow a kiss|kisses|kissing'],
-  ['cheer', 2.1, 'yay|hooray|celebrate|happy|smile|win|hurray'],
+  ['cheer', 2.1, 'yay|hooray|celebrate|win|hurray'],
   ['pop', 5.6, 'explode|burst|boom|kaboom|blow up|popcorn|popping|explosion'],
   ['fly', 2.7, 'flying|soar|take off|flap|superman'],
   ['shrink', 3.15, 'tiny|small|smaller|little|mini|shrink down'],
@@ -52,7 +53,7 @@ const actions = [
   ['freeze', 2.55, 'ice|frozen|statue|turn to ice|cold'],
   ['swim', 2.4, 'swimming|dive|splash|paddle'],
   ['float', 2.72, 'levitate|hover|floating|ghost'],
-  ['stomp', 2, 'stamp|angry|mad|rage|stomping'],
+  ['stomp', 2, 'stamp|stomping'],
   ['dizzy', 2.36, 'confused|see stars|faint|wobbly'],
   ['nod', 1.56, 'yes|agree|nodding|ok|okay'],
   ['stop', 0.5, 'cancel|reset|rest|normal|wake up|return|stand|stand still'],
@@ -110,7 +111,7 @@ const actions = [
     6.2,
     'balloons|pump up a balloon|pump a balloon|inflate a balloon|blow up a balloon|blow up balloon|blow a balloon',
   ],
-  ['peekaboo', 2.86, 'peek a boo|boo|hide and seek|play peekaboo'],
+  ['peekaboo', 2.86, 'peek a boo|hide and seek|play peekaboo'],
   ['football', 2.65, 'kick|kick the ball|kick a ball|soccer|play football|goal'],
   ['superhero', 2.74, 'super hero|hero|cape|fly like a superhero'],
   ['train', 2.9, 'choo choo|chug|choo|choochoo|steam train'],
@@ -133,6 +134,35 @@ const actions = [
     'talk|say|talking|speaking|say hello|say hi|speak to me|talk to me|chat|say something',
   ],
   ['jump once', 1.32, 'one jump|hop once|jump one time|jump 1 time'],
+  [
+    'decorate',
+    7.8,
+    'decorate the tree|decorate a tree|decorate a christmas tree|decorate the christmas tree|decorate christmas tree|decorate for christmas|christmas tree|christmas|trim the tree|put up the tree|decorating|decorating a christmas tree|decorating the christmas tree|decorating christmas tree',
+  ],
+  [
+    'wrap presents',
+    7.6,
+    // Match the whole phrase before its individual words, e.g. "wrap a Christmas gift".
+    [
+      'wrap',
+      ...['present', 'gift', 'presents', 'gifts'].flatMap((noun) => {
+        const article = noun.endsWith('s') ? 'some' : 'a'
+        return [
+          noun,
+          'wrapping ' + noun,
+          ...['', 'the ', article + ' '].flatMap((prefix) => [
+            'wrap ' + prefix + noun,
+            'wrap ' + prefix + 'christmas ' + noun,
+          ]),
+        ]
+      }),
+    ].join('|'),
+  ],
+  ['boo', 5.8, 'booo|boooo|jump scare|jumpscare|scare|scare me|startle|frighten'],
+  ['angry', 4.4, 'mad|rage|furious|cross|grumpy|annoyed|anger'],
+  ['sad', 4.6, 'unhappy|sadness|upset|gloomy|miserable|sad face'],
+  ['happy', 4.2, 'smile|glad|happiness|joy|joyful|delighted|cheerful|happy face'],
+  ['scared', 4.8, 'afraid|scary|frightened|terrified|worried|nervous|fear|spooked|shiver'],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

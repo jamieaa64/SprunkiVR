@@ -33,6 +33,11 @@ try {
     await page.press('#says-input', 'Enter')
     return page.textContent('#says output')
   }
+  const hear = (text) =>
+    page.waitForFunction(
+      (expected) => document.querySelector('#says-live').textContent === expected,
+      text,
+    )
   const game = () => page.getAttribute('body', 'data-game')
   await page.goto(server.resolvedUrls.local[0])
   await click('other')
@@ -57,8 +62,19 @@ try {
   await shot('swell')
   await wait(1350)
   await shot('pop')
-  await page.waitForFunction(() => document.querySelector('#says-live').textContent === '')
+  await hear('')
   await shot('back')
+  assert.equal(await enter('decorate then wrap presents'), 'decorate  →  wrap presents')
+  await hear('Oren decorate')
+  assert.equal(await enter('boo'), 'boo')
+  await hear('Oren boo')
+  await wait(2980)
+  await shot('hide')
+  assert.equal(await enter('angry sad happy scared'), 'angry  →  sad  →  happy  →  scared')
+  await hear('Oren angry')
+  await enter('stop')
+  await hear('Oren stop')
+  await hear('')
   assert.match(await enter('<script>qwerty</script>'), /Try/)
   for (const word of ['random', 'surprise me', 'jumpp']) {
     assert.match(await enter(word), /Try again/)
@@ -69,11 +85,6 @@ try {
   await page.press('#says-input', 'Enter')
   assert.equal(await page.textContent('#says output'), 'jump')
   assert.equal(await enter('poo then wave'), 'poo  →  wave')
-  const hear = (text) =>
-    page.waitForFunction(
-      (expected) => document.querySelector('#says-live').textContent === expected,
-      text,
-    )
   await hear('Oren poo')
   await wait(2950)
   await shot('flush')
