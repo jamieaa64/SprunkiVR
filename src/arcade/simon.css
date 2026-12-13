@@ -157,6 +157,10 @@
   border-width: 0.15em;
   gap: 0;
 }
+#says #says-clear {
+  background: #ffc3e8;
+  margin-bottom: 0.1em;
+}
 #says #says-go {
   background: var(--sun);
   height: 1.9em;
@@ -213,6 +217,71 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.4em;
+}
+.says-actors {
+  grid-template-columns: 1fr 1fr 1.95fr;
+}
+#says .says-actors button {
+  padding-inline: 0.25em;
+}
+#says #says-missed {
+  background: #e0d7ff;
+}
+#says aside.reviewing > :not(h2, .says-history) {
+  display: none;
+}
+.says-history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+.says-history h3 {
+  margin: 0;
+}
+.says-history ol {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 2px solid #ddd6ec;
+}
+.says-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 0.5em 0.65em;
+  overflow-wrap: anywhere;
+}
+.says-history li:nth-child(odd) {
+  background: #efeaff;
+}
+.says-history b {
+  background: var(--mint);
+  border-radius: 1em;
+  padding: 0.15em 0.6em;
+}
+.says-history-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em;
+}
+.says-history-note {
+  font-size: 0.92em;
+  color: #61587d;
+}
+#says #says-back {
+  background: var(--sun);
+}
+#says #says-erase {
+  background: #ffc3e8;
+}
+#says #says-erase:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 #says button[aria-pressed='true'] {
   background: var(--sun);
@@ -279,13 +348,8 @@
     padding: 0.65em 0.9em;
     gap: 0.44em;
   }
-  #says .says-actors {
-    position: absolute;
-    top: 0.62em;
-    right: 0.9em;
-  }
   #says .says-actors button {
-    height: 1.8em;
+    height: 2.2em;
   }
   #says aside h2 small {
     display: none;
@@ -310,6 +374,21 @@
   }
   .says-brand {
     font-size: min(6.3vw, 6vh);
+  }
+}
+@media (max-width: 390px) {
+  #says form {
+    width: 97vw;
+  }
+  #says form button {
+    min-height: 38px;
+    padding-inline: 0.5em;
+  }
+  #says #says-go {
+    padding-inline: 0.46em;
+  }
+  #says input::placeholder {
+    font-size: 0.9em;
   }
 }
 @media (max-height: 570px) {

@@ -1,0 +1,123 @@
+body {
+  --stick-size: clamp(94px, min(29vw, 26dvh), 148px);
+  --stick-gap: max(3vw, env(safe-area-inset-left), 12px);
+  --stick-base: max(3.6dvh, env(safe-area-inset-bottom), 14px);
+}
+#move-stick {
+  position: fixed;
+  bottom: var(--stick-base);
+  left: var(--stick-gap);
+  width: var(--stick-size);
+  height: var(--stick-size);
+  border-radius: 50%;
+  background: #33285dc7;
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 3px #fff9e6b8,
+    0 4px #24314e73;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+#move-stick span {
+  position: absolute;
+  inset: 27%;
+  background: #ffdb51;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 4px #fff2a6,
+    inset 0 -5px #f6a532,
+    0 3px #1c174562;
+  transition: transform 0.11s ease-out;
+}
+#move-stick.held span {
+  transition: none;
+  background: #ffe875;
+}
+#move-stick i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#move-stick i::before {
+  content: '';
+  position: absolute;
+  top: 9%;
+  left: 42%;
+  width: 16%;
+  height: 12%;
+  background: #fffdf5;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#move-stick i:nth-child(2) {
+  transform: rotate(90deg);
+}
+#move-stick i:nth-child(3) {
+  transform: rotate(180deg);
+}
+#move-stick i:nth-child(4) {
+  transform: rotate(-90deg);
+}
+#move-stick[data-axis='x'] i:nth-child(odd),
+#tools[data-stick] #tool-left,
+#tools[data-stick] #tool-right {
+  display: none;
+}
+#tools[data-stick] {
+  bottom: var(--stick-base);
+}
+#tools[data-stick] #tool-jump {
+  position: fixed;
+  right: max(3vw, env(safe-area-inset-right), 12px);
+  bottom: var(--stick-base);
+  width: calc(var(--stick-size) * 0.84);
+  height: calc(var(--stick-size) * 0.84);
+  border-radius: 50%;
+  font-size: clamp(19px, 4.7vw, 27px);
+  box-shadow:
+    inset 0 5px #fff5b8,
+    inset 0 -6px #f6ae3b,
+    0 4px var(--ink);
+}
+#tools[data-stick] #tool-jump::before {
+  content: none;
+}
+[data-game='blaster'] #tools[data-stick],
+[data-game='city'] #tools[data-stick] {
+  left: calc(var(--stick-gap) + var(--stick-size) + 10px);
+  right: max(3vw, env(safe-area-inset-right), 12px);
+  justify-content: flex-end;
+}
+@media (max-width: 1000px) {
+  [data-game='blaster']:not(.picking):has(#tools[data-stick]) #timer:not([hidden]) {
+    left: auto;
+    transform: none;
+    bottom: calc(var(--stick-base) + 65px);
+    right: max(4vw, env(safe-area-inset-right));
+    width: min(42vw, 200px);
+  }
+}
+@media (max-width: 550px) {
+  [data-game='blaster'] #tools[data-stick] button {
+    padding: 0 8px;
+    font-size: clamp(12px, 3.55vw, 16px);
+    min-height: 44px;
+  }
+  [data-game='blaster'] #tools[data-stick] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 275px;
+    margin-left: auto;
+    row-gap: 10px !important;
+  }
+  [data-game='blaster'] #tools[data-stick] #tool-start {
+    grid-column: 1 / -1;
+  }
+  [data-game='blaster'] #tools[data-stick] button[aria-pressed='true']::before {
+    content: none;
+  }
+  [data-game='blaster']:not(.picking):has(#tools[data-stick]) #timer:not([hidden]) {
+    bottom: calc(var(--stick-base) + 114px);
+  }
+}

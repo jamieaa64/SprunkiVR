@@ -13,6 +13,7 @@ export const groups = [
   'Animals',
   'Party',
   'Pretend',
+  'Look',
 ]
 export const toiletDuration = 7.5
 export const washDuration = 3
@@ -106,6 +107,12 @@ const actions = [
   ['train', 2.9, 'choo choo|chug|choo|choochoo|steam train'],
   ['car', 2.8, 'drive|drive a car|vroom|race car|beep beep'],
   ['teddy', 2.7, 'bear|teddy bear|cuddle|hug teddy|hug a teddy|hug a teddy bear|cuddle a teddy'],
+  ['look', 2.85, 'look around|looking|see|watch|look about|search|look at me'],
+  ['look up', 1.96, 'look upwards|look at the sky'],
+  ['look down', 1.96, 'look downwards|look at the floor'],
+  ['look left', 1.96, 'look to the left|look to your left'],
+  ['look right', 1.96, 'look to the right|look to your right'],
+  ['look behind', 2.32, 'look back|look behind you|look over your shoulder'],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

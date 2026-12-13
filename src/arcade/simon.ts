@@ -1,5 +1,6 @@
 import './simon.css'
 import * as T from 'three'
+import { missedWords } from './missed.mjs'
 import { commands, routine, validMoves } from './commands.mjs'
 import { bathroomLine, flushTime, tapTime } from './simon-bathroom'
 import { type Star } from './simon-actor'
@@ -152,6 +153,7 @@ const bell: Tune = [[0.02, 488, 685, 0.115]]
 
 export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, 'pack'>) {
   const stage = showStage()
+  const misses = missedWords()
   let me: Star = 'oren',
     dev = false,
     pair = false,
@@ -167,6 +169,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     band.unlock()
     const moves = routine(text)
     if (!moves.length) {
+      if (!dev) misses.add(text)
       unknown = 2.8
       controls.feedback('Try again! Check the spelling or use another word.')
       return false
@@ -177,11 +180,19 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     if (pair) room.send({ type: 'says', moves })
     return true
   }
-  const controls = showControls(scene, submit, (id, who) => {
-    me = who
-    stage.arrange(me, false)
-    start(me, [id])
-  })
+  const controls = showControls(
+    scene,
+    misses,
+    submit,
+    (id, who) => {
+      me = who
+      stage.arrange(me, false)
+      start(me, [id])
+    },
+    () => {
+      unknown = 0
+    },
+  )
   function step(id: Star, dt: number) {
     const act = acts[id]
     const action = commands[act.moves[0]]

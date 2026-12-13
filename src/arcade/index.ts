@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { thumbstick } from './thumbstick'
 import { simon } from './simon'
 import { blaster } from './blaster'
 import { hop } from './hop'
@@ -21,6 +22,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   const strip = document.getElementById('tools')!,
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
+  const stick = thumbstick(strip, () => base.band.unlock())
   const ledger = document.createElement('div')
   ledger.id = 'city-ledger'
   ledger.hidden = true
@@ -72,6 +74,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           button.setPointerCapture(e.pointerId)
+          if (id === 'pause' || id === 'start') stick.reset()
           game?.action(id)
           draw()
         }
@@ -167,11 +170,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function resetInput() {
     keys.clear()
+    stick.reset()
     release()
     pointer = undefined
     padX = padZ = 0
   }
   function stop() {
+    stick.show()
     game?.panel?.stop()
     game?.music?.(true)
     base.band.leaveBattle()
@@ -310,10 +315,27 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function update(dt: number, xr: boolean) {
     if (!game) return
+    // Use the existing controls to follow game state, including city rides,
+    // the end of a round and remote restarts in a two-player session.
+    const axis =
+      mode === 'blaster' && buttons.has('start')
+        ? 'xz'
+        : (mode === 'hop' && buttons.has('jump')) || (mode === 'city' && buttons.has('exit'))
+          ? 'x'
+          : undefined
+    stick.show(xr ? undefined : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     const input = {
-      x: padX + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
-      z: padZ + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
+      x: T.MathUtils.clamp(
+        stick.axes.x + padX + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+        -1,
+        1,
+      ),
+      z: T.MathUtils.clamp(
+        stick.axes.z + padZ + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
+        -1,
+        1,
+      ),
       jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
       fire: keys.has('Space') || trigger,
     }

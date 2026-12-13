@@ -34,6 +34,9 @@ test('children can spell everyday words and longer phrases without shortcuts', (
   assert.deepEqual(names('drink some water then eat ice cream'), ['drink', 'ice cream'])
   assert.deepEqual(names('blow up a balloon then pop bubbles'), ['balloon', 'bubbles'])
   assert.equal(commands[47].name, 'rocket')
+  assert.equal(commands[71].name, 'teddy')
+  assert.deepEqual(names('look around, look left then look up'), ['look', 'look left', 'look up'])
+  assert.deepEqual(names('Simon says look!'), ['look'])
 })
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()

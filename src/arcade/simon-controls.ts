@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { commands, groups } from './commands.mjs'
+import type { missedWords } from './missed.mjs'
 import type { Star } from './simon-actor'
 
 export const names = { oren: 'Oren', pinki: 'Pinki' }
@@ -9,8 +10,10 @@ export const opposite = (star: Star): Star => (star === 'oren' ? 'pinki' : 'oren
 // path is driven by an in-world QWERTY keyboard and the existing pointer rays.
 export function showControls(
   scene: T.Scene,
+  misses: ReturnType<typeof missedWords>,
   submit: (text: string) => boolean,
   preview: (id: number, who: Star) => void,
+  dismissError: () => void,
 ) {
   const panel = document.createElement('section')
   panel.id = 'says'
@@ -20,7 +23,8 @@ export function showControls(
     <form autocomplete="off">
       <div class="says-line">
         <label for="says-input"></label>
-        <input id="says-input" placeholder="Spell an action" autocorrect="off" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
+        <input id="says-input" placeholder="Spell a word" autocorrect="off" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
+        <button id="says-clear" type="button">Clear</button>
         <button id="says-go">Go!</button>
       </div>
       <output aria-live="polite"></output>
@@ -32,6 +36,12 @@ export function showControls(
       <div class="says-catalogue"></div>
       <strong></strong><p></p>
       <div class="says-transport"></div>
+      <section class="says-history" hidden>
+        <h3>Missed words</h3>
+        <ol aria-label="Missed words and counts"></ol>
+        <div class="says-history-note" role="status"></div>
+        <div class="says-history-actions"></div>
+      </section>
     </aside>`
   document.body.append(panel)
   const find = (s: string) => panel.querySelector<HTMLElement>(s)!
@@ -76,10 +86,18 @@ export function showControls(
     event.preventDefault()
     go()
   }
-  input.oninput = () => {
+  function edited() {
     message.textContent = ''
+    dismissError()
     paint()
   }
+  function clear() {
+    input.value = ''
+    edited()
+    if (!immersive) input.focus({ preventScroll: true })
+  }
+  find('#says-clear').onclick = clear
+  input.oninput = edited
   input.onkeydown = (e) => e.stopPropagation()
   const actors = (['oren', 'pinki'] as const).map((id) =>
     button(find('.says-actors'), names[id], id, () => pick(current, id)),
@@ -95,7 +113,59 @@ export function showControls(
   const buttons = commands.map((c) =>
     button(rows[groups.indexOf(c.group)], c.name, 'cmd-' + c.id, () => pick(c.id)),
   )
-  find('small').textContent = commands.length + ' commands'
+  const history = find('.says-history')
+  const entries = find('.says-history ol')
+  const actions = find('.says-history-actions')
+  let results: [string, number][] = []
+  let reviewing = false,
+    confirming = false,
+    historyPage = 0
+  const reviewButton = button(find('.says-actors'), 'Missed words', 'missed', () => review(true))
+  const backButton = button(actions, 'Animations', 'back', () => review(confirming))
+  const eraseButton = button(actions, 'Clear list', 'erase', erase)
+  function review(on: boolean) {
+    reviewing = on
+    confirming = false
+    historyPage = 0
+    results = misses.list()
+    history.hidden = !on
+    gallery.classList.toggle('reviewing', on)
+    reviewButton.textContent = 'Missed words · ' + results.length
+    find('small').textContent = on ? 'This browser' : commands.length + ' commands'
+    entries.replaceChildren()
+    if (on) {
+      for (const [word, n] of results) {
+        const row = document.createElement('li')
+        const count = document.createElement('b')
+        count.textContent = '×' + n
+        row.append(word, count)
+        entries.append(row)
+      }
+      entries.scrollTop = 0
+      backButton.textContent = 'Animations'
+      eraseButton.disabled = !results.length
+      eraseButton.textContent = 'Clear list'
+      find('.says-history-note').textContent = !results.length
+        ? 'No missed words yet.'
+        : misses.temporary
+          ? 'Saved until reload only.'
+          : 'Most frequent first · All local profiles'
+    }
+    paint()
+  }
+  function erase() {
+    if (!results.length) return
+    if (confirming) {
+      misses.clear()
+      review(true)
+      return
+    }
+    confirming = true
+    find('.says-history-note').textContent = 'Clear missed words for all profiles here?'
+    backButton.textContent = 'Cancel'
+    eraseButton.textContent = 'Yes, clear'
+    paint()
+  }
   const bar = find('.says-transport')
   button(bar, 'Replay', 'replay', () => pick(current))
   const repeat = button(bar, 'Loop', 'loop', toggle)
@@ -165,7 +235,25 @@ export function showControls(
     keys = []
     ctx.clearRect(0, 0, 1440, 624)
     pill('', 0, 0, 1440, 624, ink)
-    if (dev) {
+    if (dev && reviewing) {
+      const pages = Math.max(1, Math.ceil(results.length / 6))
+      const turn = (d: number) => {
+        historyPage = (historyPage + d + pages) % pages
+        paint()
+      }
+      pill('‹', 20, 20, 144, 112, white, () => turn(-1))
+      pill('Missed words · ' + (historyPage + 1) + ' / ' + pages, 180, 20, 1080, 112, mint)
+      pill('›', 1276, 20, 144, 112, white, () => turn(1))
+      if (!results.length) pill('No missed words yet.', 20, 148, 1400, 280, white)
+      results
+        .slice(historyPage * 6, historyPage * 6 + 6)
+        .forEach(([word, n], i) =>
+          pill(word + '   ×' + n, 20 + (i % 2) * 708, 148 + Math.floor(i / 2) * 100, 692, 88, white),
+        )
+      pill(confirming ? 'Cancel' : 'Animations', 20, 452, 650, 150, yellow, () => review(confirming))
+      if (results.length)
+        pill(confirming ? 'Yes, clear all' : 'Clear list', 686, 452, 734, 150, '#ffc3e8', erase)
+    } else if (dev) {
       pill('‹', 20, 20, 144, 112, white, () => browse(-1))
       pill('Dev mode  ·  ' + groups[page], 180, 20, 740, 112, mint)
       pill('›', 936, 20, 144, 112, white, () => browse(1))
@@ -183,14 +271,8 @@ export function showControls(
             () => pick(c.id),
           ),
         )
-      pill(
-        commands[current].name + ' · ' + commands[current].aliases.slice(0, 2).join(', '),
-        20,
-        452,
-        780,
-        150,
-        white,
-      )
+      pill(commands[current].aliases.slice(0, 2).join(', '), 20, 452, 344, 150, white)
+      pill(reviewButton.textContent!, 380, 452, 420, 150, '#ffc3e8', () => review(true))
       pill('Replay', 816, 452, 294, 150, mint, () => pick(current))
       pill(loop ? 'Loop on' : 'Loop off', 1126, 452, 294, 150, loop ? yellow : white, toggle)
     } else {
@@ -200,10 +282,7 @@ export function showControls(
         for (const [i, k] of [...row].entries())
           pill(k, offset + 141 * i, 124 + j * 119, 130, 108, white, () => type(k.toLowerCase()))
       })
-      pill('Clear', 20, 483, 318, 121, '#ffc3e8', () => {
-        input.value = ''
-        paint()
-      })
+      pill('Clear', 20, 483, 318, 121, '#ffc3e8', clear)
       pill('Space', 354, 483, 366, 121, white, () => type(' '))
       pill('Delete', 736, 483, 268, 121, white, () => type(''))
       pill('Go!', 1020, 483, 400, 121, yellow, go)
@@ -216,7 +295,7 @@ export function showControls(
   }
   function type(k: string) {
     input.value = k ? (input.value + k).slice(0, 120) : input.value.slice(0, -1)
-    paint()
+    edited()
   }
   const raycast = new T.Raycaster()
   function keyAt(ray: T.Ray) {
@@ -244,6 +323,7 @@ export function showControls(
       panel.dataset.star = star
       find('label').textContent = names[star]
       if (dev) {
+        review(false)
         choices.scrollTop = 0
         pick(0)
       } else if (matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
@@ -264,6 +344,8 @@ export function showControls(
     stop() {
       keyboard.visible = immersive = false
       panel.hidden = true
+      results = []
+      entries.replaceChildren()
       input.value = ''
       input.blur()
     },

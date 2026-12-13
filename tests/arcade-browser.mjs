@@ -145,7 +145,7 @@ try {
   await wait(250)
   await shot('heroes')
   await click('hero-J')
-  await page.waitForSelector('#tool-right')
+  await page.waitForSelector('#move-stick')
   await page.keyboard.down('ArrowRight')
   await page.waitForFunction(() => /2 \/ 43 m/.test(document.getElementById('score').textContent))
   await page.keyboard.up('ArrowRight')

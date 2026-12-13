@@ -251,6 +251,32 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'look':
+      case 'look up':
+      case 'look down':
+      case 'look right':
+      case 'look left':
+      case 'look behind': {
+        const turn =
+          cmd === 'look'
+            ? 1 - 2 * smooth(p, 0.35, 0.62)
+            : cmd === 'look left'
+              ? -1
+              : cmd === 'look right' || cmd === 'look behind'
+                ? 1
+                : 0
+        ry += turn * e * (cmd === 'look behind' ? 2.13 : 0.32)
+        hy = turn * e * 0.69
+        hx = (cmd === 'look up' ? -0.65 : cmd === 'look down' ? 0.78 : -0.06) * e
+        hz = -0.11 * turn * e
+        if (cmd === 'look behind') {
+          step = sin(3 * a) * e
+          stride = 0.046
+        }
+        face.eyesClosed = false
+        face.mouth = 'round'
+        break
+      }
       case 'poo':
       case 'wee':
       case 'wash hands': {
@@ -723,6 +749,12 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         0.236 + lift + 0.012 * b * (1 - e) + 0.139 * roll * s,
         0.057 + depth - swing * stride,
       )
+      if (cmd === 'look' && s === 1) {
+        // A mitten above the brow follows the head as it scans the horizon.
+        waveOffset.set(0.072, 0.115, 0.173).applyEuler(rig.head.rotation)
+        waveOffset.y += 0.491
+        hand.position.lerp(waveOffset, e)
+      }
       if (cmd === 'wave' && s === 1)
         hand.position.addScaledVector(
           waveOffset.set(0.126 + 0.061 * sin(4 * a), 0.312 + 0.036 * cos(4 * a), 0),

@@ -83,6 +83,8 @@ Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster 
 
 Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
+Touchscreen controls appear automatically. In **Meadow Hop**, drag the stick left or right and tap **Jump** with the other thumb. In **Blaster**, steer in any direction and tap or hold on the arena to aim. On a **City** train or car ride, move the stick sideways to look around. Let go to centre the stick.
+
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby opponents.
   - The first group sings immediately. Watch the timer for new arrivals and transformed voices to join on the next 4.8-second loop. A character hit before its cue still gets a phrase while the round continues.
   - A Phase 1 hit earns 1 XP. Each opponent has a 35% chance of returning as a faster zombie. A second hit earns 2 more XP and a foil.
@@ -91,18 +93,23 @@ Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a s
 
 ### Simon Says
 
-Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling.
+Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling. **Clear** erases the current entry and retry prompt on every device.
 
 - Try **run**, **jump twice then pop**, **bounce a ball** or **Simon says do a back flip and wave**. Pop scatters the character into coloured pieces that fly back together.
 - Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.
 - Try **puppy**, **elephant**, **peekaboo**, **birthday**, **blow bubbles**, **football** or **hug a teddy**.
-- The game recognises 72 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- Try **look** to scan the scene, or **look left**, **look right**, **look up**, **look down** and **look behind**.
+- The game recognises 78 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 
 #### Hidden animation gallery
 
 From a game selection tab outside a multiplayer room, enter **↑ ↑ ↓ ↓ ← → ← → B A**. The gallery opens as soon as you finish.
+
+Choose **Missed words** in Dev mode to review unsuccessful attempts, most frequent first. The last 100 distinct short words or phrases are saved in this browser for this site across local profiles. The game does not upload them or send them to another player. The HTTP tablet address, HTTPS headset address and hosted site each have a separate list. If browser storage is blocked, the list lasts only until reload.
+
+**Clear** in the game just clears the input. **Clear list** in Dev mode asks for confirmation and removes the saved attempts for this site. Use **Animations** to return to the gallery.
 
 - On a keyboard use the arrow keys, then B and A. On a tablet tap the version number below the games to reveal the six buttons.
 - On Quest move the left stick once per arrow, returning it to centre between moves. Press B then A on the right controller.
@@ -229,7 +236,7 @@ For a local relay check, run `npm run test:relay` after building, with Chrome, D
 
 The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.
 
-The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
+`npm run test:touch` checks movement with a second finger, cancellation, rotation and city rides. The browser tests use Playwright, the latest build and a separate local preview. They check the assets, clock, drag and drop, silent visitors, full screen, shuffle, mute and emulated trigger and pinch input. The arcade tests cover the maths prompt, Mr Black, all 20 voices, both heroes, game switching, city edits and first-person rides, including Quest controller interactions. Three.js can log a resize warning while leaving simulated VR. To check tablet touch, rotation and the Quest link with the Wi-Fi server running, use the following on the Mac.
 
 ```sh
 node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"

@@ -187,6 +187,10 @@ try {
   await wait(guest, '#says-input')
   assert.equal(await host.textContent('#says label'), 'Pinki')
   assert.equal(await guest.textContent('#says label'), 'Oren')
+  await host.fill('#says-input', 'skateboard')
+  await host.press('#says-input', 'Enter')
+  const missed = (p) => p.evaluate(() => localStorage.getItem('sprunkivr.simon.missed.1'))
+  assert.deepEqual(JSON.parse(await missed(host)), [['skateboard', 1]])
   await host.fill('#says-input', 'private host words dance twice')
   await guest.fill('#says-input', 'please run then pop')
   await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])
@@ -201,6 +205,8 @@ try {
   await host.waitForFunction(() =>
     document.querySelector('#says-live')?.textContent.includes('Oren pop'),
   )
+  assert.equal(await missed(guest), null)
+  assert.deepEqual(JSON.parse(await missed(host)), [['skateboard', 1]])
   await host.fill('#says-input', 'wee')
   await guest.fill('#says-input', 'poo')
   await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])

@@ -229,7 +229,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     world,
     sky: '#221942',
     title: 'Sprunki Blaster',
-    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. Some opponents come back as zombies. Hit them again for a foil card and 2 XP. New voices join on the next loop. Earn permanent upgrades at 5, 15, 30 and 50 XP. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
+    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. Some opponents come back as zombies. Hit them again for a foil card and 2 XP. New voices join on the next loop. Earn permanent upgrades at 5, 15, 30 and 50 XP. Dodge the crowd through five waves. Move with WASD or the left stick. On a touchscreen drag the stick and aim with another finger. Hold Space for nearest-target fire.',
     best: () => score,
     recast: () => applyRank(level(album.xp)),
     music(stop = false) {
