@@ -1,7 +1,7 @@
 import { soundURL, band, black } from './characters/catalog.mjs'
 import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
-import { sampleRate } from './dino-audio.mjs'
+import { sampleRate, stemLevels } from './dino-audio.mjs'
 
 // A portable original sound bank for a checkout without the local project.
 function synth(ctx: AudioContext, part: number) {
@@ -104,9 +104,9 @@ export class Band {
 
   dinosaurSound(sound: string) {
     this.sound = sound
+    const levels = stemLevels(sound)
     this.stems?.forEach((stem, i) => {
-      const level = sound === 'Blend' ? (i ? 0.85 : 0.61) : Number(sound === (i ? 'Music' : 'Calls'))
-      stem.gain.setTargetAtTime(level, this.ctx!.currentTime, 0.018)
+      stem.gain.setTargetAtTime(levels[i], this.ctx!.currentTime, 0.018)
     })
   }
 
@@ -248,7 +248,7 @@ export class Band {
       if (cue === null || this.voices.has(i)) return
       const gain = ctx.createGain()
       gain.gain.value = this.dino
-        ? 0.32
+        ? 1
         : this.original
           ? [
               0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26,
@@ -265,15 +265,21 @@ export class Band {
         voice.track = track
         if (track.music) {
           if (!this.stems) {
-            this.stems = [ctx.createGain(), ctx.createGain()]
-            for (const bus of this.stems) bus.connect(this.master!)
-            this.dinosaurSound(this.sound)
+            this.stems = stemLevels(this.sound).map((level) => {
+              const bus = ctx.createGain()
+              bus.gain.value = level
+              bus.connect(this.master!)
+              return bus
+            })
           }
           // The two buffer channels are independent mono stems, never left and right ears.
           const splitter = ctx.createChannelSplitter(2)
           gain.connect(splitter)
           this.stems.forEach((bus, i) => splitter.connect(bus, i))
-        } else gain.connect(this.master!)
+        } else {
+          if (this.dino) gain.gain.value = 0.3
+          gain.connect(this.master!)
+        }
         node.buffer = audio
         node.loop = true
         node.connect(gain)

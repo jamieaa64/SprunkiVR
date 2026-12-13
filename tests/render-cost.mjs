@@ -82,6 +82,10 @@ try {
   await page.locator('.name').last().click()
   await enter('Phase 2')
   await click('games')
+  await click('dino')
+  for (const i of [0, 1, 2, 3, 4, 6, 14]) await page.locator('.name').nth(i).click()
+  await enter('Dinosaur Jam')
+  await click('games')
   await click('other')
   for (const id of ['blaster', 'hop', 'city']) {
     await click(id)

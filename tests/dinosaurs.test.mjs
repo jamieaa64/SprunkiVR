@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { cast } from '../src/characters/catalog.mjs'
 import { dinosaurs, soundModes } from '../src/characters/dinosaurs.mjs'
-import { renderDinosaur, sampleRate } from '../src/dino-audio.mjs'
-import { phrase, home } from '../src/mix.mjs'
+import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
+import { phrase, home, slots } from '../src/mix.mjs'
 import { profiles } from '../src/social/saves.mjs'
 
 test('every dinosaur has two distinct, finite stems on the Vanilla loop grid', () => {
@@ -26,6 +26,29 @@ test('every dinosaur has two distinct, finite stems on the Vanilla loop grid', (
   }
   assert.equal(hashes.size, 38)
 })
+test('no group of up to seven dinosaurs overloads either phrase', () => {
+  const bank = dinosaurs.map((_, i) => renderDinosaur(i))
+  const values = new Float32Array(bank.length)
+  for (const mode of soundModes) {
+    const [calls, music] = stemLevels(mode)
+    let peak = 0
+    for (let j = 0; j < bank[0][0].length; j++) {
+      for (let i = 0; i < bank.length; i++) values[i] = bank[i][0][j] * calls + bank[i][1][j] * music
+      // Picking the strongest positive and negative voices per sample bounds
+      // every possible lineup without enumerating thousands of combinations.
+      values.sort()
+      let top = 0,
+        bottom = 0
+      for (let i = 0; i < slots; i++) {
+        top += Math.max(0, values[values.length - 1 - i])
+        bottom += Math.min(0, values[i])
+      }
+      peak = Math.max(peak, top, -bottom)
+    }
+    assert.ok(peak > 0.4 && peak < 0.95, mode + ' peak ' + peak)
+  }
+})
+
 test('older profiles keep Vanilla, validate dinosaur settings and save independent mixes', () => {
   const jar = new Map()
   const doc = {

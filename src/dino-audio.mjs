@@ -4,6 +4,13 @@ import { phrase } from './mix.mjs'
 const tau = Math.PI * 2
 const { sin, exp, min } = Math
 export const sampleRate = 24000
+
+// Gains for the two mono buses. Leave room for seven coincident attacks.
+export function stemLevels(mode) {
+  if (mode === 'Music') return [0, 0.29]
+  if (mode === 'Blend') return [0.093, 0.225]
+  return [0.17, 0]
+}
 // Length in beats, pitch bend, vibrato speed and depth, breath, harmonics.
 // These are playful sound designs, not fossil reconstructions.
 const voices = {

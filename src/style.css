@@ -816,7 +816,11 @@ body[data-game='dino'] #names.full .name {
   font-size: min(1.46vh, 1vw);
   letter-spacing: -0.02em;
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 580px) {
+  body[data-game='dino'] #names.full .name {
+    padding-inline: 1px;
+    border-width: 1px;
+  }
   body[data-game='dino'] #hint {
     font-size: 12px;
     line-height: 1.1;
