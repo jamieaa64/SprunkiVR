@@ -40,11 +40,7 @@ try {
   await click('hero-oren')
   await wait(660)
   await shot('ready')
-  assert.ok(
-    await page
-      .locator('.says-ideas button')
-      .evaluateAll((buttons) => buttons.every((b) => b.clientWidth >= b.scrollWidth)),
-  )
+  assert.deepEqual(await page.locator('#says button:visible').allTextContents(), ['Go!'])
   assert.equal(await game(), 'simon')
   assert.equal(await page.textContent('#says label'), 'Oren')
   await page.locator('#says-input').pressSequentially('Simon says run and then jump twice! ')
@@ -58,19 +54,37 @@ try {
   await wait(1490)
   await shot('back')
   assert.match(await enter('<script>qwerty</script>'), /Try/)
+  for (const word of ['random', 'surprise me', 'jumpp']) {
+    assert.match(await enter(word), /Try again/)
+    assert.equal(await page.inputValue('#says-input'), word)
+    assert.equal(await page.textContent('#says-live'), '')
+  }
+  await page.press('#says-input', 'Backspace')
+  await page.press('#says-input', 'Enter')
+  assert.equal(await page.textContent('#says output'), 'jump')
+  assert.equal(await enter('poo then wave'), 'poo  →  wave')
+  const hear = (text) =>
+    page.waitForFunction(
+      (expected) => document.querySelector('#says-live').textContent === expected,
+      text,
+    )
+  await hear('Oren poo')
+  await wait(2950)
+  await shot('flush')
+  await wait(2960)
+  await shot('wash')
+  await hear('Oren wave')
   await click('games')
   await click('simon')
   await click('hero-pinki')
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await page.textContent('#says label'), 'Pinki')
-  await page.tap('#says-dance')
+  await page.fill('#says-input', 'dance')
+  await page.tap('#says-go')
+  assert.equal(await page.textContent('#says output'), 'dance')
   await wait(635)
   await shot('phone')
-  assert.ok(
-    await page
-      .locator('.says-ideas button')
-      .evaluateAll((buttons) => buttons.every((b) => b.clientWidth >= b.scrollWidth)),
-  )
+  assert.deepEqual(await page.locator('#says button:visible').allTextContents(), ['Go!'])
   await click('games')
   await click('regular')
   for (const key of [...sequence.slice(0, -1), 'x']) await page.keyboard.press(key)
@@ -126,11 +140,20 @@ try {
       -1.22 - delta * Math.sin(0.79),
     )
   }
+  await tap(355, 174) // E
+  await tap(130, 540) // Clear
+  assert.equal(await page.inputValue('#says-input'), '')
+  assert.equal(await page.textContent('#says output'), '')
   await tap(1353, 174)
   await tap(1213, 174)
   await tap(1353, 174)
   await tap(1210, 540)
   assert.equal(await page.textContent('#says output'), 'pop')
+  await tap(224, 174) // W
+  await tap(366, 174) // E
+  await tap(366, 174) // E
+  await tap(1210, 540)
+  await hear('Pinki wee')
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   assert.deepEqual(errors, [])

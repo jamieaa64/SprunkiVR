@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { dayFigure, type Walker } from '../characters/day'
 import { musician } from '../characters'
+import { playthings } from './simon-play'
+import { bathroom } from './simon-bathroom'
 import { shadow } from '../meadow'
 import { group, disk, ball, box, bake, note, clamp } from './common'
 
@@ -217,11 +219,18 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
   const shade = shadow(anchor, 0, 0.011, 0, 0.55, 0.28)
   const scatter = burst(anchor, tint)
   const objects = props(anchor)
+  const play = playthings(anchor, hips, rig.head)
+  let bath: ReturnType<typeof bathroom> | undefined
   function pose(clock: number, cmd = '', p = 0, talking = false, look = 0) {
     const a = p * tau,
       e = smooth(p, 0, 0.14) * (1 - smooth(p, 0.81, 1))
     const b = sin(clock * 3.4 + anchor.position.x)
     const face: Walker = { talking, kiss: 0, eyesClosed: (clock + anchor.position.x + 4) % 3.76 < 0.105 }
+    if (bath) bath.root.visible = false
+    let z = 0,
+      concealed = false,
+      wash = 0,
+      scrub = 0
     let x = 0,
       y = 0,
       sx = 1,
@@ -242,6 +251,163 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'poo':
+      case 'wee':
+      case 'wash hands': {
+        bath ??= bathroom(anchor)
+        const visit = bath.play(cmd, p)
+        x = visit.x
+        y = visit.y
+        z = visit.z
+        sx = sy = visit.size
+        step = visit.step
+        stride = 0.085
+        ry = visit.turn + look * (1 - e)
+        rz = step * (cmd === 'poo' ? 0.14 : 0.07)
+        concealed = visit.hidden
+        wash = visit.wash
+        scrub = visit.scrub
+        hx = 0.19 * wash
+        lift = visit.clean * 0.32
+        spread = visit.clean * 0.14
+        face.mouth = visit.clean > 0 ? 'grin' : step ? 'round' : 'smile'
+        break
+      }
+      case 'brush teeth':
+        face.mouth = 'grin'
+        hx = 0.025 * e
+        break
+      case 'fart':
+      case 'burp': {
+        const fart = cmd === 'fart'
+        const f = arc(clamp((p - 0.21) / 0.35, 0, 1))
+        y = f * (fart ? 0.174 : 0.034)
+        ry += fart ? 0.64 * e : 0.31 * e
+        hx = (fart ? 0.21 : -0.39) * f
+        sy -= 0.13 * e * abs(sin(4 * a)) * (1 - smooth(p, 0.52, 0.68))
+        lift = 0.16 * f
+        if (p > 0.57) hx = 0.39 * sin(Math.PI * smooth(p, 0.57, 0.94))
+        face.mouth = f > 0 ? 'round' : 'smile'
+        break
+      }
+      case 'cat':
+        hz = 0.28 * sin(a * 2) * e
+        depth = 0.164 * e
+        spread = -0.077 * e
+        lift = 0.076 * e
+        roll = 0.44 * e * sin(3 * a)
+        face.eyesClosed = cos(a * 2) < 0
+        break
+      case 'dog':
+        ry += 0.47 * sin(4 * a) * e
+        hz = 0.21 * e * sin(a)
+        sy -= 0.14 * e
+        y = 0.081 * abs(sin(3 * a)) * e
+        depth = 0.12 * e
+        spread = -0.081 * e
+        break
+      case 'bunny':
+        y = arc((p * 3) % 1) * 0.34 * e
+        x = 0.166 * e * sin(a)
+        sy -= 0.23 * e * (1 - y / 0.34)
+        lift = 0.074 * e
+        depth = 0.137 * e
+        spread = -0.086 * e
+        break
+      case 'elephant':
+        step = sin(a * 2) * e
+        stride = 0.133
+        hx = 0.11 * e * cos(a * 2)
+        hz = step * 0.143
+        spread = 0.063 * e
+        break
+      case 'chicken':
+        step = sin(a * 3) * e
+        stride = 0.066
+        lift = e * (0.095 + sin(6 * a) * 0.086)
+        spread = 0.127 * e
+        hx = 0.36 * e * abs(sin(3 * a))
+        ry += 0.49 * sin(a) * e
+        break
+      case 'monkey':
+        x = 0.144 * e * sin(a * 2)
+        rz = 0.18 * sin(a * 2) * e
+        y = 0.119 * e * abs(sin(2 * a))
+        roll = 1.14 * e * cos(a * 4)
+        lift = 0.22 * e
+        spread = 0.105 * e
+        break
+      case 'ice cream':
+      case 'pizza':
+      case 'drink':
+        depth = e * 0.191
+        spread = -0.096 * e
+        lift = e * 0.029
+        hx = cmd === 'drink' ? -0.087 * e : 0.12 * e * sin(a * 3)
+        face.talking = cmd === 'pizza'
+        face.mouth = 'round'
+        break
+      case 'birthday':
+        depth = e * 0.19
+        lift = -e * 0.069
+        face.mouth = p > 0.65 ? 'grin' : 'round'
+        hx = e * 0.21 * sin(Math.PI * smooth(p, 0.45, 0.67))
+        break
+      case 'bubbles':
+      case 'balloon':
+        face.mouth = 'round'
+        hx = -0.22 * e * smooth(p, 0.57, 0.8)
+        hy = cmd === 'balloon' ? 0.39 * e : 0.09 * sin(a * 3)
+        break
+      case 'peekaboo': {
+        const hide =
+          smooth(p, 0, 0.12) - smooth(p, 0.27, 0.34) + smooth(p, 0.45, 0.54) - smooth(p, 0.69, 0.76)
+        lift = 0.271 * hide + 0.144 * (e - hide)
+        depth = 0.157 * hide
+        spread = -0.106 * hide + 0.128 * (e - hide)
+        sy -= 0.182 * hide
+        face.eyesClosed = hide > 0.83
+        face.mouth = 'grin'
+        y = 0.111 * e * (1 - hide) * abs(sin(2 * a))
+        break
+      }
+      case 'football':
+        step = sin(Math.PI * smooth(p, 0.15, 0.42))
+        stride = 0.153
+        rz = 0.17 * step
+        hx = 0.17 * e * cos(2 * a)
+        hy = 0.42 * e * sin(Math.PI * p)
+        spread = 0.071 * e
+        break
+      case 'superhero':
+        y = e * (0.239 - 0.108 * cos(a))
+        x = -0.193 * sin(a) * e
+        rz = -0.37 * e
+        ry += 0.31 * e
+        lift = 0.216 * e
+        roll = 1.93 * e
+        spread = 0.114 * e
+        face.mouth = 'grin'
+        break
+      case 'train':
+      case 'car':
+        x = 0.154 * sin(a) * e
+        ry += e * (0.49 * cos(a) + (cmd === 'car' ? 0.41 : 0.022))
+        depth = e * 0.107
+        lift = e * 0.049
+        spread = -0.063 * e
+        hz = sin(4 * a) * 0.078 * e
+        face.mouth = cmd === 'train' ? 'round' : 'grin'
+        break
+      case 'teddy':
+        lift = e * 0.017
+        depth = e * 0.204
+        spread = -0.105 * e
+        hz = 0.27 * e * sin(a * 2)
+        rz = 0.128 * e * sin(a * 2)
+        face.eyesClosed = p > 0.21 && p < 0.78
+        face.mouth = 'smile'
+        break
       case 'run':
       case 'walk':
       case 'skip': {
@@ -539,11 +705,14 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     objects(cmd, p, e)
     rig.animate(clock, 0, true, face)
     rig.head.rotation.set(-0.105 + hx, hy, rig.head.rotation.z + hz + 0.028 * sin(2 * clock) * (1 - e))
-    pivot.visible = sx > 0.01
+    pivot.visible = sx > 0.01 && !concealed
+    shade.visible = !concealed
     pivot.scale.set(sx, sy, sx)
-    pivot.position.set(x, y + 0.4 * (part ? 1 : sy), 0)
+    pivot.position.set(x, y + 0.4 * (part ? 1 : sy), z)
     pivot.rotation.set(rx, ry, rz)
+    play(cmd, p, e)
     shade.position.x = x
+    shade.position.z = z
     shade.scale.set((0.55 * sx) / (1 + y), (0.28 * sx) / (1 + y), 1)
     for (const { s, hand, shoe } of limbs) {
       const swing = s * step
@@ -563,6 +732,16 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hand.position.addScaledVector(waveOffset.set(s > 0 ? 0.15 : 0.28, s > 0 ? 0.41 : 0.28, 0.22), e)
       if (cmd === 'bounce ball' && s === 1)
         hand.position.addScaledVector(waveOffset.set(0.141, 0.01 + arc((p * 4) % 1) * 0.31, 0.035), e)
+      if (cmd === 'brush teeth' && s === 1)
+        hand.position.lerp(waveOffset.set(0.181 + 0.052 * sin(9 * a), 0.379, 0.236), e)
+      if (cmd === 'bubbles' && s === 1) hand.position.lerp(waveOffset.set(0.101, 0.293, 0.291), e)
+      if (cmd === 'balloon' && s === 1)
+        hand.position.lerp(waveOffset.set(0.206, 0.321, 0.232), e * (1 - smooth(p, 0.56, 0.75)))
+      if (wash)
+        hand.position.lerp(
+          waveOffset.set(s * 0.036 + 0.028 * scrub, 0.284 + 0.019 * s * scrub, 0.254 + s * 0.027),
+          wash,
+        )
       hand.rotation.z = s * (0.54 + lift * 2) + swing
     }
   }

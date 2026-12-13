@@ -1,6 +1,21 @@
 // Array positions are the on-wire vocabulary. Append new actions at the end.
 // Aliases and typed words stay on the device.
-export const groups = ['Move', 'Tricks', 'Showtime', 'Feelings', 'Magic', 'Play', 'Silly', 'Encore']
+export const groups = [
+  'Move',
+  'Tricks',
+  'Showtime',
+  'Feelings',
+  'Magic',
+  'Play',
+  'Silly',
+  'Encore',
+  'Every day',
+  'Animals',
+  'Party',
+  'Pretend',
+]
+export const toiletDuration = 7.5
+export const washDuration = 3
 /** @type {[string, number, string][]} */
 const actions = [
   ['run', 2.1, 'sprint|race|jog|dash|running|go fast|zoom'],
@@ -34,7 +49,7 @@ const actions = [
   ['vanish', 2.13, 'disappear|invisible|teleport|magic|poof'],
   ['freeze', 2.55, 'ice|frozen|statue|turn to ice|cold'],
   ['swim', 2.4, 'swimming|dive|splash|paddle'],
-  ['float', 2.72, 'levitate|hover|floating|balloon|ghost'],
+  ['float', 2.72, 'levitate|hover|floating|ghost'],
   ['stomp', 2, 'stamp|angry|mad|rage|stomping'],
   ['dizzy', 2.36, 'confused|see stars|faint|wobbly'],
   ['nod', 1.56, 'yes|agree|nodding|ok|okay'],
@@ -51,6 +66,46 @@ const actions = [
   ['juggle', 3.15, 'juggling|juggle balls|juggle the balls|circus'],
   ['rainbow', 2.64, 'make a rainbow|colours|colors|colour|color|unicorn'],
   ['rocket', 2.35, 'blast off|rocket ship|rocketship|launch|go to space|jetpack'],
+  [
+    'poo',
+    toiletDuration,
+    'poop|poo poo|poopoo|pooing|pooping|number two|number 2|do a poo|poo and wee|wee and poo',
+  ],
+  [
+    'wee',
+    toiletDuration,
+    'pee|wee wee|weewee|pee pee|peepee|weeing|peeing|number one|number 1|loo|potty|toilet|bathroom|flush|flush the toilet',
+  ],
+  [
+    'wash hands',
+    washDuration,
+    'wash|soap|wash your hands|wash my hands|wash his hands|wash her hands|hand wash',
+  ],
+  ['brush teeth', 2.8, 'brush|toothbrush|brush your teeth|brush my teeth|clean teeth|clean your teeth'],
+  ['fart', 1.95, 'trump|toot|parp|bottom burp|break wind|farting'],
+  ['burp', 2.1, 'belch|burping|hiccup|hiccups'],
+  ['cat', 2.6, 'meow|miaow|kitten|kitty|purr|pussycat'],
+  ['dog', 2.6, 'woof|bark|puppy|doggy|doggie|wag your tail'],
+  ['bunny', 2.6, 'rabbit|hop like a bunny|hop like a rabbit|bunny rabbit'],
+  ['elephant', 2.9, 'trumpet|stomp like an elephant'],
+  ['chicken', 2.55, 'hen|cluck|chicken dance|flap like a chicken'],
+  ['monkey', 2.6, 'ape|gorilla|swing like a monkey'],
+  ['ice cream', 2.55, 'icecream|eat ice cream|lick|lick ice cream|eat an ice cream'],
+  ['pizza', 2.6, 'eat pizza|eat a pizza|eat some pizza'],
+  ['drink', 2.5, 'sip|water|milk|juice|thirsty|drink water|drink some water|drink milk|drink juice'],
+  [
+    'birthday',
+    3.4,
+    'cake|birthday cake|happy birthday|candles|blow out the candles|blow out candles|make a wish',
+  ],
+  ['bubbles', 3.25, 'bubble|blow bubbles|blow a bubble|pop bubbles|soap bubbles'],
+  ['balloon', 2.96, 'balloons|blow up a balloon|blow up balloon|blow a balloon'],
+  ['peekaboo', 2.86, 'peek a boo|boo|hide and seek|play peekaboo'],
+  ['football', 2.65, 'kick|kick the ball|kick a ball|soccer|play football|goal'],
+  ['superhero', 2.74, 'super hero|hero|cape|fly like a superhero'],
+  ['train', 2.9, 'choo choo|chug|choo|choochoo|steam train'],
+  ['car', 2.8, 'drive|drive a car|vroom|race car|beep beep'],
+  ['teddy', 2.7, 'bear|teddy bear|cuddle|hug teddy|hug a teddy|hug a teddy bear|cuddle a teddy'],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,
@@ -62,6 +117,7 @@ export const commands = actions.map(([name, duration, other], id) => ({
 const words = new Map()
 for (const { id, name, aliases } of commands)
   for (const phrase of [name, ...aliases]) words.set(phrase, id)
+const longest = Math.max(...Array.from(words.keys(), (phrase) => phrase.split(' ').length))
 export const maxMoves = 8
 export function validMoves(moves) {
   return (
@@ -82,7 +138,7 @@ export function routine(text) {
       .match(/[a-z]+|[0-9]+/g) ?? []
   const result = []
   for (let i = 0; i < tokens.length && result.length < maxMoves;) {
-    let n = Math.min(4, tokens.length - i),
+    let n = Math.min(longest, tokens.length - i),
       id
     while (n && (id = words.get(tokens.slice(i, i + n).join(' '))) === undefined) n--
     i += n || 1

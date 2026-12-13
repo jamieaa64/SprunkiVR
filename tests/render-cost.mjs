@@ -96,7 +96,8 @@ try {
   await click('other')
   await click('simon')
   await click('hero-pinki')
-  await click('says-dance')
+  await page.fill('#says-input', 'dance')
+  await page.press('#says-input', 'Enter')
   await enter('Simon Says')
   await click('games')
   for (const id of ['blaster', 'hop', 'city']) {

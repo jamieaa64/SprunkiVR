@@ -192,6 +192,36 @@ export class Band {
     osc.stop(now + length)
   }
 
+  // Filter noise into a short rushing flush or the lighter hiss of a tap.
+  water(flush: boolean) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const now = ctx.currentTime,
+      length = flush ? 1.08 : 1.45
+    const noise = ctx.createBufferSource()
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    noise.buffer = buffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 0.77
+    filter.frequency.setValueAtTime(flush ? 1750 : 3650, now)
+    filter.frequency.exponentialRampToValueAtTime(flush ? 210 : 2900, now + length)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(flush ? 0.32 : 0.086, now + 0.13)
+    gain.gain.linearRampToValueAtTime(flush ? 0.13 : 0.08, now + length - 0.21)
+    gain.gain.linearRampToValueAtTime(0, now + length)
+    noise.connect(filter).connect(gain).connect(this.master!)
+    noise.start()
+    return () => {
+      gain.gain.cancelScheduledValues(ctx.currentTime)
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.006)
+      noise.stop(ctx.currentTime + 0.04)
+    }
+  }
+
   async prepare() {
     try {
       this.original = (await (await fetch('./band/available')).json()) === true

@@ -9,7 +9,7 @@ export const opposite = (star: Star): Star => (star === 'oren' ? 'pinki' : 'oren
 // path is driven by an in-world QWERTY keyboard and the existing pointer rays.
 export function showControls(
   scene: T.Scene,
-  submit: (text: string) => void,
+  submit: (text: string) => boolean,
   preview: (id: number, who: Star) => void,
 ) {
   const panel = document.createElement('section')
@@ -18,10 +18,9 @@ export function showControls(
   panel.innerHTML = `
     <div class="says-brand">Simon <em>Says!</em></div>
     <form autocomplete="off">
-      <div class="says-ideas"></div>
       <div class="says-line">
         <label for="says-input"></label>
-        <input id="says-input" placeholder="Try jump, then pop" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
+        <input id="says-input" placeholder="Spell an action" autocorrect="off" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
         <button id="says-go">Go!</button>
       </div>
       <output aria-live="polite"></output>
@@ -67,24 +66,21 @@ export function showControls(
     loop = true,
     page = 0,
     immersive = false
-  function go(text: string) {
-    if (!text.trim()) return
-    input.value = ''
-    submit(text)
+  function go() {
+    if (!input.value.trim()) return
+    if (submit(input.value)) input.value = ''
+    paint()
     if (!immersive && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
   }
   form.onsubmit = (event) => {
     event.preventDefault()
-    go(input.value)
+    go()
   }
   input.oninput = () => {
     message.textContent = ''
     paint()
   }
   input.onkeydown = (e) => e.stopPropagation()
-  for (const name of ['Run', 'Jump', 'Dance', 'Pop', 'Surprise me']) {
-    button(find('.says-ideas'), name, name.split(' ')[0].toLowerCase(), () => go(name))
-  }
   const actors = (['oren', 'pinki'] as const).map((id) =>
     button(find('.says-actors'), names[id], id, () => pick(current, id)),
   )
@@ -204,10 +200,13 @@ export function showControls(
         for (const [i, k] of [...row].entries())
           pill(k, offset + 141 * i, 124 + j * 119, 130, 108, white, () => type(k.toLowerCase()))
       })
-      pill('Surprise me', 20, 483, 318, 121, '#ffc3e8', () => go('surprise me'))
+      pill('Clear', 20, 483, 318, 121, '#ffc3e8', () => {
+        input.value = ''
+        paint()
+      })
       pill('Space', 354, 483, 366, 121, white, () => type(' '))
       pill('Delete', 736, 483, 268, 121, white, () => type(''))
-      pill('Go!', 1020, 483, 400, 121, yellow, () => go(input.value))
+      pill('Go!', 1020, 483, 400, 121, yellow, go)
     }
     map.needsUpdate = true
   }
@@ -258,7 +257,6 @@ export function showControls(
     },
     feedback(line: string) {
       message.textContent = line
-      paint()
     },
     get repeating() {
       return dev && loop

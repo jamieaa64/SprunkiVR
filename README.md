@@ -91,10 +91,12 @@ Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a s
 
 ### Simon Says
 
-Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Type a command and press Enter or **Go!**. On Quest, point at the floating keyboard and pinch or pull the trigger. You can also tap a suggestion or **Surprise me**.
+Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling.
 
 - Try **run**, **jump twice then pop**, **bounce a ball** or **Simon says do a back flip and wave**. Pop scatters the character into coloured pieces that fly back together.
-- A new command replaces the current routine. The game recognises 48 actions, including alternative spellings and phrases. It reads up to 120 characters and plays up to eight moves in order. An unfamiliar command gets a shrug and a suggestion.
+- Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.
+- Try **puppy**, **elephant**, **peekaboo**, **birthday**, **blow bubbles**, **football** or **hug a teddy**.
+- The game recognises 72 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 

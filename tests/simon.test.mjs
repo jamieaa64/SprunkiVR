@@ -7,7 +7,7 @@ const names = (text) => routine(text).map((i) => commands[i].name)
 test('every gallery entry and alias selects exactly one move', () => {
   assert.equal(new Set(commands.map((c) => c.name)).size, commands.length)
   for (const cmd of commands) {
-    assert.ok(groups.includes(cmd.group) && cmd.duration > 0 && cmd.duration < 5)
+    assert.ok(groups.includes(cmd.group) && cmd.duration > 0 && cmd.duration <= 8)
     for (const phrase of [cmd.name, ...cmd.aliases]) assert.deepEqual(routine(phrase), [cmd.id], phrase)
   }
 })
@@ -24,6 +24,16 @@ test('Simon understands sequences, punctuation, repeats and the longest matching
   assert.deepEqual(names('run 999999999 times'), Array(maxMoves).fill('run'))
   assert.deepEqual(routine('poppy overrun constructor __proto__'), [])
   assert.deepEqual(routine('x'.repeat(150) + ' jump'), [])
+})
+test('children can spell everyday words and longer phrases without shortcuts', () => {
+  for (const words of ['random', 'surprise me', 'trick', 'anything', 'po', 'we', 'jummp', '💩'])
+    assert.deepEqual(names(words), [])
+  assert.deepEqual(names('Simon says do a poo, then brush your teeth'), ['poo', 'brush teeth'])
+  assert.deepEqual(names('wee wee and wash your hands'), ['wee', 'wash hands'])
+  assert.deepEqual(names('Please hop like a bunny then blow out the candles'), ['bunny', 'birthday'])
+  assert.deepEqual(names('drink some water then eat ice cream'), ['drink', 'ice cream'])
+  assert.deepEqual(names('blow up a balloon then pop bubbles'), ['balloon', 'bubbles'])
+  assert.equal(commands[47].name, 'rocket')
 })
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()

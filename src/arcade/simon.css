@@ -164,15 +164,6 @@
   font-weight: 700;
   font-size: 1.21em;
 }
-.says-ideas {
-  display: flex;
-  gap: 0.5em;
-  justify-content: center;
-  margin-bottom: 0.76em;
-}
-#says .says-ideas button:last-child {
-  background: var(--mint);
-}
 #says output {
   display: block;
   margin: 0.61em auto 0;
@@ -304,10 +295,6 @@
   }
 }
 @media (max-width: 640px) {
-  #says .says-ideas {
-    gap: 0.32em;
-    font-size: min(3.62vw, 16px);
-  }
   #says button {
     padding: 0 0.64em;
   }
@@ -330,9 +317,6 @@
     width: min(94vw, 520px);
     bottom: 2.2vh;
   }
-  #says .says-ideas {
-    display: none;
-  }
   #says output {
     position: absolute;
     bottom: 103%;
@@ -350,11 +334,6 @@
     display: none;
   }
 }
-@media (max-width: 360px) {
-  #says .says-ideas button {
-    font-size: 0.86em;
-  }
-}
 
 #says-live {
   position: absolute;
@@ -362,9 +341,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-#says.typing .says-ideas {
-  display: none;
 }
 #says.typing output {
   display: none;

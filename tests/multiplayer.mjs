@@ -201,6 +201,13 @@ try {
   await host.waitForFunction(() =>
     document.querySelector('#says-live')?.textContent.includes('Oren pop'),
   )
+  await host.fill('#says-input', 'wee')
+  await guest.fill('#says-input', 'poo')
+  await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])
+  for (const p of [host, guest])
+    await p.waitForFunction(
+      () => document.querySelector('#says-live')?.textContent === 'Oren poo • Pinki wee',
+    )
   await click(guest, 'games')
   await wait(host, '#hop')
   assert.equal(await host.isVisible('#says-input'), false)
