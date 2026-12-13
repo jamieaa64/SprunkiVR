@@ -1,5 +1,7 @@
 import { character, relationships } from './characters/catalog.mjs'
 
+import { motion, moving, flight, bump, launch, spring } from './physics.mjs'
+
 // All positions are on the meadow in metres. Only one conversation per actor.
 export const bounds = { left: -2.74, right: 2.74, back: -5.65, front: -3.62 }
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
@@ -13,6 +15,8 @@ export function stroll(names, random = Math.random) {
     name,
     active: i < 3,
     held: false,
+    motion: motion(),
+    landing: spring(),
     x: [1.55, -1.55, -2.05][i] ?? 0,
     z: i === 0 ? -4.6 : -4.3,
     goal: { x: 0, z: 0 },
@@ -43,12 +47,15 @@ export function stroll(names, random = Math.random) {
       walk(who)
     }
   }
-  function drop(i, x, z) {
+  /** @param {import('./physics.mjs').Velocity} [velocity] */
+  function drop(i, x, z, height = 0, velocity) {
     const a = actors[i]
     leave(a)
     a.active = true
     a.x = clamp(x, bounds.left, bounds.right)
     a.z = clamp(z, bounds.back, bounds.front)
+    launch(a.motion, height, velocity)
+    a.landing.reset()
     a.pause = 0.72
     a.face = 0
     walk(a)
@@ -65,7 +72,7 @@ export function stroll(names, random = Math.random) {
     })
   }
   function startMeeting() {
-    const free = actors.filter((a) => a.active && !a.held && !a.meeting)
+    const free = actors.filter((a) => a.active && !a.held && !a.meeting && !moving(a.motion))
     const band = free.filter((a) => actors.indexOf(a) >= 3)
     if (!band.length) return false
     if (romantic <= 0)
@@ -93,6 +100,12 @@ export function stroll(names, random = Math.random) {
     if (soon <= 0) soon = startMeeting() ? 4.5 + random() * 2 : 0.6
     for (const a of actors) {
       if (!a.active || a.held) continue
+      if (moving(a.motion)) {
+        const impact = flight(a.motion, a, dt, bounds)
+        if (impact > 0.85) a.landing.kick(-Math.min(5, impact))
+        a.speed = 0
+        continue
+      }
       const m = a.meeting
       if (m && m.pair[0] === a && m.pair.every((b) => distance(b, b.goal) < 0.025)) {
         m.elapsed += dt
@@ -137,8 +150,10 @@ export function stroll(names, random = Math.random) {
       for (let j = i + 1; j < actors.length; j++) {
         const b = actors[j]
         if (!b.active || (a.meeting && b.meeting)) continue
+        if (Math.abs(a.motion.height - b.motion.height) > 0.47) continue
         const d = distance(a, b)
         if (d >= 0.42) continue
+        if (!a.meeting && !b.meeting && !a.held && !b.held) bump(a, b, d)
         const push = Math.min(dt * 0.52, (0.42 - d) * 0.5)
         const x = d > 0.001 ? (a.x - b.x) / d : 1,
           z = d > 0.001 ? (a.z - b.z) / d : 0

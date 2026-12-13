@@ -1,3 +1,4 @@
+import { spring } from '../physics.mjs'
 import { cast } from '../characters'
 import { shadow } from '../meadow'
 import * as T from 'three'
@@ -88,6 +89,9 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
         ball(land, '#fffef6', x + k, 4.8 + Math.sin(j) * 1.5, -7, 1.1, k ? 0.41 : 0.81, 0.7)
   }
   bake(land)
+  const landing = spring()
+  let vx = 0,
+    grace = 0
   let lives = 3,
     score = 0,
     time = 0,
@@ -104,7 +108,9 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
     paused = false
   function respawn() {
     pos.set(checkpoint, checkpoint ? 0.6 : 0, 0)
-    vy = 0
+    vx = vy = grace = 0
+    landing.reset()
+    player.root.scale.setScalar(1.32)
     safe = 1.4
     grounded = true
     cameraX = pos.x + 2
@@ -178,7 +184,10 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
         player.root.visible = true
         return
       }
-      if (grounded && queued > 0) {
+      // Allow a jump just after leaving an edge, including a late pinch.
+      grace = grounded ? 0.085 : grace - dt
+      if (grace > 0 && queued > 0) {
+        grace = 0
         vy = 8.55
         grounded = false
         queued = 0
@@ -186,13 +195,15 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
       }
       queued -= dt
       const step = clamp(input.x + Number(right) - Number(left), -1, 1)
-      pos.x = clamp(pos.x + step * 4.45 * dt, -2.8, 43.55)
+      vx = T.MathUtils.damp(vx, step * 4.45, grounded ? 24 : 13, dt)
+      pos.x = clamp(pos.x + vx * dt, -2.8, 43.55)
       const last = pos.y
+      pos.y += (vy - 9 * dt) * dt
       vy -= 18 * dt
-      pos.y += vy * dt
       const ground = islands.find(([a, b]) => pos.x > a - 0.09 && pos.x < b + 0.09)
       grounded = false
       if (ground && vy <= 0 && last >= ground[2] - 0.002 && pos.y <= ground[2]) {
+        if (vy < -1.2) landing.kick(Math.max(-6, vy * 0.67))
         vy = 0
         grounded = true
         pos.y = ground[2]
@@ -218,6 +229,8 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
         )
           continue
         if (vy < 0 && last > m.position.y + 0.53) {
+          landing.kick(-4)
+          grace = 0
           vy = 6.8
           m.visible = false
           sound(235, 680, 0.13)
@@ -240,7 +253,9 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
       cameraX = T.MathUtils.damp(cameraX, clamp(pos.x + 1.53, 1.65, 41), 8, dt)
       back.position.x = cameraX
       player.root.visible = safe < 0 || Math.sin(time * 27) > -0.55
-      player.root.rotation.y = T.MathUtils.damp(player.root.rotation.y, step * 0.95, 12, dt)
+      const stretch = landing.step(dt)
+      player.root.scale.set(1.32 * (1 - stretch * 0.5), 1.32 * (1 + stretch), 1.32 * (1 - stretch * 0.5))
+      player.root.rotation.y = T.MathUtils.damp(player.root.rotation.y, vx * 0.21, 12, dt)
       player.pose(time, grounded ? Math.sin(time * 14) * Math.abs(step) : 0.83, !grounded)
     },
   }

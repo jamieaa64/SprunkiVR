@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { motion, flight, launch, reflectRim } from '../physics.mjs'
 import { createSprunki, cast } from '../characters'
 import { shadow } from '../meadow'
 import {
@@ -63,7 +64,8 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     root.visible = false
     const face = actor(i)
     root.add(face)
-    const shade = shadow(root, 0, 0.012, 0, 0.58, 0.4)
+    const shade = shadow(world, 0, 0.012, 0, 0.88, 0.61)
+    shade.visible = false
     const halo = group(root)
     for (let j = 0; j < 9; j++) {
       const a = (j * Math.PI * 2) / 9
@@ -84,6 +86,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       halo,
       shade,
       night: undefined as ReturnType<typeof createSprunki> | undefined,
+      motion: motion(),
       life: 0,
       changed: false,
     }
@@ -91,7 +94,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
   const shots = Array.from({ length: 14 }, () => {
     const root = note(world, who === 'E' ? '#ffef54' : '#74fffb', 0, 0, 0, 0.92)
     root.visible = false
-    return { root, dir: vec() }
+    return { root, dir: vec(), bounced: false }
   })
   const origin = player.root.position,
     aim = vec(),
@@ -111,18 +114,20 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     for (let j = 0; j < count; j++) {
       const index = (j * 7 + wave * 3 - 3) % foes.length
       const f = foes[index]
-      f.root.visible = f.face.visible = true
+      f.shade.visible = f.root.visible = f.face.visible = true
       f.night ??= createSprunki(cast[index].id, 2)
       f.root.add(f.night.root)
       f.halo.visible = f.night.root.visible = f.changed = false
       f.life = 0
       const a = (j * Math.PI * 2) / count + wave * 0.75
       f.root.position.set(radius * Math.sin(a), 0.018, radius * Math.cos(a))
+      f.shade.position.set(f.root.position.x, 0.012, f.root.position.z)
       f.root.scale.setScalar(1.51)
       f.face.rotation.x = -0.33
     }
   }
   function reset() {
+    for (const f of foes) f.shade.visible = false
     for (const f of [...foes, ...shots]) f.root.visible = false
     lives = 3
     wave = 1
@@ -157,6 +162,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     if (b.dir.length() < 0.02) return
     b.dir.normalize()
     b.root.position.copy(origin).y = 0.51
+    b.bounced = false
     b.root.visible = true
     player.root.rotation.y = Math.atan2(b.dir.x, b.dir.z)
     cooldown = 0.18
@@ -169,7 +175,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
     world,
     sky: '#221942',
     title: 'Sprunki Blaster',
-    help: 'Tap or hold to fire musical notes. A hit changes a Sprunki into Phase 2. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
+    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. A hit changes a Sprunki into Phase 2. Dodge the crowd through five waves. Move with WASD, the left stick or Move here. Hold Space for nearest-target fire.',
     controls: () =>
       state === 'lost' || state === 'won'
         ? [['again', 'Play again', true]]
@@ -242,12 +248,20 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       for (const b of shots) {
         if (!b.root.visible) continue
         b.root.position.addScaledVector(b.dir, dt * 11)
-        if (b.root.position.length() > 5.8) b.root.visible = false
+        if (reflectRim(b.root.position, b.dir, 5.55)) {
+          if (b.bounced) {
+            b.root.visible = false
+            continue
+          }
+          b.bounced = true
+          sound(950, 760, 0.06)
+        }
         for (const f of foes) {
           if (!f.root.visible || f.changed || b.root.position.distanceToSquared(f.root.position) > 0.51)
             continue
           b.root.visible = false
           f.changed = true
+          launch(f.motion, f.root.position.y, { vx: 1.7 * b.dir.x, vy: 3.5, vz: 1.7 * b.dir.z })
           f.life = 1.65
           score++
           sound(440, 990, 0.24)
@@ -266,8 +280,10 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
           f.halo.rotation.z = time * 2
           f.root.rotation.y = 0
           f.root.scale.setScalar(Math.min(1.68, f.life * 4))
-          pos.y += dt * 0.65
-          if (f.life <= 0) f.root.visible = false
+          flight(f.motion, pos, dt)
+          pos.y = f.motion.height + 0.018
+          f.shade.position.set(pos.x, 0.012, pos.z)
+          if (f.life <= 0) f.shade.visible = f.root.visible = false
           continue
         }
         const dir = vec().subVectors(origin, pos).setY(0)
@@ -284,6 +300,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
           }
           pos.copy(origin).addScaledVector(dir.normalize(), -2.2)
         } else pos.addScaledVector(dir.normalize(), dt * (0.38 + wave * 0.17))
+        f.shade.position.set(pos.x, 0.012, pos.z)
         pos.y = 0.024 + 0.064 * Math.abs(Math.sin(time * 5 + i))
         f.root.rotation.y = Math.sin(time * 4 + i) * 0.25
       }

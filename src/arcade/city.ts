@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { spring } from '../physics.mjs'
 import { town, neighbors, index, col, row, rows, cols } from './town.mjs'
 import {
   bake,
@@ -156,7 +157,8 @@ function vehicle(rail: boolean) {
 export function city({ actor, sound }: Parts): Game {
   let saved
   try {
-    saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const raw = localStorage.getItem(key)
+    if (raw && raw.length <= 65536) saved = JSON.parse(raw)
   } catch {}
   const model = town(saved),
     world = new T.Group(),
@@ -165,10 +167,11 @@ export function city({ actor, sound }: Parts): Game {
     try {
       localStorage.setItem(key, JSON.stringify(model.save()))
     } catch {
-      message = 'Save unavailable on this browser'
+      info('Save unavailable on this browser')
     }
   }
   const plots = model.cells.map((_, i) => group(world, col(i) - halfX, 0, row(i) - halfZ))
+  const settling = plots.map(() => spring(18, 8))
   const vehicles = new Map<(typeof model.units)[number], T.Group>()
   const residents = model.workers.map((w, i) => {
     const body = actor(i)
@@ -215,6 +218,7 @@ export function city({ actor, sound }: Parts): Game {
     const { type, progress } = model.cells[i]
     const cell = plots[i]
     cell.clear()
+    settling[i].reset()
     cell.rotation.z = 0
     if (!type) return
     const route = type === 'track' || type === 'road'
@@ -273,6 +277,7 @@ export function city({ actor, sound }: Parts): Game {
       redraw(i)
       neighbors(i).forEach(redraw)
       sync()
+      if (tool !== 'erase') settling[i].kick(4.2)
       sound(tool === 'erase' ? 180 : 400, 610, 0.087)
       save()
     } else if (tool === 'train' || tool === 'car')
@@ -397,6 +402,7 @@ export function city({ actor, sound }: Parts): Game {
       nextSave -= dt
       const done = model.step(dt)
       if (done.length) {
+        for (const i of done) settling[i].kick(5.8)
         sound(530, 960, 0.24)
         save()
       }
@@ -405,11 +411,13 @@ export function city({ actor, sound }: Parts): Game {
         save()
       }
       model.cells.forEach(({ type, progress }, i) => {
+        if (!type) return
+        const g = plots[i]
+        const stretch = settling[i].step(dt)
         if (type === 'home' || type === 'shop' || type === 'park') {
-          const g = plots[i]
-          g.scale.y = 0.18 + 0.82 * progress
+          g.scale.y = (0.18 + 0.82 * progress) * (1 + stretch)
           g.rotation.z = progress > 0 && progress < 1 ? 0.037 * Math.sin(time * 17) : 0
-        }
+        } else g.scale.y = 1 + stretch * 2
       })
       residents.forEach(({ root, hat, w }, i) => {
         root.visible = i < model.people
@@ -429,10 +437,14 @@ export function city({ actor, sound }: Parts): Game {
         const m = vehicles.get(v)!
         const { x, z, dx, dz } = model.travel(v)
         m.position.set(x - halfX, v.kind === 'track' ? 0.105 : 0.044, z - halfZ)
+        let turn = 0
         if (dx || dz) {
           const d = Math.atan2(dx, dz) - m.rotation.y
-          m.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 6.5))
+          turn = Math.atan2(Math.sin(d), Math.cos(d))
+          m.rotation.y += turn * (1 - Math.exp(-dt * 6.5))
         }
+        // Bank the vehicle body only. Keep the rider's horizon level.
+        m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
         m.visible = v !== onboard
         if (onboard === v) {
           lookAround = clamp(lookAround - input.x * dt * 1.76, -2.5, 2.5)

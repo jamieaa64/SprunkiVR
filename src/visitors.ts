@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { shadow } from './meadow'
 import { shape } from './shape'
+import { launch, type Velocity } from './physics.mjs'
 import { bounds, stroll } from './stroll.mjs'
 import { field } from './mix.mjs'
 import { joint } from './cel'
@@ -68,7 +69,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
     const bubble = new T.Sprite(chat)
     scene.add(bubble)
     const shade = shadow(scene, 0, 0, 0, i === 2 ? 0.36 : 0.5, 0.38)
-    return { name: a.name, root, model, animate, bubble, shade, a, vy: 0, lift: 0 }
+    return { name: a.name, root, model, animate, bubble, shade, a }
   })
   const friends = people.slice(0, 3)
   const point = new T.Vector3()
@@ -108,20 +109,26 @@ export function visitors(scene: T.Scene, players: Player[]) {
     marker.position.set(point.x, bank.position.y + 0.012, point.z)
     return true
   }
-  function move(i: number, ray: T.Ray) {
+  function move(i: number, ray: T.Ray, depth: number) {
     if (ray.direction.z >= -0.04) return
     const person = people[i]
-    ray.at((-4.55 - ray.origin.z) / ray.direction.z, point)
+    person.a.z = T.MathUtils.clamp(depth, bounds.back, bounds.front)
+    ray.at((person.a.z - ray.origin.z) / ray.direction.z, point)
     person.a.x = T.MathUtils.clamp(point.x, bounds.left, bounds.right)
-    person.lift = T.MathUtils.clamp(point.y - bank.position.y - 0.25, 0.22, 1.34)
-    person.root.position.set(person.a.x, bank.position.y + person.lift, person.a.z)
+    person.a.motion.height = T.MathUtils.clamp(point.y - bank.position.y - 0.25, 0.22, 1.34)
+    person.root.position.set(person.a.x, bank.position.y + person.a.motion.height, person.a.z)
   }
-  function hold(i: number, held: boolean) {
+  function hold(i: number, held: boolean, velocity?: Velocity) {
     const p = people[i]
-    if (held) cast.leave(p.a)
+    if (held) {
+      cast.leave(p.a)
+      launch(p.a.motion, p.a.motion.height)
+      p.a.landing.reset()
+      p.root.scale.y = p.root.scale.x
+      p.root.rotation.z = 0
+    }
     p.a.held = held
-    p.vy = 0
-    if (!held && i < 3) cast.drop(i, p.a.x, p.a.z)
+    if (!held && i < 3) cast.drop(i, p.a.x, p.a.z, p.a.motion.height, velocity)
   }
   function sync(positions: number[], xr: boolean) {
     bank.position.y = xr ? 1.62 : 1.17
@@ -130,15 +137,13 @@ export function visitors(scene: T.Scene, players: Player[]) {
       if (pos !== field) {
         cast.leave(p.a)
         p.a.active = false
+        p.root.rotation.z = 0
         p.bubble.visible = p.shade.visible = false
       }
     }
   }
-  function drop(index: number) {
-    const p = people[index + 3]
-    cast.drop(index + 3, marker.position.x, marker.position.z)
-    p.lift = 0.13
-    p.vy = 0
+  function drop(index: number, velocity?: Velocity) {
+    cast.drop(index + 3, marker.position.x, marker.position.z, 0.18, velocity)
   }
   function update(dt: number, time: number, hover: number) {
     dt = Math.min(0.05, dt)
@@ -148,12 +153,12 @@ export function visitors(scene: T.Scene, players: Player[]) {
       if (!a.active) return
       const focus = hover === (i < 3 ? players.length + i : i - 3)
       if (!a.held) {
-        person.vy -= dt * 5
-        person.lift = Math.max(0, person.lift + person.vy * dt)
+        root.rotation.z = -a.motion.vx * 0.078
+        const size = i < 3 ? 1 : 0.8
+        root.scale.set(size, size * (1 + a.landing.step(dt)), size)
         const lean = a.kiss * 0.157 * Math.sign(a.face)
-        root.position.set(a.x + lean, bank.position.y + person.lift, a.z)
+        root.position.set(a.x + lean, bank.position.y + a.motion.height, a.z)
         root.rotation.y = T.MathUtils.damp(root.rotation.y, a.face, 8, dt)
-        if (i >= 3) root.scale.setScalar(0.8)
       }
       const step = a.held ? Math.sin(time * 9) : Math.sin(a.step) * Math.min(1, a.speed * 5)
       const bounce = 0.033 * Math.abs(step) + (a.talking ? 0.02 * Math.abs(Math.sin(time * 10)) : 0)
@@ -162,7 +167,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
         model.rotation.z = a.held ? 0.11 * Math.sin(time * 7) : 0
         animate?.(time, step, focus || a.held || a.talking, a.talking)
       } else if (!a.held) root.position.y += bounce
-      shade.visible = !a.held
+      shade.visible = true
       shade.position.set(a.x, bank.position.y + 0.008, a.z)
       const kiss = a.kiss > 0.32 && a.face > 0
       bubble.visible = !a.held && (kiss || a.talking)

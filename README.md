@@ -26,7 +26,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 - Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
 - Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all icons home.
 - The visitors chat with J and E and occasionally with each other. Oren and Pinki sometimes share a kiss. Dragging someone interrupts a meeting.
-- Drag J, E or the little T-rex along the far bank. They pause, wave, land and resume walking. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
+- Drag J, E or the little T-rex along the far bank. Lift and flick to toss, or pause before letting go for a gentle landing. A throw can bounce off an edge or nudge another walker. Sprunkis can also slide and bounce when dropped onto the meadow. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
 - On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
 
 ### Allowing Phase 2
@@ -42,6 +42,8 @@ Sprunki Blaster also uses Phase 2 imagery, so opening it asks for the same sum i
 ### Other Sprunki Games
 
 Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Meadow Hop. On Quest, point at the buttons and use the trigger or pinch.
+
+Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
 - **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger.

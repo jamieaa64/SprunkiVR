@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { shadow, finishes } from './meadow'
 import { shape } from './shape'
+import { home } from './mix.mjs'
+import { spring } from './physics.mjs'
 import { makeTile } from './tile'
 import { createSprunki } from './characters'
 import { black, cast, synthCast } from './characters/catalog.mjs'
@@ -40,17 +42,25 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   root.add(body)
   const models = new Map<boolean, ReturnType<typeof createSprunki>>()
   let current: ReturnType<typeof createSprunki> | undefined
+  const landing = spring()
+  let lastSlot = -1
   let onStage = false
   let sinceChange = Infinity
   function animate(
     frame: PerformanceFrame,
-    active: boolean,
+    slot: number,
     focus: boolean,
     held: boolean,
     waiting: boolean,
     energy: number,
     walker?: { talking: boolean; kiss: number },
   ) {
+    const active = slot !== home
+    if (slot !== lastSlot) {
+      landing.reset()
+      if (slot >= 0 && lastSlot !== home) landing.kick(-4)
+      lastSlot = slot
+    }
     if (active !== onStage) {
       onStage = active
       sinceChange = 0
@@ -68,7 +78,10 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     // leaves the voice running and never replays this entrance.
     const u = Math.max(0, (progress - 0.12) / 0.88) - 1
     const grow = 1 + 2.7 * u * u * u + 1.7 * u * u
+    const compression = landing.step(frame.dt)
     body.scale.setScalar(Math.max(0.001, grow))
+    body.scale.y *= 1 + compression
+    body.scale.x *= 1 - compression * 0.5
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
     const time = waiting || walker ? -1 : frame.seconds
     const amplitude = waiting || walker ? 0 : energy

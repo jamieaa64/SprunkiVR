@@ -12,6 +12,7 @@ import { arcade } from './arcade'
 import type { Mode, Hero } from './arcade/common'
 import { black, cast, createFigure } from './characters'
 import { synthCast } from './characters/catalog.mjs'
+import { releaseMotion, type Velocity } from './physics.mjs'
 import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
@@ -284,6 +285,9 @@ async function start() {
   let drag:
     | {
         id: Control
+        origin: T.Vector3
+        depth: number
+        motion: ReturnType<typeof releaseMotion>
         player: number
         direction: T.Vector3
         distance: number
@@ -309,6 +313,9 @@ async function start() {
     drag = {
       id,
       player,
+      origin: ray.origin.clone(),
+      depth: targetRoot(player).position.z,
+      motion: releaseMotion(),
       direction: ray.direction.clone(),
       distance: targetRoot(player).getWorldPosition(temp).distanceTo(ray.origin),
       moved: false,
@@ -341,10 +348,14 @@ async function start() {
       return
     }
     if (drag.id !== id) return
-    drag.moved ||= drag.direction.angleTo(ray.direction) > (typeof id === 'number' ? 0.009 : 0.045)
+    drag.moved ||=
+      drag.direction.angleTo(ray.direction) > (typeof id === 'number' ? 0.009 : 0.045) ||
+      drag.origin.distanceToSquared(ray.origin) > 0.025 ** 2
     if (!drag.moved) return
     if (drag.player >= players.length) {
-      walkers.move(drag.player - players.length, ray)
+      walkers.move(drag.player - players.length, ray, drag.depth + 2 * (ray.origin.z - drag.origin.z))
+      const p = targetRoot(drag.player).position
+      drag.motion.sample(p.x, p.y, p.z, performance.now() * 0.001)
       return
     }
     drag.slot = hitSlot(ray)
@@ -355,6 +366,7 @@ async function start() {
     if (drag.slot === field) {
       root.position.copy(walkers.marker.position)
       root.position.y += 0.055
+      drag.motion.sample(root.position.x, root.position.y, root.position.z, performance.now() * 0.001)
     } else if (drag.slot !== home) {
       pods[drag.slot].pod.getWorldPosition(root.position)
       root.position.y += 0.12
@@ -370,13 +382,15 @@ async function start() {
     }
     if (drag?.id !== id) return
     move(id, ray)
-    if (drag.player < players.length && drag.slot === field) walkers.drop(drag.player)
+    const velocity = drag.motion.velocity(performance.now() * 0.001)
+    if (drag.player < players.length && drag.slot === field) walkers.drop(drag.player, velocity)
     if (drag.player < players.length)
       positions = drag.moved ? place(positions, drag.player, drag.slot) : toggle(positions, drag.player)
-    cancel()
+    cancel(velocity)
   }
-  function cancel() {
-    if (drag && drag.player >= players.length) walkers.hold(drag.player - players.length, false)
+  function cancel(velocity?: Velocity) {
+    if (drag && drag.player >= players.length)
+      walkers.hold(drag.player - players.length, false, velocity)
     if (drag && drag.player < players.length) walkers.hold(drag.player + 3, false)
     walkers.marker.visible = false
     drag = undefined
@@ -581,7 +595,7 @@ async function start() {
       'How to play',
       games.help ??
         'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
-          'The first voice starts immediately. A clock marks voices waiting for the next loop. Drag J, E or the little T-rex to move them without changing the music.' +
+          'The first voice starts immediately. A clock marks voices waiting for the next loop. Lift J, E or the little T-rex, then flick and release to toss them. A gentle release sets them down. Try bouncing a visitor into a friend.' +
           '\n\n' +
           (band.original
             ? 'To allow Phase 2, open Games, solve the sum and drag Mr Black onto the stage. Turn it off in Games. Sprunki by NyankoBfLol.'
@@ -642,7 +656,7 @@ async function start() {
         visible(i) &&
         p.animate(
           frame,
-          positions[i] !== home,
+          positions[i],
           hovered === i,
           drag?.player === i,
           band.waiting(i),
