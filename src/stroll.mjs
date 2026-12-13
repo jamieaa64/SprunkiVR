@@ -1,8 +1,12 @@
+import { character, relationships } from './characters/catalog.mjs'
+
 // All positions are on the meadow in metres. Only one conversation per actor.
 export const bounds = { left: -2.74, right: 2.74, back: -5.65, front: -3.62 }
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export const couples = [['Oren', 'Pinki']]
+export const couples = relationships
+  .filter((r) => r.type === 'partner')
+  .map(({ from, to }) => [character(from).name, character(to).name])
 /** @param {string[]} names */
 export function stroll(names, random = Math.random) {
   const actors = names.map((name, i) => ({

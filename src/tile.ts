@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { shape } from './meadow'
+import { band, black, iconURL } from './characters/catalog.mjs'
+import { shape } from './shape'
 
 // A thick, bevelled tile with rounded corners that can be viewed from any angle.
 const outline = new T.Shape()
@@ -33,7 +34,7 @@ for (let i = 0; i < position.count; i += 3) {
     for (let j = i; j < i + 3; j++) uv.setXY(j, 2 * position.getX(j) + 0.5, 2 * position.getY(j) + 0.5)
 }
 
-function icon(index: number, variant: string, local: boolean, color: string) {
+function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
@@ -56,9 +57,8 @@ function icon(index: number, variant: string, local: boolean, color: string) {
       ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
-    const load = () =>
-      (image.src = (index === 19 ? './phase2/' : './band/') + index + '-' + variant + '.svg')
-    if (index === 19) texture.userData.load = load
+    const load = () => (image.src = iconURL(band[index].id, variant))
+    if (band[index] === black) texture.userData.load = load
     else load()
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })

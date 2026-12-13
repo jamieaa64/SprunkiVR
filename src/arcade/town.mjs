@@ -1,3 +1,4 @@
+import { cast } from '../characters/catalog.mjs'
 // Simulation uses one-metre squares. A vehicle's target is always an adjacent
 // square of the right kind. Dead ends reverse and isolated vehicles wait.
 export const cols = 13,
@@ -43,7 +44,7 @@ export function town(saved) {
         if (valid(v?.at) && ['road', 'track'].includes(v.kind) && cells[v.at].type === v.kind)
           units.push(vehicle(v.kind, v.at))
       }
-    if (Number.isInteger(saved.people)) people = Math.min(19, Math.max(3, saved.people))
+    if (Number.isInteger(saved.people)) people = Math.min(cast.length, Math.max(3, saved.people))
   } else {
     for (let z = 1; z <= 9; z++)
       for (let x = 1; x <= 11; x++)
@@ -60,7 +61,7 @@ export function town(saved) {
       cells[index(x, z)] = newCell(t, 1)
     units.push(vehicle('track', index(2, 9)), vehicle('road', index(4, 5)))
   }
-  const workers = Array.from({ length: 19 }, (_, i) => ({
+  const workers = Array.from({ length: cast.length }, (_, i) => ({
     x: 4 + (i % 5),
     z: i % 2 ? 5 : 6,
     goal: -1,
@@ -154,7 +155,7 @@ export function town(saved) {
       } else capacity += c.type === 'home' ? 2 : 1
     }
     arrival += dt
-    if (arrival > 5 && people < Math.min(19, capacity)) {
+    if (arrival > 5 && people < Math.min(cast.length, capacity)) {
       people++
       arrival = 0
     }

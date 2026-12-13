@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { shape } from './meadow'
+import { shape } from '../shape'
 import { costume } from './choreography.mjs'
 
 const ink = '#181523'
 const eyeWhite = '#fffefa'
-const cap = (angle: number) => new T.SphereGeometry(1, 32, 14, 0, Math.PI * 2, 0, angle)
+const cap = (angle: number) => new T.SphereGeometry(1, 20, 9, 0, Math.PI * 2, 0, angle)
 const iris = cap(0.73)
 const white = cap(1.21)
 const center = cap(0.39)

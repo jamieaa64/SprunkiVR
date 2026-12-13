@@ -1,4 +1,4 @@
-import { phrase } from './mix.mjs'
+import { phrase } from '../mix.mjs'
 
 // Phase 1 costume numbers (0 = idle, 1 = anim, 2 = anim2, ...).
 // Scratch's wait 0 yields a frame and repeat also yields. Anchor each run

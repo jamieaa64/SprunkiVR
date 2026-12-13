@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { cast, black } from '../src/cast.mjs'
+import { cast, black } from '../src/characters/catalog.mjs'
 
 // Optional maintainer workflow. Normal builds use the checked-in files.
 const source = resolve(process.env.SCRATCH_DIR || '../extracted')

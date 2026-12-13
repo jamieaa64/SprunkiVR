@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { nightFigure } from '../phase'
+import { createSprunki, cast } from '../characters'
 import { shadow } from '../meadow'
 import {
   bake,
@@ -58,7 +58,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       0.055,
     ).rotation.y = (i * Math.PI) / 6
   bake(ring)
-  const foes = Array.from({ length: 19 }, (_, i) => {
+  const foes = Array.from({ length: cast.length }, (_, i) => {
     const root = group(world)
     root.visible = false
     const face = actor(i)
@@ -83,7 +83,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       face,
       halo,
       shade,
-      night: undefined as ReturnType<typeof nightFigure> | undefined,
+      night: undefined as ReturnType<typeof createSprunki> | undefined,
       life: 0,
       changed: false,
     }
@@ -112,7 +112,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       const index = (j * 7 + wave * 3 - 3) % foes.length
       const f = foes[index]
       f.root.visible = f.face.visible = true
-      f.night ??= nightFigure(index)
+      f.night ??= createSprunki(cast[index].id, 2)
       f.root.add(f.night.root)
       f.halo.visible = f.night.root.visible = f.changed = false
       f.life = 0
@@ -259,7 +259,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
         const pos = f.root.position
         if (f.changed) {
           f.life -= dt
-          f.night!.animate(time, 0.54, -0.55)
+          f.night!.animate(time, 0.54, false, undefined, -0.55)
           f.night!.root.visible = true
           f.face.visible = false
           f.halo.visible = true

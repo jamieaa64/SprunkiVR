@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { shadow, shape } from './meadow'
+import { shadow } from './meadow'
+import { shape } from './shape'
 import { bounds, stroll } from './stroll.mjs'
 import { field } from './mix.mjs'
 import { joint } from './cel'
-import { visitor, littleRex } from './friends'
+import { createHero, createCompanion, visitors as guests } from './characters'
 
 const ink = '#221d36'
 
@@ -55,13 +56,15 @@ export function visitors(scene: T.Scene, players: Player[]) {
   marker.rotation.x = -Math.PI / 2
   marker.visible = false
   scene.add(marker)
-  const cast = stroll(['J', 'E', 'T-rex', ...players.map((p) => p.name)])
+  const cast = stroll([...guests, ...players].map((p) => p.name))
   const chat = symbol(false),
     heart = symbol(true)
   const people = cast.actors.map((a, i) => {
     const root = i < 3 ? joint(scene) : players[i - 3].root
-    const model = joint(root)
-    const animate = i === 2 ? littleRex(model) : i < 2 ? visitor(model, i === 1) : null
+    const rig = i === 2 ? createCompanion() : i < 2 ? createHero(i === 1 ? 'E' : 'J') : null
+    const model = rig?.root ?? root
+    if (rig) root.add(model)
+    const animate = rig?.animate
     const bubble = new T.Sprite(chat)
     scene.add(bubble)
     const shade = shadow(scene, 0, 0, 0, i === 2 ? 0.36 : 0.5, 0.38)

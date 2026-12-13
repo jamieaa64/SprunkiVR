@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { shape } from './meadow'
-import type { performer } from './performer'
+import { shape } from './shape'
+import { createPortrait } from './characters'
 import type { Mode, Hero } from './arcade/common'
 
-type Cast = ReturnType<typeof performer>[]
+type Cast = { id: string }[]
 
 // Render the game's own meshes once. A cover never starts a voice, downloads
 // artwork, or changes a placement in the live scene.
@@ -25,7 +25,7 @@ function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Ca
   const indexes = players.length === 3 ? [1, 0, 2] : [5, 13, 0, 17, 4]
   indexes.forEach((i, j) => {
     const offset = j - (indexes.length - 1) / 2
-    const body = players[i].portrait([0.2, 0.3, 0.07, 0.8, 0.35][j])
+    const body = createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
     body.position.set(offset * 0.436, -0.027 - 0.03 * Math.abs(offset), -Math.abs(offset) * 0.19 + 0.26)
     body.rotation.set(0, -0.135 * offset, offset * -0.085)
     body.scale.setScalar(1.16 - 0.061 * Math.abs(offset))

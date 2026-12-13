@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { joint } from './cel'
-import { Sculpt, porcelain, glow } from './sculpt'
-import { cast, black } from './cast.mjs'
+import { joint } from '../cel'
+import { Sculpt, porcelain, glow } from '../sculpt'
+import { cast, black } from './catalog.mjs'
 
 const ink = '#100d1c',
   deep = '#060413',

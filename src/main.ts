@@ -10,7 +10,8 @@ import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { performer } from './performer'
 import { arcade } from './arcade'
 import type { Mode, Hero } from './arcade/common'
-import { black, cast, synthCast } from './cast.mjs'
+import { black, cast, createFigure } from './characters'
+import { synthCast } from './characters/catalog.mjs'
 import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
@@ -70,15 +71,7 @@ async function start() {
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(stageScene)
   const games = arcade(scene, camera, {
-    actor(i) {
-      const body = players[i % Math.min(cast.length, players.length)].portrait(
-        0.12 + 0.14 * (i % 5),
-        true,
-      )
-      body.position.set(0, 0, 0)
-      body.scale.setScalar(1)
-      return body
-    },
+    actor: (i) => createFigure(cast[i].id),
     sound: (start, end, duration) => band.chime(start, end, duration),
   })
   const menu = library(
@@ -633,7 +626,6 @@ async function start() {
       dt,
       seconds: band.seconds,
       xr: renderer.xr.isPresenting,
-      original: band.original,
       night,
     }
     if (games.active && !menu.open) {

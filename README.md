@@ -1,6 +1,6 @@
 # SprunkiVR
 
-SprunkiVR runs from static files on desktop, tablet and Quest 3 using Meta’s Immersive Web SDK, Three.js and Web Audio. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
+SprunkiVR runs from static files on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
 
 ## Start on the Mac
 
@@ -77,13 +77,32 @@ Use one of the simulator links above with the development server and choose **En
 4. Open [localhost on the headset](http://localhost:5173/) in Quest Browser and choose **Enter VR**.
 5. When finished run `adb reverse --remove tcp:5173`.
 
+## Reusing the cast
+
+The [character guide](docs/characters/README.md) links to 23 profiles with personalities, relationships, source links and ideas for future games. [The catalogue](src/characters/catalog.mjs) supplies stable IDs, names, musical parts, relationships and file lookups. Import it directly in Node tests and build scripts. Games can import the same data and the model factories from [src/characters/index.ts](src/characters/index.ts).
+
+```ts
+import { createSprunki, createHero, createCompanion, createFigure, iconURL, soundURL } from './characters'
+
+const singer = createSprunki('pinki', 1)
+const hero = createHero('E')
+const rex = createCompanion()
+scene.add(singer.root, hero.root, rex.root, createFigure('oren'))
+// Each frame, pass time in seconds, then vocal energy or signed walking stride.
+singer.animate(seconds, energy, inVR)
+hero.animate(seconds, stride, focused, talking)
+rex.animate(seconds, stride)
+```
+
+Use a fresh rig for each animated actor. `createFigure` returns a lightweight, fixed pose that shares geometry across copies. Change its transform freely and treat the materials as shared. Use `iconURL('oren', 'a')` for a ready tile and `soundURL('oren', 0, true)` for the first night take. The other tile states are `b` for held and `c` for in use. Mr Black requires phase 2 for both model and sound.
+
 ## Assets and timing
 
-The 19 Phase 1 performers in `src/cast.mjs` use the supplied **Incredibox – Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
+The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Incredibox – Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
-`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Both the stage and Blaster use articulated 3D models built in `src/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Both the stage and Blaster use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ### Static hosting and Vercel
 

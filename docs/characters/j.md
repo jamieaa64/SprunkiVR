@@ -1,0 +1,19 @@
+# J
+
+`j` · Silent visitor and playable hero
+
+## Personality
+
+Playful and confident. Show enthusiasm with broad gestures and quick changes of stance.
+
+## History and relationships
+
+J began as a silent meadow visitor with a pair of glowing batons. J and [E](e.md) became playable in Blaster and Meadow Hop in version 0.2.
+
+## Idea for another mode
+
+Celebrate a landing by drawing two arcs of light. Leave the musical parts to the band.
+
+## Sources
+
+[SprunkiVR visitor designs](../../src/characters/friends.ts) and [meadow behaviour](../../src/stroll.mjs). Personality and the game idea are creative direction for this project. Use only the in-game name.

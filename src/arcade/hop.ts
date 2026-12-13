@@ -1,3 +1,4 @@
+import { cast } from '../characters'
 import { shadow } from '../meadow'
 import * as T from 'three'
 import {
@@ -64,7 +65,7 @@ export function hop({ actor, sound }: Parts, who: Hero): Game {
     }
     if ([1, 2, 3, 5, 6, 7, 8].includes(i)) {
       const root = group(world, x, y, 0)
-      const body = actor((i * 3 + 2) % 19)
+      const body = actor((i * 3 + 2) % cast.length)
       body.scale.setScalar(1.35)
       root.add(body)
       shadow(root, 0, 0.015, 0, 0.82, 0.48)

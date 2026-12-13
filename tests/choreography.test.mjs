@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { costume, computerFrame } from '../src/choreography.mjs'
+import { costume, computerFrame } from '../src/characters/choreography.mjs'
 import { phrase } from '../src/mix.mjs'
 
 test('Oren lifts, strikes and releases at the seven kick onsets in each phrase', () => {

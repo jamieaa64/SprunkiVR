@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { visitor } from '../friends'
+import { createHero, type Hero } from '../characters'
 import { shadow } from '../meadow'
 
 export type Mode = 'vanilla' | 'blaster' | 'hop' | 'city'
-export type Hero = 'E' | 'J'
+export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }
 export interface Game {
@@ -109,8 +109,8 @@ export function skies(world: T.Group) {
 }
 export function hero(world: T.Group, who: Hero) {
   const root = group(world)
-  const model = group(root)
-  const animate = visitor(model, who === 'E')
+  const { root: model, animate } = createHero(who)
+  root.add(model)
   const shade = shadow(world, 0, 0.02, 0, 0.63, 0.4)
   return {
     root,

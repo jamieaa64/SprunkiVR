@@ -3,29 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { slots } from './mix.mjs'
 
-const sphere = new T.SphereGeometry(1, 28, 18)
-const cylinder = new T.CylinderGeometry(1, 1, 1, 48)
-const materials = new Map<string, T.MeshStandardMaterial>()
-
-export function shape(
-  parent: T.Object3D,
-  color: string,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h = w,
-  d = w,
-  geometry: T.BufferGeometry = sphere,
-) {
-  if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.66 }))
-  const mesh = new T.Mesh(geometry, materials.get(color)!)
-  mesh.position.set(x, y, z)
-  mesh.scale.set(w, h, d)
-  parent.add(mesh)
-  return mesh
-}
-
+import { shape } from './shape'
+const cylinder = new T.CylinderGeometry(1, 1, 1, 32)
 const canvas = document.createElement('canvas')
 canvas.width = canvas.height = 128
 const context = canvas.getContext('2d')!

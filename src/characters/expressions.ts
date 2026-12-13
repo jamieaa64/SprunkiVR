@@ -2,8 +2,11 @@ import * as T from 'three'
 
 // Paint each combination once. Switching texture references for blinks and
 // syllables avoids redrawing or uploading a canvas on every headset frame.
+const cache = new Map<boolean,T.CanvasTexture[]>()
 export function expressions(e: boolean) {
-  return [0, 1, 2, 3].map((frame) => {
+  const existing=cache.get(e)
+  if (existing) return existing
+  const frames=[0, 1, 2, 3].map((frame) => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 512
     const c = canvas.getContext('2d')!
@@ -100,4 +103,6 @@ export function expressions(e: boolean) {
     tex.colorSpace = T.SRGBColorSpace
     return tex
   })
+  cache.set(e,frames)
+  return frames
 }

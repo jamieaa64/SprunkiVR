@@ -1,3 +1,4 @@
+import { soundURL, band, black } from './characters/catalog.mjs'
 import { phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
 // A portable original sound bank for a checkout without the local project.
@@ -29,7 +30,7 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean) {
   const duration = night ? nightPhrase : phrase
   const [one, two] = await Promise.all(
     [0, 1].map(async (i) => {
-      const response = await fetch((night ? './phase2/' : './band/') + index + '-' + i + '.wav')
+      const response = await fetch(soundURL(band[index].id, i, night))
       if (!response.ok) throw Error('Missing track')
       return ctx.decodeAudioData(await response.arrayBuffer())
     }),
@@ -126,7 +127,7 @@ export class Band {
       this.master.connect(this.ctx.destination)
     }
     if (this.ctx.state !== 'running') void this.ctx.resume()
-    if (index !== undefined && (index !== 19 || this.night)) void this.load(index)
+    if (index !== undefined && (band[index] !== black || this.night)) void this.load(index)
   }
 
   private load(i: number) {

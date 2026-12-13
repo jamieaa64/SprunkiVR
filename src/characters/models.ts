@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { shape } from './meadow'
+import { shape } from '../shape'
 import { computerFrame } from './choreography.mjs'
 
 const cone = new T.ConeGeometry(1, 1, 16)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { joint, Piece, portrait } from './cel'
+import { joint, Piece, portrait } from '../cel'
 import { expressions } from './expressions'
 
 const ink = '#251b30',

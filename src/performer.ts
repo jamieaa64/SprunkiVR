@@ -1,113 +1,16 @@
 import * as T from 'three'
-import { nightFigure } from './phase'
-import { shadow, shape, finishes } from './meadow'
+import { shadow, finishes } from './meadow'
+import { shape } from './shape'
 import { makeTile } from './tile'
-import { expression } from './face'
+import { createSprunki } from './characters'
+import { black, cast, synthCast } from './characters/catalog.mjs'
 
-import { black, cast, synthCast } from './cast.mjs'
-import { costumeParts } from './models'
-const ink = '#222036'
-
-type PerformanceFrame = { dt: number; seconds: number; xr: boolean; original: boolean; night: boolean }
+type PerformanceFrame = { dt: number; seconds: number; xr: boolean; night: boolean }
 
 export function performer(scene: T.Scene, index: number, local: boolean) {
-  const { number: n, name, part, color: tileColor } = (local ? cast : synthCast)[index] ?? black
-  const color = n === 5 ? '#4dff5b' : tileColor
+  const { id, name, part, color: tileColor } = (local ? cast : synthCast)[index] ?? black
   const root = new T.Group()
   scene.add(root)
-  const body = new T.Group()
-  root.add(body)
-  body.visible = false
-  const head = new T.Group()
-  head.position.y = 0.426
-  body.add(head)
-  const base = new T.LatheGeometry(
-    [
-      new T.Vector2(0, 0),
-      new T.Vector2(0.108, 0),
-      new T.Vector2(0.116, 0.013),
-      new T.Vector2(0.115, 0.035),
-      new T.Vector2(0.079, 0.262),
-      new T.Vector2(0.083, 0.32),
-      new T.Vector2(0, 0.32),
-    ],
-    36,
-  )
-  if (![11, 13, 16].includes(n)) shape(body, color, 0, 0, 0, 1, 1, 1, base)
-  if (![13, 16].includes(n)) shape(head, color, 0, 0, 0, 0.204, 0.196, 0.192)
-  const ears: T.Group[] = []
-  const features = new T.Group()
-  head.add(features)
-  for (const side of [-1, 1]) {
-    if (n === 1) {
-      shape(features, ink, side * 0.194, 0, 0, 0.048, 0.103, 0.092)
-      shape(features, '#53506a', side * 0.218, 0.004, 0, 0.039, 0.083, 0.076)
-      shape(features, '#ffa334', side * 0.245, 0.004, 0, 0.017, 0.051, 0.053)
-    }
-    if (n === 6) {
-      const ear = new T.Group()
-      features.add(ear)
-      ear.position.set(side * 0.128, 0.104, 0)
-      ears.push(ear)
-      const tip = new T.ConeGeometry(0.085, 0.212, 24)
-      shape(ear, '#686678', 0, 0.047, 0, 1, 1, 1, tip)
-      shape(ear, '#4d495f', 0, 0.047, 0.035, 0.57, 0.63, 0.58, tip)
-    }
-    if (local && (n === 1 || n === 14)) {
-      const spread = n === 1 ? 0.66 : 0.09
-      const x = n === 1 ? 0.162 : 0.158
-      const y = n === 1 ? 0.205 : 0.227
-      shape(features, color, side * x, y, 0, 0.012, 0.089, 0.012).rotation.z = -side * spread
-      shape(
-        features,
-        color,
-        side * (x + 0.085 * Math.sin(spread)),
-        y + 0.085 * Math.cos(spread),
-        0,
-        0.049,
-      )
-      if (n === 14) {
-        shape(
-          features,
-          color,
-          side * 0.195,
-          -0.013,
-          0,
-          1,
-          1,
-          1,
-          new T.ConeGeometry(0.067, 0.137, 24),
-        ).rotation.z = (-side * Math.PI) / 2
-      }
-    }
-    if (!local && n === 14) {
-      shape(features, '#ffb230', side * 0.191, 0, 0.003, 0.049, 0.086, 0.069)
-      shape(features, '#ff9e4a', side * 0.108, -0.065, 0.152, 0.026, 0.014, 0.009)
-    }
-  }
-  if (n === 1) shape(head, ink, 0, 0.003, 0, 1, 1, 1, new T.TorusGeometry(0.204, 0.017, 10, 36, Math.PI))
-  if (local && (n === 1 || n === 14)) {
-    for (const x of [-0.03, 0.02]) {
-      const tuft = shape(
-        head,
-        color,
-        x,
-        n === 1 ? 0.159 : 0.177,
-        0.101,
-        1,
-        1,
-        1,
-        new T.ConeGeometry(0.031, 0.087, 12),
-      )
-      tuft.rotation.z = n === 1 ? -2.35 : -0.86
-    }
-  }
-  const pose = [4, 8, 11, 13, 16, 20].includes(n) ? null : expression(head, n, color, ears)
-  const accessories = costumeParts(body, head, n, color)
-  if (!local && n === 14) {
-    for (let i = -1; i <= 1; i++)
-      shape(features, '#77ba42', i * 0.04, 0.207, 0, 0.036, 0.085, 0.036).rotation.z = -i * 0.79
-  }
   const bench = new T.Group()
   scene.add(bench)
   const { paint, setNight } = finishes()
@@ -131,7 +34,12 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   label.title = name + ' · ' + part
   document.querySelector('#names')!.append(label)
 
-  let other: ReturnType<typeof nightFigure> | undefined
+  // Build each phase only when first placed. Keeping the two rigs under
+  // one pivot preserves drag position, entrance scale and meadow movement.
+  const body = new T.Group()
+  root.add(body)
+  const models = new Map<boolean, ReturnType<typeof createSprunki>>()
+  let current: ReturnType<typeof createSprunki> | undefined
   let onStage = false
   let sinceChange = Infinity
   function animate(
@@ -153,7 +61,6 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     contact.visible = !held
     if (label.classList.contains('waiting') !== waiting) label.classList.toggle('waiting', waiting)
     tile(active, held, focus, progress, waiting)
-    if (other) other.root.visible = false
     body.visible = active
     if (!active) return
 
@@ -165,33 +72,17 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
     const time = waiting || walker ? -1 : frame.seconds
     const amplitude = waiting || walker ? 0 : energy
-    if (frame.night) {
-      if (!other) {
-        other = nightFigure(index)
-        root.add(other.root)
-      }
-      other.animate(time, amplitude, frame.xr ? -0.22 : -0.34, walker?.talking)
-      body.visible = false
-      other.root.visible = true
-      other.root.position.y = body.position.y
-      other.root.scale.copy(body.scale)
-      return
+    let model = models.get(frame.night)
+    if (!model) {
+      model = createSprunki(id, frame.night ? 2 : 1, local)
+      models.set(frame.night, model)
     }
-    head.rotation.x = frame.xr ? 0.06 : -0.248
-    pose?.(time, frame.original, frame.xr, amplitude, walker)
-    accessories(time, amplitude)
-    if (!walker) head.rotation.x -= 0.14
-    if (walker?.talking) head.rotation.z = 0.095 * Math.sin(performance.now() * 0.014)
-    else if (walker && [1, 6, 14].includes(n)) head.rotation.z = walker.kiss * 0.13
-    if (!walker && [1, 6, 14].includes(n)) head.rotation.z = 0
+    if (current !== model) {
+      body.clear()
+      body.add(model.root)
+      current = model
+    }
+    model.animate(time, amplitude, frame.xr, walker)
   }
-  function portrait(seconds: number, roaming = false) {
-    pose?.(seconds, local, true, 0.7, roaming ? { talking: false, kiss: 0 } : undefined)
-    accessories(seconds, 0.7)
-    head.rotation.x = 0
-    const copy = body.clone()
-    copy.visible = true
-    return copy
-  }
-  return { root, bench, label, animate, name, portrait, setNight }
+  return { root, bench, label, animate, id, name, setNight }
 }
