@@ -35,7 +35,7 @@ The browser stores these as first-party cookies with a one-year lifetime. Cleari
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 
-In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the flag. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
+In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
 ### Vanilla Phase 1
 
@@ -65,7 +65,7 @@ Phase 2 has scary images and sounds. **It starts off every time the page loads.*
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. To return to Phase 1 and hide Mr Black, choose **Games → Regular Sprunki Games → Phase 2 enabled • Turn off**. Clearing the stage alone keeps the current phase.
 
-Sprunki Blaster also uses Phase 2 imagery, so opening it asks for the same sum if the setting is off. Solving either prompt unlocks both for this page. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Solving it unlocks all three for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ### Other Sprunki Games
 
@@ -74,7 +74,7 @@ Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster 
 Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
-- **Meadow Hop** is a platformer. Collect notes and jump on roaming Sprunkis. The blue flag is a checkpoint and the pink flag is the finish. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+- **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 Sprunkis to shrink them into followers. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black three times to unlock the portal. Bring your followers to the portal to free them one at a time. They regain their daytime colours as they enter. Mr Black becomes a golden note. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
 - **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
 City saves edits and updates the selected profile every five seconds during play. Opening City in slot 1 imports an existing town from the original local storage save and keeps that copy up to date.
@@ -132,7 +132,7 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
-`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Both the stage and Blaster use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. The stage, Blaster and Meadow Hop use articulated 3D models built in `src/characters/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ## Runtime and browser permissions
 
@@ -173,6 +173,7 @@ npm run test:render
 npm run test:night
 npm run test:motion
 npm run test:dino
+npm run test:rescue
 ```
 
 The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.

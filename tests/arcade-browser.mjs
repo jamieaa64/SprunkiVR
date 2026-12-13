@@ -186,6 +186,13 @@ try {
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   await wait(500)
   const { aim, press, menuTap } = questControls(page)
+  async function unlockXR() {
+    const [x, y] = (await page.textContent('#prompt')).match(/\d+/g).map(Number)
+    for (const digit of String(x + y)) {
+      const i = digit === '0' ? 10 : Number(digit) - 1
+      await menuTap(204 + (i % 3) * 396, 340 + Math.floor(i / 3) * 151)
+    }
+  }
   // Exercise the world-space controls and game picker with a controller ray.
   // Build a new home one row beyond the road on the right.
   const site = 4 * 13 + 10
@@ -201,6 +208,7 @@ try {
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   await press(0, 2.01, -1.46)
+  await unlockXR()
   await press(-0.53, 1.9, -1.4)
   assert.match(await page.innerText('#game-title'), /Meadow Hop/)
   await page.evaluate(() => (quest.primaryInputMode = 'hand'))
@@ -235,11 +243,7 @@ try {
   await menuTap(204, 793) // Back
   assert.equal(await page.locator('#phase').getAttribute('aria-pressed'), 'false')
   await menuTap(600, 820)
-  const [x, y] = (await page.textContent('#prompt')).match(/\d+/g).map(Number)
-  for (const digit of String(x + y)) {
-    const i = digit === '0' ? 10 : Number(digit) - 1
-    await menuTap(204 + (i % 3) * 396, 340 + Math.floor(i / 3) * 151)
-  }
+  await unlockXR()
   assert.equal(await labels.count(), 20)
   assert.equal(await page.locator('#phase').getAttribute('aria-pressed'), 'true')
   await menuTap(300, 410)

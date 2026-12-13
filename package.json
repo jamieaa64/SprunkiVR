@@ -16,6 +16,7 @@
     "test:browser": "node tests/browser.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:render": "node tests/render-cost.mjs",
+    "test:rescue": "node tests/rescue.mjs",
     "test:dino": "node tests/dino-browser.mjs",
     "test:night": "node tests/night.mjs",
     "test:motion": "node tests/stage-motion.mjs",

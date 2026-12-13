@@ -1,6 +1,6 @@
 import { spring } from '../physics.mjs'
 import { cast } from '../characters'
-import { shadow } from '../meadow'
+import { rescueParty, finishX } from './rescue'
 import * as T from 'three'
 import {
   ball,
@@ -31,19 +31,28 @@ const islands = [
   [33.3, 37, 1.26],
   [38.2, 44, 1.62],
 ]
+const maxLives = 10
 export function hop({ actor, sound, room }: Parts, who: Hero): Game {
   const world = new T.Group(),
     land = group(world),
     back = group(world)
   skies(back)
   const notes: { root: T.Group; x: number; y: number }[] = []
-  const enemies: { root: T.Group; lo: number; hi: number; pace: number }[] = []
+  const rescue = rescueParty(world, { actor, sound })
   function flag(x: number, y: number, color: string) {
     disk(land, '#5a4664', x, y + 1.13, -0.25, 0.055, 2.25)
     ball(land, '#ffdb47', x, y + 2.32, -0.25, 0.12)
     box(land, color, x + 0.46, y + 1.82, -0.25, 0.9, 0.64, 0.064)
     note(land, '#fff9ed', x + 0.42, y + 1.76, -0.19, 1.05)
   }
+  const patrols = new Map([
+    [1, 0],
+    [2, 17],
+    [3, 13],
+    [5, 5],
+    [6, 4],
+    [7, 18],
+  ])
   for (const [i, [a, b, y]] of islands.entries()) {
     const x = (a + b) / 2,
       w = b - a
@@ -61,14 +70,9 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
         ny = y + 0.95 + (j === 1 ? 0.44 : 0)
       notes.push({ root: note(world, '#ffb000', nx, ny, 0, 0.94), x: nx, y: ny })
     }
-    if ([1, 2, 3, 5, 6, 7, 8].includes(i)) {
-      const root = group(world, x, y, 0)
-      const body = actor((i * 3 + 2) % cast.length)
-      body.scale.setScalar(1.35)
-      root.add(body)
-      shadow(root, 0, 0.015, 0, 0.82, 0.48)
-      enemies.push({ root, lo: a + 0.52, hi: b - 0.54, pace: 0.7 + 0.07 * i })
-    }
+    const patrol = patrols.get(i)
+    if (i === 8) rescue.spawn(cast.length, 39.78, 41.45, y)
+    else if (patrol !== undefined) rescue.spawn(patrol, a + 0.63, b - 0.56, y)
     pine(land, a + 0.45, y, -0.78, 1.02 + (i % 3) * 0.46)
     for (let j = 0; j < 4; j++) {
       const px = b - 0.32 - j * 0.23
@@ -77,7 +81,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     }
   }
   flag(15.04, 0.6, '#386aec')
-  flag(43, 1.62, '#ff417c')
+  flag(33.66, 1.26, '#386aec')
   for (let j = 0; j < 38; j++) {
     const x = j * 1.65 - 8
     ball(land, j % 2 ? '#51c68b' : '#59d1b2', x, -3, -6 - (j % 3), 3.3, 4 + Math.sin(j * 3.7) * 2.2, 2.9)
@@ -89,8 +93,19 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
   const pair = room.live
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map((id, i) => {
     const player = hero(world, id)
+    const shield = new T.Mesh(
+      new T.TorusGeometry(0.31, 0.028, 6, 28),
+      new T.MeshBasicMaterial({ color: '#fff6a2' }),
+    )
+    shield.rotation.x = -Math.PI / 2
+    shield.position.y = 0.08
+    shield.visible = false
+    player.root.add(shield)
     return {
       player,
+      shield,
+      seat: i,
+      facing: 1,
       pos: player.root.position,
       spawn: pair ? (i ? 0.52 : -0.52) : 0,
       vx: 0,
@@ -109,7 +124,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
   })
   type Runner = (typeof runners)[number]
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
-  let lives = 3,
+  let lives = maxLives,
     score = 0,
     time = 0,
     cameraX = 2,
@@ -117,8 +132,9 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     paused = false,
     record = 0
   function respawn(p: Runner) {
-    p.pos.set(p.checkpoint || p.spawn, p.checkpoint ? 0.6 : 0, pair ? p.spawn * 0.32 : 0)
+    p.pos.set(p.checkpoint || p.spawn, groundAt(p.checkpoint)?.[2] ?? 0, pair ? p.spawn * 0.32 : 0)
     p.vx = p.vy = p.grace = p.queued = p.stride = 0
+    p.facing = 1
     p.landing.reset()
     p.player.root.scale.setScalar(1.32)
     p.safe = 1.4
@@ -132,7 +148,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
   }
   function reset() {
     ended = ''
-    lives = 3
+    lives = maxLives
     score = time = record = 0
     paused = false
     for (const p of runners) {
@@ -141,15 +157,11 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
       respawn(p)
       p.safe = 0
     }
-    for (const item of [...notes, ...enemies]) item.root.visible = true
+    rescue.reset()
+    for (const item of notes) item.root.visible = true
   }
   function scenery() {
-    enemies.forEach((mob, i) => {
-      const a = time * mob.pace + i * 2.7
-      mob.root.position.x = mob.lo + (mob.hi - mob.lo) * (0.5 + 0.5 * Math.sin(a))
-      mob.root.rotation.y = Math.cos(a) * 0.73
-      mob.root.rotation.z = 0.08 * Math.sin(time * 8)
-    })
+    rescue.pose(time)
     for (const item of notes) {
       item.root.position.y = item.y + 0.08 * Math.sin(time * 4 + item.x)
       item.root.rotation.y = 0.55 * Math.sin(time * 3 + item.x)
@@ -161,8 +173,9 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     const { player } = p
     player.shade.visible = !!ground
     player.shade.position.y = (ground?.[2] ?? 0) + 0.02
-    player.root.visible = !!ended || p.safe < 0 || Math.sin(time * 27) > -0.55
-    player.pose(time, ended ? 0 : p.stride, !p.grounded || !!ended)
+    // Show checkpoint protection with a ring instead of flashing the player in VR.
+    p.shield.visible = p.safe > 0 && !ended && !rescue.freeing
+    player.pose(time, ended ? 0 : p.stride, !p.grounded || !!ended || rescue.freeing)
   }
   function advance(p: Runner, input: import('./common').Input, dt: number) {
     const { pos, landing, player } = p
@@ -179,7 +192,8 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     p.queued -= dt
     const step = clamp(input.x + Number(p.right) - Number(p.left), -1, 1)
     p.vx = T.MathUtils.damp(p.vx, step * 4.45, p.grounded ? 24 : 13, dt)
-    pos.x = clamp(pos.x + p.vx * dt, -2.8, 43.55)
+    if (Math.abs(p.vx) > 0.28) p.facing = Math.sign(p.vx)
+    pos.x = clamp(pos.x + p.vx * dt, -2.8, rescue.health ? 42.26 : 43.37)
     const last = pos.y
     pos.y += (p.vy - 9 * dt) * dt
     p.vy -= 18 * dt
@@ -190,27 +204,19 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
       p.vy = 0
       p.grounded = true
       pos.y = ground[2]
-      if (pos.x > 14.7 && !p.checkpoint) {
-        p.checkpoint = 15.04
+      const reached = pos.x > 38.33 ? 38.6 : pos.x > 33.5 ? 33.66 : pos.x > 14.7 ? 15.04 : 0
+      if (reached > p.checkpoint) {
+        p.checkpoint = reached
         sound(480, 1380, 0.4)
       }
     }
-    if (pos.y < -2.65) lose(p)
-    for (const { root: m } of enemies) {
-      if (
-        !m.visible ||
-        Math.abs(m.position.x - pos.x) > 0.43 ||
-        pos.y > m.position.y + 0.8 ||
-        pos.y < m.position.y - 0.5
-      )
-        continue
-      if (p.vy < 0 && last > m.position.y + 0.53) {
-        landing.kick(-4)
-        p.grace = 0
-        p.vy = 6.8
-        m.visible = false
-        sound(235, 680, 0.13)
-      } else if (p.safe <= 0) lose(p)
+    if (pos.y < -2.65) return lose(p)
+    const contact = rescue.collide(p, p.seat, last, time)
+    if (contact === 'lost') return lose(p)
+    if (contact === 'bounce') {
+      landing.kick(-4)
+      p.grace = 0
+      p.grounded = false
     }
     for (const item of notes) {
       if (
@@ -223,7 +229,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
         score++
       }
     }
-    record = Math.max(record, Math.floor(pos.x))
+    record = Math.max(record, Math.min(42, Math.floor(pos.x)))
     const stretch = landing.step(dt)
     player.root.scale.set(1.32 * (1 - stretch * 0.5), 1.32 * (1 + stretch), 1.32 * (1 - stretch * 0.5))
     player.root.rotation.y = T.MathUtils.damp(player.root.rotation.y, p.vx * 0.21, 12, dt)
@@ -234,31 +240,49 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     world,
     sky: '#77d6ff',
     title: 'Meadow Hop',
-    help: 'Reach the pink flag. Jump on roaming Sprunkis, collect notes and watch the gaps. In two-player mode both runners must finish. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.',
+    help: 'Save the Sprunkis! Land on a Phase 2 head to shrink it into a follower. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on Mr Black three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.',
     controls: () =>
       ended
         ? [['again', 'Play again', true]]
-        : [
-            ['left', '◀ Left', me.left],
-            ['right', 'Right ▶', me.right],
-            ['jump', 'Jump', true],
-            ['pause', paused ? 'Resume' : 'Pause'],
-          ],
-    status: () =>
-      (ended || '♫ ' + score + ' / ' + notes.length) +
-      '   •   ' +
-      (ended
-        ? '♫ ' + score
-        : pair
-          ? runners
-              .map(
-                (p, i) =>
-                  (i ? (who === 'E' ? 'J' : 'E') : who) + ' ' + Math.max(0, Math.floor(p.pos.x)) + 'm',
-              )
-              .join('  ')
-          : Math.max(0, Math.floor(me.pos.x)) + ' / 43 m') +
-      '   •   ' +
-      '♥'.repeat(lives),
+        : rescue.freeing
+          ? [['pause', paused ? 'Resume' : 'Pause']]
+          : [
+              ['left', '◀ Left', me.left],
+              ['right', 'Right ▶', me.right],
+              ['jump', 'Jump', true],
+              ['pause', paused ? 'Resume' : 'Pause'],
+            ],
+    status() {
+      const saved = rescue.count()
+      if (ended === 'Finish!')
+        return (
+          (saved === rescue.total ? 'All ' + saved : saved) +
+          ' freed!  •  ♫ ' +
+          score +
+          ' / ' +
+          notes.length
+        )
+      if (ended) return ended + '  •  ' + saved + ' rescued'
+      if (rescue.freeing) return 'Through the portal!  •  ' + saved + ' rescued'
+      const progress = pair
+        ? runners
+            .map(
+              (p, i) =>
+                (i ? (who === 'E' ? 'J' : 'E') : who) + ' ' + Math.max(0, Math.floor(p.pos.x)) + 'm',
+            )
+            .join('  ')
+        : Math.max(0, Math.floor(me.pos.x)) + ' / 43 m'
+      const goal = !rescue.health
+        ? pair && me.pos.x >= finishX
+          ? 'Wait for friend'
+          : 'Enter portal'
+        : me.pos.x >= 36
+          ? 'Mr Black × ' + rescue.health
+          : progress
+      return (
+        '♥ ' + lives + '  •  ' + saved + ' / ' + rescue.total + ' saved  •  ♫ ' + score + '  •  ' + goal
+      )
+    },
     best: () => (ended === 'Finish!' ? 43 : record),
     action(key, i = 0) {
       const p = runners[i]
@@ -273,22 +297,34 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     },
     camera(aspect) {
       const distance = Math.max(8.5, 4.65 / aspect)
+      // Frame the higher jumps on the final island without tracking head bob.
+      const rise = 1.23 * T.MathUtils.smoothstep(cameraX, 32, 39)
       return {
-        eye: vec(cameraX, 2.5 + distance * 0.149, distance),
-        look: vec(cameraX, 1.58, 0),
+        eye: vec(cameraX, rise + 2.5 + distance * 0.149, distance),
+        look: vec(cameraX, rise + 1.58, 0),
         fov: 42,
       }
     },
     update(dt, input, guest) {
       if (paused || ended) return
       time += dt
-      scenery()
-      advance(runners[0], input, dt)
-      if (guest && !ended) advance(runners[1], guest, dt)
-      if (runners.every((p) => p.pos.x >= 42.7 && p.grounded)) {
-        ended = 'Finish!'
-        sound(520, 1700, 0.65)
+      if (rescue.freeing) {
+        for (const p of runners) {
+          p.pos.x = T.MathUtils.damp(p.pos.x, 43.5 - p.seat * 0.54, 6, dt)
+          p.player.root.rotation.y = T.MathUtils.damp(p.player.root.rotation.y, -0.52, 6, dt)
+        }
+        if (rescue.parade(time, dt)) ended = 'Finish!'
+      } else {
+        rescue.patrol(time)
+        advance(runners[0], input, dt)
+        if (guest && !ended) advance(runners[1], guest, dt)
+        rescue.follow(runners, dt)
+        if (!ended && !rescue.health && runners.every((p) => p.pos.x >= finishX && p.grounded)) {
+          rescue.release(time)
+          for (const p of runners) p.stride = 0
+        }
       }
+      scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, dt)
       back.position.x = cameraX
       runners.forEach(pose)
@@ -311,13 +347,14 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
         +p.left,
         +p.right,
       ]),
-      ...enemies.map((e) => +e.root.visible),
       ...notes.map((n) => +n.root.visible),
+      ...rescue.pack(),
     ],
     apply(data) {
       let k = 0
+      const previousTime = time
       time = data[k++]
-      lives = clamp(data[k++], 0, 3)
+      lives = clamp(data[k++], 0, maxLives)
       if (data[k] > score) sound(670, 1190, 0.15)
       score = data[k++]
       paused = !!data[k++]
@@ -331,12 +368,14 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
         p.grounded = !!data[k++]
         p.stride = data[k++]
         p.player.root.rotation.y = data[k++]
-        p.player.root.scale.y = data[k++]
+        const size = data[k++]
+        p.player.root.scale.set((3 * 1.32 - size) / 2, size, (3 * 1.32 - size) / 2)
         p.left = !!data[k++]
         p.right = !!data[k++]
-        pose(p)
       }
-      for (const item of [...enemies, ...notes]) item.root.visible = !!data[k++]
+      for (const item of notes) item.root.visible = !!data[k++]
+      rescue.apply(data, k, time, previousTime)
+      runners.forEach(pose)
       scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, 0.04)
       back.position.x = cameraX

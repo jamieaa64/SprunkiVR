@@ -98,7 +98,7 @@ export function library(
   function follow(mode: Mode, hero: Hero, night: boolean) {
     social = false
     other = mode !== 'vanilla' && mode !== 'dino'
-    if ((night || mode === 'blaster') && !allowed) {
+    if ((night || mode === 'blaster' || mode === 'hop') && !allowed) {
       invitation = { mode, hero }
       open = true
       gate()
@@ -191,11 +191,13 @@ export function library(
     reflect()
   }
   function games(notify = true) {
+    // A declined invitation returns the host to the shelf they chose it from.
+    const previous = pending?.mode ?? selected
     pending = invitation = undefined
     if (notify && room.live) room.send({ type: 'menu' })
     open = true
     reset()
-    category(selected !== 'vanilla' && selected !== 'dino')
+    category(previous !== 'vanilla' && previous !== 'dino')
   }
   function gate() {
     x = 8 + Math.floor(Math.random() * 10)
@@ -247,7 +249,7 @@ export function library(
         if (id === 'city' || id === 'vanilla' || id === 'dino') play(id)
         else {
           choose = id
-          if (id === 'blaster' && !allowed) gate()
+          if ((id === 'blaster' || id === 'hop') && !allowed) gate()
           else reflect()
         }
       },
@@ -270,7 +272,7 @@ export function library(
     if (other)
       return [
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
-        entry('hop', 'Meadow Hop', 'Jump & collect'),
+        entry('hop', 'Meadow Hop', 'Phase 2 • Rescue'),
         ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
       ]
     const list = [entry('vanilla', 'Vanilla Phase 1', '')]
