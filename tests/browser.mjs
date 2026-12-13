@@ -103,10 +103,16 @@ try {
     const find = () =>
       page.evaluate((name) => {
         const canvas = document.querySelector('#scene canvas')
+        const hits = (clientX, clientY) => {
+          canvas.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY }))
+          return canvas.title === name
+        }
+        // Aim inside the moving silhouette. A pixel on the first visible edge
+        // can be empty by the time the browser delivers the real pointerdown.
         for (let y = 100; y < 215; y += 12)
           for (let x = 132; x < 1150; x += 16) {
-            canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }))
-            if (canvas.title === name) return [x, y]
+            if (hits(x, y) && hits(x - 12, y) && hits(x + 12, y) && hits(x, y - 12) && hits(x, y + 12))
+              return [x, y]
           }
       }, name)
     let point
@@ -117,7 +123,7 @@ try {
     assert.ok(point, name + ' can be found on the ridge')
     await page.mouse.move(...point)
     await page.mouse.down()
-    assert.ok((await page.locator('#hint').innerText()).includes('set ' + name + ' back'))
+    assert.match(await page.locator('#hint').innerText(), new RegExp('set ' + name + ' back'))
     await page.mouse.move(name === 'J' ? 1000 : name === 'E' ? 420 : 260, 90, { steps: 4 })
     await page.mouse.up()
     await count(0)
