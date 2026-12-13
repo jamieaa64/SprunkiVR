@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Walker } from './day'
 import { eyes } from './eyes'
 import { shape } from '../shape'
 import { costume } from './choreography.mjs'
@@ -112,21 +113,16 @@ export function expression(head: T.Group, n: number, color: string, ears: T.Grou
   const index = [1, 6, 14].indexOf(n)
   const pose = [kick, bass, melody][index]
   const teeth = n === 9 ? shape(head, eyeWhite, 0, -0.105, 0.17, 0.097, 0.042, 0.014) : null
-  return (
-    seconds: number,
-    original: boolean,
-    xr: boolean,
-    energy: number,
-    walker?: { talking: boolean; kiss: number },
-  ) => {
+  return (seconds: number, original: boolean, xr: boolean, energy: number, walker?: Walker) => {
     head.rotation.x = xr ? 0.06 : -0.248
     if (walker) {
       head.position.set(0, 0.426, 0)
       head.rotation.set(-0.18, 0, 0)
       if (teeth) teeth.visible = false
       for (const ear of ears) ear.rotation.z = -Math.sign(ear.position.x) * 0.69
-      lids(walker.kiss > 0.4 ? 1.57 : -0.94)
-      if (walker.kiss > 0.4) lips('round', 0.69, 0.64)
+      lids(walker.eyesClosed || walker.kiss > 0.4 ? 1.57 : -0.94)
+      if (walker.mouth) lips(walker.mouth)
+      else if (walker.kiss > 0.4) lips('round', 0.69, 0.64)
       else if (walker.talking) lips('grin', 1, 0.72 + 0.27 * Math.sin(performance.now() * 0.021))
       else lips('smile')
       return

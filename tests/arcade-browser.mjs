@@ -224,7 +224,7 @@ try {
   await press(0, 2.12, -1.42)
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
-  await press(0, 2.01, -1.46)
+  await menuTap(451, 460) // Meadow Hop is the second of four games.
   await unlockXR()
   await press(-0.53, 1.9, -1.4)
   assert.match(await page.innerText('#game-title'), /Meadow Hop/)

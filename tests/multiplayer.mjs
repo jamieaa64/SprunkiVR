@@ -182,6 +182,29 @@ try {
   assert.match(await host.textContent('#dino-sound'), /Calls/)
   await click(host, 'games')
   await click(host, 'other')
+  await click(host, 'simon')
+  await click(host, 'hero-pinki')
+  await wait(guest, '#says-input')
+  assert.equal(await host.textContent('#says label'), 'Pinki')
+  assert.equal(await guest.textContent('#says label'), 'Oren')
+  await host.fill('#says-input', 'private host words dance twice')
+  await guest.fill('#says-input', 'please run then pop')
+  await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])
+  for (const p of [host, guest]) {
+    await p.waitForFunction(
+      () => document.querySelector('#says-live')?.textContent === 'Oren run • Pinki dance',
+    )
+    assert.equal(await p.locator('#says-input').inputValue(), '')
+  }
+  if (process.env.ARCADE_PREVIEW)
+    await host.screenshot({ path: process.env.ARCADE_PREVIEW + '/says-duo.png' })
+  await host.waitForFunction(() =>
+    document.querySelector('#says-live')?.textContent.includes('Oren pop'),
+  )
+  await click(guest, 'games')
+  await wait(host, '#hop')
+  assert.equal(await host.isVisible('#says-input'), false)
+  console.log('Independent Simon Says routines with Pinki as host and Oren as guest passed')
   await click(host, 'hop')
   await solve(host)
   await click(host, 'hero-J')

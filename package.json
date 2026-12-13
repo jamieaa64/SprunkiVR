@@ -15,6 +15,7 @@
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:browser": "node tests/browser.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
+    "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs",
     "test:packs": "node tests/packs-browser.mjs",
     "test:city": "node tests/city-browser.mjs",
     "test:render": "node tests/render-cost.mjs",

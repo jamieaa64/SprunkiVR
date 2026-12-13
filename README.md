@@ -30,7 +30,7 @@ The browser stores these as first-party cookies with a one-year lifetime. Cleari
 1. Open **Players → Parental Controls** on both devices. Solve the sum, turn on **Multiplayer**, then **Save & close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
 2. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
-4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J and the other player gets the remaining hero. Each player must pass their own maths check to enable scary content. Either player can back out.
+4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
@@ -88,6 +88,25 @@ Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a s
   - A Phase 1 hit earns 1 XP. Each opponent has a 35% chance of returning as a faster zombie. A second hit earns 2 more XP and a foil.
   - Earn faster notes at 5 XP, quicker movement at 15, an extra heart at 30 and a second bounce at 50. Upgrades carry over between rounds, heroes and packs on your profile. In a duo, the host’s level sets the team bonuses.
 - **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 characters to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black or Meteor three times to unlock the portal. Bring your followers to the portal to free them one at a time. The boss becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+
+### Simon Says
+
+Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Type a command and press Enter or **Go!**. On Quest, point at the floating keyboard and pinch or pull the trigger. You can also tap a suggestion or **Surprise me**.
+
+- Try **run**, **jump twice then pop**, **bounce a ball** or **Simon says do a back flip and wave**. Pop scatters the character into coloured pieces that fly back together.
+- A new command replaces the current routine. The game recognises 48 actions, including alternative spellings and phrases. It reads up to 120 characters and plays up to eight moves in order. An unfamiliar command gets a shrug and a suggestion.
+- In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
+- Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
+
+#### Hidden animation gallery
+
+From a game selection tab outside a multiplayer room, enter **↑ ↑ ↓ ↓ ← → ← → B A**. The gallery opens as soon as you finish.
+
+- On a keyboard use the arrow keys, then B and A. On a tablet tap the version number below the games to reveal the six buttons.
+- On Quest move the left stick once per arrow, returning it to centre between moves. Press B then A on the right controller.
+- Pick either performer and any move. Use **Loop** or **Replay** to study the animation. On Quest, the arrows change groups. Return with **Games**. The **Dev mode** shortcut below the games stays until reload. This local gallery leaves parental controls unchanged.
+
+The [command list](src/arcade/commands.mjs) supplies the parser, gallery and multiplayer validation. Append new actions at the end to preserve the existing numbers. Add their poses in [simon-actor.ts](src/arcade/simon-actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses.
 
 ### Sprunki City
 
@@ -193,6 +212,7 @@ npm run build
 npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
+npm run test:simon
 npm run test:city
 npm run test:multiplayer
 npm run test:render

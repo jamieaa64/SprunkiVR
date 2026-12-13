@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createHero, type Hero } from '../characters'
+import type { Star } from './simon-actor'
 import type { resources } from '../characters/resources'
 import type { Band } from '../music'
 import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'simon' | 'studio'
+export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }
@@ -16,6 +18,11 @@ export interface Game {
   sky: string
   title: string
   help: string
+  panel?: {
+    press: (ray: T.Ray) => void
+    distance: (ray: T.Ray) => number | undefined
+    stop: () => void
+  }
   controls: () => Button[]
   status: () => string
   ledger?: () => string[]

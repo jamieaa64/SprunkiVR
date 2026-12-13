@@ -1,0 +1,74 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { commands, groups, konami, maxMoves, routine, sequence } from '../src/arcade/commands.mjs'
+import { validMessage, receiver } from '../src/social/protocol.mjs'
+
+const names = (text) => routine(text).map((i) => commands[i].name)
+test('every gallery entry and alias selects exactly one move', () => {
+  assert.equal(new Set(commands.map((c) => c.name)).size, commands.length)
+  for (const cmd of commands) {
+    assert.ok(groups.includes(cmd.group) && cmd.duration > 0 && cmd.duration < 5)
+    for (const phrase of [cmd.name, ...cmd.aliases]) assert.deepEqual(routine(phrase), [cmd.id], phrase)
+  }
+})
+test('Simon understands sequences, punctuation, repeats and the longest matching phrase', () => {
+  assert.deepEqual(names('SIMON says: Oren, please jump twice, then pop!'), ['jump', 'jump', 'pop'])
+  assert.deepEqual(names('Pinki, do a back flip and clap your hands three times'), [
+    'flip',
+    'clap',
+    'clap',
+    'clap',
+  ])
+  assert.deepEqual(names('bounce a ball, then bounce'), ['bounce ball', 'bounce'])
+  assert.deepEqual(names('hop 3 times then explode'), ['jump', 'jump', 'jump', 'pop'])
+  assert.deepEqual(names('run 999999999 times'), Array(maxMoves).fill('run'))
+  assert.deepEqual(routine('poppy overrun constructor __proto__'), [])
+  assert.deepEqual(routine('x'.repeat(150) + ' jump'), [])
+})
+test('the main screen code handles a false start and forgets partial input on navigation', () => {
+  const input = konami()
+  for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)
+  assert.equal(input(''), false)
+  assert.equal(input('a'), false)
+  assert.equal(input('ArrowUp'), false)
+  for (const k of sequence.slice(0, -1)) assert.equal(input(k), false)
+  assert.equal(input('A'), true)
+})
+test('Simon Says accepts only bounded animation IDs and the host assigns the second star', () => {
+  const play = { type: 'play', mode: 'simon', enabled: false, hero: 'pinki' }
+  assert.ok(validMessage(play, 'host'))
+  assert.ok(validMessage({ ...play, hero: 'oren' }, 'host'))
+  assert.ok(!validMessage(play, 'guest'))
+  for (const bad of [
+    { mode: 'studio' },
+    { hero: 'J' },
+    { hero: 'simon' },
+    { enabled: true },
+    { pack: 'dino' },
+  ])
+    assert.ok(!validMessage({ ...play, ...bad }, 'host'))
+  for (const sender of ['host', 'guest']) {
+    const cue = { type: 'says', moves: routine('run, jump and pop') }
+    assert.ok(validMessage(cue, sender))
+    assert.ok(!validMessage({ ...cue, hero: 'oren' }, sender))
+    assert.ok(!validMessage({ ...cue, text: 'jump' }, sender))
+    for (const moves of [
+      null,
+      'hello',
+      ['pop'],
+      [],
+      [-1],
+      [1.5],
+      [false],
+      [commands.length],
+      Array(9).fill(1),
+      [{}],
+    ])
+      assert.ok(!validMessage({ ...cue, moves }, sender))
+    const read = receiver(sender, () => 123)
+    const packet = JSON.stringify({ type: 'says', moves: ['hello'] })
+    assert.equal(read(packet), undefined)
+    assert.equal(read(packet), undefined)
+    assert.equal(read(packet), null)
+  }
+})

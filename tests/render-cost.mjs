@@ -94,6 +94,11 @@ try {
   assert.ok(zombie[1] > 420000, 'The moving dinosaur rigs should still be on stage after Meteor arrives')
   await click('games')
   await click('other')
+  await click('simon')
+  await click('hero-pinki')
+  await click('says-dance')
+  await enter('Simon Says')
+  await click('games')
   for (const id of ['blaster', 'hop', 'city']) {
     await click(id)
     if (id !== 'city') await click('hero-E')

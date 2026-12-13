@@ -1,11 +1,13 @@
 import * as T from 'three'
+import { simon } from './simon'
 import { blaster } from './blaster'
 import { hop } from './hop'
 import { duo } from './duo'
 import { city } from './city'
-import { vec, type Button, type Mode, type Hero, type Parts, type Game } from './common'
+import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
+  let show: ReturnType<typeof simon> | undefined
   const table = new T.Group()
   const sun = new T.DirectionalLight('#fff7dc', 2.03)
   sun.position.set(-4, 9, 5)
@@ -170,6 +172,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     padX = padZ = 0
   }
   function stop() {
+    game?.panel?.stop()
     game?.music?.(true)
     base.band.leaveBattle()
     table.visible = ui.visible = false
@@ -179,6 +182,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   window.addEventListener('keydown', (e) => {
     if (
       !game ||
+      game.panel ||
       e.metaKey ||
       e.ctrlKey ||
       document.querySelector('dialog[open]') ||
@@ -189,7 +193,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
-  function select(m: Mode, who: Hero, pack?: Parts['pack']) {
+  function select(m: Mode, who: Player, pack?: Parts['pack']) {
     stop()
     mode = m
     if (game) table.remove(game.world)
@@ -201,6 +205,18 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     document.body.dataset.game = m
     table.visible = active
     if (!active) return
+    if (m === 'simon' || m === 'studio') {
+      if (who !== 'oren' && who !== 'pinki') throw Error('Missing performer')
+      show ??= simon(scene, base)
+      game = show(who, m === 'studio')
+      table.add(game.world)
+      strip.replaceChildren()
+      title.textContent = game.title
+      ledger.hidden = true
+      lastLedger = ''
+      return game.sky
+    }
+    if (who !== 'E' && who !== 'J') throw Error('Missing hero')
     if (!pack) throw Error('Missing arcade pack')
     const parts = { ...base, pack }
     const { book, room } = parts
@@ -246,6 +262,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   const plane = new T.Plane(vec(0, 0, 1), 0)
   const floor = new T.Plane(vec(0, 1, 0), 0)
   function hit(r: T.Ray) {
+    if (game?.panel) return game.panel.distance(r) !== undefined ? 'panel' : ''
     if (!ui.visible || !game) return ''
     ray.copy(r).applyMatrix4(inverse.copy(ui.matrixWorld).invert())
     if (!ray.intersectPlane(plane, local) || Math.abs(local.x) > 1.23 || Math.abs(local.y) > 0.164)
@@ -257,6 +274,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game) return
+    if (game.panel) {
+      if (down) game.panel.press(r)
+      return
+    }
     const key = hit(r)
     if (key) {
       if (down && key !== '-') {
@@ -300,7 +321,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     game.music?.()
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    ui.visible = xr
+    ui.visible = xr && !game.panel
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the
       // world past the seat so both the head and tracked hands remain live.
@@ -337,9 +358,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.updateMatrixWorld()
     }
     table.updateMatrixWorld()
-    draw()
+    if (!game.panel) draw()
   }
   function distance(r: T.Ray) {
+    if (game?.panel) return game.panel.distance(r) ?? 3.35
     if (hit(r)) return r.origin.distanceTo(local.applyMatrix4(ui.matrixWorld))
     if (mode === 'hop') return 3.35
     ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())

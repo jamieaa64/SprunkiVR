@@ -1,0 +1,167 @@
+import { preview } from 'vite'
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { commands, sequence } from '../src/arcade/commands.mjs'
+import { questControls, questRuntime } from './quest-controls.mjs'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 4196 } })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, hasTouch: true })
+  const errors = []
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e.message)
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
+  })
+  await page.addInitScript({ content: questRuntime })
+  const wait = (ms) => page.waitForTimeout(ms)
+  const click = (id) => page.locator('#' + id).click()
+  const shot = async (id) => {
+    if (process.env.ARCADE_PREVIEW)
+      await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/says-' + id + '.png' })
+  }
+  const enter = async (text) => {
+    await page.fill('#says-input', text)
+    await page.press('#says-input', 'Enter')
+    return page.textContent('#says output')
+  }
+  const game = () => page.getAttribute('body', 'data-game')
+  await page.goto(server.resolvedUrls.local[0])
+  await click('other')
+  await wait(500)
+  await shot('menu')
+  await click('simon')
+  await wait(430)
+  await shot('pick')
+  await click('hero-oren')
+  await wait(660)
+  await shot('ready')
+  assert.ok(
+    await page
+      .locator('.says-ideas button')
+      .evaluateAll((buttons) => buttons.every((b) => b.clientWidth >= b.scrollWidth)),
+  )
+  assert.equal(await game(), 'simon')
+  assert.equal(await page.textContent('#says label'), 'Oren')
+  await page.locator('#says-input').pressSequentially('Simon says run and then jump twice! ')
+  await page.keyboard.press('Enter')
+  assert.match(await page.textContent('#says output'), /run.*jump.*jump/)
+  await wait(510)
+  await shot('run')
+  assert.match(await enter('pop'), /^pop$/)
+  await wait(895)
+  await shot('pop')
+  await wait(1490)
+  await shot('back')
+  assert.match(await enter('<script>qwerty</script>'), /Try/)
+  await click('games')
+  await click('simon')
+  await click('hero-pinki')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.equal(await page.textContent('#says label'), 'Pinki')
+  await page.tap('#says-dance')
+  await wait(635)
+  await shot('phone')
+  assert.ok(
+    await page
+      .locator('.says-ideas button')
+      .evaluateAll((buttons) => buttons.every((b) => b.clientWidth >= b.scrollWidth)),
+  )
+  await click('games')
+  await click('regular')
+  for (const key of [...sequence.slice(0, -1), 'x']) await page.keyboard.press(key)
+  assert.ok(await page.locator('#vanilla').isVisible())
+  for (const key of sequence) await page.keyboard.press(key)
+  assert.equal(await game(), 'studio')
+  await wait(353)
+  await shot('studio-phone')
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await click('says-pinki')
+  assert.equal(await page.locator('.says-catalogue button').count(), commands.length)
+  await click('says-cmd-24')
+  await wait(680)
+  await shot('gallery')
+  await click('says-loop')
+  await click('says-replay')
+  assert.equal(await page.getAttribute('#says-loop', 'aria-pressed'), 'false')
+  for (const c of commands) {
+    await click('says-cmd-' + c.id)
+    assert.equal(await page.getAttribute('#says-cmd-' + c.id, 'aria-pressed'), 'true')
+    assert.ok((await page.textContent('#says strong')).includes('Pinki  •  ' + c.name))
+  }
+  console.log(
+    'Oren, Pinki, command parsing, touch, Konami, gallery and all ' +
+      commands.length +
+      ' previews passed',
+  )
+  await click('games')
+  await click('regular')
+  await click('version')
+  assert.equal(await game(), 'studio')
+  await click('games')
+  await page.reload()
+  await click('version')
+  for (const key of sequence) await page.locator('#secret-pad [aria-label="' + key + '"]').tap()
+  assert.equal(await game(), 'studio')
+  await click('games')
+  await click('other')
+  await click('vr')
+  await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
+  const { menuTap, press } = questControls(page)
+  await wait(450)
+  await menuTap(1046, 462)
+  await menuTap(912, 480)
+  assert.equal(await game(), 'simon')
+  await wait(590)
+  await shot('xr')
+  const tap = (x, y) => {
+    const delta = ((312 - y) * 2.28) / 1440
+    return press(
+      ((x - 720) * 2.28) / 1440,
+      1.35 + delta * Math.cos(0.79),
+      -1.22 - delta * Math.sin(0.79),
+    )
+  }
+  await tap(1353, 174)
+  await tap(1213, 174)
+  await tap(1353, 174)
+  await tap(1210, 540)
+  assert.equal(await page.textContent('#says output'), 'pop')
+  await press(-0.92, 3.04, -2.67)
+  assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
+  assert.deepEqual(errors, [])
+  for (const key of sequence) {
+    for (const value of [1, 0]) {
+      await page.evaluate(
+        ([key, value]) => {
+          const { left, right } = quest.controllers
+          if (key.length === 1) right.updateButtonValue(key + '-button', value)
+          else
+            left.updateAxes(
+              'thumbstick',
+              key === 'ArrowLeft' ? -value : key === 'ArrowRight' ? value : 0,
+              key === 'ArrowUp' ? -value : key === 'ArrowDown' ? value : 0,
+            )
+        },
+        [key, value],
+      )
+      await wait(180)
+    }
+  }
+  assert.equal(await game(), 'studio')
+  await tap(1004, 75)
+  await tap(217, 201)
+  assert.equal(await page.getAttribute('#says-cmd-6', 'aria-pressed'), 'true')
+  await shot('xr-gallery')
+  assert.deepEqual(errors, [])
+  console.log(
+    'Touch code, Quest picker, in-world keyboard, animation, controller code and gallery passed',
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}

@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { shape } from './shape'
 import { createPortrait } from './characters'
-import type { Mode, Hero } from './arcade/common'
+import type { Mode, Player } from './arcade/common'
 
+import { konami } from './arcade/commands.mjs'
 import { albumView } from './album'
 import { packNames } from './characters/packs.mjs'
 import type { Pack } from './characters/resources'
@@ -47,7 +48,7 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
-  start: (mode: Mode, hero: Hero, pack: Pack) => void,
+  start: (mode: Mode, hero: Player, pack: Pack) => void,
   enable: (on: boolean) => void,
   book: ReturnType<typeof profiles>,
   room: Link,
@@ -75,6 +76,10 @@ export function library(
     y = 0
   let choose: Mode | undefined
   let selected: Mode = 'vanilla'
+  const code = konami()
+  const version = byId('version')
+  const pad = byId('secret-pad')
+  let unlocked = false
   let social = false
   let cards = false
   const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
@@ -87,8 +92,8 @@ export function library(
     cards = true
     reflect()
   }
-  let invitation: { mode: Mode; hero: Hero; pack: Pack } | undefined
-  let pending: { mode: Mode; hero: Hero } | undefined
+  let invitation: { mode: Mode; hero: Player; pack: Pack } | undefined
+  let pending: { mode: Mode; hero: Player } | undefined
   const people = lobby(
     book,
     room,
@@ -117,7 +122,7 @@ export function library(
     people.close()
     showPeople()
   }
-  function follow(mode: Mode, hero: Hero, night: boolean, pack: Pack) {
+  function follow(mode: Mode, hero: Player, night: boolean, pack: Pack) {
     cards = false
     social = false
     other = mode !== 'vanilla' && mode !== 'dino'
@@ -170,16 +175,16 @@ export function library(
     ctx.fillStyle = fg
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
-  function play(mode: Mode, hero: Hero = 'E', pack = equipped()) {
+  function play(mode: Mode, hero: Player = 'E', pack = equipped()) {
     if ((mode === 'hop' || mode === 'blaster') && !allowed) return
-    if (room.live && mode === 'city') return
+    if (room.live && (mode === 'city' || mode === 'studio')) return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
       pending = { mode, hero }
       room.send({
         type: 'play',
         mode,
-        hero: hero === 'E' ? 'J' : 'E',
+        hero: hero === 'oren' ? 'pinki' : hero === 'pinki' ? 'oren' : hero === 'E' ? 'J' : 'E',
         enabled: allowed && (mode === 'vanilla' || mode === 'dino'),
         ...(mode === 'hop' || mode === 'blaster' ? { pack } : {}),
       })
@@ -191,7 +196,7 @@ export function library(
   function confirmed() {
     if (pending) launch(pending.mode, pending.hero)
   }
-  function launch(mode: Mode, hero: Hero, pack = equipped()) {
+  function launch(mode: Mode, hero: Player, pack = equipped()) {
     pending = undefined
     social = false
     invitation = undefined
@@ -269,7 +274,70 @@ export function library(
     }
     reflect()
   }
+  const atShelf = () =>
+    open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
+  function studio() {
+    unlocked = true
+    version.textContent = '★  Dev mode'
+    pad.hidden = true
+    launch('studio', 'oren')
+  }
+  function secret(key: string) {
+    if (atShelf() && code(key)) studio()
+  }
+  version.onclick = () => {
+    if (!atShelf()) return
+    if (unlocked) return studio()
+    pad.hidden = !pad.hidden
+  }
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
+    const el = document.createElement('button')
+    el.textContent =
+      ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' } as Record<string, string>)[
+        key
+      ] ?? key.toUpperCase()
+    el.setAttribute('aria-label', key)
+    el.onclick = () => secret(key)
+    pad.append(el)
+  }
+  let stick = '',
+    a = false,
+    b = false
+  function controllers(frame: XRFrame) {
+    if (!atShelf()) return
+    for (const input of frame.session.inputSources) {
+      const pad = input.gamepad
+      if (!pad || input.hand) continue
+      if (input.handedness === 'left') {
+        const dx = pad.axes[2] || 0,
+          dy = pad.axes[3] || 0
+        const direction =
+          Math.max(Math.abs(dx), Math.abs(dy)) < 0.68
+            ? ''
+            : Math.abs(dx) > Math.abs(dy)
+              ? dx > 0
+                ? 'ArrowRight'
+                : 'ArrowLeft'
+              : dy > 0
+                ? 'ArrowDown'
+                : 'ArrowUp'
+        if (direction && !stick) secret(direction)
+        stick = direction
+      } else if (input.handedness === 'right') {
+        const nextA = !!pad.buttons[4]?.pressed,
+          nextB = !!pad.buttons[5]?.pressed
+        if (nextB && !b) secret('b')
+        if (nextA && !a) secret('a')
+        a = nextA
+        b = nextB
+      }
+    }
+  }
   window.addEventListener('keydown', (e) => {
+    if (atShelf() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      secret(e.key)
+      return
+    }
     if (open && social && people.editing && !e.metaKey && !e.ctrlKey) {
       if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
       if (!e.repeat) people.key(e.key)
@@ -329,6 +397,13 @@ export function library(
           action: saveControls,
         },
       ]
+    if (choose === 'simon')
+      return (['oren', 'pinki'] as const).map((hero) => ({
+        id: 'hero-' + hero,
+        label: hero === 'oren' ? 'Oren' : 'Pinki',
+        picture: hero,
+        action: () => play('simon', hero),
+      }))
     if (choose)
       return (['E', 'J'] as const).map((hero) => ({
         id: 'hero-' + hero,
@@ -341,6 +416,7 @@ export function library(
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
         entry('hop', 'Meadow Hop', 'Phase 2 • Rescue'),
         ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
+        ...(full ? [entry('simon', 'Simon Says', 'Type a trick')] : []),
         ...(full
           ? [
               {
@@ -446,9 +522,11 @@ export function library(
               w = 495
             }
           } else if (other) {
-            x += i * (room.live ? 594 : 396)
+            const count = actions.filter((item) => item.picture).length
+            const step = 1188 / count
+            x += i * step
             y = 162
-            w = room.live ? 570 : 372
+            w = step - 24
             h = 564
           } else if (full && i < 2) {
             x += i * 594
@@ -516,6 +594,11 @@ export function library(
     panel.updateMatrixWorld()
   }
   function reflect() {
+    version.hidden = !atShelf() && full
+    if (!atShelf()) {
+      code('')
+      pad.hidden = true
+    }
     document.body.classList.toggle('picking', open)
     section.hidden = !open || renderer.xr.isPresenting
     panel.visible = renderer.xr.isPresenting
@@ -554,6 +637,7 @@ export function library(
             ? 'collection'
             : 'regular'
     shelf.classList.toggle('paired', room.live)
+    shelf.classList.toggle('with-simon', full && other && !choose && !challenge && !editing)
     shelf.classList.toggle('duet', full && !other && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
@@ -622,6 +706,7 @@ export function library(
   }
   return {
     follow,
+    controllers,
     confirmed,
     roomChanged,
     remoteMenu: () => games(false),

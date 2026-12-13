@@ -1,3 +1,5 @@
+import { validMoves } from '../arcade/commands.mjs'
+
 // This is a closed set of game controls. No player-supplied text, object keys,
 // browser events or commands are forwarded to the game.
 export const maxPacket = 16384
@@ -152,7 +154,16 @@ export function validMessage(m, sender) {
     case 'shuffle':
     case 'ready':
       return !host && keys(m)
+    case 'says':
+      return keys(m, 'moves') && validMoves(m.moves)
     case 'play':
+      if (m.mode === 'simon')
+        return (
+          host &&
+          keys(m, 'mode', 'hero', 'enabled') &&
+          (m.hero === 'oren' || m.hero === 'pinki') &&
+          m.enabled === false
+        )
       return (
         host &&
         (keys(m, 'mode', 'hero', 'enabled') ||

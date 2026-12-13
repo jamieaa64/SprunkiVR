@@ -1,0 +1,191 @@
+import * as T from 'three'
+import { group, bake, ball, disk, box, vec } from './common'
+import { puppet, type Star } from './simon-actor'
+import { musician } from '../characters'
+
+const ink = '#2a2051'
+function sign(parent: T.Group, speech = false) {
+  const canvas = document.createElement('canvas')
+  canvas.width = speech ? 896 : 512
+  canvas.height = 208
+  const ctx = canvas.getContext('2d')!
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const width = speech ? 2.52 : 1.22
+  const plate = new T.Mesh(
+    new T.PlaneGeometry(width, (width * canvas.height) / canvas.width),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
+  parent.add(plate)
+  plate.rotation.x = -0.16
+  let last = ''
+  function paint(text: string, fill: string) {
+    if (last === text + fill) return
+    last = text + fill
+    const w = canvas.width,
+      h = speech ? 155 : 178
+    ctx.clearRect(0, 0, w, 208)
+    for (const step of [0, 1]) {
+      const i = step * 12
+      ctx.fillStyle = step ? fill : ink
+      ctx.beginPath()
+      ctx.roundRect(6 + i, 6 + i, w - 12 - 2 * i, h - 2 * i + (step ? 0 : 9), h / 2)
+      ctx.fill()
+      if (speech) {
+        ctx.beginPath()
+        ctx.moveTo(w / 2 - 63 + i * 2, h - 11 - i * 2)
+        ctx.lineTo(w / 2 - 12, h + 50 - i * 2)
+        ctx.lineTo(w / 2 + 60 - i * 2, h - 11 - i * 2)
+        ctx.fill()
+      }
+    }
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = ink
+    ctx.font = '700 ' + (speech ? 91 : 112) + 'px Fredoka,sans-serif'
+    ctx.fillText(text, w / 2, h / 2 + 9, w - 82)
+    map.needsUpdate = true
+  }
+  return { plate, paint }
+}
+
+function meadow(parent: T.Group) {
+  const g = group(parent),
+    rear = group(parent)
+  // The party lawn wraps around the player. The banners stay well behind
+  // the podiums, including when viewed obliquely in stereo.
+  disk(g, '#7fd376', 0, -1.35, 0, 25, 0.95)
+  for (let j = 0; j < 25; j++) {
+    const a = j * 2.4
+    const x = Math.sin(a),
+      z = Math.cos(a)
+    const hills = z > 0 ? rear : g
+    ball(hills, j % 2 ? '#55c7ac' : '#4cb2be', x * 18, -1.6, z * 18, 5, 4 + (j % 5) * 0.75, 5)
+    ball(hills, j % 2 ? '#92de75' : '#5dc875', x * 12, -1.7, z * 12, 4.6, 3 + Math.sin(j * 4.46), 3.5)
+    if (j % 3 === 0)
+      for (const k of [-1, 0, 1])
+        ball(hills, '#fffef5', x * 15 + k * 1.18, 4.1 + (j % 5) * 0.62, z * 15, 1.57, k ? 0.72 : 1.26, 1)
+  }
+  const colours = ['#fd6290', '#ffe559', '#30d8cb', '#9265e9']
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      const x = s * (3.18 + i * 0.47),
+        y = 0.54 + Math.sin(i * 8) * 0.51
+      ball(g, i % 2 ? '#26ad7f' : '#69d668', x, -0.56, -2.9, 0.9, y + 0.54, 1)
+      for (let p = 0; p < 5; p++)
+        ball(
+          g,
+          i % 2 ? '#fff9eb' : '#ff89b7',
+          x + 0.13 * Math.sin(p * 1.257),
+          y + 0.13 * Math.cos(p * 1.257),
+          -1.96,
+          0.102,
+          0.102,
+          0.069,
+        )
+      ball(g, '#ffd335', x, y, -1.9, 0.086)
+    }
+    for (let i = 0; i < 19; i++) {
+      const x = s * (0.32 + i * 0.638)
+      const u = ((i % 10) - 4.5) / 5
+      const y = 3.52 + 1.24 * u * u
+      box(g, '#494076', x, y, -3.7, 0.86, 0.036, 0.032).rotation.z = s * u * 0.66
+      const flag = new T.Shape()
+      flag.moveTo(-0.263, 0)
+      flag.lineTo(0.263, 0)
+      flag.lineTo(0, -0.45)
+      flag.closePath()
+      const mesh = new T.Mesh(
+        new T.ShapeGeometry(flag),
+        new T.MeshBasicMaterial({ color: colours[(i + (s > 0 ? 1 : 0)) % 4] }),
+      )
+      mesh.position.set(x, y, -3.68)
+      mesh.rotation.z = s * u * 0.66
+      g.add(mesh)
+    }
+  }
+  disk(g, '#51387c', 0, -0.74, 0, 4.4, 0.45, 2.38)
+  disk(g, '#ffd052', 0, -0.51, 0, 4.42, 0.12, 2.39)
+  disk(g, '#8860d4', 0, -0.415, 0, 4.39, 0.095, 2.35)
+  for (let i = 0; i < 40; i++) {
+    const a = (i * Math.PI) / 20
+    ball(g, i % 2 ? '#fff2a3' : '#ff80a1', 4.4 * Math.sin(a), -0.685, 2.38 * Math.cos(a), 0.055)
+  }
+  bake(g)
+  return bake(rear)
+}
+
+export function showStage() {
+  const world = new T.Group()
+  const rear = meadow(world)
+  const speech = sign(world, true)
+  function stand(id: Star | 'simon') {
+    const holder = group(world)
+    const stage = group(holder)
+    const colour = musician(id).color
+    const edge = id === 'oren' ? '#ffb654' : id === 'pinki' ? '#ffa6e9' : '#ffec5d'
+    disk(stage, ink, 0, -0.24, 0, 0.991, 0.46)
+    disk(stage, colour, 0, -0.205, 0, 1, 0.265)
+    disk(stage, edge, 0, -0.072, 0, 1.018, 0.079)
+    disk(stage, '#fff6e3', 0, -0.02, 0, 0.95, 0.041)
+    for (let i = 0; i < 22; i++) {
+      const a = (i * Math.PI) / 11
+      ball(stage, '#fffde4', Math.sin(a), -0.223, Math.cos(a), 0.039)
+    }
+    bake(stage)
+    const label = sign(holder)
+    label.plate.position.set(0, -0.139, 1.056)
+    const performer = puppet(holder, id)
+    return { holder, label, performer, edge, name: musician(id).name }
+  }
+  const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
+  let pair = false
+  function arrange(star: Star, both: boolean) {
+    pair = both
+    for (const id of ['oren', 'simon', 'pinki'] as const) {
+      const actor = cast[id]
+      const lead = id === 'simon'
+      actor.holder.visible = lead || both || id === star
+      const x = both ? (lead ? 0 : id === 'oren' ? -2.03 : 2.03) : lead ? -1.17 : 1.17
+      actor.holder.position.set(x, lead ? 0.09 : 0, lead ? -0.27 : 0)
+      actor.performer.anchor.scale.setScalar(lead ? 2.08 : 2.3)
+      actor.label.paint(actor.name, actor.edge)
+    }
+    speech.plate.position.set(cast.simon.holder.position.x, 2.41, 0.054)
+  }
+  function say(text: string, clock: number, busy: boolean, direction: number) {
+    speech.paint(text, '#fffdf4')
+    cast.simon.performer.pose(clock, '', 0, busy, direction * 0.32)
+    cast.simon.performer.anchor.rotation.z = 0.034 * Math.sin(clock * (busy ? 8 : 2))
+  }
+  function act(id: Star, clock: number, cmd: string, p: number) {
+    const actor = cast[id]
+    actor.performer.pose(clock, cmd, p, false, (pair && id === 'oren' ? 1 : -1) * 0.106)
+    actor.label.paint(
+      cmd ? cmd[0].toUpperCase() + cmd.slice(1) + '!' : actor.name,
+      cmd ? '#fffdf4' : actor.edge,
+    )
+  }
+  function camera(aspect: number, xr: boolean, dev: boolean) {
+    // A tall desktop view backs out further than the ring of hills.
+    rear.visible = xr
+    const split = dev && !xr && aspect > 1.12
+    const w = pair ? 7.18 : 5.45
+    // The virtual keyboard can cover half a phone without resizing WebGL.
+    const viewport = !xr && !dev ? window.visualViewport : null
+    const visible = viewport ? Math.min(1, viewport.height / innerHeight) : 1
+    const offset = viewport ? (viewport.offsetTop + viewport.height / 2) / innerHeight - 0.5 : 0
+    const height = Math.max(
+      xr ? 5.15 : dev && !split ? 7.12 : 5.75 / visible,
+      w / (aspect * (split ? 0.635 : 0.94)),
+    )
+    const look = vec(
+      split ? height * aspect * 0.164 : 0,
+      dev && !split && !xr ? 1.11 - 0.135 * height : xr ? 1.17 : 0.65 + offset * height,
+      0,
+    )
+    const distance = height / (2 * Math.tan(Math.PI / 10))
+    return { eye: look.clone().add(vec(0, distance * 0.188, distance * 0.982)), look, fov: 36 }
+  }
+  return { world, arrange, say, act, camera }
+}

@@ -13,7 +13,7 @@ import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { tray } from './tray'
 import { performer } from './performer'
 import { arcade } from './arcade'
-import type { Mode, Hero } from './arcade/common'
+import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { spot, packId } from './characters/packs.mjs'
 import { resources, type Pack } from './characters/resources'
@@ -134,7 +134,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Hero, pack: Pack) {
+  function begin(mode: Mode, who: Player, pack: Pack) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -208,8 +208,9 @@ async function start() {
       menu.open &&
       m.type === 'play' &&
       room.role === 'guest' &&
-      (m.hero === 'J' || m.hero === 'E') &&
-      (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla' || m.mode === 'dino')
+      ((m.mode === 'simon' && (m.hero === 'oren' || m.hero === 'pinki')) ||
+        ((m.hero === 'J' || m.hero === 'E') &&
+          (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla' || m.mode === 'dino')))
     ) {
       if (m.mode === 'vanilla' || m.mode === 'dino')
         phaseSetting(menu.phaseAllowed && m.enabled === true)
@@ -653,7 +654,8 @@ async function start() {
     update(dt, frame, space) {
       hovered = home
       view.step(dt, frame, space, games.active || menu.open)
-      if (games.active && !menu.open) games.controllers(frame)
+      if (menu.open) menu.controllers(frame)
+      else if (games.active) games.controllers(frame)
     },
     point(source, r, dot) {
       const overMenu = menu.hit(r)

@@ -5,7 +5,12 @@ import { costumeParts } from './models'
 import { musician } from './catalog.mjs'
 const ink = '#222036'
 
-export type Walker = { talking: boolean; kiss: number }
+export type Walker = {
+  talking: boolean
+  kiss: number
+  eyesClosed?: boolean
+  mouth?: 'round' | 'line' | 'smile' | 'grin'
+}
 export function dayFigure(id: string, local = true) {
   const { number: n, color: tileColor } = musician(id)
   const color = n === 5 ? '#4dff5b' : tileColor

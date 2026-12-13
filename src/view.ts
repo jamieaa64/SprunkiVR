@@ -38,7 +38,7 @@ export function viewpoint(player: T.Group, camera: T.PerspectiveCamera) {
     if (!xr) pose()
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey) return
+    if (e.metaKey || e.altKey || e.ctrlKey || e.target instanceof HTMLInputElement) return
     if (e.code === 'KeyR') reset()
     keys.add(e.code)
   })

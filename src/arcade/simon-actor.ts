@@ -1,0 +1,571 @@
+import * as T from 'three'
+import { dayFigure, type Walker } from '../characters/day'
+import { musician } from '../characters'
+import { shadow } from '../meadow'
+import { group, disk, ball, box, bake, note, clamp } from './common'
+
+export type Star = 'oren' | 'pinki'
+const tau = 2 * Math.PI
+const { sin, cos, abs } = Math
+const smooth = (v: number, a = 0, b = 1) => T.MathUtils.smoothstep(v, a, b)
+const arc = (p: number) => 4 * p * (1 - p)
+const shards = new T.IcosahedronGeometry(1, 0)
+const confetti = new T.MeshLambertMaterial()
+const palette = ['#ffc73c', '#ff5fa1', '#32e6de', '#fffdf1', '#9a68ff']
+const matrix = new T.Object3D()
+
+// Every fragment has a stable launch direction. Play its flight backwards
+// into the same centre for the reassembly, without allocating per particle.
+function burst(parent: T.Group, tint: string) {
+  const count = 36,
+    pieces = new T.InstancedMesh(shards, confetti, count)
+  pieces.frustumCulled = false
+  parent.add(pieces)
+  for (let i = 0; i < count; i++) pieces.setColorAt(i, new T.Color(i % 3 ? tint : palette[i % 5]))
+  return (p: number, magic: boolean) => {
+    pieces.visible = p > 0 && p < 1
+    if (!pieces.visible) return
+    const t = Math.min(1, p < 0.58 ? p / 0.58 : (1 - p) / 0.42)
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.39996,
+        r = 0.26 + (0.49 * ((i * 29) % 37)) / 37
+      const d = magic ? sin(Math.PI * t) * 0.33 : r * t
+      matrix.position.set(
+        cos(a) * d,
+        magic ? 0.08 + 0.87 * t : Math.max(0.04, 0.39 + (sin(a) * r + 0.37) * t - 0.49 * t * t),
+        sin(3 * a) * d * 0.43,
+      )
+      matrix.rotation.set(a + 7 * t, 3 * a - t * 4, 6 * t)
+      const s = (0.028 + (i % 5) * 0.006) * (magic ? 0.72 : 1) * Math.min(1, t * 8)
+      matrix.scale.set(s, s * 1.26, s * 0.8)
+      matrix.updateMatrix()
+      pieces.setMatrixAt(i, matrix.matrix)
+    }
+    pieces.instanceMatrix.needsUpdate = true
+  }
+}
+function props(parent: T.Group) {
+  const heart = group(parent)
+  for (const s of [-1, 1])
+    ball(heart, '#ff376f', s * 0.043, 0, 0, 0.055, 0.088, 0.042).rotation.z = -s * 0.78
+  bake(heart)
+  const cookie = group(parent)
+  disk(cookie, '#f7b359', 0, 0, 0, 0.093, 0.033).rotation.x = Math.PI / 2
+  for (let i = 0; i < 7; i++)
+    ball(cookie, '#6b3829', cos(i * 2.4) * i * 0.012, sin(i * 2.4) * i * 0.012, 0.018, 0.013)
+  bake(cookie)
+  const basket = group(parent)
+  ball(basket, '#f67822', 0, 0, 0, 0.115)
+  for (const angle of [0, 1.57]) {
+    const line = new T.Mesh(
+      new T.TorusGeometry(0.113, 0.005, 6, 24),
+      new T.MeshLambertMaterial({ color: '#542d41' }),
+    )
+    line.rotation.set(angle, 1.57 - angle, 0)
+    basket.add(line)
+  }
+  bake(basket)
+  const ice = new T.Mesh(
+    new T.DodecahedronGeometry(0.48),
+    new T.MeshPhongMaterial({
+      color: '#86eaff',
+      transparent: true,
+      opacity: 0.39,
+      flatShading: true,
+      depthWrite: false,
+    }),
+  )
+  parent.add(ice)
+  const music = Array.from({ length: 4 }, (_, i) => note(parent, palette[i], 0, 0, 0, 1))
+  const rain = group(parent)
+  for (const i of [-1, 0, 1]) ball(rain, '#a2b7ef', i * 0.129, 0.99, 0, 0.15, i ? 0.081 : 0.13, 0.115)
+  bake(rain)
+  const drops = Array.from({ length: 12 }, () => ball(parent, '#2eb8ff', 0, 0, 0, 0.014, 0.036, 0.014))
+  const sparks = Array.from({ length: 6 }, (_, i) => {
+    const star = group(parent)
+    for (const r of [0, Math.PI / 2])
+      ball(star, palette[i % 5], 0, 0, 0, 0.017, 0.061, 0.025).rotation.z = r
+    return bake(star)
+  })
+  const zzz = Array.from({ length: 3 }, () => {
+    const z = group(parent)
+    for (const j of [-1, 1]) box(z, '#533ec2', 0, j * 0.038, 0, 0.089, 0.018, 0.021)
+    box(z, '#533ec2', 0, 0, 0, 0.018, 0.113, 0.021).rotation.z = -0.79
+    return bake(z)
+  })
+  const balls = palette.slice(0, 3).map((colour) => ball(parent, colour, 0, 0, 0, 0.062))
+  const rainbow = group(parent)
+  for (const [i, color] of [
+    '#ff3168',
+    '#ff8133',
+    '#ffe345',
+    '#60eb8d',
+    '#3cbfff',
+    '#9158ff',
+  ].entries()) {
+    const arc = new T.Mesh(
+      new T.TorusGeometry(0.59 - i * 0.048, 0.026, 8, 32, Math.PI),
+      new T.MeshLambertMaterial({ color }),
+    )
+    rainbow.add(arc)
+  }
+  bake(rainbow)
+  const all = [
+    rainbow,
+    ...balls,
+    heart,
+    cookie,
+    basket,
+    ice,
+    ...music,
+    rain,
+    ...drops,
+    ...sparks,
+    ...zzz,
+  ]
+  // Some primitives store their dimensions in the scale of the mesh.
+  // Always apply the animation relative to their original proportions.
+  const sizeAtRest = new Map<T.Object3D, T.Vector3>(all.map((n) => [n, n.scale.clone()]))
+  function show(n: T.Object3D, x: number, y: number, z: number, size: number) {
+    n.visible = size > 0.004
+    n.position.set(x, y, z)
+    n.scale.copy(sizeAtRest.get(n)!).multiplyScalar(size)
+  }
+  return (cmd: string, p: number, e: number) => {
+    for (const part of all) part.visible = false
+    if (cmd === 'rainbow') show(rainbow, 0, 0.37, -0.19, e)
+    if (cmd === 'juggle')
+      balls.forEach((n, i) => {
+        const f = (p * 2 + i / 3) % 1
+        show(n, -0.31 * cos(f * tau), 0.26 + 0.68 * arc((f * 2) % 1), 0.29 + 0.06 * sin(f * tau), e)
+      })
+    if (cmd === 'rocket')
+      balls.forEach((n, i) => {
+        const f = (p * 7 + i / 3) % 1
+        show(n, 0.038 * sin(f * tau), 0.51 * e * (1 - f), 0.04, 1.4 * e * (1 - f))
+      })
+    if (cmd === 'kiss') show(heart, 0.12 * e, 0.45 + 0.52 * p, 0.36, e * (0.6 + p))
+    if (cmd === 'eat')
+      show(cookie, 0.024, 0.34 + abs(sin(3 * Math.PI * p)) * 0.048, 0.253, e * (1 - 0.87 * p))
+    if (cmd === 'bounce ball') show(basket, 0.344, 0.116 + arc((p * 4) % 1) * 0.31, 0.09, e)
+    if (cmd === 'freeze') show(ice, 0, 0.418, 0, e)
+    if (cmd === 'sing')
+      music.forEach((n, i) => {
+        const f = (p * 1.7 + i * 0.25) % 1
+        show(n, (i % 2 ? 1 : -1) * (0.21 + 0.23 * f), 0.43 + f * 0.58, 0.17, e * sin(f * Math.PI) * 0.31)
+      })
+    if (cmd === 'sleep')
+      zzz.forEach((n, i) => {
+        const f = (p * 1.12 + i / 3) % 1
+        show(n, 0.16 + 0.19 * f, 0.5 + 0.45 * f, 0, e * sin(f * Math.PI) * (1 + f))
+      })
+    if (cmd === 'rain') show(rain, 0, 0, 0, e)
+    if (['rain', 'cry', 'swim', 'sneeze'].includes(cmd))
+      drops.forEach((n, i) => {
+        const f = (p * 3 + i * 0.397) % 1,
+          s = i % 2 ? 1 : -1
+        if (cmd === 'cry') show(n, s * (0.089 + f * 0.07), 0.46 - 0.4 * f, 0.241, e * sin(Math.PI * f))
+        if (cmd === 'rain') show(n, 0.34 * sin(i * 4.17), 0.95 - f * 0.88, 0.14 * cos(i), e)
+        if (cmd === 'swim') show(n, s * (0.18 + 0.18 * f), 0.1 + arc(f) * 0.18, 0.22, e)
+        if (cmd === 'sneeze')
+          show(
+            n,
+            s * f * 0.27,
+            0.36 + (0.2 + sin(i) * 0.2) * f,
+            0.23 + f * 0.23,
+            p > 0.44 && p < 0.78 ? sin(Math.PI * f) : 0,
+          )
+      })
+    if (['cheer', 'dizzy', 'dance', 'roar', 'clap', 'stomp'].includes(cmd))
+      sparks.forEach((n, i) => {
+        const a = (i * tau) / 6 + p * tau
+        const low = cmd === 'stomp',
+          ring = cmd === 'dizzy'
+        show(
+          n,
+          cos(a) * (ring ? 0.31 : 0.42),
+          low ? 0.09 + 0.09 * sin(a) : ring ? 0.87 + sin(a * 2) * 0.04 : 0.48 + sin(a) * 0.44,
+          ring ? sin(a) * 0.25 : 0.12,
+          e * (0.8 + 0.36 * sin(4 * a)),
+        )
+        n.rotation.z = a
+      })
+  }
+}
+
+// Feet, mittens, face and body have separate pivots. The scene's world scale
+// never changes, even when the performer turns a somersault or disappears.
+export function puppet(parent: T.Group, id: Star | 'simon') {
+  const tint = musician(id).color
+  const anchor = group(parent),
+    pivot = group(anchor),
+    hips = group(pivot, 0, -0.4)
+  const rig = dayFigure(id)
+  hips.add(rig.root)
+  rig.root.position.y = 0.065
+  const limbs = [-1, 1].map((s) => {
+    const hand = group(hips),
+      shoe = group(hips)
+    ball(hand, '#fff9ed', 0, 0, 0, 0.052, 0.055, 0.05)
+    ball(hand, '#fff9ed', -s * 0.039, 0.014, 0.021, 0.023)
+    ball(hand, tint, 0, -0.038, 0, 0.047, 0.017, 0.045)
+    ball(shoe, '#33305b', 0, 0, 0, 0.074, 0.037, 0.102)
+    ball(shoe, tint, 0, 0.019, 0.004, 0.073, 0.043, 0.1)
+    ball(shoe, '#fffaf0', 0, 0.013, 0.055, 0.069, 0.038, 0.065)
+    return { s, hand: bake(hand), shoe: bake(shoe) }
+  })
+  const shade = shadow(anchor, 0, 0.011, 0, 0.55, 0.28)
+  const scatter = burst(anchor, tint)
+  const objects = props(anchor)
+  function pose(clock: number, cmd = '', p = 0, talking = false, look = 0) {
+    const a = p * tau,
+      e = smooth(p, 0, 0.14) * (1 - smooth(p, 0.81, 1))
+    const b = sin(clock * 3.4 + anchor.position.x)
+    const face: Walker = { talking, kiss: 0, eyesClosed: (clock + anchor.position.x + 4) % 3.76 < 0.105 }
+    let x = 0,
+      y = 0,
+      sx = 1,
+      sy = 1 + 0.012 * b,
+      rx = 0,
+      ry = look,
+      rz = 0,
+      hx = 0,
+      hz = 0,
+      hy = 0
+    let lift = 0,
+      spread = 0,
+      step = 0,
+      stride = 0,
+      depth = 0,
+      forward = 0,
+      roll = 0,
+      part = 0
+    const strideWave = sin(5 * a)
+    switch (cmd) {
+      case 'run':
+      case 'walk':
+      case 'skip': {
+        const run = cmd === 'run',
+          skip = cmd === 'skip'
+        const w = run ? strideWave : sin(3 * a)
+        step = e * w
+        stride = run ? 0.175 : 0.118
+        y = abs(step) * (skip ? 0.16 : run ? 0.061 : 0.022)
+        x = sin(a) * e * (run ? 0.23 : 0.16)
+        rx = (run ? 0.26 : 0.06) * e
+        ry += 0.61 * e * cos(a)
+        hz = w * 0.09 * e
+        lift = skip ? 0.16 * e : 0.035 * e
+        break
+      }
+      case 'jump':
+      case 'bounce':
+      case 'flip':
+      case 'roll': {
+        const t = clamp((p - 0.14) / 0.69, 0, 1)
+        const flight = cmd === 'bounce' ? arc((t * 3) % 1) * (1 - 0.58 * t) : arc(t)
+        const squash =
+          0.26 * (sin(Math.PI * clamp(p / 0.16, 0, 1)) + sin(Math.PI * clamp((p - 0.82) / 0.18, 0, 1)))
+        y = flight * (cmd === 'roll' ? 0.16 : cmd === 'bounce' ? 0.34 : 0.47)
+        sy = 1 - squash + 0.055 * flight
+        sx = 1 + squash * 0.65
+        lift = flight * 0.24
+        spread = flight * 0.07
+        if (cmd === 'flip') rx = -tau * smooth(t)
+        if (cmd === 'roll') {
+          rz = tau * smooth(t)
+          x = -0.2 * sin(a) * e
+        }
+        face.mouth = flight > 0.2 ? 'round' : 'grin'
+        break
+      }
+      case 'slide':
+        x = sin(a) * 0.31 * e
+        rz = -0.31 * x
+        spread = 0.077 * e
+        ry = -0.4 * e
+        break
+      case 'spin':
+        ry += 2 * tau * smooth(p)
+        spread = 0.136 * e
+        lift = 0.065 * e
+        break
+      case 'duck':
+        sy = 1 - 0.53 * e
+        sx = 1 + 0.23 * e
+        hx = 0.3 * e
+        face.eyesClosed = true
+        break
+      case 'stretch':
+        sy = 1 + 0.34 * e
+        sx = 1 - 0.2 * e
+        lift = 0.51 * e
+        spread = 0.096 * e
+        break
+      case 'bow':
+        hx = 0.79 * e
+        rx = 0.45 * e
+        forward = 0.08 * e
+        face.eyesClosed = true
+        break
+      case 'wave':
+        hz = -0.18 * e
+        face.mouth = 'grin'
+        break
+      case 'clap':
+        depth = 0.235 * e
+        spread = -0.139 * abs(sin(4 * Math.PI * p)) * e
+        lift = 0.06 * e
+        y = 0.022 * abs(sin(a * 2)) * e
+        break
+      case 'dance':
+        x = 0.135 * sin(a * 2) * e
+        rz = 0.27 * e * sin(a * 3)
+        hz = -rz * 1.5
+        lift = 0.12 * e
+        step = sin(4 * a) * e
+        stride = 0.084
+        ry += 0.53 * step
+        face.mouth = 'grin'
+        break
+      case 'sing':
+        face.talking = true
+        hx = -0.17 * e
+        hz = sin(a * 2) * e * 0.24
+        spread = 0.077 * e
+        lift = 0.04 * e
+        sy += 0.063 * e * abs(strideWave)
+        break
+      case 'shake':
+        rz = 0.21 * strideWave * e
+        hz = -1.7 * rz
+        spread = 0.065 * e
+        break
+      case 'robot':
+        roll = Math.round(sin(a * 3)) * e
+        ry += 0.49 * roll
+        lift = 0.097 * e
+        spread = 0.09 * e
+        hz = -0.27 * roll
+        face.mouth = 'line'
+        break
+      case 'laugh':
+        face.eyesClosed = true
+        face.mouth = 'grin'
+        hx = -0.27 * e
+        sy -= 0.13 * abs(sin(a * 6)) * e
+        depth = 0.13 * e
+        spread = -0.095 * e
+        break
+      case 'cry':
+        face.eyesClosed = true
+        face.mouth = 'round'
+        hx = 0.12 * e
+        lift = 0.18 * e
+        spread = -0.061 * e
+        depth = 0.136 * e
+        sy -= 0.074 * e * abs(sin(3 * a))
+        break
+      case 'sleep':
+        face.eyesClosed = true
+        hz = 0.56 * e
+        hx = 0.19 * e
+        sy -= 0.27 * e
+        lift = -0.13 * e
+        break
+      case 'sneeze':
+        hx = e * (p < 0.43 ? -0.45 : 0.55) * (1 - smooth(p, 0.46, 0.85))
+        rx = 0.63 * hx
+        sy -= 0.39 * Math.max(0, hx)
+        face.mouth = 'round'
+        face.eyesClosed = p > 0.39 && p < 0.71
+        break
+      case 'kiss':
+        face.kiss = e
+        spread = -0.113 * e
+        depth = 0.18 * e
+        lift = e * (0.11 + 0.057 * cos(a))
+        break
+      case 'cheer':
+        lift = e * (0.33 + abs(sin(3 * a)) * 0.149)
+        spread = 0.098 * e
+        y = e * 0.125 * abs(sin(a * 2))
+        face.mouth = 'grin'
+        break
+      case 'pop':
+      case 'vanish': {
+        const magic = cmd === 'vanish'
+        part = (p - 0.18) / 0.64
+        const size = 1 + (magic ? -0.5 : 0.24) * e
+        sx = sy = size * (1 - smooth(p, 0.17, 0.235) + smooth(p, 0.774, 0.86))
+        if (magic) ry += tau * smooth(p)
+        face.mouth = 'round'
+        break
+      }
+      case 'fly':
+        lift = 0.195 * e
+        spread = 0.143 * e
+        y = (0.36 + 0.06 * cos(a * 2)) * e
+        rz = -0.18 * e * sin(a)
+        roll = e * strideWave
+        break
+      case 'shrink':
+        sx = sy = 1 - 0.69 * e
+        break
+      case 'grow':
+        sx = sy = 1 + 0.35 * e
+        break
+      case 'freeze':
+        sy = 1
+        lift = 0.15 * e
+        spread = 0.11 * e
+        hz = -0.16 * e
+        face.mouth = 'round'
+        face.eyesClosed = false
+        break
+      case 'swim':
+        y = 0.08 * e
+        rz = 1.09 * e
+        ry += 0.55 * e
+        step = sin(a * 3) * e
+        stride = 0.149
+        roll = step
+        spread = 0.07 * e
+        break
+      case 'float':
+        y = (0.29 + 0.127 * sin(a * 2)) * e
+        rz = 0.21 * e * sin(a)
+        face.eyesClosed = true
+        lift = -0.12 * e
+        spread = 0.061 * e
+        break
+      case 'stomp':
+        step = sin(a * 2) * e
+        stride = 0.201
+        rz = -0.17 * step
+        sy -= 0.12 * abs(cos(a * 2)) * e
+        face.mouth = 'line'
+        break
+      case 'dizzy':
+        x = 0.077 * e * sin(3 * a)
+        rz = 0.31 * e * cos(3 * a)
+        hz = 0.22 * e * sin(a)
+        face.eyesClosed = true
+        face.mouth = 'round'
+        break
+      case 'nod':
+        hx = 0.44 * sin(2 * a) * e
+        break
+      case 'stop':
+        sy = 1
+        hy = 0
+        spread = 0.07 * e
+        depth = 0.19 * e
+        face.mouth = 'line'
+        break
+      case 'sit':
+        sy -= 0.25 * e
+        lift = -0.11 * e
+        forward = 0.17 * e
+        hx = 0.16 * e
+        break
+      case 'eat':
+        face.talking = true
+        depth = 0.165 * e
+        lift = 0.089 * e
+        spread = -0.123 * e
+        hx = 0.23 * e * abs(sin(3 * Math.PI * p))
+        break
+      case 'roar':
+        face.mouth = 'round'
+        hx = -0.41 * e
+        sy += 0.088 * e * sin(a * 5)
+        lift = 0.27 * e
+        spread = 0.115 * e
+        break
+      case 'dab':
+        hz = -0.56 * e
+        hx = 0.32 * e
+        face.eyesClosed = true
+        break
+      case 'rain':
+        face.mouth = 'round'
+        hx = -0.26 * e
+        hy = 0.3 * e * sin(a)
+        break
+      case 'shrug':
+        lift = 0.167 * e
+        spread = 0.132 * e
+        hz = 0.31 * e
+        face.mouth = 'line'
+        break
+      case 'blink':
+        face.eyesClosed = p > 0.23 && p < 0.65
+        hx = e * 0.1
+        break
+      case 'fall': {
+        const lean = smooth(p, 0.14, 0.34) * (1 - smooth(p, 0.69, 0.92))
+        rz = lean * 1.53
+        x = -0.082 * lean
+        y = -0.163 * lean
+        face.eyesClosed = lean > 0.88
+        face.mouth = 'round'
+        break
+      }
+      case 'juggle':
+        spread = 0.11 * e
+        depth = 0.179 * e
+        roll = sin(a * 6) * e * 0.37
+        hy = 0.27 * e * cos(a * 2)
+        hx = -0.13 * e
+        break
+      case 'rainbow':
+        lift = e * 0.18
+        spread = e * 0.12
+        hz = e * 0.19
+        face.mouth = 'grin'
+        break
+      case 'rocket':
+        y = 0.51 * e
+        lift = e * 0.54
+        spread = e * 0.065
+        x = e * 0.021 * sin(a * 9)
+        face.mouth = 'round'
+        break
+      case 'bounce ball':
+        break
+    }
+    scatter(part, cmd === 'vanish')
+    objects(cmd, p, e)
+    rig.animate(clock, 0, true, face)
+    rig.head.rotation.set(-0.105 + hx, hy, rig.head.rotation.z + hz + 0.028 * sin(2 * clock) * (1 - e))
+    pivot.visible = sx > 0.01
+    pivot.scale.set(sx, sy, sx)
+    pivot.position.set(x, y + 0.4 * (part ? 1 : sy), 0)
+    pivot.rotation.set(rx, ry, rz)
+    shade.position.x = x
+    shade.scale.set((0.55 * sx) / (1 + y), (0.28 * sx) / (1 + y), 1)
+    for (const { s, hand, shoe } of limbs) {
+      const swing = s * step
+      shoe.position.set(s * 0.071, 0.037 + Math.max(0, swing) * stride, 0.023 + swing * stride + forward)
+      shoe.rotation.x = -swing * 0.43
+      hand.position.set(
+        s * (0.188 + spread),
+        0.236 + lift + 0.012 * b * (1 - e) + 0.139 * roll * s,
+        0.057 + depth - swing * stride,
+      )
+      if (cmd === 'wave' && s === 1)
+        hand.position.addScaledVector(
+          waveOffset.set(0.126 + 0.061 * sin(4 * a), 0.312 + 0.036 * cos(4 * a), 0),
+          e,
+        )
+      if (cmd === 'dab')
+        hand.position.addScaledVector(waveOffset.set(s > 0 ? 0.15 : 0.28, s > 0 ? 0.41 : 0.28, 0.22), e)
+      if (cmd === 'bounce ball' && s === 1)
+        hand.position.addScaledVector(waveOffset.set(0.141, 0.01 + arc((p * 4) % 1) * 0.31, 0.035), e)
+      hand.rotation.z = s * (0.54 + lift * 2) + swing
+    }
+  }
+  const waveOffset = new T.Vector3()
+  return { anchor, pose }
+}
