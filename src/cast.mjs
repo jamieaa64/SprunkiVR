@@ -21,6 +21,13 @@ export const cast = [
   ['Jevin', 'Blue (Jevin)', '#0b00ff', 'Low choir'],
 ].map(([name, target, color, part], index) => ({ name, target, color, part, number: index + 1 }))
 
+export const black = {
+  name: 'Mr Black',
+  target: 'Black?',
+  color: '#1c1826',
+  part: 'Phase 2',
+  number: 20,
+}
 export const synthCast = [
   { ...cast[0], name: 'Boom' },
   { ...cast[5], name: 'Dusk' },

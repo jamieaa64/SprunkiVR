@@ -8,3 +8,4 @@ dist/
 .env*
 !public/band/*.wav
 .vercel/
+!public/phase2/*.wav
