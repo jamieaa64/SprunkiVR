@@ -17,9 +17,13 @@ The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig ge
 
 ## Play
 
-- Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage. Tap the performer to return it.
+Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, point at **Games** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
+
+- Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage or visiting the meadow. Tap the performer to return it.
 - The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
 - Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
+- Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all 19 icons home.
+- The visitors chat with J and E and occasionally with each other. Oren and Pinki sometimes share a kiss. Dragging someone interrupts a meeting.
 - Drag J, E or the little T-rex along the far bank. They pause, wave, land and resume walking. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
 - On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
 
@@ -31,7 +35,11 @@ Open the HTTPS URL printed by `npm run quest` directly in Quest Browser and choo
 
 [Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest command uses OpenSSL to create a self-signed certificate for the Mac’s private IP address. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
 
-Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. Tracked hands have white outlines and pointing rays. Controller mode uses the SDK’s Touch models. Use the headset’s session controls to leave VR.
+Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
+
+### View controls
+
+The initial elevated view adapts to your headset height. The left stick moves across and towards or away from the stage. The right stick orbits the stage and changes height. Click the left stick to recenter without resetting the music. On the Mac use WASD, the left and right arrows, Q/E for height and R to recenter.
 
 ### Mac emulator
 

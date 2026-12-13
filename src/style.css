@@ -353,3 +353,150 @@ h2 {
     padding: 2px 2px;
   }
 }
+
+/* The picker is part of the running game so going back keeps the mix intact. */
+#games {
+  background: #ffe264;
+}
+.picking #games,
+.picking #clear,
+.picking #timer,
+.picking footer,
+.picking #names {
+  display: none;
+}
+.picking header {
+  z-index: 4;
+  justify-content: flex-end;
+}
+.picking h1 {
+  display: block;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) rotate(-5deg);
+  font-size: min(10.8vh, 12.8vw);
+  top: calc(50dvh - min(28vw, 31vh) - min(15vh, 23vw));
+  margin: 0;
+  white-space: nowrap;
+}
+#library {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, #44bffbc9 0%, #8cdeff61 49%, #478d5759 100%);
+  backdrop-filter: blur(8px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+}
+#library[hidden] {
+  display: none;
+}
+.shelf {
+  width: min(92vw, 96vh, 790px);
+  margin-top: min(13vh, 20vw);
+  container-type: inline-size;
+}
+.categories {
+  display: flex;
+  gap: 2.6%;
+  margin-bottom: 3.5%;
+}
+.categories button {
+  flex: 1;
+  padding: 0;
+  color: white;
+  font-size: 3.44cqw;
+  height: 9cqw;
+  background: #7055db;
+  border-width: 0.59cqw;
+}
+.categories [aria-pressed='true'] {
+  background: #ffe266;
+  color: var(--ink);
+}
+#vanilla,
+#empty {
+  display: grid;
+  width: 100%;
+  height: auto;
+  background: #fffdf3;
+  border: 0.68cqw solid var(--ink);
+  border-radius: 5cqw;
+  padding: 1.8cqw;
+  box-shadow:
+    0 0.87cqw var(--ink),
+    0 2cqw #23314933;
+  gap: 1.8cqw;
+  grid-template-columns: 1fr auto;
+}
+#empty[hidden],
+#vanilla[hidden] {
+  display: none;
+}
+#thumbnail {
+  width: 100%;
+  height: auto;
+  grid-column: 1/-1;
+  border: 0.5cqw solid var(--ink);
+  border-radius: 3.3cqw;
+}
+#vanilla span {
+  text-align: left;
+  font-size: 5.1cqw;
+  padding-left: 2cqw;
+  font-weight: 700;
+}
+#vanilla strong {
+  background: #ffe266;
+  border: 0.5cqw solid var(--ink);
+  border-radius: 8cqw;
+  box-shadow: 0 0.55cqw var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  margin-right: 1cqw;
+  margin-bottom: 1cqw;
+  padding: 1cqw 4.1cqw;
+  font-size: 4.1cqw;
+}
+#vanilla svg {
+  fill: currentColor;
+  width: 3.8cqw;
+  height: 3.8cqw;
+}
+#empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 55cqw;
+  font-size: 4.7cqw;
+}
+#empty span {
+  color: #7754eb;
+  transform: rotate(10deg);
+  font-size: 12cqw;
+}
+@media (max-aspect-ratio: 19/12) {
+  .picking h1 {
+    top: calc(50dvh - min(32vw, 31vh) - min(11.8vh, 19vw));
+  }
+}
+@media (max-height: 590px) {
+  .picking h1 {
+    font-size: 8.5vh;
+    top: 6vh;
+  }
+  .shelf {
+    width: min(92vw, 89vh);
+    margin-top: 10vh;
+  }
+}
+@media (max-width: 790px) {
+  #vr svg {
+    display: none;
+  }
+  header {
+    gap: 10px;
+  }
+}

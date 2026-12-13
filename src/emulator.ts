@@ -6,7 +6,7 @@ export function emulate(mode: string) {
   const quest = new XRDevice(metaQuest3, { fovy: 1.37 })
   quest.installRuntime({ forceInstall: true })
   quest.primaryInputMode = mode === 'hands' ? 'hand' : 'controller'
-  quest.quaternion.set(Math.sin(-0.11), 0, 0, Math.cos(-0.11))
+  quest.quaternion.set(Math.sin(-0.224), 0, 0, Math.cos(-0.224))
   const panel = document.createElement('div')
   panel.id = 'simulation'
   panel.innerHTML = '<span>Quest 3 · Drag with mouse</span><button></button><button>Exit VR</button>'
@@ -16,8 +16,8 @@ export function emulate(mode: string) {
   const inputs = () => (quest.primaryInputMode === 'hand' ? quest.hands : quest.controllers)
   function position() {
     const { left, right } = inputs()
-    left!.position.set(-0.31, 1.39, -0.39)
-    right!.position.set(0.31, 1.39, -0.39)
+    left!.position.set(-0.31, 1.22, -0.4)
+    right!.position.set(0.31, 1.22, -0.4)
     left!.quaternion.set(-0.04, -0.07, 0, 0.997).normalize()
     right!.quaternion.set(-0.04, 0.07, 0, 0.997).normalize()
     swap.textContent = quest.primaryInputMode === 'hand' ? 'Use controllers' : 'Use hands'
@@ -32,7 +32,7 @@ export function emulate(mode: string) {
     quest.primaryInputMode = quest.primaryInputMode === 'hand' ? 'controller' : 'hand'
     position()
   }
-  return (renderer: T.WebGLRenderer, depth: (ray: T.Ray) => number) => {
+  return (renderer: T.WebGLRenderer, player: T.Group, depth: (ray: T.Ray) => number) => {
     const { xr, domElement } = renderer
     const end = () => void xr.getSession()?.end()
     exit.onclick = end
@@ -51,6 +51,7 @@ export function emulate(mode: string) {
       raycaster.setFromCamera(mouse, camera)
       const ray = raycaster.ray
       const target = ray.at((depth(ray) - ray.origin.z) / ray.direction.z, new T.Vector3())
+      player.worldToLocal(target)
       const input = inputs().right!
       const origin = new T.Vector3(input.position.x, input.position.y, input.position.z)
       const rotation = new T.Quaternion().setFromUnitVectors(forward, target.sub(origin).normalize())

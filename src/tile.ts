@@ -19,47 +19,61 @@ const shell = new T.ExtrudeGeometry(outline, {
   bevelSegments: 4,
   curveSegments: 8,
 }).center()
-const front = new T.PlaneGeometry(0.5, 0.5)
+// Paint the cap itself. A separate decal can fight with the cap in a headset's
+// depth buffer, particularly when the tile is far away or at a sharp angle.
+const { position, normal, uv } = shell.attributes
+shell.clearGroups()
+for (let i = 0; i < position.count; i += 3) {
+  const front = normal.getZ(i) > 0.999 && normal.getZ(i + 1) > 0.999 && normal.getZ(i + 2) > 0.999
+  const last = shell.groups.at(-1)
+  const index = front ? 1 : 0
+  if (last && last.materialIndex === index) last.count += 3
+  else shell.addGroup(i, 3, index)
+  if (front)
+    for (let j = i; j < i + 3; j++) uv.setXY(j, 2 * position.getX(j) + 0.5, 2 * position.getY(j) + 0.5)
+}
 
-function icon(index: number, variant: string, local: boolean) {
+function icon(index: number, variant: string, local: boolean, color: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
   // The standalone synth bank has instrument symbols even without a Scratch extraction.
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 256, 256)
   ctx.font = 'bold 145px sans-serif'
   ctx.fillStyle = variant === 'c' ? '#879394' : '#23223a'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(['♩', '♫', '♪'][index % 3], 128, 135)
   const texture = new T.CanvasTexture(canvas)
+  texture.anisotropy = 4
   texture.colorSpace = T.SRGBColorSpace
   if (local) {
     const image = new Image()
     image.onload = () => {
-      ctx.clearRect(0, 0, 256, 256)
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 256, 256)
       ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
     image.src = './band/' + index + '-' + variant + '.svg'
   }
-  return new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false })
+  return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
 
 export function makeTile(root: T.Group, bench: T.Group, index: number, local: boolean, color: string) {
-  const ready = icon(index, 'a', local)
-  const held = icon(index, 'b', local)
+  const ready = icon(index, 'a', local, color)
+  const held = icon(index, 'b', local, color)
   function block(parent: T.Group, paint: string, material: T.Material) {
     const group = new T.Group()
     parent.add(group)
     shape(group, '#262438', 0, -0.012, -0.022, 1.055, 1.055, 1, shell)
-    shape(group, paint, 0, 0, 0, 1, 1, 1, shell)
-    const face = new T.Mesh(front, material)
-    face.position.z = 0.056
+    const face = new T.Mesh(shell, [new T.MeshLambertMaterial({ color: paint }), material])
     group.add(face)
     return { group, face }
   }
   const { group, face } = block(root, color, ready)
-  const spent = block(bench, '#e0eae2', icon(index, 'c', local)).group
+  const spent = block(bench, '#e0eae2', icon(index, 'c', local, '#e0eae2')).group
   spent.rotation.x = -0.58
   spent.position.y = 0.239
   spent.scale.setScalar(0.84)
@@ -82,10 +96,10 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     badge.visible = waiting
     group.visible = !active || progress < 0.36
     if (!group.visible) return
-    face.material = dragging ? held : ready
+    face.material[1] = dragging ? held : ready
     const lift = dragging ? 0 : focus ? 0.038 : 0
     group.position.y = 0.28 + lift
-    group.rotation.x = dragging ? -0.22 : -0.33
+    group.rotation.x = dragging ? -0.32 : -0.61
     group.rotation.z = dragging ? -0.095 : 0
     const size = active ? Math.max(0, 1 - progress / 0.36) : 1 + 0.19 * (1 - progress)
     group.scale.setScalar(size * (dragging ? 0.86 : focus ? 1.045 : 1))

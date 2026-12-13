@@ -131,6 +131,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     held: boolean,
     waiting: boolean,
     energy: number,
+    walker?: { talking: boolean; kiss: number },
   ) {
     if (active !== onStage) {
       onStage = active
@@ -151,11 +152,23 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     const grow = 1 + 2.7 * u * u * u + 1.7 * u * u
     body.scale.setScalar(Math.max(0.001, grow))
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
-    const time = waiting ? -1 : frame.seconds
-    const amplitude = waiting ? 0 : energy
+    const time = waiting || walker ? -1 : frame.seconds
+    const amplitude = waiting || walker ? 0 : energy
     head.rotation.x = frame.xr ? 0.06 : -0.248
-    pose?.(time, frame.original, frame.xr, amplitude)
+    pose?.(time, frame.original, frame.xr, amplitude, walker)
     accessories(time, amplitude)
+    if (!walker) head.rotation.x -= 0.14
+    if (walker?.talking) head.rotation.z = 0.095 * Math.sin(performance.now() * 0.014)
+    else if (walker && [1, 6, 14].includes(n)) head.rotation.z = walker.kiss * 0.13
+    if (!walker && [1, 6, 14].includes(n)) head.rotation.z = 0
   }
-  return { root, bench, label, animate, name }
+  function portrait(seconds: number) {
+    pose?.(seconds, local, true, 0.7)
+    accessories(seconds, 0.7)
+    head.rotation.x = 0
+    const copy = body.clone()
+    copy.visible = true
+    return copy
+  }
+  return { root, bench, label, animate, name, portrait }
 }

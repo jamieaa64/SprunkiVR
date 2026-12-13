@@ -13,6 +13,14 @@
     <header>
       <h1>Sprunki<span>VR</span></h1>
       <nav>
+        <button id="games" title="Games" aria-label="Games">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="2" />
+            <rect x="14" y="3" width="7" height="7" rx="2" />
+            <rect x="3" y="14" width="7" height="7" rx="2" />
+            <rect x="14" y="14" width="7" height="7" rx="2" />
+          </svg>
+        </button>
         <button id="clear" title="Clear stage" aria-label="Clear stage">
           <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
         </button>
@@ -37,6 +45,25 @@
         </button>
       </nav>
     </header>
+    <section id="library" aria-label="Game selection" hidden>
+      <div class="shelf">
+        <div class="categories">
+          <button aria-pressed="true" id="regular">Regular Sprunki Games</button>
+          <button aria-pressed="false" id="other">Other Sprunki Games</button>
+        </div>
+        <button id="vanilla">
+          <canvas width="1200" height="480" id="thumbnail" aria-hidden="true"></canvas>
+          <span>Vanilla Phase 1</span>
+          <strong
+            ><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" /></svg>Play</strong
+          >
+        </button>
+        <div id="empty" hidden>
+          <span aria-hidden="true">♫</span>
+          No other games yet
+        </div>
+      </div>
+    </section>
     <div id="names"></div>
     <footer>
       <div id="hint" role="status">Loading the meadow…</div>

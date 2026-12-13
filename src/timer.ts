@@ -16,7 +16,7 @@ export function makeTimer(scene: T.Scene) {
     new T.PlaneGeometry(1.24, 0.219),
     new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }),
   )
-  display.position.set(0, 2.46, -2.67)
+  display.position.set(0, 3.04, -2.67)
   scene.add(display)
   const ink = '#24314e'
   function rect(x: number, y: number, w: number, h: number, r: number, color: string) {

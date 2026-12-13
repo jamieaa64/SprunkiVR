@@ -1,13 +1,15 @@
 export const phrase = (16 * 60) / 200
 export const slots = 7
 export const home = -1
+export const field = -2
+export const stageOnly = (positions) => positions.map((p) => (p === field ? home : p))
 
 /** Move, swap, or send the previous occupant to the bench. */
 export function place(positions, performer, slot) {
   const previous = positions[performer]
   return positions.map((current, index) => {
     if (index === performer) return slot
-    return slot !== home && current === slot ? previous : current
+    return slot >= 0 && current === slot ? Math.max(home, previous) : current
   })
 }
 

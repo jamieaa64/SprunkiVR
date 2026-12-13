@@ -14,12 +14,16 @@ try {
   page.on('pageerror', (err) => errors.push(err))
   const session = await page.context().newCDPSession(page)
   await page.goto(url)
+  await page.tap('#vanilla')
   await page.waitForSelector('#mix:visible', { timeout: 15000 })
   const full = (await page.locator('.name').count()) === 19
   assert.ok(await page.isVisible('#vr'))
   if (new URL(url).port === '4173' && !(await page.evaluate(() => isSecureContext))) {
     await page.tap('#vr')
-    assert.equal(await page.getAttribute('dialog a', 'href'), 'https://' + new URL(url).hostname + ':4443/')
+    assert.equal(
+      await page.getAttribute('dialog a', 'href'),
+      'https://' + new URL(url).hostname + ':4443/',
+    )
     await page.tap('dialog button')
   }
   await page.tap('#fullscreen')
@@ -50,7 +54,7 @@ try {
     const x = Math.round(geometry.center)
     const y = Math.round(geometry.top - width * (full ? 0.047 : 0.095))
     await touch('touchStart', x, y)
-    await touch('touchMove', width / 2, height / 2 - width * 0.09)
+    await touch('touchMove', width / 2, height / 2 - width * 0.044)
     await touch('touchEnd')
     await page.waitForSelector('.name:first-child[aria-pressed=true]', { timeout: 1800 })
     await page.waitForFunction(() => document.querySelector('#timer').ariaLabel.startsWith('Loop'))

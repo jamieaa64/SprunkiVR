@@ -54,6 +54,11 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   const local = await (await page.request.get(new URL('/band/available', page.url()).href)).json()
   if (standalone) assert.equal(local, false)
+  await page.waitForSelector('#vanilla:visible')
+  await page.click('#other')
+  assert.ok(await page.isVisible('#empty'))
+  await page.click('#regular')
+  await page.click('#vanilla')
   await page.waitForSelector('#mix:visible', { timeout: 15000 })
   assert.equal(await page.locator('.name').first().innerText(), local ? 'Oren' : 'Boom')
   await page.waitForLoadState('networkidle')
@@ -107,17 +112,27 @@ try {
     await count(0)
   }
   assert.equal(await page.evaluate(() => starts.length), 0)
-  const iconX = local ? 210 : 406
-  await drag(iconX, 417, 100, 460)
+  const iconX = local ? 310 : 454
+  const iconY = local ? 441 : 497
+  await drag(iconX, iconY, 590, 179)
+  assert.equal(await page.getAttribute('.name', 'data-location'), 'meadow')
+  await count(0)
+  assert.equal(await page.evaluate(() => starts.length), 0)
+  await page.click('#games')
+  await page.click('#vanilla')
+  assert.equal(await page.getAttribute('.name', 'data-location'), 'meadow')
+  await page.click('#clear')
+
+  await drag(iconX, iconY, 100, 460)
   await count(0)
   assert.equal(
     await page.evaluate(() => starts.length),
     0,
     'missing the stage must keep the tile silent',
   )
-  await page.mouse.move(iconX, 417)
+  await page.mouse.move(iconX, iconY)
   await page.mouse.down()
-  await page.mouse.move(220, 280, { steps: 6 })
+  await page.mouse.move(310, 315, { steps: 6 })
   const first = page.locator('.name').first()
   assert.equal(await first.getAttribute('aria-pressed'), 'false')
   await page.mouse.up()
@@ -127,7 +142,7 @@ try {
   assert.equal(start[3], 0, 'first beat is intact')
   assert.ok(start[0] - start[4] < 0.05)
   await count(1)
-  await page.mouse.click(local ? 688 : 640, local ? 420 : 454)
+  await page.mouse.click(local ? 673 : 640, local ? 443 : 495)
   await count(2)
   await page.waitForFunction(() => starts.length === 2 && document.querySelector('.name.waiting'))
   const second = await page.evaluate(() => starts[1])
@@ -141,16 +156,16 @@ try {
     null,
     { timeout: 7500 },
   )
-  await drag(225, 200, 640, 200)
+  await drag(310, 270, 640, 270)
   await count(2)
   assert.equal(
     await page.evaluate(() => starts.length),
     2,
     'swapping performers must preserve the clock',
   )
-  await page.mouse.click(640, 200)
+  await page.mouse.click(640, 270)
   assert.equal(await first.getAttribute('aria-pressed'), 'false')
-  await page.mouse.click(225, 200)
+  await page.mouse.click(310, 270)
   await count(0)
   // Decode both phrases for every character, including those beyond the seven pads.
   for (let i = 0; i < total; i += 7) {
@@ -196,13 +211,40 @@ try {
     await page.evaluate((value) => quest.controllers.right.updateButtonValue('trigger', value), value)
     await page.waitForTimeout(350)
   }
-  if (process.env.XR_PREVIEW) await page.screenshot({ path: process.env.XR_PREVIEW })
-  await aim(local ? -0.66 : -0.48)
+  // Offset the viewpoint far enough that a centre ray misses the centre tile.
+  await page.evaluate(() => quest.controllers.left.updateAxis('thumbstick', 'x-axis', 1))
+  await page.waitForTimeout(1150)
+  await page.evaluate(() => quest.controllers.left.updateAxis('thumbstick', 'x-axis', 0))
+  await aim(local ? -0.94 : -0.88)
   await trigger(1)
-  await aim(0)
+  await trigger(0)
+  assert.equal(
+    await page
+      .locator('.name')
+      .nth(local ? 14 : 1)
+      .getAttribute('aria-pressed'),
+    'false',
+  )
+  await page.evaluate(() => {
+    document.querySelector('#clear').click()
+    quest.controllers.left.updateButtonValue('thumbstick', 1)
+  })
+  await page.waitForTimeout(380)
+  await page.evaluate(() => quest.controllers.left.updateButtonValue('thumbstick', 0))
+  if (process.env.XR_PREVIEW) await page.screenshot({ path: process.env.XR_PREVIEW })
+  await aim(local ? -0.94 : -0.88)
+  await trigger(1)
+  await aim(-0.43)
   await trigger(0)
   await count(1)
-  await aim(0.13)
+  assert.equal(
+    await page
+      .locator('.name')
+      .nth(local ? 14 : 1)
+      .getAttribute('aria-pressed'),
+    'true',
+  )
+  await aim(-0.345)
   await trigger(1)
   await trigger(0)
   await count(0)
@@ -220,9 +262,9 @@ try {
     )
     await page.waitForTimeout(350)
   }
-  await pinch(local ? -0.66 : -0.48, 1)
-  await pinch(0, 1)
-  await pinch(0, 0)
+  await pinch(local ? -0.94 : -0.88, 1)
+  await pinch(-0.43, 1)
+  await pinch(-0.43, 0)
   await count(1)
   await page.evaluate(() => session.end())
   await page.waitForSelector('.name:visible')
