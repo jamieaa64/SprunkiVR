@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { nightFigure } from './phase'
-import { shadow, shape } from './meadow'
+import { shadow, shape, finishes } from './meadow'
 import { makeTile } from './tile'
 import { expression } from './face'
 
@@ -110,8 +110,16 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   }
   const bench = new T.Group()
   scene.add(bench)
-  shape(bench, '#438d5a', 0, -0.16, 0, 0.276, 0.28, 0.276, new T.CylinderGeometry(1, 1, 1, 48))
-  shape(bench, '#fff7d7', 0, -0.016, 0, 0.304, 0.048, 0.304, new T.CylinderGeometry(1, 1, 1, 48))
+  const { paint, setNight } = finishes()
+  paint(
+    shape(bench, '#438d5a', 0, -0.16, 0, 0.276, 0.28, 0.276, new T.CylinderGeometry(1, 1, 1, 48)),
+    '#2f1b35',
+  )
+  paint(
+    shape(bench, '#fff7d7', 0, -0.016, 0, 0.304, 0.048, 0.304, new T.CylinderGeometry(1, 1, 1, 48)),
+    '#c04261',
+    '#720f1b',
+  )
   const pad = shape(bench, tileColor, 0, 0.004, 0, 0.28, 0.024, 0.28)
   const tile = makeTile(root, bench, index, local, tileColor)
   const contact = shadow(bench, 0, 0.031, 0, 0.49, 0.41)
@@ -162,13 +170,12 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
         other = nightFigure(index)
         root.add(other.root)
       }
-      if (other.animate(time, amplitude)) {
-        body.visible = false
-        other.root.visible = true
-        other.root.scale.copy(body.scale)
-        other.root.rotation.x = frame.xr ? -0.08 : -0.24
-        return
-      }
+      other.animate(time, amplitude, frame.xr ? -0.22 : -0.34, walker?.talking)
+      body.visible = false
+      other.root.visible = true
+      other.root.position.y = body.position.y
+      other.root.scale.copy(body.scale)
+      return
     }
     head.rotation.x = frame.xr ? 0.06 : -0.248
     pose?.(time, frame.original, frame.xr, amplitude, walker)
@@ -186,5 +193,5 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     copy.visible = true
     return copy
   }
-  return { root, bench, label, animate, name, portrait }
+  return { root, bench, label, animate, name, portrait, setNight }
 }

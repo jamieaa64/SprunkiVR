@@ -68,6 +68,8 @@ function batch(group: T.Group) {
 export function meadow(scene: T.Scene) {
   scene.background = new T.Color('#93dcff')
   scene.fog = new T.FogExp2('#d5f7ff', 0.048)
+  const daylight = new T.Group()
+  scene.add(daylight)
   const sky = new T.SphereGeometry(55, 36, 72)
   const colors = []
   for (let i = 0; i < sky.attributes.position.count; i++) {
@@ -79,14 +81,14 @@ export function meadow(scene: T.Scene) {
     colors.push(c.r, c.g, c.b)
   }
   sky.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  scene.add(
+  daylight.add(
     new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })),
   )
   const sun = new T.DirectionalLight('#fff1da', 2.05)
   sun.position.set(-4, 8, 5)
   const rim = new T.DirectionalLight('#fff6cf', 1.35)
   rim.position.set(3, 4, -5)
-  scene.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
+  daylight.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
 
   const garden = new T.Group()
   const puff = new T.SphereGeometry(1, 16, 12)
@@ -168,24 +170,34 @@ export function meadow(scene: T.Scene) {
         ).rotation.z = -j * 0.5
     }
   }
-  const land = batch(garden)
-  scene.add(land)
-  const skyMesh = scene.children[0] as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
-  return (night: boolean) => {
-    skyMesh.material.color.set(night ? '#852147' : '#ffffff')
-    land.material.color.set(night ? '#784192' : '#ffffff')
-    sun.color.set(night ? '#ff7f9c' : '#fff1da')
-    rim.color.set(night ? '#b09aff' : '#fff6cf')
+  daylight.add(batch(garden))
+  return daylight
+}
+
+// Meshes created by shape share materials across the stage and the arcade.
+// Swap references so night colours never leak into a daytime character.
+export function finishes() {
+  const swaps: ((night: boolean) => void)[] = []
+  function paint(mesh: ReturnType<typeof shape>, color: string, emission = '#000000') {
+    const day = mesh.material
+    const dark = new T.MeshStandardMaterial({ color, emissive: emission, roughness: 0.65 })
+    swaps.push((night) => {
+      mesh.material = night ? dark : day
+    })
   }
+  return { paint, setNight: (night: boolean) => swaps.forEach((apply) => apply(night)) }
 }
 
 export function stage(scene: T.Scene) {
   const row = new T.Group()
   scene.add(row)
+  const grass = new T.Group()
+  row.add(grass)
+  const { paint, setNight } = finishes()
   row.position.set(0, 1.06, -2.45)
   // A layered stage with a grass lip and a recessed wooden fascia.
   function deck(color: string, y: number, w: number, h: number, d: number) {
-    shape(row, color, 0, y, 0.05, 1, 1, 1, new RoundedBoxGeometry(w, h, d, 3, 0.075))
+    shape(grass, color, 0, y, 0.05, 1, 1, 1, new RoundedBoxGeometry(w, h, d, 3, 0.075))
   }
   deck('#9d5032', -0.59, 4.32, 0.64, 0.87)
   deck('#eb9053', -0.38, 4.38, 0.29, 0.9)
@@ -196,10 +208,10 @@ export function stage(scene: T.Scene) {
     pod.position.set((i - 3) * 0.565, 0, (i - 3) ** 2 * 0.011)
     row.add(pod)
     shadow(pod, 0, -0.158, 0, 0.74, 0.7)
-    shape(pod, '#358879', 0, -0.132, 0, 0.257, 0.098, 0.257, cylinder)
+    paint(shape(pod, '#358879', 0, -0.132, 0, 0.257, 0.098, 0.257, cylinder), '#23142e')
     const trim = shape(pod, '#71e3bf', 0, -0.094, 0, 0.262, 0.068, 0.262, cylinder)
-    shape(pod, '#fff7db', 0, -0.048, 0, 0.265, 0.072, 0.265, cylinder)
-    shape(pod, '#fffbeb', 0, -0.014, 0, 0.263, 0.042, 0.263)
+    paint(shape(pod, '#fff7db', 0, -0.048, 0, 0.265, 0.072, 0.265, cylinder), '#543c59')
+    paint(shape(pod, '#fffbeb', 0, -0.014, 0, 0.263, 0.042, 0.263), '#826079')
     trim.material = trim.material.clone()
     const marker = new T.Group()
     marker.position.y = 0.195
@@ -207,7 +219,9 @@ export function stage(scene: T.Scene) {
     const cap = new T.CapsuleGeometry(0.024, 0.088, 6, 12)
     for (let k = 0; k < 2; k++) {
       shape(marker, '#ffffff', 0, 0, 0, 1, 1, 1, cap).rotation.z = (Math.PI * k) / 2
-      shape(marker, '#398d80', 0, -0.009, -0.01, 1.14, 1.1, 1, cap).rotation.z = (Math.PI * k) / 2
+      const edge = shape(marker, '#398d80', 0, -0.009, -0.01, 1.14, 1.1, 1, cap)
+      edge.rotation.z = (Math.PI * k) / 2
+      paint(edge, '#8b2044', '#690811')
     }
     const ring = new T.Mesh(
       new T.TorusGeometry(0.246, 0.016, 8, 48),
@@ -219,5 +233,12 @@ export function stage(scene: T.Scene) {
     const shade = shadow(pod, 0, 0.031, 0, 0.46, 0.42)
     return { pod, marker, ring, trim, shade }
   })
-  return { row, pods }
+  return {
+    row,
+    pods,
+    setNight(night: boolean) {
+      grass.visible = !night
+      setNight(night)
+    },
+  }
 }

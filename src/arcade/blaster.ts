@@ -112,7 +112,7 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
       const index = (j * 7 + wave * 3 - 3) % foes.length
       const f = foes[index]
       f.root.visible = f.face.visible = true
-      f.night ??= nightFigure(index, false)
+      f.night ??= nightFigure(index)
       f.root.add(f.night.root)
       f.halo.visible = f.night.root.visible = f.changed = false
       f.life = 0
@@ -259,10 +259,9 @@ export function blaster({ actor, sound }: Parts, who: Hero): Game {
         const pos = f.root.position
         if (f.changed) {
           f.life -= dt
-          const shown = f.night!.animate(time, 0.54)
-          f.night!.root.visible = shown
-          f.night!.root.rotation.x = -0.45
-          f.face.visible = !shown
+          f.night!.animate(time, 0.54, -0.55)
+          f.night!.root.visible = true
+          f.face.visible = false
           f.halo.visible = true
           f.halo.rotation.z = time * 2
           f.root.rotation.y = 0

@@ -43,10 +43,11 @@ function symbol(heart: boolean) {
 type Player = { root: T.Group; name: string }
 export function visitors(scene: T.Scene, players: Player[]) {
   const bank = joint(scene, 0, 1.17, -4.65)
-  shape(bank, '#669c42', 0, -0.89, 0, 1, 1, 1, new RoundedBoxGeometry(6.15, 1.24, 2.65, 3, 0.24))
+  const lawn = joint(bank)
+  shape(lawn, '#669c42', 0, -0.89, 0, 1, 1, 1, new RoundedBoxGeometry(6.15, 1.24, 2.65, 3, 0.24))
   const rim = new RoundedBoxGeometry(6.35, 0.56, 2.88, 4, 0.24)
-  shape(bank, '#6ac148', 0, -0.34, 0, 1, 1, 1, rim)
-  shape(bank, '#97da55', 0, -0.28, 0, 1, 1, 1, rim)
+  shape(lawn, '#6ac148', 0, -0.34, 0, 1, 1, 1, rim)
+  shape(lawn, '#97da55', 0, -0.28, 0, 1, 1, 1, rim)
   const marker = new T.Mesh(
     new T.RingGeometry(0.19, 0.225, 40),
     new T.MeshBasicMaterial({ color: '#fff5a2' }),
@@ -173,5 +174,5 @@ export function visitors(scene: T.Scene, players: Player[]) {
       }
     })
   }
-  return { friends, hit, move, hold, sync, update, spot, marker, drop, actors: cast.actors }
+  return { bank, lawn, friends, hit, move, hold, sync, update, spot, marker, drop, actors: cast.actors }
 }

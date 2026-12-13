@@ -82,6 +82,15 @@ try {
   assert.ok(await page.evaluate(() => starts.slice(-2).every((n) => Math.abs(n - 1920 / 140) < 0.002)))
   await wait(450)
   await shot('phase-2')
+  // The stone path replaces the grass without moving the meadow's drop zone.
+  await page.mouse.move(843, 553)
+  await page.mouse.down()
+  await page.mouse.move(907, 180, { steps: 8 })
+  await page.mouse.up()
+  assert.equal(await labels.nth(17).getAttribute('data-location'), 'meadow')
+  await wait(450)
+  await shot('phase-2-path')
+  assert.equal(await page.evaluate(() => starts.length), 3)
   // All twenty voices must decode without falling back to a synth.
   await click('clear')
   for (let i = 0; i < 20; i += 7) {
@@ -97,6 +106,14 @@ try {
   }
   assert.ok(await page.evaluate(() => starts.slice(1).every((n) => Math.abs(n - 1920 / 140) < 0.002)))
   assert.equal([...tracks].filter((t) => t.endsWith('.wav')).length, 40)
+  // The only artwork downloads should be the three states of Mr Black's tile.
+  assert.deepEqual(
+    [...tracks]
+      .filter((t) => t.endsWith('.svg'))
+      .map((t) => t.split('/').pop())
+      .sort(),
+    ['19-a.svg', '19-b.svg', '19-c.svg'],
+  )
   await click('games')
   await click('phase')
   await click('vanilla')
@@ -219,12 +236,20 @@ try {
   }
   assert.equal(await labels.count(), 20)
   assert.equal(await page.locator('#phase').getAttribute('aria-pressed'), 'true')
+  await menuTap(600, 410)
+  await press(1.1025, 0.88, -1.15)
+  assert.equal(await labels.last().getAttribute('data-location'), 'stage')
+  await press(-1.1025, 1.1, -1.51)
+  assert.equal(await labels.first().getAttribute('data-location'), 'stage')
+  await wait(700)
+  await shot('phase-2-xr')
+  await press(-0.92, 3.04, -2.67)
   await menuTap(600, 820)
   assert.equal(await labels.count(), 19)
   await page.evaluate(() => session.end())
   assert.deepEqual(errors, [])
   console.log(
-    'Quest emulator city toolbar, first-person boarding, exit, library, character choice and maths keypad passed',
+    'Quest emulator city toolbar, first-person boarding, exit, library, character choice, maths keypad and Phase 2 stage passed',
   )
 } finally {
   await server.close()

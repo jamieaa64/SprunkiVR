@@ -34,7 +34,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 Phase 2 has scary images and sounds. **It starts off every time the page loads.**
 
 1. Open **Games → Regular Sprunki Games → Phase 2 off • Enable**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels.
-2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music, costumes, sky and timer together. Shuffle never puts him on stage.
+2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E walk along a cracked stone path beneath three watching eyes. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. To return to Phase 1 and hide Mr Black, choose **Games → Regular Sprunki Games → Phase 2 enabled • Turn off**. Clearing the stage alone keeps the current phase.
 
 Sprunki Blaster also uses Phase 2 imagery, so opening it asks for the same sum if the setting is off. Solving either prompt unlocks both for this page. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
@@ -83,7 +83,7 @@ The 19 Phase 1 performers in `src/cast.mjs` use the supplied **Incredibox – Sp
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
-`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. SprunkiVR gives the supplied SVG silhouettes depth and switches between representative poses in time with the sound. Some characters use the same artwork for multiple poses. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
+`public/phase2` includes Mr Black’s three icon states, three costume slots per performer and 40 audio files. The costume SVGs are visual references. Both the stage and Blaster use articulated 3D models built in `src/phase.ts`. They move to the beat and each voice’s recorded accents. The darker scenery in `src/nightscape.ts` replaces the stage, meadow and walking path, leaving the drop positions intact. Phase 2 uses 16-beat phrases at 140 BPM, about 6.86 seconds per phrase. The import script refreshes both banks.
 
 ### Static hosting and Vercel
 

@@ -12,11 +12,16 @@ export function joint(parent: T.Object3D, x = 0, y = 0, z = 0) {
 
 // Use the same world-space key as the meadow. A narrow transition between
 // paint bands keeps the terminator stable when a visitor moves in either eye.
+const twilight = { value: 0 }
+export function visitorLight(dark: boolean) {
+  twilight.value = dark ? 1 : 0
+}
+
 function paint(map?: T.Texture) {
   return new T.ShaderMaterial({
     vertexColors: !map,
     defines: map ? { PORTRAIT: 1 } : {},
-    uniforms: { portrait: { value: map ?? null } },
+    uniforms: { portrait: { value: map ?? null }, twilight },
     vertexShader: `
       varying vec3 n;
       varying vec3 pigment;
@@ -38,6 +43,7 @@ function paint(map?: T.Texture) {
       varying vec3 pigment;
       varying float facing;
       uniform sampler2D portrait;
+      uniform float twilight;
       void main() {
         vec3 unit = normalize(n);
         float light = dot(unit, normalize(vec3(-4., 8., 5.)));
@@ -54,6 +60,8 @@ function paint(map?: T.Texture) {
         rgb += vec3(1.,.81,.45) * .085 * smoothstep(.82-width,.82+width,light);
         float rim = smoothstep(.59,.78,dot(unit,normalize(vec3(3.,4.,-5.))));
         rgb += vec3(1.,.8,.42) * .23 * rim * (1.-smoothstep(.2,.48,facing));
+        rgb *= mix(vec3(1.), vec3(.94,.7,.86), twilight);
+        rgb += vec3(.74,.035,.066) * twilight * rim * (1. - smoothstep(.25,.68,facing));
         rgb *= mix(.35, 1., smoothstep(.06,.19,facing));
         gl_FragColor = vec4(rgb, 1.);
         #include <colorspace_fragment>
@@ -122,7 +130,7 @@ export function portrait(parent: T.Group, rows: Ring[], frames: T.Texture[]) {
 export class Piece {
   private parts: T.BufferGeometry[] = []
 
-  private add(tint: string, geo: T.BufferGeometry) {
+  protected add(tint: string, geo: T.BufferGeometry) {
     const color = new T.Color(tint)
     const rgb = new Float32Array(geo.attributes.position.count * 3)
     for (let i = 0; i < rgb.length; i += 3) color.toArray(rgb, i)
@@ -179,8 +187,8 @@ export class Piece {
     )
   }
 
-  finish(parent: T.Group) {
-    const mesh = new T.Mesh(mergeGeometries(this.parts), cel)
+  finish(parent: T.Group, material: T.Material = cel) {
+    const mesh = new T.Mesh(mergeGeometries(this.parts), material)
     parent.add(mesh)
     this.parts.length = 0
     return mesh

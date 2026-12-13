@@ -4,6 +4,8 @@ import * as T from 'three'
 import { World, SessionMode, createSystem } from '@iwsdk/core'
 import { Band } from './music'
 import { meadow, stage } from './meadow'
+import { visitorLight } from './cel'
+import { nightscape } from './nightscape'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { performer } from './performer'
 import { arcade } from './arcade'
@@ -46,10 +48,10 @@ async function start() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   const stageScene = new T.Scene()
   scene.add(stageScene)
-  const tint = meadow(stageScene)
+  const daylight = meadow(stageScene)
   scene.background = stageScene.background
   scene.fog = stageScene.fog
-  const { row, pods } = stage(stageScene)
+  const { row, pods, setNight } = stage(stageScene)
   const full = band.original
   const roster = full ? [...cast, black] : synthCast
   const players = roster.map((_, i) => performer(stageScene, i, full))
@@ -60,6 +62,19 @@ async function start() {
   if (full) players[blackIndex].label.remove()
   element('names').classList.toggle('full', full)
   const walkers = visitors(stageScene, players)
+  let dusk: ReturnType<typeof nightscape> | undefined
+  function switchPhase(on: boolean) {
+    if (on === night) return
+    night = on
+    if (on) dusk ??= nightscape(stageScene, row, walkers.bank)
+    dusk?.show(on)
+    visitorLight(on)
+    walkers.lawn.visible = daylight.visible = !on
+    setNight(on)
+    players.forEach((p) => p.setNight(on))
+    stageScene.fog!.color.set(on ? '#640d2c' : '#d5f7ff')
+    band.switchPhase(on)
+  }
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(stageScene)
   const games = arcade(scene, camera, {
@@ -81,6 +96,8 @@ async function start() {
     () => {
       games.stop()
       stageScene.visible = true
+      visitorLight(night)
+      scene.fog = stageScene.fog
       cancel()
       view.reset()
     },
@@ -91,6 +108,7 @@ async function start() {
     band.unlock()
     const sky = games.select(mode, who)
     stageScene.visible = !games.active
+    visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageScene.background
     scene.fog = sky ? null : stageScene.fog
     view.reset()
@@ -103,9 +121,7 @@ async function start() {
     else {
       players[blackIndex].label.remove()
       positions[blackIndex] = home
-      night = false
-      tint(false)
-      band.switchPhase(false)
+      switchPhase(false)
     }
     cancel()
     layout()
@@ -155,9 +171,7 @@ async function start() {
   }
   function refresh() {
     if (enabled && !night && positions[blackIndex] >= 0) {
-      night = true
-      tint(true)
-      band.switchPhase(true)
+      switchPhase(true)
     }
     walkers.sync(positions, renderer.xr.isPresenting)
     players.forEach(({ root, label, bench }, i) => {
@@ -175,7 +189,8 @@ async function start() {
     pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
       shade.visible = occupant !== home
-      trim.material.color.set(roster[occupant]?.color ?? '#71e3bf')
+      trim.material.color.set(roster[occupant]?.color ?? (night ? '#ff334e' : '#71e3bf'))
+      trim.material.emissive.set(night ? '#690c20' : '#000000')
     })
     band.sync(games.active ? [] : stageOnly(positions))
     status()
@@ -632,6 +647,7 @@ async function start() {
       if (!frame.xr && view.step(dt, undefined, undefined, menu.open)) labels()
       timer(frame.seconds, band.running, frame.xr, band.duration)
       if (!drag) status()
+      if (night) dusk?.step(time, frame.xr)
       walkers.update(dt, time, hovered)
       players.forEach(
         (p, i) =>
