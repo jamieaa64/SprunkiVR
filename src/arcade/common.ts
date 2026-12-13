@@ -138,8 +138,9 @@ export function hero(world: T.Group, who: Hero) {
   return {
     root,
     shade,
-    pose(time: number, step: number, wave = false) {
-      animate(time, step, wave, false)
+    model,
+    pose(time: number, step: number, wave = false, worried = false, flinch = 0) {
+      animate(time, step, wave, false, worried, flinch)
       model.position.y = 0.026 * Math.abs(step)
       shade.position.x = root.position.x
       shade.position.z = root.position.z

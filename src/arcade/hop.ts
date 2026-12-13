@@ -1,5 +1,7 @@
 import { spring } from '../physics.mjs'
 import { rescueParty, finishX } from './rescue'
+import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
+import './hop.css'
 import * as T from 'three'
 import {
   ball,
@@ -30,7 +32,6 @@ const islands = [
   [33.3, 37, 1.26],
   [38.2, 44, 1.62],
 ]
-const maxLives = 10
 export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   const world = new T.Group(),
     land = group(world),
@@ -81,6 +82,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   }
   flag(15.04, 0.6, '#386aec')
   flag(33.66, 1.26, '#386aec')
+  flag(38.6, 1.62, '#386aec')
   for (let j = 0; j < 38; j++) {
     const x = j * 1.65 - 8
     ball(land, j % 2 ? '#51c68b' : '#59d1b2', x, -3, -6 - (j % 3), 3.3, 4 + Math.sin(j * 3.7) * 2.2, 2.9)
@@ -102,6 +104,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     player.root.add(shield)
     return {
       player,
+      feedback: lifeFeedback(world, player, sound),
       shield,
       seat: i,
       facing: 1,
@@ -135,15 +138,35 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     p.vx = p.vy = p.grace = p.queued = p.stride = 0
     p.facing = 1
     p.landing.reset()
+    p.player.root.rotation.y = 0
     p.player.root.scale.setScalar(1.32)
     p.safe = 1.4
     p.grounded = true
     if (p === me) cameraX = p.pos.x + 2
   }
-  function lose(p: Runner) {
-    if (--lives <= 0) ended = 'Try again'
-    sound(300, 80, 0.31)
+  function lose(p: Runner, knockback = 0) {
+    lives--
+    if (knockback) {
+      p.feedback.react(knockback < 0 ? Cue.KnockLeft : Cue.KnockRight, time)
+      p.vx = p.vy = p.stride = p.queued = 0
+      p.player.root.rotation.y = 0
+      p.player.root.scale.setScalar(1.32)
+      return
+    }
+    // A fall is already visible. Show the lost heart back on solid ground.
+    p.feedback.react(Cue.Lost, time)
+    if (!lives) ended = 'Try again'
     respawn(p)
+  }
+  function checkpoint(p: Runner, reached: number) {
+    if (reached <= p.checkpoint) return
+    // Both runners have their own return point, but share one award per flag.
+    const first = runners.every((other) => reached > other.checkpoint)
+    p.checkpoint = reached
+    p.safe = Math.max(p.safe, 1.1)
+    const heal = first && lives < maxLives
+    if (heal) lives++
+    p.feedback.react(heal ? Cue.Heal : Cue.Flag, time)
   }
   function reset() {
     ended = ''
@@ -151,6 +174,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     score = time = record = 0
     paused = false
     for (const p of runners) {
+      p.feedback.react(Cue.None, 0)
       p.checkpoint = 0
       p.left = p.right = p.keyHeld = false
       respawn(p)
@@ -158,6 +182,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     }
     rescue.reset()
     for (const item of notes) item.root.visible = true
+    runners.forEach(pose)
   }
   function scenery() {
     rescue.pose(time)
@@ -174,10 +199,25 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     player.shade.position.y = (ground?.[2] ?? 0) + 0.02
     // Show checkpoint protection with a ring instead of flashing the player in VR.
     p.shield.visible = p.safe > 0 && !ended && !rescue.freeing
-    player.pose(time, ended ? 0 : p.stride, !p.grounded || !!ended || rescue.freeing)
+    const finished = !!ended || rescue.freeing
+    // Two close runners share a single readable counter. Prioritise the hit.
+    const other = runners[1 - p.seat]
+    const close =
+      other && Math.abs(p.pos.x - other.pos.x) < 1.75 && Math.abs(p.pos.y - other.pos.y) < 0.85
+    const showLives =
+      !close || (p.feedback.at === other.feedback.at ? p === me : p.feedback.at > other.feedback.at)
+    p.feedback.pose(time, lives, ended ? 0 : p.stride, !p.grounded || finished, finished, showLives)
   }
   function advance(p: Runner, input: import('./common').Input, dt: number) {
     const { pos, landing, player } = p
+    if (p.feedback.knocked()) {
+      if (time - p.feedback.at >= recoilTime) {
+        p.feedback.react(Cue.Lost, p.feedback.at)
+        if (lives) respawn(p)
+      }
+      return
+    }
+    if (!lives) return
     p.safe -= dt
     if (input.jump && !p.keyHeld) p.queued = 0.14
     p.keyHeld = input.jump
@@ -204,14 +244,11 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       p.grounded = true
       pos.y = ground[2]
       const reached = pos.x > 38.33 ? 38.6 : pos.x > 33.5 ? 33.66 : pos.x > 14.7 ? 15.04 : 0
-      if (reached > p.checkpoint) {
-        p.checkpoint = reached
-        sound(480, 1380, 0.4)
-      }
+      checkpoint(p, reached)
     }
     if (pos.y < -2.65) return lose(p)
     const contact = rescue.collide(p, p.seat, last, time)
-    if (contact === 'lost') return lose(p)
+    if (contact && contact !== 'bounce') return lose(p, contact.knockback)
     if (contact === 'bounce') {
       landing.kick(-4)
       p.grace = 0
@@ -239,7 +276,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     world,
     sky: '#77d6ff',
     title: 'Meadow Hop',
-    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'}! Land on a Phase 2 head to bring back its Phase 1 friend. They run and jump after you. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on ${pack.boss} three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. On touchscreens use the stick and tap Jump. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.`,
+    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'}! Land on a Phase 2 head to bring back its Phase 1 friend. They run and jump after you. Followers stay with you through falls. Each new blue flag restores one life, up to ten. You return to your last flag when you get hurt. Bounce on ${pack.boss} three times to unlock the portal, then take your friends through. Two players share lives and both runners must reach the portal. Hold Left or Right with one thumb and tap Jump with the other. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.`,
     controls: () =>
       ended
         ? [['again', 'Play again', true]]
@@ -304,18 +341,21 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       if (key === 'pause') paused = !paused
       if (key === 'left') p.left = true
       if (key === 'right') p.right = true
-      if (key === 'jump') p.queued = 0.14
+      if (key === 'jump' && !p.feedback.knocked() && !paused) p.queued = 0.14
     },
     release(i = 0) {
       runners[i].left = runners[i].right = false
     },
     camera(aspect) {
-      const distance = Math.max(8.5, 4.65 / aspect)
+      // Leave room for a backwards stumble and its heart badge on narrow phones.
+      const distance = Math.max(8.5, 6.9 / aspect)
+      const lead = distance * aspect * Math.tan(T.MathUtils.degToRad(21)) - 1.65
+      const x = clamp(cameraX, me.pos.x - lead, me.pos.x + lead)
       // Frame the higher jumps on the final island without tracking head bob.
       const rise = 1.23 * T.MathUtils.smoothstep(cameraX, 32, 39)
       return {
-        eye: vec(cameraX, rise + 2.5 + distance * 0.149, distance),
-        look: vec(cameraX, rise + 1.58, 0),
+        eye: vec(x, rise + 2.5 + distance * 0.149, distance),
+        look: vec(x, rise + 1.58, 0),
         fov: 42,
       }
     },
@@ -332,8 +372,13 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
         rescue.patrol(time)
         advance(runners[0], input, dt)
         if (guest && !ended) advance(runners[1], guest, dt)
+        if (!lives && !runners.some((p) => p.feedback.knocked())) ended = 'Try again'
         rescue.follow(runners, dt, time)
-        if (!ended && !rescue.health && runners.every((p) => p.pos.x >= finishX && p.grounded)) {
+        if (
+          lives &&
+          !rescue.health &&
+          runners.every((p) => p.pos.x >= finishX && p.grounded && !p.feedback.knocked())
+        ) {
           rescue.release(time)
           for (const p of runners) p.stride = 0
         }
@@ -363,6 +408,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       ]),
       ...notes.map((n) => +n.root.visible),
       ...rescue.pack(),
+      ...runners.flatMap((p) => [p.feedback.cue, p.feedback.at]),
     ],
     apply(data) {
       let k = 0
@@ -389,6 +435,8 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       }
       for (const item of notes) item.root.visible = !!data[k++]
       rescue.apply(data, k, time, previousTime)
+      k = data.length - runners.length * 2
+      for (const p of runners) p.feedback.react(data[k++], data[k++])
       runners.forEach(pose)
       scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, 0.04)

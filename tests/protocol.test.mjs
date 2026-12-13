@@ -60,7 +60,7 @@ test('no chat, unknown fields, invalid values or unbounded stage data', () => {
     },
     { type: 'walkers', actors: [[-1, 0, -4, 0, 0, 0, 0, 0, 0]] },
     { type: 'arcade', kind: 'frame', data: Array(196).fill(0) },
-    { type: 'arcade', kind: 'frame', data: Array(109).fill(123) },
+    { type: 'arcade', kind: 'frame', data: Array(113).fill(123) },
   ]) {
     for (const role of ['host', 'guest']) assert.equal(validMessage(m, role), false)
   }

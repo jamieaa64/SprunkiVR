@@ -348,7 +348,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const axis =
       mode === 'blaster' && buttons.has('start')
         ? 'xz'
-        : (mode === 'hop' && buttons.has('jump')) || (mode === 'city' && buttons.has('exit'))
+        : mode === 'city' && buttons.has('exit')
           ? 'x'
           : undefined
     stick.show(xr ? undefined : axis)

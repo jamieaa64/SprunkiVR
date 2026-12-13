@@ -59,29 +59,11 @@ body {
 #move-stick i:nth-child(4) {
   transform: rotate(-90deg);
 }
-#move-stick[data-axis='x'] i:nth-child(odd),
-#tools[data-stick] #tool-left,
-#tools[data-stick] #tool-right {
+#move-stick[data-axis='x'] i:nth-child(odd) {
   display: none;
 }
 #tools[data-stick] {
   bottom: var(--stick-base);
-}
-#tools[data-stick] #tool-jump {
-  position: fixed;
-  right: max(3vw, env(safe-area-inset-right), 12px);
-  bottom: var(--stick-base);
-  width: calc(var(--stick-size) * 0.84);
-  height: calc(var(--stick-size) * 0.84);
-  border-radius: 50%;
-  font-size: clamp(19px, 4.7vw, 27px);
-  box-shadow:
-    inset 0 5px #fff5b8,
-    inset 0 -6px #f6ae3b,
-    0 4px var(--ink);
-}
-#tools[data-stick] #tool-jump::before {
-  content: none;
 }
 [data-game='blaster'] #tools[data-stick],
 [data-game='city'] #tools[data-stick] {

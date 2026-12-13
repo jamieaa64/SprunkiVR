@@ -688,7 +688,7 @@ export function visitor(root: T.Group, e: boolean) {
   const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e) }))
   let greeting = 0,
     previous = 0
-  return (time: number, step: number, wave: boolean, talk: boolean, worried = false) => {
+  return (time: number, step: number, wave: boolean, talk: boolean, worried = false, flinch = 0) => {
     greeting = T.MathUtils.damp(
       greeting,
       Number(wave) * (worried ? 0.32 : 1),
@@ -696,15 +696,22 @@ export function visitor(root: T.Group, e: boolean) {
       Math.max(0, time - previous),
     )
     previous = time
-    express((time + (e ? 2 : 0)) % 4.1 < 0.135, talk && Math.sin(time * 19) > 0, worried)
+    express(
+      flinch > 0.56 || (time + (e ? 2 : 0)) % 4.1 < 0.135,
+      talk && Math.sin(time * 19) > 0,
+      worried,
+    )
     head.rotation.x =
-      (worried ? -0.045 : -0.165) + 0.022 * Math.sin(time * 3) + (talk ? 0.038 * Math.sin(time * 10) : 0)
+      (worried ? -0.045 : -0.165) -
+      0.25 * flinch +
+      0.022 * Math.sin(time * 3) +
+      (talk ? 0.038 * Math.sin(time * 10) : 0)
     head.rotation.z = 0.052 * step + greeting * 0.065 + (worried ? (e ? -0.085 : 0.064) : 0)
     if (train) train.rotation.y = step * 0.23 + Math.sin(time * 3) * 0.13
     for (const { s, foot, upper, elbow, stick } of limbs) {
-      const lift = e || s === 1 ? greeting : 0
+      const lift = Math.max(flinch, e || s === 1 ? greeting : 0)
       const swing = Math.sin(time * 8 + s)
-      foot.rotation.x = s * step * 0.49
+      foot.rotation.x = s * step * 0.49 - (s === 1 ? 0.76 : -0.42) * flinch
       foot.rotation.z = s * 0.073
       upper.rotation.x = -s * step * 0.35 - 0.1
       upper.rotation.z =

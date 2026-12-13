@@ -87,6 +87,93 @@ try {
       if (grounded) launched[seat] = step
       return control(near(tx), grounded)
     }
+    // Leave the first island early and run into the side of its patrol.
+    // This should visibly knock the runner back before returning to spawn.
+    function checkHit(game, pair) {
+      let jumped = false
+      const step = (input = control()) => game.update(dt, input, pair ? control() : undefined)
+      for (let i = 0; i < 180 && game.pack()[1] === 10; i++) {
+        const jump = !jumped && game.pack()[6] > 2.3
+        jumped ||= jump
+        step(control(1, jump))
+      }
+      const impact = game.pack()
+      check(
+        impact[1] === 9 && impact[6] > 5 && impact[6] < 9,
+        'side contact before respawn: ' + impact.slice(0, 10),
+      )
+      if (pair) {
+        const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
+        check(valid(impact), 'shared hit frame')
+        const bad = impact.slice()
+        bad[bad.length - 4] = 40
+        check(!valid(bad), 'unknown damage cue')
+        bad[bad.length - 4] = impact.at(-4)
+        bad[bad.length - 3] = impact[0] + 1
+        check(!valid(bad), 'future damage cue')
+        guest.apply(impact)
+        check(guest.pack().at(-4) === impact.at(-4) && guest.pack()[1] === 9, 'guest sees hit')
+      }
+      for (let i = 0; i < 10; i++) step(control(1, true))
+      if (!pair) shot('hop-impact')
+      game.action('pause')
+      const paused = game.pack()
+      for (let i = 0; i < 70; i++) step()
+      check(game.pack()[0] === paused[0], 'pause holds reaction')
+      game.action('pause')
+      for (let i = 0; i < 12; i++) step()
+      if (!pair) shot('hop-recoil')
+      check(game.pack()[1] === 9 && game.pack()[6] === impact[6], 'one hit while recoiling')
+      for (let i = 0; i < 35; i++) step()
+      check(game.pack()[1] === 9 && game.pack()[6] <= 0 && game.pack()[8] > 0, 'protected respawn')
+      if (!pair) shot('hop-return')
+      for (let i = 0; i < 90; i++) step()
+      if (!pair) shot('hop-sad')
+      game.action('again')
+    }
+    checkHit(solo, false)
+    checkHit(host, true)
+    // Start with two missing lives. Both runners reaching the same new
+    // checkpoint must grant just one shared life, even on a return visit.
+    function checkHealing(game, pair) {
+      launched.fill(-1)
+      for (let i = 0; i < 400 && game.pack()[1] > 8; i++)
+        game.update(dt, control(1), pair ? control() : undefined)
+      check(game.pack()[1] === 8, 'two falls')
+      for (let i = 0; i < 120; i++) game.update(dt, control(), pair ? control() : undefined)
+      for (let i = 0; i < 1900; i++) {
+        const frame = game.pack()
+        const move = (seat) => {
+          const j = 6 + seat * 9
+          return frame[j] >= 14.75 && frame[j + 3] ? control() : guide(frame, seat, pair)
+        }
+        game.update(dt, move(0), pair ? move(1) : undefined)
+        const f = game.pack()
+        if (f[6] >= 14.7 && f[9] && (!pair || (f[15] >= 14.7 && f[18]))) {
+          check(f[1] === 9, 'checkpoint restored one life per team: ' + f.slice(0, 20))
+          if (pair) {
+            guest.apply(f)
+            check(guest.pack()[1] === 9, 'guest sees shared life')
+          }
+          for (let k = 0; k < 20; k++) game.update(dt, control(), pair ? control() : undefined)
+          if (!pair) shot('hop-heal')
+          check(game.pack()[1] === 9, 'staying at a flag cannot farm lives')
+          if (!pair) {
+            for (let k = 0; k < 180 && game.pack()[1] === 9; k++) game.update(dt, control(1))
+            for (let k = 0; k < 60; k++) game.update(dt, control())
+            check(
+              game.pack()[1] === 8 && Math.abs(game.pack()[6] - 15.04) < 0.01,
+              'return to flag without a second bonus',
+            )
+          }
+          game.action('again')
+          return
+        }
+      }
+      throw Error('checkpoint not reached: ' + game.status())
+    }
+    checkHealing(solo, false)
+    checkHealing(host, true)
     function play(game, pair) {
       launched.fill(-1)
       const size = game.pack().length
@@ -101,6 +188,7 @@ try {
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
         check(frame.length === size && frame.every(Number.isFinite), 'fixed network frame')
+        check(frame[1] <= 10, 'life limit at every checkpoint')
         states.add(stage)
         if (pair) {
           check(
@@ -162,7 +250,9 @@ try {
   assert.deepEqual(result, [true, true, true])
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
-  console.log('Meadow Hop solo and shared rescues, Meteor and seven foils per run passed')
+  console.log(
+    'Meadow Hop hits, checkpoint healing, solo and shared rescues, Meteor and seven foils per run passed',
+  )
 } finally {
   await browser.close()
   await server.close()

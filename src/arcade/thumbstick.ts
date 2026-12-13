@@ -1,7 +1,7 @@
 import './thumbstick.css'
 
 // Return axes in the same coordinates as the left XR stick. Capture only this
-// finger so a second one can still aim on the canvas or press Jump.
+// finger so a second one can still aim on the canvas.
 export function thumbstick(tools: HTMLElement, unlock: () => void) {
   const touch = matchMedia('(any-pointer: coarse)')
   const base = document.createElement('div')

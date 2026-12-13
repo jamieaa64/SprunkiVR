@@ -51,35 +51,64 @@ try {
   await tap('other')
   await tap('hop')
   await tap('hero-E')
-  await stick.waitFor()
-  assert.equal(await stick.getAttribute('data-axis'), 'x')
-  assert.equal(await phone.isVisible('#tool-right'), false)
-  const rest = await center('#move-stick')
-  const right = { ...rest, x: rest.x + 55, y: rest.y - 35 }
+  await phone.locator('#tool-right').waitFor()
+  assert.equal(await stick.isVisible(), false)
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    await phone.waitForTimeout(180)
+    const [left, right, jump, pause] = await Promise.all(
+      ['left', 'right', 'jump', 'pause'].map((id) => phone.locator('#tool-' + id).boundingBox()),
+    )
+    for (const b of [left, right, jump, pause]) {
+      assert.ok(
+        b &&
+          b.width >= 44 &&
+          b.height >= 44 &&
+          b.x >= 0 &&
+          b.x + b.width <= width &&
+          b.y + b.height <= height,
+        JSON.stringify(b),
+      )
+    }
+    assert.ok(left.x < width * 0.1 && left.x + left.width < right.x && right.x + right.width < width / 2)
+    assert.ok(pause.x > width / 2 && pause.x + pause.width < jump.x && jump.x + jump.width > width * 0.9)
+    await snap('hop-' + width)
+  }
+  const run = await center('#tool-right')
   const jump = await center('#tool-jump', 2)
-  await fingers('touchStart', rest)
-  await fingers('touchMove', right)
+  await fingers('touchStart', run)
   await phone.waitForFunction(
     () => /[2-9] \/ 43 m/.test(document.querySelector('#score').textContent),
     null,
     { timeout: 3500 },
   )
-  await fingers('touchStart', right, jump)
-  await phone.waitForTimeout(160)
-  assert.equal(await stick.evaluate((k) => k.classList.contains('held')), true)
+  await fingers('touchStart', run, jump)
+  await phone.waitForTimeout(190)
+  assert.equal(await phone.getAttribute('#tool-right', 'aria-pressed'), 'true')
   await snap('hop')
   await fingers('touchEnd')
-  await off()
-  await fingers('touchStart', rest)
-  await fingers('touchMove', right)
+  await phone.waitForFunction(() => document.querySelector('#tool-right').ariaPressed === 'false')
+  await fingers('touchStart', await center('#tool-left'))
+  assert.equal(await phone.getAttribute('#tool-left', 'aria-pressed'), 'true')
   await fingers('touchCancel')
-  await off()
+  await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'false')
+  await tap('tool-pause')
+  assert.equal(await phone.textContent('#tool-pause'), 'Resume')
+  await tap('tool-pause')
+  assert.equal(await phone.textContent('#tool-pause'), 'Pause')
+  console.log('Split touch buttons, running jump, release, cancellation and pause passed')
   await tap('games')
   assert.equal(await stick.isVisible(), false)
   await tap('blaster')
   await tap('hero-J')
   await stick.waitFor()
   assert.equal(await stick.getAttribute('data-axis'), 'xz')
+  const rest = await center('#move-stick')
+  const right = { ...rest, x: rest.x + 55, y: rest.y - 35 }
   await fingers('touchStart', rest)
   await fingers('touchMove', right)
   await phone.waitForFunction(() => document.querySelector('#tool-start').textContent === 'Pause')

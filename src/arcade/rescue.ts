@@ -147,7 +147,7 @@ export function rescueParty(
         } else sound(160, 410, 0.2)
         return 'bounce'
       }
-      if (p.safe <= 0) return 'lost'
+      if (p.safe <= 0) return { knockback: p.pos.x < m.trail.x ? -1 : 1 }
     }
   }
   // Each rescued friend runs to the edge of its own platform, then commits

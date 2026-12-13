@@ -1,0 +1,61 @@
+@media (max-width: 360px) {
+  [data-game='hop'] #game-bar {
+    max-width: 44vw;
+  }
+}
+/* Keep the outside buttons under each thumb, with a clear gap between hands. */
+@media (any-pointer: coarse), (max-width: 900px) {
+  [data-game='hop'] #tools {
+    --pad: clamp(54px, min(19vw, 18dvh), 104px);
+    left: max(3vw, env(safe-area-inset-left), 10px);
+    right: max(3vw, env(safe-area-inset-right), 10px);
+    bottom: var(--stick-base);
+    gap: clamp(6px, 2vw, 16px);
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+  }
+  [data-game='hop'] #tools button {
+    width: var(--pad);
+    height: var(--pad);
+    min-width: 0;
+    padding: 0;
+    border: 3px solid var(--ink);
+    border-radius: 36%;
+    background: #8be1ff;
+    box-shadow:
+      inset 0 4px #ffffff80,
+      inset 0 -5px #2234592b,
+      0 4px var(--ink);
+    font-size: calc(var(--pad) * 0.23);
+    transform: none;
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  [data-game='hop'] #tools button::before {
+    content: none;
+  }
+  [data-game='hop'] #tools #tool-pause {
+    margin-left: auto;
+    background: #dfccff;
+    height: calc(var(--pad) * 0.83);
+    border-radius: 60px;
+    font-size: calc(var(--pad) * 0.205);
+  }
+  [data-game='hop'] #tools #tool-jump {
+    order: 1;
+    width: calc(var(--pad) * 1.16);
+    height: calc(var(--pad) * 1.16);
+    background: #ffe266;
+    border-radius: 50%;
+    font-size: calc(var(--pad) * 0.29);
+  }
+  [data-game='hop'] #tools button:active,
+  [data-game='hop'] #tools :is(#tool-left, #tool-right)[aria-pressed='true'] {
+    transform: translateY(3px) scale(0.96);
+    box-shadow:
+      inset 0 4px #2234592b,
+      0 1px var(--ink);
+    filter: saturate(1.5);
+  }
+}

@@ -51,7 +51,7 @@ function walkers(actors) {
 // and transforms before a guest uses them in the renderer or a local record.
 function hopFrame(a) {
   if (
-    a.length !== 109 ||
+    a.length !== 113 ||
     !int(a[1], 0, 10) ||
     !int(a[2], 0, 27) ||
     !bit(a[3]) ||
@@ -75,7 +75,11 @@ function hopFrame(a) {
   }
   for (let i = 24; i < 51; i++) if (!bit(a[i])) return false
   if (!int(a[51], 0, 3) || !num(a[52], -1, a[0])) return false
-  for (let i = 53; i < a.length; i += 8) {
+  // Seven followers, then one reaction ID and start time per runner.
+  for (let i = 109; i < 113; i += 2) {
+    if (!int(a[i], 0, 5) || !num(a[i + 1], 0, a[0])) return false
+  }
+  for (let i = 53; i < 109; i += 8) {
     if (!int(a[i], -1, 1) || !num(a[i + 1], -10, a[0])) return false
     for (const k of [i + 2, i + 5])
       if (!num(a[k], -10, 50) || !num(a[k + 1], -5, 8) || !num(a[k + 2], -2, 2)) return false
