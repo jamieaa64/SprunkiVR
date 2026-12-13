@@ -12,6 +12,8 @@ const ivory = '#fff4d4',
 export function dinosaur(index: number) {
   const { name, color, accent, belly } = dinosaurs[index]
   const is = (...kinds: string[]) => kinds.includes(name)
+  const rex = is('Tyrannosaurus')
+  const raptor = is('Velociraptor')
   const neck = is('Brachiosaurus', 'Diplodocus')
   const plates = is('Stegosaurus', 'Kentrosaurus')
   const frill = is('Triceratops', 'Styracosaurus')
@@ -31,13 +33,13 @@ export function dinosaur(index: number) {
   const p = new Sculpt()
   const root = new T.Group()
   const figure = joint(root)
-  figure.scale.setScalar(neck ? 0.00094 : 0.00106)
+  figure.scale.setScalar(rex ? 0.00125 : raptor ? 0.00087 : neck ? 0.00094 : 0.00106)
   const side = index % 2 ? -1 : 1
-  const turn = side * (is('Spinosaurus') ? 0.96 : four ? 0.75 : 0.45)
+  const turn = side * (is('Spinosaurus') ? 0.96 : four ? 0.75 : raptor ? 0.85 : 0.45)
   const hip = four ? 169 : 206
   const body = joint(figure, 0, hip, four ? -45 : -18)
-  const depth = four ? 177 : 119
-  p.orb(color, 0, 45, 0, 122, four ? 112 : 143, depth)
+  const depth = four ? 177 : rex ? 142 : 119
+  p.orb(color, 0, 45, 0, rex ? 139 : 122, four ? 112 : 143, depth)
   p.orb(belly, 0, 23, depth * 0.49, 98, four ? 88 : 119, depth * 0.63)
   for (const s of sides)
     for (let k = 0; k < 3; k++) {
@@ -54,7 +56,7 @@ export function dinosaur(index: number) {
       : is('Therizinosaurus')
         ? 273
         : 214
-  const forward = four ? 174 : 56
+  const forward = four ? 174 : raptor ? 88 : 56
   if (neck || is('Therizinosaurus')) {
     p.sweep(
       color,
@@ -120,7 +122,19 @@ export function dinosaur(index: number) {
         [s * 133, 73, 65 + reach, 21],
       ])
       p.oval(belly, s * 133, 72, 70 + reach, 25, 23, 26)
-      if (feathers)
+      if (raptor) {
+        // Long swept flight feathers, with contrasting tips on the wrists.
+        for (let j = 0; j < 4; j++) {
+          const x = s * (196 + j * 13)
+          p.branch(
+            j % 2 ? belly : accent,
+            [s * 130, 65, 113 + j * 14],
+            [x, 47 - j * 14, -87 + j * 31],
+            25,
+            3,
+          )
+        }
+      } else if (feathers)
         for (let j = 0; j < 3; j++)
           p.oval(accent, s * (131 + j * 12), 56 - j * 12, 67 + j * 17, 17, 26, 53, s * 0.24)
       if (is('Iguanodon')) p.branch(ivory, [s * 133, 78, 162], [s * 151, 137, 161], 14, 1)
@@ -137,7 +151,7 @@ export function dinosaur(index: number) {
   p.finish(body)
 
   const tail = joint(body, 0, 35, -depth * 0.68)
-  const length = is('Diplodocus') ? 390 : four ? 287 : 265
+  const length = is('Diplodocus') || raptor ? 390 : four ? 287 : 265
   p.sweep(
     color,
     [
@@ -181,6 +195,13 @@ export function dinosaur(index: number) {
       p.orb(color, 0, -15, 5, 54, 69, 61)
       p.orb(color, 0, -hip + 32, 26, 53, 32, 76)
       for (const k of [-1, 0, 1]) p.oval(ivory, k * 23, -hip + 20, 86 - Math.abs(k) * 8, 13, 14, 23)
+      if (raptor)
+        p.sweep(ink, [
+          [-s * 28, -hip + 26, 74, 15],
+          [-s * 36, -hip + 69, 93, 13],
+          [-s * 31, -hip + 78, 116, 8],
+          [-s * 24, -hip + 58, 134, 1],
+        ])
       p.finish(leg)
       const { x, z } = leg.position
       leg.position.set(
@@ -193,10 +214,10 @@ export function dinosaur(index: number) {
   )
 
   const head = joint(body, 0, height, forward)
-  head.scale.setScalar(neck ? 0.74 : plates ? 0.81 : frill ? 0.93 : is('Tyrannosaurus') ? 1.1 : 1)
+  head.scale.setScalar(neck ? 0.74 : plates ? 0.81 : frill ? 0.93 : rex ? 1.12 : raptor ? 0.89 : 1)
   p.orb(color, 0, 21, 0, 147, 125, 121)
-  const snout = is('Spinosaurus') ? 224 : beak ? 148 : 161
-  const width = is('Spinosaurus', 'Oviraptor') ? 78 : beak ? 93 : 114
+  const snout = is('Spinosaurus') ? 224 : raptor ? 197 : rex ? 180 : beak ? 148 : 161
+  const width = is('Spinosaurus', 'Oviraptor') ? 78 : raptor ? 71 : rex ? 130 : beak ? 93 : 114
   const lip = beak ? '#ffb946' : color
   const snub = snout - 65
   p.form(
@@ -213,13 +234,35 @@ export function dinosaur(index: number) {
   for (const s of sides) {
     p.oval(ink, s * 36, 8, snout - 16, 7, 6, 11)
     p.oval(belly, s * 115, -15, 70, 28, 16, 20, s * 0.15)
+    if (rex) {
+      p.oval(accent, s * 79, 96, 65, 54, 17, 25, s * 0.32)
+      for (let j = 0; j < 3; j++)
+        p.branch(
+          accent,
+          [s * (65 + j * 29), 124 - 17 * j, 28],
+          [s * (79 + j * 31), 78 - 32 * j, 52],
+          19,
+          3,
+        )
+    }
+    if (raptor) {
+      p.oval(accent, s * 112, 52, 67, 52, 31, 18, s * 0.31)
+      for (let j = 0; j < 3; j++)
+        p.branch(
+          j === 1 ? belly : accent,
+          [s * (33 + j * 25), 109 - j * 9, 5],
+          [s * (44 + j * 55), 227 - j * 38, -177 - j * 27],
+          35,
+          4,
+        )
+    }
     if (teeth)
-      for (const k of [0, 1])
+      for (const k of rex ? [0, 1, 2] : raptor ? [0] : [0, 1])
         p.branch(
           ivory,
           [s * (width - 34 - k * 24), -42, snout - 9 + k * 7],
-          [s * (width - 39 - k * 24), -72 + k * 9, snout - 13 + k * 6],
-          12,
+          [s * (width - 39 - k * 24), (rex ? -90 : -72) + k * 9, snout - 13 + k * 6],
+          rex ? 15 : 12,
           2,
         )
     if (is('Carnotaurus', 'Allosaurus'))
@@ -278,17 +321,7 @@ export function dinosaur(index: number) {
     p.orb(accent, 0, 100, -7, 130, armour ? 63 : 107, 96)
     for (let j = -3; j <= 3; j++) p.oval(ivory, 44 * j, 111 - 3 * j * j, 86 - 7 * j * j, 22, 22, 24)
   }
-  if (
-    is(
-      'Velociraptor',
-      'Therizinosaurus',
-      'Tyrannosaurus',
-      'Diplodocus',
-      'Brachiosaurus',
-      'Stegosaurus',
-      'Kentrosaurus',
-    )
-  ) {
+  if (is('Therizinosaurus', 'Diplodocus', 'Brachiosaurus', 'Stegosaurus', 'Kentrosaurus')) {
     for (let j = -1; j <= 1; j++)
       p.oval(accent, j * 37, 132 - 12 * Math.abs(j), -30, 22, feathers ? 58 : 27, 49, -j * 0.5)
   }
@@ -312,19 +345,21 @@ export function dinosaur(index: number) {
   function animate(time: number, energy: number, xr = false, walker?: { talking: boolean }) {
     const t = time < 0 ? performance.now() / 1000 : time
     const beat = Math.sin((t * Math.PI) / 0.3 + index)
-    const step = walker ? Math.sin(t * 9) : beat * energy * 0.44
+    const step = walker ? Math.sin(t * 9) : raptor ? Math.sin(t * 21) * energy : beat * energy * 0.44
     const sway = Math.sin(t * (2.2 + 0.19 * (index % 6)) + index)
     body.rotation.y = turn + 0.065 * sway
     body.position.y = hip + 10 * Math.abs(step) + energy * (four ? 12 : 22)
-    body.rotation.x = 0.057 * beat * energy
+    body.rotation.x = (raptor ? 0.32 : 0) + 0.057 * beat * energy
+    figure.position.y = raptor && !walker ? 59 * step ** 2 : 0
     tail.rotation.y = 0.095 * side + 0.28 * sway
     tail.rotation.x = 0.15 * beat + energy * 0.32
     head.rotation.set(
-      (xr ? -0.13 : -0.29) - energy * (0.09 + 0.03 * (index % 4)),
+      (xr ? -0.13 : -0.29) - (raptor ? 0.32 : 0) - energy * (rex ? 0.34 : 0.09 + 0.03 * (index % 4)),
       -turn * (is('Spinosaurus', 'Parasaurolophus') ? 0.48 : 0.75) + 0.13 * sway,
       0.065 * sway + energy * beat * 0.1,
     )
-    jaw.rotation.x = 0.018 + (walker?.talking ? 0.24 * (1 + beat) : energy * (0.38 + 0.05 * (index % 5)))
+    jaw.rotation.x =
+      0.018 + (walker?.talking ? 0.24 * (1 + beat) : energy * (rex ? 0.79 : 0.38 + 0.05 * (index % 5)))
     eyes.scale.y = Math.max(0.085, Math.min(1, Math.abs(((t + index * 0.72) % 3.6) - 1.3) * 13))
     for (const { leg, sign } of feet) {
       leg.rotation.y = body.rotation.y

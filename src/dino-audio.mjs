@@ -74,6 +74,22 @@ export function renderDinosaur(index) {
         return 0.78 * accent ** 0.64 * trill * Math.tanh(throat + rumble)
       })
     }
+    // Keep the kick clear. A growl rises into the tonic between stomps,
+    // then answers a fourth higher with the second phrase.
+    if (instrument === 'Stomp') {
+      const root = 55 * 2 ** ((bar ? 5 : 0) / 12)
+      let phase = 0,
+        rasp = 0
+      event(music, bar * phrase + (bar ? 8.5 : 4.5) * beat, beat * (bar ? 3.45 : 2.45), (t, u) => {
+        rasp += 0.17 * (noise() - rasp)
+        const mouth = sin(Math.PI * u)
+        const pitch = 1 - 0.43 * exp(-19 * t) - 0.36 * u ** 4 + 0.055 * sin(tau * 27 * t) + 0.09 * rasp
+        phase += (tau * root * pitch) / sampleRate
+        const growl = sin(phase) + 0.72 * sin(2 * phase + mouth * sin(phase * 3))
+        const snarl = sin(5 * phase + 2 * mouth * sin(phase)) + 0.48 * sin(9 * phase)
+        return 0.49 * mouth ** 0.62 * Math.tanh(growl + mouth * (0.64 * snarl + 1.5 * rasp))
+      })
+    }
     // A pentatonic ensemble. Each dinosaur plays its own rhythm, including
     // an answering variation in bar two.
     for (let k = 0; k < 16; k++) {

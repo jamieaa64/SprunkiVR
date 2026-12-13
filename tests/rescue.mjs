@@ -86,7 +86,9 @@ try {
       const size = game.pack().length
       const healthIndex = 6 + (pair ? 18 : 9) + 27
       const states = new Set()
-      let pauseTest = false
+      let pauseTest = false,
+        jumped = false,
+        landed = false
       for (let i = 0; i < 6000; i++) {
         const frame = game.pack()
         const x = frame[6]
@@ -109,6 +111,11 @@ try {
           )
         }
         if (frame[4] !== 0) break
+        const [owner, , fx, fy] = frame.slice(healthIndex + 2)
+        if (owner >= 0 && escape < 0) {
+          if (fx > 8.9 && fx < 9.9 && fy > 1.08 && frame[6 + owner * 9] > 10) jumped = true
+          if (jumped && fx >= 10 && fx <= 13.3 && fy === 1.02) landed = true
+        }
         if (!pair) {
           if (x > 12.7 && x < 14.5) shot('rescue-trail')
           if (x >= 38.7 && stage === 3) shot('rescue-boss')
@@ -123,6 +130,7 @@ try {
         }
         game.update(dt, guide(frame, 0, pair), pair ? guide(frame, 1, pair) : undefined)
       }
+      check(jumped && landed, 'a rescued friend jumps a gap independently and lands')
       check(game.status().includes('All 7 freed!'), game.status())
       check(game.best() === 43 && states.size === 4 && pauseTest, 'three stomps and parade required')
       game.action('again')

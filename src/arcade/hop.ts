@@ -38,7 +38,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     back = group(world)
   skies(back)
   const notes: { root: T.Group; x: number; y: number }[] = []
-  const rescue = rescueParty(world, { actor, sound })
+  const rescue = rescueParty(world, { actor, sound }, islands)
   function flag(x: number, y: number, color: string) {
     disk(land, '#5a4664', x, y + 1.13, -0.25, 0.055, 2.25)
     ball(land, '#ffdb47', x, y + 2.32, -0.25, 0.12)
@@ -240,7 +240,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
     world,
     sky: '#77d6ff',
     title: 'Meadow Hop',
-    help: 'Save the Sprunkis! Land on a Phase 2 head to shrink it into a follower. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on Mr Black three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.',
+    help: 'Save the Sprunkis! Land on a Phase 2 head to bring back its Phase 1 friend. They run and jump after you. Followers stay with you through falls. Blue flags mark checkpoints. Bounce on Mr Black three times to unlock the portal, then take your friends through. You have ten lives. Two players share lives and both runners must reach the portal. Use arrows or A/D and Space. On Quest use the left stick and trigger or pinch.',
     controls: () =>
       ended
         ? [['again', 'Play again', true]]
@@ -318,7 +318,7 @@ export function hop({ actor, sound, room }: Parts, who: Hero): Game {
         rescue.patrol(time)
         advance(runners[0], input, dt)
         if (guest && !ended) advance(runners[1], guest, dt)
-        rescue.follow(runners, dt)
+        rescue.follow(runners, dt, time)
         if (!ended && !rescue.health && runners.every((p) => p.pos.x >= finishX && p.grounded)) {
           rescue.release(time)
           for (const p of runners) p.stride = 0

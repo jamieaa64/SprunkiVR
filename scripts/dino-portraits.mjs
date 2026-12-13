@@ -32,7 +32,7 @@ try {
       const bounds = new T.Box3().setFromObject(rig.root, true)
       const width = bounds.max.x - bounds.min.x,
         height = bounds.max.y - bounds.min.y
-      const radius = 0.506 * Math.max(width, height)
+      const radius = (i === 2 ? 0.61 : 0.506) * Math.max(width, height)
       const cx = (bounds.max.x + bounds.min.x) / 2,
         cy = (bounds.max.y + bounds.min.y) / 2
       Object.assign(camera, {

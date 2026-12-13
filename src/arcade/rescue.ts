@@ -55,7 +55,11 @@ type Runner = { pos: T.Vector3; vx: number; vy: number; safe: number; facing: nu
 
 // One rig goes from patrolling, to travelling with its rescuer, to flying
 // through the gate. Only the host makes collision and ownership decisions.
-export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor' | 'sound'>) {
+export function rescueParty(
+  world: T.Group,
+  { actor, sound }: Pick<Parts, 'actor' | 'sound'>,
+  islands: number[][],
+) {
   const portal = gateway(world)
   const gems = group(world)
   const lights = [-1, 0, 1].map((s) => {
@@ -74,7 +78,14 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
     const freed = boss ? note(world, '#ffdb48', 0, 0, 0, 1) : actor(index)
     root.add(freed)
     const shade = shadow(world, 0, y + 0.015, 0, boss ? 1.28 : 0.84, 0.48)
+    const home = islands.findIndex(([a, b]) => lo >= a && hi <= b)
     const mob = {
+      home,
+      island: home,
+      vx: 0,
+      vy: 0,
+      flight: 0,
+      landing: 0,
       root,
       rig,
       freed,
@@ -98,6 +109,8 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
     escape = -1
     for (const m of mobs) {
       m.owner = -1
+      m.vx = m.vy = m.flight = 0
+      m.island = m.home
       m.hit = -10
     }
     patrol(0)
@@ -127,6 +140,9 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
         p.vy = m.boss ? 7.5 : 6.8
         if (!m.boss || --health === 0) {
           m.owner = seat
+          m.flight = 0.38
+          m.landing = m.trail.x
+          m.vy = 9 * m.flight
           sound(360, 1090, 0.24)
         } else sound(160, 410, 0.2)
         return 'bounce'
@@ -134,22 +150,50 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
       if (p.safe <= 0) return 'lost'
     }
   }
-  function follow(runners: Runner[], dt: number) {
-    // Each follower trails the previous one, so jumps propagate along the line.
-    runners.forEach((runner, seat) => {
-      let ahead = runner.pos
-      const distance = 0.49 - 0.046 * Math.abs(runner.vx)
-      for (const m of mobs) {
-        if (m.owner !== seat) continue
-        const x = ahead.x - runner.facing * distance
-        const z = runner.pos.z + (seat ? -0.28 : 0.28)
-        if (Math.abs(m.trail.x - x) > 5) m.trail.set(x, ahead.y, z)
-        m.trail.x = T.MathUtils.damp(m.trail.x, x, 13, dt)
-        m.trail.y = T.MathUtils.damp(m.trail.y, ahead.y, 10, dt)
-        m.trail.z = z
-        ahead = m.trail
+  // Each rescued friend runs to the edge of its own platform, then commits
+  // to a complete jump. A turn or fall by the hero cannot redirect it in air.
+  function follow(runners: Runner[], dt: number, time: number) {
+    for (const [i, m] of mobs.entries()) {
+      if (m.owner < 0) continue
+      const runner = runners[m.owner]
+      const pos = m.trail
+      const wave = Math.sin(time * (1.4 + i * 0.08) + i * 2.4)
+      const lane = ((i % 3) - 1) * 0.39 + (m.owner ? -0.32 : 0.21)
+      pos.z = T.MathUtils.damp(pos.z, lane + 0.09 * wave, 5, dt)
+      if (m.flight > 0) {
+        const step = Math.min(dt, m.flight)
+        pos.x += m.vx * step
+        pos.y += (m.vy - 9 * step) * step
+        m.vy -= 18 * step
+        m.flight -= step
+        if (!m.flight) {
+          pos.x = m.landing
+          pos.y = islands[m.island][2]
+          m.vy = 0
+        }
+        continue
       }
-    })
+      const [left, right] = islands[m.island]
+      const heroX = runner.pos.x
+      const direction = heroX > right + 0.36 ? 1 : heroX < left - 0.36 ? -1 : 0
+      const next = islands[m.island + direction]
+      const edge = direction === 1 ? right - 0.18 : left + 0.18
+      const wandering = Math.abs(runner.vx) < 0.35
+      const offset = wandering
+        ? 1.1 * wave + ((i % 3) - 1) * 0.84
+        : -runner.facing * (0.72 + 0.47 * i) + 0.13 * wave
+      const target = direction && next ? edge : clamp(heroX + offset, left + 0.21, right - 0.21)
+      const speed = 5.3 + 0.2 * (i % 4)
+      m.vx = T.MathUtils.damp(m.vx, clamp((target - pos.x) * 9, -speed, speed), 18, dt)
+      pos.x = clamp(pos.x + m.vx * dt, left + 0.1, right - 0.1)
+      if (direction && next && Math.abs(pos.x - edge) < 0.18) {
+        m.island += direction
+        m.flight = 0.55 + (i % 4) * 0.045
+        m.landing = direction > 0 ? next[0] + 0.54 : next[1] - 0.54
+        m.vx = (m.landing - pos.x) / m.flight
+        m.vy = (next[2] - pos.y) / m.flight + 9 * m.flight
+      }
+    }
   }
   function release(time: number) {
     escape = time
@@ -175,7 +219,12 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
         saved && escape >= 0 ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1) : 0
       if (saved) order++
       root.visible = u < 1
-      shade.visible = !saved
+      const floor = islands.find(([a, b]) => m.trail.x >= a && m.trail.x <= b)
+      shade.visible = !saved || (escape < 0 && !!floor)
+      if (shade.visible) {
+        shade.position.set(m.trail.x, (floor?.[2] ?? m.y) + 0.015, m.trail.z)
+        shade.scale.set(saved ? 0.45 : boss ? 1.28 : 0.84, saved ? 0.26 : 0.48, 1)
+      }
       if (boss) {
         gems.visible = !saved
         gems.position.set(m.trail.x, m.y + 1.82, 0)
@@ -188,11 +237,10 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
       let size = saved ? T.MathUtils.lerp(scale, 0.68, shrink) : scale
       root.position.copy(m.trail)
       if (!saved) {
-        shade.position.x = m.trail.x
         root.rotation.y = 0.43 * Math.cos(time * 1.2 + i)
         if (age < 0.36) size *= 1 - 0.25 * Math.sin((age * Math.PI) / 0.36)
       } else {
-        root.position.y += 0.1 + 0.14 * Math.abs(beat)
+        root.position.y += boss ? 0.35 + 0.11 * beat : 0.058 * Math.abs(Math.sin(14 * time + i))
         root.rotation.y = 0.31 * Math.sin(i + time * 3)
         if (escape >= 0) {
           // Settle into a queue even if the last followers are still in midair.
@@ -207,7 +255,7 @@ export function rescueParty(world: T.Group, { actor, sound }: Pick<Parts, 'actor
         }
       }
       // Mr Black has no daytime form, so he leaves as a golden note.
-      rig.root.visible = u < 0.58
+      rig.root.visible = !saved
       freed.visible = !rig.root.visible
       root.scale.setScalar(size)
       root.rotation.z = 0.096 * beat + u * 0.24

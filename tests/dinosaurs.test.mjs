@@ -26,6 +26,16 @@ test('every dinosaur has two distinct, finite stems on the Vanilla loop grid', (
   }
   assert.equal(hashes.size, 38)
 })
+test('T. rex answers the stomps with a pitched roar in both phrases', () => {
+  const [, music] = renderDinosaur(0)
+  const beat = (sampleRate * phrase) / 16
+  for (const t of [5.5, 26]) {
+    const middle = music.slice(t * beat, (t + 0.5) * beat)
+    const rms = Math.sqrt(middle.reduce((sum, x) => sum + x * x, 0) / middle.length)
+    assert.ok(rms > 0.16)
+  }
+})
+
 test('no group of up to seven dinosaurs overloads either phrase', () => {
   const bank = dinosaurs.map((_, i) => renderDinosaur(i))
   const values = new Float32Array(bank.length)
