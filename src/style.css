@@ -132,8 +132,31 @@ svg {
   width: 30px;
   height: 30px;
 }
-#mix {
+#mix,
+#tray-names[aria-pressed='true'] {
   background: #ffe264;
+}
+#tray-names::before,
+#tools #tool-names::before {
+  content: '';
+  box-sizing: border-box;
+  font-size: 1em;
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  border: 2px solid;
+}
+#tray-names[aria-pressed='true']::before,
+#tools #tool-names[aria-pressed='true']::before {
+  content: '✓';
+  line-height: 0.85;
+  border: 0;
+}
+@media (max-width: 720px), (max-height: 580px) {
+  #tray-names {
+    gap: 3px;
+    padding-inline: 7px;
+  }
 }
 footer {
   bottom: 0;
@@ -308,6 +331,24 @@ h2 {
   #hint {
     height: 37px;
     font-size: 15px;
+  }
+}
+@media (orientation: portrait) and (max-width: 720px) {
+  footer {
+    flex-wrap: wrap;
+  }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  footer {
+    padding-bottom: max(7px, env(safe-area-inset-bottom));
+  }
+  footer button,
+  #hint {
+    height: clamp(32px, 10vh, 38px);
+    font-size: 14px;
+  }
+  #names.full .name {
+    padding-block: 1px;
   }
 }
 #simulation {
@@ -953,6 +994,7 @@ body[data-game='dino'] #names.full .name {
     min-height: 37px;
     height: 37px;
     font-size: 13px;
+    padding-inline: 0.8vw;
   }
 }
 @media (max-width: 600px) {
@@ -960,7 +1002,7 @@ body[data-game='dino'] #names.full .name {
     max-width: 48vw;
   }
   [data-game='city'] #tools button {
-    padding-inline: 9px;
+    padding-inline: min(2vw, 9px);
   }
 }
 [data-game='dino'] #hint.spot {

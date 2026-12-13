@@ -50,6 +50,9 @@ try {
   await tool('buy')
   assert.equal((await town()).land, 1)
   await tool('grab')
+  await tool('names')
+  assert.equal(await p.getAttribute('#tool-grab', 'aria-pressed'), 'true')
+  assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
   let grabbed = false
   // Look for any of the moving neighbours in the central streets.
   search: for (const y of [365, 404, 316, 383, 344, 300, 430]) {
@@ -76,6 +79,7 @@ try {
   await p.click('#other')
   await p.click('#city')
   await ready()
+  assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
   assert.match(await p.textContent('#city-ledger'), /9 beds/)
   await tool('land')
   assert.match(await p.textContent('#score'), /12 Sprunkis/)

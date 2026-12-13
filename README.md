@@ -41,6 +41,7 @@ In **Sprunki Blaster** both players can move and fire independently through the 
 
 Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, use **Shuffle**, **Games**, **Clear** and **Mute** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
 
+- Tap **Names** to show or hide the labels under the tiles in Vanilla and Dinosaur Jam. In VR, point at a character to see its name on the timer. This setting starts on and is saved per profile.
 - Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage or visiting the meadow. Tap the performer to return it.
 - The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
 - Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
@@ -145,6 +146,7 @@ The [clip list](src/characters/actions/clips.mjs) supplies timings and names to 
 
 A new city starts with three Sprunkis, $135, a car and a train. The top bar shows the budget, the next tax payment and what the town needs. Each new arrival needs a bed, a job and somewhere to have fun near home. Try **Fun + → Fountain** just to the right of the lower left house. Watch for yellow rings around the homes it will reach. That spot can attract a sixth resident and open the first land sale.
 
+- Tap **Names** on the build toolbar to show labels that follow your neighbours. Zoom in to separate a crowd. Names start off in City and each profile remembers its choice separately from the music games. Labels hide during rides.
 - On a touchscreen, spread two fingers to zoom in on a plot. Pinch to zoom out or drag both fingers to pan. The **+** and **−** buttons step between 1× and 4×. Tap the number between them to see the whole island again. One finger still builds, erases or grabs residents.
 - **Homes** cost $12 for two beds. **Jobs** builds a $16 shop with three jobs. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
 - **Park** costs $10 and serves five residents within four tiles. Under **Fun +**, a $54 fountain serves five within four tiles and a $95 big wheel serves nine within five. Both attractions give nearby homes a third bed and bring new neighbours sooner. **Erase** clears a tile for reuse. Removing the last attraction in range also removes the house upgrade.

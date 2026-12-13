@@ -92,6 +92,8 @@ export function profiles(doc = document) {
       hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 43 ? raw.hop : 0,
       blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
       muted: raw?.muted === true,
+      trayNames: raw?.trayNames !== false,
+      cityNames: raw?.cityNames === true,
     }
   })
   let active = read('sprunkivr_slot')
@@ -156,6 +158,11 @@ export function profiles(doc = document) {
         list[active][mode] = n
         persist()
       }
+    },
+    toggleNames(view) {
+      if (view !== 'cityNames' && view !== 'trayNames') return
+      list[active][view] = !list[active][view]
+      persist()
     },
     mute(value) {
       list[active].muted = value

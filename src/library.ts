@@ -564,20 +564,21 @@ export function library(
       panel.position.set(0, 3.04, -2.67)
       panel.rotation.x = 0
       const dino = selected === 'dino'
-      const width = dino ? 4.7 : 3.75
+      const music = selected === 'vanilla' || dino
+      const width = music ? 4.7 : 3.75
       panel.scale.set(width, 0.25, 1)
       function tool(x: number, label: string, action: () => void, lit = false) {
-        const w = dino ? 130 : 148
+        const w = music ? 130 : 148
         const left = 600 + (x * 1200) / width - w / 2
         pill(left, 7, w, 66, lit ? '#ffe266' : '#fffdf5', label, 29)
         hits.push({ x: left, y: 0, w, h: 80, action })
       }
-      const music = selected === 'vanilla' || dino
       tool(-0.92, 'Games', games, true)
       if (music) {
         if (dino) tool(-2.04, '↻ ' + book.current.sound, () => byId('dino-sound').click(), true)
         tool(dino ? -1.48 : -1.44, 'Shuffle', () => byId('mix').click())
         tool(0.92, 'Clear', () => byId('clear').click())
+        tool(2.04, 'Names', () => byId('tray-names').click(), book.current.trayNames)
       }
       tool(
         music ? (dino ? 1.5 : 1.44) : 0.92,

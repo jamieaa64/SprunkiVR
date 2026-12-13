@@ -255,7 +255,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       game = duo(pair, room)
     } else {
       if (!games.has(id))
-        games.set(id, m === 'city' ? city(parts) : m === 'hop' ? hop(parts, who) : blaster(parts, who))
+        games.set(
+          id,
+          m === 'city' ? city(parts, zoom.frame) : m === 'hop' ? hop(parts, who) : blaster(parts, who),
+        )
       game = games.get(id)!
       if (game.result?.()) game.action('again')
       game.recast?.(pack)
@@ -375,9 +378,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (bar.hidden !== end.active) bar.hidden = end.active
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    const overview = mode === 'city' && !xr && !ride
-    zoom.show(overview)
-    if (overview) zoom.frame(eye, look)
+    zoom.show(mode === 'city' && !xr && !ride)
     ui.visible = xr && !game.panel && !end.active
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the

@@ -254,6 +254,7 @@ async function start() {
   function layout() {
     const xr = renderer.xr.isPresenting
     view.mode(xr)
+    showTrayNames()
     menu.reflect()
     if (!xr) {
       camera.near = stageNear
@@ -286,15 +287,26 @@ async function start() {
     updateTimer(xr)
     if (!xr) labels()
   }
+  function showTrayNames() {
+    if (!book.current.trayNames) canvas.title = ''
+    element('names').hidden = !book.current.trayNames
+    element('tray-names').setAttribute('aria-pressed', String(book.current.trayNames))
+  }
+  element('tray-names').onclick = () => {
+    book.toggleNames('trayNames')
+    showTrayNames()
+    if (book.current.trayNames && !renderer.xr.isPresenting) labels()
+    menu.draw()
+  }
   function updateTimer(xr: boolean) {
-    const clue = dino && xr && !games.active && !menu.open ? players[hovered]?.name : ''
+    const clue = book.current.trayNames && xr && !games.active && !menu.open ? players[hovered]?.name : ''
     timer(
       band.seconds,
       band.running,
       xr,
       band.duration,
       clue,
-      clue ? spot[clue] : '',
+      dino && clue ? spot[clue] : '',
       !menu.open && !games.finished && (!games.active || games.mode === 'blaster'),
     )
   }
@@ -348,7 +360,7 @@ async function start() {
         if (band.waiting(i)) waiting++
       }
     const phase = dino
-      ? 'dino' + hovered + enabled + night
+      ? 'dino' + (book.current.trayNames ? hovered : home) + enabled + night
       : night
         ? 'night'
         : enabled
@@ -365,7 +377,7 @@ async function start() {
     lastWaiting = waiting
     lastPhase = phase
     const message =
-      dino && hovered >= 0 && hovered <= blackIndex
+      dino && book.current.trayNames && hovered >= 0 && hovered <= blackIndex
         ? players[hovered].label.title + '\n' + spot[players[hovered].name]
         : count
           ? count +
@@ -394,6 +406,7 @@ async function start() {
   })
   // DOM labels are anchored to each performer's home in the desktop view.
   function labels() {
+    if (!book.current.trayNames) return
     players.forEach(({ bench, label }, i) => {
       temp.copy(bench.position)
       temp.z += full ? 0.082 : 0.32
@@ -532,7 +545,7 @@ async function start() {
       hovered = hitPlayer(ray)
       canvas.style.cursor = hovered === home ? 'default' : 'grab'
       const name =
-        hovered === home
+        hovered === home || !book.current.trayNames
           ? ''
           : hovered >= players.length
             ? walkers.friends[hovered - players.length].name
@@ -740,7 +753,7 @@ async function start() {
         (room.live
           ? 'You can both move Sprunkis. Grab one from your friend’s hand to take over. Games brings both players back to the menu.\n\n'
           : '') +
-          'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
+          'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it. Tap Names to hide or show the labels.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
           'The first voice starts immediately. A clock marks voices waiting for the next loop. Lift J, E or the little T-rex, then flick and release to toss them. A gentle release sets them down. Try bouncing a visitor into a friend.' +
           '\n\n' +
           (dino

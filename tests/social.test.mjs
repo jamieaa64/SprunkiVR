@@ -94,6 +94,23 @@ test('three one-letter profiles keep separate music, city, scores and mute after
   assert.deepEqual(loaded.city().load().plots[0], { type: 'shop', progress: 0.24 })
 })
 
+test('city and music name toggles are independent and saved per profile', () => {
+  const doc = cookies()
+  const book = profiles(doc)
+  assert.equal(book.current.cityNames, false)
+  assert.equal(book.current.trayNames, true)
+  book.toggleNames('cityNames')
+  assert.equal(book.current.trayNames, true)
+  book.toggleNames('trayNames')
+  book.select(1)
+  assert.equal(book.current.cityNames, false)
+  assert.equal(book.current.trayNames, true)
+  const loaded = profiles(doc)
+  loaded.select(0)
+  assert.equal(loaded.current.cityNames, true)
+  assert.equal(loaded.current.trayNames, false)
+})
+
 test('an existing city is imported only for the first profile', () => {
   const doc = cookies()
   const legacy = town().save()

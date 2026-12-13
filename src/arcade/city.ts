@@ -20,6 +20,7 @@ import {
   type Button,
 } from './common'
 import { shadow } from '../meadow'
+import { residentNames } from './city-names'
 
 const halfX = (cols - 1) / 2,
   halfZ = (rows - 1) / 2
@@ -178,7 +179,10 @@ function vehicle(rail: boolean) {
   return bake(g)
 }
 
-export function city({ pack, sound, book }: Parts): Game {
+export function city(
+  { pack, sound, book }: Parts,
+  zoom: (eye: T.Vector3, look: T.Vector3) => void,
+): Game {
   const saves = book.city()
   const model = town(saves.load()),
     world = new T.Group(),
@@ -201,6 +205,7 @@ export function city({ pack, sound, book }: Parts): Game {
     bake(hat)
     return { root, body, w, hat, shade }
   })
+  const names = residentNames(world, residents)
   function residentsName(text: string) {
     return pack.key === 'dino'
       ? text.replaceAll('Sprunkis', 'dinosaurs').replaceAll('Sprunki', 'dinosaur')
@@ -522,7 +527,13 @@ export function city({ pack, sound, book }: Parts): Game {
           ]
         : [['build', 'Back']]
     const list = page === 'travel' ? transport : page === 'luxury' ? leisure : tools
-    return list.map(([id, name]) => [id, name + (cost[id] ? '\n$' + cost[id] : ''), id === tool])
+    const buttons: Button[] = list.map(([id, name]) => [
+      id,
+      name + (cost[id] ? '\n$' + cost[id] : ''),
+      id === tool,
+    ])
+    if (page === 'build') buttons.push(['names', 'Names', book.current.cityNames])
+    return buttons
   }
   return {
     world,
@@ -542,13 +553,17 @@ export function city({ pack, sound, book }: Parts): Game {
     },
     get help() {
       return residentsName(
-        'Pinch with two fingers to zoom. Drag both fingers to move around the map. Tap the zoom number to show the whole city. Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+        'Tap Names to show or hide your neighbours’ names. Pinch with two fingers to zoom. Drag both fingers to move around the map. Tap the zoom number to show the whole city. Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
       )
     },
     controls,
     ledger,
     status,
     action(k) {
+      if (k === 'names') {
+        book.toggleNames('cityNames')
+        return
+      }
       letGo()
       lightExpansion(k === 'land')
       showCatchment(-1)
@@ -643,8 +658,14 @@ export function city({ pack, sound, book }: Parts): Game {
       letGo()
       drag = -1
     },
-    camera(aspect) {
-      if (!onboard) return board(aspect, 7.27, 7.14, 0.935, 34)
+    camera(aspect, xr) {
+      names.layer.visible = book.current.cityNames && !onboard
+      if (!onboard) {
+        const view = board(aspect, 7.27, 7.14, 0.935, 34)
+        if (!xr) zoom(view.eye, view.look)
+        if (names.layer.visible) names.arrange(pack.cards, view, xr)
+        return view
+      }
       const m = vehicles.get(onboard)!
       const eye = m.position.clone().add(vec(0, 0.52, 0))
       const yaw = m.rotation.y + lookAround
