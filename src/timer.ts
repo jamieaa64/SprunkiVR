@@ -26,7 +26,7 @@ export function makeTimer(scene: T.Scene) {
     ctx.fill()
   }
   let last = ''
-  return (seconds: number, running: boolean, xr: boolean, duration: number, name = '') => {
+  return (seconds: number, running: boolean, xr: boolean, duration: number, name = '', clue = '') => {
     display.visible = xr
     canvas.hidden = xr
     const { loop, left, beat } = ticker(seconds, duration)
@@ -48,8 +48,14 @@ export function makeTimer(scene: T.Scene) {
     ctx.fillStyle = ink
     ctx.fillText(running ? 'Loop ' + loop : 'Ready', 88, 57)
     ctx.fillText(left.toFixed(1) + 's', 596, 57)
-    if (name) ctx.fillText(name, 340, 57, 360)
-    else
+    if (name) {
+      ctx.fillText(name, 340, clue ? 39 : 57, 360)
+      if (clue) {
+        ctx.font = '600 28px Fredoka,sans-serif'
+        ctx.fillStyle = '#285675'
+        ctx.fillText(clue, 340, 78, 365)
+      }
+    } else
       for (let i = 0; i < 16; i++) {
         const active = running && i <= beat
         const h = running && i === beat ? 59 : i % 4 === 0 ? 45 : 36

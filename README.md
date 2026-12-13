@@ -51,7 +51,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 
 ### Dinosaur Jam
 
-Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. On Quest, point at a tile or a performer to see its name in the timer. This game always stays in daylight.
+Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](docs/dinosaur-jam.pdf) to tick off all 19. The [spotting guide](docs/dinosaur-reference.md) has museum links and pairs to compare. This game always stays in daylight.
 
 Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. The big green Tyrannosaurus growls in key between stomps. Look for the smaller orange Velociraptor with swept feathers on shaker. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
 
@@ -75,9 +75,19 @@ Notes in Blaster bounce once off the rim. Meadow Hop has momentum, a small windo
 
 - **Sprunki Blaster** has five waves. Tap or hold to fire musical notes at Sprunkis and change them into their Phase 2 forms. Move with WASD, the left stick or **Move here**. **Auto fire** or holding Space targets nearby Sprunkis.
 - **Meadow Hop** is a rescue platformer. You start with ten lives. Land on the six roaming Phase 2 Sprunkis to return them to Phase 1. Each friend runs around the platforms, jumps the gaps and follows the runner who saved them. Blue flags mark checkpoints and a fall keeps the friends you have collected. Bounce on Mr Black three times to unlock the portal. Bring your followers to the portal to free them one at a time. Mr Black becomes a golden note after the third bounce. Use the on-screen buttons, A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
-- **Sprunki City** starts with a small town, car and train. Select Homes, Shops or Park and drag over empty plots. Watch Sprunkis walk to the site, build and attract more residents. Drag Road or Rail to connect adjacent squares and place vehicles on the matching route. Use Erase to repurpose a tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
-City saves edits and updates the selected profile every five seconds during play. Opening City in slot 1 imports an existing town from the original local storage save and keeps that copy up to date.
+### Sprunki City
+
+A new city starts with three Sprunkis, $135, a car and a train. The top bar shows the budget, the next tax payment and what the town needs. Each new arrival needs a bed, a job and somewhere to have fun near home. Try **Fun + → Fountain** just to the right of the lower left house. Watch for yellow rings around the homes it will reach. That spot can attract a sixth resident and open the first land sale.
+
+- **Homes** cost $12 for two beds. **Jobs** builds a $16 shop with three jobs. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
+- **Park** costs $10 and serves five residents within four tiles. Under **Fun +**, a $54 fountain serves five within four tiles and a $95 big wheel serves nine within five. Both attractions give nearby homes a third bed and bring new neighbours sooner. **Erase** clears a tile for reuse. Removing the last attraction in range also removes the house upgrade.
+- **Taxes** arrive every eight seconds. Each worker with a home pays $2, plus $1 for a local leisure spot and $1 for an upgraded home. If all income stops and you cannot afford the missing house or shop, the city gets a small grant to rebuild.
+- **Land** highlights the next area. Choose **Buy land** at six residents for $100 and again at twelve for $240. All 19 Sprunkis can move in.
+- **Grab** a Sprunki to see their name and what they need. Drag and release gently to put them down, or flick to throw. On Quest, hold the trigger or pinch, then let go. Someone else can finish a building while the builder is in the air.
+- **Transit** has roads, rails, cars and trains. Drag to lay a route and put a vehicle on a matching tile. Select **Ride** and tap a vehicle or choose **Ride train** or **Ride car**. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
+
+The selected profile saves edits, money, land, construction progress and the tax timer. It also saves every five seconds during play. Towns from before the land sales keep the whole island. Slot 1 imports the original local storage town and keeps that copy up to date.
 
 ## Quest 3
 
@@ -170,6 +180,7 @@ npm run build
 npm run test:browser
 npm run test:browser -- --standalone
 npm run test:arcade
+npm run test:city
 npm run test:multiplayer
 npm run test:render
 npm run test:night

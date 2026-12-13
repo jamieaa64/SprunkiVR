@@ -16,6 +16,7 @@ export interface Game {
   help: string
   controls: () => Button[]
   status: () => string
+  ledger?: () => string[]
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
   pan?: (dx: number) => void

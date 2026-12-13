@@ -15,6 +15,7 @@ import { performer } from './performer'
 import { arcade } from './arcade'
 import type { Mode, Hero } from './arcade/common'
 import { black, cast, createFigure } from './characters'
+import { spot } from './characters/anatomy'
 import { dinosaurGarden } from './characters/dinosaur'
 import { soundModes } from './characters/dinosaurs.mjs'
 import { synthCast } from './characters/catalog.mjs'
@@ -331,7 +332,7 @@ async function start() {
     lastPhase = phase
     const message =
       dino && hovered >= 0 && hovered < blackIndex
-        ? players[hovered].label.title
+        ? players[hovered].label.title + '\n' + spot[players[hovered].name]
         : count
           ? count +
             ' / 7 on stage · ' +
@@ -347,6 +348,7 @@ async function start() {
               : night
                 ? 'Phase 2 · Turn off in Games'
                 : 'Drag to a + for music or the meadow to roam'
+    hint.classList.toggle('spot', message.includes('\n'))
     hint.textContent = lastHint = message
   }
   window.addEventListener('resize', () => {
@@ -731,18 +733,23 @@ async function start() {
     menu.draw()
     element('waves').setAttribute('d', band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
   }
-  players.forEach(
-    ({ label }, i) =>
-      (label.onclick = () => {
-        band.unlock(i)
-        if (shared.guest()) {
-          room.send({ type: 'toggle', i })
-          return
-        }
-        positions = toggle(positions, i)
-        cancel()
-      }),
-  )
+  players.forEach(({ label }, i) => {
+    label.onpointerenter = () => {
+      if (dino && !drag) hovered = i
+    }
+    label.onpointerleave = () => {
+      if (dino && hovered === i) hovered = home
+    }
+    label.onclick = () => {
+      band.unlock(i)
+      if (shared.guest()) {
+        room.send({ type: 'toggle', i })
+        return
+      }
+      positions = toggle(positions, i)
+      cancel()
+    }
+  })
   element('mix').hidden = false
   element('mix').onclick = () => {
     if (shared.guest()) {
@@ -778,6 +785,7 @@ async function start() {
       frame.xr,
       band.duration,
       dino && frame.xr && !menu.open ? players[hovered]?.name : '',
+      dino && frame.xr && !menu.open && players[hovered] ? spot[players[hovered].name] : '',
     )
     if (!drag) status()
     if (night) dusk?.step(time, frame.xr)

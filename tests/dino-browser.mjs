@@ -47,6 +47,8 @@ try {
     dinosaurs.map((d) => d.name),
   )
   assert.match(await audio(), /Calls/)
+  await names.nth(7).hover()
+  await page.waitForFunction(() => document.querySelector('#hint').textContent.includes('paddle tail'))
   await names.first().tap()
   await page.waitForFunction(() => starts.some(([rate]) => rate === 24000))
   await names.nth(1).tap()

@@ -841,3 +841,128 @@ body[data-game='dino'] #names.full .name {
     min-width: 5.3em;
   }
 }
+
+/* Keep the town accounts above the board, including portrait tablets. */
+[data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  padding: 9px 13px;
+  border-radius: 21px;
+  font-size: clamp(14px, 1.34vw, 21px);
+}
+[data-game='city'].picking #game-bar:has(#city-ledger) {
+  display: none;
+}
+#city-ledger:not([hidden]) {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  gap: 4px;
+  white-space: nowrap;
+}
+#city-ledger span {
+  border-radius: 12px;
+  padding: 5px 0.63vw;
+  background: #efe7fc;
+}
+#city-ledger span:first-child {
+  background: #ffda56;
+}
+#city-ledger span:nth-child(2) {
+  background: #fff0b4;
+}
+#city-ledger span:nth-child(4) {
+  background: #94f1fd;
+}
+#city-ledger span:nth-child(5) {
+  background: #ffb88b;
+}
+#city-ledger span:nth-child(6) {
+  background: #a4f399;
+}
+[data-game='city'] #tools button {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 1.22vw;
+}
+[data-game='city'] #tools button small {
+  background: #fff9cd;
+  border-radius: 14px;
+  padding: 3px 6px;
+  font-size: 0.81em;
+  color: #324644;
+}
+#tool-fountain,
+#tool-travel {
+  background: #9fdafe;
+}
+#tool-luxury,
+#tool-wheel {
+  background: #ffb7e3;
+}
+#tool-land,
+#tool-buy {
+  background: #bce389;
+}
+#tool-grab {
+  background: #d7bdff;
+}
+@media (max-width: 1050px) {
+  [data-game='city'] #tools button {
+    padding-inline: 1vw;
+    min-height: 44px;
+    height: 44px;
+  }
+  [data-game='city'] #tools {
+    gap: 5px !important;
+  }
+  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+    font-size: 13px;
+  }
+}
+@media (max-width: 800px) {
+  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+    font-size: 12px;
+    grid-template-columns: 1fr;
+    padding: 5px;
+    border-radius: 15px;
+    max-width: 60vw;
+    gap: 2px;
+  }
+  [data-game='city'] #game-title {
+    display: none;
+  }
+  #city-ledger:not([hidden]) {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #city-ledger span {
+    padding: 3px 5px;
+  }
+  [data-game='city'] #score {
+    white-space: normal;
+    padding-left: 3px;
+  }
+  [data-game='city'] #tools button {
+    min-height: 37px;
+    height: 37px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  [data-game='city'] #game-bar:has(#city-ledger:not([hidden])) {
+    max-width: 48vw;
+  }
+  [data-game='city'] #tools button {
+    padding-inline: 9px;
+  }
+}
+[data-game='dino'] #hint.spot {
+  white-space: pre-line;
+  text-align: center;
+  font-size: clamp(12px, 1.55vh, 17px);
+  line-height: 1.1;
+}

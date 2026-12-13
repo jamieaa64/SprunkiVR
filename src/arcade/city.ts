@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { spring } from '../physics.mjs'
+import { cast } from '../characters/catalog.mjs'
+import { cottage, wild, attraction, site } from './buildings'
+import { prices, district, attractions } from './districts.mjs'
+import { spring, releaseMotion } from '../physics.mjs'
 import { town, neighbors, index, col, row, rows, cols } from './town.mjs'
 import {
   bake,
@@ -7,7 +10,6 @@ import {
   board,
   box,
   clamp,
-  cone,
   disk,
   floor,
   group,
@@ -25,25 +27,56 @@ const halfX = (cols - 1) / 2,
 const terrain = new Map<string, T.Group>()
 const tools: Button[] = [
   ['home', 'Homes'],
-  ['shop', 'Shops'],
+  ['shop', 'Jobs'],
   ['park', 'Park'],
-  ['road', 'Road'],
-  ['track', 'Rail'],
-  ['train', 'Train'],
-  ['car', 'Car'],
+  ['luxury', 'Fun +'],
+  ['travel', 'Transit'],
+  ['land', 'Land'],
+  ['grab', 'Grab'],
   ['ride', 'Ride'],
   ['erase', 'Erase'],
 ]
+const transport: Button[] = [
+  ['road', 'Road'],
+  ['track', 'Rail'],
+  ['car', 'Car'],
+  ['train', 'Train'],
+  ['ride', 'Ride'],
+  ['build', 'Back'],
+]
+const leisure: Button[] = [
+  ['park', 'Park'],
+  ['fountain', 'Fountain'],
+  ['wheel', 'Big wheel'],
+  ['build', 'Back'],
+]
+const hints: Record<string, string> = {
+  home: '2 beds per house',
+  shop: '3 jobs per shop',
+  park: 'Fun for 5 within 4 tiles',
+  fountain: '5 places · upgrades nearby homes',
+  wheel: '9 places · upgrades nearby homes',
+  road: 'Drag to lay roads',
+  track: 'Drag to lay rails',
+  car: 'Choose an empty road',
+  train: 'Choose an empty rail',
+  grab: 'Pick a Sprunki, move and let go',
+  erase: 'Drag to clear tiles',
+  ride: 'Tap a vehicle or choose a ride',
+}
+const cost: Record<string, number> = prices
 const colors: Record<string, string> = {
   home: '#66eff4',
   shop: '#ffc757',
+  fountain: '#85f8ff',
+  wheel: '#f48adc',
   park: '#5af79f',
   track: '#fff7a5',
   road: '#dde5ec',
   erase: '#ff656e',
 }
-function tile(type: string, links: number, variant: number) {
-  const id = [type, links, variant].join('-')
+function tile(type: string, links: number) {
+  const id = [type, links].join('-')
   const cached = terrain.get(id)
   if (cached) return cached.clone()
   const g = new T.Group()
@@ -98,10 +131,9 @@ function tile(type: string, links: number, variant: number) {
     pine(g, -0.19, 0, -0.19, 0.85)
     pine(g, 0.16, 0, 0.03, 0.56)
     for (let j = -2; j <= 2; j++) ball(g, j % 2 ? '#faf465' : '#ff7292', j * 0.15, 0.1, 0.31, 0.072)
-  } else if (type === 'home' || type === 'shop') {
-    const shop = type === 'shop'
-    const tint = shop ? '#ff895b' : ['#44c8dd', '#ff7d9d', '#a489fa'][variant]
-    const height = shop ? 0.63 : 0.49
+  } else if (type === 'shop') {
+    const height = 0.63,
+      tint = '#ff895b'
     box(g, '#ffedcf', 0, 0.03, 0, 0.94, 0.06, 0.94)
     box(g, tint, 0, height / 2 + 0.05, 0, 0.75, height, 0.68)
     for (const s of [-1, 1]) {
@@ -113,17 +145,11 @@ function tile(type: string, links: number, variant: number) {
     }
     box(g, '#613856', 0, 0.216, 0.357, 0.17, 0.34, 0.058)
     ball(g, '#ffd64e', 0.049, 0.21, 0.395, 0.022)
-    if (shop) {
-      for (let j = -3; j <= 3; j++)
-        box(g, j % 2 ? '#ff3868' : '#fffadf', j * 0.123, 0.54, 0.393, 0.126, 0.11, 0.181).rotation.x =
-          0.25
-      box(g, '#633e72', 0, 0.71, 0, 0.848, 0.104, 0.78)
-      box(g, '#ffc848', 0, 0.864, 0, 0.37, 0.22, 0.1)
-      ball(g, '#fffdef', 0, 0.864, 0.058, 0.078)
-    } else {
-      cone(g, '#da4555', 0, 0.72, 0, 0.6, 0.38).rotation.y = Math.PI / 8
-      box(g, '#823953', 0.23, 0.793, -0.13, 0.124, 0.32, 0.14)
-    }
+    for (let j = -3; j <= 3; j++)
+      box(g, j % 2 ? '#ff3868' : '#fffadf', j * 0.123, 0.54, 0.393, 0.126, 0.11, 0.181).rotation.x = 0.25
+    box(g, '#633e72', 0, 0.71, 0, 0.848, 0.104, 0.78)
+    box(g, '#ffc848', 0, 0.864, 0, 0.37, 0.22, 0.1)
+    ball(g, '#fffdef', 0, 0.864, 0.058, 0.078)
   }
   bake(g)
   terrain.set(id, g)
@@ -169,12 +195,12 @@ export function city({ actor, sound, book }: Parts): Game {
     const root = group(world)
     body.scale.setScalar(0.79)
     root.add(body)
-    shadow(root, 0, 0.018, 0, 0.35, 0.27)
+    const shade = shadow(world, 0, 0.018, 0, 0.38, 0.3)
     const hat = group(root)
     disk(hat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
     ball(hat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
     bake(hat)
-    return { root, w, hat }
+    return { root, body, w, hat, shade }
   })
   const marker = group(world)
   for (const s of [-1, 1]) {
@@ -204,23 +230,118 @@ export function city({ actor, sound, book }: Parts): Game {
   box(land, '#4fccea', 0, -0.68, 0, 68, 0.41, 68)
   bake(land)
   skies(world)
+  const ring = new T.RingGeometry(0.55, 0.609, 32)
+  ring.rotateX(-Math.PI / 2)
+  const reach = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ color: '#fff58c' }), plots.length)
+  reach.frustumCulled = false
+  reach.count = 0
+  world.add(reach)
+  const matrix = new T.Matrix4()
+  const choices: Record<string, { radius: number }> = attractions
+  let lastPreview = -1
+  function showCatchment(i: number) {
+    if (lastPreview === i) return
+    lastPreview = i
+    reach.count = 0
+    if (i < 0 || !choices[tool] || !model.owned(i) || model.cells[i].type) return
+    const limit = choices[tool].radius
+    for (const [j, cell] of model.cells.entries()) {
+      if (cell.type !== 'home' || Math.hypot(col(i) - col(j), row(i) - row(j)) > limit) continue
+      reach.setMatrixAt(reach.count++, matrix.makeTranslation(col(j) - halfX, 0.146, row(j) - halfZ))
+    }
+    reach.instanceMatrix.needsUpdate = true
+  }
+  const pay = new T.InstancedMesh(
+    new T.CylinderGeometry(0.137, 0.137, 0.043, 16),
+    new T.MeshStandardMaterial({ color: '#ffd43c', emissive: '#ad691c' }),
+    model.workers.length,
+  )
+  pay.frustumCulled = false
+  pay.count = 0
+  world.add(pay)
+  let payout = 0
+  const earners = new Set<number>()
+  function payday(dt: number) {
+    if (model.tax) {
+      payout = 1.15
+      earners.clear()
+      for (const w of model.workers) if (w.job >= 0 && w.home >= 0) earners.add(w.job)
+    }
+    pay.count = 0
+    if (payout <= 0) return
+    payout -= dt
+    const u = 1 - payout / 1.15
+    const size = Math.max(0.02, Math.min(1, payout * 5, u * 8))
+    for (const shop of earners) {
+      matrix.makeRotationZ(u * Math.PI * 2)
+      matrix.scale(center.set(size, size, size))
+      matrix.setPosition(col(shop) - halfX, 1.02 + 0.94 * u, row(shop) - halfZ)
+      pay.setMatrixAt(pay.count++, matrix)
+    }
+    pay.instanceMatrix.needsUpdate = true
+  }
+  const wilderness = [group(world), group(world)]
+  function refreshLand() {
+    for (const [k, g] of wilderness.entries()) g.visible = model.land <= k
+  }
+  plots.forEach((_, i) => {
+    const x = col(i),
+      z = row(i),
+      tier = district(x, z)
+    if (!tier) return
+    const plot = wild((i * 7 + row(i)) % 4)
+    plot.position.set(x - halfX, 0, z - halfZ)
+    wilderness[tier - 1].add(plot)
+  })
+  for (const g of wilderness) {
+    bake(g)
+    const patch = g.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
+    patch.material = patch.material.clone()
+  }
+  function lightExpansion(on: boolean) {
+    wilderness.forEach((patch, i) => {
+      const surface = patch.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
+      surface.material.emissive.set(on && i === model.land ? '#8e7826' : '#000000')
+    })
+  }
+  refreshLand()
+  const stages = plots.map(() => -1)
+  const wheels = new Map<number, T.Object3D>()
+  function stage(i: number) {
+    const { progress, type } = model.cells[i]
+    if (!type || type === 'track' || type === 'road') return -1
+    if (progress < 1) return progress < 0.25 ? 0 : progress < 0.68 ? 1 : 2
+    return type === 'home' && model.stats.upgrades.has(i) ? 4 : 3
+  }
   function redraw(i: number) {
     if (i < 0) return
-    const { type, progress } = model.cells[i]
+    const { type } = model.cells[i]
     const cell = plots[i]
     cell.clear()
+    wheels.delete(i)
     settling[i].reset()
     cell.rotation.z = 0
+    cell.scale.y = 1
+    const s = (stages[i] = stage(i))
     if (!type) return
-    const route = type === 'track' || type === 'road'
-    const links = route
-      ? neighbors(i).reduce((mask, j, k) => (model.cells[j]?.type === type ? mask | (1 << k) : mask), 0)
-      : 0
-    cell.add(tile(type, links, type === 'home' ? i % 3 : 0))
-    if (!route) {
-      shadow(cell, 0.11, 0.012, 0.08, 1.38, 1.25)
-      cell.scale.y = 0.18 + 0.82 * progress
-    } else cell.scale.y = 1
+    if (s < 0) {
+      const links = neighbors(i).reduce(
+        (mask, j, k) => (model.cells[j]?.type === type ? mask | (1 << k) : mask),
+        0,
+      )
+      cell.add(tile(type, links))
+      return
+    }
+    if (s < 3) cell.add(site(type, s))
+    else {
+      if (type === 'home') cell.add(cottage(i % 3, s === 4))
+      else if (type === 'wheel' || type === 'fountain') {
+        const a = attraction(type)
+        cell.add(a)
+        if (type === 'wheel') wheels.set(i, a.getObjectByName('wheel')!)
+      } else cell.add(tile(type, 0))
+      shadow(cell, 0.08, 0.012, 0.058, 1.15, 1.07)
+    }
   }
   plots.forEach((_, i) => redraw(i))
   function sync() {
@@ -239,7 +360,8 @@ export function city({ actor, sound, book }: Parts): Game {
       }
   }
   sync()
-  let tool = 'home',
+  let page = 'build',
+    tool = 'home',
     drag = -1,
     time = 0,
     notice = 0,
@@ -265,15 +387,14 @@ export function city({ actor, sound, book }: Parts): Game {
   }
   function edit(i: number) {
     if (model.paint(i, tool)) {
+      showCatchment(-1)
       redraw(i)
       neighbors(i).forEach(redraw)
       sync()
       if (tool !== 'erase') settling[i].kick(4.2)
       sound(tool === 'erase' ? 180 : 400, 610, 0.087)
       save()
-    } else if (tool === 'train' || tool === 'car')
-      info('Choose an empty ' + (tool === 'train' ? 'rail' : 'road') + ' tile • 12 vehicles max')
-    else if (tool !== 'erase' && model.cells[i].type !== tool) info('Erase the old tile first')
+    } else if (model.reason) info(model.reason)
   }
   function ride(v: (typeof model.units)[number]) {
     onboard = v
@@ -284,38 +405,145 @@ export function city({ actor, sound, book }: Parts): Game {
     dash.material = dashboard[v.kind === 'road' ? 0 : 1]
     sound(240, 510, 0.37)
   }
+  let held = -1,
+    gripHeight = 0,
+    samples = releaseMotion()
+  const center = vec(),
+    lift = new T.Plane(vec(0, 1, 0), -1.18),
+    point = vec()
+  function pick(ray: T.Ray) {
+    let best = tool === 'grab' ? 0.53 : 0.255,
+      choice = -1
+    for (let i = 0; i < model.people; i++) {
+      const root = residents[i].root
+      center.copy(root.position)
+      center.y += 0.28
+      center.z -= 0.12
+      const d = ray.distanceToPoint(center)
+      if (d < best) {
+        best = d
+        choice = i
+      }
+    }
+    if (choice < 0 || !model.pick(choice)) return false
+    held = choice
+    gripHeight = ray.origin.y
+    showCatchment(-1)
+    drag = -1
+    notice = 0
+    marker.visible = false
+    samples = releaseMotion()
+    moveHeld(ray)
+    sound(390, 680, 0.095)
+    return true
+  }
+  function moveHeld(ray: T.Ray) {
+    // A tracked hand can lift or lower a neighbour. A fixed screen camera
+    // keeps a steady grab height, with an upward kick from the flick.
+    const height = clamp(1.18 + ray.origin.y - gripHeight, 0.62, 3.6)
+    lift.constant = -height
+    if (!ray.intersectPlane(lift, point)) return
+    const w = model.workers[held]
+    model.hold(held, point.x + halfX, point.z + halfZ, height)
+    samples.sample(w.x, height, w.z, performance.now() / 1000)
+  }
+  function letGo() {
+    if (held < 0) return
+    const speed = samples.velocity(performance.now() / 1000)
+    if (speed) {
+      speed.vx *= 1.65
+      speed.vz *= 1.65
+      speed.vy = clamp(speed.vy + Math.hypot(speed.vx, speed.vz) * 0.68, -3, 5)
+    }
+    model.drop(held, speed)
+    sound(speed ? 720 : 440, 250, 0.18)
+    held = -1
+  }
+  function growth() {
+    if (model.people === cast.length) return 'All ' + model.people + ' Sprunkis have arrived!'
+    if (model.stats.capacity > model.people) return 'A new neighbour is on the way'
+    return model.stats.need === 'Fun near homes'
+      ? 'Add fun near homes to grow'
+      : 'Build more ' + model.stats.need.toLowerCase() + ' to grow'
+  }
+  function ledger() {
+    if (onboard) return []
+    const { beds, jobs, fun, income } = model.stats
+    return [
+      '$' + model.money,
+      'Tax +$' + income + ' in ' + model.payday + 's',
+      model.people + ' Sprunkis',
+      beds + ' beds',
+      jobs + ' jobs',
+      fun + ' fun',
+    ]
+  }
+  function status() {
+    if (onboard) return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
+    if (held >= 0) {
+      const w = model.workers[held]
+      return (
+        cast[held].name +
+        ' · ' +
+        (w.home < 0 ? 'Needs a home' : w.job < 0 ? 'Needs a job' : w.play < 0 ? 'Needs fun' : 'Happy') +
+        ' · Release to drop'
+      )
+    }
+    if (notice > 0) return message
+    if (page === 'land') {
+      const sale = model.sale
+      return sale
+        ? 'Next expansion · ' + sale.people + ' Sprunkis and $' + sale.price
+        : 'You own the whole island'
+    }
+    return (
+      hints[tool] + (page === 'build' && tool !== 'grab' && tool !== 'erase' ? ' · ' + growth() : '')
+    )
+  }
+  function controls(): Button[] {
+    if (onboard) return [['exit', 'Leave ride', true]]
+    if (tool === 'ride')
+      return [
+        ['rideTrain', 'Ride train'],
+        ['rideCar', 'Ride car'],
+        ['build', 'Back to build'],
+      ]
+    if (page === 'land')
+      return model.sale
+        ? [
+            ['buy', 'Buy land\n$' + model.sale.price],
+            ['build', 'Back'],
+          ]
+        : [['build', 'Back']]
+    const list = page === 'travel' ? transport : page === 'luxury' ? leisure : tools
+    return list.map(([id, name]) => [id, name + (cost[id] ? '\n$' + cost[id] : ''), id === tool])
+  }
   return {
     world,
     sky: '#77d9ff',
     title: 'Sprunki City',
-    help: 'Pick Homes, Shops or Park, then paint plots. Builders move in automatically. Drag roads and rails to link tiles, then add a car or train. Select Ride and tap a vehicle. Drag to look around or turn your head in VR. Tap Leave ride to return. Your town saves on this browser.',
-    controls: () =>
-      onboard
-        ? [['exit', 'Leave ride', true]]
-        : tool === 'ride'
-          ? [
-              ['rideTrain', 'Ride train'],
-              ['rideCar', 'Ride car'],
-              ['build', 'Back to build'],
-            ]
-          : tools.map(([id, name]): Button => [id, name, id === tool]),
-    status: () =>
-      onboard
-        ? (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
-        : notice > 0
-          ? message
-          : model.people +
-            ' Sprunkis   •   ' +
-            (tool === 'ride'
-              ? 'Tap a train or car'
-              : tool === 'car'
-                ? 'Choose a road'
-                : tool === 'train'
-                  ? 'Choose a rail'
-                  : tool === 'erase'
-                    ? 'Tap to erase'
-                    : 'Drag to build'),
+    help: 'Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+    controls,
+    ledger,
+    status,
     action(k) {
+      letGo()
+      lightExpansion(k === 'land')
+      showCatchment(-1)
+      drag = -1
+      marker.visible = false
+      notice = 0
+      if (k === 'buy') {
+        if (model.expand()) {
+          refreshLand()
+          save()
+          sound(480, 1320, 0.43)
+          page = 'build'
+          tool = 'home'
+          info('New land is ready to build on!')
+        } else info(model.reason)
+        return
+      }
       if (k === 'rideTrain' || k === 'rideCar') {
         const v = model.units.find((v) => v.kind === (k === 'rideTrain' ? 'track' : 'road'))
         if (v) ride(v)
@@ -325,7 +553,11 @@ export function city({ actor, sound, book }: Parts): Game {
       if (k === 'exit' || k === 'build') {
         onboard = undefined
         cab.visible = false
+        page = 'build'
         tool = 'home'
+      } else if (k === 'land' || k === 'travel' || k === 'luxury') {
+        page = k
+        tool = k === 'travel' ? 'road' : k === 'luxury' ? 'fountain' : 'land'
       } else tool = k
       marker.children.forEach((m) => {
         ;(m as T.Mesh).material = highlight(colors[tool] ?? '#fffcdc')
@@ -334,12 +566,20 @@ export function city({ actor, sound, book }: Parts): Game {
       drag = -1
     },
     point(ray, down) {
-      if (onboard) return
+      if (onboard || page === 'land') return
+      if (held >= 0) return moveHeld(ray)
+      if (down && tool !== 'ride' && tool !== 'erase' && pick(ray)) return
+      if (tool === 'grab') {
+        marker.visible = false
+        if (down) info('Aim for a Sprunki and hold')
+        return
+      }
       const hit = ray.intersectPlane(floor, vec())
       if (!hit) return
       const x = Math.round(hit.x) + halfX,
         z = Math.round(hit.z) + halfZ
       const i = index(x, z)
+      showCatchment(i)
       marker.visible = i >= 0
       if (i < 0) {
         drag = -1
@@ -360,6 +600,7 @@ export function city({ actor, sound, book }: Parts): Game {
         else info('Tap a moving car or train')
         return
       }
+      if (tool === 'ride') return
       if (down) {
         edit(i)
         drag = ['car', 'train', 'ride'].includes(tool) ? -1 : i
@@ -377,6 +618,7 @@ export function city({ actor, sound, book }: Parts): Game {
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {
+      letGo()
       drag = -1
     },
     camera(aspect) {
@@ -391,7 +633,15 @@ export function city({ actor, sound, book }: Parts): Game {
       notice -= dt
       time += dt
       nextSave -= dt
+      const before = model.people
       const done = model.step(dt)
+      payday(dt)
+      if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
+      if (before !== model.people) {
+        info(cast[model.people - 1].name + ' moved in!')
+        sound(660, 1120, 0.19)
+      }
+      if (model.tax || model.grant || before !== model.people) save()
       if (done.length) {
         for (const i of done) settling[i].kick(5.8)
         sound(530, 960, 0.24)
@@ -401,27 +651,41 @@ export function city({ actor, sound, book }: Parts): Game {
         nextSave = 5
         save()
       }
-      model.cells.forEach(({ type, progress }, i) => {
+      model.cells.forEach(({ type }, i) => {
         if (!type) return
-        const g = plots[i]
-        const stretch = settling[i].step(dt)
-        if (type === 'home' || type === 'shop' || type === 'park') {
-          g.scale.y = (0.18 + 0.82 * progress) * (1 + stretch)
-          g.rotation.z = progress > 0 && progress < 1 ? 0.037 * Math.sin(time * 17) : 0
-        } else g.scale.y = 1 + stretch * 2
+        if (stage(i) !== stages[i]) {
+          redraw(i)
+          settling[i].kick(stages[i] >= 3 ? 5 : 2)
+        }
+        plots[i].scale.y = 1 + settling[i].step(dt)
       })
-      residents.forEach(({ root, hat, w }, i) => {
+      for (const wheel of wheels.values()) wheel.rotation.z = -time * 0.68
+      residents.forEach(({ root, body, hat, w, shade }, i) => {
+        shade.visible = i < model.people
         root.visible = i < model.people
         if (!root.visible) return
         const x = w.x - halfX,
           z = w.z - halfZ
         const cell = model.cells[index(Math.round(w.x), Math.round(w.z))]
         const base = cell?.type === 'track' ? 0.11 : 0.056
-        root.position.set(x, base + (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0), z)
+        const height = w.motion.height
+        body.scale.setScalar(T.MathUtils.damp(body.scale.x, w.held ? 1.34 : 0.79, 14, dt))
+        shade.position.set(x, base + 0.002, z)
+        shade.scale.set(0.38 + 0.07 * height, 0.3 + 0.05 * height, 1)
+        root.position.set(
+          x,
+          base + height + (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0),
+          z,
+        )
         hat.visible = w.work
-        root.rotation.x = onboard ? 0 : -0.59
-        root.rotation.z =
-          w.work && !w.walking ? 0.29 * Math.sin(time * 9) : 0.088 * Math.cos(time * 5 + i)
+        root.rotation.x = onboard ? 0 : -0.59 + height * w.motion.vz * 0.09
+        root.rotation.z = w.held
+          ? 0.18 * Math.sin(time * 9)
+          : height > 0
+            ? -height * w.motion.vx * 0.14
+            : w.work && !w.walking
+              ? 0.29 * Math.sin(time * 9)
+              : 0.088 * Math.cos(time * 5 + i)
         root.rotation.y = 0.54 * Math.sin(time * 1.5 + i)
       })
       for (const v of model.units) {

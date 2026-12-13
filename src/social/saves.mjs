@@ -26,6 +26,7 @@ export function packTown(save) {
       )
       .join(''),
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
+    [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
   ]
 }
 export function unpackTown(data) {
@@ -42,7 +43,17 @@ export function unpackTown(data) {
     return { type: n < 101 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 }
   })
   const units = data[2].slice(0, 12).map((u) => ({ kind: types[u?.[0]], at: u?.[1] }))
-  return town({ version: 1, people: data[0], plots, units }).save()
+  const [money, land, clock, arrival] = Array.isArray(data[3]) ? data[3] : []
+  return town({
+    version: data[3] ? 2 : 1,
+    people: data[0],
+    plots,
+    units,
+    money,
+    land,
+    clock: clock / 1000,
+    arrival: arrival / 1000,
+  }).save()
 }
 
 export function profiles(doc = document) {

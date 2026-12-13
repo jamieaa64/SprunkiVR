@@ -19,6 +19,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
   const strip = document.getElementById('tools')!,
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
+  const ledger = document.createElement('div')
+  ledger.id = 'city-ledger'
+  ledger.hidden = true
+  const counters = Array.from({ length: 6 }, () => document.createElement('span'))
+  ledger.append(...counters)
+  score.before(ledger)
+  let lastLedger = ''
   const buttons = new Map<string, HTMLButtonElement>()
   let actions: Button[] = []
   let lastScore = '',
@@ -42,11 +49,14 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
   function draw() {
     if (!game) return
     const text = game.status()
+    const data = game.ledger?.() ?? []
+    const summary = data.join(' ')
     const next = game.controls()
     const changed = next.length !== actions.length || next.some(([id], i) => id !== actions[i][0])
     if (
       !changed &&
       text === lastScore &&
+      summary === lastLedger &&
       next.every(([, label, on], i) => label === actions[i][1] && on === actions[i][2])
     )
       return
@@ -79,6 +89,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
         strip.append(button)
       }
     }
+    if (lastLedger !== summary) {
+      lastLedger = summary
+      ledger.hidden = !summary
+      data.forEach((value, i) => {
+        if (counters[i].textContent !== value) counters[i].textContent = value
+      })
+    }
     lastScore = text
     score.textContent = text
     c.clearRect(0, 0, 1800, 240)
@@ -94,13 +111,49 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
       c.stroke()
       c.fillStyle = ink
       c.font = '700 47px Fredoka,sans-serif'
-      c.fillText(label, x + w / 2, y + 51, w - 18)
+      const [name, price] = label.split('\n')
+      c.fillText(name, x + w / 2, y + (price ? 32 : 51), w - 18)
+      if (price) {
+        c.font = '700 37px Fredoka,sans-serif'
+        c.fillStyle = '#285941'
+        c.fillText(price, x + w / 2, y + 75, w - 12)
+      }
     }
-    pill(355, 7, 1090, text)
+    if (summary) {
+      const tints = ['#ffdf62', '#ffeaa0', '#fffdf5', '#94f1fd', '#ffb88b', '#a4f399']
+      let x = 9
+      data.forEach((value, i) => {
+        const width = [202, 370, 330, 228, 226, 206][i]
+        c.fillStyle = tints[i]
+        c.beginPath()
+        c.roundRect(x, 5, width, 52, 23)
+        c.fill()
+        c.fillStyle = ink
+        c.font = '700 40px Fredoka,sans-serif'
+        c.fillText(value, x + width / 2, 33, width - 10)
+        x += width + 9
+      })
+      c.fillStyle = '#24314e'
+      c.beginPath()
+      c.roundRect(125, 62, 1550, 53, 25)
+      c.fill()
+      c.fillStyle = '#fffdf5'
+      c.font = '700 39px Fredoka,sans-serif'
+      c.fillText(text, 900, 89, 1510)
+    } else pill(355, 7, 1090, text)
     const w = Math.min(350, 1800 / actions.length)
     actions.forEach(([id, title, selected], i) => {
       const el = buttons.get(id)!
-      if (el.textContent !== title) el.textContent = title
+      if (el.dataset.caption !== title) {
+        el.dataset.caption = title
+        const [label, price] = title.split('\n')
+        el.textContent = label
+        if (price) {
+          const small = document.createElement('small')
+          small.textContent = price
+          el.append(small)
+        }
+      }
       el.setAttribute('aria-pressed', String(!!selected))
       pill(900 + (i - actions.length / 2) * w + 7, 126, w - 14, title, selected)
     })
@@ -220,6 +273,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     if (down) pointer = id
     if (!down && typeof id === 'object' && id.handedness === 'left' && pointer === undefined) return
     game.point?.(ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert()), down)
+    if (down && mode === 'city') draw()
   }
   function up(id: number | XRInputSource) {
     if (pointer === id) {

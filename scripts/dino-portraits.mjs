@@ -22,7 +22,7 @@ try {
     const scene = new T.Scene()
     const camera = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10)
     camera.position.z = 3
-    const rigs = dinosaurs.map((_, i) => dinosaur(i))
+    const rigs = dinosaurs.map((_, i) => dinosaur(i, true))
     function portrait(i, x, y, size, angle, energy) {
       scene.clear()
       const rig = rigs[i]
@@ -32,7 +32,7 @@ try {
       const bounds = new T.Box3().setFromObject(rig.root, true)
       const width = bounds.max.x - bounds.min.x,
         height = bounds.max.y - bounds.min.y
-      const radius = (i === 2 ? 0.61 : 0.506) * Math.max(width, height)
+      const radius = (i === 2 ? 0.59 : 0.52) * Math.max(width, height)
       const cx = (bounds.max.x + bounds.min.x) / 2,
         cy = (bounds.max.y + bounds.min.y) / 2
       Object.assign(camera, {
