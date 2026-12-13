@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergedShapes } from '../shape'
 import { musician, black } from './catalog.mjs'
 import { visitor, littleRex } from './friends'
+import { EyePaint } from './eyes'
 import { dayFigure, type Walker } from './day'
 import { nightFigure } from './phase'
 export {
@@ -53,31 +54,23 @@ export function createPortrait(id: string, seconds: number, original = true) {
 }
 
 // Small non-singing crowd members have a fixed pose. Bake just the visible
-// parts once per character, preserving mapped materials such as the CRT.
+// parts once per character, preserving the painted eyes and the CRT display.
 const figures = new Map<string, T.Group>()
-const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.66 })
 function freeze(root: T.Group) {
   const result = new T.Group()
   root.updateMatrixWorld()
-  const pieces: T.BufferGeometry[] = []
+  const pieces: T.Mesh[] = []
   root.traverseVisible((node) => {
     if (!(node instanceof T.Mesh)) return
-    if (node.material.map) {
+    if (node.material.map || node.material instanceof EyePaint) {
       const part = node.clone(false)
       node.matrixWorld.decompose(part.position, part.quaternion, part.scale)
       result.add(part)
       return
     }
-    const geo: T.BufferGeometry = node.geometry.clone()
-    if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i))
-    geo.applyMatrix4(node.matrixWorld)
-    geo.deleteAttribute('uv')
-    const rgb = new Float32Array(geo.attributes.position.count * 3)
-    for (let i = 0; i < rgb.length; i += 3) node.material.color.toArray(rgb, i)
-    geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    pieces.push(geo)
+    pieces.push(node)
   })
-  result.add(new T.Mesh(mergeGeometries(pieces), paint))
+  result.add(mergedShapes(pieces, 'world'))
   return result
 }
 

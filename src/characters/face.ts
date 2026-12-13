@@ -1,14 +1,10 @@
 import * as T from 'three'
+import { eyes } from './eyes'
 import { shape } from '../shape'
 import { costume } from './choreography.mjs'
 
 const ink = '#181523'
 const eyeWhite = '#fffefa'
-const cap = (angle: number) => new T.SphereGeometry(1, 20, 9, 0, Math.PI * 2, 0, angle)
-const iris = cap(0.73)
-const white = cap(1.21)
-const center = cap(0.39)
-const lid = cap(Math.PI / 2)
 const line = new T.CapsuleGeometry(0.0038, 0.095, 4, 12)
 const smile = new T.TubeGeometry(
   new T.QuadraticBezierCurve3(
@@ -44,39 +40,11 @@ const wedge = new T.ExtrudeGeometry(grin, {
   bevelSegments: 2,
 })
 
-// All facial parts sit on the 3D head. The lids rotate around the eyeballs,
-// so the closed and half-closed poses also read correctly from the side.
-function eye(head: T.Group, index: number, side: number, color: string) {
-  const pivot = new T.Group()
-  head.add(pivot)
-  pivot.position.set(side * 0.085, 0.003, 0.16)
-  pivot.rotation.y = side * 0.385
-  pivot.scale.set(0.076, 0.076, 0.041)
-  shape(pivot, ink, 0, 0, 0, 1)
-  function layer(paint: string, radius: number, geometry: T.BufferGeometry) {
-    const mesh = shape(pivot, paint, 0, 0, 0, radius, radius, radius, geometry)
-    mesh.rotation.x = Math.PI / 2
-    return mesh
-  }
-  layer(eyeWhite, 1.008, white)
-  const pupil = layer(ink, 1.016, iris)
-  if (index === 17) layer(eyeWhite, 1.024, cap(0.5))
-  if (index === 7) pupil.position.x = side * 0.17
-  if (index === 9 && side === 1) pupil.geometry = cap(0.44)
-  if (index === 6) layer(eyeWhite, 1.024, center)
-  const topEdge = layer(ink, 1.035, lid)
-  const upper = layer(index === 6 ? ink : color, 1.043, lid)
-  const lower = index === 6 ? layer(ink, 1.053, lid) : null
+function eyebrow(head: T.Group, side: number) {
   const brow = shape(head, ink, side * 0.079, 0.099, 0.148, 1, 1, 1, arch)
   brow.rotation.order = 'YXZ'
   brow.rotation.set(-0.55, side * 0.45, side * 0.07)
-  return (angle: number, browHeight: number, squint: boolean) => {
-    topEdge.rotation.x = angle + 0.055
-    upper.rotation.x = angle
-    if (lower) {
-      lower.visible = squint
-      lower.rotation.x = Math.PI - 0.18
-    }
+  return (browHeight: number) => {
     brow.position.y = 0.099 + browHeight
     brow.position.z = 0.148 - browHeight * 0.7
   }
@@ -102,10 +70,12 @@ function mouth(head: T.Group) {
 }
 
 export function expression(head: T.Group, n: number, color: string, ears: T.Group[]) {
-  const eyes = [eye(head, n, -1, color), eye(head, n, 1, color)]
+  const pair = eyes(head, n, color)
+  const brows = [eyebrow(head, -1), eyebrow(head, 1)]
   const lips = mouth(head)
   function lids(angle: number, brow = 0, squint = false) {
-    for (const setEye of eyes) setEye(angle, brow, squint)
+    pair.pose(angle, squint)
+    for (const setBrow of brows) setBrow(brow)
   }
   // Each function translates one performer's Phase 1 costume into a pose.
   function kick(frame: number) {

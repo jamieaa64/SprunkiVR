@@ -132,6 +132,8 @@ The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Inc
 
 `npm run test:render` counts WebGL submissions and triangles over ten stereo frames in the Quest 3 emulator. Compare the same stage line-up with the same build settings. This measures work submitted to the renderer. Check frame pacing, comfort and hand tracking on a physical Quest as well.
 
+The animated eyes in Phase 1 use one curved surface per eye. Each pupil and lid is drawn on that surface so the colours stay together when the viewer moves. In Phase 2 the pupil, white and rim meet along shared edges. `npm run test:motion` checks both eye positions and six moving poses for every performer. It compares a 24-bit depth buffer with a 16-bit stress test to catch stripes caused by nearly overlapping surfaces. For a physical check, put Oren, Gray and Simon in the middle, let them sing and look slowly across the row. Repeat with Phase 2 enabled and Mr Black on a pad.
+
 Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` checks that the backdrop stays still, compares the middle of all 20 animated faces with the scenery visible and hidden from two eye positions, and checks that J and E return to their usual expressions. To save a preview, set `ARCADE_PREVIEW` to an existing output directory.
 
 ### Static hosting and Vercel
@@ -161,6 +163,7 @@ npm run test:arcade
 npm run test:multiplayer
 npm run test:render
 npm run test:night
+npm run test:motion
 ```
 
 The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.

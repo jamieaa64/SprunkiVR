@@ -17,6 +17,7 @@
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:render": "node tests/render-cost.mjs",
     "test:night": "node tests/night.mjs",
+    "test:motion": "node tests/stage-motion.mjs",
     "test:multiplayer": "node tests/multiplayer.mjs"
   },
   "dependencies": {

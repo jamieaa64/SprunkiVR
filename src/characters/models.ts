@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { shape } from '../shape'
+import { shape, groupShapes } from '../shape'
 import { computerFrame } from './choreography.mjs'
 
 const cone = new T.ConeGeometry(1, 1, 16)
@@ -195,6 +195,7 @@ export function costumeParts(body: T.Group, head: T.Group, n: number, color: str
       shape(crown, '#00ff15', -0.048, 0.171, 0.075, 0.159, 0.091, 0.136)
       head.position.y = 0.386
     }
+    groupShapes(crown)
     const face = new T.Group()
     head.add(face)
     face.position.set(0, n === 11 ? 0 : -0.12, n === 11 ? 0.175 : 0.106)
@@ -277,6 +278,7 @@ export function costumeParts(body: T.Group, head: T.Group, n: number, color: str
     shape(head, '#050066', 0, 0.025, -0.067, 0.247, 0.248, 0.208)
     shape(head, '#060080', 0, 0.021, -0.011, 0.224, 0.23, 0.176)
   }
+  groupShapes(crown)
   return (t: number, a: number) => {
     const swing = t < 0 ? 0 : Math.sin((t * Math.PI) / 0.6)
     switch (n) {

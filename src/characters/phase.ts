@@ -45,19 +45,27 @@ function eye(
   white = bone,
   height = 1,
 ) {
-  p.orb(ink, x, y, z, r + 6, (r + 6) * height, r * 0.59)
-  p.orb(white, x, y, z + 6, r, r * height, r * 0.62)
+  // Adjacent bands meet at matching latitudes on one curved eye. The
+  // previous three nested ellipsoids cut through one another at the rim.
+  const radius = r + 6
+  const rim = Math.asin(r / radius)
+  // OWAKCX's enlarged pupil would otherwise leave a sub-pixel white halo.
+  const iris = pupil >= 0.98 ? rim : Math.asin((r * pupil) / radius)
+  const depth = 6 + r * 0.62
+  function band(color: string, start: number, end: number) {
+    const rows = Math.max(2, Math.ceil((end - start) * 5))
+    const globe = new T.SphereGeometry(1, 24, rows, 0, Math.PI * 2, start, end - start)
+    globe.rotateX(Math.PI / 2).scale(radius, radius * height, depth)
+    p.solid(color, globe.translate(x, y, z))
+  }
+  band(ink, rim, Math.PI)
+  if (iris < rim) band(white, iris, rim)
   if (pupil) {
-    p.orb(deep, x, y, z + 12 + r * 0.44, r * pupil, r * pupil * height, r * 0.29)
-    p.oval(
-      '#ffffff',
-      x - r * pupil * 0.34,
-      y + r * pupil * 0.4,
-      z + 12 + r * 0.735,
-      r * 0.088,
-      r * 0.126,
-      4,
-    )
+    band(deep, 0, iris)
+    const shineX = -r * pupil * 0.34
+    const shineY = r * pupil * 0.4
+    const surface = depth * Math.sqrt(1 - (shineX ** 2 + shineY ** 2) / radius ** 2)
+    p.oval('#ffffff', x + shineX, y + shineY * height, z + surface, r * 0.088, r * 0.126, 6)
   }
 }
 function streak(p: Sculpt, x: number, y: number, z: number, len: number, c = red) {

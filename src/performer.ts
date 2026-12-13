@@ -30,7 +30,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   const landing = spring()
   let lastSlot = home
   let wasWaiting = false
-  let nightEnergy = 0
+  let smoothedEnergy = 0
   let onStage = false
   let sinceChange = Infinity
   function animate(
@@ -44,7 +44,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   ) {
     const active = slot !== home
     if (slot !== lastSlot) {
-      nightEnergy = 0
+      smoothedEnergy = 0
       landing.reset()
       if (slot >= 0 && lastSlot !== home) landing.kick(-4)
       lastSlot = slot
@@ -84,11 +84,15 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       body.add(model.root)
       current = model
     }
-    // Preserve the onset but soften rapid changes in the sampled envelope.
-    if (frame.night && time >= 0)
-      nightEnergy = T.MathUtils.damp(nightEnergy, amplitude, amplitude > nightEnergy ? 26 : 13, frame.dt)
-    else nightEnergy = 0
-    model.animate(time, frame.night ? nightEnergy : amplitude, frame.xr, walker)
+    // Smooth the sampled loudness between headset frames. Keep costume
+    // changes on the audio clock, with a faster attack for the daytime beats.
+    if (time < 0 || (!frame.xr && !frame.night)) smoothedEnergy = amplitude
+    else {
+      const attack = frame.night ? 26 : 46
+      const rate = amplitude > smoothedEnergy ? attack : attack / 2
+      smoothedEnergy = T.MathUtils.damp(smoothedEnergy, amplitude, rate, frame.dt)
+    }
+    model.animate(time, smoothedEnergy, frame.xr, walker)
   }
   return { root, bench, label, animate, id, name, tileColor }
 }

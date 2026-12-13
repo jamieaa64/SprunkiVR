@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { shape } from '../shape'
+import { shape, groupShapes } from '../shape'
 import { expression } from './face'
 import { costumeParts } from './models'
 import { musician } from './catalog.mjs'
@@ -100,6 +100,9 @@ export function dayFigure(id: string, local = true) {
     for (let i = -1; i <= 1; i++)
       shape(features, '#77ba42', i * 0.04, 0.207, 0, 0.036, 0.085, 0.036).rotation.z = -i * 0.79
   }
+
+  groupShapes(features)
+  for (const ear of ears) groupShapes(ear)
 
   function animate(time: number, amplitude: number, xr = false, walker?: Walker) {
     head.rotation.x = xr ? 0.06 : -0.248
