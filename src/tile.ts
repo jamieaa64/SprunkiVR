@@ -69,6 +69,34 @@ function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: st
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
 
+let sheet: HTMLImageElement | undefined
+function dinosaurIcon(index: number, color: string, spent: boolean) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  const texture = new T.CanvasTexture(canvas)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 4
+  ctx.fillStyle = spent ? '#e0eae2' : color
+  ctx.fillRect(0, 0, 256, 256)
+  ctx.fillStyle = '#fffdf6c9'
+  ctx.beginPath()
+  ctx.arc(128, 127, 113, 0, 2 * Math.PI)
+  ctx.fill()
+  if (!sheet) {
+    sheet = new Image()
+    sheet.src = './dinosaurs.webp'
+  }
+  function paint() {
+    if (spent) ctx.filter = 'grayscale(1)'
+    ctx.drawImage(sheet!, (index % 5) * 256, Math.floor(index / 5) * 256, 256, 256, 11, 11, 234, 234)
+    texture.needsUpdate = true
+  }
+  if (sheet.naturalWidth) paint()
+  else sheet.addEventListener('load', paint, { once: true })
+  return new T.MeshBasicMaterial({ map: texture, fog: false })
+}
+
 export function makeTile(root: T.Group, bench: T.Group, index: number, local: boolean, color: string) {
   const ready = icon(index, 'a', local, color)
   const held = icon(index, 'b', local, color)
@@ -82,7 +110,18 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
   }
   const { group, face } = block(root, color, ready)
   const used = icon(index, 'c', local, '#e0eae2')
-  const spent = block(bench, '#e0eae2', used).group
+  const { group: spent, face: usedFace } = block(bench, '#e0eae2', used)
+  let portrait: T.MeshBasicMaterial | undefined, grey: T.MeshBasicMaterial | undefined
+  let dinosaur = false
+  function setDinosaur(tint?: string) {
+    dinosaur = !!tint
+    if (tint) {
+      portrait ??= dinosaurIcon(index, tint, false)
+      grey ??= dinosaurIcon(index, tint, true)
+    }
+    ;(face.material[0] as T.MeshLambertMaterial).color.set(tint ?? color)
+    usedFace.material[1] = dinosaur ? grey! : used
+  }
   spent.rotation.x = -0.58
   spent.position.y = 0.239
   spent.scale.setScalar(0.84)
@@ -110,7 +149,7 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     badge.visible = waiting
     group.visible = !active || progress < 0.36
     if (!group.visible) return
-    face.material[1] = dragging ? held : ready
+    face.material[1] = dinosaur ? portrait! : dragging ? held : ready
     const lift = dragging ? 0 : focus ? 0.038 : 0
     group.position.y = 0.28 + lift
     group.rotation.x = dragging ? -0.32 : -0.61
@@ -118,5 +157,5 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     const size = active ? Math.max(0, 1 - progress / 0.36) : 1 + 0.19 * (1 - progress)
     group.scale.setScalar(size * (dragging ? 0.86 : focus ? 1.045 : 1))
   }
-  return update
+  return { update, setDinosaur }
 }

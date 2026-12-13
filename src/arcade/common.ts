@@ -5,7 +5,7 @@ import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'blaster' | 'hop' | 'city'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city'
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }

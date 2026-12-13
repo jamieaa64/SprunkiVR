@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { home } from './mix.mjs'
 import { spring } from './physics.mjs'
+import { dinosaurs } from './characters/dinosaurs.mjs'
+import { dinosaur } from './characters/dinosaur'
 import { makeTile } from './tile'
 import { createSprunki } from './characters'
 import { black, cast, synthCast } from './characters/catalog.mjs'
@@ -21,11 +23,25 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   label.title = name + ' · ' + part
   document.querySelector('#names')!.append(label)
 
+  let dino = false
+  function setDinosaur(on: boolean) {
+    if (!dinosaurs[index] || on === dino) return
+    dino = on
+    const entry = dinosaurs[index]
+    label.textContent = on ? entry.name : name
+    label.title = on ? entry.name + ' · ' + entry.call + ' / ' + entry.instrument : name + ' · ' + part
+    label.style.setProperty('--color', on ? entry.color : tileColor)
+    tile.setDinosaur(on ? entry.color : undefined)
+    lastSlot = home
+    onStage = false
+    sinceChange = Infinity
+  }
+
   // Build each phase only when first placed. Keeping the two rigs under
   // one pivot preserves drag position, entrance scale and meadow movement.
   const body = new T.Group()
   root.add(body)
-  const models = new Map<boolean, ReturnType<typeof createSprunki>>()
+  const models = new Map<boolean | 'dino', ReturnType<typeof createSprunki>>()
   let current: ReturnType<typeof createSprunki> | undefined
   const landing = spring()
   let lastSlot = home
@@ -59,7 +75,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       label.classList.toggle('waiting', waiting)
       wasWaiting = waiting
     }
-    tile(active, held, focus, progress, waiting)
+    tile.update(active, held, focus, progress, waiting)
     body.visible = active
     if (!active) return
 
@@ -74,10 +90,11 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     body.position.y = Math.sin(progress * Math.PI) * 0.055 + (focus && !held ? 0.014 : 0)
     const time = waiting || walker ? -1 : frame.seconds
     const amplitude = waiting || walker ? 0 : energy
-    let model = models.get(frame.night)
+    const key = dino ? 'dino' : frame.night
+    let model = models.get(key)
     if (!model) {
-      model = createSprunki(id, frame.night ? 2 : 1, local)
-      models.set(frame.night, model)
+      model = dino ? dinosaur(index) : createSprunki(id, frame.night ? 2 : 1, local)
+      models.set(key, model)
     }
     if (current !== model) {
       body.clear()
@@ -94,5 +111,18 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     }
     model.animate(time, smoothedEnergy, frame.xr, walker)
   }
-  return { root, bench, label, animate, id, name, tileColor }
+  return {
+    root,
+    bench,
+    label,
+    animate,
+    id,
+    setDinosaur,
+    get name() {
+      return dino ? dinosaurs[index].name : name
+    },
+    get tileColor() {
+      return dino ? dinosaurs[index].color : tileColor
+    },
+  }
 }

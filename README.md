@@ -1,6 +1,6 @@
 # SprunkiVR
 
-SprunkiVR runs on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. Solo games run from static files. Two-player games use a small invitation service and a direct browser connection. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and three more games, all in the same browser tab.
+SprunkiVR runs on desktop, tablet and Quest 3 using Three.js, WebXR and Web Audio. Solo games run from static files. Two-player games use a small invitation service and a direct browser connection. The `v0.1` tag preserves the original 19-performer stage. Version 0.2 adds an optional Phase 2 setting and four more games, all in the same browser tab.
 
 ## Start on the Mac
 
@@ -33,7 +33,7 @@ The browser stores these as first-party cookies with a one-year lifetime. Cleari
 4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J and the other player gets the remaining hero. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload or lost connection also ends the session. Create a new code to reconnect.
 
-In **Vanilla** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
+In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 
 In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the flag. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
@@ -48,6 +48,14 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 - The visitors chat with J and E and occasionally with each other. Oren and Pinki sometimes share a kiss. Dragging someone interrupts a meeting.
 - Drag J, E or the little T-rex along the far bank. Lift and flick to toss, or pause before letting go for a gentle landing. A throw can bounce off an edge or nudge another walker. Sprunkis can also slide and bounce when dropped onto the meadow. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
 - On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
+
+### Dinosaur Jam
+
+Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. On Quest, point at a tile or a performer to see its name in the timer. This game always stays in daylight.
+
+Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
+
+The cast and musical parts are in [dinosaurs.mjs](src/characters/dinosaurs.mjs). After changing the models or cast order, run `node scripts/dino-portraits.mjs` with Chrome installed to update the two WebP images from the rigs. The audio renders on demand in a worker.
 
 ### Allowing Phase 2
 
@@ -164,6 +172,7 @@ npm run test:multiplayer
 npm run test:render
 npm run test:night
 npm run test:motion
+npm run test:dino
 ```
 
 The multiplayer test opens two isolated Chrome sessions and verifies cookie reloads and profile switching, rejection and approval, handoffs in both directions, both arcade games, cancelling a maths check and recovering the solo mix. A second session pairs a simulated Quest controller with an on-screen player. With both Wi-Fi servers running, run `SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer` to use the Quest and tablet addresses on the Mac. This mode accepts the temporary certificate for the local test. Check the physical devices separately.

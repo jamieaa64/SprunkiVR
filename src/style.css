@@ -414,7 +414,7 @@ h2 {
   background: #ffe266;
   color: var(--ink);
 }
-#vanilla {
+:is(#vanilla, #dino) {
   display: grid;
   width: 100%;
   height: auto;
@@ -435,13 +435,13 @@ h2 {
   border: 0.5cqw solid var(--ink);
   border-radius: 3.3cqw;
 }
-#vanilla span {
+:is(#vanilla, #dino) span {
   text-align: left;
   font-size: 5.1cqw;
   padding-left: 2cqw;
   font-weight: 700;
 }
-#vanilla strong {
+:is(#vanilla, #dino) strong {
   background: #ffe266;
   border: 0.5cqw solid var(--ink);
   border-radius: 8cqw;
@@ -770,4 +770,60 @@ h2 {
 
 #choices.paired.collection {
   grid-template-columns: repeat(2, 1fr);
+}
+
+#choices.duet {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.duet #phase {
+  grid-column: 1/-1;
+}
+.duet :is(#vanilla, #dino) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.duet :is(#vanilla, #dino) span {
+  padding: 0;
+  font-size: 4.2cqw;
+}
+.duet :is(#vanilla, #dino) strong {
+  margin: 0 0 0.6cqw;
+  padding: 0.4cqw 5cqw;
+  font-size: 3.35cqw;
+}
+.duet #dino strong {
+  background: #88edbe;
+}
+#choices.duet img,
+.duet #thumbnail {
+  aspect-ratio: 1.55;
+  object-fit: cover;
+  width: 100%;
+  border-radius: 3cqw;
+}
+#dino-sound {
+  display: none;
+}
+body[data-game='dino'] #dino-sound {
+  display: flex;
+  background: #89f0c4;
+  white-space: nowrap;
+  min-width: 6.8em;
+}
+body[data-game='dino'] #names.full .name {
+  padding: 2px 3px;
+  font-size: min(1.46vh, 1vw);
+  letter-spacing: -0.02em;
+}
+@media (max-width: 720px) {
+  body[data-game='dino'] #hint {
+    font-size: 12px;
+    line-height: 1.1;
+    padding: 0 5px;
+  }
+  body[data-game='dino'] #dino-sound {
+    padding: 0 7px;
+    min-width: 5.3em;
+  }
 }

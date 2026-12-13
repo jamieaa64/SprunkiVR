@@ -26,11 +26,11 @@ export function makeTimer(scene: T.Scene) {
     ctx.fill()
   }
   let last = ''
-  return (seconds: number, running: boolean, xr: boolean, duration: number) => {
+  return (seconds: number, running: boolean, xr: boolean, duration: number, name = '') => {
     display.visible = xr
     canvas.hidden = xr
     const { loop, left, beat } = ticker(seconds, duration)
-    const key = [loop, left, beat, running, duration].join('-')
+    const key = [loop, left, beat, running, duration, name].join('-')
     if (key === last) return
     last = key
     canvas.setAttribute(
@@ -48,18 +48,20 @@ export function makeTimer(scene: T.Scene) {
     ctx.fillStyle = ink
     ctx.fillText(running ? 'Loop ' + loop : 'Ready', 88, 57)
     ctx.fillText(left.toFixed(1) + 's', 596, 57)
-    for (let i = 0; i < 16; i++) {
-      const active = running && i <= beat
-      const h = running && i === beat ? 59 : i % 4 === 0 ? 45 : 36
-      rect(
-        162 + i * 22 + Math.floor(i / 4) * 7,
-        56 - h / 2,
-        16,
-        h,
-        8,
-        active ? (i === beat ? '#fb8b23' : loop === 1 ? '#7853ec' : '#079b87') : '#c5ccdb',
-      )
-    }
+    if (name) ctx.fillText(name, 340, 57, 360)
+    else
+      for (let i = 0; i < 16; i++) {
+        const active = running && i <= beat
+        const h = running && i === beat ? 59 : i % 4 === 0 ? 45 : 36
+        rect(
+          162 + i * 22 + Math.floor(i / 4) * 7,
+          56 - h / 2,
+          16,
+          h,
+          8,
+          active ? (i === beat ? '#fb8b23' : loop === 1 ? '#7853ec' : '#079b87') : '#c5ccdb',
+        )
+      }
     texture.needsUpdate = true
   }
 }

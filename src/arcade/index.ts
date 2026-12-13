@@ -141,11 +141,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     game = undefined
     actions = []
     lastScore = ''
-    const active = m !== 'vanilla'
+    const active = m !== 'vanilla' && m !== 'dino'
     document.body.classList.toggle('arcade', active)
     document.body.dataset.game = m
     table.visible = active
-    if (m === 'vanilla') return
+    if (!active) return
     const { book, room } = parts
     const id = book.active + m + (m === 'city' ? '' : who)
     if (room.live) {

@@ -1,3 +1,4 @@
+import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
 import { types, cols, rows, town } from '../arcade/town.mjs'
@@ -72,6 +73,8 @@ export function profiles(doc = document) {
     return {
       name: initial(raw?.name) || 'ABC'[i],
       mix: validMix(raw?.mix) ? raw.mix : cast.map(() => home),
+      dinoMix: validMix(raw?.dinoMix) ? raw.dinoMix : cast.map(() => home),
+      sound: soundModes.includes(raw?.sound) ? raw.sound : soundModes[0],
       town: unpackTown(raw?.city),
       hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 43 ? raw.hop : 0,
       blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
@@ -107,10 +110,16 @@ export function profiles(doc = document) {
       persist()
       return true
     },
-    mix(positions) {
+    sound(mode) {
+      if (!soundModes.includes(mode)) return
+      list[active].sound = mode
+      persist()
+    },
+    mix(positions, dino = false) {
+      const key = dino ? 'dinoMix' : 'mix'
       const next = positions.slice(0, cast.length)
-      if (!validMix(next) || next.every((p, i) => list[active].mix[i] === p)) return
-      list[active].mix = next
+      if (!validMix(next) || next.every((p, i) => list[active][key][i] === p)) return
+      list[active][key] = next
       persist()
     },
     best(mode, n) {

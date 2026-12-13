@@ -1,6 +1,8 @@
 import { soundURL, band, black } from './characters/catalog.mjs'
 import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
+import { sampleRate } from './dino-audio.mjs'
+
 // A portable original sound bank for a checkout without the local project.
 function synth(ctx: AudioContext, part: number) {
   const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * phrase * 2), ctx.sampleRate)
@@ -56,12 +58,13 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean) {
   return buffer
 }
 
-type Voice = { node?: AudioBufferSourceNode; start?: number; gain: GainNode; energy?: Float32Array }
+type Track = { audio: AudioBuffer; energy: Float32Array; music?: Float32Array }
+type Voice = { node?: AudioBufferSourceNode; start?: number; gain: GainNode; track?: Track }
 
 // A short amplitude envelope lets percussion, vocals and effects react to their
 // own recorded accents without a live analyser or frame-rate dependent clock.
-function envelope(buffer: AudioBuffer) {
-  const pcm = buffer.getChannelData(0)
+function envelope(buffer: AudioBuffer, channel = 0) {
+  const pcm = buffer.getChannelData(channel)
   const levels = new Float32Array(Math.round(buffer.duration * 50))
   const stride = Math.round(buffer.sampleRate / 50)
   let peak = 0.001
@@ -78,12 +81,64 @@ export class Band {
   private ctx?: AudioContext
   private master?: GainNode
   private starting?: Promise<void>
-  private tracks = new Map<number, Promise<{ audio: AudioBuffer; energy: Float32Array }>>()
+  private tracks = new Map<number, Promise<Track>>()
   private voices = new Map<number, Voice>()
   private clock: { epoch: number | null; cues: (number | null)[] } = { epoch: null, cues: [] }
   muted = false
   original = false
 
+  private dino = false
+  private sound = 'Calls'
+  private worker?: Worker
+  private jobs = new Map<number, { resolve: (track: Track) => void; pending: Promise<Track> }>()
+  private stems?: GainNode[]
+
+  switchDinosaurs(on: boolean, sound: string) {
+    if (this.dino !== on) {
+      this.sync([])
+      this.tracks.clear()
+      this.dino = on
+    }
+    this.dinosaurSound(sound)
+  }
+
+  dinosaurSound(sound: string) {
+    this.sound = sound
+    this.stems?.forEach((stem, i) => {
+      const level = sound === 'Blend' ? (i ? 0.85 : 0.61) : Number(sound === (i ? 'Music' : 'Calls'))
+      stem.gain.setTargetAtTime(level, this.ctx!.currentTime, 0.018)
+    })
+  }
+
+  private dinosaurTrack(i: number) {
+    const job = this.jobs.get(i)
+    if (job) return job.pending
+    const ctx = this.ctx!
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./dino-worker.mjs', import.meta.url), { type: 'module' })
+      this.worker.onmessage = ({ data: { index, stems } }) => {
+        const audio = ctx.createBuffer(2, stems[0].length, sampleRate)
+        audio.copyToChannel(stems[0], 0)
+        audio.copyToChannel(stems[1], 1)
+        this.jobs.get(index)!.resolve({ audio, energy: envelope(audio), music: envelope(audio, 1) })
+        this.jobs.delete(index)
+      }
+      this.worker.onerror = () => {
+        for (const [index, job] of this.jobs) {
+          const audio = synth(ctx, index % 3)
+          job.resolve({ audio, energy: envelope(audio) })
+        }
+        this.jobs.clear()
+        this.worker?.terminate()
+        this.worker = undefined
+      }
+    }
+    let done!: (t: Track) => void
+    const pending = new Promise<Track>((resolve) => (done = resolve))
+    this.jobs.set(i, { resolve: done, pending })
+    this.worker.postMessage(i)
+    return pending
+  }
   private night = false
   get duration() {
     return this.night ? nightPhrase : phrase
@@ -147,6 +202,7 @@ export class Band {
       }
     const ctx = this.ctx!
     const pending = (async () => {
+      if (this.dino) return this.dinosaurTrack(i)
       let audio: AudioBuffer
       try {
         audio = this.original ? await loadPart(ctx, i, this.night) : synth(ctx, i)
@@ -191,20 +247,33 @@ export class Band {
     this.clock.cues.forEach((cue, i) => {
       if (cue === null || this.voices.has(i)) return
       const gain = ctx.createGain()
-      gain.gain.value = this.original
-        ? [
-            0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26, 0.3,
-            0.25, 0.25, 0.25, 0.23,
-          ][i]
-        : [0.46, 0.4, 0.28][i]
-      gain.connect(this.master!)
+      gain.gain.value = this.dino
+        ? 0.32
+        : this.original
+          ? [
+              0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26,
+              0.3, 0.25, 0.25, 0.25, 0.23,
+            ][i]
+          : [0.46, 0.4, 0.28][i]
       const voice: Voice = { gain }
       this.voices.set(i, voice)
-      void Promise.all([this.load(i), this.starting]).then(([{ audio, energy }]) => {
+      void Promise.all([this.load(i), this.starting]).then(([track]) => {
+        const { audio } = track
         if (this.voices.get(i) !== voice) return
         const node = ctx.createBufferSource()
         voice.node = node
-        voice.energy = energy
+        voice.track = track
+        if (track.music) {
+          if (!this.stems) {
+            this.stems = [ctx.createGain(), ctx.createGain()]
+            for (const bus of this.stems) bus.connect(this.master!)
+            this.dinosaurSound(this.sound)
+          }
+          // The two buffer channels are independent mono stems, never left and right ears.
+          const splitter = ctx.createChannelSplitter(2)
+          gain.connect(splitter)
+          this.stems.forEach((bus, i) => splitter.connect(bus, i))
+        } else gain.connect(this.master!)
         node.buffer = audio
         node.loop = true
         node.connect(gain)
@@ -237,7 +306,10 @@ export class Band {
     return cue != null && (this.ctx!.currentTime < cue || !this.voices.get(index)?.node)
   }
   energy(index: number, seconds: number) {
-    const levels = this.voices.get(index)?.energy
-    return levels?.[Math.floor(seconds * 50) % levels.length] ?? 0
+    const track = this.voices.get(index)?.track
+    if (!track) return 0
+    const i = Math.floor(seconds * 50) % track.energy.length
+    if (!track.music || this.sound === 'Calls') return track.energy[i]
+    return this.sound === 'Music' ? track.music[i] : Math.max(track.energy[i], track.music[i])
   }
 }

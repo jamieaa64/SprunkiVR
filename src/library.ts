@@ -97,7 +97,7 @@ export function library(
   }
   function follow(mode: Mode, hero: Hero, night: boolean) {
     social = false
-    other = mode !== 'vanilla'
+    other = mode !== 'vanilla' && mode !== 'dino'
     if ((night || mode === 'blaster') && !allowed) {
       invitation = { mode, hero }
       open = true
@@ -195,7 +195,7 @@ export function library(
     if (notify && room.live) room.send({ type: 'menu' })
     open = true
     reset()
-    category(selected !== 'vanilla')
+    category(selected !== 'vanilla' && selected !== 'dino')
   }
   function gate() {
     x = 8 + Math.floor(Math.random() * 10)
@@ -244,7 +244,7 @@ export function library(
       subtitle,
       picture: id,
       action() {
-        if (id === 'city' || id === 'vanilla') play(id)
+        if (id === 'city' || id === 'vanilla' || id === 'dino') play(id)
         else {
           choose = id
           if (id === 'blaster' && !allowed) gate()
@@ -274,6 +274,7 @@ export function library(
         ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
       ]
     const list = [entry('vanilla', 'Vanilla Phase 1', '')]
+    if (full) list.push(entry('dino', 'Dinosaur Jam', ''))
     if (full)
       list.push({
         id: 'phase',
@@ -363,6 +364,9 @@ export function library(
             y = 208
             w = room.live ? 570 : 372
             h = 597
+          } else if (full && i < 2) {
+            x += i * 594
+            w = 570
           } else if (i) {
             y = 764
             h = 112
@@ -390,20 +394,24 @@ export function library(
     } else {
       panel.position.set(0, 3.04, -2.67)
       panel.rotation.x = 0
-      panel.scale.set(3.75, 0.25, 1)
+      const dino = selected === 'dino'
+      const width = dino ? 4.7 : 3.75
+      panel.scale.set(width, 0.25, 1)
       function tool(x: number, label: string, action: () => void, lit = false) {
-        const left = 600 + x * 320 - 74
-        pill(left, 7, 148, 66, lit ? '#ffe266' : '#fffdf5', label, 29)
-        hits.push({ x: left, y: 0, w: 148, h: 80, action })
+        const w = dino ? 130 : 148
+        const left = 600 + (x * 1200) / width - w / 2
+        pill(left, 7, w, 66, lit ? '#ffe266' : '#fffdf5', label, 29)
+        hits.push({ x: left, y: 0, w, h: 80, action })
       }
-      const music = selected === 'vanilla'
+      const music = selected === 'vanilla' || dino
       tool(-0.92, 'Games', games, true)
       if (music) {
-        tool(-1.44, 'Shuffle', () => byId('mix').click())
+        if (dino) tool(-2.04, '↻ ' + book.current.sound, () => byId('dino-sound').click(), true)
+        tool(dino ? -1.48 : -1.44, 'Shuffle', () => byId('mix').click())
         tool(0.92, 'Clear', () => byId('clear').click())
       }
       tool(
-        music ? 1.44 : 0.92,
+        music ? (dino ? 1.5 : 1.44) : 0.92,
         byId('sound').title,
         () => byId('sound').click(),
         byId('sound').title === 'Unmute',
@@ -435,6 +443,7 @@ export function library(
     byId('explain').hidden = !challenge
     shelf.className = challenge ? 'keypad' : choose ? 'heroes' : other ? 'collection' : 'regular'
     shelf.classList.toggle('paired', room.live)
+    shelf.classList.toggle('duet', full && !other && !choose && !challenge)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     for (const item of social ? [] : items()) {
@@ -458,7 +467,7 @@ export function library(
       const text = document.createElement('span')
       text.textContent = item.label
       b.append(text)
-      if (item.id === 'vanilla') {
+      if (item.id === 'vanilla' || item.id === 'dino') {
         const play = document.createElement('strong')
         play.textContent = '▶  Play'
         b.append(play)

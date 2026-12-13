@@ -242,7 +242,7 @@ try {
   }
   assert.equal(await labels.count(), 20)
   assert.equal(await page.locator('#phase').getAttribute('aria-pressed'), 'true')
-  await menuTap(600, 410)
+  await menuTap(300, 410)
   await press(1.1025, 0.88, -1.15)
   assert.equal(await labels.last().getAttribute('data-location'), 'stage')
   await press(-1.1025, 1.1, -1.51)
@@ -267,7 +267,7 @@ try {
   await page.waitForFunction(() => /[1-9]\d* changed/.test(document.querySelector('#score').textContent))
   await press(-0.92, 3.04, -2.67)
   await menuTap(300, 65)
-  await menuTap(600, 410)
+  await menuTap(300, 410)
   await press(-0.92, 3.04, -2.67)
   await menuTap(600, 820)
   assert.equal(await labels.count(), 19)
