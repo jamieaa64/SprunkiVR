@@ -1,0 +1,230 @@
+// This is a closed set of game controls. No player-supplied text, object keys,
+// browser events or commands are forwarded to the game.
+export const maxPacket = 16384
+const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
+const num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi
+const bit = (n) => n === 0 || n === 1
+const bool = (n) => typeof n === 'boolean'
+const vector = (a, n, max) => Array.isArray(a) && a.length === n && a.every((x) => num(x, -max, max))
+const keys = (m, ...fields) =>
+  Object.keys(m).length === fields.length + 1 && fields.every((k) => Object.hasOwn(m, k))
+const point = (p) => vector(p, 4, 25) && num(p[3], 0.01, 2)
+const controls = new Set(['auto', 'move', 'start', 'again', 'left', 'right', 'jump', 'pause'])
+
+function mix(m) {
+  if (!keys(m, 'list', 'night', 'elapsed') || !bool(m.night) || !num(m.elapsed, 0, 86400)) return false
+  if (!Array.isArray(m.list) || m.list.length !== 20) return false
+  const used = new Set()
+  for (const slot of m.list) {
+    if (!int(slot, -2, 6) || used.has(slot)) return false
+    if (slot >= 0) used.add(slot)
+  }
+  return m.list[19] !== -2 && (m.night || m.list[19] === -1)
+}
+function walkers(actors) {
+  if (!Array.isArray(actors) || actors.length > 23) return false
+  const seen = new Set()
+  for (const a of actors) {
+    if (!Array.isArray(a) || a.length !== 9) return false
+    const [id, x, z, h, angle, step, speed, talking, kiss] = a
+    if (
+      !int(id, 0, 22) ||
+      seen.has(id) ||
+      !num(x, -4, 4) ||
+      !num(z, -7, -2) ||
+      !num(h, 0, 6) ||
+      !num(angle, -Math.PI, Math.PI) ||
+      !num(step, 0, 2e6) ||
+      !num(speed, 0, 2) ||
+      !bit(talking) ||
+      !num(kiss, 0, 1)
+    )
+      return false
+    seen.add(id)
+  }
+  return true
+}
+
+// Match the two fixed pack() layouts. Validate counters, flags, actor indices
+// and transforms before a guest uses them in the renderer or a local record.
+function hopFrame(a) {
+  if (
+    a.length !== 109 ||
+    !int(a[1], 0, 10) ||
+    !int(a[2], 0, 27) ||
+    !bit(a[3]) ||
+    !int(a[4], -1, 1) ||
+    !int(a[5], 0, 43)
+  )
+    return false
+  for (let i = 6; i < 24; i += 9) {
+    if (
+      !num(a[i], -3, 44) ||
+      !num(a[i + 1], -4, 7) ||
+      !num(a[i + 2], -86400, 2) ||
+      !bit(a[i + 3]) ||
+      !num(a[i + 4], -1, 1) ||
+      !num(a[i + 5], -4, 4) ||
+      !num(a[i + 6], 0.1, 3) ||
+      !bit(a[i + 7]) ||
+      !bit(a[i + 8])
+    )
+      return false
+  }
+  for (let i = 24; i < 51; i++) if (!bit(a[i])) return false
+  if (!int(a[51], 0, 3) || !num(a[52], -1, a[0])) return false
+  for (let i = 53; i < a.length; i += 8) {
+    if (!int(a[i], -1, 1) || !num(a[i + 1], -10, a[0])) return false
+    for (const k of [i + 2, i + 5])
+      if (!num(a[k], -10, 50) || !num(a[k + 1], -5, 8) || !num(a[k + 2], -2, 2)) return false
+  }
+  return true
+}
+function blasterFrame(a) {
+  if (a.length !== 196 || !int(a[1], 0, 30) || !int(a[2], 0, 3) || !int(a[3], 1, 5) || !int(a[4], 0, 4))
+    return false
+  for (let i = 5; i < 21; i += 8) {
+    if (
+      !num(a[i], -6, 6) ||
+      !num(a[i + 1], -6, 6) ||
+      !num(a[i + 2], -7, 7) ||
+      !num(a[i + 3], -1, 1) ||
+      !bit(a[i + 4]) ||
+      !num(a[i + 5], -86400, 1) ||
+      !bit(a[i + 6]) ||
+      !bit(a[i + 7])
+    )
+      return false
+  }
+  for (let i = 21; i < 63; i += 3)
+    if (!bit(a[i]) || !num(a[i + 1], -10, 10) || !num(a[i + 2], -10, 10)) return false
+  for (let i = 63; i < a.length; i += 7) {
+    if (
+      !bit(a[i]) ||
+      !bit(a[i + 1]) ||
+      !num(a[i + 2], -12, 12) ||
+      !num(a[i + 3], -2, 8) ||
+      !num(a[i + 4], -12, 12) ||
+      !num(a[i + 5], -7, 7) ||
+      !num(a[i + 6], a[i] ? 0 : -0.25, 3)
+    )
+      return false
+  }
+  return true
+}
+function arcade(m, host) {
+  if (!keys(m, 'kind', 'data')) return false
+  const a = m.data
+  if (host)
+    return (
+      m.kind === 'frame' && Array.isArray(a) && num(a[0], 0, 86400) && (hopFrame(a) || blasterFrame(a))
+    )
+  switch (m.kind) {
+    case 'action':
+      return controls.has(a)
+    case 'up':
+      return a === 0
+    case 'input':
+      return vector(a, 4, 2) && bit(a[2]) && bit(a[3])
+    case 'point':
+      return vector(a, 7, 200) && bit(a[6]) && num(Math.hypot(a[3], a[4], a[5]), 0.99, 1.01)
+    default:
+      return false
+  }
+}
+
+export function validMessage(m, sender) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || !['host', 'guest'].includes(sender))
+    return false
+  const host = sender === 'host'
+  switch (m.type) {
+    case 'leave':
+    case 'menu':
+      return keys(m)
+    case 'clear':
+    case 'shuffle':
+    case 'ready':
+      return !host && keys(m)
+    case 'play':
+      return (
+        host &&
+        keys(m, 'mode', 'hero', 'enabled') &&
+        ['E', 'J'].includes(m.hero) &&
+        ['vanilla', 'dino', 'hop', 'blaster'].includes(m.mode) &&
+        bool(m.enabled) &&
+        (!m.enabled || m.mode === 'vanilla')
+      )
+    case 'mix':
+      return host && mix(m)
+    case 'walkers':
+      return host && keys(m, 'actors') && walkers(m.actors)
+    case 'arcade':
+      return arcade(m, host)
+    case 'toggle':
+      return !host && keys(m, 'i') && int(m.i, 0, 19)
+    case 'take':
+      return keys(m, 'i', 'handoff') && int(m.i, 0, 22) && bool(m.handoff)
+    case 'motion':
+      return keys(m, 'i', 'p') && int(m.i, 0, 22) && point(m.p)
+    case 'release':
+      return keys(m, 'i') && int(m.i, 0, 22)
+    case 'drop':
+      return (
+        (keys(m, 'i', 'slot', 'p') || (keys(m, 'i', 'slot', 'p', 'v') && vector(m.v, 3, 4))) &&
+        int(m.i, 0, 22) &&
+        point(m.p) &&
+        (m.slot === null || int(m.slot, -2, 6)) &&
+        !(m.i === 19 && m.slot === -2)
+      )
+    default:
+      return false
+  }
+}
+
+// Token buckets allow short bursts after a network stall. Apply the cheaper
+// traffic bound before JSON parsing, with a separate budget for button presses.
+function bucket(rate, capacity) {
+  let left = capacity,
+    last = 0
+  return (now, cost = 1) => {
+    left = Math.min(capacity, left + (Math.max(0, now - last) * rate) / 1000)
+    last = now
+    left -= cost
+    return left >= 0
+  }
+}
+export function receiver(sender, clock = () => performance.now()) {
+  const packets = bucket(185, 300),
+    bytes = bucket(256 * 1024, 448 * 1024),
+    actions = bucket(18, 32)
+  let recent = [],
+    closed = false
+  return (raw) => {
+    if (closed) return null
+    const now = clock()
+    if (typeof raw !== 'string' || raw.length > maxPacket || !packets(now) || !bytes(now, raw.length)) {
+      closed = true
+      return null
+    }
+    let m
+    try {
+      m = JSON.parse(raw)
+    } catch {}
+    if (!validMessage(m, sender)) {
+      recent = recent.filter((t) => now - t < 10000)
+      recent.push(now)
+      if (recent.length < 3) return undefined
+      closed = true
+      return null
+    }
+    const motion =
+      m.type === 'walkers' ||
+      m.type === 'motion' ||
+      (m.type === 'arcade' && ['frame', 'input', 'point'].includes(m.kind))
+    if (!motion && !actions(now)) {
+      closed = true
+      return null
+    }
+    return m
+  }
+}

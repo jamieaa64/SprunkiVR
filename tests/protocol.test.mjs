@@ -1,0 +1,95 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validMessage, receiver, maxPacket } from '../src/social/protocol.mjs'
+
+test('the two-player protocol accepts controls only from their assigned side', () => {
+  const host = [
+    { type: 'play', hero: 'E', mode: 'dino', enabled: false },
+    { type: 'mix', list: Array(20).fill(-1), night: false, elapsed: 0 },
+    { type: 'walkers', actors: [[0, 0.27, -4, 0.43, 1.57, 2, 0.33, 1, 0]] },
+  ]
+  const guest = [
+    { type: 'clear' },
+    { type: 'shuffle' },
+    { type: 'toggle', i: 18 },
+    { type: 'ready' },
+    { type: 'arcade', kind: 'input', data: [-1, 0.35, 1, 0] },
+    { type: 'arcade', kind: 'action', data: 'jump' },
+    { type: 'arcade', kind: 'point', data: [0, 2, 4, 0, 0, -1, 1] },
+    { type: 'arcade', kind: 'up', data: 0 },
+  ]
+  for (const m of host.concat(guest)) {
+    assert.equal(validMessage(m, 'host'), host.includes(m))
+    assert.equal(validMessage(m, 'guest'), guest.includes(m))
+  }
+  for (const side of ['host', 'guest']) {
+    for (const m of [
+      { type: 'menu' },
+      { type: 'leave' },
+      { type: 'take', i: 21, handoff: true },
+      { type: 'release', i: 21 },
+      { type: 'drop', i: 2, slot: 4, p: [0, 1, -4, 0.93], v: [0, 1, 0] },
+      { type: 'motion', i: 0, p: [0, 0.5, 0, 1] },
+    ])
+      assert.ok(validMessage(m, side))
+  }
+})
+test('no chat, unknown fields, invalid values or unbounded stage data', () => {
+  for (const m of [
+    null,
+    false,
+    {},
+    [],
+    { type: 'chat', text: 'hi' },
+    { type: 'menu', extra: 'hi' },
+    { type: 'arcade', kind: 'action', data: 'hello' },
+    { type: 'arcade', kind: 'input', data: [0, 0, 4, 0] },
+    { type: 'play', hero: 'A', mode: 'hop', enabled: false },
+    { type: 'take', i: 23, handoff: false },
+    { type: 'motion', i: 1, p: [0, NaN, 0, 1] },
+    { type: 'release', i: -1 },
+    { type: 'drop', i: 2, p: [0, 0, 0, 1], slot: 7 },
+    { type: 'drop', i: 19, p: [0, 0, 0, 1], slot: -2 },
+    { type: 'mix', list: Array(20).fill(1), night: false, elapsed: 0 },
+    {
+      type: 'walkers',
+      actors: [
+        [1, 0, -4, 0, 0, 0, 0, 0, 0],
+        [1, 0, -4, 0, 0, 0, 0, 0, 0],
+      ],
+    },
+    { type: 'walkers', actors: [[-1, 0, -4, 0, 0, 0, 0, 0, 0]] },
+    { type: 'arcade', kind: 'frame', data: Array(196).fill(0) },
+    { type: 'arcade', kind: 'frame', data: Array(109).fill(123) },
+  ]) {
+    for (const role of ['host', 'guest']) assert.equal(validMessage(m, role), false)
+  }
+})
+test('bad packets are dropped and a repeat offence or excessive traffic closes only that connection', () => {
+  let now = 0
+  const next = () => receiver('guest', () => now)
+  const read = next()
+  const valid = JSON.stringify({ type: 'ready' })
+  assert.equal(read('invalid'), undefined)
+  now += 11000
+  assert.equal(read('{}'), undefined)
+  assert.deepEqual(read(valid), { type: 'ready' })
+  assert.equal(read('{}'), undefined)
+  assert.equal(read('{}'), null)
+  assert.equal(read(valid), null)
+  assert.equal(next()(new Uint8Array(3)), null)
+  assert.equal(next()(' '.repeat(maxPacket + 1)), null)
+  const taps = next()
+  for (let i = 0; i < 32; i++) assert.ok(taps(valid))
+  assert.equal(taps(valid), null)
+  const aim = JSON.stringify({ type: 'arcade', kind: 'input', data: [1, 0, 1, 0] })
+  const stream = next()
+  for (let i = 0; i < 2400; i++) {
+    now += 1000 / 120
+    assert.ok(stream(aim))
+  }
+  const burst = next()
+  for (let i = 0; i < 300; i++) assert.ok(burst(aim))
+  assert.equal(burst(aim), null)
+  assert.ok(next()(valid))
+})

@@ -21,6 +21,7 @@ try {
   const { shots, result } = await page.evaluate(async (preview) => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { hop } = await import('/src/arcade/hop.ts')
+    const { validMessage } = await import('/src/social/protocol.mjs')
     const { cast, createFigure } = await import('/src/characters/index.ts')
     const make = (role) =>
       hop({ actor: (i) => createFigure(cast[i].id), sound() {}, room: { live: !!role, role } }, 'E')
@@ -94,6 +95,10 @@ try {
         check(frame.length === size && frame.every(Number.isFinite), 'fixed network frame')
         states.add(stage)
         if (pair) {
+          check(
+            validMessage({ type: 'arcade', kind: 'frame', data: frame }, 'host'),
+            'valid rescue data',
+          )
           guest.apply(frame)
           const peer = guest.pack()
           check(

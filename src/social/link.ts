@@ -1,3 +1,5 @@
+import { receiver } from './protocol.mjs'
+
 // Use the same origin only for introductions. After approval both browsers
 // exchange game state over an ordered, data-only WebRTC channel.
 type Invitation = {
@@ -139,13 +141,15 @@ export function link(events: {
         events.change()
       }
       c.onclose = timeout
+      const read = receiver(role === 'host' ? 'guest' : 'host')
       c.onmessage = (e) => {
         if (v !== version || state !== 'connected') return
         try {
-          if (typeof e.data !== 'string' || e.data.length > 16384) throw Error()
-          const m = JSON.parse(e.data)
-          if (m?.type === 'leave') leave('Other player left')
-          else if (typeof m?.type === 'string') events.receive(m)
+          const m = read(e.data)
+          if (m === null) return leave('Connection closed for invalid or excessive game data')
+          if (!m) return
+          if (m.type === 'leave') leave('Other player left')
+          else events.receive(m)
         } catch {
           leave('Invalid game message')
         }
