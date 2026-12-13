@@ -1,7 +1,7 @@
 import './style.css'
 import { fullscreen } from './fullscreen'
 import * as T from 'three'
-import { World, SessionMode, createSystem } from '@iwsdk/core'
+import { runtime } from './runtime'
 import { Band } from './music'
 import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
@@ -34,18 +34,10 @@ async function start() {
       : null
   fullscreen(element('fullscreen'))
   const band = new Band()
-  const [world] = await Promise.all([
-    World.create(element('scene'), {
-      xr: { sessionMode: SessionMode.ImmersiveVR, offer: 'none', features: { handTracking: true } },
-      features: { spatialUI: false },
-      input: { canvasPointerEvents: false },
-      render: { near: 0.03, far: 80 },
-    }),
-    band.prepare(),
-  ])
+  const world = runtime(element('scene'))
+  await band.prepare()
   const { scene, camera, renderer } = world
   const canvas = renderer.domElement
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   const stageScene = new T.Scene()
   scene.add(stageScene)
   const daylight = meadow(stageScene)
@@ -463,8 +455,16 @@ async function start() {
   }
   renderer.xr.addEventListener('sessionstart', () => {
     cancel()
+    camera.near = 0.03
+    camera.updateProjectionMatrix()
     layout()
     const session = renderer.xr.getSession()!
+    session.addEventListener('visibilitychange', () => {
+      if (session.visibilityState !== 'visible') {
+        games.resetInput()
+        if (drag) cancel()
+      }
+    })
     session.addEventListener('selectstart', (e) => {
       const r = target(e.frame, e.inputSource)
       if (r) grab(e.inputSource, r)
@@ -472,28 +472,27 @@ async function start() {
     session.addEventListener('selectend', (e) => {
       const r = target(e.frame, e.inputSource)
       if (r) release(e.inputSource, r)
+      else if (games.active) games.up(e.inputSource)
       else if (drag?.id === e.inputSource) cancel()
     })
     session.addEventListener('inputsourceschange', (e) => e.removed.forEach(removeRay))
   })
   renderer.xr.addEventListener('sessionend', () => {
+    games.resetInput()
     gloves.left.mesh.visible = gloves.right.mesh.visible = false
     for (const source of rays.keys()) removeRay(source)
     cancel()
     requestAnimationFrame(layout)
   })
-  let frameDelta = 1 / 72
-  world.onXRFrame((frame) => {
+  function xrInput(frame: XRFrame, dt: number) {
     const space = renderer.xr.getReferenceSpace()
-    if (!space) return
-    view.step(frameDelta, frame, space, games.active || menu.open)
+    if (!space || frame.session.visibilityState !== 'visible') return
+    view.step(dt, frame, space, games.active || menu.open)
     if (games.active && !menu.open) games.controllers(frame)
     gloves.left.mesh.visible = gloves.right.mesh.visible = false
     for (const source of frame.session.inputSources) {
       const side = source.handedness
       if (side === 'left' || side === 'right') {
-        const sdk = world.input.xr.visualAdapters[source.hand ? 'hand' : 'controller'][side].visual
-        if (sdk) sdk.model.visible = false
         gloves[side].update(frame, source, space)
       }
       const r = target(frame, source)
@@ -541,7 +540,7 @@ async function start() {
       dot.material.color.set(hit === home ? '#fff' : '#fff332')
     }
     hovered = Array.from(xrFocus.values()).find((i) => i !== home) ?? home
-  })
+  }
   simulator?.(renderer, world.player, (ray) => {
     if (menu.open || menu.hit(ray)) return menu.depth
     if (games.active) return ray.at(games.distance(ray), temp).z
@@ -555,7 +554,7 @@ async function start() {
   try {
     supported = (await navigator.xr?.isSessionSupported('immersive-vr')) ?? false
   } catch {}
-  element('vr').onclick = () => {
+  element('vr').onclick = async () => {
     if (!window.isSecureContext && location.protocol === 'http:' && location.port === '4173') {
       const secure = new URL('/', location.href)
       secure.protocol = 'https:'
@@ -578,13 +577,11 @@ async function start() {
           : 'Open this game in Quest Browser using HTTPS or a forwarded localhost port. Then choose Enter VR.',
       )
     band.unlock()
-    world.launchXR()
-    const check = window.setInterval(() => {
-      if (world.sessionRequestPending) return
-      clearInterval(check)
-      if (!world.session)
-        show('VR didn’t start', 'Check the browser’s VR permission and try Enter VR again.')
-    }, 250)
+    try {
+      await world.enter()
+    } catch {
+      show('VR didn’t start', 'Check the browser’s VR permission and try Enter VR again.')
+    }
   }
   element('help').onclick = () =>
     show(
@@ -630,49 +627,46 @@ async function start() {
     }
     cancel()
   }
-  class Performance extends createSystem({}) {
-    update(dt: number, time: number) {
-      const frame = {
-        dt,
-        seconds: band.seconds,
-        xr: renderer.xr.isPresenting,
-        original: band.original,
-        night,
-      }
-      frameDelta = dt
-      if (games.active && !menu.open) {
-        games.update(dt, frame.xr)
-        return
-      }
-      if (!frame.xr && view.step(dt, undefined, undefined, menu.open)) labels()
-      timer(frame.seconds, band.running, frame.xr, band.duration)
-      if (!drag) status()
-      if (night) dusk?.step(time, frame.xr)
-      walkers.update(dt, time, hovered)
-      players.forEach(
-        (p, i) =>
-          visible(i) &&
-          p.animate(
-            frame,
-            positions[i] !== home,
-            hovered === i,
-            drag?.player === i,
-            band.waiting(i),
-            band.energy(i, frame.seconds),
-            positions[i] === field ? walkers.actors[i + 3] : undefined,
-          ),
-      )
-      pods.forEach(({ marker, ring }, i) => {
-        const queued = band.waiting(positions.indexOf(i))
-        ring.visible = drag?.slot === i || queued
-        if (ring.visible)
-          ring.scale.setScalar(queued ? 0.95 + 0.06 * Math.cos((frame.seconds * 2 * Math.PI) / 0.3) : 1)
-        marker.visible = !ring.visible && !positions.includes(i)
-        marker.position.y = 0.193 + 0.012 * Math.sin(time * 2 + i)
-      })
+  world.run((dt, time, xrFrame) => {
+    if (xrFrame) xrInput(xrFrame, dt)
+    const frame = {
+      dt,
+      seconds: band.seconds,
+      xr: renderer.xr.isPresenting,
+      original: band.original,
+      night,
     }
-  }
-  world.registerSystem(Performance)
+    if (games.active && !menu.open) {
+      games.update(dt, frame.xr)
+      return
+    }
+    if (!frame.xr && view.step(dt, undefined, undefined, menu.open)) labels()
+    timer(frame.seconds, band.running, frame.xr, band.duration)
+    if (!drag) status()
+    if (night) dusk?.step(time, frame.xr)
+    walkers.update(dt, time, hovered)
+    players.forEach(
+      (p, i) =>
+        visible(i) &&
+        p.animate(
+          frame,
+          positions[i] !== home,
+          hovered === i,
+          drag?.player === i,
+          band.waiting(i),
+          band.energy(i, frame.seconds),
+          positions[i] === field ? walkers.actors[i + 3] : undefined,
+        ),
+    )
+    pods.forEach(({ marker, ring }, i) => {
+      const queued = band.waiting(positions.indexOf(i))
+      ring.visible = drag?.slot === i || queued
+      if (ring.visible)
+        ring.scale.setScalar(queued ? 0.95 + 0.06 * Math.cos((frame.seconds * 2 * Math.PI) / 0.3) : 1)
+      marker.visible = !ring.visible && !positions.includes(i)
+      marker.position.y = 0.193 + 0.012 * Math.sin(time * 2 + i)
+    })
+  })
 }
 start().catch((error) => {
   hint.textContent = 'Could not open the stage. Check WebGL 2 and reload.'

@@ -9,10 +9,14 @@ export function emulate(mode: string) {
   quest.quaternion.set(Math.sin(-0.224), 0, 0, Math.cos(-0.224))
   const panel = document.createElement('div')
   panel.id = 'simulation'
-  panel.innerHTML = '<span>Quest 3 · Drag with mouse</span><button></button><button>Exit VR</button>'
+  const label = document.createElement('span')
+  label.textContent = 'Quest 3 · Drag with mouse'
+  const swap = document.createElement('button'),
+    exit = document.createElement('button')
+  exit.textContent = 'Exit VR'
+  panel.append(label, swap, exit)
   panel.hidden = true
   document.body.append(panel)
-  const [swap, exit] = panel.querySelectorAll('button')
   const inputs = () => (quest.primaryInputMode === 'hand' ? quest.hands : quest.controllers)
   function position() {
     const { left, right } = inputs()

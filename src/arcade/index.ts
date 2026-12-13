@@ -106,19 +106,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     trigger = false
     game?.release?.()
   }
-  function stop() {
-    table.visible = false
+  function resetInput() {
     keys.clear()
     release()
     pointer = undefined
     padX = padZ = 0
-    ui.visible = false
   }
-  window.addEventListener('blur', () => {
-    keys.clear()
-    pointer = undefined
-    release()
-  })
+  function stop() {
+    table.visible = ui.visible = false
+    resetInput()
+  }
+  window.addEventListener('blur', resetInput)
   window.addEventListener('keydown', (e) => {
     if (
       !game ||
@@ -268,6 +266,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, parts: Parts
     },
     up,
     stop,
+    resetInput,
     controllers,
     hit,
     distance,

@@ -62,7 +62,17 @@ try {
     )
       icons.add(response.url())
   })
-  await page.goto(server.resolvedUrls.local[0])
+  await page.addInitScript(() => {
+    window.policyViolations = []
+    document.addEventListener('securitypolicyviolation', (e) =>
+      window.policyViolations.push(e.violatedDirective),
+    )
+  })
+  const pageResponse = await page.goto(server.resolvedUrls.local[0])
+  const headers = pageResponse.headers()
+  assert.match(headers['permissions-policy'], /xr-spatial-tracking=\(self\)/)
+  assert.match(headers['content-security-policy'], /script-src 'self';/)
+  assert.equal(headers['x-content-type-options'], 'nosniff')
   const local = await (await page.request.get(new URL('/band/available', page.url()).href)).json()
   assert.equal(local, !standalone)
   await page.waitForSelector('#vanilla:visible')
@@ -285,6 +295,7 @@ try {
   await count(1)
   await page.evaluate(() => session.end())
   await page.waitForSelector('.name:visible')
+  assert.deepEqual(await page.evaluate(() => window.policyViolations), [])
   assert.deepEqual(errors, [])
   console.log('Emulated Quest 3 session, controller drag, trigger removal, hand pinch and exit passed')
 } finally {
