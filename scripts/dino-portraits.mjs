@@ -120,8 +120,8 @@ try {
           Math.floor(i / 5) * 256,
           256,
           key === 'dino' ? (i % 2 ? -0.34 : 0.34) : 0.1,
-          0.3,
-          pack.cards[i].id === 'computer' ? -1 : 0.26,
+          key === 'sprunki' ? 0 : 0.3,
+          key === 'sprunki' ? -1 : 0.26,
         )
       }
       out.push(canvas.toDataURL('image/webp', 0.94))
@@ -135,7 +135,8 @@ try {
     'public/sprunkis-night.webp',
     'public/dinosaurs-night.webp',
   ].entries())
-    await writeFile(path, Buffer.from(images[i].split(',')[1], 'base64'))
+    if (!process.argv.includes('--sprunkis') || path.startsWith('public/sprunkis'))
+      await writeFile(path, Buffer.from(images[i].split(',')[1], 'base64'))
 } finally {
   await browser.close()
   await server.close()

@@ -61,6 +61,19 @@ try {
       for (let start = 0; start < roster.length; start += 4) {
         const lineup = roster.slice(start, start + 4).map(({ id }, i) => {
           const performer = createSprunki(id, phase)
+          performer.animate(-1, 0, true)
+          const bounds = new T.Box3().setFromObject(performer.root, true)
+          const size = bounds.getSize(new T.Vector3())
+          if (!(
+            size.x > 0.23 &&
+            size.x < 0.68 &&
+            size.y > 0.42 &&
+            size.y < 1.06 &&
+            size.z > 0.16 &&
+            size.z < 0.75 &&
+            bounds.min.y >= -0.12
+          ))
+            throw Error(id + ' Phase ' + phase + ' costume out of scale ' + size.toArray())
           performer.root.position.set((i - 1.5) * 0.565, 1.441, -2.45)
           performer.root.scale.setScalar(0.93)
           scene.add(performer.root)
@@ -131,10 +144,10 @@ try {
     }
     camera.position.set(0, 0.4, 3)
     camera.lookAt(0, 0.4, 0)
-    const pixels = targets[0]()
+    let pixels = targets[0]()
     function colour(rig, x, y, z) {
       const pt = rig.head.localToWorld(new T.Vector3(x, y, z)).project(camera)
-      const offset = 4 * (Math.floor((pt.x + 1) * w / 2) + w * Math.floor((pt.y + 1) * h / 2))
+      const offset = 4 * (Math.floor(((pt.x + 1) * w) / 2) + w * Math.floor(((pt.y + 1) * h) / 2))
       return pixels.slice(offset, offset + 3)
     }
     for (const side of [-1, 1]) {
@@ -146,8 +159,21 @@ try {
     const [red, green] = colour(oren, 0, 0.272, 0.034)
     if (red < 190 || green < 116 || colour(oren, 0, 0.23, 0)[2] < 235)
       throw Error('Missing raised peach headband')
-    if (colour(computer, 0, -0.043, 0.089).some((v) => v < 235))
-      throw Error('Missing computer smile')
+    if (colour(computer, 0, -0.043, 0.089).some((v) => v < 235)) throw Error('Missing computer smile')
+    // Check the live command puppet as well as the music-stage rig.
+    scene.remove(oren.root, computer.root)
+    const { createPerformer } = await import('/src/characters/actions/index.ts')
+    const puppet = createPerformer(scene, 'oren')
+    const head = puppet.anchor.getObjectByName('oren-head')
+    for (const action of ['', 'speak']) {
+      puppet.sample(action, 0.7, 0.7, -0.106)
+      pixels = targets[0]()
+      for (const x of [-0.201, 0, 0.201]) {
+        const [r, g, b] = x === 0 ? colour({ head }, 0, 0.272, 0.034) : colour({ head }, x, 0, 0.087)
+        if (!(r > g && g > b && g > 110))
+          throw Error('Missing light orange headphones in Simon Says ' + action)
+      }
+    }
     renderer.setRenderTarget(null)
     renderer.dispose()
     return { scores, pics }

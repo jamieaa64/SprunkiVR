@@ -988,7 +988,10 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hand.position.lerp(waveOffset.set(0.094 + 0.041 * sin(11 * a), 0.438, 0.242), wipe)
       }
       if (cmd === 'look') {
-        waveOffset.set(s * 0.191, 0.006, 0.271).applyEuler(rig.head.rotation)
+        waveOffset
+          .set(s * 0.191, 0.006, 0.271)
+          .multiply(rig.head.scale)
+          .applyEuler(rig.head.rotation)
         waveOffset.y += 0.491
         hand.position.lerp(waveOffset, e)
       }

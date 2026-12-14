@@ -31,17 +31,17 @@ export class EyePaint extends T.MeshStandardMaterial {
   constructor(index: number, color: string) {
     super({ color, roughness: 0.66 })
     const pupil = new T.Vector4(
-      Math.cos(0.73),
-      Math.cos(index === 9 ? 0.44 : 0.73),
-      index === 6 ? Math.cos(0.39) : index === 17 ? Math.cos(0.5) : 2,
-      index === 7 ? 0.25 : 0,
+      Math.cos(index === 9 ? 0.89 : 0.73),
+      Math.cos(index === 9 ? 0.59 : 0.73),
+      index === 6 ? Math.cos(0.39) : index === 17 ? Math.cos(0.61) : 2,
+      index === 7 ? 0.29 : -0.105,
     )
     this.pupil = pupil
     this.resting = new T.Vector2(pupil.x, pupil.y)
     this.onBeforeCompile = (shader) => {
       shader.uniforms.lid = { value: this.lid }
       shader.uniforms.pupil = { value: pupil }
-      shader.uniforms.ink = { value: new T.Color('#181523') }
+      shader.uniforms.ink = { value: new T.Color('#0e0b15') }
       shader.uniforms.sclera = { value: new T.Color('#fffefa') }
       shader.vertexShader =
         `
@@ -71,12 +71,13 @@ export class EyePaint extends T.MeshStandardMaterial {
         vec3 direction = normalize(vEye.xyz);
         float front = dot(direction,normalize(vec3(pupil.w * vEye.w, 0., 1.)));
         float cutoff = vEye.w < 0. ? pupil.x : pupil.y;
-        float dark = coverage(front - cutoff) * (1. - coverage(front - pupil.z));
-        float white = coverage(direction.z - 0.35) * (1. - dark);
+        float dark = coverage(front - cutoff) * (1. - coverage(front - max(pupil.z, cutoff + 0.075)));
+        float white = coverage(direction.z - 0.38) * (1. - dark);
         float edge = dot(direction.yz,lid.xy);
         float lower = lid.z * coverage(dot(direction.yz,vec2(-0.984,0.179)));
         vec3 iris = mix(ink,sclera,white * (1. - coverage(edge + 0.055)));
-        vec3 eyeColor = mix(iris,diffuseColor.rgb,coverage(edge));
+        vec3 lidPaint = mix(ink,diffuseColor.rgb,coverage(direction.z - 0.345));
+        vec3 eyeColor = mix(iris,lidPaint,coverage(edge));
         diffuseColor.rgb = mix(eyeColor,ink,lower);
       `,
         )
@@ -89,8 +90,14 @@ export class EyePaint extends T.MeshStandardMaterial {
   }
 }
 
+const lids: Record<number, string> = {
+  5: '#00cc11',
+  6: '#131217',
+  18: '#ff00dd',
+  19: '#0900cc',
+}
 export function eyes(head: T.Group, index: number, color: string) {
-  const paint = new EyePaint(index, index === 6 ? '#181523' : color)
+  const paint = new EyePaint(index, lids[index] ?? color)
   head.add(new T.Mesh(geometry, paint))
   return paint
 }

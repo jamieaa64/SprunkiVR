@@ -3,34 +3,36 @@ import { joint } from '../cel'
 import { Sculpt, porcelain, glow } from '../sculpt'
 import { cast, black } from './catalog.mjs'
 import { orenHeadgear } from './oren'
+import { bow, cymbal, dragon, freckles, hood, spikes } from './costumes'
 import { computerHousing, monitorHeight, nightDisplay } from './computer'
 
 const ink = '#100d1c',
   deep = '#060413',
   bone = '#fff4dc',
   red = '#b01c31',
-  iron = '#554661',
-  gold = '#f0a731'
+  gold = '#ba8a28'
+// The night SVGs include a baked top shadow. Use their mid-tones here
+// and let the real lights cast the shadows, including in the arcade.
 const skins = [
-  '#e26218',
-  '#c32533',
-  '#898393',
-  '#999cae',
-  '#389244',
-  '#6f6d7d',
-  '#8b4a28',
-  '#edb22c',
-  '#94ad33',
-  '#36bacf',
-  '#ffcf23',
-  '#8115b8',
-  '#312839',
-  '#edbb18',
-  '#b39267',
-  '#78647e',
-  '#e7e3ef',
-  '#e473ac',
-  '#2622a0',
+  '#a94a09',
+  '#861118',
+  '#777b7d',
+  '#808788',
+  '#2c8539',
+  '#606060',
+  '#65360c',
+  '#b78923',
+  '#67901b',
+  '#278999',
+  '#a7980f',
+  '#61078a',
+  '#24242c',
+  '#b49d10',
+  '#967954',
+  '#584c5d',
+  '#b8b5bc',
+  '#a84e91',
+  '#0c0770',
   deep,
 ]
 const sides = [-1, 1]
@@ -62,13 +64,7 @@ function eye(
   }
   band(ink, rim, Math.PI)
   if (iris < rim) band(white, iris, rim)
-  if (pupil) {
-    band(deep, 0, iris)
-    const shineX = -r * pupil * 0.34
-    const shineY = r * pupil * 0.4
-    const surface = depth * Math.sqrt(1 - (shineX ** 2 + shineY ** 2) / radius ** 2)
-    p.oval('#ffffff', x + shineX, y + shineY * height, z + surface, r * 0.088, r * 0.126, 6)
-  }
+  if (pupil) band(deep, 0, iris)
 }
 function streak(p: Sculpt, x: number, y: number, z: number, len: number, c = red) {
   p.sweep(
@@ -114,6 +110,16 @@ function bitten(p: Sculpt, color: string) {
   p.solid(color, g)
 }
 
+// The SVG top shadow stays fixed on the costume as it moves. Bake the
+// gradient into the vertex colours once rather than layering dark planes.
+function nightShade(mesh: T.Mesh, start: number, end: number, strength: number) {
+  const { position, color } = mesh.geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const k = 1 - strength * T.MathUtils.smoothstep(position.getY(i), start, end)
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+  }
+}
+
 export function nightFigure(index: number) {
   const n = index + 1,
     color = skins[index]
@@ -122,6 +128,8 @@ export function nightFigure(index: number) {
   const model = joint(root)
   model.scale.setScalar(0.001)
   const head = joint(model, 0, 425, 0)
+  const regular = ![2, 11, 13, 16].includes(n)
+  if (regular) head.scale.setScalar(0.81)
   const body = new Sculpt(),
     face = new Sculpt()
   const motions: ((t: number, a: number, beat: number) => void)[] = []
@@ -145,7 +153,7 @@ export function nightFigure(index: number) {
       m.scale.y = 1 + a * gain
     })
   }
-  if (![2, 11, 16].includes(n)) {
+  if (regular) {
     const cracked = n === 7
     body.form(
       n === 9 ? '#6a122f' : color,
@@ -175,13 +183,16 @@ export function nightFigure(index: number) {
         [-166, 102, 98],
         [-120, 158, 150],
         [-53, 192, 179],
-        [26, 200, 184],
-        [42, 198, 182],
+        [-12, 200, 184],
+        [24, 198, 182],
+        [43, 143, 134],
+        [52, 83, 73],
       ],
       2,
       26,
     )
-    face.orb('#671429', 0, 43, 0, 194, 9, 179)
+    // Keep a closed cap under the lifted cymbal, even from above either eye.
+    face.orb('#671429', 0, 41, 0, 156, 14, 146)
   } else if (n !== 13 && n !== 16) face.orb(color, 0, 0, 0, 200, 195, 188)
 
   switch (n) {
@@ -200,7 +211,7 @@ export function nightFigure(index: number) {
           ])
         }
       }
-      const heart = moving(model, 0, 194, 114, (p) => {
+      const heart = moving(model, 0, 194, 101, (p) => {
         for (const s of sides) p.orb('#e73350', s * 21, 0, 0, 30, 44, 26, -s * 0.56)
         p.oval('#ff9278', -23, 18, 24, 9, 13, 6)
       })
@@ -237,22 +248,18 @@ export function nightFigure(index: number) {
     }
     case 3: {
       const disc = moving(head, 0, 103, 0, (p) => {
-        p.orb('#93939e', 0, 0, 0, 263, 28, 239)
-        p.orb('#bbb8be', 0, 15, 0, 215, 20, 198)
-        p.branch(iron, [0, 2, 0], [0, 175, 0], 16, 8)
-        p.oval('#d3c8b9', 0, 174, 0, 38, 13, 15)
+        cymbal(p, true)
       })
       for (const s of sides) {
-        eye(face, 78 * s, -27, 162, 63, 0.83, '#efc1bb')
         streak(face, 104 * s, -57, 171, 77)
         streak(face, 135 * s, -30, 134, 86)
       }
       motions.push((t, a, b) => {
-        disc.position.y = 65 + a * 103
-        disc.rotation.x = 0.03 + b * 0.109
+        disc.position.y = 77 + a * 72
+        disc.rotation.x = -0.048 + b * 0.025
         disc.rotation.z = 0.15 * Math.sin(t * 15) * a
       })
-      mouth(49, 15, 0, -124, 145)
+      mouth(47, 27, 0, -120, 149)
       teeth(face, -136, 4, 36, 10, 159, 1)
       break
     }
@@ -282,15 +289,18 @@ export function nightFigure(index: number) {
       )
       if (n === 4) {
         for (const s of sides) {
-          face.branch('#bf8626', [s * 176, 68, 0], [s * 180, 270, 0], 12)
-          face.orb(gold, 180 * s, 270, 0, 48)
+          face.branch('#766d4a', [s * 176, 68, 0], [s * 180, 257, 0], 12)
+          face.orb(gold, 180 * s, 257, 0, 55)
         }
-        body.form('#bf8626', [
-          [127, 109, 104],
-          [159, 107, 103],
-          [209, 102, 99],
-          [260, 94, 94],
-        ])
+        for (const y of [143, 207]) {
+          const r = y === 143 ? 107 : 100
+          body.form('#967420', [
+            [y, r - 8, r - 8],
+            [y + 8, r, r],
+            [y + 58, r - 4, r - 3],
+            [y + 63, r - 10, r - 8],
+          ])
+        }
         const display = moving(
           head,
           0,
@@ -302,18 +312,33 @@ export function nightFigure(index: number) {
           true,
         )
         motions.push((t, a, b) => {
-          display.scale.y = 0.72 + 0.35 * b + 0.22 * a
+          display.scale.y = 0.89 + 0.15 * b + 0.22 * a
           display.position.x = 14 * Math.sin(t * 5)
         })
-        mouth(64, 12, 0, -128, 147)
-        face.oval('#46dce6', 0, -135, 161, 27, 6, 5)
+        face.box(ink, 0, -121, 142, 161, 72, 54)
+        face.sweep('#3098a9', [
+          [-42, -147, 174, 4],
+          [0, -121, 176, 4],
+          [42, -147, 174, 4],
+        ])
       } else {
-        eye(face, -92, 4, 235, 61, 0.89, '#e3a1a4')
-        for (let j = 0; j < 3; j++) streak(body, -50 + j * 46, 266, 92, 109 + j * 21)
+        for (let k = 0; k < 10; k++) {
+          const a = (k * Math.PI) / 5
+          face.branch(
+            '#964551',
+            [-92, 4, 235],
+            [-92 + 86 * Math.cos(a), 4 + 86 * Math.sin(a), 235],
+            48,
+            1,
+          )
+        }
+        eye(face, -92, 4, 244, 62, 0.91, '#d98086')
+        for (let j = 0; j < 3; j++) streak(body, -50 + j * 46, 297, 101, 109 + j * 21)
         face.orb('#341931', 0, -124, 150, 91, 40, 25)
         teeth(face, -125, 6, 73, 28, 178, 1)
         const light = moving(head, 76, 0, 237, (p) => p.oval('#c45261', 0, 0, 0, 62, 8, 6), true)
         motions.push((t, a) => {
+          light.visible = a > 0.04
           light.scale.y = 0.95 + a * 1.8
           light.position.y = Math.sin(t * 6) * 28
         })
@@ -348,16 +373,24 @@ export function nightFigure(index: number) {
         })
         for (let j = 0; j < 3; j++) streak(face, s * (60 + j * 32), -4, 185 - 13 * j, 75 + 25 * j)
       }
-      mouth(59, 55, 0, -85, 165, 0.55)
+      mouth(52, 73, 0, -93, 174, 0.45)
       break
     }
     case 6: {
+      freckles(face)
       for (const s of sides) {
-        face.branch('#514e60', [s * 120, 65, -6], [s * 273, 157, -13], 83, 1)
-        face.branch('#41394a', [s * 147, 100, 44], [s * 241, 146, 18], 34, 1)
-        eye(face, s * 83, 7, 163, 71, 0.39, '#d6d1c7', 0.94)
+        face.branch('#494949', [s * 116, 60, -16], [s * 302, 164, -13], 101, 1)
+        eye(face, s * 83, 7, 163, 71, 0, '#b5b3b6', 0.94)
+        face.orb(ink, s * 83, 9, 205, 37, 37, 11)
+        face.orb('#d6d2cd', s * 83, 9, 215, 19, 19, 6)
+        face.solid(
+          '#313137',
+          new T.SphereGeometry(1, 24, 9, 0, Math.PI * 2, 0, 1.13)
+            .scale(80, 83, 56)
+            .translate(s * 83, 6, 162),
+        )
         face.sweep(ink, [
-          [s * 22, 86, 155, 4],
+          [s * 22, 86, 177, 4],
           [s * 75, 114, 140, 7],
           [s * 128, 108, 99, 2],
         ])
@@ -376,16 +409,7 @@ export function nightFigure(index: number) {
         [195, 103, 97],
         [289, 89, 84],
       ])
-      for (let j = -2; j <= 2; j++) {
-        const a = j * 0.53
-        face.branch(
-          '#819729',
-          [Math.sin(a) * 140, Math.cos(a) * 131, 0],
-          [Math.sin(a) * 269 + 38, Math.cos(a) * 285 + 30, 0],
-          80,
-          1,
-        )
-      }
+      spikes(face, color)
       eye(face, -83, 4, 162, 74, 0.99)
       eye(face, 82, 4, 162, 71, 0.38)
       face.orb('#401125', 0, -116, 129, 157, 60, 61)
@@ -402,17 +426,24 @@ export function nightFigure(index: number) {
     case 10: {
       for (const s of sides) {
         face.orb(color, s * 156, 149, -20, 68, 72, 37)
-        face.orb('#392638', s * 156, 149, 11, 48, 49, 19)
+        face.orb('#68969b', s * 156, 149, 11, 48, 49, 19)
         face.branch('#9b99a6', [s * 70, 12, 89], [s * 255, 226, 61], 12)
         streak(face, s * 82, -28, 184, 112)
-        streak(body, 38 * s, 272, 83, 146)
+        streak(body, 38 * s, 289, 99, 146)
       }
-      eye(face, -87, 7, 165, 62, 0.87, '#dd5157')
+      face.sweep(color, [
+        [0, 164, 72, 13],
+        [6, 214, 52, 10],
+        [32, 242, 34, 1],
+      ])
+      face.branch('#78787e', [-28, 124, -24], [-54, 294, -35], 12)
+      body.branch('#74747b', [-143, 180, 23], [123, 209, 41], 11)
+      eye(face, -87, 7, 165, 67, 0.87, '#b63839')
       face.orb('#87162c', 82, 5, 171, 67, 69, 35)
       face.branch('#aa97a1', [62, 5, 192], [302, 123, 212], 11)
       eye(face, 206, 73, 210, 54, 0.88, '#c48682')
       face.branch('#87879b', [-127, 71, 96], [-310, -103, 135], 11)
-      mouth(28, 40, 0, -99, 166)
+      mouth(32, 63, 0, -110, 166)
       break
     }
     case 11: {
@@ -420,7 +451,7 @@ export function nightFigure(index: number) {
         for (let j = 0; j < 8; j++) {
           const a = (j * Math.PI) / 4
           p.branch(
-            '#e47714',
+            '#a65310',
             [156 * Math.sin(a), 156 * Math.cos(a), 0],
             [297 * Math.sin(a), 297 * Math.cos(a), 0],
             81,
@@ -431,34 +462,21 @@ export function nightFigure(index: number) {
       })
       const lens = moving(head, 0, 0, 156, (p) => {
         p.orb(ink, 0, 0, 0, 188, 123, 62)
-        p.orb(bone, 0, 0, 7, 179, 109, 66)
+        p.orb('#bbb9b3', 0, 0, 7, 179, 109, 66)
         p.orb(deep, 0, 0, 45, 102, 107, 51)
         p.orb('#fff9ef', -34, 45, 88, 10, 21, 7)
         p.oval('#fff9ef', 6, 50, 94, 6, 12, 4)
+        p.oval('#fff9ef', 59, 43, 83, 6, 17, 6)
       })
       motions.push((t, a) => {
         rays.rotation.z = t * 0.51
-        lens.scale.y = 0.88 + 0.19 * a - 0.79 * Math.max(0, Math.cos(t * 1.9 + 1)) ** 54
+        lens.scale.y = 1.04 + 0.19 * a - 0.79 * Math.max(0, Math.cos(t * 1.9 + 1)) ** 54
       })
       break
     }
     case 12:
+      dragon(face, true)
       for (const s of sides) {
-        face.sweep('#501577', [
-          [s * 86, 117, 4, 46],
-          [s * 105, 247, 0, 30],
-          [s * 123, 363, -32, 1],
-        ])
-        face.sweep(
-          '#611789',
-          [
-            [s * 175, 36, 0, 30],
-            [s * 234, 47, -12, 37],
-            [s * 245, -84, -26, 18],
-            [s * 245, -134, -14, 2],
-          ],
-          1.8,
-        )
         eye(face, 85 * s, 5, 166, 70, 0.93, '#e2c9e7')
       }
       mouth(68, 9, 0, -100, 162, 4.5)
@@ -475,10 +493,9 @@ export function nightFigure(index: number) {
         2,
         14,
       )
-      face.orb('#575160', 0, 57, -45, 277, 216, 204)
-      face.orb('#88808e', -42, 77, 3, 224, 184, 193)
-      face.orb('#7d7583', 143, 44, -14, 125, 143, 167)
-      body.box('#eee6ce', 0, 181, 102, 138, 171, 9, -0.05)
+      face.orb('#46444d', 0, 60, -25, 239, 158, 188)
+      face.orb('#69676e', 0, 116, 0, 244, 183, 215)
+      body.box('#dbd6c8', 0, 181, 102, 138, 171, 9, -0.05)
       body.box('#322132', 0, 172, 109, 93, 89, 6)
       body.orb('#e2cebc', 0, 178, 111, 24, 28, 8)
       for (const s of sides) body.oval(ink, s * 10, 181, 119, 5, 7, 2)
@@ -501,9 +518,9 @@ export function nightFigure(index: number) {
     }
     case 14: {
       for (const s of sides) {
-        face.branch(color, [s * 158, 47, 0], [s * 169, 239, 0], 14)
-        face.orb('#f8c01a', s * 169, 240, 0, 49)
-        face.branch(color, [s * 161, -3, 0], [s * 273, 2, 0], 55, 1)
+        face.branch('#8f8351', [s * 180, 47, 0], [s * 180, 257, 0], 12)
+        face.orb(color, s * 180, 257, 0, 56)
+        face.branch(color, [s * 149, -3, 0], [s * 293, 2, 0], 63, 1)
         face.branch('#c88916', [s * 19, 174, 0], [s * 21 + 42, 227, 11], 29, 1)
       }
       // The grin and lower teeth follow a jaw pivot near the cheeks.
@@ -520,7 +537,10 @@ export function nightFigure(index: number) {
       )
       face.orb(deep, 0, -63, 124, 167, 87, 87)
       for (const s of sides) face.orb(color, s * 76, 37, 127, 118, 61, 66, s * 0.29)
-      teeth(face, -41, 8, 132, 54, 211, 1)
+      for (let i = -3; i <= 3; i++) {
+        const h = 45 - 2.1 * i * i
+        face.box('#c6c0ba', i * 36, -87 + i * i * 5, 225 - i * i * 3, 34, h * 2, 18, -i * 0.036)
+      }
       const jaw = moving(head, 0, -42, 48, (p) => {
         p.form('#aa6412', [
           [-221, 51, 39, 0, 65],
@@ -532,11 +552,11 @@ export function nightFigure(index: number) {
           [-125, 103, 64, 0, 105],
           [0, 156, 72, 0, 84],
         ])
-        teeth(p, -163, 5, 72, 39, 153, 1)
+        teeth(p, -146, 6, 60, 39, 188, 1)
       })
       motions.push((t, a) => {
         jaw.rotation.x = 0.12 + a * 0.23
-        jaw.position.y = 36 - a * 80
+        jaw.position.y = -a * 67
         head.rotation.z += Math.sin(t * 5) * 0.28
       })
       break
@@ -571,21 +591,26 @@ export function nightFigure(index: number) {
         [152, 197, 174],
         [188, 191, 170],
       ])
-      face.orb('#c19d6b', 1, 171, 175, 27, 27, 13)
-      streak(face, 0, 139, 155, 75)
-      mouth(39, 8, 0, -109, 161, 3.5)
+      face.orb('#272133', 1, 180, 180, 23, 23, 13)
+      streak(face, 0, 124, 192, 65)
+      face.sweep(ink, [
+        [-42, -111, 160, 4],
+        [0, -98, 170, 5],
+        [42, -111, 160, 4],
+      ])
+      mouth(25, 4, 0, -102, 164, 5)
       break
     case 16:
       computerHousing(body, face, true)
       break
     case 17: {
       for (const s of sides) {
-        face.branch(color, [s * 125, 97, 0], [s * 254, 272, 0], 103, 1, 15)
-        face.branch('#ae8fa1', [s * 144, 136, 50], [s * 227, 237, 20], 44, 1)
+        face.branch(color, [s * 125, 97, 0], [s * 264, 337, 0], 103, 1, 15)
+
         for (const y of [-111, -32]) face.branch(color, [s * 151, y, 0], [s * 265, y - 38, -15], 44, 1)
         eye(face, 75 * s, 0, 177, 64, 0, '#fff7f4')
-        face.orb('#b1a1b4', s * 76, 0, 217, 22, 50, 8)
-        face.orb('#fffefd', s * 72, 0, 221, 17, 45, 8)
+        face.orb('#382c42', s * 76, 0, 217, 34, 56, 8)
+        face.orb('#fffefd', s * 76, 0, 223, 27, 51, 8)
       }
       for (let j = 0; j < 3; j++)
         body.sweep('#b4223b', [
@@ -606,13 +631,21 @@ export function nightFigure(index: number) {
     }
     case 18: {
       for (const s of sides) {
-        face.orb('#c05793', s * 115, 229, -14, 59, 181, 47, -s * 0.13)
-        face.orb('#7f2a5a', s * 115, 232, 18, 29, 137, 23, -s * 0.13)
-        face.oval('#b71373', s * 54, 173, 102, 58, 35, 26, s * 0.38)
-        face.orb('#9b1835', s * 76, 8, 141, 115, 114, 73)
+        face.orb(color, s * 137, 236, -8, 69, 174, 53, -s * 0.18)
+        face.orb('#762135', s * 76, 8, 141, 115, 120, 73)
+        for (let i = 0; i < 4; i++) {
+          const a = i * 0.81
+          face.branch(
+            '#762135',
+            [s * 108, 8, 146],
+            [s * (113 + 100 * Math.cos(a)), 27 + 116 * Math.sin(a), 172],
+            46,
+            1,
+          )
+        }
         eye(face, 85 * s, 13, 196, 68, 0.33, '#ffd4cb')
       }
-      face.orb('#f969bd', 0, 171, 111, 25)
+      bow(face, '#990085', 189, 162)
       face.orb('#591130', 0, -96, 137, 133, 58, 55, 0.23)
       for (let j = 0; j < 6; j++)
         face.box(
@@ -631,44 +664,56 @@ export function nightFigure(index: number) {
       break
     }
     case 19: {
-      body.form('#141256', [
-        [185, 115, 101],
-        [346, 97, 93],
-      ])
-      face.orb('#131154', 0, 24, -40, 250, 254, 238)
-      face.solid('#111135', new T.TorusGeometry(201, 36, 12, 44).translate(0, 0, 57))
+      hood(face, body, true)
       for (const s of sides) {
         eye(face, 78 * s, -21, 168, 67, 0.71, '#bfbdcd')
-        face.orb(color, s * 78, 32, 187, 81, 52, 44)
+        face.solid(
+          color,
+          new T.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+            .scale(76, 74, 54)
+            .translate(s * 78, -20, 166),
+        )
       }
       mouth(45, 7, 0, -119, 149, 4.4)
       break
     }
     case 20: {
       // Mr Black's mask wraps around his temples, cut away over the dark jaw.
-      face.orb('#fffaf7', 0, 31, 60, 189, 151, 146)
-      face.orb(deep, 0, -135, 96, 146, 49, 72)
+      face.orb('#fffaf7', 0, 47, 58, 184, 138, 149)
+      face.orb(deep, 0, -118, 101, 151, 40, 69)
+      face.form('#fff8ed', [
+        [-72, 22, 12, 0, 192],
+        [-45, 27, 21, 0, 193],
+        [0, 22, 24, 0, 189],
+        [42, 42, 20, 0, 177],
+      ])
       for (const s of sides) {
-        face.orb('#fff8ed', s * 96, -60, 118, 63, 33, 40, s * 0.24)
-        face.orb(deep, s * 72, -3, 174, 70, 31, 31, s * 0.15)
-        face.orb(deep, s * 12, -68, 176, 10, 14, 14, s * 0.43)
-        face.sweep(ink, [
-          [s * 101, 19, 174, 5],
-          [s * 139, 44, 154, 3],
-          [s * 127, 68, 148, 2],
-          [s * 159, 92, 109, 1],
+        face.form('#fff8ed', [
+          [-80, 20, 16, s * 101, 139],
+          [-65, 58, 36, s * 87, 147],
+          [-37, 70, 43, s * 82, 155],
+          [-14, 71, 36, s * 83, 152],
+          [22, 43, 29, s * 107, 125],
         ])
-        face.sweep('#e7e3da', [
-          [s * 6, -85, 156, 10],
-          [s * 61, -83, 147, 10],
-          [s * 102, -59, 146, 8],
+        face.orb(deep, s * 75, 4, 184, 69, 30, 43, s * 0.14)
+        face.orb(deep, s * 12, -68, 197, 10, 14, 14, s * 0.43)
+        face.sweep(ink, [
+          [s * 101, 19, 190, 5],
+          [s * 139, 44, 163, 3],
+          [s * 127, 68, 167, 3],
+          [s * 159, 92, 109, 1],
         ])
       }
       break
     }
   }
-  if (n !== 11) body.finish(model, porcelain)
-  face.finish(head, porcelain)
+  if (n !== 11) {
+    const torso = body.finish(model, porcelain)
+    if (regular) torso.scale.set(0.75, 1, 0.75)
+    if (n !== 16 && n !== 13) nightShade(torso, 0, 310, 0.62)
+  }
+  const skull = face.finish(head, porcelain)
+  if (![3, 11, 13, 16, 20].includes(n)) nightShade(skull, 0, 245, 0.83)
   const display = n === 16 ? nightDisplay(head) : null
   // The independent joints follow the 140 BPM grid and this voice's own envelope.
   function animate(seconds: number, energy: number, pitch = -0.31, talking = false) {

@@ -1,4 +1,4 @@
-// The two arcade covers that feature Oren. Render the shared models with
+// The arcade covers that feature Sprunkis. Render the shared models with
 // the game lights and keep portraits independent of any player's save.
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
@@ -90,8 +90,26 @@ try {
     friend('oren', -0.226, -0.28, 1.01, 0.2)
     friend('pinki', 0.295, -0.27, 0.815, -0.27)
     const cityCover = capture()
+    scene.clear()
+    scene.background = new T.Color('#292054')
+    scene.add(sun, fill)
+    for (let i = -6; i <= 6; i++) {
+      const x = i * 0.094
+      const h = 0.17 + 0.19 * Math.abs(Math.sin(i * 1.4))
+      box(scene, i % 2 ? '#70349f' : '#834cb8', x, 0.43 + h / 2, -1, 0.081, h, 0.09)
+      box(scene, i % 2 ? '#51e0ff' : '#ff6baf', x, 0.46 + h, -1, 0.081, 0.051, 0.09)
+    }
+    friend('pinki', -0.308, 0.586, 0.985, 0.13)
+    friend('simon', 0.293, 0.555, 1.085, -0.13)
+    const j = createHero('J')
+    j.animate(0.56, 0.7, true, false)
+    j.root.position.set(-0.016, -0.176, 0.71)
+    j.root.rotation.y = -0.12
+    j.root.scale.setScalar(1.28)
+    scene.add(j.root)
+    const blaster = capture()
     renderer.dispose()
-    return { hop, city: cityCover }
+    return { hop, city: cityCover, blaster }
   })
   if (errors.length) throw Error(errors.join('\n'))
   for (const [name, image] of Object.entries(images))
