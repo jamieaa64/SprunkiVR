@@ -410,7 +410,7 @@ export function library(
     if (other)
       return [
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
-        entry('hop', 'Meadow Hop', 'Phase 2 • Rescue'),
+        entry('hop', 'Meadow Hop', '2 levels • Rescue'),
         ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
         ...(full ? [entry('simon', 'Simon Says', 'Type a trick')] : []),
         ...(full

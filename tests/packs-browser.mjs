@@ -117,7 +117,12 @@ try {
           Math.round((s.when - s.offset / s.rate - starts[0].when) / 4.8),
       ) < 0.001,
     )
-  await page.waitForFunction(() => document.querySelector('#city-ledger').textContent.includes('Lv 2'))
+  await page.waitForSelector('#tool-tempo', { timeout: 60000 })
+  assert.match(await page.textContent('#city-ledger'), /Lv 2/)
+  assert.equal(await page.locator('#run-xp').evaluate((el) => el.value), 1)
+  await wait(300)
+  await shot('blaster-upgrade')
+  await click('tool-tempo')
   await click('tool-start')
   await wait(380)
   assert(await page.evaluate(() => starts.every((s) => s.stopped)))
@@ -141,7 +146,7 @@ try {
   await page.evaluate(() => {
     window.starts = []
     const random = Math.random
-    Math.random = () => random() * 0.33
+    Math.random = () => 0.12 + random() * 0.21
   })
   await click('tool-auto')
   await page.waitForFunction(() => starts.some((s) => s.rate > 1.4))
@@ -161,17 +166,27 @@ try {
         ),
       ).album.sprunkiFoil > 0,
   )
-  await page.waitForSelector('#tool-again', { timeout: 100000 })
+  for (let upgrades = 0; upgrades < 7; upgrades++) {
+    await page.waitForSelector('#tool-chord, #tool-again', { timeout: 60000 })
+    if (await page.isVisible('#tool-again')) break
+    await click(upgrades % 2 ? 'tool-heart' : 'tool-chord')
+  }
+  await page.waitForSelector('#tool-again', { timeout: 10000 })
   assert.match(await page.textContent('#score'), /All clear!/)
   assert.match(await page.getAttribute('#round-end', 'aria-label'), /You did it! Wave 5 of 5/)
   await wait(360)
-  assert.match(await page.textContent('#city-ledger'), /Lv 5/)
+  assert.match(await page.textContent('#city-ledger'), /Lv [4-7]/)
   const earned = await saved()
   assert.equal(earned.sprunkiFoil, (1 << 19) - 1)
   await shot('blaster-end')
   await click('tool-again')
+  await page.waitForSelector('#tool-start')
   assert.match(await page.textContent('#city-ledger'), /♥ 4/)
   assert.equal((await saved()).xp, earned.xp)
+  assert.match(await page.textContent('#city-ledger'), /Lv 1/)
+  await click('tool-buy')
+  assert.match(await page.textContent('#city-ledger'), /♥ 5/)
+  assert.equal(await page.isVisible('#tool-buy'), false)
   await page.reload()
   await click('cards')
   assert.equal((await saved()).xp, earned.xp)

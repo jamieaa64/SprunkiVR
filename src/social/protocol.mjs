@@ -1,3 +1,4 @@
+import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
 import { validMoves } from '../arcade/commands.mjs'
 
 // This is a closed set of game controls. No player-supplied text, object keys,
@@ -11,7 +12,19 @@ const vector = (a, n, max) => Array.isArray(a) && a.length === n && a.every((x) 
 const keys = (m, ...fields) =>
   Object.keys(m).length === fields.length + 1 && fields.every((k) => Object.hasOwn(m, k))
 const point = (p) => vector(p, 4, 25) && num(p[3], 0.01, 2)
-const controls = new Set(['auto', 'move', 'start', 'again', 'left', 'right', 'jump', 'pause'])
+const controls = new Set([
+  'auto',
+  'move',
+  'start',
+  'again',
+  'left',
+  'right',
+  'jump',
+  'pause',
+  'chord',
+  'tempo',
+  'heart',
+])
 
 function mix(m) {
   if (!keys(m, 'list', 'night', 'elapsed') || !bool(m.night) || !num(m.elapsed, 0, 86400)) return false
@@ -51,12 +64,16 @@ function walkers(actors) {
 // and transforms before a guest uses them in the renderer or a local record.
 function hopFrame(a) {
   if (
-    a.length !== 113 ||
+    a.length !== 117 ||
     !int(a[1], 0, 10) ||
-    !int(a[2], 0, 27) ||
+    !int(a[111], 1, 2) ||
+    !int(a[2], 0, 27 * a[111]) ||
     !bit(a[3]) ||
     !int(a[4], -1, 1) ||
-    !int(a[5], 0, 43)
+    !int(a[5], 0, 86) ||
+    (a[109] !== -1 && !num(a[109], 0, a[0])) ||
+    !int(a[110], 1, 999999) ||
+    !int(a[112], 0, a[111] === 1 ? 0 : 7)
   )
     return false
   for (let i = 6; i < 24; i += 9) {
@@ -75,8 +92,8 @@ function hopFrame(a) {
   }
   for (let i = 24; i < 51; i++) if (!bit(a[i])) return false
   if (!int(a[51], 0, 3) || !num(a[52], -1, a[0])) return false
-  // Seven followers, then one reaction ID and start time per runner.
-  for (let i = 109; i < 113; i += 2) {
+  // Seven followers, charge time, course seed, level, previous rescues, then reactions.
+  for (let i = 113; i < 117; i += 2) {
     if (!int(a[i], 0, 5) || !num(a[i + 1], 0, a[0])) return false
   }
   for (let i = 53; i < 109; i += 8) {
@@ -88,14 +105,31 @@ function hopFrame(a) {
 }
 function blasterFrame(a) {
   if (
-    a.length !== 197 ||
+    a.length !== 203 + orbSlots * 4 ||
     !int(a[196], 1, 5) ||
     !int(a[1], 0, 30) ||
-    !int(a[2], 0, a[196] >= 4 ? 4 : 3) ||
+    !int(a[197], 1, 7) ||
+    !int(a[198], 0, xpGoal(a[197]) - 1) ||
+    !int(a[199], 0, 6) ||
+    !int(a[200], 0, 6) ||
+    !int(a[201], 0, 6) ||
+    !int(a[202], 0, a[1]) ||
+    !int(a[2], 0, (a[196] >= 4 ? 4 : 3) + a[201]) ||
     !int(a[3], 1, 5) ||
-    !int(a[4], 0, 4)
+    !int(a[4], 0, 5)
   )
     return false
+  const unspent = a[197] - 1 - a[199] - a[200] - a[201]
+  // Once the final wave is clear, remaining orbs can cross multiple
+  // thresholds without prompting players to choose powers they cannot use.
+  const finishing = a[3] === 5 && a[1] === 30
+  if (unspent < 0 || (unspent > 1 && !finishing) || (a[4] === 5 && unspent !== 1)) return false
+  let earned = a[198]
+  for (let i = 1; i < a[197]; i++) earned += xpGoal(i)
+  if (earned < 10 * a[202] || earned > 100 * a[202] || earned % 5 !== 0) return false
+  for (let i = 203; i < a.length; i += 4)
+    if (!int(a[i], 0, 3) || !num(a[i + 1], -12, 12) || !num(a[i + 2], 0, 1) || !num(a[i + 3], -12, 12))
+      return false
   for (let i = 5; i < 21; i += 8) {
     if (
       !num(a[i], -6, 6) ||

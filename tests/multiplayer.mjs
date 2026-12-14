@@ -263,6 +263,17 @@ try {
   await click(guest, 'tool-auto')
   await status(host, '[1-9] tagged')
   await status(guest, '[1-9] tagged')
+  await Promise.all([wait(host, '#tool-heart'), wait(guest, '#tool-heart')])
+  const stats = (p) => p.locator('#city-ledger span').allTextContents()
+  const before = await stats(host)
+  assert.deepEqual(await stats(guest), before)
+  await click(guest, 'tool-heart')
+  await Promise.all([wait(host, '#tool-start'), wait(guest, '#tool-start')])
+  for (const p of [host, guest]) {
+    assert.equal((await stats(p))[3], '♥ ' + (Number(before[3].slice(2)) + 1))
+    assert.equal(await p.locator('#tool-buy').count(), 0)
+  }
+  console.log('Shared XP and gold, guest upgrade and shared health passed')
   await click(host, 'games')
   await click(host, 'regular')
   await click(host, 'dino')

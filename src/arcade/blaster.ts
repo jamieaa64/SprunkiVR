@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { motion, flight, launch, reflectRim } from '../physics.mjs'
 import { bonuses, level, ranks, cardStatus } from '../characters/packs.mjs'
+import { heartPrice, runProgress, xpValues, xpGoal } from './blaster-xp.mjs'
+import { pickups } from './orbs'
+import './blaster.css'
 import { chorus } from './chorus.mjs'
 import { shadow } from '../meadow'
 import {
@@ -118,6 +121,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     return { root, dir: vec(), bounced: 0 }
   })
   const chorusMix = chorus()
+  const orbs = pickups(world)
+  let run = runProgress(),
+    bought = false
   const album = book.current.album
   let rank = level(album.xp),
     perks = bonuses(rank)
@@ -139,9 +145,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     if (after > before || time >= awardUntil || rare < 1 + Number(night)) {
       award =
         after > before
-          ? 'Level ' + after + ' · ' + ranks[after - 1].reward
+          ? 'Rank ' + after + ' · ' + ranks[after - 1].reward
           : pack.cards[i].name +
-            (night ? ' · +2 XP' : ' · +1 XP') +
+            (night ? ' · +2 rank XP' : ' · +1 rank XP') +
             (rare < 1 + Number(night) ? (night ? ' · Foil!' : ' · New card!') : '')
       awardUntil = time + (after > before ? 2.3 : 1.15)
     }
@@ -151,7 +157,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     score = 0,
     time = 0,
     invincible = 0
-  const states = ['ready', 'live', 'won', 'lost', 'paused'] as const
+  const states = ['ready', 'live', 'won', 'lost', 'paused', 'upgrade'] as const
   let state: (typeof states)[number] = 'ready'
   function spawn() {
     const count = wave + 3
@@ -175,6 +181,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
   function reset() {
     for (const f of foes) f.shade.visible = false
     for (const f of [...foes, ...shots]) f.root.visible = false
+    run = runProgress()
+    bought = false
+    orbs.reset()
     rank = level(album.xp)
     perks = bonuses(rank)
     lives = perks.lives
@@ -215,21 +224,39 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     b.dir.subVectors(target, origin).setY(0)
     if (b.dir.length() < 0.02) return
     b.dir.normalize()
-    b.root.position.copy(origin).y = 0.51
-    b.bounced = 0
-    b.root.visible = true
-    player.root.rotation.y = Math.atan2(b.dir.x, b.dir.z)
-    p.cooldown = perks.delay
+    const angle = Math.atan2(b.dir.x, b.dir.z)
+    // Keep the first note on target, then fan additional notes either side.
+    for (let n = 0; n <= run.chords; n++) {
+      const shot = n === 0 ? b : shots.find((s) => !s.root.visible)
+      if (!shot) break
+      const theta = angle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.21
+      shot.dir.set(Math.sin(theta), 0, Math.cos(theta))
+      shot.root.position.copy(origin).y = 0.51
+      shot.bounced = 0
+      shot.root.visible = true
+    }
+    player.root.rotation.y = angle
+    p.cooldown = perks.delay * 0.84 ** run.tempo
     sound(680, 320, 0.07)
   }
   const start = () => {
     if (state === 'ready') state = 'live'
   }
+  const canBuy = () =>
+    !pair && !bought && book.current.gold >= heartPrice && (state === 'paused' || state === 'ready')
+  function collect(type: number) {
+    run.collect(type)
+    book.earnGold()
+    sound(670, 880 + type * 210, 0.14)
+    award = '+' + xpValues[type] + ' XP · +1 gold'
+    awardUntil = time + 0.86
+    return run.points > 0
+  }
   return {
     world,
     sky: '#221942',
     title: 'Sprunki Blaster',
-    help: 'Tap or hold to fire musical notes. Bank them off the rim for one bounce. Some opponents come back as zombies. Hit them again for a foil card and 2 XP. New voices join on the next loop. Earn permanent upgrades at 5, 15, 30 and 50 XP. Dodge the crowd through five waves. Move with WASD or the left stick. On a touchscreen drag the stick and aim with another finger. Hold Space for nearest-target fire.',
+    help: 'Tap or hold to play notes. Zombies need another hit. Collect blue (10 XP), green (25 XP) and purple (100 XP) orbs. Move close or wait for them to fly to you. Each level pauses for a team upgrade until the end of the run. Buy one extra heart for 10 gold before a solo run or while paused. Your gold, cards and rank stay with your profile. Move with WASD or the stick. Hold Space for nearest-target fire.',
     best: () => score,
     recast: () => applyRank(level(album.xp)),
     music(stop = false) {
@@ -248,28 +275,53 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       }
     },
     ledger: () => [
-      'Lv ' + level(album.xp),
-      album.xp + ' XP',
+      'Lv ' + run.level,
+      state === 'upgrade' ? xpGoal(run.level - 1) + ' XP ✓' : run.xp + ' / ' + run.goal + ' XP',
       'Wave ' + wave + '/5',
       '♥ ' + lives,
-      '♪ ' + foes.filter((f) => f.root.visible && !f.life).length,
+      book.current.gold + ' gold',
       pack.key === 'dino' ? 'Dino' : 'Sprunki',
     ],
-    controls: () =>
-      state === 'lost' || state === 'won'
-        ? [['again', 'Play again', true]]
-        : [
-            ['auto', me.auto ? 'Auto fire on' : 'Auto fire', me.auto],
-            ['move', me.move ? 'Tap to move' : 'Move here', me.move],
-            ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
-          ],
+    xpProgress: () => (state === 'upgrade' ? 1 : run.xp / run.goal),
+    controls() {
+      if (state === 'lost' || state === 'won') return [['again', 'Play again', true]]
+      if (state === 'upgrade')
+        return [
+          ['chord', '♫ Chord\n+1 note'],
+          ['tempo', '♪ Tempo\nFaster notes'],
+          ['heart', '♥ Heart\n+1 life'],
+        ]
+      const controls: import('./common').Button[] = [
+        ['auto', me.auto ? 'Auto fire on' : 'Auto fire', me.auto],
+        ['move', me.move ? 'Tap to move' : 'Move here', me.move],
+        ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
+      ]
+      if (canBuy()) controls.push(['buy', '♥ +1 · ' + heartPrice + ' gold'])
+      return controls
+    },
     result() {
       if (state !== 'lost' && state !== 'won') return
-      return { won: state === 'won', summary: 'Wave ' + wave + ' of 5   •   ' + score + ' tagged' }
+      return {
+        won: state === 'won',
+        summary:
+          'Wave ' +
+          wave +
+          ' of 5   •   ' +
+          score +
+          ' tagged · Lv ' +
+          run.level +
+          ' · +' +
+          run.collected +
+          ' gold',
+      }
     },
     status: () => {
       const next = ranks[level(album.xp)]
-      const progress = next ? next.reward + ' in ' + (next.at - album.xp) + ' XP' : 'Max level'
+      if (state === 'upgrade') return 'Level ' + run.level + '! Pick a power'
+      const progress =
+        'Rank ' +
+        level(album.xp) +
+        (next ? ' · ' + (next.at - album.xp) + ' to ' + next.reward : ' · Max rank')
       const label =
         state === 'lost'
           ? 'Try again'
@@ -284,7 +336,28 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     },
     action(key, i = 0) {
       const p = team[i]
-      if (key === 'again') reset()
+      if (key === 'again') return reset()
+      if (state === 'upgrade') {
+        if (!run.spend(key)) return
+        if (key === 'heart') lives++
+        state = 'live'
+        invincible = Math.max(0.8, invincible)
+        award =
+          key === 'heart'
+            ? 'Extra heart!'
+            : key === 'chord'
+              ? 'Chord × ' + (1 + run.chords)
+              : 'Faster notes!'
+        awardUntil = time + 1.25
+        sound(570, 1230, 0.24)
+        return
+      }
+      if (key === 'buy' && canBuy() && book.buyHeart()) {
+        lives++
+        bought = true
+        sound(410, 1200, 0.25)
+        return
+      }
       if (key === 'auto') {
         p.auto = !p.auto
         start()
@@ -295,7 +368,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     point(ray, down, i = 0) {
       const p = team[i],
         { move, goal, aim } = p
-      if (state === 'won' || state === 'lost' || state === 'paused') return
+      if (state !== 'ready' && state !== 'live') return
       const at = ray.intersectPlane(floor, vec())
       if (!at) return
       if (down && move) {
@@ -346,13 +419,17 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         f.root.scale.x,
       ]),
       rank,
+      ...run.pack(),
+      ...orbs.pack(),
     ],
     apply(data) {
       let k = 0
+      const restart = data[0] < time || data[4] === 0
+      const previous = state
       time = data[k++]
       if (data[k] > score) sound(440, 990, 0.24)
       score = T.MathUtils.clamp(Math.floor(data[k++]), 0, 30)
-      lives = T.MathUtils.clamp(data[k++], 0, 4)
+      lives = T.MathUtils.clamp(data[k++], 0, 10)
       wave = data[k++]
       state = states[data[k++]] ?? 'ready'
       for (const p of team) {
@@ -375,7 +452,8 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         const pose = data[k++]
         const turned = (pose & 1) === 1,
           gone = pose >= 2
-        if (visible && state === 'live' && f.root.visible && !f.life) {
+        // A hit can land in the same frame that a different orb pauses the game.
+        if (visible && state !== 'ready' && f.root.visible && !f.life && !restart) {
           if (!f.changed && (turned || gone)) earn(i, false)
           if (turned && gone) earn(i, true)
         }
@@ -399,7 +477,12 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         }
         if (f.night) f.night.root.visible = f.changed
       })
-      rank = data[k]
+      rank = data[k++]
+      const paid = restart ? 0 : run.collected
+      run.apply(data, k)
+      orbs.apply(data, k + 6)
+      for (let i = paid; i < run.collected; i++) book.earnGold()
+      if (state === 'upgrade' && previous !== state) sound(430, 1340, 0.46)
     },
     update(dt, input, guest) {
       if (state === 'ready' && (input.fire || input.x || input.z || guest?.x || guest?.z || guest?.fire))
@@ -458,6 +541,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
             f.root.position.addScaledVector(b.dir, 0.78).clampLength(0, radius)
             sound(380, 140, 0.26)
           } else {
+            orbs.drop(f.root.position, f.changed)
             launch(f.motion, f.root.position.y, { vx: 1.7 * b.dir.x, vy: 3.5, vz: 1.7 * b.dir.z })
             f.life = 0.94
             sound(440, 990, 0.24)
@@ -509,7 +593,18 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         pos.y = 0.024 + 0.064 * Math.abs(Math.sin(time * 5 + i))
         f.root.rotation.y = Math.sin(time * 4 + i) * 0.25
       }
-      if (!foes.some((f) => f.root.visible)) {
+      orbs.update(dt, team, collect)
+      const active = foes.some((f) => f.root.visible)
+      if (run.points > 0 && (wave < 5 || foes.some((f) => f.root.visible && !f.life))) {
+        state = 'upgrade'
+        for (const p of team) {
+          p.held = false
+          p.player.root.visible = true
+        }
+        sound(430, 1340, 0.46)
+        return
+      }
+      if (!active && !orbs.pending) {
         if (wave === 5) state = 'won'
         else {
           wave++

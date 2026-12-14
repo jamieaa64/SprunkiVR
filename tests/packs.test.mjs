@@ -112,7 +112,8 @@ test('only hosts select valid arcade packs and bounded transformation states', (
   assert.ok(!validMessage({ ...start, pack: 'other' }, 'host'))
   assert.ok(!validMessage({ ...start, mode: 'vanilla' }, 'host'))
   assert.ok(validMessage({ type: 'play', mode: 'dino', enabled: true, hero: 'J' }, 'host'))
-  const data = Array(197).fill(0)
+  const data = Array(235).fill(0)
+  data[197] = 1
   data[3] = 1
   data[2] = 4
   data[196] = 4

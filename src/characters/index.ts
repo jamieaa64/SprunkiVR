@@ -24,7 +24,7 @@ export type Hero = 'E' | 'J'
 export function createSprunki(id: string, phase: 1 | 2 = 1, original = true) {
   const role = musician(id)
   if (phase === 1) {
-    if (role === black) throw RangeError('Mr Black has no daytime model')
+    if (role === black) throw RangeError('Mr Black’s daytime form is reserved for Meadow Hop')
     return dayFigure(id, original)
   }
   const rig = nightFigure(role.number - 1)

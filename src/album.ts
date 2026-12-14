@@ -225,7 +225,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     const rank = level(saved.xp),
       next = ranks[rank]
     label(
-      'Blaster Lv ' + rank + ' · ' + saved.xp + (next ? ' / ' + next.at : '') + ' XP',
+      'Blaster rank ' + rank + ' · ' + saved.xp + (next ? ' / ' + next.at : '') + ' XP',
       995,
       135,
       347,

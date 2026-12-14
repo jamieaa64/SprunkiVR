@@ -198,6 +198,21 @@ export function costumeParts(body: T.Group, head: T.Group, n: number, color: str
       shape(crown, '#ff00dd', s * 0.046, 0.148, 0.126, 0.055, 0.035, 0.036).rotation.z = s * 0.31
     }
     shape(crown, '#f800cb', 0, 0.15, 0.147, 0.032)
+  } else if (n === 20) {
+    // Meadow Hop's opening form. Keep the stage's phase-switch tile separate.
+    cylinderAt(crown, '#12101c', 0.164, 0.228, 0.025)
+    cylinderAt(crown, '#1a1824', 0.255, 0.138, 0.17)
+    cylinderAt(crown, '#534863', 0.196, 0.142, 0.038)
+    cylinderAt(crown, '#302a40', 0.34, 0.143, 0.012)
+    for (const side of [-1, 1]) {
+      shape(crown, '#fffbed', side * 0.079, 0.004, 0.17, 0.068, 0.077, 0.033)
+      shape(crown, '#0b0815', side * 0.079 - 0.013, 0.003, 0.197, 0.035, 0.047, 0.014)
+      shape(crown, '#fffbed', side * 0.079 - 0.024, 0.023, 0.21, 0.009)
+      shape(body, '#ece7ff', side * 0.037, 0.238, 0.086, 0.048, 0.029, 0.02).rotation.z = side * 0.18
+    }
+    shape(crown, '#fffbed', 0, -0.097, 0.166, 0.044, 0.007, 0.006)
+    shape(body, '#645478', 0, 0.238, 0.103, 0.02)
+    groupShapes(body)
   } else if (n === 19) {
     shape(body, '#060080', 0, 0.211, -0.033, 0.15, 0.246, 0.147, cylinder)
     shape(head, '#050066', 0, 0.025, -0.067, 0.247, 0.248, 0.208)

@@ -28,6 +28,7 @@ export interface Game {
   status: () => string
   result?: () => RoundResult | undefined
   ledger?: () => string[]
+  xpProgress?: () => number
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
   pan?: (dx: number) => void

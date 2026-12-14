@@ -104,10 +104,11 @@ try {
   }
   assert.ok(await page.evaluate(() => starts.slice(1).every((n) => Math.abs(n - 1920 / 140) < 0.002)))
   assert.equal([...tracks].filter((t) => t.endsWith('.wav')).length, 40)
-  // The only artwork downloads should be the three states of Mr Black's tile.
+  // Mr Black's three tile states and the idle CRT screen are the only
+  // allowed SVG downloads. A voice that starts immediately skips idle.
   assert.deepEqual(
     [...tracks]
-      .filter((t) => t.endsWith('.svg'))
+      .filter((t) => t.endsWith('.svg') && !t.endsWith('/15-0.svg'))
       .map((t) => t.split('/').pop())
       .sort(),
     ['19-a.svg', '19-b.svg', '19-c.svg'],

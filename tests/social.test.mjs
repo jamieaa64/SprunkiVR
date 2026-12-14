@@ -48,6 +48,22 @@ function cookies() {
   }
 }
 
+test('gold, spending and the second Hop level are saved per player', () => {
+  const doc = cookies()
+  const book = profiles(doc)
+  book.best('hop', 86)
+  assert.equal(book.buyHeart(), false)
+  for (let i = 0; i < 12; i++) book.earnGold()
+  assert.equal(book.buyHeart(), true)
+  assert.equal(book.buyHeart(), false)
+  book.select(1)
+  assert.equal(book.current.gold, 0)
+  const restored = profiles(doc)
+  restored.select(0)
+  assert.equal(restored.current.gold, 2)
+  assert.equal(restored.current.hop, 86)
+})
+
 test('three one-letter profiles keep separate music, city, scores and mute after reload', () => {
   const doc = cookies()
   const book = profiles(doc)

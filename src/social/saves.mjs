@@ -1,3 +1,4 @@
+import { heartPrice } from '../arcade/blaster-xp.mjs'
 import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
@@ -84,12 +85,13 @@ export function profiles(doc = document) {
     const raw = read(key(i))
     return {
       album: readAlbum(raw?.album),
+      gold: Number.isInteger(raw?.gold) && raw.gold >= 0 && raw.gold <= 999999 ? raw.gold : 0,
       name: initial(raw?.name) || 'ABC'[i],
       mix: validMix(raw?.mix) ? raw.mix : cast.map(() => home),
       dinoMix: validMix(raw?.dinoMix) ? raw.dinoMix : cast.map(() => home),
       sound: soundModes.includes(raw?.sound) ? raw.sound : soundModes[0],
       town: unpackTown(raw?.city),
-      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 43 ? raw.hop : 0,
+      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 86 ? raw.hop : 0,
       blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,
@@ -140,6 +142,16 @@ export function profiles(doc = document) {
       if (foil) album[rare] |= mask
       if (xp === 1 || xp === 2) album.xp = Math.min(999999, album.xp + xp)
       persist()
+    },
+    earnGold() {
+      list[active].gold = Math.min(999999, list[active].gold + 1)
+      persist()
+    },
+    buyHeart() {
+      if (list[active].gold < heartPrice) return false
+      list[active].gold -= heartPrice
+      persist()
+      return true
     },
     sound(mode) {
       if (!soundModes.includes(mode)) return

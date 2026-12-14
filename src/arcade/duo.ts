@@ -48,6 +48,9 @@ export function duo(game: Game, room: Link): Game {
   }
   return {
     ...game,
+    get sky() {
+      return game.sky
+    },
     receive,
     action(key) {
       if (host) game.action(key)

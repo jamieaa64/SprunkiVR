@@ -20,6 +20,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'simulation.html')
   const { shots, result } = await page.evaluate(async (preview) => {
     const T = await import('/node_modules/three/build/three.module.js')
+    const { course } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
     const { validMessage } = await import('/src/social/protocol.mjs')
     const { resources } = await import('/src/characters/resources.ts')
@@ -28,7 +29,13 @@ try {
       const pack = resources(key)
       const book = profiles()
       const game = hop({ pack, book, sound() {}, room: { live: !!role, role } }, 'E')
-      return { ...game, foils: () => book.current.album[key + 'Foil'] }
+      return {
+        ...game,
+        get sky() {
+          return game.sky
+        },
+        foils: () => book.current.album[key + 'Foil'],
+      }
     }
     const solo = make()
     const host = make('host'),
@@ -45,6 +52,7 @@ try {
     await new Promise((r) => setTimeout(r, 350))
     const shot = (name) => {
       if (!preview || shots[name]) return
+      scene.background.set(solo.sky)
       const { eye, look, fov } = solo.camera(16 / 9, false)
       const camera = new T.PerspectiveCamera(fov, 16 / 9, 0.35, 80)
       camera.position.copy(eye)
@@ -64,22 +72,31 @@ try {
     solo.action('again')
     check(solo.pack()[1] === 10 && !solo.result(), 'restart')
     // Wait at the takeoff edge for the next patrol to enter jumping range.
-    const edges = [4, 8.8, 13.3, 19, 22.6, 27, 32, 37]
+    const route = (frame, pair) => course(frame.at(pair ? -7 : -5), frame.at(pair ? -6 : -4))
+    const terrain = (frame, pair) => route(frame, pair).islands
     const targets = [0, 1, 2, -1, 3, 4, 5, 6]
     const launched = [-1, -1]
     function guide(frame, seat, pair) {
+      const islands = terrain(frame, pair)
+      const edges = islands.map(([, right]) => right)
       const j = 6 + seat * 9
       const x = frame[j],
         grounded = !!frame[j + 3]
       const offset = 6 + (pair ? 18 : 9) + 27
-      const step = targets.findIndex((id, k) => (id < 0 ? x < 19.94 : frame[offset + 2 + id * 8] === -1))
+      const step = targets.findIndex((id, k) =>
+        id < 0 ? x < islands[4][0] - 0.08 : frame[offset + 2 + id * 8] === -1,
+      )
       const goal = step < 0 ? 43.05 : edges[step] - 0.18
       const near = (target) => Math.max(-1, Math.min(1, (target - x) * 5))
       if (step < 0) return control(near(goal))
       const mob = targets[step]
       if (mob === 6 && x >= 38.25 && grounded) launched[seat] = 8
       const tx =
-        mob < 0 ? 21.32 : mob === 6 && launched[seat] !== 8 ? 38.62 : frame[offset + 2 + mob * 8 + 2]
+        mob < 0
+          ? islands[4][0] + 0.98
+          : mob === 6 && launched[seat] !== 8
+            ? 38.62
+            : frame[offset + 2 + mob * 8 + 2]
       if (mob === 6 && launched[seat] === 8) return control(near(tx), grounded)
       if (!grounded && launched[seat] !== step) return control(near(goal))
       if (grounded && x < goal - 0.14) return control(near(goal))
@@ -141,15 +158,16 @@ try {
         game.update(dt, control(1), pair ? control() : undefined)
       check(game.pack()[1] === 8, 'two falls')
       for (let i = 0; i < 120; i++) game.update(dt, control(), pair ? control() : undefined)
+      const flag = route(game.pack(), pair).flags[0].x
       for (let i = 0; i < 1900; i++) {
         const frame = game.pack()
         const move = (seat) => {
           const j = 6 + seat * 9
-          return frame[j] >= 14.75 && frame[j + 3] ? control() : guide(frame, seat, pair)
+          return frame[j] >= flag - 0.14 && frame[j + 3] ? control() : guide(frame, seat, pair)
         }
         game.update(dt, move(0), pair ? move(1) : undefined)
         const f = game.pack()
-        if (f[6] >= 14.7 && f[9] && (!pair || (f[15] >= 14.7 && f[18]))) {
+        if (f[6] >= flag - 0.17 && f[9] && (!pair || (f[15] >= flag - 0.17 && f[18]))) {
           check(f[1] === 9, 'checkpoint restored one life per team: ' + f.slice(0, 20))
           if (pair) {
             guest.apply(f)
@@ -162,7 +180,7 @@ try {
             for (let k = 0; k < 180 && game.pack()[1] === 9; k++) game.update(dt, control(1))
             for (let k = 0; k < 60; k++) game.update(dt, control())
             check(
-              game.pack()[1] === 8 && Math.abs(game.pack()[6] - 15.04) < 0.01,
+              game.pack()[1] === 8 && Math.abs(game.pack()[6] - flag) < 0.01,
               'return to flag without a second bonus',
             )
           }
@@ -179,17 +197,35 @@ try {
       const size = game.pack().length
       const healthIndex = 6 + (pair ? 18 : 9) + 27
       const states = new Set()
+      let current = 1
+      const attacks = new Set()
+      const firstSeed = game.pack().at(pair ? -7 : -5)
       let pauseTest = false,
         jumped = false,
         landed = false
-      for (let i = 0; i < 6000; i++) {
+      for (let i = 0; i < 10500; i++) {
         const frame = game.pack()
+        const level = frame.at(pair ? -6 : -4)
+        const charge = frame.at(pair ? -8 : -6)
+        if (level !== current) {
+          check(level === 2 && frame.at(pair ? -7 : -5) === firstSeed, 'next level uses same seed')
+          check(game.sky === '#3d153c', 'phase 2 sky')
+          current = level
+          launched.fill(-1)
+          if (!pair) shot('rescue-night')
+        }
+        if (charge >= 0 && frame[0] - charge < 3.45) {
+          if (pair) check(frame[6] >= 38.3 && frame[15] >= 38.3, 'both players watch the attack')
+          attacks.add(level)
+          check(frame[healthIndex] === 3, 'no early boss hits')
+          if (!pair && frame[0] - charge > 1.25) shot('rescue-charge')
+        }
         const x = frame[6]
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
         check(frame.length === size && frame.every(Number.isFinite), 'fixed network frame')
         check(frame[1] <= 10, 'life limit at every checkpoint')
-        states.add(stage)
+        states.add(level * 10 + stage)
         if (pair) {
           check(
             validMessage({ type: 'arcade', kind: 'frame', data: frame }, 'host'),
@@ -207,12 +243,15 @@ try {
         if (frame[4] !== 0) break
         const [owner, , fx, fy] = frame.slice(healthIndex + 2)
         if (owner >= 0 && escape < 0) {
-          if (fx > 8.9 && fx < 9.9 && fy > 1.08 && frame[6 + owner * 9] > 10) jumped = true
-          if (jumped && fx >= 10 && fx <= 13.3 && fy === 1.02) landed = true
+          const [left, right, top] = terrain(frame, pair)[2]
+          if (fx > terrain(frame, pair)[1][1] && fx < left && fy > top && frame[6 + owner * 9] > left)
+            jumped = true
+          if (jumped && fx >= left && fx <= right && fy === top) landed = true
         }
         if (!pair) {
           if (x > 12.7 && x < 14.5) shot('rescue-trail')
-          if (x >= 38.7 && stage === 3) shot('rescue-boss')
+          if (x >= 36 && x < 38.3) shot('rescue-before')
+          if (x >= 38.7 && stage === 3 && charge >= 0 && frame[0] - charge > 3.48) shot('rescue-boss')
           if (escape > 0 && frame[0] - escape > 2.1) shot('rescue-portal')
         }
         if (escape > 0 && !pauseTest) {
@@ -225,10 +264,14 @@ try {
         game.update(dt, guide(frame, 0, pair), pair ? guide(frame, 1, pair) : undefined)
       }
       check(jumped && landed, 'a rescued friend jumps a gap independently and lands')
-      check(game.status().includes('All 7 freed!'), game.status())
-      check(game.result()?.won && game.result().summary.includes('7 of 7 freed'), 'win summary')
+      check(
+        game.status().includes('All 14 freed!'),
+        game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
+      )
+      check(attacks.size === (game.help.includes('Meteor') ? 0 : 2), 'both Mr Black transformations')
+      check(game.result()?.won && game.result().summary.includes('14 of 14 freed'), 'win summary')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
-      check(game.best() === 43 && states.size === 4 && pauseTest, 'three stomps and parade required')
+      check(game.best() === 86 && states.size === 8 && pauseTest, 'three stomps and parade required')
       game.action('again')
       check(
         game.status().includes('0 / 7 saved') && game.pack()[healthIndex] === 3,
@@ -242,7 +285,7 @@ try {
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()
       check(mask & (1 << 19), 'boss foil')
-      check(mask.toString(2).split('1').length === 8, 'six rescued foils plus the boss')
+      check(mask.toString(2).split('1').length >= 14, 'twelve rescued foils plus the boss')
     }
     renderer.dispose()
     return { shots, result }
@@ -251,7 +294,7 @@ try {
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, Meteor and seven foils per run passed',
+    'Meadow Hop hits, checkpoint healing, solo and shared rescues, two generated levels, friend attacks, Meteor and foils passed',
   )
 } finally {
   await browser.close()

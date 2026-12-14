@@ -40,7 +40,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   ledger.hidden = true
   const counters = Array.from({ length: 6 }, () => document.createElement('span'))
   ledger.append(...counters)
-  score.before(ledger)
+  const xp = document.createElement('progress')
+  xp.id = 'run-xp'
+  xp.setAttribute('aria-label', 'XP towards next level')
+  xp.hidden = true
+  score.before(ledger, xp)
   let lastLedger = ''
   const buttons = new Map<string, HTMLButtonElement>()
   let actions: Button[] = []
@@ -78,6 +82,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     )
       return
     actions = next
+    xp.hidden = !game.xpProgress
+    if (game.xpProgress) xp.value = game.xpProgress()
+    if (actions[0]?.[0] === 'chord') strip.dataset.upgrade = text
+    else delete strip.dataset.upgrade
     if (changed) {
       strip.replaceChildren()
       buttons.clear()
@@ -146,6 +154,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         c.beginPath()
         c.roundRect(x, 5, width, 52, 23)
         c.fill()
+        if (i === 1 && game?.xpProgress) {
+          c.fillStyle = '#5ee2b2'
+          c.beginPath()
+          c.roundRect(x, 5, width * game.xpProgress(), 52, 22)
+          c.fill()
+        }
         c.fillStyle = ink
         c.font = '700 40px Fredoka,sans-serif'
         c.fillText(value, x + width / 2, 33, width - 10)
@@ -227,6 +241,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     document.body.classList.toggle('arcade', active)
     document.body.dataset.game = m
     table.visible = active
+    delete strip.dataset.upgrade
+    xp.hidden = true
     if (!active) return
     if (m === 'simon' || m === 'studio') {
       if (who !== 'oren' && who !== 'pinki') throw Error('Missing performer')
@@ -368,6 +384,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       fire: keys.has('Space') || trigger,
     }
     game.update(Math.min(0.05, dt), input)
+    if (mode === 'hop' && scene.background instanceof T.Color) scene.background.set(game.sky)
     game.music?.()
     const result = game.result?.()
     if (result && !end.active) {
