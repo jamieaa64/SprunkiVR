@@ -116,6 +116,15 @@ test('T-rex dresses up while roar keeps its original solo move', () => {
   assert.deepEqual(names('t re trx'), [])
   for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
 })
+test('energetic and love have their own moves without replacing run, dizzy, fall or kiss', () => {
+  const moves = routine('Simon says energetic then love')
+  assert.deepEqual(moves, [99, 100])
+  assert.deepEqual(routine('run around in circles then fall in love'), moves)
+  assert.deepEqual(names('run dizzy fall over then blow a kiss'), ['run', 'dizzy', 'fall', 'kiss'])
+  assert.deepEqual(names('I love you then heart beat twice'), ['love', 'love', 'love'])
+  assert.deepEqual(names('energeti lov'), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

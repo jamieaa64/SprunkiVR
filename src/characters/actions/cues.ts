@@ -1,5 +1,5 @@
 import { flushTime } from './bathroom'
-import { washStart } from './clips.mjs'
+import { heartbeats, lapTimes, washStart } from './clips.mjs'
 // Short cues are triggered as the simulation crosses each beat. Replacing a
 // routine, closing the game or muting also cancels all future notes.
 type Tune = [number, number, number, number][]
@@ -16,6 +16,37 @@ const loo: Tune = [
   ...clean(washStart),
 ]
 export const tunes: Record<string, Tune> = {
+  energetic: [
+    [0.15, 236, 574, 0.18],
+    ...lapTimes
+      .slice(0, -1)
+      .flatMap((start, lap) =>
+        Array.from({ length: 8 }, (_, step): Tune[number] => [
+          start + (step * (lapTimes[lap + 1] - start)) / 8,
+          201 + 28 * lap,
+          step % 2 ? 83 : 112,
+          0.073,
+        ]),
+      ),
+    [4.11, 790, 245, 0.32],
+    [4.5, 490, 815, 0.23],
+    [4.91, 815, 490, 0.23],
+    [5.32, 490, 815, 0.23],
+    [5.8, 730, 168, 0.38],
+    [6.17, 206, 68, 0.13],
+    [6.4, 240, 110, 0.097],
+    [7.11, 234, 784, 0.26],
+  ],
+  love: [
+    ...heartbeats.flatMap((at, i): Tune => [
+      [at, 171, 95, 0.145],
+      [at + 0.265, 220, 108, 0.22],
+      [at + 0.35, 523 + i * 85, 659 + i * 130, 0.17],
+    ]),
+    [4.7, 1047, 1319, 0.26],
+    [5.16, 630, 250, 0.19],
+    [5.48, 659, 784, 0.26],
+  ],
   't-rex': [
     [0.21, 240, 770, 0.28],
     [0.57, 784, 1047, 0.22],

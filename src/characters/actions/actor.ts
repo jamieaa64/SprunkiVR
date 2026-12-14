@@ -10,7 +10,9 @@ import { blanketHand, peek, happyBounce } from './reactions'
 import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
-import { rexDuration, washStart, washDuration } from './clips.mjs'
+import { energeticDuration, loveDuration, rexDuration, washStart, washDuration } from './clips.mjs'
+import { racePose } from './energetic'
+import { heartbeat } from './love'
 import { Gesture, mitten, wave } from './gestures'
 import { tongueBeat, turnBack, wiggle } from './teasing'
 import { mittenProps, bigPunch, punch, uppercut, victory } from './antics'
@@ -802,6 +804,46 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         face.eyesClosed = p > 0.21 && p < 0.78
         face.mouth = 'smile'
         break
+      case 'energetic': {
+        const t = p * energeticDuration
+        const race = racePose(t)
+        x = race.x
+        y = race.y
+        z = race.z
+        rz = race.tilt
+        ry = look * (1 - e) + race.angle
+        lean = 0.26 * race.pace
+        step = race.step
+        stride = 0.134
+        sy -= 0.105 * sin(PI * smooth(t, 0, 0.46))
+        lift = 0.047 * race.pace + 0.118 * abs(race.wobble) + 0.035 * race.down
+        spread = 0.116 * abs(race.wobble) - 0.076 * race.down
+        roll = 0.64 * race.wobble
+        hz = 0.23 * race.wobble - 0.078 * race.step
+        hx = -0.17 * race.pace
+        face.mouth = t > 4.04 && t < 7.22 ? 'round' : 'grin'
+        break
+      }
+      case 'love': {
+        const t = p * loveDuration
+        const beat = heartbeat(t)
+        const hug = smooth(t, 4.991, 5.329) - smooth(t, 5.84, 6.3)
+        x = -0.115 * e - 0.069 * beat
+        ry = look * (1 - e) + 0.785 * e
+        hy = -0.535 * e + 0.22 * beat
+        hz = 0.162 * e - 0.246 * beat
+        hx = 0.224 * e - 0.474 * beat
+        y = 0.058 * beat * beat
+        sy += 0.076 * beat - 0.08 * hug
+        rz = 0.146 * beat
+        spread = -0.061 * e + 0.127 * beat - 0.065 * hug
+        depth = 0.095 * e - 0.143 * beat
+        lift = 0.126 * beat - 0.03 * hug
+        face.mood = 'happy'
+        face.eyesClosed = false
+        face.mouth = beat > 0.39 ? 'round' : 'grin'
+        break
+      }
       case 'run':
       case 'walk':
       case 'skip': {

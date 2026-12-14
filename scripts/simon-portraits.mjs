@@ -80,6 +80,22 @@ try {
       if (roars !== 1 || silenced !== 1) throw Error(id + ' must roar once and stop on interruption')
       if (idle.size !== restored.size || [...idle].some((mesh) => !restored.has(mesh)))
         throw Error(id + ' failed to put away the T-rex costume and companion')
+      // The new actions attach pieces to more than one joint. Changing
+      // commands must retire the stage effects and face props together.
+      // Include the hidden mouth shapes shared by both expressions.
+      const builtIn = new Set()
+      actor.anchor.traverse((node) => builtIn.add(node))
+      const props = () => [...meshes()].filter((part) => !builtIn.has(part))
+      actor.sample('energetic', 5)
+      const dizzy = props()
+      actor.sample('love', 4.57)
+      const love = props()
+      if (!dizzy.length || !love.length || dizzy.some((part) => love.includes(part)))
+        throw Error(id + ' failed to swap dizzy effects for the beating heart')
+      actor.stop()
+      const bare = meshes()
+      if (bare.size !== idle.size || [...idle].some((mesh) => !bare.has(mesh)))
+        throw Error(id + ' kept the heart after the command was cancelled')
       for (const { name, duration } of commands) {
         for (let tick = 0; tick <= 20; tick++) {
           const p = tick / 20

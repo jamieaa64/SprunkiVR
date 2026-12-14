@@ -3,7 +3,7 @@ import * as T from 'three'
 import { missedWords } from './missed.mjs'
 import { commands, routine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
-import { roarAt, roarLength } from '../characters/actions/clips.mjs'
+import { heartbeats, lapTimes, roarAt, roarLength } from '../characters/actions/clips.mjs'
 import { bathroomLine } from '../characters/actions/bathroom'
 import { type Star } from '../characters/actions'
 import { showStage } from './simon-stage'
@@ -25,6 +25,17 @@ function reaction(action: string, time: number) {
     if (time < 3.4) return 'Tie a bow!'
     if (time < 6.3) return 'One more!'
     return 'All wrapped!'
+  }
+  if (action === 'energetic') {
+    if (time < lapTimes[1]) return 'Ready, set, GO!'
+    if (time < lapTimes[3]) return 'Faster!'
+    if (time < 6.17) return 'Sooo dizzy!'
+    return time < 7.24 ? 'Flop!' : 'Again?'
+  }
+  if (action === 'love') {
+    if (time < heartbeats[0]) return 'Love!'
+    if (time < heartbeats[3]) return 'Ba-dum!'
+    return time < 5.24 ? 'BA-DOOM!' : 'Awww!'
   }
   if (action === 't-rex') {
     if (time < 1.42) return 'T-rex time!'

@@ -22,6 +22,11 @@ export const groups = [
 export const toiletDuration = 7.5
 export const washDuration = 3
 export const tongueDuration = 4
+export const energeticDuration = 7.8
+export const loveDuration = 6.3
+// The same clock drives the footsteps, double heartbeats and character poses.
+export const lapTimes = [0.46, 1.95, 3.17, 4.16]
+export const heartbeats = [0.74, 1.9, 2.94, 4]
 export const rexDuration = 7.6
 export const roarAt = 3.75
 export const roarLength = 1.15
@@ -50,7 +55,7 @@ const actions = [
   ['cry', 3.2, 'crying|sob|weep|tears'],
   ['sleep', 2.9, 'snooze|nap|sleeping|snore|go to bed|tired|go to sleep'],
   ['sneeze', 3.4, 'achoo|atchoo|sneezing|cough'],
-  ['kiss', 2, 'love|hug|heart|blow a kiss|kisses|kissing'],
+  ['kiss', 2, 'hug|blow a kiss|kisses|kissing'],
   ['cheer', 2.1, 'yay|hooray|celebrate|win|hurray'],
   ['pop', 5.6, 'explode|burst|boom|kaboom|blow up|popcorn|popping|explosion'],
   ['fly', 2.7, 'flying|soar|take off|flap|superman'],
@@ -229,6 +234,12 @@ const actions = [
     'ride a star|ride the star|shooting star|fly on a star|jump on a star|jump on the star|stars',
   ],
   ['t-rex', rexDuration, 't rex|trex|tyrannosaurus rex|tyrannosaurus|dinosaur|dino'],
+  [
+    'energetic',
+    energeticDuration,
+    'energy|full of energy|hyper|run in circles|run around in circles|run round in circles|run in a circle|run around in a circle|zoomies',
+  ],
+  ['love', loveDuration, 'heart|hearts|heartbeat|heart beat|in love|fall in love|i love you|love you'],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

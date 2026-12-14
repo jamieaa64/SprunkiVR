@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { shorts, tongue } from './teasing'
+import { raceEffects, spiralEyes } from './energetic'
+import { heartSpring, lovestruck } from './love'
 import { givePresent, rideStar, tossBall } from './showtime'
 import { subscribe } from './tablet'
 import { beachBall, punchStars } from './antics'
@@ -35,6 +37,8 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  energetic: spiralEyes,
+  love: lovestruck,
   tongue,
   'pick nose'(g) {
     ball(g, '#ff8067', 0, -0.064, 0.188, 0.038, 0.029, 0.036)
@@ -253,6 +257,7 @@ function bear(g: T.Group) {
 }
 
 const toys: Record<string, Build> = {
+  energetic: raceEffects,
   throw: tossBall,
   give: givePresent,
   subscribe,
@@ -333,6 +338,7 @@ const toys: Record<string, Build> = {
 
 // These props move with the body. The stage props above move independently.
 const outfits: Record<string, Build> = {
+  love: heartSpring,
   butt: shorts,
   train: (g) => vehicle(g, true),
   car: (g) => vehicle(g, false),
@@ -372,30 +378,39 @@ const outfits: Record<string, Build> = {
   },
 }
 
-// Build each costume on its first use only. One active group per performer
-// makes an interrupted routine as easy to clean up as a completed one.
+// Build each action once. Switch all its attachments together, including
+// combinations like a chest prop and a matching facial expression.
 export function playthings(stage: T.Group, hips: T.Group, head: T.Group) {
   type Item = { root: T.Group; animate: Animate | void }
-  const items = new Map<string, Item>()
-  let last = '',
-    active: Item | undefined
+  const slots = [
+    [costumes, head],
+    [outfits, hips],
+    [toys, stage],
+  ] as const
+  const items = new Map<string, Item[]>()
+  let last = ''
+  let active: Item[] = []
   return (cmd: string, p: number, e: number) => {
     if (last !== cmd) {
-      if (active) active.root.visible = false
-      active = items.get(cmd)
-      const make = costumes[cmd] ?? outfits[cmd] ?? toys[cmd]
-      if (!active && make) {
-        const root = group(costumes[cmd] ? head : outfits[cmd] ? hips : stage)
-        const animate = make(root)
-        if (!animate) bake(root)
-        active = { root, animate }
+      for (const item of active) item.root.visible = false
+      active = items.get(cmd) ?? []
+      if (!items.has(cmd)) {
+        for (const [builders, parent] of slots) {
+          const make = builders[cmd]
+          if (!make) continue
+          const root = group(parent)
+          const animate = make(root)
+          if (!animate) bake(root)
+          active.push({ root, animate })
+        }
         items.set(cmd, active)
       }
       last = cmd
     }
-    if (!active) return
-    active.root.visible = e > 0
-    active.root.scale.setScalar(e)
-    active.animate?.(p, e)
+    for (const item of active) {
+      item.root.visible = e > 0
+      item.root.scale.setScalar(e)
+      item.animate?.(p, e)
+    }
   }
 }
