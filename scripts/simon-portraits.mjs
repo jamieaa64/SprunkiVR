@@ -54,7 +54,32 @@ try {
     visitor.stop()
     if (washes !== 1 || tapsOff !== 1) throw Error('Interrupted hand wash must run and stop once')
     for (const id of ['oren', 'pinki']) {
-      const actor = createPerformer(new T.Group(), id)
+      let roars = 0,
+        silenced = 0
+      const actor = createPerformer(new T.Group(), id, {
+        sound() {},
+        roar() {
+          roars++
+          return () => silenced++
+        },
+      })
+      const meshes = () => {
+        const visible = new Set()
+        actor.anchor.traverseVisible((node) => {
+          if (node.isMesh) visible.add(node)
+        })
+        return visible
+      }
+      actor.stop()
+      const idle = meshes()
+      actor.sample('t-rex', 2.7)
+      if (roars || meshes().size <= idle.size) throw Error(id + ' missing costume or premature roar')
+      for (const t of [3.8, 3.8, 4.1]) actor.sample('t-rex', t)
+      actor.stop()
+      const restored = meshes()
+      if (roars !== 1 || silenced !== 1) throw Error(id + ' must roar once and stop on interruption')
+      if (idle.size !== restored.size || [...idle].some((mesh) => !restored.has(mesh)))
+        throw Error(id + ' failed to put away the T-rex costume and companion')
       for (const { name, duration } of commands) {
         for (let tick = 0; tick <= 20; tick++) {
           const p = tick / 20

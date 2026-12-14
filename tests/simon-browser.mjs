@@ -103,6 +103,16 @@ try {
     await wait(3040)
     await shot('give')
   }
+  assert.equal(await enter('T-rex'), 't-rex')
+  await hear('Oren t-rex')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(2610)
+    await shot('rex-hello')
+    await wait(1510)
+    await shot('rex-roar')
+    await wait(1040)
+    await shot('rex-run')
+  }
   assert.equal(await enter('Pick nose'), 'pick nose')
   await hear('Oren pick nose')
   if (process.env.ARCADE_PREVIEW) {
@@ -178,6 +188,13 @@ try {
   if (process.env.ARCADE_PREVIEW) {
     await wait(2290)
     await shot('star')
+  }
+  await page.fill('#says-input', 'trex')
+  await page.tap('#says-go')
+  await hear('Pinki t-rex')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(2650)
+    await shot('rex-phone')
   }
   assert.equal(await enter('look'), 'look')
   await hear('Pinki look')

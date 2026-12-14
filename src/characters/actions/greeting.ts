@@ -1,3 +1,6 @@
+import { dinosaurCall, sampleRate } from '../../dino-audio.mjs'
+import { roarLength } from './clips.mjs'
+
 // A tiny toy voice for two fixed lines made from pulses, breath and three
 // vowel resonances. There is no text input or external speech service.
 // Time, pitch, three formants, voicing, breath.
@@ -45,14 +48,22 @@ function teasingVoice(pitch: number) {
   })
 }
 
-export type VoiceLine = 'hello' | 'nurr'
+export type VoiceLine = 'hello' | 'nurr' | 'roar'
 const voices = new Map<string, AudioBuffer>()
 export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
   // Tune the pulses instead of playing the taunt faster on Pinki.
-  const high = line === 'nurr' && pitch > 1
-  const key = high ? 'nurr-high' : line
+  const high = line !== 'hello' && pitch > 1
+  const key = high ? line + '-high' : line
   const cached = voices.get(key)
   if (cached) return cached
+  if (line === 'roar') {
+    const voice = ctx.createBuffer(1, Math.round(sampleRate * roarLength), sampleRate)
+    const out = voice.getChannelData(0)
+    const roar = dinosaurCall('Roar', high ? 137 : 113, () => Math.random() * 2 - 1)
+    for (let i = 0; i < out.length; i++) out[i] = 0.24 * roar(i / sampleRate, i / (out.length - 1))
+    voices.set(key, voice)
+    return voice
+  }
   const syllables = line === 'hello' ? hello : teasingVoice(high ? 1.09 : 1)
   const rate = 22050
   const duration = syllables[syllables.length - 1][0]

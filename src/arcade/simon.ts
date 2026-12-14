@@ -3,6 +3,7 @@ import * as T from 'three'
 import { missedWords } from './missed.mjs'
 import { commands, routine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
+import { roarAt, roarLength } from '../characters/actions/clips.mjs'
 import { bathroomLine } from '../characters/actions/bathroom'
 import { type Star } from '../characters/actions'
 import { showStage } from './simon-stage'
@@ -24,6 +25,13 @@ function reaction(action: string, time: number) {
     if (time < 3.4) return 'Tie a bow!'
     if (time < 6.3) return 'One more!'
     return 'All wrapped!'
+  }
+  if (action === 't-rex') {
+    if (time < 1.42) return 'T-rex time!'
+    if (time < 2.97) return 'Hello, little Rex!'
+    if (time < roarAt) return 'Deep breath…'
+    if (time < roarAt + roarLength) return 'ROOOAR!'
+    return time < 6.35 ? 'Wait for me!' : 'Oops!'
   }
   if (action === 'throw') {
     if (time < 1.28) return 'Ready?'
@@ -90,6 +98,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     water: (flush) => band.water(flush),
     greet: (pitch) => band.say('hello', pitch),
     tease: (pitch) => band.say('nurr', pitch),
+    roar: (pitch) => band.say('roar', pitch),
   })
   const misses = missedWords()
   let me: Star = 'oren',

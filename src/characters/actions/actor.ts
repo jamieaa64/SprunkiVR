@@ -2,6 +2,7 @@ import * as T from 'three'
 import { dayFigure, type Walker } from '../day'
 import { musician } from '../catalog.mjs'
 import { finale } from './finale'
+import { rexAdventure } from './rex'
 import { treeHand, wrappingHand } from './festive'
 import { flight, giftHand, starTilt, throwHand } from './showtime'
 import { tabletHand } from './tablet'
@@ -9,7 +10,7 @@ import { blanketHand, peek, happyBounce } from './reactions'
 import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
-import { washStart, washDuration } from './clips.mjs'
+import { rexDuration, washStart, washDuration } from './clips.mjs'
 import { Gesture, mitten, wave } from './gestures'
 import { tongueBeat, turnBack, wiggle } from './teasing'
 import { mittenProps, bigPunch, punch, uppercut, victory } from './antics'
@@ -237,6 +238,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
   const objects = props(anchor)
   const gesture = new Gesture()
   const play = playthings(anchor, hips, rig.head)
+  let rex: ReturnType<typeof rexAdventure> | undefined
   let angel: ReturnType<typeof finale> | undefined
   let bath: ReturnType<typeof bathroom> | undefined
   function pose(clock: number, cmd = '', p = 0, talking = false, look = 0) {
@@ -254,6 +256,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     const face: Walker = { talking, kiss: 0, eyesClosed: (clock + anchor.position.x + 4) % 3.76 < 0.105 }
     if (bath) bath.root.visible = false
     if (angel) angel.hide()
+    if (rex && cmd !== 't-rex') rex.hide()
     let z = 0,
       concealed = false,
       wash = 0,
@@ -1067,6 +1070,29 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         spread = -0.123 * e
         hx = 0.23 * e * abs(sin(3 * Math.PI * p))
         break
+      case 't-rex': {
+        rex ??= rexAdventure(anchor, rig.root, rig.head, rig.headwear)
+        const t = p * rexDuration
+        const { change, watch, inhale, roar } = rex.play(t)
+        const spin = sin(PI * change)
+        const wave = smooth(t, 5.01, 5.42) - smooth(t, 6.05, 6.53)
+        x = -0.166 * change + 0.015 * roar
+        y = 0.127 * spin
+        ry = look * (1 - change) + change * tau + 0.43 * watch
+        hx = 0.37 * watch - 0.52 * inhale - 0.3 * roar
+        hy = 0.41 * watch + 0.22 * wave
+        hz = 0.147 * watch * (1 - roar) + 0.041 * sin(t * 28) * roar
+        lean = 0.16 * roar - 0.095 * inhale
+        sy += 0.124 * inhale + 0.031 * sin(t * 24) * roar
+        sx += 0.105 * inhale
+        lift = 0.143 * spin + 0.132 * roar + 0.082 * wave
+        spread = -0.058 * change + 0.119 * spin + 0.066 * roar + 0.053 * wave
+        depth = 0.108 * change
+        roll = -0.79 * roar + (-0.82 + 0.26 * sin(t * 17)) * wave
+        face.eyesClosed = roar > 0.51 || face.eyesClosed
+        face.mouth = roar > 0.1 || inhale > 0.2 || wave > 0 ? 'round' : 'grin'
+        break
+      }
       case 'roar':
         face.mouth = 'round'
         hx = -0.41 * e

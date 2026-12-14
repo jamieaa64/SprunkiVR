@@ -107,6 +107,15 @@ test('throw, give, subscribe and star work alone and in longer routines on both 
   assert.deepEqual(names('thro giv subscrib sta'), [])
   for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
 })
+test('T-rex dresses up while roar keeps its original solo move', () => {
+  const moves = routine('T-rex')
+  assert.deepEqual(moves, [98])
+  for (const spelling of ['T rex', 'TREX', 'T. rex', 'tyrannosaurus rex', 'dinosaur', 'dino'])
+    assert.deepEqual(routine(spelling), moves)
+  assert.deepEqual(names('Simon says T-Rex twice, then roar!'), ['t-rex', 't-rex', 'roar'])
+  assert.deepEqual(names('t re trx'), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

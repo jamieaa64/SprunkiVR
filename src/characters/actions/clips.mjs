@@ -22,6 +22,9 @@ export const groups = [
 export const toiletDuration = 7.5
 export const washDuration = 3
 export const tongueDuration = 4
+export const rexDuration = 7.6
+export const roarAt = 3.75
+export const roarLength = 1.15
 export const washStart = toiletDuration - washDuration
 /** @type {[string, number, string][]} */
 const actions = [
@@ -63,7 +66,7 @@ const actions = [
   ['stop', 0.5, 'cancel|reset|rest|normal|wake up|return|stand|stand still'],
   ['sit', 2.35, 'sit down|sitting|take a seat'],
   ['eat', 2.45, 'hungry|snack|eat a cookie|munch|bite|cookie|eating'],
-  ['roar', 3.6, 'dinosaur|t rex|monster|growl|scream|shout|lion'],
+  ['roar', 3.6, 'monster|growl|scream|shout|lion'],
   ['dab', 1.75, 'pose|dabbing|strike a pose'],
   ['rain', 2.65, 'rainy|raining|shower|make it rain'],
   ['bounce ball', 2.35, 'basketball|dribble|play ball|ball|bounce a ball'],
@@ -225,6 +228,7 @@ const actions = [
     6.6,
     'ride a star|ride the star|shooting star|fly on a star|jump on a star|jump on the star|stars',
   ],
+  ['t-rex', rexDuration, 't rex|trex|tyrannosaurus rex|tyrannosaurus|dinosaur|dino'],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

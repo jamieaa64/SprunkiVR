@@ -29,6 +29,9 @@ function crest(p: Piece, x: number, y: number, z: number, size: number, angle = 
     .translate(x, y, z)
 }
 
+// Simon Says fits the same hood and tail to the performers' costume.
+export { hood as rexHood, tail as rexTail }
+
 function hood(p: Piece) {
   // Green lining behind the hair, with a peaked muzzle over the fringe.
   p.form(

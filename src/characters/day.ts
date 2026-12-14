@@ -52,12 +52,14 @@ export function dayFigure(id: string, local = true) {
     shape(head, color, 0, 0, 0, 0.204, 0.192, 0.192, dome)
   } else if (![13, 16].includes(n)) shape(head, color, 0, 0, 0, 0.204, 0.192, 0.192)
   const ears: T.Group[] = []
+  // Costumes can cover the headphones or ears without hiding the face.
+  const headwear = new T.Group()
   const features = new T.Group()
   head.add(features)
   if (n === 1) {
     const gear = new Sculpt()
     orenHeadgear(gear, color, false, local)
-    gear.finish(head, porcelain).scale.setScalar(0.001)
+    gear.finish(headwear, porcelain).scale.setScalar(0.001)
   }
   for (const side of [-1, 1]) {
     if (n === 6) {
@@ -114,7 +116,7 @@ export function dayFigure(id: string, local = true) {
     fringe.finish(features, porcelain).scale.setScalar(0.001)
   }
   const pose = [4, 8, 11, 13, 16, 20].includes(n) ? null : expression(head, n, color, ears)
-  const accessories = costumeParts(body, head, n, color)
+  const accessories = costumeParts(body, head, n, color, headwear)
   if (!local && n === 14) {
     for (let i = -1; i <= 1; i++)
       shape(features, '#77ba42', i * 0.04, 0.207, 0, 0.036, 0.085, 0.036).rotation.z = -i * 0.79
@@ -133,5 +135,5 @@ export function dayFigure(id: string, local = true) {
     if (!walker && [1, 6, 14].includes(n)) head.rotation.z = 0
   }
 
-  return { root: body, head, animate }
+  return { root: body, head, headwear, animate }
 }

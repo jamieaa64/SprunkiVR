@@ -29,13 +29,32 @@ const voices = {
   Warble: [2.9, -0.17, 9, 0.19, 0.09, 0.27],
 }
 
+// One voice per note. Simon Says can borrow a single call without rendering
+// either of the two full Dinosaur Jam tracks.
+export function dinosaurCall(call, hz, noise) {
+  const [, bend, rate, flutter, air, edge] = voices[call]
+  let phase = 0,
+    breath = 0
+  return (t, u) => {
+    const accent = sin(Math.PI * u)
+    const vibrato = sin(tau * rate * t)
+    breath += 0.27 * (noise() - breath)
+    phase += (tau * hz * (1 + bend * u + 0.32 * accent + flutter * vibrato + 0.07 * breath)) / sampleRate
+    const throat =
+      sin(phase + 0.7 * sin(phase * 2)) + edge * (0.68 * sin(phase * 3) + 0.43 * sin(phase * 5))
+    const rumble = air * (breath * 2.1 + sin(phase * 0.5))
+    const trill = call === 'Trill' ? 0.7 + 0.3 * vibrato : 1
+    return 0.78 * accent ** 0.64 * trill * Math.tanh(throat + rumble)
+  }
+}
+
 // Each mono stem has the same two-phrase length. Start both on a single
 // sample clock so the player can blend them even halfway through a roar.
 export function renderDinosaur(index, moonlit = false) {
   const { pitch, call, motif, instrument } = index === dinosaurs.length ? meteor : dinosaurs[index]
   const calls = new Float32Array(sampleRate * phrase * 2)
   const music = new Float32Array(calls.length)
-  const [length, bend, rate, flutter, air, edge] = voices[call]
+  const [length] = voices[call]
   let seed = 1337 + index
   function noise() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -58,21 +77,8 @@ export function renderDinosaur(index, moonlit = false) {
       const start = n === 0 ? 0 : onsets[n] + (bar === 1 ? 1 : 0)
       if (n === 1 && start + length > onsets[2]) continue
       const duration = beat * min(16 - start, length * (n === 0 ? 0.53 : n === 1 ? 0.8 : 1))
-      let phase = 0,
-        breath = 0
       const hz = pitch * (moonlit ? 0.78 : 1) * (n === 1 ? 1.27 : 1) * (bar ? 0.9 : 1)
-      event(calls, bar * phrase + start * beat, duration, (t, u) => {
-        const accent = sin(Math.PI * u)
-        const vibrato = sin(tau * rate * t)
-        breath += 0.27 * (noise() - breath)
-        phase +=
-          (tau * hz * (1 + bend * u + 0.32 * accent + flutter * vibrato + 0.07 * breath)) / sampleRate
-        const throat =
-          sin(phase + 0.7 * sin(phase * 2)) + edge * (0.68 * sin(phase * 3) + 0.43 * sin(phase * 5))
-        const rumble = air * (breath * 2.1 + sin(phase * 0.5))
-        const trill = call === 'Trill' ? 0.7 + 0.3 * vibrato : 1
-        return 0.78 * accent ** 0.64 * trill * Math.tanh(throat + rumble)
-      })
+      event(calls, bar * phrase + start * beat, duration, dinosaurCall(call, hz, noise))
     }
     // Keep the kick clear. A growl rises into the tonic between stomps,
     // then answers a fourth higher with the second phrase.

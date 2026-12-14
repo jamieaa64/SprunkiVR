@@ -119,7 +119,8 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - **Throw** tosses a striped ball from one hand to the other. **Give** offers you a present. Try **wrap presents then give me a present**.
 - **Subscribe** plays a pretend video on a toy tablet. The performer taps the button and gives a thumbs-up in a shower of stars. Everything happens inside the game, with no account or real subscription.
 - **Star** takes the performer for a ride on a smiling shooting star and brings them back to the stage.
-- The game recognises 98 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- Spell **T-rex**, **T rex** or **trex** to put on a dinosaur costume. E’s little T-rex comes over, jumps at the roar and scampers away. **Dinosaur** and **dino** work too. **Roar** still plays the short solo roar.
+- The game recognises 99 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 

@@ -13,9 +13,8 @@ const gold = '#ffc633',
   cyan = '#4df6ff'
 
 // Each rig owns only the parts that move independently of its head.
-export function costumeParts(body: T.Group, head: T.Group, n: number, color: string) {
+export function costumeParts(body: T.Group, head: T.Group, n: number, color: string, crown: T.Group) {
   if (n === 16) return dayComputer(body, head)
-  const crown = new T.Group()
   head.add(crown)
   const cylinderAt = (group: T.Group, c: string, y: number, r: number, h: number) =>
     shape(group, c, 0, y, 0, r, h, r, cylinder)
