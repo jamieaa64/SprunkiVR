@@ -77,6 +77,19 @@ test('fight and pick nose are separate, spellable moves on both multiplayer seat
   for (const word of ['figh', 'pick', 'nose', 'pick nos', 'fighter']) assert.deepEqual(names(word), [])
   for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
 })
+test('punch has a single beat and headbutt works with or without a space', () => {
+  const moves = routine('Simon says fight, punch twice then head butt!')
+  assert.deepEqual(moves, [88, 90, 90, 91])
+  assert.deepEqual(names('Punch then headbutt'), ['punch', 'headbutt'])
+  assert.deepEqual(names('boxing, punching, head-butt, pick nose'), [
+    'fight',
+    'punch',
+    'headbutt',
+    'pick nose',
+  ])
+  assert.deepEqual(names('punc headbut head but'), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

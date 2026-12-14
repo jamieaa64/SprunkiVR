@@ -70,6 +70,17 @@ try {
     await wait(1190)
     await shot('fight')
   }
+  assert.equal(await enter('Punch then headbutt'), 'punch  →  headbutt')
+  await hear('Oren punch')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(1510)
+    await shot('punch')
+  }
+  await hear('Oren headbutt')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(1810)
+    await shot('headbutt')
+  }
   assert.equal(await enter('Pick nose'), 'pick nose')
   await hear('Oren pick nose')
   if (process.env.ARCADE_PREVIEW) {
@@ -125,6 +136,10 @@ try {
   await page.tap('#says-go')
   assert.equal(await page.textContent('#says output'), 'pick nose  →  fight')
   await hear('Pinki pick nose')
+  await page.fill('#says-input', 'head butt then punch')
+  await page.tap('#says-go')
+  assert.equal(await page.textContent('#says output'), 'headbutt  →  punch')
+  await hear('Pinki headbutt')
   assert.equal(await enter('look'), 'look')
   await hear('Pinki look')
   await wait(1440)
@@ -264,6 +279,13 @@ try {
   await tap(217, 201)
   assert.equal(await page.getAttribute('#says-cmd-6', 'aria-pressed'), 'true')
   await shot('xr-gallery')
+  // Page back from Tricks through Move to the new Action page.
+  await tap(92, 75)
+  await tap(92, 75)
+  await tap(217, 201)
+  assert.equal(await page.getAttribute('#says-cmd-90', 'aria-pressed'), 'true')
+  await tap(683, 201)
+  assert.equal(await page.getAttribute('#says-cmd-91', 'aria-pressed'), 'true')
   await tap(552, 530) // Missed words
   assert.equal(await missed.first().textContent(), 'skateboard×3')
   await shot('xr-missed')

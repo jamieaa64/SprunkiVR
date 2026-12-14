@@ -8,13 +8,13 @@ import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
 import { washStart, washDuration } from './clips.mjs'
-import { mittenProps, punch, uppercut, victory } from './antics'
+import { mittenProps, bigPunch, punch, uppercut, victory } from './antics'
 import { shadow } from '../../meadow'
 import { group, disk, ball, box, bake, note, clamp } from '../../arcade/common'
 
 export type Star = 'oren' | 'pinki'
 const tau = 2 * Math.PI
-const { sin, cos, abs } = Math
+const { sin, cos, abs, PI } = Math
 const smooth = (v: number, a = 0, b = 1) => T.MathUtils.smoothstep(v, a, b)
 const arc = (p: number) => 4 * p * (1 - p)
 const shards = new T.IcosahedronGeometry(1, 0)
@@ -268,6 +268,45 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'punch': {
+        const wind = smooth(p, 0.06, 0.36) - smooth(p, 0.39, 0.46)
+        const hit = bigPunch(p)
+        const recoil = sin(PI * smooth(p, 0.56, 0.81))
+        x = -0.075 * wind + 0.063 * hit - 0.035 * recoil
+        sy += -0.151 * wind + 0.039 * hit - 0.084 * recoil
+        rz = 0.16 * wind - 0.108 * hit
+        y = 0.071 * abs(sin(rz))
+        ry = look * (1 - e) + 0.28 * wind - 0.091 * hit
+        hy = 0.35 * e - 0.22 * wind
+        lift = 0.105 * e
+        spread = 0.083 * hit
+        step = hit
+        stride = 0.051
+        if (wind > 0.33) face.mood = 'angry'
+        face.eyesClosed = recoil > 0.83
+        face.mouth = p < 0.42 ? 'line' : p < 0.68 ? 'round' : 'grin'
+        break
+      }
+      case 'headbutt': {
+        const crouch = smooth(p, 0.19, 0.374) - smooth(p, 0.385, 0.455)
+        const bump = smooth(p, 0.382, 0.46) - smooth(p, 0.465, 0.59)
+        const follow = sin(PI * clamp((p - 0.46) / 0.33, 0, 1))
+        const landing = sin(PI * smooth(p, 0.49, 0.61))
+        x = -0.076 * crouch + 0.093 * bump
+        y = 0.041 * bump + 0.012 * crouch
+        z = 0.046 * bump
+        sy -= 0.184 * crouch + 0.102 * landing
+        rz = 0.167 * crouch - 0.33 * bump
+        ry = look * (1 - e) + 0.52 * e
+        hy = 0.42 * e
+        hx = -0.43 * crouch + 0.31 * bump - 0.72 * follow + 0.39 * smooth(p, 0.67, 0.795) * e
+        lift = 0.105 * e + 0.108 * follow
+        spread = 0.115 * e
+        depth = -0.076 * bump
+        face.eyesClosed = bump > 0.83
+        face.mouth = p > 0.73 ? 'grin' : crouch > 0.35 ? 'line' : 'round'
+        break
+      }
       case 'fight': {
         const twist = punch(p, 1) - punch(p, -1)
         const crouch = smooth(p, 0.43, 0.53) - smooth(p, 0.56, 0.66)
