@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { shadow } from './meadow'
 import { shape } from './shape'
 import { launch, type Velocity } from './physics.mjs'
+import { meadowScale, meetingOffset } from './characters/actions/social.mjs'
 import { bounds, stroll } from './stroll.mjs'
 import { field } from './mix.mjs'
 import { joint } from './cel'
@@ -154,7 +155,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
       const focus = hover === (i < 3 ? players.length + i : i - 3)
       if (!a.held) {
         root.rotation.z = -a.motion.vx * 0.078
-        const size = i < 3 ? 1 : 0.8
+        const size = i < 3 ? 1 : meadowScale
         root.scale.set(size, size * (1 + a.landing.step(dt)), size)
         const lean = a.kiss * 0.157 * Math.sign(a.face)
         root.position.set(a.x + lean, bank.position.y + a.motion.height, a.z)
@@ -174,7 +175,7 @@ export function visitors(scene: T.Scene, players: Player[]) {
       if (bubble.visible) {
         bubble.material = kiss ? heart : chat
         bubble.position.set(
-          a.x + (kiss ? 0.32 : 0),
+          a.x + (kiss ? meetingOffset : 0),
           bank.position.y + (i >= 3 ? 0.72 : 0.91) + 0.03 * Math.sin(time * 8),
           a.z,
         )

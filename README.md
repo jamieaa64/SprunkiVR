@@ -46,7 +46,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 - The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
 - Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
 - Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all icons home.
-- The visitors chat with J and E and occasionally with each other. Oren and Pinki sometimes share a kiss. Dragging someone interrupts a meeting.
+- Visitors chat with J and E and occasionally with each other. Drop **Oren and Simon** onto the grass together. The best friends meet near the front, jump for a high five and make a gold star appear between them. Oren and Pinki sometimes share a kiss. Other Sprunkis wave, clap, dance or cheer during chats. Dragging either participant interrupts the meeting.
 - Drag J, E or the little T-rex along the far bank. Lift and flick to toss, or pause before letting go for a gentle landing. A throw can bounce off an edge or nudge another walker. Sprunkis can also slide and bounce when dropped onto the meadow. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
 - On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
 
@@ -159,6 +159,7 @@ A new city starts with three Sprunkis, $135, a car and a train. The top bar show
 - On a touchscreen, spread two fingers to zoom in on a plot. Pinch to zoom out or drag both fingers to pan. The **+** and **−** buttons step between 1× and 4×. Tap the number between them to see the whole island again. One finger still builds, erases or grabs residents.
 - **Homes** cost $12 for two beds. **Jobs** builds a $16 shop with three jobs. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
 - **Park** costs $10 and serves five residents within four tiles. Under **Fun +**, a $54 fountain serves five within four tiles and a $95 big wheel serves nine within five. Both attractions give nearby homes a third bed and bring new neighbours sooner. **Erase** clears a tile for reuse. Removing the last attraction in range also removes the house upgrade.
+- Residents wave when they move in or reach home, clap at work, dance at leisure spots and cheer after finishing a building. Picking one up interrupts the gesture.
 - **Taxes** arrive every eight seconds. Each worker with a home pays $2, plus $1 for a local leisure spot and $1 for an upgraded home. If all income stops and you cannot afford the missing house or shop, the city gets a small grant to rebuild.
 - **Land** highlights the next area. Choose **Buy land** at six residents for $100 and again at twelve for $240. All 19 Sprunkis can move in.
 - **Grab** a Sprunki to see their name and what they need. Drag and release gently to put them down, or flick to throw. On Quest, hold the trigger or pinch, then let go. Someone else can finish a building while the builder is in the air.
@@ -212,6 +213,8 @@ rex.animate(seconds, stride)
 ```
 
 Use a fresh rig for each animated actor. `createFigure` returns a lightweight, fixed pose that shares geometry across copies. Change its transform freely and treat the materials as shared. Use `iconURL('oren', 'a')` for a ready tile and `soundURL('oren', 0, true)` for the first night take. The other tile states are `b` for held and `c` for in use. Mr Black requires phase 2 for both model and sound.
+
+The [shared gestures](src/characters/actions/gestures.ts) drive waving, clapping, dancing and cheering in Simon Says, the meadow and the city. For a crowd, attach `crowdGestures(body, color, id)` to a fresh figure or a dedicated group. Pass the move name and progress from 0 to 1 to the returned function. Call it with no arguments to reset. Each figure keeps its own hands. Wide characters have extra clearance. Face-specific props such as the tongue still need a matching mouth on the model.
 
 ## Assets and timing
 

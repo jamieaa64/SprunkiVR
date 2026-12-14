@@ -89,6 +89,9 @@ export function town(saved) {
     goal: -1,
     work: false,
     walking: false,
+    gesture: '',
+    gestureDuration: 0,
+    progress: 0,
     home: -1,
     job: -1,
     play: -1,
@@ -226,9 +229,15 @@ export function town(saved) {
       v.to = routes[v.turn++ % routes.length]
     }
   }
-  // Walk along the edges of plots. The last stretch goes to the doorway.
-  // Keeping the path off the tile centres leaves buildings and vehicles clear.
+  // These visual reactions run alongside the existing routes and tax clock.
+  function react(w, gesture, seconds) {
+    w.gesture = gesture
+    w.gestureDuration = seconds
+    w.progress = 0
+  }
+  // Walk along plot edges and make the last stretch to the doorway.
   function visit(w, i, building) {
+    if (building) w.gesture = ''
     w.goal = i
     w.work = building
     w.wait = 0
@@ -245,6 +254,8 @@ export function town(saved) {
     w.goal = -1
     w.route = []
     w.work = w.walking = false
+    w.gesture = ''
+    w.progress = 0
   }
   const bounds = { left: -0.23, right: cols - 0.77, back: -0.23, front: rows - 0.77 }
   function pick(i) {
@@ -285,6 +296,7 @@ export function town(saved) {
     if (people < Math.min(cast.length, stats.capacity)) {
       arrival += dt
       if (arrival >= 5 / (1 + 0.15 * Math.min(5, stats.upgrades.size))) {
+        react(workers[people], 'wave', 2.1)
         people++
         arrival = 0
         plan()
@@ -309,6 +321,10 @@ export function town(saved) {
         }
         continue
       }
+      if (w.gesture) {
+        w.progress = Math.min(1, w.progress + dt / w.gestureDuration)
+        if (w.progress === 1) w.gesture = ''
+      }
       if (!w.work && available.length) visit(w, available.shift(), true)
       else if (w.goal < 0) {
         const dest = [w.job, w.play, w.home][w.visit++ % 3]
@@ -326,7 +342,14 @@ export function town(saved) {
           w.x = dest.x
           w.z = dest.z
           w.route.shift()
-          if (!w.route.length) w.wait = 1.2 + (i % 4) * 0.25
+          if (!w.route.length) {
+            w.wait = 1.2 + (i % 4) * 0.25
+            if (!w.work) {
+              if (w.goal === w.play) react(w, 'dance', w.wait)
+              else if (w.goal === w.home) react(w, 'wave', w.wait)
+              else if (w.goal === w.job) react(w, 'clap', w.wait)
+            }
+          }
         } else {
           w.x += dx * speed * dt
           w.z += dz * speed * dt
@@ -337,6 +360,7 @@ export function town(saved) {
         if (plot.progress === 1) {
           done.push(w.goal)
           interrupt(w)
+          react(w, 'cheer', 1.8)
           plan()
         }
       } else if ((w.wait -= dt) <= 0) w.goal = -1

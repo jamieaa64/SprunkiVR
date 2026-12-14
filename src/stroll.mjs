@@ -1,4 +1,5 @@
 import { character, relationships } from './characters/catalog.mjs'
+import { greetings, meetingOffset } from './characters/actions/social.mjs'
 
 import { motion, moving, flight, bump, launch, spring } from './physics.mjs'
 
@@ -8,6 +9,9 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const couples = relationships
   .filter((r) => r.type === 'partner')
+  .map(({ from, to }) => [character(from).name, character(to).name])
+const friends = relationships
+  .filter((r) => r.greeting === 'high five')
   .map(({ from, to }) => [character(from).name, character(to).name])
 /** @param {string[]} names */
 export function stroll(names, random = Math.random) {
@@ -27,9 +31,12 @@ export function stroll(names, random = Math.random) {
     meeting: null,
     talking: false,
     kiss: 0,
+    gesture: '',
+    progress: 0,
   }))
   let soon = 2.5,
     romantic = 5,
+    friendly = 0,
     visitor = 0,
     rounds = 0
   function walk(a) {
@@ -38,11 +45,15 @@ export function stroll(names, random = Math.random) {
   }
   actors.forEach(walk)
   function leave(a) {
+    a.gesture = ''
+    a.progress = 0
     if (!a.meeting) return
     for (const who of a.meeting.pair) {
       who.meeting = null
       who.talking = false
       who.kiss = 0
+      who.gesture = ''
+      who.progress = 0
       who.pause = 0
       walk(who)
     }
@@ -62,13 +73,17 @@ export function stroll(names, random = Math.random) {
   }
   function meet(a, b, love) {
     const x = clamp((a.x + b.x) / 2, -2.21, 2.21)
-    const z = clamp((a.z + b.z) / 2, -4.72, -3.96)
     const pair = a.x > b.x ? [b, a] : [a, b]
-    const meeting = { pair, love, elapsed: 0 }
+    const highFive = friends.some(
+      ([one, two]) => (a.name === one && b.name === two) || (b.name === one && a.name === two),
+    )
+    const z = highFive ? bounds.front - 0.12 : clamp((a.z + b.z) / 2, -4.72, -3.96)
+    if (highFive) friendly = 20 + random() * 8
+    const meeting = { pair, love, highFive, greeting: greetings[rounds % greetings.length], elapsed: 0 }
     pair.forEach((who, i) => {
       who.meeting = meeting
       who.pause = 0
-      who.goal = { x: x + (i ? 1 : -1) * 0.32, z }
+      who.goal = { x: x + (i ? 1 : -1) * meetingOffset, z }
     })
   }
   function startMeeting() {
@@ -85,6 +100,16 @@ export function stroll(names, random = Math.random) {
           return true
         }
       }
+    // Give the best friends a chance to find each other even in a full meadow.
+    if (friendly <= 0)
+      for (const [one, two] of friends) {
+        const a = band.find((a) => a.name === one)
+        const b = band.find((b) => b.name === two)
+        if (a && b) {
+          meet(a, b, false)
+          return true
+        }
+      }
     const hosts = free.filter((a) => a === actors[0] || a === actors[1])
     const guest = band[Math.floor(random() * band.length)]
     if (band.length > 1 && rounds % 4 === 3) {
@@ -97,6 +122,7 @@ export function stroll(names, random = Math.random) {
   function tick(dt) {
     soon -= dt
     romantic -= dt
+    friendly -= dt
     if (soon <= 0) soon = startMeeting() ? 4.5 + random() * 2 : 0.6
     for (const a of actors) {
       if (!a.active || a.held) continue
@@ -111,7 +137,11 @@ export function stroll(names, random = Math.random) {
         m.elapsed += dt
         const t = m.elapsed
         m.pair.forEach((b, i) => {
-          b.talking = !m.love && Math.floor(t / 0.67) % 2 === i
+          if (!m.love && actors.indexOf(b) >= 3) {
+            b.gesture = m.highFive ? 'high five' : m.greeting
+            b.progress = clamp(t / 2.68, 0, 1)
+          }
+          b.talking = !m.love && !m.highFive && Math.floor(t / 0.67) % 2 === i
           b.kiss = m.love ? Math.max(0, Math.min(1, (t - 0.25) * 2, (2.3 - t) * 2)) : 0
         })
         if (t > (m.love ? 2.4 : 2.68)) leave(a)
@@ -135,7 +165,10 @@ export function stroll(names, random = Math.random) {
       }
       if (d < 0.025) {
         a.speed = 0
-        if (a.meeting) a.face = (a.meeting.pair[0] === a ? 1 : -1) * (a.meeting.love ? 1.57 : 1.16)
+        if (a.meeting)
+          a.face =
+            (a.meeting.pair[0] === a ? 1 : -1) *
+            (a.meeting.love ? 1.57 : a.meeting.highFive ? 0.68 : 1.16)
         else if (!pet && !a.pause) {
           a.face = 0
           walk(a)

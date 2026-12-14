@@ -34,6 +34,18 @@ test('the two-player protocol accepts controls only from their assigned side', (
       assert.ok(validMessage(m, side))
   }
 })
+test('meadow gestures are bounded host-only numbers with a normalised clock', () => {
+  const message = (...extra) => ({
+    type: 'walkers',
+    actors: [[3, 0, -4, 0, 0.68, 2, 0, 0, 0, ...extra]],
+  })
+  for (const id of [0, 1, 2, 3, 4]) {
+    assert.ok(validMessage(message(id, 0.45), 'host'))
+    assert.ok(!validMessage(message(id, 0.45), 'guest'))
+  }
+  for (const args of [[0], ['wave', 1], [-1, 0], [1.5, 1], [5, 0], [0, 1.1], [2, -0.1], [1, 1, 0]])
+    assert.ok(!validMessage(message(...args), 'host'))
+})
 test('no chat, unknown fields, invalid values or unbounded stage data', () => {
   for (const m of [
     null,

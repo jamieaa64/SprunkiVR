@@ -8,6 +8,7 @@ import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
 import { washStart, washDuration } from './clips.mjs'
+import { Gesture, mitten, wave } from './gestures'
 import { tongueBeat, turnBack, wiggle } from './teasing'
 import { mittenProps, bigPunch, punch, uppercut, victory } from './antics'
 import { shadow } from '../../meadow'
@@ -213,19 +214,17 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
   hips.add(rig.root)
   rig.root.position.y = 0.065
   const limbs = [-1, 1].map((s) => {
-    const hand = group(hips),
-      shoe = group(hips)
-    ball(hand, '#fff9ed', 0, 0, 0, 0.052, 0.055, 0.05)
-    ball(hand, '#fff9ed', -s * 0.039, 0.014, 0.021, 0.023)
-    ball(hand, tint, 0, -0.038, 0, 0.047, 0.017, 0.045)
+    const hand = mitten(hips, tint, s)
+    const shoe = group(hips)
     ball(shoe, '#33305b', 0, 0, 0, 0.074, 0.037, 0.102)
     ball(shoe, tint, 0, 0.019, 0.004, 0.073, 0.043, 0.1)
     ball(shoe, '#fffaf0', 0, 0.013, 0.055, 0.069, 0.038, 0.065)
-    return { s, hand: bake(hand), shoe: bake(shoe), wear: mittenProps(hand, s) }
+    return { s, hand, shoe: bake(shoe), wear: mittenProps(hand, s) }
   })
   const shade = shadow(anchor, 0, 0.011, 0, 0.55, 0.28)
   const scatter = burst(anchor, tint)
   const objects = props(anchor)
+  const gesture = new Gesture()
   const play = playthings(anchor, hips, rig.head)
   let angel: ReturnType<typeof finale> | undefined
   let bath: ReturnType<typeof bathroom> | undefined
@@ -821,24 +820,13 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         face.eyesClosed = true
         break
       case 'wave':
-        hz = -0.18 * e
-        face.mouth = 'grin'
-        break
       case 'clap':
-        depth = 0.235 * e
-        spread = -0.139 * abs(sin(4 * Math.PI * p)) * e
-        lift = 0.06 * e
-        y = 0.022 * abs(sin(a * 2)) * e
-        break
       case 'dance':
-        x = 0.135 * sin(a * 2) * e
-        rz = 0.27 * e * sin(a * 3)
-        hz = -rz * 1.5
-        lift = 0.12 * e
-        step = sin(4 * a) * e
-        stride = 0.084
-        ry += 0.53 * step
-        face.mouth = 'grin'
+      case 'cheer':
+        gesture.pose(cmd, p, e)
+        ;({ x, y, rz, hz, lift, spread, depth, step, stride } = gesture)
+        ry += gesture.ry
+        if (cmd !== 'clap') face.mouth = 'grin'
         break
       case 'sing':
         face.talking = true
@@ -897,12 +885,6 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         spread = -0.113 * e
         depth = 0.18 * e
         lift = e * (0.11 + 0.057 * cos(a))
-        break
-      case 'cheer':
-        lift = e * (0.33 + abs(sin(3 * a)) * 0.149)
-        spread = 0.098 * e
-        y = e * 0.125 * abs(sin(a * 2))
-        face.mouth = 'grin'
         break
       case 'pop': {
         const swell =
@@ -1125,11 +1107,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         waveOffset.y += 0.491
         hand.position.lerp(waveOffset, e)
       }
-      if (cmd === 'wave' && s === 1)
-        hand.position.addScaledVector(
-          waveOffset.set(0.126 + 0.061 * sin(4 * a), 0.312 + 0.036 * cos(4 * a), 0),
-          e,
-        )
+      if (cmd === 'wave' && s === 1) wave(hand.position, p, e)
       if (cmd === 'dab')
         hand.position.addScaledVector(waveOffset.set(s > 0 ? 0.15 : 0.28, s > 0 ? 0.41 : 0.28, 0.22), e)
       if (cmd === 'bounce ball' && s === 1)

@@ -111,6 +111,32 @@ test('demolition cannot strand a town with no funds and no jobs', () => {
   play(city, 20)
   assert.ok(city.stats.income > 0 && city.money > 0)
 })
+test('neighbours react to visits, arrivals and completed work without saving animation state', () => {
+  const city = town()
+  city.paint(index(5, 6), 'home')
+  const seen = new Set()
+  let greeted = false
+  for (let i = 0; i < 1800; i++) {
+    const before = city.people
+    const done = city.step(1 / 60)
+    if (city.people > before && city.workers[before].gesture === 'wave') greeted = true
+    for (const w of city.workers) {
+      assert.ok(w.progress >= 0 && w.progress <= 1)
+      if (w.gesture === 'cheer' && done.length) seen.add('cheer')
+      if (w.goal < 0 || w.walking) continue
+      if (w.goal === w.play && w.gesture === 'dance') seen.add('dance')
+      if (w.goal === w.job && w.gesture === 'clap') seen.add('clap')
+      if (w.goal === w.home && w.gesture === 'wave') seen.add('wave')
+    }
+  }
+  assert.ok(greeted)
+  assert.deepEqual(seen, new Set(['wave', 'clap', 'dance', 'cheer']))
+  for (let t = 0; t < 600 && !city.workers.some((w) => w.gesture); t++) city.step(1 / 60)
+  const i = city.workers.findIndex((w) => w.gesture)
+  assert.ok(town(city.save()).workers.every((w) => !w.gesture))
+  assert.ok(i >= 0 && city.pick(i))
+  assert.equal(city.workers[i].gesture, '')
+})
 test('a builder can be grabbed, thrown and land safely while the site is reassigned', () => {
   const city = town()
   const site = index(5, 6)

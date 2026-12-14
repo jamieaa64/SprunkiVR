@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crowdGestures } from './characters/actions/gestures'
 import { home } from './mix.mjs'
 import { spring } from './physics.mjs'
 import { packs } from './characters/packs.mjs'
@@ -41,6 +42,9 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   // one pivot preserves drag position, entrance scale and meadow movement.
   const body = new T.Group()
   root.add(body)
+  const pose = new T.Group()
+  body.add(pose)
+  let gesture: ReturnType<typeof crowdGestures> | undefined
   const models = new Map<boolean | 'dino' | 'moon', ReturnType<typeof createSprunki>>()
   let current: ReturnType<typeof createSprunki> | undefined
   const landing = spring()
@@ -56,7 +60,7 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     held: boolean,
     waiting: boolean,
     energy: number,
-    walker?: { talking: boolean; kiss: number },
+    walker?: { talking: boolean; kiss: number; gesture: string; progress: number; face: number },
   ) {
     const active = slot !== home
     if (slot !== lastSlot) {
@@ -77,6 +81,8 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     }
     tile.update(active, held, focus, progress, waiting)
     body.visible = active
+    const move = !held && !dino && walker?.gesture
+    if (!move) gesture?.()
     if (!active) return
 
     // Lift from the pad with a brief overshoot. A move between two slots
@@ -99,8 +105,8 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       models.set(key, model)
     }
     if (current !== model) {
-      body.clear()
-      body.add(model.root)
+      if (current) pose.remove(current.root)
+      pose.add(model.root)
       current = model
     }
     // Smooth the sampled loudness between headset frames. Keep costume
@@ -111,7 +117,21 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       const rate = amplitude > smoothedEnergy ? attack : attack / 2
       smoothedEnergy = T.MathUtils.damp(smoothedEnergy, amplitude, rate, frame.dt)
     }
-    model.animate(time, smoothedEnergy, frame.xr, walker)
+    const expression =
+      move === 'high five' && walker
+        ? {
+            talking: false,
+            kiss: 0,
+            mouth: 'grin' as const,
+            mood: 'happy' as const,
+            eyesClosed: walker.progress > 0.43 && walker.progress < 0.52,
+          }
+        : walker
+    model.animate(time, smoothedEnergy, frame.xr, expression)
+    if (move && walker) {
+      gesture ??= crowdGestures(pose, tileColor, id)
+      gesture(move, walker.progress, walker.face, root.rotation.y)
+    }
   }
   return {
     root,

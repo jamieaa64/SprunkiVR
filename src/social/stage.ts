@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { field, home, place, toggle, slots } from '../mix.mjs'
+import { meadowMoves } from '../characters/actions/social.mjs'
 import { validMix } from './saves.mjs'
 import type { Link, Message } from './link'
 import type { Velocity } from '../physics.mjs'
@@ -70,9 +71,12 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
     if (i !== home) room.send({ type: 'motion', i, p: point(i) })
     if (guest()) return
     const list = controls.positions()
-    const actors = walkers.actors.flatMap((a, j) =>
-      a.active ? [[j, a.x, a.z, a.motion.height, a.face, a.step, a.speed, +a.talking, a.kiss]] : [],
-    )
+    const actors = walkers.actors.flatMap((a, j) => {
+      if (!a.active) return []
+      const data = [j, a.x, a.z, a.motion.height, a.face, a.step, a.speed, +a.talking, a.kiss]
+      if (a.gesture) data.push(meadowMoves.indexOf(a.gesture), a.progress)
+      return [data]
+    })
     const signature = String(list) + controls.night()
     if (signature !== previous) {
       room.send({ type: 'mix', list, night: controls.night(), elapsed: controls.elapsed() })
@@ -96,11 +100,13 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
       }
       if (m.type === 'walkers' && Array.isArray(m.actors)) {
         for (const data of m.actors) {
-          if (!vector(data, 9, 1e6)) continue
+          if (!vector(data, 9, 1e6) && !vector(data, 11, 1e6)) continue
           const [j, x, z, height, face, step, speed, talking, kiss] = data
           const a = walkers.actors[j]
           if (!a || a.held || (j >= 3 && list[j - 3] !== field)) continue
           Object.assign(a, { active: true, x, z, face, step, speed, talking: !!talking, kiss })
+          a.gesture = meadowMoves[data[9]] ?? ''
+          a.progress = data[10] ?? 0
           a.motion.height = height
         }
         return

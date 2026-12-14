@@ -1,4 +1,5 @@
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
+import { meadowMoves } from '../characters/actions/social.mjs'
 import { validMoves } from '../arcade/commands.mjs'
 
 // This is a closed set of game controls. No player-supplied text, object keys,
@@ -40,7 +41,8 @@ function walkers(actors) {
   if (!Array.isArray(actors) || actors.length > 23) return false
   const seen = new Set()
   for (const a of actors) {
-    if (!Array.isArray(a) || a.length !== 9) return false
+    if (!Array.isArray(a) || (a.length !== 9 && a.length !== 11)) return false
+    if (a.length === 11 && (!int(a[9], 0, meadowMoves.length - 1) || !num(a[10], 0, 1))) return false
     const [id, x, z, h, angle, step, speed, talking, kiss] = a
     if (
       !int(id, 0, 22) ||

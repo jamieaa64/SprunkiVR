@@ -45,7 +45,7 @@ export const visitors = [
 export const characters = [...band, ...visitors]
 export const relationships = [
   { from: 'oren', type: 'partner', to: 'pinki' },
-  { from: 'oren', type: 'friend', to: 'simon' },
+  { from: 'oren', type: 'friend', to: 'simon', greeting: 'high five' },
   { from: 'pinki', type: 'friend', to: 'vineria' },
   { from: 'tunner', type: 'friend', to: 'jevin' },
   { from: 'clukr', type: 'collaborator', to: 'garnold' },

@@ -20,6 +20,7 @@ import {
   type Button,
 } from './common'
 import { shadow } from '../meadow'
+import { crowdGestures } from '../characters/actions/gestures'
 import { residentNames } from './city-names'
 
 const halfX = (cols - 1) / 2,
@@ -203,7 +204,8 @@ export function city(
     disk(hat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
     ball(hat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
     bake(hat)
-    return { root, body, w, hat, shade }
+    let gesture: ReturnType<typeof crowdGestures> | undefined
+    return { root, body, w, hat, shade, gesture }
   })
   const names = residentNames(world, residents)
   function residentsName(text: string) {
@@ -544,6 +546,7 @@ export function city(
         pack = next
         residents.forEach((r, i) => {
           r.root.remove(r.body)
+          r.gesture = undefined
           r.body = pack.figure(i)
           r.body.scale.setScalar(0.79)
           r.root.add(r.body)
@@ -704,7 +707,8 @@ export function city(
         plots[i].scale.y = 1 + settling[i].step(dt)
       })
       for (const wheel of wheels.values()) wheel.rotation.z = -time * 0.68
-      residents.forEach(({ root, body, hat, w, shade }, i) => {
+      residents.forEach((resident, i) => {
+        const { root, body, hat, w, shade } = resident
         shade.visible = i < model.people
         root.visible = i < model.people
         if (!root.visible) return
@@ -721,6 +725,11 @@ export function city(
           base + height + (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0),
           z,
         )
+        if (pack.key === 'sprunki' && w.gesture) {
+          const card = pack.cards[i]
+          resident.gesture ??= crowdGestures(body, card.color, card.id)
+          resident.gesture(w.gesture, w.progress)
+        } else resident.gesture?.()
         hat.visible = w.work
         root.rotation.x = onboard ? 0 : -0.59 + height * w.motion.vz * 0.09
         root.rotation.z = w.held
