@@ -1,7 +1,7 @@
-// A tiny toy voice for "Hi! Hello!" made from pulses, breath and three
+// A tiny toy voice for two fixed lines made from pulses, breath and three
 // vowel resonances. There is no text input or external speech service.
 // Time, pitch, three formants, voicing, breath.
-const syllables = [
+const hello = [
   [0, 204, 800, 1400, 3000, 0, 0],
   [0.075, 214, 810, 1400, 3000, 0, 0.72],
   [0.13, 227, 820, 1380, 2950, 0.98, 0.14],
@@ -20,11 +20,43 @@ const syllables = [
   [2.18, 207, 337, 877, 2810, 0.4, 0],
   [2.26, 194, 337, 877, 2810, 0, 0],
 ]
-let voice: AudioBuffer | undefined
-export function greeting(ctx: AudioContext) {
-  if (voice) return voice
+// Both the tongue and the voice follow these three beats, in clip seconds.
+export const nurrs = [
+  { at: 0.72, length: 0.5, high: 316, low: 287 },
+  { at: 1.36, length: 0.5, high: 263, low: 236 },
+  { at: 2, length: 1.16, high: 318, low: 211 },
+]
+
+function teasingVoice(pitch: number) {
+  return nurrs.flatMap(({ at, length, high, low }) => {
+    const t = at - nurrs[0].at
+    const start = high * pitch,
+      end = low * pitch
+    // A nasal hum opens into a sliding vowel. Hold the last one longer.
+    return [
+      [t, start * 0.88, 300, 1120, 2400, 0, 0],
+      [t + 0.036, start * 0.92, 300, 1150, 2380, 0.87, 0],
+      [t + 0.134, start, 310, 1200, 2250, 0.86, 0],
+      [t + 0.17, start, 586, 1380, 1900, 1, 0.02],
+      [t + length * 0.71, (start + end) / 2, 522, 1330, 1720, 0.94, 0],
+      [t + length - 0.06, end, 479, 1320, 1790, 0.78, 0],
+      [t + length, end, 442, 1310, 1770, 0, 0],
+    ]
+  })
+}
+
+export type VoiceLine = 'hello' | 'nurr'
+const voices = new Map<string, AudioBuffer>()
+export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
+  // Tune the pulses instead of playing the taunt faster on Pinki.
+  const high = line === 'nurr' && pitch > 1
+  const key = high ? 'nurr-high' : line
+  const cached = voices.get(key)
+  if (cached) return cached
+  const syllables = line === 'hello' ? hello : teasingVoice(high ? 1.09 : 1)
   const rate = 22050
-  voice = ctx.createBuffer(1, Math.ceil(rate * 2.26), rate)
+  const duration = syllables[syllables.length - 1][0]
+  const voice = ctx.createBuffer(1, Math.ceil(rate * duration), rate)
   const out = voice.getChannelData(0)
   const recent = [0, 0, 0],
     previous = [0, 0, 0],
@@ -55,5 +87,6 @@ export function greeting(ctx: AudioContext) {
     peak = Math.max(peak, Math.abs(out[i]))
   }
   for (let i = 0; i < out.length; i++) out[i] *= 0.295 / peak
+  voices.set(key, voice)
   return voice
 }

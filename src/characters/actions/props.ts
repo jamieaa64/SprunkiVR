@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shorts, tongue } from './teasing'
 import { beachBall, punchStars } from './antics'
 import { balloon, bubbles } from './air'
 import { decorate, wrapPresents } from './festive'
@@ -32,6 +33,7 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  tongue,
   'pick nose'(g) {
     ball(g, '#ff8067', 0, -0.064, 0.188, 0.038, 0.029, 0.036)
     ball(g, '#ffd0ac', -0.011, -0.051, 0.217, 0.01, 0.006, 0.005)
@@ -325,6 +327,7 @@ const toys: Record<string, Build> = {
 
 // These props move with the body. The stage props above move independently.
 const outfits: Record<string, Build> = {
+  butt: shorts,
   train: (g) => vehicle(g, true),
   car: (g) => vehicle(g, false),
   superhero(g) {

@@ -20,6 +20,7 @@ try {
     // must not retrigger voice cues or let them continue into the next action.
     let starts = 0,
       stops = 0,
+      taunts = 0,
       washes = 0,
       tapsOff = 0
     const visitor = createPerformer(new T.Group(), 'oren', {
@@ -28,6 +29,10 @@ try {
         if (flush) throw Error('Pick nose must not trigger a toilet flush')
         washes++
         return () => tapsOff++
+      },
+      tease() {
+        taunts++
+        return () => stops++
       },
       greet() {
         starts++
@@ -39,6 +44,9 @@ try {
     visitor.stop()
     if (starts !== 1 || stops !== 1)
       throw Error('Interrupted greeting did not play and stop exactly once')
+    for (const t of [0, 0.65, 0.73, 0.73, 1.4, 2.3]) visitor.sample('tongue', t)
+    visitor.sample('butt', 0)
+    if (taunts !== 1 || stops !== 2) throw Error('The three syllables should play and stop as one line')
     for (const t of [0, 1.9, 3.6, 4.5, 5.2]) visitor.sample('pick nose', t)
     if (washes) throw Error('Water started before the sink was ready')
     for (const t of [5.3, 5.3, 5.6]) visitor.sample('pick nose', t)

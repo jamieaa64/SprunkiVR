@@ -115,7 +115,8 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - Spell **angry**, **sad**, **happy** or **scared** for a different expression and movement. Try **scared then happy**.
 - Spell **fight** to shadowbox with big red gloves, duck and celebrate. Try **pick nose** or **pick your nose** for a sneaky nose pick, a tissue and a good hand wash.
 - **Punch** winds up one oversized glove for a single punch. Try **punch twice** for two. **Headbutt** or **head butt** bounces a beach ball off the performer’s forehead.
-- The game recognises 92 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- **Butt** spins the performer round for a wiggle in starry shorts. **Tongue** makes a silly face with a three-beat “Nurr nurr nurrr!” in the toy voice. Try **wiggle your bum then stick your tongue out**.
+- The game recognises 94 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 

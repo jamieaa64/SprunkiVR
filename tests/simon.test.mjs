@@ -90,6 +90,14 @@ test('punch has a single beat and headbutt works with or without a space', () =>
   assert.deepEqual(names('punc headbut head but'), [])
   for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
 })
+test('taunts preserve the longer head butt and bottom burp phrases', () => {
+  const moves = routine('Butt, tongue, head butt, bottom burp')
+  assert.deepEqual(moves, [92, 93, 91, 52])
+  assert.deepEqual(names('wiggle your bum then stick your tongue out'), ['butt', 'tongue'])
+  assert.deepEqual(names('shake your bottom then nurr nurr nurrr'), ['butt', 'tongue'])
+  assert.deepEqual(names('but tongu'), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

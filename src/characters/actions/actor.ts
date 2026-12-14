@@ -8,6 +8,7 @@ import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
 import { washStart, washDuration } from './clips.mjs'
+import { tongueBeat, turnBack, wiggle } from './teasing'
 import { mittenProps, bigPunch, punch, uppercut, victory } from './antics'
 import { shadow } from '../../meadow'
 import { group, disk, ball, box, bake, note, clamp } from '../../arcade/common'
@@ -258,7 +259,8 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       hx = 0,
       hz = 0,
       hy = 0
-    let lift = 0,
+    let lean = 0,
+      lift = 0,
       spread = 0,
       step = 0,
       stride = 0,
@@ -268,6 +270,50 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'butt': {
+        const turn = turnBack(p)
+        const sway = wiggle(p)
+        const hop = sin(PI * turn)
+        const peek = smooth(p, 0.17, 0.32) - smooth(p, 0.72, 0.86)
+        const bend = smooth(p, 0.225, 0.32) - smooth(p, 0.71, 0.79)
+        const prep = sin(PI * smooth(p, 0, 0.105))
+        y = 0.152 * hop
+        sy -= 0.16 * prep + 0.04 * bend
+        ry = look * (1 - turn) + 2.51 * turn + 0.17 * sway
+        lean = 0.49 * bend
+        depth = 0.105 * bend
+        hy = -2.025 * peek - 0.13 * sway
+        hz = 0.13 * peek - 0.08 * sway
+        hx = -0.31 * bend
+        lift = 0.163 * hop + 0.068 * bend
+        spread = 0.063 * turn
+        roll = 0.32 * sway
+        step = hop
+        stride = 0.066
+        face.mouth = hop > 0.63 ? 'round' : 'grin'
+        face.eyesClosed = prep > 0.5 || (p > 0.88 && p < 0.94)
+        break
+      }
+      case 'tongue': {
+        const beat = tongueBeat(p)
+        const cheek = smooth(p, 0.075, 0.18) - smooth(p, 0.79, 0.89)
+        const tease = sin(((p - 0.166) * PI) / 0.16) * cheek
+        const giggle = sin(9 * a) * (smooth(p, 0.79, 0.84) - smooth(p, 0.93, 1))
+        x = 0.055 * tease
+        z = 0.054 * cheek + 0.103 * beat
+        sy += 0.067 * beat - 0.061 * cheek + 0.055 * giggle
+        ry = look * (1 - cheek)
+        hx = -0.132 * beat
+        hz = -0.24 * tease + 0.04 * giggle
+        hy = 0.083 * tease
+        lift = 0.249 * cheek + 0.044 * beat
+        spread = 0.056 * cheek
+        depth = 0.059 * cheek
+        roll = 0.37 * tease
+        face.eyesClosed = (p > 0.547 && p < 0.748) || giggle > 0.22
+        face.mouth = 'grin'
+        break
+      }
       case 'punch': {
         const wind = smooth(p, 0.06, 0.36) - smooth(p, 0.39, 0.46)
         const hit = bigPunch(p)
@@ -1029,6 +1075,8 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     }
     scatter(part, cmd === 'vanish')
     objects(cmd, p, e)
+    // Bend at the waist independently of the shoes and shorts.
+    rig.root.rotation.x = lean
     rig.animate(clock, 0, true, face)
     rig.head.rotation.set(-0.105 + hx, hy, rig.head.rotation.z + hz + 0.028 * sin(2 * clock) * (1 - e))
     pivot.visible = sx > 0.01 && !concealed

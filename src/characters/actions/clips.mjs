@@ -20,6 +20,7 @@ export const groups = [
 ]
 export const toiletDuration = 7.5
 export const washDuration = 3
+export const tongueDuration = 4
 export const washStart = toiletDuration - washDuration
 /** @type {[string, number, string][]} */
 const actions = [
@@ -173,6 +174,26 @@ const actions = [
   ],
   ['punch', 3, 'punching|jab|throw a punch|punches'],
   ['headbutt', 4, 'head butt|headbutting|head butting|headbutts|head butts|head the ball|header'],
+  [
+    'butt',
+    4.5,
+    [
+      'bum',
+      'bottom',
+      ...['butt', 'bum', 'bottom'].flatMap((word) => [
+        'stick your ' + word + ' out',
+        'stick out your ' + word,
+        ...['shake', 'wiggle'].flatMap((verb) =>
+          ['', 'your ', 'my '].map((prefix) => verb + ' ' + prefix + word),
+        ),
+      ]),
+    ].join('|'),
+  ],
+  [
+    'tongue',
+    tongueDuration,
+    'stick your tongue out|stick out your tongue|poke your tongue out|poke out your tongue|stick tongue out|stick out tongue|tongue out|nurr nurr nurrr|ner ner ner',
+  ],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

@@ -81,6 +81,17 @@ try {
     await wait(1810)
     await shot('headbutt')
   }
+  assert.equal(await enter('Butt then tongue'), 'butt  →  tongue')
+  await hear('Oren butt')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(1710)
+    await shot('butt')
+  }
+  await hear('Oren tongue')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(2550)
+    await shot('tongue')
+  }
   assert.equal(await enter('Pick nose'), 'pick nose')
   await hear('Oren pick nose')
   if (process.env.ARCADE_PREVIEW) {
@@ -140,6 +151,10 @@ try {
   await page.tap('#says-go')
   assert.equal(await page.textContent('#says output'), 'headbutt  →  punch')
   await hear('Pinki headbutt')
+  await page.fill('#says-input', 'stick your tongue out then wiggle your bum')
+  await page.tap('#says-go')
+  assert.equal(await page.textContent('#says output'), 'tongue  →  butt')
+  await hear('Pinki tongue')
   assert.equal(await enter('look'), 'look')
   await hear('Pinki look')
   await wait(1440)
@@ -286,6 +301,10 @@ try {
   assert.equal(await page.getAttribute('#says-cmd-90', 'aria-pressed'), 'true')
   await tap(683, 201)
   assert.equal(await page.getAttribute('#says-cmd-91', 'aria-pressed'), 'true')
+  await tap(1121, 201)
+  assert.equal(await page.getAttribute('#says-cmd-92', 'aria-pressed'), 'true')
+  await tap(217, 360)
+  assert.equal(await page.getAttribute('#says-cmd-93', 'aria-pressed'), 'true')
   await tap(552, 530) // Missed words
   assert.equal(await missed.first().textContent(), 'skateboard×3')
   await shot('xr-missed')

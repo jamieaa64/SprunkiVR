@@ -1,4 +1,4 @@
-import { greeting } from './characters/actions/greeting'
+import { toyVoice, type VoiceLine } from './characters/actions/greeting'
 import { soundURL, band, black } from './characters/catalog.mjs'
 import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
@@ -193,12 +193,12 @@ export class Band {
     osc.stop(now + length)
   }
 
-  greet(pitch: number) {
+  say(line: VoiceLine, pitch: number) {
     const ctx = this.ctx
     if (!ctx || this.muted) return
     const source = ctx.createBufferSource()
-    source.buffer = greeting(ctx)
-    source.playbackRate.value = 1 + (pitch - 1) * 0.5
+    source.buffer = toyVoice(ctx, line, pitch)
+    if (line === 'hello') source.playbackRate.value = 1 + (pitch - 1) * 0.5
     source.connect(this.master!)
     source.start()
     return () => source.stop()
