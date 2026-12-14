@@ -166,7 +166,7 @@ export function showStage(audio: ActionAudio) {
       cmd ? '#fffdf4' : actor.edge,
     )
   }
-  function camera(aspect: number, xr: boolean, dev: boolean) {
+  function camera(aspect: number, xr: boolean, dev: boolean, splitKeys: boolean) {
     // A tall desktop view backs out further than the ring of hills.
     rear.visible = xr
     const split = dev && !xr && aspect > 1.12
@@ -179,12 +179,17 @@ export function showStage(audio: ActionAudio) {
     // for the spelling box below the feet. Keep the camera still across moves.
     const framing = innerHeight * visible < 510 ? 6.95 : 6.35
     const height = Math.max(
-      xr ? 5.15 : dev && !split ? 7.12 : framing / visible,
+      xr ? 5.15 : dev && !split ? 8.9 : framing / visible,
       w / (aspect * (split ? 0.635 : 0.94)),
     )
+    const lift = splitKeys ? (aspect <= 1.25 ? 0.113 : aspect < 1.65 ? 0.057 : 0.018) : 0
     const look = vec(
       split ? height * aspect * 0.164 : 0,
-      dev && !split && !xr ? 1.11 - 0.135 * height : xr ? 1.17 : 1.09 + offset * height,
+      dev && !split && !xr
+        ? 1.11 - (aspect < 0.58 ? 0.15 : 0.204) * height
+        : xr
+          ? 1.17
+          : 1.09 + (offset - lift) * height,
       0,
     )
     const distance = height / (2 * Math.tan(Math.PI / 10))

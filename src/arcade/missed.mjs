@@ -2,6 +2,7 @@
 // bounded list, with the most recently attempted phrase first for eviction.
 const key = 'sprunkivr.simon.missed.1'
 const limit = 100
+const trailLimit = 500
 const valid = /^[a-z]+(?: [a-z]+){0,4}$/
 function normalise(text) {
   const word = text
@@ -9,13 +10,16 @@ function normalise(text) {
     .toLowerCase()
     .replace(/^simon says\s+/, '')
     .replace(/[.?!]+$/, '')
-    .replace(/\s+/g, ' ')
-  return word.length <= 48 && valid.test(word) ? word : ''
+    .replace(/[-'’\s]+/g, ' ')
+    .trim()
+  return word.length <= 48 && valid.test(word) && !word.includes('sprunkidev') ? word : ''
 }
 
 export function missedWords(storage = () => localStorage) {
   /** @type {Map<string,number>} */
   let counts = new Map()
+  /** @type {string[]} */
+  let trail = []
   let temporary = false
 
   function load() {
@@ -23,8 +27,15 @@ export function missedWords(storage = () => localStorage) {
     try {
       const raw = storage().getItem(key)
       counts = new Map()
-      if (!raw || raw.length > 12000) return
-      const rows = JSON.parse(raw)
+      trail = []
+      if (!raw || raw.length > 40000) return
+      const saved = JSON.parse(raw)
+      // Older versions stored counts alone. Don't invent history for those.
+      const rows = Array.isArray(saved) ? saved : saved?.counts
+      if (Array.isArray(saved?.trail))
+        trail = saved.trail
+          .slice(0, trailLimit)
+          .filter((word) => typeof word === 'string' && word.length <= 48 && valid.test(word))
       if (!Array.isArray(rows)) return
       for (const row of rows.slice(0, limit)) {
         if (!Array.isArray(row)) continue
@@ -44,7 +55,7 @@ export function missedWords(storage = () => localStorage) {
   }
   function save() {
     try {
-      if (counts.size) storage().setItem(key, JSON.stringify([...counts]))
+      if (counts.size) storage().setItem(key, JSON.stringify({ counts: [...counts], trail }))
       else storage().removeItem(key)
       temporary = false
     } catch {
@@ -56,6 +67,8 @@ export function missedWords(storage = () => localStorage) {
       const phrase = normalise(text)
       if (!phrase) return
       load()
+      trail.unshift(phrase)
+      if (trail.length > trailLimit) trail.pop()
       const next = Math.min(999999, (counts.get(phrase) ?? 0) + 1)
       counts.delete(phrase)
       counts = new Map([[phrase, next], ...[...counts].slice(0, limit - 1)])
@@ -65,12 +78,44 @@ export function missedWords(storage = () => localStorage) {
       load()
       return [...counts].sort((a, b) => b[1] - a[1])
     },
+    recent() {
+      load()
+      return trail.slice()
+    },
     clear() {
+      trail = []
       counts.clear()
       save()
     },
     get temporary() {
       return temporary
+    },
+  }
+}
+
+// Deliberately in memory. Only submitted Simon commands from this tab, never
+// key events, other players, Dev previews, profile input or room codes.
+export function sessionLog() {
+  /** @type {[string,string][]} */
+  const entries = []
+  return {
+    recording: false,
+    assist: false,
+    entries,
+    add(text, kind, result) {
+      if (!this.recording) return
+      const value = text.trim()
+      if (
+        !/^[a-z][a-z ,!?'-]*(?: [1-8](?: times)?[a-z ,!?'-]*)?[.!?]*$/i.test(value) ||
+        value.length > 120 ||
+        /sprunkidev/i.test(value)
+      )
+        return
+      entries.unshift([value, kind === 'miss' ? 'Miss' : (kind === 'close' ? '≈ ' : '') + result])
+      if (entries.length > 200) entries.pop()
+    },
+    clear() {
+      entries.length = 0
     },
   }
 }

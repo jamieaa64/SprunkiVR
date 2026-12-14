@@ -1,7 +1,7 @@
 import './simon.css'
 import * as T from 'three'
-import { missedWords } from './missed.mjs'
-import { commands, routine, validMoves } from './commands.mjs'
+import { missedWords, sessionLog } from './missed.mjs'
+import { commands, matchRoutine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
 import { heartbeats, lapTimes, roarAt, roarLength } from '../characters/actions/clips.mjs'
 import { bathroomLine } from '../characters/actions/bathroom'
@@ -112,6 +112,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     roar: (pitch) => band.say('roar', pitch),
   })
   const misses = missedWords()
+  const session = sessionLog()
   let me: Star = 'oren',
     dev = false,
     pair = false,
@@ -125,15 +126,19 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
   }
   function submit(text: string) {
     band.unlock()
-    const moves = routine(text)
+    const { moves, kind } = matchRoutine(text, session.assist)
+    const result = moves.map((i) => commands[i].name).join('  →  ')
+    if (!dev) {
+      if (kind !== 'exact') misses.add(text)
+      session.add(text, kind, result)
+    }
     if (!moves.length) {
-      if (!dev) misses.add(text)
       unknown = 2.8
       controls.feedback('Try again! Check the spelling or use another word.')
       return false
     }
     unknown = 0
-    controls.feedback(moves.map((i) => commands[i].name).join('  →  '))
+    controls.feedback((kind === 'close' ? 'Closest match · ' : '') + result)
     start(me, moves)
     if (pair) room.send({ type: 'says', moves })
     return true
@@ -141,6 +146,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
   const controls = showControls(
     scene,
     misses,
+    session,
     submit,
     (id, who) => {
       me = who
@@ -170,7 +176,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     title: 'Simon Says',
     world: stage.world,
     sky: '#79deff',
-    help: 'Spell an action and press Enter or Go! Join actions with “then”. A new command replaces the current routine. In a room you each direct one character. Only recognised moves are shared.',
+    help: 'Spell an action and press Enter or Go! Join actions with “then”. A new command replaces the current routine. In a room you each direct one character. Only recognised moves are shared. In VR, tap keys with either index finger. Pinch Move and drag to reposition the keyboard, or hold the controller trigger over Move.',
     controls: () => [],
     status: () => '',
     action() {},
@@ -199,10 +205,12 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     },
     camera(aspect, xr) {
       controls.xr(xr)
-      return stage.camera(aspect, xr, dev)
+      return stage.camera(aspect, xr, dev, controls.splitKeys)
     },
     panel: {
-      press: controls.press,
+      point: controls.point,
+      fingers: controls.fingers,
+      release: controls.release,
       distance: controls.distance,
       stop() {
         stage.stop('oren')

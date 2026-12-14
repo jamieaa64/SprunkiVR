@@ -20,7 +20,9 @@ export interface Game {
   title: string
   help: string
   panel?: {
-    press: (ray: T.Ray) => void
+    point: (id: XRInputSource, ray: T.Ray, down: boolean) => void
+    fingers: (id: XRInputSource, index: T.Vector3, thumb: T.Vector3) => void
+    release: (id?: XRInputSource) => void
     distance: (ray: T.Ray) => number | undefined
     stop: () => void
   }

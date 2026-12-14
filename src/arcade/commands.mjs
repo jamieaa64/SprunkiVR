@@ -58,6 +58,44 @@ export function routine(text) {
   return result
 }
 
+// Only try a close match when the normal parser found no action. Compare
+// whole phrases so an unrelated sentence cannot trigger a stray near word.
+const related = new Map(commands.flatMap((c) => c.related.map((term) => [term, c.id])))
+function oneEdit(a, b) {
+  if (a.length > b.length) return oneEdit(b, a)
+  if (a.length < 4 || b.length - a.length > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (a.length !== b.length) return a.slice(i) === b.slice(i + 1)
+  if (a.slice(i + 1) === b.slice(i + 1)) return true
+  return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)
+}
+function closest(phrase) {
+  if (related.has(phrase)) return related.get(phrase)
+  let best
+  for (const [word, id] of words) {
+    if (!oneEdit(phrase, word)) continue
+    if (best !== undefined && best !== id) return // ambiguous
+    best = id
+  }
+  return best
+}
+
+export function matchRoutine(text, assist = false) {
+  const moves = routine(text)
+  if (moves.length) return { moves, kind: 'exact' }
+  if (assist && text.length <= 120 && /^[a-z ,!?.'-]+$/i.test(text)) {
+    const phrase = text
+      .toLowerCase()
+      .replace(/[^a-z]+/g, ' ')
+      .trim()
+      .replace(/^(simon says |oren |pinki |please )+/, '')
+    const id = closest(phrase)
+    if (id !== undefined) return { moves: [id], kind: 'close' }
+  }
+  return { moves, kind: 'miss' }
+}
+
 export const sequence = [
   'ArrowUp',
   'ArrowUp',

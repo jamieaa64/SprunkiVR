@@ -103,6 +103,7 @@ export function library(
     () => !!pending,
     () => multiplayer,
     () => gate(true),
+    studio,
   )
   function showPeople() {
     cards = false
@@ -276,6 +277,8 @@ export function library(
   const atShelf = () =>
     open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
   function studio() {
+    if (room.state !== 'idle') return
+    people.close()
     pad.hidden = true
     launch('studio', 'oren')
   }

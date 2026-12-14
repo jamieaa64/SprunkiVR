@@ -30,13 +30,18 @@ export function lobby(
   waiting: () => boolean,
   multiplayer: () => boolean,
   controls: () => void,
+  studio: () => void,
 ) {
   let edit: '' | 'name' | 'join' = '',
     value = ''
+  const secret = 'SPRUNKIDEV'
+  let prefix = ''
   const key = (letter: string) => {
     if (!edit) return
-    if (letter === 'Backspace') value = value.slice(0, -1)
-    else if (letter === 'Escape') edit = ''
+    if (letter === 'Backspace') {
+      prefix = prefix.slice(0, -1)
+      value = prefix.slice(-1) || value.slice(0, -1)
+    } else if (letter === 'Escape') edit = ''
     else if (letter === 'Enter') {
       if (edit === 'name' && value.length === 1) {
         book.rename(value)
@@ -47,13 +52,24 @@ export function lobby(
         unlock()
         room.open(book.current.name, value)
       }
-    } else if (/^[a-zA-Z]$/.test(letter))
-      value = edit === 'name' ? letter.toUpperCase() : (value + letter.toUpperCase()).slice(0, 8)
+    } else if (/^[a-zA-Z]$/.test(letter)) {
+      const next = letter.toUpperCase()
+      if (edit === 'name') {
+        value = next
+        // Only keep the part that could still be the code. Never rename or send it.
+        prefix = secret.startsWith(prefix + next) ? prefix + next : next === secret[0] ? next : ''
+        if (prefix === secret && room.state === 'idle') {
+          edit = value = prefix = ''
+          studio()
+          return
+        }
+      } else value = (value + next).slice(0, 8)
+    }
     redraw()
   }
   const start = (mode: 'name' | 'join') => {
     edit = mode
-    value = ''
+    prefix = value = ''
     redraw()
   }
   function cards() {
@@ -79,10 +95,10 @@ export function lobby(
       title(edit === 'name' ? 'Pick one letter' : 'Enter the private code')
       card(
         'entry',
-        value
+        (prefix.length > 2 ? prefix : value)
           .padEnd(edit === 'name' ? 1 : 8, '_')
           .split('')
-          .join('  '),
+          .join(prefix ? '' : '  '),
         250,
         134,
         700,
@@ -229,7 +245,7 @@ export function lobby(
     render,
     key,
     close() {
-      edit = ''
+      edit = value = prefix = ''
     },
     get editing() {
       return !!edit

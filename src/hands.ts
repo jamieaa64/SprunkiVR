@@ -14,6 +14,7 @@ export function glove(player: T.Group, side: XRHandedness) {
   const sign = side === 'left' ? -1 : 1
   const cuff = new T.Color(sign === 1 ? '#ff8257' : '#40c9ef')
   const points = Array.from({ length: 25 }, () => new T.Vector3())
+  const tips = { index: points[9], thumb: points[4] }
   const dummy = new T.Object3D(),
     dir = new T.Vector3()
   const matrix = new T.Matrix4()
@@ -87,6 +88,7 @@ export function glove(player: T.Group, side: XRHandedness) {
     mesh.instanceMatrix.needsUpdate = true
     mesh.instanceColor!.needsUpdate = true
     mesh.visible = true
+    return tips
   }
   return { mesh, update }
 }

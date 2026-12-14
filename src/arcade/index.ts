@@ -197,6 +197,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function resetInput() {
     keys.clear()
+    game?.panel?.release()
     zoom.cancel()
     stick.reset()
     release()
@@ -324,7 +325,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       return
     }
     if (game.panel) {
-      if (down) game.panel.press(r)
+      if (typeof id !== 'number') game.panel.point(id, r, down)
       return
     }
     const key = hit(r)
@@ -352,6 +353,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (down && mode === 'city') draw()
   }
   function up(id: number | XRInputSource) {
+    if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
       release()
@@ -452,6 +454,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     },
     update,
     point,
+    fingers(id: XRInputSource, index: T.Vector3, thumb: T.Vector3) {
+      game?.panel?.fingers(id, index, thumb)
+    },
     cityTouch(e: PointerEvent, ray: T.Ray) {
       if (mode !== 'city' || e.pointerType !== 'touch') return false
       const grab = e.type === 'pointerdown' && actions.some(([id, , on]) => id === 'grab' && on)

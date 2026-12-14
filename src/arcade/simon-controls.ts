@@ -1,16 +1,19 @@
 import * as T from 'three'
-import { commands, groups } from './commands.mjs'
-import type { missedWords } from './missed.mjs'
+import { commands, groups, matchRoutine } from './commands.mjs'
+import { floatingKeyboard, type Key } from './simon-keyboard'
+import { spelling } from './simon-typing'
+import { reviewPanel } from './simon-review'
+import type { missedWords, sessionLog } from './missed.mjs'
 import type { Star } from '../characters/actions'
 
 export const names = { oren: 'Oren', pinki: 'Pinki' }
 export const opposite = (star: Star): Star => (star === 'oren' ? 'pinki' : 'oren')
 
-// A real form uses the tablet keyboard. Inside WebXR the identical submission
-// path is driven by an in-world QWERTY keyboard and the existing pointer rays.
+// Every input method submits through the same local command parser.
 export function showControls(
   scene: T.Scene,
   misses: ReturnType<typeof missedWords>,
+  session: ReturnType<typeof sessionLog>,
   submit: (text: string) => boolean,
   preview: (id: number, who: Star) => void,
   dismissError: () => void,
@@ -29,18 +32,30 @@ export function showControls(
       </div>
       <output aria-live="polite"></output>
     </form>
+    <button id="says-stop" hidden>● Recording · Stop</button>
     <span id="says-live" role="status"></span>
     <aside aria-label="Animation gallery">
-      <h2>Dev mode <small></small></h2>
-      <div class="says-actors"></div>
+      <h2>Dev mode <small></small><button id="says-session">Session</button></h2>
+      <div class="says-actors"><button id="says-missed">Missed words</button></div>
+      <input id="says-search" type="search" placeholder="Find an animation or synonym" aria-label="Find an animation or synonym" autocomplete="off" autocorrect="off" spellcheck="false">
       <div class="says-catalogue"></div>
-      <strong></strong><p></p>
+      <strong></strong>
+      <div class="says-details" tabindex="0"><p></p><p></p><p></p></div>
       <div class="says-transport"></div>
       <section class="says-history" hidden>
-        <h3>Missed words</h3>
-        <ol aria-label="Missed words and counts"></ol>
+        <div class="says-tabs">
+          <button id="says-tab-words">By word</button>
+          <button id="says-tab-attempts">Failed attempts</button>
+          <button id="says-tab-session">Session</button>
+        </div>
+        <div class="says-settings">
+          <button id="says-record"></button><button id="says-assist"></button>
+        </div>
+        <ol></ol>
         <div class="says-history-note" role="status"></div>
-        <div class="says-history-actions"></div>
+        <div class="says-history-actions">
+          <button id="says-back"></button><button id="says-erase"></button>
+        </div>
       </section>
     </aside>`
   document.body.append(panel)
@@ -75,6 +90,7 @@ export function showControls(
     current = 0,
     loop = true,
     page = 0,
+    synonymPage = -1,
     immersive = false
   function go() {
     if (!input.value.trim()) return
@@ -96,6 +112,14 @@ export function showControls(
     edited()
     if (!immersive) input.focus({ preventScroll: true })
   }
+  const typing = spelling(panel, input, edited, go, () => immersive)
+  const stop = find('#says-stop')
+  function stopRecording() {
+    session.recording = false
+    stop.hidden = true
+    paint()
+  }
+  stop.onclick = stopRecording
   find('#says-clear').onclick = clear
   input.oninput = edited
   input.onkeydown = (e) => e.stopPropagation()
@@ -113,59 +137,38 @@ export function showControls(
   const buttons = commands.map((c) =>
     button(rows[groups.indexOf(c.group)], c.name, 'cmd-' + c.id, () => pick(c.id)),
   )
-  const history = find('.says-history')
-  const entries = find('.says-history ol')
-  const actions = find('.says-history-actions')
-  let results: [string, number][] = []
-  let reviewing = false,
-    confirming = false,
-    historyPage = 0
-  const reviewButton = button(find('.says-actors'), 'Missed words', 'missed', () => review(true))
-  const backButton = button(actions, 'Animations', 'back', () => review(confirming))
-  const eraseButton = button(actions, 'Clear list', 'erase', erase)
-  function review(on: boolean) {
-    reviewing = on
-    confirming = false
-    historyPage = 0
-    results = misses.list()
-    history.hidden = !on
-    gallery.classList.toggle('reviewing', on)
-    reviewButton.textContent = 'Missed words · ' + results.length
-    find('small').textContent = on ? 'This browser' : commands.length + ' commands'
-    entries.replaceChildren()
-    if (on) {
-      for (const [word, n] of results) {
-        const row = document.createElement('li')
-        const count = document.createElement('b')
-        count.textContent = '×' + n
-        row.append(word, count)
-        entries.append(row)
+  const review = reviewPanel(gallery, misses, session, paint)
+  const search = panel.querySelector<HTMLInputElement>('#says-search')!
+  const searchNotice = document.createElement('div')
+  searchNotice.setAttribute('role', 'status')
+  choices.prepend(searchNotice)
+  function filter() {
+    const query = search.value.trim().toLowerCase()
+    let first = -1
+    for (const cmd of commands) {
+      const matches = [cmd.name, ...cmd.aliases, ...cmd.related, cmd.description, cmd.purpose].some(
+        (term) => term.toLowerCase().includes(query),
+      )
+      buttons[cmd.id].hidden = !matches
+      if (matches && first < 0) first = cmd.id
+    }
+    searchNotice.hidden = first !== -1
+    if (first === -1) {
+      // Audition a possible correction without enabling assistance in play.
+      const suggestion = matchRoutine(query, true)
+      if (suggestion.kind === 'close') {
+        first = suggestion.moves[0]
+        buttons[first].hidden = false
       }
-      entries.scrollTop = 0
-      backButton.textContent = 'Animations'
-      eraseButton.disabled = !results.length
-      eraseButton.textContent = 'Clear list'
-      find('.says-history-note').textContent = !results.length
-        ? 'No missed words yet.'
-        : misses.temporary
-          ? 'Saved until reload only.'
-          : 'Most frequent first · All local profiles'
+      searchNotice.textContent =
+        first < 0 ? 'No matching animation' : 'Closest match · ' + commands[first].name
     }
-    paint()
+    for (const row of rows) row.hidden = !row.querySelector('button:not([hidden])')
+    choices.scrollTop = 0
+    if (first >= 0 && buttons[current].hidden) pick(first)
   }
-  function erase() {
-    if (!results.length) return
-    if (confirming) {
-      misses.clear()
-      review(true)
-      return
-    }
-    confirming = true
-    find('.says-history-note').textContent = 'Clear missed words for all profiles here?'
-    backButton.textContent = 'Cancel'
-    eraseButton.textContent = 'Yes, clear'
-    paint()
-  }
+  search.oninput = filter
+  search.onkeydown = (e) => e.stopPropagation()
   const bar = find('.says-transport')
   button(bar, 'Replay', 'replay', () => pick(current))
   const repeat = button(bar, 'Loop', 'loop', toggle)
@@ -184,7 +187,12 @@ export function showControls(
     buttons.forEach((el, i) => pressed(el, i === current))
     pressed(repeat, loop)
     find('strong').textContent = names[star] + '  •  ' + cmd.name + '  ·  ' + cmd.duration + 's'
-    find('p').textContent = 'Also try ' + cmd.aliases.join(', ')
+    const details = find('.says-details')
+    const [synonyms, action, nearby] = details.querySelectorAll('p')
+    synonyms.textContent = 'Synonyms · ' + cmd.aliases.join(', ')
+    action.textContent = cmd.purpose + '. ' + cmd.action
+    nearby.textContent = 'Close matches only · ' + cmd.related.join(', ')
+    details.scrollTop = 0
     preview(id, star)
     paint()
   }
@@ -195,17 +203,8 @@ export function showControls(
   const ctx = canvas.getContext('2d')!
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
-  const keyboard = new T.Mesh(
-    new T.PlaneGeometry(2.28, 0.988),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false }),
-  )
-  keyboard.position.set(0, 1.35, -1.22)
-  keyboard.rotation.x = -0.79
-  keyboard.renderOrder = 930
-  keyboard.visible = false
-  scene.add(keyboard)
-  type Key = { x: number; y: number; w: number; h: number; click: () => void }
-  let keys: Key[] = []
+  const keys: Key[] = []
+  const keyboard = floatingKeyboard(scene, map, keys)
   const ink = '#252048',
     white = '#fffaf0',
     yellow = '#ffe368',
@@ -217,7 +216,7 @@ export function showControls(
     w: number,
     h: number,
     bg: string,
-    click?: () => void,
+    click?: (() => void) | 'move',
   ) {
     ctx.fillStyle = bg
     ctx.beginPath()
@@ -232,27 +231,83 @@ export function showControls(
   }
   function paint() {
     if (!immersive) return
-    keys = []
+    keys.length = 0
     ctx.clearRect(0, 0, 1440, 624)
     pill('', 0, 0, 1440, 624, ink)
-    if (dev && reviewing) {
-      const pages = Math.max(1, Math.ceil(results.length / 6))
-      const turn = (d: number) => {
-        historyPage = (historyPage + d + pages) % pages
+    if (dev && review.view) {
+      const log = review.view === 'session'
+      pill('‹', 20, 20, 110, 90, white, () => review.turn(-1))
+      pill('Misses', 145, 20, 270, 90, review.view === 'words' ? yellow : white, () =>
+        review.show('words'),
+      )
+      pill('Attempts', 430, 20, 300, 90, review.view === 'attempts' ? yellow : white, () =>
+        review.show('attempts'),
+      )
+      pill('Session', 745, 20, 285, 90, log ? yellow : white, () => review.show('session'))
+      pill(review.page + 1 + ' / ' + review.pages, 1045, 20, 250, 90, mint)
+      pill('›', 1310, 20, 110, 90, white, () => review.turn(1))
+      if (log) {
+        pill(
+          session.recording ? 'Stop recording' : 'Start recording',
+          20,
+          124,
+          690,
+          83,
+          mint,
+          review.toggleRecording,
+        )
+        pill(
+          'Close matches ' + (session.assist ? 'on' : 'off'),
+          730,
+          124,
+          690,
+          83,
+          mint,
+          review.toggleAssist,
+        )
+      }
+      if (!review.rows.length)
+        pill(log ? 'No submissions yet' : 'No missed words yet.', 20, 228, 1400, 185, white)
+      review.rows.forEach(([word, result], i) =>
+        pill(
+          word + ' ' + result,
+          20 + (i % 2) * 708,
+          (log ? 220 : 129) + Math.floor(i / 2) * (log ? 75 : 105),
+          692,
+          log ? 65 : 93,
+          white,
+        ),
+      )
+      pill(review.confirming ? 'Cancel' : 'Animations', 20, 452, 650, 150, yellow, review.exit)
+      if (review.rows.length)
+        pill(
+          review.confirming ? 'Yes, clear all' : 'Clear list',
+          686,
+          452,
+          734,
+          150,
+          '#ffc3e8',
+          review.erase,
+        )
+    } else if (dev && synonymPage >= 0) {
+      const cmd = commands[current]
+      const pages = Math.ceil(cmd.aliases.length / 8)
+      const turn = (delta: number) => {
+        synonymPage = (synonymPage + pages + delta) % pages
         paint()
       }
-      pill('‹', 20, 20, 144, 112, white, () => turn(-1))
-      pill('Missed words · ' + (historyPage + 1) + ' / ' + pages, 180, 20, 1080, 112, mint)
-      pill('›', 1276, 20, 144, 112, white, () => turn(1))
-      if (!results.length) pill('No missed words yet.', 20, 148, 1400, 280, white)
-      results
-        .slice(historyPage * 6, historyPage * 6 + 6)
-        .forEach(([word, n], i) =>
-          pill(word + '   ×' + n, 20 + (i % 2) * 708, 148 + Math.floor(i / 2) * 100, 692, 88, white),
+      pill('‹', 20, 20, 144, 100, white, () => turn(-1))
+      pill(cmd.name + ' · Synonyms ' + (synonymPage + 1) + ' / ' + pages, 180, 20, 1080, 100, mint)
+      pill('›', 1276, 20, 144, 100, white, () => turn(1))
+      cmd.aliases
+        .slice(synonymPage * 8, synonymPage * 8 + 8)
+        .forEach((word, i) =>
+          pill(word, 20 + (i % 2) * 708, 134 + Math.floor(i / 2) * 89, 692, 78, white),
         )
-      pill(confirming ? 'Cancel' : 'Animations', 20, 452, 650, 150, yellow, () => review(confirming))
-      if (results.length)
-        pill(confirming ? 'Yes, clear all' : 'Clear list', 686, 452, 734, 150, '#ffc3e8', erase)
+      pill('Animations', 20, 500, 1400, 104, yellow, () => {
+        synonymPage = -1
+        paint()
+      })
     } else if (dev) {
       pill('‹', 20, 20, 144, 112, white, () => browse(-1))
       pill('Dev mode  ·  ' + groups[page], 180, 20, 740, 112, mint)
@@ -271,12 +326,25 @@ export function showControls(
             () => pick(c.id),
           ),
         )
-      pill(commands[current].aliases.slice(0, 2).join(', '), 20, 452, 344, 150, white)
-      pill(reviewButton.textContent!, 380, 452, 420, 150, '#ffc3e8', () => review(true))
+      pill('Synonyms', 20, 452, 344, 150, white, () => {
+        synonymPage = 0
+        paint()
+      })
+      pill('Logs & session', 380, 452, 420, 150, '#ffc3e8', () => review.show('words'))
       pill('Replay', 816, 452, 294, 150, mint, () => pick(current))
       pill(loop ? 'Loop on' : 'Loop off', 1126, 452, 294, 150, loop ? yellow : white, toggle)
     } else {
-      pill(names[star] + '  •  ' + (input.value.slice(-34) + '_'), 20, 18, 1400, 92, mint)
+      const feedback = !input.value && message.textContent
+      pill(
+        feedback || names[star] + '  •  ' + input.value.slice(-24) + '_',
+        20,
+        18,
+        session.recording ? 716 : 1040,
+        92,
+        mint,
+      )
+      if (session.recording) pill('● Stop rec', 750, 18, 310, 92, '#ffc3e8', stopRecording)
+      pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')
       ;['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
         const offset = 20 + (10 - row.length) * 70.5
         for (const [i, k] of [...row].entries())
@@ -294,27 +362,14 @@ export function showControls(
     paint()
   }
   function type(k: string) {
-    input.value = k ? (input.value + k).slice(0, 120) : input.value.slice(0, -1)
-    edited()
-  }
-  const raycast = new T.Raycaster()
-  function keyAt(ray: T.Ray) {
-    if (!keyboard.visible) return
-    raycast.ray.copy(ray)
-    const hit = raycast.intersectObject(keyboard, false)[0]
-    if (!hit?.uv) return
-    const u = hit.uv.x * 1440,
-      v = (1 - hit.uv.y) * 624
-    return {
-      distance: hit.distance,
-      button: keys.find((k) => u >= k.x && u < k.x + k.w && v >= k.y && v < k.y + k.h),
-    }
+    typing.insert(k)
   }
   return {
     start(who: Star, studio: boolean) {
       star = who
       dev = studio
       loop = true
+      synonymPage = -1
       fitKeyboard()
       panel.hidden = false
       input.value = message.textContent = live.textContent = ''
@@ -322,8 +377,12 @@ export function showControls(
       form.hidden = dev
       panel.dataset.star = star
       find('label').textContent = names[star]
+      typing.layout()
+      stop.hidden = dev || !session.recording
       if (dev) {
-        review(false)
+        search.value = ''
+        filter()
+        review.show()
         choices.scrollTop = 0
         pick(0)
       } else if (matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
@@ -338,28 +397,31 @@ export function showControls(
     feedback(line: string) {
       message.textContent = line
     },
+    get splitKeys() {
+      return !dev && panel.classList.contains('split-keys')
+    },
     get repeating() {
       return dev && loop
     },
     stop() {
-      keyboard.visible = immersive = false
+      keyboard.show(false)
+      immersive = false
       panel.hidden = true
-      results = []
-      entries.replaceChildren()
+      review.reset()
+      search.blur()
       input.value = ''
       input.blur()
     },
     xr(on: boolean) {
       if (immersive === on) return
-      keyboard.visible = immersive = panel.hidden = on
+      keyboard.show(on)
+      immersive = panel.hidden = on
       if (on) input.blur()
       paint()
     },
-    press(ray: T.Ray) {
-      keyAt(ray)?.button?.click()
-    },
-    distance(ray: T.Ray) {
-      return keyAt(ray)?.distance
-    },
+    point: keyboard.point,
+    fingers: keyboard.fingers,
+    release: keyboard.release,
+    distance: keyboard.distance,
   }
 }

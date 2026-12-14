@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { commands, groups, konami, maxMoves, routine, sequence } from '../src/arcade/commands.mjs'
+import {
+  commands,
+  groups,
+  konami,
+  matchRoutine,
+  maxMoves,
+  routine,
+  sequence,
+} from '../src/arcade/commands.mjs'
 import { validMessage, receiver } from '../src/social/protocol.mjs'
 
 const names = (text) => routine(text).map((i) => commands[i].name)
@@ -171,4 +179,45 @@ test('Simon Says accepts only bounded animation IDs and the host assigns the sec
     assert.equal(read(packet), undefined)
     assert.equal(read(packet), null)
   }
+})
+
+test('catalogue entries have stable IDs, descriptions, synonyms and distinct close matches', () => {
+  for (const [index, cmd] of commands.entries()) {
+    assert.equal(cmd.id, index)
+    for (const field of ['description', 'purpose', 'action']) assert.ok(cmd[field].trim(), cmd.name)
+    assert.deepEqual(cmd.synonyms, cmd.aliases)
+    for (const word of [cmd.name, ...cmd.synonyms])
+      assert.deepEqual(matchRoutine(word, true), { moves: [index], kind: 'exact' }, word)
+    for (const word of cmd.related) {
+      assert.deepEqual(matchRoutine(word), { moves: [], kind: 'miss' }, word)
+      assert.deepEqual(matchRoutine(word, true), { moves: [index], kind: 'close' }, word)
+    }
+  }
+})
+test('optional close matching accepts only unambiguous whole commands', () => {
+  for (const [word, cmd] of [
+    ['Simon says jummp!', 'jump'],
+    ['jupm', 'jump'],
+    ['danc', 'dance'],
+    ['baloon', 'balloon'],
+    ['jumo', 'jump'],
+    ['doze off', 'sleep'],
+  ]) {
+    assert.equal(matchRoutine(word).kind, 'miss')
+    assert.deepEqual(matchRoutine(word, true), { moves: routine(cmd), kind: 'close' })
+  }
+  for (const word of [
+    'po',
+    'go',
+    'jum',
+    'clop',
+    'stap',
+    'skateboard',
+    'try a jummp now',
+    'jim@site.net',
+    'x'.repeat(121),
+  ]) {
+    assert.deepEqual(matchRoutine(word, true), { moves: [], kind: 'miss' }, word)
+  }
+  assert.deepEqual(matchRoutine('jump twice then pop', true), { moves: [80, 80, 24], kind: 'exact' })
 })

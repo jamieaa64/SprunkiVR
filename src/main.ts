@@ -679,9 +679,17 @@ async function start() {
       if (menu.open) menu.controllers(frame)
       else if (games.active) games.controllers(frame)
     },
+    get directTouch() {
+      return games.active && !menu.open && (games.mode === 'simon' || games.mode === 'studio')
+    },
+    fingers: games.fingers,
     point(source, r, dot) {
       const overMenu = menu.hit(r)
       if (games.active && !menu.open) {
+        if (source.hand && !overMenu && this.directTouch) {
+          dot.visible = false
+          return
+        }
         games.point(source, r, false)
         const distance = overMenu
           ? Math.abs((menu.depth - r.origin.z) / r.direction.z)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { missedWords } from '../src/arcade/missed.mjs'
+import { missedWords, sessionLog } from '../src/arcade/missed.mjs'
 
 function device() {
   const data = new Map()
@@ -67,4 +67,50 @@ test('malformed browser data does not break play or inject HTML', () => {
     getItem: () => JSON.stringify([['<img>', 1], ['abc', -1], null, ['valid', 2]]),
   }))
   assert.deepEqual(mixed.list(), [['valid', 2]])
+})
+
+test('failed attempts keep repeats across reloads, cap the trail and clear both views', () => {
+  const storage = device()
+  const first = missedWords(storage)
+  for (let i = 0; i < 500; i++) first.add('swang')
+  first.add('Simon says skate!')
+  first.add('sprunkidev')
+  const next = missedWords(storage)
+  assert.equal(next.recent().length, 500)
+  assert.deepEqual(next.recent().slice(0, 3), ['skate', 'swang', 'swang'])
+  assert.deepEqual(next.list(), [
+    ['swang', 500],
+    ['skate', 1],
+  ])
+  next.clear()
+  assert.deepEqual(first.list(), [])
+  assert.deepEqual(first.recent(), [])
+})
+test('migrate previous counts without guessing an order for historical attempts', () => {
+  const storage = device()
+  storage().setItem('sprunkivr.simon.missed.1', JSON.stringify([['sail', 3]]))
+  const log = missedWords(storage)
+  assert.deepEqual(log.recent(), [])
+  log.add('sail')
+  assert.deepEqual(log.list(), [['sail', 4]])
+  assert.deepEqual(missedWords(storage).recent(), ['sail'])
+})
+test('submitted commands are opt-in, bounded, clearable and never restored', () => {
+  const log = sessionLog()
+  log.add('jump', 'exact', 'jump')
+  assert.deepEqual(log.entries, [])
+  log.recording = true
+  for (const word of ['<b>', 'sprunkidev', 'test@example.org', 'a.test', '010223', 'go 1234'])
+    log.add(word, 'miss', '')
+  assert.deepEqual(log.entries, [])
+  log.add('Jump 3 times!', 'exact', 'jump once')
+  assert.deepEqual(log.entries, [['Jump 3 times!', 'jump once']])
+  for (let i = 0; i < 203; i++) log.add('guitar', 'miss', '')
+  log.recording = false
+  log.add('after', 'miss', '')
+  assert.equal(log.entries.length, 200)
+  assert.deepEqual(log.entries[0], ['guitar', 'Miss'])
+  assert.deepEqual(sessionLog().entries, [])
+  log.clear()
+  assert.deepEqual(log.entries, [])
 })

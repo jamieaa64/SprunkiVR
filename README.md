@@ -102,7 +102,11 @@ When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appe
 
 ### Simon Says
 
-Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. On Quest, point at each letter on the floating keyboard and pinch or pull the trigger. All actions in regular play require spelling. **Clear** erases the current entry and retry prompt on every device.
+Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. **Clear** erases the current entry and retry prompt on every device.
+
+- With a physical keyboard, start typing anywhere on the play screen. The first letter goes straight into the spelling box.
+- Tablets and landscape phones have a split keyboard in the two bottom corners. Portrait phones use their normal keyboard.
+- On Quest, tap keys with either index finger. Lift your finger between letters. Pinch **Move** and drag the board to a comfortable position, then let go. With controllers, you can also aim and pull the trigger, or hold the trigger on **Move** to drag. Reopening the game resets the keyboard position.
 
 - Try **jump** for three jumps that get higher each time, or spell **jump once** or **jump twice** for an exact count. In **pop**, the performer swells up three times before bursting into coloured pieces and bouncing back together.
 - Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.
@@ -126,17 +130,19 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 
-#### Hidden animation gallery
+#### Simon Says Dev mode
 
-From a game selection tab outside a multiplayer room, enter **↑ ↑ ↓ ↓ ← → ← → B A**. The gallery opens as soon as you finish.
+Outside a room, choose **Players → Change name**. Spell **sprunkidev** with the letter buttons or a physical keyboard. The last letter opens Dev mode immediately. Your saved initial stays the same. Use **Games** to leave. Enter the code each time you want to return. The code is a shortcut anyone using the device can enter. It leaves parental controls unchanged.
 
-Choose **Missed words** in Dev mode to review unsuccessful attempts, most frequent first. The last 100 distinct short words or phrases are saved in this browser for this site across local profiles. The game does not upload them or send them to another player. The HTTP tablet address, HTTPS headset address and hosted site each have a separate list. If browser storage is blocked, the list lasts only until reload.
+The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
 
-**Clear** in the game just clears the input. **Clear list** in Dev mode asks for confirmation and removes the saved attempts for this site. Use **Animations** to return to the gallery.
+- Pick Oren or Pinki, search for an animation or synonym and use **Loop** or **Replay**. Scroll the details to see longer lists. On Quest, use the arrows to change groups and **Synonyms** to page through every phrase.
+- Open **Session → Start recording**, then return to Simon Says via **Games**. On Quest use **Logs & session → Session**. Recording starts off. It captures only submitted local commands and their outcomes. A recording indicator in the game lets you stop at any time. The latest 200 eligible submissions stay in memory in this tab until cleared or reloaded. Stopping leaves them available to review.
+- **Session → Close matches** turns on optional help for this tab until reload. The regular parser always runs first. If it finds nothing, the game checks related phrases such as *doze off* for *sleep* and unambiguous single edits or swapped letters such as *jupm* for *jump*. It skips short guesses and ties. A close match shows the action used and appears with ≈ in the recording. You can test a spelling in the gallery search without turning on help in play.
+- **Missed words → By word** shows counts for the latest 100 distinct short misses. **Failed attempts** shows the last 500 eligible misses, newest first, including repeats and words rescued by close matching. These lists work even with recording off. Existing counts are kept. The chronological list starts with new attempts.
+- **Clear list** asks before erasing either the session recording or both missed lists. The logs exclude common contact formats, markup and the unlock code. The missed lists store short phrases of up to five words and 48 characters, normalised to lower case. Avoid entering personal details.
 
-- On a keyboard use the arrow keys, then B and A. On a tablet tap the version number below the games to reveal the six buttons.
-- On Quest move the left stick once per arrow, returning it to centre between moves. Press B then A on the right controller.
-- Pick either performer and any move. Use **Loop** or **Replay** to study the animation. On Quest, the arrows change groups. Return with **Games**. Enter the code again each time you want to reopen Dev mode. This local gallery leaves parental controls unchanged.
+No typed text goes to the server or another player. Missed lists are shared across profiles in this browser for this site. The HTTP tablet address, HTTPS headset address and hosted site each have separate lists. If browser storage is blocked, the missed lists last until reload.
 
 #### Using the animations in another game
 
@@ -155,7 +161,7 @@ function update(now: number, startedAt: number) {
 
 `sample` returns false and restores the idle pose when the action ends. Call `stop()` to interrupt it. Pass an optional third argument to `createPerformer` for sound effects, water and voice cues. The [stage](src/arcade/simon-stage.ts) shows how to share one audio setup across performers.
 
-The [clip list](src/characters/actions/clips.mjs) supplies timings and names to the performer, gallery and [command parser](src/arcade/commands.mjs). Append new actions at the end to preserve existing multiplayer numbers. Add poses in [actor.ts](src/characters/actions/actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses. Run `node scripts/arcade-portraits.mjs` to refresh the Meadow Hop and Sprunki City covers when their models change.
+The [animation catalogue](src/characters/actions/catalog.json) is the shared, machine-readable source for [clips](src/characters/actions/clips.mjs), the gallery and the [command parser](src/arcade/commands.mjs). Each record has a stable numeric `id`, canonical `name`, `group`, `duration` in seconds, short `description`, intended `purpose`, visible `action`, exact `synonyms` and optional-match phrases in `related`. Append new records at the end and set the ID to the zero-based array position to preserve existing multiplayer numbers. Use groups of up to six clips for Quest. Add poses in [actor.ts](src/characters/actions/actor.ts). Run `node scripts/simon-portraits.mjs` after changing the menu poses. Run `node scripts/arcade-portraits.mjs` to refresh the Meadow Hop and Sprunki City covers when their models change.
 
 ### Sprunki City
 

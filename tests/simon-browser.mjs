@@ -49,7 +49,7 @@ try {
   await click('hero-oren')
   await wait(660)
   await shot('ready')
-  assert.deepEqual(await page.locator('#says button:visible').allTextContents(), ['Clear', 'Go!'])
+  assert.deepEqual(await page.locator('#says form button:visible').allTextContents(), ['Clear', 'Go!'])
   assert.equal(await game(), 'simon')
   assert.equal(await page.textContent('#says label'), 'Oren')
   await page.locator('#says-input').pressSequentially('Simon says run and then jump twice! ')
@@ -303,14 +303,20 @@ try {
   await menuTap(1046, 462)
   await menuTap(912, 480)
   assert.equal(await game(), 'simon')
+  // Glance down towards the hands, as the board sits below the stage.
+  await page.evaluate(async () => {
+    // Measure the hands in the original local frame, before tilting the viewer.
+    window.space = await session.requestReferenceSpace('local')
+    quest.quaternion.set(Math.sin(-0.19), 0, 0, Math.cos(0.19))
+  })
   await wait(590)
   await shot('xr')
   const tap = (x, y) => {
-    const delta = ((312 - y) * 2.28) / 1440
+    const delta = ((312 - y) * 0.56) / 1440
     return press(
-      ((x - 720) * 2.28) / 1440,
-      1.35 + delta * Math.cos(0.79),
-      -1.22 - delta * Math.sin(0.79),
+      ((x - 720) * 0.56) / 1440,
+      2.43 + delta * Math.cos(0.72),
+      0.15 - delta * Math.sin(0.72),
     )
   }
   await tap(355, 174) // E
@@ -327,6 +333,65 @@ try {
   await tap(366, 174) // E
   await tap(1210, 540)
   await hear('Pinki wee')
+  // Use the simulated joint poses, without a select or pointer event.
+  await page.evaluate(() => (quest.primaryInputMode = 'hand'))
+  await wait(400)
+  async function fingertip(side, x, y, gap) {
+    const delta = ((312 - y) * 0.56) / 1440
+    await page.evaluate(
+      ([side, x, y, z]) =>
+        new Promise((resolve, reject) => {
+          session.requestAnimationFrame((_, frame) => {
+            const source = [...session.inputSources].find((s) => s.handedness === side && s.hand)
+            if (!source) return reject(new Error('Missing hand'))
+            const head = frame.getViewerPose(space).transform.position
+            const tip = frame.getJointPose(source.hand.get('index-finger-tip'), space).transform.position
+            const hand = quest.hands[side].position
+            hand.set(
+              hand.x + x + head.x - tip.x,
+              hand.y + y + head.y - tip.y,
+              hand.z + z + head.z - tip.z,
+            )
+            resolve()
+          })
+        }),
+      [
+        side,
+        ((x - 720) * 0.56) / 1440,
+        -0.4 + delta * Math.cos(0.72) + gap * Math.sin(0.72),
+        -0.38 - delta * Math.sin(0.72) + gap * Math.cos(0.72),
+      ],
+    )
+    await wait(150)
+  }
+  await fingertip('left', 355, 174, 0.04)
+  await fingertip('left', 355, 174, 0.003)
+  await fingertip('left', 496, 174, 0.004)
+  assert.equal(await page.inputValue('#says-input'), 'e', 'Holding and sliding should not repeat a tap')
+  await fingertip('right', 1353, 174, 0.04)
+  await fingertip('right', 1353, 174, 0.004)
+  await fingertip('left', 355, 174, 0.04)
+  await fingertip('left', 355, 174, 0.004)
+  assert.equal(await page.inputValue('#says-input'), 'epe')
+  await shot('fingers')
+  // Pinch the handle, move the keyboard right by two key widths and release.
+  // The old T position should now type E.
+  await fingertip('right', 1240, 64, 0.11)
+  await page.evaluate(() => quest.hands.right.updatePinchValue(1))
+  await wait(350)
+  await fingertip('right', 1240, 64, 0.02)
+  await fingertip('right', 1240 + 282, 64, 0.02)
+  await page.evaluate(() => quest.hands.right.updatePinchValue(0))
+  await wait(350)
+  await fingertip('left', 355 + 282, 174, 0.04)
+  await fingertip('left', 355 + 282, 174, 0.004)
+  assert.equal(await page.inputValue('#says-input'), 'epee', 'Keys should follow the handle')
+  await page.evaluate(() => {
+    quest.primaryInputMode = 'controller'
+  })
+  await wait(400)
+  await tap(130 + 282, 540)
+  assert.equal(await page.inputValue('#says-input'), '')
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   assert.deepEqual(errors, [])
@@ -353,6 +418,8 @@ try {
   await tap(217, 201)
   assert.equal(await page.getAttribute('#says-cmd-6', 'aria-pressed'), 'true')
   await shot('xr-gallery')
+  await tap(143, 530) // Synonyms
+  await tap(720, 550) // Animations
   // Wrap backwards from Tricks and exercise every entry on the newest pages.
   await tap(92, 75) // Move
   for (const group of groups.slice(groups.indexOf(commands[90].group)).reverse()) {
@@ -369,6 +436,11 @@ try {
   await tap(950, 530) // Clear list
   await tap(950, 530) // Yes, clear
   assert.equal(await missed.count(), 0)
+  await tap(870, 65) // Session
+  await tap(222, 160) // Start recording
+  assert.equal(await page.getAttribute('#says-record', 'aria-pressed'), 'true')
+  await tap(222, 160)
+  assert.equal(await page.getAttribute('#says-record', 'aria-pressed'), 'false')
   assert.equal(await page.evaluate(() => localStorage.getItem('sprunkivr.simon.missed.1')), null)
   assert.deepEqual(sent, [])
   assert.deepEqual(errors, [])

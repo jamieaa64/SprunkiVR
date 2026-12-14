@@ -11,6 +11,8 @@ type Controls = {
   grab: (source: XRInputSource, ray: T.Ray) => void
   release: (source: XRInputSource, ray: T.Ray) => void
   update: (dt: number, frame: XRFrame, space: XRReferenceSpace) => void
+  readonly directTouch: boolean
+  fingers: (source: XRInputSource, index: T.Vector3, thumb: T.Vector3) => void
   point: (source: XRInputSource, ray: T.Ray, dot: Cursor) => void
 }
 
@@ -20,6 +22,8 @@ export function tracking({ scene, player, renderer }: ReturnType<typeof runtime>
   const { xr } = renderer
   const cursors = new Map<XRInputSource, Cursor>()
   const gloves = { left: glove(player, 'left'), right: glove(player, 'right') }
+  const index = new T.Vector3(),
+    thumb = new T.Vector3()
   const ray = new T.Ray()
   const orientation = new T.Quaternion()
   function target(frame: XRFrame, source: XRInputSource) {
@@ -94,12 +98,21 @@ export function tracking({ scene, player, renderer }: ReturnType<typeof runtime>
     gloves.left.mesh.visible = gloves.right.mesh.visible = false
     for (const source of frame.session.inputSources) {
       const side = source.handedness
-      if (side === 'left' || side === 'right') gloves[side].update(frame, source, space)
+      const tips =
+        side === 'left' || side === 'right' ? gloves[side].update(frame, source, space) : undefined
+      // A tracked hand can keep typing even while its target ray is unavailable.
+      const direct = controls.directTouch
+      if (direct && tips)
+        controls.fingers(
+          source,
+          index.copy(tips.index).applyMatrix4(player.matrixWorld),
+          thumb.copy(tips.thumb).applyMatrix4(player.matrixWorld),
+        )
       const r = target(frame, source)
       const dot = cursor(source)
       dot.visible = !!r
-      if (!r) controls.lost(source)
-      else controls.point(source, r, dot)
+      if (r) controls.point(source, r, dot)
+      if (direct && side !== 'none' ? !tips : !r) controls.lost(source)
     }
     return true
   }

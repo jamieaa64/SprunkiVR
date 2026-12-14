@@ -17,7 +17,7 @@
     "test:touch": "node tests/touch-arcade.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:round-end": "node tests/round-end.mjs",
-    "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs",
+    "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs && node tests/simon-dev.mjs",
     "test:packs": "node tests/packs-browser.mjs",
     "test:city": "node tests/city-browser.mjs",
     "test:render": "node tests/render-cost.mjs",
