@@ -36,10 +36,7 @@ export function punchStars(root: T.Group) {
   }
 }
 
-// The ball moves independently of the head. Squash the soft shell at contact
-// while the coloured panels spin inside it, then let the bounces get smaller.
-export function beachBall(root: T.Group) {
-  const shell = group(root)
+export function stripedBall(shell: T.Group) {
   const stripes = group(shell)
   const colours = ['#ff4b54', '#fffcdf', '#19b5f1', '#fffcdf', '#ffbe26', '#fffcdf']
   const width = (2 * PI) / colours.length
@@ -48,7 +45,14 @@ export function beachBall(root: T.Group) {
     stripes.add(new T.Mesh(panel, new T.MeshLambertMaterial({ color })))
   })
   for (const side of [-1, 1]) ball(stripes, '#14a8cc', 0, side * 0.125, 0, 0.032, 0.007, 0.032)
-  bake(stripes)
+  return bake(stripes)
+}
+
+// The ball moves independently of the head. Squash the soft shell at contact
+// while the coloured panels spin inside it, then let the bounces get smaller.
+export function beachBall(root: T.Group) {
+  const shell = group(root)
+  const stripes = stripedBall(shell)
   return (p: number) => {
     const incoming = clamp(p / 0.46, 0, 1)
     const flight = clamp((p - 0.46) / 0.33, 0, 1)

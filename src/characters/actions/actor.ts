@@ -3,6 +3,8 @@ import { dayFigure, type Walker } from '../day'
 import { musician } from '../catalog.mjs'
 import { finale } from './finale'
 import { treeHand, wrappingHand } from './festive'
+import { flight, giftHand, starTilt, throwHand } from './showtime'
+import { tabletHand } from './tablet'
 import { blanketHand, peek, happyBounce } from './reactions'
 import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
@@ -203,6 +205,15 @@ function props(parent: T.Group) {
   }
 }
 
+const grips: Record<string, (target: T.Vector3, p: number, side: number) => number> = {
+  decorate: (point, p, side) => (side === 1 ? treeHand(point, p) : 0),
+  'wrap presents': wrappingHand,
+  boo: blanketHand,
+  throw: throwHand,
+  give: giftHand,
+  subscribe: tabletHand,
+}
+
 // Feet, mittens, face and body have separate pivots. The scene's world scale
 // never changes, even when the performer turns a somersault or disappears.
 export function puppet(parent: T.Group, id: Star | 'simon') {
@@ -269,6 +280,66 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'throw': {
+        const wind = sin(PI * smooth(p, 0.055, 0.292))
+        const toss = sin(PI * smooth(p, 0.225, 0.414))
+        const watch = sin(PI * smooth(p, 0.28, 0.763))
+        const catchDip = sin(PI * smooth(p, 0.72, 0.875))
+        const track = e * (1 - 2 * smooth(p, 0.321, 0.699))
+        ry += 0.41 * wind + 0.16 * track
+        hy = 0.45 * track
+        hx = 0.275 * (wind + catchDip) - 0.68 * watch
+        sy += 0.087 * toss - 0.125 * (wind + catchDip)
+        x = 0.05 * (wind - catchDip)
+        lift = 0.075 * watch
+        face.mouth = watch > 0.29 ? 'round' : 'grin'
+        break
+      }
+      case 'give': {
+        const reach = smooth(p, 0, 0.145) - smooth(p, 0.215, 0.425)
+        const offer = smooth(p, 0.466, 0.686) - smooth(p, 0.79, 0.974)
+        ry += 0.8 * reach - look * offer
+        hx = 0.264 * reach + 0.123 * sin(PI * offer)
+        hz = -0.17 * offer
+        lean = 0.211 * offer
+        z = 0.091 * offer
+        sy -= 0.108 * reach
+        face.mood = 'happy'
+        face.mouth = p > 0.487 ? 'grin' : 'smile'
+        break
+      }
+      case 'subscribe': {
+        const watching = smooth(p, 0, 0.182) - smooth(p, 0.525, 0.653)
+        const cheer = smooth(p, 0.576, 0.678) - smooth(p, 0.833, 0.975)
+        x = 0.138 * e
+        hy = -0.44 * watching
+        ry -= 0.255 * watching
+        hx = 0.35 * watching
+        hz = 0.115 * cheer
+        y = 0.067 * sin(PI * smooth(p, 0.58, 0.731))
+        sy -= 0.076 * sin(PI * smooth(p, 0.435, 0.568))
+        face.mouth = cheer > 0.2 ? 'grin' : 'round'
+        break
+      }
+      case 'star': {
+        const aboard = smooth(p, 0.14, 0.28) - smooth(p, 0.84, 0.965)
+        const jump = sin(PI * aboard)
+        const size = flight(waveOffset, p)
+        const bank = starTilt(p) * aboard
+        sx = sy = size
+        x = waveOffset.x * aboard - 0.4 * size * sin(bank)
+        z = waveOffset.z * aboard
+        y = (waveOffset.y + 0.1 * size) * aboard + 0.227 * jump
+        sy -= 0.12 * sin(PI * smooth(p, 0.047, 0.153))
+        rz = bank
+        hy = -0.46 * (e - aboard)
+        hx = 0.31 * (e - aboard) - 0.24 * aboard
+        lift = 0.22 * aboard + 0.153 * jump
+        spread = 0.081 * aboard
+        roll = 0.4 * sin(4 * a) * aboard
+        face.mouth = 'grin'
+        break
+      }
       case 'butt': {
         const turn = turnBack(p)
         const sway = wiggle(p)
@@ -1080,14 +1151,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         0.057 + depth - swing * stride,
       )
       // Convert the prop contact point into the moving character's local space.
-      const grip =
-        cmd === 'decorate' && s === 1
-          ? treeHand(waveOffset, p)
-          : cmd === 'wrap presents'
-            ? wrappingHand(waveOffset, p, s)
-            : cmd === 'boo'
-              ? blanketHand(waveOffset, p, s)
-              : 0
+      const grip = grips[cmd]?.(waveOffset, p, s) ?? 0
       if (grip > 0) {
         waveOffset
           .sub(pivot.position)

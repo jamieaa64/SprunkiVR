@@ -1,7 +1,7 @@
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { commands, sequence } from '../src/arcade/commands.mjs'
+import { commands, groups, sequence } from '../src/arcade/commands.mjs'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4196 } })
@@ -92,6 +92,17 @@ try {
     await wait(2550)
     await shot('tongue')
   }
+  assert.equal(await enter('Throw then give a present'), 'throw  →  give')
+  await hear('Oren throw')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(2040)
+    await shot('throw')
+  }
+  await hear('Oren give')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(3040)
+    await shot('give')
+  }
   assert.equal(await enter('Pick nose'), 'pick nose')
   await hear('Oren pick nose')
   if (process.env.ARCADE_PREVIEW) {
@@ -155,6 +166,19 @@ try {
   await page.tap('#says-go')
   assert.equal(await page.textContent('#says output'), 'tongue  →  butt')
   await hear('Pinki tongue')
+  await page.fill('#says-input', 'do subscribe then ride a star')
+  await page.tap('#says-go')
+  assert.equal(await page.textContent('#says output'), 'subscribe  →  star')
+  await hear('Pinki subscribe')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(4750)
+    await shot('subscribe')
+  }
+  await hear('Pinki star')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(2290)
+    await shot('star')
+  }
   assert.equal(await enter('look'), 'look')
   await hear('Pinki look')
   await wait(1440)
@@ -294,17 +318,16 @@ try {
   await tap(217, 201)
   assert.equal(await page.getAttribute('#says-cmd-6', 'aria-pressed'), 'true')
   await shot('xr-gallery')
-  // Page back from Tricks through Move to the new Action page.
-  await tap(92, 75)
-  await tap(92, 75)
-  await tap(217, 201)
-  assert.equal(await page.getAttribute('#says-cmd-90', 'aria-pressed'), 'true')
-  await tap(683, 201)
-  assert.equal(await page.getAttribute('#says-cmd-91', 'aria-pressed'), 'true')
-  await tap(1121, 201)
-  assert.equal(await page.getAttribute('#says-cmd-92', 'aria-pressed'), 'true')
-  await tap(217, 360)
-  assert.equal(await page.getAttribute('#says-cmd-93', 'aria-pressed'), 'true')
+  // Wrap backwards from Tricks and exercise every entry on the newest pages.
+  await tap(92, 75) // Move
+  for (const group of groups.slice(groups.indexOf(commands[90].group)).reverse()) {
+    await tap(92, 75)
+    const entries = commands.filter((cmd) => cmd.group === group)
+    for (const [slot, cmd] of entries.entries()) {
+      await tap(217 + (slot % 3) * 471, 201 + Math.floor(slot / 3) * 151)
+      assert.equal(await page.getAttribute('#says-cmd-' + cmd.id, 'aria-pressed'), 'true')
+    }
+  }
   await tap(552, 530) // Missed words
   assert.equal(await missed.first().textContent(), 'skateboard×3')
   await shot('xr-missed')

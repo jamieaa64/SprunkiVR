@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { shorts, tongue } from './teasing'
+import { givePresent, rideStar, tossBall } from './showtime'
+import { subscribe } from './tablet'
 import { beachBall, punchStars } from './antics'
 import { balloon, bubbles } from './air'
 import { decorate, wrapPresents } from './festive'
@@ -251,6 +253,10 @@ function bear(g: T.Group) {
 }
 
 const toys: Record<string, Build> = {
+  throw: tossBall,
+  give: givePresent,
+  subscribe,
+  star: rideStar,
   punch: punchStars,
   headbutt: beachBall,
   decorate,

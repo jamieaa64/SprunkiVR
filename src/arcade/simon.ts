@@ -25,6 +25,19 @@ function reaction(action: string, time: number) {
     if (time < 6.3) return 'One more!'
     return 'All wrapped!'
   }
+  if (action === 'throw') {
+    if (time < 1.28) return 'Ready?'
+    return time < 2.88 ? 'Up it goes!' : 'Caught it!'
+  }
+  if (action === 'give') return time < 2.2 ? 'Guess what?' : 'For you!'
+  if (action === 'subscribe') {
+    if (time < 3.57) return 'Movie time!'
+    return time < 4.55 ? 'Click!' : 'Thumbs up!'
+  }
+  if (action === 'star') {
+    if (time < 2.1) return 'Hop on!'
+    return time < 4 ? 'Whoooosh!' : 'Back again!'
+  }
   if (action === 'butt') {
     if (time < 1.23) return 'Turn around!'
     return time < 3.48 ? 'Wiggle, wiggle!' : 'Cheeky!'

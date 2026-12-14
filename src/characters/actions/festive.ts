@@ -205,6 +205,13 @@ function parcel(g: T.Group, colour: string, ribbon: string, side: number) {
   }
 }
 
+// Freeze a finished parcel with its origin between the two mittens.
+export function wrappedGift(g: T.Group) {
+  const gift = group(g)
+  parcel(gift, red, gold, 0)(0.74)
+  bake(gift).position.set(0, -0.1, -0.255)
+}
+
 export function wrapPresents(g: T.Group) {
   const first = parcel(g, red, gold, -1),
     second = parcel(g, '#086ecb', '#58ffc7', 1)

@@ -98,6 +98,15 @@ test('taunts preserve the longer head butt and bottom burp phrases', () => {
   assert.deepEqual(names('but tongu'), [])
   for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
 })
+test('throw, give, subscribe and star work alone and in longer routines on both seats', () => {
+  const moves = routine('Simon says throw a ball, give me a present, do subscribe then jump on a star!')
+  assert.deepEqual(moves, [94, 95, 96, 97])
+  assert.deepEqual(routine('throw give subscribe star'), moves)
+  assert.deepEqual(names('wrap a gift then give a gift twice'), ['wrap presents', 'give', 'give'])
+  assert.deepEqual(names('throw a punch then see stars'), ['punch', 'dizzy'])
+  assert.deepEqual(names('thro giv subscrib sta'), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

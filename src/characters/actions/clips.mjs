@@ -17,6 +17,7 @@ export const groups = [
   'Stories',
   'Emotions & antics',
   'Action',
+  'Spotlight',
 ]
 export const toiletDuration = 7.5
 export const washDuration = 3
@@ -193,6 +194,36 @@ const actions = [
     'tongue',
     tongueDuration,
     'stick your tongue out|stick out your tongue|poke your tongue out|poke out your tongue|stick tongue out|stick out tongue|tongue out|nurr nurr nurrr|ner ner ner',
+  ],
+  [
+    'throw',
+    4,
+    'toss|throwing|throw ball|throw a ball|throw the ball|toss a ball|toss the ball|toss ball|catch|throw and catch|throw and catch a ball',
+  ],
+  [
+    'give',
+    4.6,
+    [
+      'giving',
+      ...['present', 'gift', 'presents', 'gifts'].flatMap((noun) => {
+        const article = noun.endsWith('s') ? 'some' : 'a'
+        return ['', 'me ', 'you '].flatMap((who) =>
+          ['', 'the ', article + ' ', article + ' christmas '].map(
+            (what) => 'give ' + who + what + noun,
+          ),
+        )
+      }),
+    ].join('|'),
+  ],
+  [
+    'subscribe',
+    7,
+    'do subscribe|subscribing|press subscribe|click subscribe|watch a video|watch video|like and subscribe',
+  ],
+  [
+    'star',
+    6.6,
+    'ride a star|ride the star|shooting star|fly on a star|jump on a star|jump on the star|stars',
   ],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
