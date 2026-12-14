@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, ball, box, disk, group } from '../../arcade/common'
-import { toiletDuration, washDuration } from './clips.mjs'
+import { toiletDuration, washDuration, washStart } from './clips.mjs'
 
 const { sin, cos, PI } = Math
 const smooth = T.MathUtils.smoothstep
@@ -9,12 +9,14 @@ const cream = '#fff9df',
   aqua = '#39e6d0',
   teal = '#0e7a8d',
   gold = '#ffbd32'
-const washStart = toiletDuration - washDuration
 export const flushTime = 2.55
 export const tapTime = (cmd: string) => (cmd === 'wash hands' ? 0 : washStart) + 0.79
 
 export function bathroomLine(cmd: string, time: number) {
-  if (cmd !== 'poo' && cmd !== 'wee' && cmd !== 'wash hands') return
+  if (cmd === 'pick nose') {
+    if (time < 2.45) return 'Pick your nose!'
+    if (time < washStart) return 'Get a tissue!'
+  } else if (cmd !== 'poo' && cmd !== 'wee' && cmd !== 'wash hands') return
   if (time >= tapTime(cmd) + 1.52) return 'All clean!'
   if (cmd === 'wash hands' || time >= 3.68) return 'Wash your hands!'
   if (time >= flushTime) return 'Flush!'

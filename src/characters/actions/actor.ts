@@ -7,6 +7,8 @@ import { blanketHand, peek, happyBounce } from './reactions'
 import { airPump, wandLift, blowing } from './air'
 import { playthings } from './props'
 import { bathroom } from './bathroom'
+import { washStart, washDuration } from './clips.mjs'
+import { mittenProps, punch, uppercut, victory } from './antics'
 import { shadow } from '../../meadow'
 import { group, disk, ball, box, bake, note, clamp } from '../../arcade/common'
 
@@ -218,7 +220,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     ball(shoe, '#33305b', 0, 0, 0, 0.074, 0.037, 0.102)
     ball(shoe, tint, 0, 0.019, 0.004, 0.073, 0.043, 0.1)
     ball(shoe, '#fffaf0', 0, 0.013, 0.055, 0.069, 0.038, 0.065)
-    return { s, hand: bake(hand), shoe: bake(shoe) }
+    return { s, hand: bake(hand), shoe: bake(shoe), wear: mittenProps(hand, s) }
   })
   const shade = shadow(anchor, 0, 0.011, 0, 0.55, 0.28)
   const scatter = burst(anchor, tint)
@@ -227,6 +229,14 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
   let angel: ReturnType<typeof finale> | undefined
   let bath: ReturnType<typeof bathroom> | undefined
   function pose(clock: number, cmd = '', p = 0, talking = false, look = 0) {
+    // End the tissue gag with the full standalone hand-washing routine.
+    if (cmd === 'pick nose') {
+      const seconds = p * (washStart + washDuration)
+      if (seconds >= washStart) {
+        cmd = 'wash hands'
+        p = (seconds - washStart) / washDuration
+      } else p = seconds / washStart
+    }
     const a = p * tau,
       e = smooth(p, 0, 0.14) * (1 - smooth(p, 0.81, 1))
     const b = sin(clock * 3.4 + anchor.position.x)
@@ -258,6 +268,39 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       part = 0
     const strideWave = sin(5 * a)
     switch (cmd) {
+      case 'fight': {
+        const twist = punch(p, 1) - punch(p, -1)
+        const crouch = smooth(p, 0.43, 0.53) - smooth(p, 0.56, 0.66)
+        const hop = arc(clamp((p - 0.75) / 0.16, 0, 1))
+        const bob = e * (1 - victory(p)) * sin(a * 5)
+        x = 0.043 * bob - 0.083 * crouch
+        y = 0.155 * hop
+        sy += 0.043 * bob - 0.29 * crouch + 0.09 * uppercut(p)
+        sx += 0.106 * crouch
+        ry -= 0.29 * twist
+        hy = 0.16 * twist
+        rz = 0.12 * crouch - 0.06 * twist
+        hx = 0.19 * crouch - 0.15 * uppercut(p)
+        step = bob
+        stride = 0.052
+        face.eyesClosed = crouch > 0.88
+        if (p > 0.1 && p < 0.69) face.mood = 'angry'
+        face.mouth = p > 0.72 ? 'grin' : abs(twist) + uppercut(p) > 0.45 ? 'round' : 'line'
+        break
+      }
+      case 'pick nose': {
+        const glance = sin(tau * smooth(p, 0, 0.27))
+        const surprise = smooth(p, 0.51, 0.565) - smooth(p, 0.61, 0.7)
+        hy = 0.63 * glance + 0.31 * surprise
+        hz = -0.11 * glance - 0.16 * surprise
+        hx = 0.095 * e
+        sy += 0.105 * surprise
+        lift = 0.09 * surprise
+        face.eyesClosed = p > 0.7 && p < 0.86
+        if (surprise > 0.25) face.mood = 'scared'
+        face.mouth = p > 0.86 ? 'smile' : p > 0.51 ? 'round' : 'line'
+        break
+      }
       case 'boo': {
         const leap = arc(clamp((p - 0.082) / 0.17, 0, 1))
         const startle = smooth(p, 0.047, 0.1) - smooth(p, 0.85, 0.94)
@@ -958,7 +1001,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     shade.position.x = x
     shade.position.z = z
     shade.scale.set((0.55 * sx) / (1 + y), (0.28 * sx) / (1 + y), 1)
-    for (const { s, hand, shoe } of limbs) {
+    for (const { s, hand, shoe, wear } of limbs) {
       const swing = s * step
       shoe.position.set(s * 0.071, 0.037 + Math.max(0, swing) * stride, 0.023 + swing * stride + forward)
       shoe.rotation.x = -swing * 0.43
@@ -1021,6 +1064,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
           wash,
         )
       hand.rotation.z = s * (0.54 + lift * 2) + swing
+      wear(cmd, p, e)
     }
   }
   const waveOffset = new T.Vector3()

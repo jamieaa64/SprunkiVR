@@ -15,10 +15,11 @@ export const groups = [
   'Pretend',
   'Look',
   'Stories',
-  'Emotions',
+  'Emotions & antics',
 ]
 export const toiletDuration = 7.5
 export const washDuration = 3
+export const washStart = toiletDuration - washDuration
 /** @type {[string, number, string][]} */
 const actions = [
   ['run', 2.1, 'sprint|race|jog|dash|running|go fast|zoom'],
@@ -163,6 +164,12 @@ const actions = [
   ['sad', 4.6, 'unhappy|sadness|upset|gloomy|miserable|sad face'],
   ['happy', 4.2, 'smile|glad|happiness|joy|joyful|delighted|cheerful|happy face'],
   ['scared', 4.8, 'afraid|scary|frightened|terrified|worried|nervous|fear|spooked|shiver'],
+  ['fight', 5, 'boxing|punch|fighting|shadow boxing|shadowboxing|box|punching'],
+  [
+    'pick nose',
+    washStart + washDuration,
+    'pick your nose|pick my nose|pick his nose|pick her nose|pick their nose|pick the nose|picking nose|picking your nose|picking my nose|nose picking|picknose',
+  ],
 ]
 export const commands = actions.map(([name, duration, other], id) => ({
   id,

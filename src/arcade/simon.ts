@@ -24,6 +24,13 @@ function reaction(action: string, time: number) {
     if (time < 6.3) return 'One more!'
     return 'All wrapped!'
   }
+  if (action === 'fight') {
+    if (time < 1) return 'Gloves up!'
+    if (time < 2.15) return 'One, two!'
+    if (time < 3) return 'Duck!'
+    if (time < 3.75) return 'Whoosh!'
+    return 'Champion!'
+  }
   if (action === 'boo') {
     if (time < 1.7) return 'BOO!'
     if (time < 4.4) return 'Where are you?'

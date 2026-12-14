@@ -19,9 +19,16 @@ try {
     // A second game needs only a parent group and a clock. Repeated frames
     // must not retrigger voice cues or let them continue into the next action.
     let starts = 0,
-      stops = 0
+      stops = 0,
+      washes = 0,
+      tapsOff = 0
     const visitor = createPerformer(new T.Group(), 'oren', {
       sound() {},
+      water(flush) {
+        if (flush) throw Error('Pick nose must not trigger a toilet flush')
+        washes++
+        return () => tapsOff++
+      },
       greet() {
         starts++
         return () => stops++
@@ -32,6 +39,12 @@ try {
     visitor.stop()
     if (starts !== 1 || stops !== 1)
       throw Error('Interrupted greeting did not play and stop exactly once')
+    for (const t of [0, 1.9, 3.6, 4.5, 5.2]) visitor.sample('pick nose', t)
+    if (washes) throw Error('Water started before the sink was ready')
+    for (const t of [5.3, 5.3, 5.6]) visitor.sample('pick nose', t)
+    visitor.sample('fight', 0)
+    visitor.stop()
+    if (washes !== 1 || tapsOff !== 1) throw Error('Interrupted hand wash must run and stop once')
     for (const id of ['oren', 'pinki']) {
       const actor = createPerformer(new T.Group(), id)
       for (const { name, duration } of commands) {

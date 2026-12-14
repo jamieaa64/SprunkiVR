@@ -68,6 +68,15 @@ test('Christmas, boo and feelings have separate routines without stealing longer
     ),
   )
 })
+test('fight and pick nose are separate, spellable moves on both multiplayer seats', () => {
+  assert.equal(commands[87].name, 'scared')
+  const moves = routine('Simon says FIGHT! Then pick your nose.')
+  assert.deepEqual(moves, [88, 89])
+  assert.deepEqual(names('Pick nose then fight twice'), ['pick nose', 'fight', 'fight'])
+  assert.deepEqual(names('Pinki, try boxing then pick my nose'), ['fight', 'pick nose'])
+  for (const word of ['figh', 'pick', 'nose', 'pick nos', 'fighter']) assert.deepEqual(names(word), [])
+  for (const sender of ['host', 'guest']) assert.ok(validMessage({ type: 'says', moves }, sender))
+})
 test('the main screen code handles a false start and forgets partial input on navigation', () => {
   const input = konami()
   for (const key of sequence.slice(0, -1)) assert.equal(input(key), false)

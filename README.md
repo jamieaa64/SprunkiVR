@@ -113,7 +113,8 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - Spell **decorate** to put baubles and a star on a Christmas tree. Try **wrap presents** or **wrap gifts** to fold the paper and tie two bows.
 - **Boo** makes the performer jump, cower and hide behind a starry blanket. **Peekaboo** still plays the hand game.
 - Spell **angry**, **sad**, **happy** or **scared** for a different expression and movement. Try **scared then happy**.
-- The game recognises 88 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- Spell **fight** to shadowbox with big red gloves, duck and celebrate. Try **pick nose** or **pick your nose** for a sneaky nose pick, a tissue and a good hand wash.
+- The game recognises 90 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 

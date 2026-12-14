@@ -1,17 +1,40 @@
 import { flushTime } from './bathroom'
+import { washStart } from './clips.mjs'
 // Short cues are triggered as the simulation crosses each beat. Replacing a
 // routine, closing the game or muting also cancels all future notes.
 type Tune = [number, number, number, number][]
+const clean = (start: number): Tune => [
+  [start + 2.41, 620, 810, 0.16],
+  [start + 2.57, 810, 1240, 0.22],
+]
 const loo: Tune = [
   [0.4, 240, 480, 0.22],
   [2.42, 220, 96, 0.08],
   [flushTime, 340, 110, 0.3],
   [3.17, 170, 440, 0.14],
   [3.38, 225, 515, 0.14],
-  [6.91, 620, 810, 0.16],
-  [7.07, 810, 1240, 0.22],
+  ...clean(washStart),
 ]
 export const tunes: Record<string, Tune> = {
+  fight: [
+    [0.22, 988, 988, 0.31],
+    [1.1, 470, 105, 0.16],
+    [1.8, 560, 122, 0.16],
+    [2.32, 380, 96, 0.31],
+    [3.1, 121, 640, 0.27],
+    [3.82, 523, 523, 0.16],
+    [3.99, 659, 659, 0.16],
+    [4.16, 784, 1046, 0.36],
+  ],
+  'pick nose': [
+    [1.53, 352, 545, 0.09],
+    [1.81, 392, 583, 0.09],
+    [2.09, 440, 676, 0.09],
+    [2.45, 171, 788, 0.14],
+    [3.23, 486, 225, 0.18],
+    [3.55, 486, 225, 0.18],
+    ...clean(washStart),
+  ],
   decorate: [
     [0.19, 196, 392, 0.49],
     ...[392, 494, 587, 784].map((hz, i): Tune[number] => [[2.13, 3.36, 4.59, 5.91][i], hz, hz, 0.37]),
@@ -50,10 +73,7 @@ export const tunes: Record<string, Tune> = {
   scared: [0.49, 0.65, 0.81, 1.94, 2.1, 2.26, 3.43, 3.59, 3.75].map((t) => [t, 466, 352, 0.094]),
   poo: loo,
   wee: loo,
-  'wash hands': [
-    [2.41, 620, 810, 0.16],
-    [2.57, 810, 1240, 0.22],
-  ],
+  'wash hands': clean(0),
   'brush teeth': Array.from({ length: 9 }, (_, i) => [0.35 + i * 0.22, 465, 227, 0.077]),
   fart: [
     [0.43, 127, 54, 0.35],

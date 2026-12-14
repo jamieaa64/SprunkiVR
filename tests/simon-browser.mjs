@@ -64,6 +64,22 @@ try {
   await shot('pop')
   await hear('')
   await shot('back')
+  assert.equal(await enter('Fight'), 'fight')
+  await hear('Oren fight')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(1190)
+    await shot('fight')
+  }
+  assert.equal(await enter('Pick nose'), 'pick nose')
+  await hear('Oren pick nose')
+  if (process.env.ARCADE_PREVIEW) {
+    await wait(1810)
+    await shot('nose')
+    await wait(1690)
+    await shot('tissue')
+    await wait(2200)
+    await shot('nose-wash')
+  }
   assert.equal(await enter('decorate then wrap presents'), 'decorate  →  wrap presents')
   await hear('Oren decorate')
   assert.equal(await enter('boo'), 'boo')
@@ -105,6 +121,10 @@ try {
   assert.equal(await page.inputValue('#says-input'), '')
   assert.equal(await page.textContent('#says output'), '')
   assert.equal(await page.textContent('#says-live'), '')
+  await page.fill('#says-input', 'pick your nose then fight')
+  await page.tap('#says-go')
+  assert.equal(await page.textContent('#says output'), 'pick nose  →  fight')
+  await hear('Pinki pick nose')
   assert.equal(await enter('look'), 'look')
   await hear('Pinki look')
   await wait(1440)

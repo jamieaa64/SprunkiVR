@@ -31,6 +31,11 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  'pick nose'(g) {
+    ball(g, '#ff8067', 0, -0.064, 0.188, 0.038, 0.029, 0.036)
+    ball(g, '#ffd0ac', -0.011, -0.051, 0.217, 0.01, 0.006, 0.005)
+    for (const s of sides) ball(g, '#882b3a', s * 0.015, -0.079, 0.211, 0.008, 0.006, 0.007)
+  },
   angry: anger,
   sad: sadness,
   happy: joy,

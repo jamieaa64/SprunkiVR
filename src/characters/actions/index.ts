@@ -40,7 +40,8 @@ export function createPerformer(parent: Group, id: Star | 'simon', audio?: Actio
       const crosses = (t: number) => previous < t && elapsed >= t
       const visit = name === 'poo' || name === 'wee'
       if (visit && crosses(flushTime)) silence = audio.water?.(true)
-      if ((visit || name === 'wash hands') && crosses(tapTime(name))) silence = audio.water?.(false)
+      if ((visit || name === 'wash hands' || name === 'pick nose') && crosses(tapTime(name)))
+        silence = audio.water?.(false)
       if (name === 'speak' && crosses(0.62)) silence = audio.greet?.(pitch)
       const notes = tunes[name] ?? bell
       while (cue < notes.length && elapsed >= notes[cue][0]) {
