@@ -209,6 +209,54 @@ h2 {
   white-space: pre-line;
   line-height: 1.4;
 }
+#output[data-custom],
+#audio-test {
+  background: #85edc1;
+}
+#audio-panel {
+  width: min(420px, 92vw);
+  padding: clamp(18px, 5vw, 28px);
+}
+#audio-device {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+#audio-device:disabled {
+  appearance: none;
+  opacity: 1;
+  background: #edf5ff;
+}
+#audio-panel p {
+  line-height: 1.35;
+  font-size: 16px;
+}
+#audio-panel p:empty {
+  display: none;
+}
+.audio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.audio-actions button {
+  flex: auto;
+}
+#audio-find {
+  background: #ffe264;
+}
+#audio-status {
+  margin-bottom: 0;
+  color: #384b78;
+}
 @media (max-width: 720px), (max-height: 580px) {
   header,
   footer {
@@ -313,10 +361,23 @@ h2 {
     display: none;
   }
 }
-@media (max-width: 420px), (max-height: 480px) {
+@media (max-width: 500px), (max-height: 480px) {
   h1 {
     display: none;
   }
+}
+/* On narrow phones the timer needs a row of its own below the controls. */
+@media (max-width: 500px) {
+  header {
+    justify-content: center;
+  }
+}
+@media (max-width: 335px) {
+  nav {
+    gap: 4px;
+  }
+}
+@media (max-height: 480px) and (min-width: 501px) {
   #timer {
     position: static;
     transform: none;
@@ -413,7 +474,12 @@ h2 {
 }
 .picking header {
   z-index: 4;
-  justify-content: flex-end;
+}
+.picking nav {
+  width: 100%;
+}
+.picking #output {
+  margin-right: auto;
 }
 .picking h1 {
   display: block;
@@ -709,12 +775,13 @@ h2 {
   .picking h1 {
     top: 10vh;
   }
-  .picking nav button:not(#vr) {
+  .picking nav button:not(#vr):not(#output) {
     display: none;
   }
 }
 @media (max-width: 640px), (max-height: 470px) {
   .arcade:not(.picking) #help,
+  .arcade:not(.picking) #output,
   .arcade:not(.picking) #sound,
   #game-title {
     display: none;

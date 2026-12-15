@@ -10,7 +10,13 @@ const allowedHosts = ['local.sprunkivr.org']
 export default defineConfig({
   appType: 'mpa',
   plugins: [roomPlugin],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, allowedHosts },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    allowedHosts,
+    headers: { 'Permissions-Policy': headers['Permissions-Policy'] },
+  },
   preview: { headers, allowedHosts },
   build: { target: 'es2022' },
 })

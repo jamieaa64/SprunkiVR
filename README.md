@@ -48,6 +48,12 @@ In **Vanilla** and **Dinosaur Jam** both players can move different characters a
 
 In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
+### Headphones and speakers
+
+Open the **headphones** button on the game menu before entering VR. Tap **Choose device** if your browser offers it, or select an available output from the list. **Test sound** plays a short chime and respects Mute. The selection applies to all games in the tab until you reload or choose **System default**. The game never saves or shares device names or IDs.
+
+Use HTTPS or localhost for the [browser’s output picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/selectAudioOutput). Desktop Firefox supports it. The game keeps microphone access blocked, so Chrome may only show **System default**. On Mac, choose your headphones in [System Settings → Sound → Output](https://support.apple.com/en-gb/guide/mac-help/mchlp2256/mac).
+
 ### Vanilla Phase 1
 
 Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, use **Shuffle**, **Games**, **Clear** and **Mute** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
@@ -59,7 +65,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 - Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all icons home.
 - Visitors chat with J and E and occasionally with each other. Drop **Oren and Simon** onto the grass together. The best friends meet near the front, jump for a high five and make a gold star appear between them. Oren and Pinki sometimes share a kiss. Other Sprunkis wave, clap, dance or cheer during chats. Dragging either participant interrupts the meeting.
 - Drag J, E or the little T-rex along the far bank. Lift and flick to toss, or pause before letting go for a gentle landing. A throw can bounce off an edge or nudge another walker. Sprunkis can also slide and bounce when dropped onto the meadow. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
-- On a tablet, try landscape and tap the four corners next to the speaker for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
+- On a tablet, try landscape and tap the four corners for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
 
 ### Dinosaur Jam
 
@@ -286,6 +292,7 @@ npm run test:arcade
 npm run test:round-end
 npm run test:simon
 npm run test:hosts
+npm run test:audio
 npm run test:city
 npm run test:multiplayer
 npm run test:render

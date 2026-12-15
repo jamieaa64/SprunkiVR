@@ -16,6 +16,7 @@
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:browser": "node tests/browser.mjs",
     "test:hosts": "node tests/hostnames.mjs",
+    "test:audio": "node tests/audio-output.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:round-end": "node tests/round-end.mjs",

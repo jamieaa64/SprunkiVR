@@ -6,6 +6,7 @@ import { profiles } from './social/saves.mjs'
 import { link, type Message } from './social/link'
 import { sharedStage } from './social/stage'
 import { Band } from './music'
+import { audioOutput } from './audio-output'
 import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
 import { nightscape } from './nightscape'
@@ -45,6 +46,7 @@ async function start() {
       : null
   fullscreen(element('fullscreen'))
   const band = new Band()
+  audioOutput(band)
   const world = runtime(element('scene'))
   await band.prepare()
   const { scene, camera, renderer } = world

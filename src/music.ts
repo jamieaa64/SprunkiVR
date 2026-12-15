@@ -81,6 +81,7 @@ function envelope(buffer: AudioBuffer, channel = 0) {
 export class Band {
   private ctx?: AudioContext
   private master?: GainNode
+  private outputPlayer?: HTMLAudioElement
   private starting?: Promise<void>
   private tracks = new Map<number, Promise<Track>>()
   private voices = new Map<number, Voice>()
@@ -250,6 +251,34 @@ export class Band {
     }
     if (this.ctx.state !== 'running') void this.ctx.resume()
     if (index !== undefined && (band[index] !== black || this.night)) void this.load(index)
+  }
+
+  // Keep the original graph and clock running when changing the output.
+  async setOutput(id: string) {
+    this.unlock()
+    const ctx = this.ctx! as AudioContext & { setSinkId?: (id: string) => Promise<void> }
+    if (ctx.setSinkId) {
+      await ctx.setSinkId(id)
+      return
+    }
+
+    // Firefox offers output selection on media elements only. Bridge the game
+    // mix once, keeping the working route until the replacement can play.
+    if (this.outputPlayer) return this.outputPlayer.setSinkId(id)
+    if (!id) return
+    const player = new Audio()
+    await player.setSinkId(id)
+    const bridge = ctx.createMediaStreamDestination()
+    player.srcObject = bridge.stream
+    try {
+      await player.play()
+    } catch (error) {
+      bridge.stream.getTracks().forEach((track) => track.stop())
+      throw error
+    }
+    this.master!.disconnect(ctx.destination)
+    this.master!.connect(bridge)
+    this.outputPlayer = player
   }
 
   private load(i: number) {

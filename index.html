@@ -30,6 +30,13 @@
             <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
           </svg>
         </button>
+        <button id="output" title="Audio output" aria-label="Audio output" aria-haspopup="dialog" aria-controls="audio-panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 15v-3a9 9 0 0 1 18 0v3" />
+            <rect x="3" y="12" width="5" height="9" rx="2" />
+            <rect x="16" y="12" width="5" height="9" rx="2" />
+          </svg>
+        </button>
         <button id="fullscreen" title="Full screen" aria-label="Full screen" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path class="expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
@@ -81,6 +88,20 @@
       <form method="dialog"><button aria-label="Close">×</button></form>
       <h2></h2>
       <div id="info"></div>
+    </dialog>
+    <dialog id="audio-panel" aria-labelledby="audio-heading">
+      <form method="dialog"><button aria-label="Close audio settings">×</button></form>
+      <h2 id="audio-heading">Audio output</h2>
+      <label for="audio-device">Play game sound through</label>
+      <select id="audio-device">
+        <option value="">System default</option>
+      </select>
+      <p id="audio-note"></p>
+      <div class="audio-actions">
+        <button id="audio-find" hidden>Choose device</button>
+        <button id="audio-test">Test sound</button>
+      </div>
+      <p id="audio-status" role="status"></p>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
