@@ -135,7 +135,10 @@ async function start() {
     () => band.unlock(),
   )
   function begin(mode: Mode, who: Player, pack: Pack) {
-    band.unlock()
+    // The Dev hostname can open the gallery before the first user gesture.
+    if (mode === 'studio' && !navigator.userActivation?.isActive)
+      window.addEventListener('click', () => band.unlock(), { capture: true, once: true })
+    else band.unlock()
     if (room.live) {
       shared.reset()
       if (room.role === 'guest') room.send({ type: 'ready' })
@@ -499,6 +502,7 @@ async function start() {
     | undefined
   restore()
   layout()
+  menu.openDefault()
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
     if (renderer.xr.isPresenting ? menu.select(ray) : menu.open) return

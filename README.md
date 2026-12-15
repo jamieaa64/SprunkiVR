@@ -10,10 +10,21 @@ Use Node 22.12 or later and npm. In the project directory, run `npm ci` once. Th
 | --- | --- | --- |
 | Mac | `npm run dev` | [Local game](http://127.0.0.1:5173/) |
 | Mac with simulated Quest hands | `npm run dev` | [Hand tracking](http://127.0.0.1:5173/?quest=hands) or [controllers](http://127.0.0.1:5173/?quest=controllers) |
+| Live editing on trusted Wi-Fi | `npm run local` | [Local HTTPS](https://local.sprunkivr.org:4443/) or the printed IP address |
 | Tablet on Wi-Fi | `npm run tablet -- --host "$(ipconfig getifaddr en0)"` | The printed HTTP address on port 4173 |
 | Quest on Wi-Fi | `npm run quest` | The printed HTTPS address on port 4443 |
 
-The two Wi-Fi commands build the game before starting. On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If another interface is in use, replace the tablet host argument with its private IPv4 address and pass the same address to `npm run quest -- <address>`. Keep devices on the same trusted Wi-Fi, avoid guest isolation, and keep the Mac awake. Allow incoming connections for Node if macOS asks. Anyone who can reach these ports can play and fetch the selected assets. Keep them off public networks and do not forward them on your router.
+`npm run local` serves the source with Vite live reload. `npm run quest` serves a production build on the same port. Run one at a time. Both commands generate a temporary self-signed certificate, so a browser warning is expected. See [Quest Wi-Fi](#wi-fi). The tablet and Quest preview commands build the game before starting.
+
+On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If another interface is in use, replace the tablet host argument with its private IPv4 address or use `npm run local -- <address>` or `npm run quest -- <address>`. Keep devices on the same trusted Wi-Fi, avoid guest isolation, and keep the Mac awake. Anyone who can reach the development server can access source files. Keep it off public networks and do not forward these ports on your router.
+
+### Domain names
+
+- **sprunkivr.org** opens the regular game picker. **www** redirects there.
+- **dev.sprunkivr.org** opens the Simon Says gallery on the same Vercel project. After leaving via **Games**, use **Open Dev mode** to return. In VR this is on the **Other Sprunki Games** tab. The existing `?game=vanilla` shortcut still opens the mixer. The exact hostname is checked in the browser. Recording, multiplayer and Phase 2 stay off by default. Vercel sends `X-Robots-Tag: noindex, nofollow` only for this host. Anyone with the address can visit. To follow a branch later, edit the domain in the Vercel project, select Preview and set the Git branch.
+- **local.sprunkivr.org** is for the Mac. Reserve its private IPv4 address in the router, then add a local DNS entry mapping this name to that address. The port goes in the bookmark, e.g. [https://local.sprunkivr.org:4443/](https://local.sprunkivr.org:4443/). Use [http://local.sprunkivr.org:4173/](http://local.sprunkivr.org:4173/) for the tablet preview. The printed IP address also works without a DNS entry.
+
+Each hostname has separate browser saves and missed words. On the public site the existing Dev codes continue to work.
 
 ## Play
 
@@ -185,7 +196,7 @@ The selected profile saves edits, money, land, construction progress and the tax
 
 Open the HTTPS URL printed by `npm run quest` directly in Quest Browser and choose **Enter VR**. The tablet page also links to the HTTPS address when you press **Enter VR** over ordinary Wi-Fi HTTP. Start the Quest server first. The tablet server is optional.
 
-[Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest command uses OpenSSL to create a self-signed certificate for the Mac’s private IP address. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
+[Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest and live editing commands use OpenSSL to create a self-signed certificate for both the Mac’s private IP address and `local.sprunkivr.org`. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
 
 Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
 
@@ -254,7 +265,7 @@ The hosted game requires a relay. Before deploying multiplayer, enable Fluid com
 
 [Room approval](api/room.js) issues two private, role-specific relay tickets. [The relay](api/relay.js) uses same-origin secure WebSockets and Redis Pub/Sub so two Vercel instances can relay a game. Players connect to the service and do not exchange network addresses. The hosting provider sees connections and the relay processes game data. Redis stores expiring invitations and ticket records. Live game packets are published without saving a game history. Tickets expire after two hours. [Vercel WebSockets](https://vercel.com/docs/functions/websockets) have a function time limit and incur compute and transfer usage. Redis usage can also cost money. Check the service limits before opening the game to a wider audience.
 
-For home play, open the Mac server by private IPv4 address on trusted Wi-Fi. The [Vite plugin](server/local.mjs) shares temporary invitation files between local servers for the same Mac user. Local and hosted codes are separate. Loopback and private IPv4 use a direct WebRTC data channel, which can disclose network addresses to the other player. A public URL always requires the relay even on home Wi-Fi. The app never falls back to direct play on a hosted site.
+For home play, open the Mac server by private IPv4 address or its local hostname on trusted Wi-Fi. The [Vite plugin](server/local.mjs) shares temporary invitation files between local servers for the same Mac user. Local and hosted codes are separate. Loopback, private IPv4 and `local.sprunkivr.org` on ports 4173, 4443 or 5173 use a direct WebRTC data channel, which can disclose network addresses to the other player. The Vercel sites always require the relay even on home Wi-Fi.
 
 The host runs the shared simulation. The game has no voice, video or text chat. One letter is a label anyone can choose. Confirm who is joining before you accept. Both browsers and the hosted relay check the [game protocol](src/social/protocol.mjs). They drop malformed data and close the connection after three invalid packets in ten seconds, or immediately for excessive traffic or oversized messages.
 
@@ -274,6 +285,7 @@ npm run test:browser -- --standalone
 npm run test:arcade
 npm run test:round-end
 npm run test:simon
+npm run test:hosts
 npm run test:city
 npm run test:multiplayer
 npm run test:render

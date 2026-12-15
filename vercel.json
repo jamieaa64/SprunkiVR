@@ -20,6 +20,11 @@
           "value": "camera=(), microphone=(), geolocation=(), xr-spatial-tracking=(self), fullscreen=(self)"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "dev.sprunkivr.org" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ]
 }

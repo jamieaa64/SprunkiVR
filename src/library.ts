@@ -61,6 +61,7 @@ export function library(
   const section = byId('library')
   const shelf = byId('choices')
   const full = players.length > 3
+  const devSite = full && location.hostname === 'dev.sprunkivr.org'
   let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
     allowed = false,
@@ -79,6 +80,10 @@ export function library(
   const code = konami()
   const version = byId('version')
   const pad = byId('secret-pad')
+  if (devSite) {
+    version.textContent = 'Open Dev mode'
+    version.classList.add('studio-link')
+  }
   let social = false
   let cards = false
   const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
@@ -287,7 +292,8 @@ export function library(
   }
   version.onclick = () => {
     if (!atShelf()) return
-    pad.hidden = !pad.hidden
+    if (devSite) studio()
+    else pad.hidden = !pad.hidden
   }
   for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
     const el = document.createElement('button')
@@ -519,6 +525,10 @@ export function library(
             if (!other) {
               x = 687
               w = 495
+            } else if (devSite && atShelf()) {
+              w = 570
+              pill(612, y, w, h, '#85edc1', 'Open Dev mode', 46)
+              hits.push({ x: 612, y, w, h, action: studio })
             }
           } else if (other) {
             const count = actions.filter((item) => item.picture).length
@@ -709,6 +719,10 @@ export function library(
     controllers,
     confirmed,
     roomChanged,
+    openDefault() {
+      // Launch once, after the game and player profiles are ready. Games still exits normally.
+      if (devSite && atShelf()) studio()
+    },
     remoteMenu: () => games(false),
     get phaseAllowed() {
       return allowed

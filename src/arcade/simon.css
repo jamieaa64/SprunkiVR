@@ -6,6 +6,13 @@
   box-shadow: none;
   padding: 0;
 }
+#version.studio-link {
+  background: #85edc1;
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--ink);
+  padding: 0.42em 1.15em;
+  font-size: clamp(15px, 2.5cqw, 20px);
+}
 #secret-pad {
   position: absolute;
   left: 50%;

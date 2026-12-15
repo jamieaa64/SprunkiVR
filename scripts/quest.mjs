@@ -3,15 +3,17 @@ import { X509Certificate } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { preview } from 'vite'
+import { createServer, preview } from 'vite'
 
 // Bind to a single private interface. On a Mac, en0 is usually Wi-Fi.
 const interfaces = networkInterfaces()
 const lan = (address) => address?.family === 'IPv4' && !address.internal &&
   /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address.address)
-const host = process.argv[2] ?? interfaces.en0?.find(lan)?.address
+const dev = process.argv[2] === '--dev'
+const host = process.argv[dev ? 3 : 2] ?? interfaces.en0?.find(lan)?.address
 if (!host || !Object.values(interfaces).flat().some((entry) => lan(entry) && entry.address === host)) {
-  throw Error('Use npm run quest -- <private Wi-Fi IPv4 address> on the computer running the game.')
+  const command = dev ? 'local' : 'quest'
+  throw Error(`Use npm run ${command} -- <private Wi-Fi IPv4 address> on the computer running the game.`)
 }
 
 // A short-lived certificate for this session, outside the project and dist.
@@ -29,7 +31,7 @@ x509_extensions = ext
 [dn]
 CN = ${host}
 [ext]
-subjectAltName = IP:${host}
+subjectAltName = IP:${host},DNS:local.sprunkivr.org
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature,keyEncipherment
 extendedKeyUsage = serverAuth
@@ -42,6 +44,12 @@ extendedKeyUsage = serverAuth
   }
 }
 const https = certificate()
-const server = await preview({ preview: { host, port: 4443, strictPort: true, https } })
+const network = { host, port: 4443, strictPort: true, https }
+// Choose either live editing or a production preview. Never change ports
+// silently, since both the headset bookmark and the tablet link use 4443.
+const server = dev
+  ? await (await createServer({ server: network })).listen()
+  : await preview({ preview: network })
 server.printUrls()
+console.log(`With local DNS pointing at ${host}, open https://local.sprunkivr.org:4443/`)
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)

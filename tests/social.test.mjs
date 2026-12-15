@@ -7,7 +7,13 @@ import { town } from '../src/arcade/town.mjs'
 import { invite, endpoint } from '../server/invitations.mjs'
 import { localAddress } from '../src/social/transport.mjs'
 
-test('only loopback and private IPv4 game URLs can use direct multiplayer', () => {
+test('only loopback, private IPv4 and the named Mac server can use direct multiplayer', () => {
+  for (const port of ['4173', '4443', '5173']) {
+    assert.ok(localAddress('local.sprunkivr.org', port))
+    for (const other of ['dev.sprunkivr.org', 'sprunkivr.org', 'local.sprunkivr.org.example'])
+      assert.equal(localAddress(other, port), false)
+  }
+  assert.equal(localAddress('local.sprunkivr.org', '443'), false)
   for (const host of [
     'localhost',
     '127.0.0.1',
@@ -20,6 +26,8 @@ test('only loopback and private IPv4 game URLs can use direct multiplayer', () =
     assert.equal(localAddress(host), true, host)
   for (const host of [
     'sprunkivr.vercel.app',
+    'local.sprunkivr.org',
+    'dev.sprunkivr.org',
     'game.test',
     'localhost.test',
     '10.0.0.4.test',
