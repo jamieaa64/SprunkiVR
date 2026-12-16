@@ -8,11 +8,9 @@ import { chorus } from './chorus.mjs'
 import { shadow } from '../meadow'
 import {
   bake,
-  ball,
   board,
   box,
   cone,
-  disk,
   floor,
   group,
   hero,
@@ -23,33 +21,18 @@ import {
   type Parts,
 } from './common'
 
-const radius = 4.9
-export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Game {
+import { gear, radius, vitality, waveSize, offers, totalTags } from './blaster-rules.mjs'
+import { loadout } from './blaster-kit'
+import { disco, equipment, foeSigns } from './blaster-world'
+
+export function blaster(parts: Parts, who: Hero): Game {
+  const { pack, sound, room, book, band } = parts
   const world = new T.Group(),
-    arena = group(world)
-  disk(arena, '#342557', 0, -0.43, 0, 5.38, 0.68)
-  disk(arena, '#f34fa9', 0, -0.19, 0, 5.44, 0.11)
-  disk(arena, '#4efaff', 0, -0.08, 0, 5.39, 0.08)
-  disk(arena, '#382b75', 0, -0.046, 0, 5.32, 0.09)
-  for (let i = 1; i <= 6; i++)
-    disk(arena, i % 2 ? '#6049a2' : '#524197', 0, -0.01 + i * 0.002, 0, 5.17 - i * 0.75, 0.02)
-  for (let i = 0; i < 48; i++) {
-    const a = (i * Math.PI) / 24,
-      x = Math.sin(a),
-      z = Math.cos(a)
-    const color = i % 2 ? '#4bf1ff' : '#ff72c7'
-    box(arena, color, 5.15 * x, 0.016, 5.15 * z, 0.42, 0.024, 0.095).rotation.y = a
-    if (z < 0.38) {
-      const h = 1.3 + Math.sin(a * 9) * 0.58
-      box(arena, '#362467', x * 7.3, h * 0.5 - 1, z * 7.3, 0.65, h + 1, 0.68)
-      for (let k = 0; k < 4; k++) box(arena, color, x * 7.3, h - 0.22 * k, z * 7.3, 0.68, 0.108, 0.72)
-    }
-    ball(arena, '#c6aeff', x * (11 + (i % 4)), (i % 7) - 2, z * 11, 0.045)
-  }
-  bake(arena)
+    kit = loadout(parts)
+  disco(world)
   const pair = room.live
   function makePlayer(who: Hero) {
-    const player = hero(world, who)
+    const player = hero(world, who, false)
     player.root.scale.setScalar(1.65)
     player.shade.scale.set(1.22, 0.71, 1)
     const ring = group(world)
@@ -68,6 +51,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
 
     return {
       player,
+      showGear: equipment(world),
       ring,
       origin: player.root.position,
       aim: vec(),
@@ -109,6 +93,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       halo,
       shade,
       night: undefined as ReturnType<typeof pack.performer> | undefined,
+      signs: foeSigns(world),
+      hp: 0,
+      max: 0,
       grace: 0,
       motion: motion(),
       life: 0,
@@ -116,10 +103,22 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     }
   })
   const shots = Array.from({ length: 14 }, () => {
-    const root = note(world, who === 'E' ? '#ffef54' : '#74fffb', 0, 0, 0, 0.92)
+    const root = note(world, '#ffffff', 0, 0, 0, 0.92)
+    const mesh = root.children[0] as T.Mesh
+    mesh.material = new T.MeshBasicMaterial({ color: gear[0].color })
     root.visible = false
-    return { root, dir: vec(), bounced: 0 }
+    return { root, dir: vec(), bounced: 0, age: 0, mesh }
   })
+  let tint = -1
+  function refreshNotes() {
+    if (tint === kit.weapon) return
+    tint = kit.weapon
+    for (const shot of shots) {
+      const material = shot.mesh.material as T.MeshBasicMaterial
+      material.color.set(gear[tint].color)
+      shot.root.scale.setScalar([1.05, 0.86, 0.72, 1][tint])
+    }
+  }
   const chorusMix = chorus()
   const orbs = pickups(world)
   let run = runProgress(),
@@ -159,28 +158,43 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     invincible = 0
   const states = ['ready', 'live', 'won', 'lost', 'paused', 'upgrade'] as const
   let state: (typeof states)[number] = 'ready'
+  let order: number[] = [],
+    cursor = 0,
+    remaining = 0
   function spawn() {
-    const count = wave + 3
-    for (let j = 0; j < count; j++) {
-      const index = (j * 7 + wave * 3 - 3) % foes.length
-      const f = foes[index]
+    while (remaining > 0) {
+      const index = order[cursor % order.length],
+        f = foes[index]
+      if (f.root.visible) break
+      const j = waveSize(wave) - remaining
       f.shade.visible = f.root.visible = f.face.visible = true
-      if (!f.night) {
-        f.night = pack.performer(index, true)
-        f.root.add(f.night.root)
-      }
-      f.halo.visible = f.night.root.visible = f.changed = false
+      if (f.night) f.night.root.visible = false
+      f.halo.visible = f.changed = false
       f.life = f.grace = 0
-      const a = (j * Math.PI * 2) / count + wave * 0.75
-      f.root.position.set(radius * Math.sin(a), 0.018, radius * Math.cos(a))
+      f.hp = f.max = vitality(wave, j)
+      const origin = team[cursor % team.length].origin
+      let a = j * 2.4 + wave * 0.75
+      // Fan out from each runner, even when a runner reaches the boundary.
+      const range = 5.1 + (j % 3) * 0.72
+      for (let tries = 0; tries < 12; tries++) {
+        f.root.position.set(origin.x + range * Math.sin(a), 0.018, origin.z + range * Math.cos(a))
+        if (f.root.position.length() < radius) break
+        a += 1.7
+      }
       f.shade.position.set(f.root.position.x, 0.012, f.root.position.z)
-      f.root.scale.setScalar(1.51)
-      f.face.rotation.x = -0.33
+      f.root.scale.setScalar(size(f.max))
+      f.face.rotation.x = -0.5
+      remaining--
+      cursor++
     }
   }
+  const size = (max: number) => (max === 6 ? 2.92 : max === 4 ? 2.03 : 1.46)
+  const delay = () => ((gear[kit.weapon].delay * perks.delay) / 0.18) * 0.84 ** run.tempo
   function reset() {
     for (const f of foes) f.shade.visible = false
     for (const f of [...foes, ...shots]) f.root.visible = false
+    kit.reset()
+    remaining = cursor = 0
     run = runProgress()
     bought = false
     orbs.reset()
@@ -201,13 +215,41 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       p.player.pose(0.4, 0)
     })
     state = 'ready'
-    spawn()
   }
   reset()
+  function hit(f: (typeof foes)[number], i: number, dir: T.Vector3) {
+    f.hp = Math.max(0, f.hp - gear[kit.weapon].damage)
+    if (f.hp > 0) {
+      f.root.position.addScaledVector(dir, 0.18).clampLength(0, radius)
+      sound(380, 270, 0.08)
+      return
+    }
+    earn(i, f.changed)
+    if (!f.changed) score++
+    if (!f.changed && Math.random() < 0.35) {
+      f.changed = true
+      f.hp = f.max
+      f.grace = 0.53
+      f.face.visible = false
+      if (!f.night) {
+        f.night = pack.performer(i, true)
+        f.root.add(f.night.root)
+      }
+      f.halo.visible = f.night.root.visible = true
+      f.root.position.addScaledVector(dir, 0.78).clampLength(0, radius)
+      sound(380, 140, 0.26)
+    } else {
+      orbs.drop(f.root.position, f.changed)
+      launch(f.motion, f.root.position.y, { vx: 1.7 * dir.x, vy: 3.5, vz: 1.7 * dir.z })
+      f.life = 0.94
+      sound(440, 990, 0.24)
+    }
+  }
+  const direction = vec(),
+    offset = vec()
   function fire(p: typeof me) {
     const { player, origin, aim, held } = p
-    const b = shots.find((b) => !b.root.visible)
-    if (!b) return
+    const style = gear[kit.weapon]
     let target = aim
     if (!held) {
       let near = Infinity
@@ -221,26 +263,51 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       }
       if (!isFinite(near)) return
     }
-    b.dir.subVectors(target, origin).setY(0)
-    if (b.dir.length() < 0.02) return
-    b.dir.normalize()
-    const angle = Math.atan2(b.dir.x, b.dir.z)
-    // Keep the first note on target, then fan additional notes either side.
-    for (let n = 0; n <= run.chords; n++) {
-      const shot = n === 0 ? b : shots.find((s) => !s.root.visible)
-      if (!shot) break
-      const theta = angle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.21
-      shot.dir.set(Math.sin(theta), 0, Math.cos(theta))
-      shot.root.position.copy(origin).y = 0.51
-      shot.bounced = 0
-      shot.root.visible = true
-    }
+    direction.subVectors(target, origin).setY(0)
+    if (direction.lengthSq() < 0.0004) direction.set(0, 0, 1)
+    direction.normalize()
+    const angle = Math.atan2(direction.x, direction.z)
+    if (!style.notes) {
+      const reach = 2.22 + run.chords * 0.31
+      if (!held && origin.distanceTo(target) > reach) return
+      for (const [i, f] of foes.entries()) {
+        if (!f.root.visible || f.life || f.grace) continue
+        offset.subVectors(f.root.position, origin).setY(0)
+        if (
+          offset.length() > reach + 0.1 * f.max ||
+          direction.dot(offset.normalize()) < Math.cos(1.12 + run.chords * 0.14)
+        )
+          continue
+        hit(f, i, offset)
+      }
+    } else
+      for (let n = 0; n < style.notes + run.chords; n++) {
+        // A miss can travel two whole arena widths. Reuse the oldest tail
+        // when both runners are playing rapid chords, keeping the network cap.
+        const shot =
+          shots.find((s) => !s.root.visible) ?? shots.reduce((a, b) => (a.age > b.age ? a : b))
+        shot.age = 0
+        const theta = angle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (kit.weapon === 1 ? 0.31 : 0.21)
+        shot.dir.set(Math.sin(theta), 0, Math.cos(theta))
+        shot.root.position.copy(origin).y = 0.51
+        shot.bounced = 0
+        shot.root.visible = true
+      }
     player.root.rotation.y = angle
-    p.cooldown = perks.delay * 0.84 ** run.tempo
-    sound(680, 320, 0.07)
+    p.cooldown = delay()
+    sound(
+      [680, 420, 1010, 280][kit.weapon],
+      kit.weapon === 3 ? 1100 : 320,
+      kit.weapon === 3 ? 0.2 : 0.06,
+    )
   }
   const start = () => {
-    if (state === 'ready') state = 'live'
+    if (state === 'ready' && kit.ready) {
+      order = kit.start()
+      remaining = waveSize(wave)
+      spawn()
+      state = 'live'
+    }
   }
   const canBuy = () =>
     !pair && !bought && book.current.gold >= heartPrice && (state === 'paused' || state === 'ready')
@@ -256,9 +323,12 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     world,
     sky: '#221942',
     title: 'Sprunki Blaster',
-    help: 'Tap or hold to play notes. Zombies need another hit. Collect blue (10 XP), green (25 XP) and purple (100 XP) orbs. Move close or wait for them to fly to you. Each level pauses for a team upgrade until the end of the run. Buy one extra heart for 10 gold before a solo run or while paused. Your gold, cards and rank stay with your profile. Move with WASD or the stick. Hold Space for nearest-target fire.',
+    help: 'Everything open lets you choose any attackers and gear. In Progression, spend gold to make friends. Only those still locked attack. Each level earns a skill point (SP) to unlock gear permanently. Pick your boost to continue. Move with WASD or the stick. Tap to aim, or use Auto fire. Follow yellow arrows to distant attackers. Giants have a health bar.',
     best: () => score,
-    recast: () => applyRank(level(album.xp)),
+    recast: () => {
+      applyRank(level(album.xp))
+      if (state === 'ready') kit.reset()
+    },
     music(stop = false) {
       const line = chorusMix(foes, !stop && state === 'live', band.seconds)
       if (line) band.sync(line)
@@ -271,7 +341,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         const key = i + (f.changed ? 20 : 0)
         const accent = band.waiting(key) ? 0 : band.energy(key, seconds)
         if (f.changed) f.night?.animate(seconds, 0.16 + 0.64 * accent, false, undefined, -0.55)
-        else f.face.rotation.x = -0.33 - 0.135 * accent
+        else f.face.rotation.x = -0.5 - 0.135 * accent
       }
     },
     ledger: () => [
@@ -285,17 +355,19 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     xpProgress: () => (state === 'upgrade' ? 1 : run.xp / run.goal),
     controls() {
       if (state === 'lost' || state === 'won') return [['again', 'Play again', true]]
-      if (state === 'upgrade')
-        return [
-          ['chord', '♫ Chord\n+1 note'],
-          ['tempo', '♪ Tempo\nFaster notes'],
-          ['heart', '♥ Heart\n+1 life'],
-        ]
+      if (state === 'upgrade') return [...kit.choices(run.level), ...kit.weapons(run.level)]
+      if (state === 'ready') {
+        const options = [...kit.roster(), ...kit.weapons(1)]
+        if (canBuy()) options.push(['buy', '♥ +1 · ' + heartPrice + ' gold'])
+        if (kit.ready) options.push(['start', 'Start wave'], ['auto', 'Auto fire', true])
+        return options
+      }
       const controls: import('./common').Button[] = [
         ['auto', me.auto ? 'Auto fire on' : 'Auto fire', me.auto],
         ['move', me.move ? 'Tap to move' : 'Move here', me.move],
-        ['start', state === 'ready' ? 'Start wave' : state === 'live' ? 'Pause' : 'Resume', true],
+        ['start', state === 'live' ? 'Pause' : 'Resume', true],
       ]
+      if (!pair && state === 'paused') controls.push(['lineup', 'New run'])
       if (canBuy()) controls.push(['buy', '♥ +1 · ' + heartPrice + ' gold'])
       return controls
     },
@@ -317,7 +389,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     },
     status: () => {
       const next = ranks[level(album.xp)]
-      if (state === 'upgrade') return 'Level ' + run.level + '! Pick a power'
+      if (state === 'upgrade' || state === 'ready') return kit.heading(run.level)
       const progress =
         'Rank ' +
         level(album.xp) +
@@ -336,9 +408,15 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     },
     action(key, i = 0) {
       const p = team[i]
-      if (key === 'again') return reset()
+      if (key === 'again' || (key === 'lineup' && !pair && state === 'paused')) return reset()
+      if ((state === 'ready' || state === 'upgrade') && kit.act(key, run.level, state === 'ready')) {
+        // Clear old notes so switching kit cannot change damage in flight.
+        if (gear[kit.weapon].id === key) for (const b of shots) b.root.visible = false
+        return
+      }
       if (state === 'upgrade') {
-        if (!run.spend(key)) return
+        if (!offers(run.level).includes(key) || !run.spend(key)) return
+        kit.clear()
         if (key === 'heart') lives++
         state = 'live'
         invincible = Math.max(0.8, invincible)
@@ -347,7 +425,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
             ? 'Extra heart!'
             : key === 'chord'
               ? 'Chord × ' + (1 + run.chords)
-              : 'Faster notes!'
+              : key === 'boots'
+                ? 'Jet boots!'
+                : 'Faster notes!'
         awardUntil = time + 1.25
         sound(570, 1230, 0.24)
         return
@@ -363,16 +443,19 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         start()
       }
       if (key === 'move') p.move = !p.move
-      if (key === 'start') state = state === 'live' ? 'paused' : 'live'
+      if (key === 'start') {
+        if (state === 'ready') start()
+        else state = state === 'live' ? 'paused' : 'live'
+      }
     },
     point(ray, down, i = 0) {
       const p = team[i],
         { move, goal, aim } = p
-      if (state !== 'ready' && state !== 'live') return
+      if (state !== 'live') return
       const at = ray.intersectPlane(floor, vec())
       if (!at) return
       if (down && move) {
-        goal.copy(at).clampLength(0, 4.55)
+        goal.copy(at).clampLength(0, radius - 0.48)
         p.move = false
         start()
         return
@@ -393,7 +476,24 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
     release(i = 0) {
       team[i].held = false
     },
-    camera: (aspect) => board(aspect, 5.84, 6.33, 0.715, 37),
+    camera(aspect) {
+      refreshNotes()
+      for (const p of team)
+        p.showGear(
+          p.origin,
+          p.player.root.rotation.y,
+          kit.weapon,
+          p.cooldown,
+          delay(),
+          p.player.root.visible,
+        )
+      for (const f of foes)
+        f.signs(f.root.position, me.origin, f.root.visible && !f.life ? f.hp : 0, f.max, aspect)
+      const cam = board(Math.max(0.72, aspect), 4.7, 7.5, 0.96, 41)
+      cam.eye.add(me.origin)
+      cam.look.add(me.origin)
+      return cam
+    },
     pack: () => [
       time,
       score,
@@ -421,6 +521,8 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       rank,
       ...run.pack(),
       ...orbs.pack(),
+      kit.weapon,
+      ...foes.flatMap((f) => [f.hp, f.max]),
     ],
     apply(data) {
       let k = 0
@@ -428,8 +530,8 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       const previous = state
       time = data[k++]
       if (data[k] > score) sound(440, 990, 0.24)
-      score = T.MathUtils.clamp(Math.floor(data[k++]), 0, 30)
-      lives = T.MathUtils.clamp(data[k++], 0, 10)
+      score = T.MathUtils.clamp(Math.floor(data[k++]), 0, totalTags)
+      lives = T.MathUtils.clamp(data[k++], 0, 12)
       wave = data[k++]
       state = states[data[k++]] ?? 'ready'
       for (const p of team) {
@@ -467,7 +569,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         if (!f.root.visible) return
         f.shade.position.set(f.root.position.x, 0.012, f.root.position.z)
         f.face.visible = !f.changed
-        f.face.rotation.x = -0.33
+        f.face.rotation.x = -0.5
         if (f.changed) {
           if (!f.night) {
             f.night = pack.performer(i, true)
@@ -480,29 +582,39 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       rank = data[k++]
       const paid = restart ? 0 : run.collected
       run.apply(data, k)
-      orbs.apply(data, k + 6)
+      k += 7
+      orbs.apply(data, k)
+      k += orbs.size
+      kit.sync(data[k++])
+      perks = bonuses(rank)
+      for (const f of foes) {
+        f.hp = data[k++]
+        f.max = data[k++]
+      }
       for (let i = paid; i < run.collected; i++) book.earnGold()
       if (state === 'upgrade' && previous !== state) sound(430, 1340, 0.46)
     },
     update(dt, input, guest) {
-      if (state === 'ready' && (input.fire || input.x || input.z || guest?.x || guest?.z || guest?.fire))
-        start()
       if (state !== 'live') for (const p of team) p.player.pose(time + 0.4, 0, state === 'won')
       if (state !== 'live') return
       time += dt
       invincible -= dt
+      const speed = perks.speed * (1 + 0.2 * run.boots)
       for (const [i, p] of team.entries()) {
         const { origin, goal, player, ring, auto, held } = p
         p.cooldown -= dt
         const control = i ? guest! : input
         const stride = vec(control.x, 0, control.z)
-        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * perks.speed)
+        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * speed)
         const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
         const delta = vec()
           .subVectors(goal, origin)
           .setY(0)
-          .clampLength(0, dt * perks.speed)
-        origin.add(delta).setY(0).clampLength(0, 4.55).y = 0.02
+          .clampLength(0, dt * speed)
+        origin
+          .add(delta)
+          .setY(0)
+          .clampLength(0, radius - 0.48).y = 0.02
         ring.position.copy(origin)
         p.stride = walking ? Math.sin(time * 12) : 0
         player.pose(time, p.stride, p.cooldown > 0.11)
@@ -511,8 +623,9 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
       }
       for (const b of shots) {
         if (!b.root.visible) continue
-        b.root.position.addScaledVector(b.dir, dt * 11)
-        if (reflectRim(b.root.position, b.dir, 5.55)) {
+        b.age += dt
+        b.root.position.addScaledVector(b.dir, dt * (kit.weapon === 2 ? 19 : 14))
+        if (reflectRim(b.root.position, b.dir, radius + 0.8)) {
           if (b.bounced >= perks.bounces) {
             b.root.visible = false
             continue
@@ -525,27 +638,11 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
             !f.root.visible ||
             f.life > 0 ||
             f.grace > 0 ||
-            b.root.position.distanceToSquared(f.root.position) > 0.51
+            b.root.position.distanceToSquared(f.root.position) > (0.64 + f.max * 0.051) ** 2
           )
             continue
           b.root.visible = false
-          earn(i, f.changed)
-          if (!f.changed) score++
-          // Only the host rolls. A phase change keeps the enemy alive,
-          // gives it time to transform and needs another deliberate hit.
-          if (!f.changed && Math.random() < 0.35) {
-            f.changed = true
-            f.grace = 0.53
-            f.face.visible = false
-            f.halo.visible = f.night!.root.visible = true
-            f.root.position.addScaledVector(b.dir, 0.78).clampLength(0, radius)
-            sound(380, 140, 0.26)
-          } else {
-            orbs.drop(f.root.position, f.changed)
-            launch(f.motion, f.root.position.y, { vx: 1.7 * b.dir.x, vy: 3.5, vz: 1.7 * b.dir.z })
-            f.life = 0.94
-            sound(440, 990, 0.24)
-          }
+          hit(f, i, b.dir)
           break
         }
       }
@@ -555,12 +652,12 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         if (f.changed) {
           f.halo.rotation.z = time * 2
           f.grace = Math.max(0, f.grace - dt)
-          f.root.scale.setScalar(1.6 + 0.22 * Math.sin((Math.PI * f.grace) / 0.53))
+          f.root.scale.setScalar(size(f.max) + 0.22 * Math.sin((Math.PI * f.grace) / 0.53))
         }
         if (f.life > 0) {
           f.life = Math.max(0, f.life - dt)
           f.root.rotation.y = 0
-          f.root.scale.setScalar(Math.min(1.62, f.life * 4))
+          f.root.scale.setScalar(Math.min(size(f.max), f.life * 5))
           flight(f.motion, pos, dt)
           pos.y = f.motion.height + 0.018
           f.shade.position.set(pos.x, 0.012, pos.z)
@@ -576,7 +673,13 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
           a.origin.distanceToSquared(pos) < b.origin.distanceToSquared(pos) ? a : b,
         ).origin
         const dir = vec().subVectors(origin, pos).setY(0)
-        if (dir.length() < 0.64) {
+        if (dir.length() > 11) {
+          // Bring distant pursuers back into the next stretch of the chase.
+          const a = i * 2.4 + time * 0.91
+          pos.set(origin.x + 8 * Math.sin(a), 0.02, origin.z + 8 * Math.cos(a))
+          if (pos.length() > radius)
+            pos.set(origin.x - 8 * Math.sin(a), 0.02, origin.z - 8 * Math.cos(a)).clampLength(0, radius)
+        } else if (dir.length() < 0.54 + f.max * 0.065) {
           if (invincible <= 0) {
             lives--
             invincible = 1.2
@@ -587,13 +690,21 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
               return
             }
           }
-          pos.copy(origin).addScaledVector(dir.normalize(), -2.2)
-        } else pos.addScaledVector(dir.normalize(), dt * (0.38 + wave * 0.17) * (f.changed ? 1.24 : 1))
+          pos.copy(origin).addScaledVector(dir.normalize(), -2.2).clampLength(0, radius)
+        } else
+          pos.addScaledVector(
+            dir.normalize(),
+            dt *
+              (0.92 + wave * 0.23) *
+              (f.changed ? 1.24 : 1) *
+              (f.max === 6 ? 0.61 : f.max === 4 ? 0.82 : 1),
+          )
         f.shade.position.set(pos.x, 0.012, pos.z)
         pos.y = 0.024 + 0.064 * Math.abs(Math.sin(time * 5 + i))
         f.root.rotation.y = Math.sin(time * 4 + i) * 0.25
       }
       orbs.update(dt, team, collect)
+      if (remaining) spawn()
       const active = foes.some((f) => f.root.visible)
       if (run.points > 0 && (wave < 5 || foes.some((f) => f.root.visible && !f.life))) {
         state = 'upgrade'
@@ -608,6 +719,7 @@ export function blaster({ pack, sound, room, book, band }: Parts, who: Hero): Ga
         if (wave === 5) state = 'won'
         else {
           wave++
+          remaining = waveSize(wave)
           spawn()
           invincible = 0.8
         }

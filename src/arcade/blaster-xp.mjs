@@ -1,7 +1,7 @@
 // The original Blaster's orbs and increasing level costs are per run.
 // These are separate from the permanent card rank on the profile.
 export const xpValues = [0, 10, 25, 100]
-export const orbSlots = 8
+export const orbSlots = 14
 export const heartPrice = 10
 export const xpGoal = (level) => Math.floor(100 * 1.5 ** (level - 1))
 
@@ -17,6 +17,7 @@ export function runProgress() {
     chords = 0,
     tempo = 0,
     hearts = 0,
+    boots = 0,
     collected = 0
   return {
     get level() {
@@ -34,11 +35,14 @@ export function runProgress() {
     get tempo() {
       return tempo
     },
+    get boots() {
+      return boots
+    },
     get collected() {
       return collected
     },
     get points() {
-      return level - 1 - chords - tempo - hearts
+      return level - 1 - chords - tempo - hearts - boots
     },
     collect(type) {
       if (!xpValues[type]) return
@@ -54,17 +58,19 @@ export function runProgress() {
       if (key === 'chord') chords++
       else if (key === 'tempo') tempo++
       else if (key === 'heart') hearts++
+      else if (key === 'boots') boots++
       else return false
       return true
     },
-    pack: () => [level, xp, chords, tempo, hearts, collected],
+    pack: () => [level, xp, chords, tempo, hearts, collected, boots],
     apply(data, index) {
       level = data[index++]
       xp = data[index++]
       chords = data[index++]
       tempo = data[index++]
       hearts = data[index++]
-      collected = data[index]
+      collected = data[index++]
+      boots = data[index]
     },
   }
 }

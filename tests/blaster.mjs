@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 5198 } })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('**/simulation.html', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
+  )
+  const url = server.resolvedUrls.local[0]
+  await page.goto(url + 'simulation.html')
+  const report = await page.evaluate(async () => {
+    const { blaster } = await import('/src/arcade/blaster.ts')
+    const { resources } = await import('/src/characters/resources.ts')
+    const { profiles } = await import('/src/social/saves.mjs')
+    const { validMessage } = await import('/src/social/protocol.mjs')
+    const book = profiles()
+    const pack = resources('sprunki')
+    const game = blaster({ book, pack, room: { live: true, role: 'host' }, sound() {} }, 'J')
+    const guest = blaster(
+      { book: profiles(), pack, room: { live: true, role: 'guest' }, sound() {} },
+      'J',
+    )
+    const idle = { x: 0, z: 0, jump: false, fire: false }
+    const check = (ok, msg) => {
+      if (!ok) throw new Error(msg)
+    }
+    // Fixed rolls avoid intermittent survival and early 100 XP drops.
+    const random = Math.random
+    Math.random = () => 0.32
+    const results = []
+    for (const key of ['plasma', 'spread', 'rapid', 'chopper']) {
+      game.action('again')
+      game.action(key)
+      game.action('auto')
+      game.action('auto', 1)
+      let damaged = false,
+        longest = 0,
+        maxNotes = 0
+      for (let n = 0; n < 6500 && !game.result(); n++) {
+        const motion = { ...idle, x: n < 155 ? 1 : 0 }
+        game.update(1 / 30, motion, idle)
+        const a = game.pack()
+        if (!validMessage({ type: 'arcade', kind: 'frame', data: a }, 'host'))
+          throw Error('frame ' + JSON.stringify(a))
+        if (n % 3 === 0) guest.apply(a)
+        if (a[4] === 5) {
+          const choices = game.controls()
+          check(choices.length === 6, 'expected two powers and four weapons')
+          game.action(choices[0][0])
+        }
+        for (let k = 261; k < 299; k += 2) if (a[k + 1] === 6 && a[k] > 0 && a[k] < 6) damaged = true
+        longest = Math.max(longest, a[5])
+        maxNotes = Math.max(maxNotes, a.slice(21, 63).filter((v, i) => !(i % 3) && v).length)
+      }
+      guest.apply(game.pack())
+      check(
+        game.result()?.won && game.result().summary === guest.result()?.summary,
+        'shared win with ' + key,
+      )
+      check(longest > 11, 'map travel ' + longest)
+      check(key === 'chopper' ? maxNotes === 0 : maxNotes > 0, 'notes ' + key)
+      if (key === 'plasma') check(damaged, 'giant should survive a single hit')
+      results.push({ key, ...game.result(), longest, maxNotes })
+    }
+    // Progression, persistence and the single-opponent reinforcement path.
+    const solo = blaster({ book, pack, room: { live: false }, sound() {} }, 'E')
+    solo.action('progression')
+    const gold = book.current.gold
+    solo.action('voice0')
+    check(book.current.gold === gold, 'spend needs confirmation')
+    solo.action('voice0')
+    check(book.current.gold === gold - 10 && profiles().current.kit.sprunki === 9, 'friend save')
+    solo.action('auto')
+    for (let n = 0; n < 5500 && solo.pack()[4] !== 5; n++) {
+      solo.update(1 / 30, idle)
+      const a = solo.pack()
+      check(!a[55] && !a[76], 'unlocked friend attacked')
+    }
+    check(solo.pack()[4] === 5, 'first skill point')
+    solo.action('chopper')
+    solo.action('chopper')
+    check(book.current.kit.gear === 1, 'overspent skill points')
+    solo.action('spread')
+    solo.action('spread')
+    check(profiles().current.kit.gear === 3, 'permanent spread')
+    solo.action('again')
+    solo.action('open')
+    solo.action('all')
+    solo.action('voice2')
+    solo.action('auto')
+    for (let n = 0; n < 1200 && solo.pack()[1] < 2; n++) {
+      solo.update(1 / 30, idle)
+      const a = solo.pack()
+      if (a[4] === 5) solo.action('tempo')
+      for (let i = 0; i < 19; i++) if (i !== 2) check(!a[55 + i * 7], 'unselected attacker')
+    }
+    check(solo.pack()[1] >= 2, 'one selected voice must repeat')
+    book.playProgression(true)
+    Math.random = random
+    return results
+  })
+  console.log(report)
+  await page.goto(url)
+  const tap = (id) => page.tap('#' + id)
+  await tap('phase')
+  const [x, y] = (await page.textContent('#prompt')).match(/\d+/g).map(Number)
+  for (const d of String(x + y)) await tap('key-' + d)
+  for (const id of ['allow-phase2', 'parent-done', 'other', 'blaster', 'hero-J']) await tap(id)
+  assert.equal(await page.locator('[id^=tool-voice]').count(), 19)
+  assert.equal(await page.getAttribute('#tool-voice0', 'aria-pressed'), 'true')
+  const shot = async (id) => {
+    await page.waitForTimeout(350)
+    if (process.env.ARCADE_PREVIEW)
+      await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/kit-' + id + '.png' })
+  }
+  await shot('mobile')
+  await tap('tool-open')
+  await tap('tool-chopper')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await shot('landscape')
+  assert(
+    await page.locator('#tool-auto').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    'landscape start should be on screen',
+  )
+  await tap('tool-auto')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await shot('blade')
+  await page.waitForSelector('#tool-tempo', { timeout: 60000 })
+  await shot('upgrade')
+  await tap('tool-tempo')
+  await page.waitForSelector('#tool-boots', { timeout: 60000 })
+  await shot('boots')
+  await tap('tool-boots')
+  await tap('tool-start')
+  await tap('tool-lineup')
+  assert.equal(await page.locator('#tool-progression').isVisible(), true)
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}

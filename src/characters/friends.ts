@@ -623,7 +623,7 @@ function lightStick(g: T.Group, side: number) {
   }
 }
 
-function arm(root: T.Group, s: number, e: boolean) {
+function arm(root: T.Group, s: number, e: boolean, lightSticks: boolean) {
   const upper = joint(root, 90 * s, 333, 0)
   const elbow = joint(upper, 0, -76, 0)
   const p = new Piece()
@@ -670,11 +670,11 @@ function arm(root: T.Group, s: number, e: boolean) {
   for (const x of [-16, 0, 16]) p.oval('#ffc28b', x, -94, x ? 19 : 23, 10, 18, 10)
   p.oval('#ffc18b', -s * 21, -87, 14, 15, 20, 15, -s * 0.4)
   p.finish(elbow)
-  const stick = e ? null : lightStick(elbow, s)
+  const stick = e || !lightSticks ? null : lightStick(elbow, s)
   return { upper, elbow, stick }
 }
 
-export function visitor(root: T.Group, e: boolean) {
+export function visitor(root: T.Group, e: boolean, lightSticks = true) {
   const body = joint(root)
   body.scale.setScalar(0.001)
   const head = joint(body, 0, e ? 536 : 554, 8)
@@ -688,7 +688,7 @@ export function visitor(root: T.Group, e: boolean) {
   else hoodie(p)
   p.finish(body)
   const train = e ? tail(body, 215, -68, 1) : null
-  const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e) }))
+  const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e, lightSticks) }))
   let greeting = 0,
     previous = 0
   return (time: number, step: number, wave: boolean, talk: boolean, worried = false, flinch = 0) => {

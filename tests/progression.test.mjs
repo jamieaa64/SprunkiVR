@@ -60,22 +60,26 @@ test('XP rolls, overflow and one upgrade point per level match a fresh run', () 
   const peer = runProgress()
   peer.apply(run.pack(), 0)
   assert.deepEqual(peer.pack(), run.pack())
-  assert.deepEqual(runProgress().pack(), [1, 0, 0, 0, 0, 0])
+  assert.deepEqual(runProgress().pack(), [1, 0, 0, 0, 0, 0, 0])
 })
 
 test('co-op only accepts valid XP, drops, upgrade budgets and known choices', () => {
-  const data = Array(235).fill(0)
+  const data = Array(299).fill(0)
   Object.assign(data, { 1: 1, 2: 3, 3: 1, 4: 5, 196: 1, 197: 2, 202: 1 })
   const valid = () => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
   assert.ok(valid())
   for (const [index, bad] of [
-    [197, 8],
+    [197, 10],
     [198, 150],
     [199, 2],
     [200, -1],
     [202, 2],
     [203, 4],
-    [205, 10],
+    [204, 4],
+    [206, 10],
+    [260, 4],
+    [261, 7],
+    [262, 5],
   ]) {
     const previous = data[index]
     data[index] = bad
@@ -88,7 +92,7 @@ test('co-op only accepts valid XP, drops, upgrade budgets and known choices', ()
   assert.ok(valid())
   // The last two drops of a clear can arrive after the last opponent leaves.
   const final = [...data]
-  Object.assign(final, { 1: 30, 3: 5, 4: 2, 197: 4, 198: 0, 202: 30 })
+  Object.assign(final, { 1: 50, 3: 5, 4: 2, 197: 4, 198: 25, 202: 50 })
   assert.ok(validMessage({ type: 'arcade', kind: 'frame', data: final }, 'host'))
   final[3] = 4
   assert.equal(validMessage({ type: 'arcade', kind: 'frame', data: final }, 'host'), false)
@@ -98,4 +102,30 @@ test('co-op only accepts valid XP, drops, upgrade budgets and known choices', ()
       ['heart', 'tempo', 'chord'].includes(key),
     )
   }
+})
+
+test('Blaster lineups respect friendship, kit caps and the last unlock', async () => {
+  const { fullRoster, lineup, readKit, gear, offers, vitality, waveSize, totalTags } =
+    await import('../src/arcade/blaster-rules.mjs')
+  assert.deepEqual(readKit({ sprunki: -1, dino: '8', gear: 27, progression: 1 }), readKit())
+  assert.deepEqual(lineup(fullRoster ^ fullRoster), [])
+  assert.deepEqual(lineup(fullRoster ^ (fullRoster - 1)), [0])
+  assert.equal(new Set(lineup(fullRoster)).size, 19)
+  assert.deepEqual(
+    gear.map((g) => g.cost),
+    [0, 1, 1, 2],
+  )
+  assert.equal(
+    [1, 2, 3, 4, 5].reduce((n, w) => n + waveSize(w), 0),
+    totalTags,
+  )
+  for (let w = 1; w <= 5; w++) {
+    const hps = Array.from({ length: waveSize(w) }, (_, i) => vitality(w, i))
+    assert(hps.includes(6) && hps.includes(2))
+    assert.equal(new Set(offers(w + 1)).size, 2)
+  }
+  for (const data of ['voice0', 'lineup', 'buy', 'progression', 'open', 'all', 'friends'])
+    assert.equal(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'), false)
+  for (const data of ['boots', ...gear.map((g) => g.id)])
+    assert.ok(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'))
 })

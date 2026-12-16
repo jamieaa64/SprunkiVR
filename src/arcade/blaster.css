@@ -19,60 +19,194 @@
 #run-xp::-moz-progress-bar {
   background: #29d89e;
 }
-[data-game='blaster']:not(.picking) #tools[data-upgrade] {
-  position: fixed;
-  z-index: 5;
-  inset: 52% auto auto 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(5px, 1.3vw, 14px);
-  width: min(92vw, 570px);
-  padding: clamp(10px, 2vw, 22px);
-  background: #342660;
-  box-shadow:
-    0 6px #1b163b,
-    0 12px 48px #1a0c4299;
-  border: 3px solid #ffdb55;
-  border-radius: 27px;
-}
-[data-game='blaster'] #tools[data-upgrade]::before {
-  content: attr(data-upgrade);
-  color: #fff3a0;
-  text-align: center;
-  font-size: clamp(21px, 4vw, 34px);
-  grid-column: 1/-1;
-}
-[data-game='blaster'] #tools[data-upgrade] button {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  line-height: 1.3;
-  gap: 0.4em;
-  border-radius: 20px;
-  font-size: clamp(14px, 3.7vw, 23px);
-  height: clamp(74px, 14vh, 125px);
-  min-width: 0;
-  padding: 4px;
-}
-[data-game='blaster'] #tools[data-upgrade] small {
-  display: block;
-  font-size: 0.76em;
-}
-#tool-chord {
-  background: #7fe4ff;
-}
-#tool-tempo {
-  background: #a1f5bf;
-}
-#tool-heart {
-  background: #ffafc9;
-}
 #tool-buy {
   background: #ffdd63;
 }
+[data-game='blaster']:not(.picking) #tools[data-kit] {
+  --slot: clamp(80px, 13.4dvh, 122px);
+  z-index: 4;
+  inset: 54% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(95vw, 1020px);
+  max-height: 85dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: clamp(5px, 1.05dvh, 11px);
+  padding: clamp(10px, 1.9dvh, 22px);
+  border: 3px solid #9580ff;
+  background: radial-gradient(ellipse at top, #513595, #211941 72%);
+  border-radius: 27px;
+  box-shadow:
+    0 6px #150d35,
+    0 12px 70px #160938bd;
+  pointer-events: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+[data-game='blaster']:not(.picking) #tools:is([data-kit='pair'], [data-kit='boost']) {
+  width: min(94vw, 710px);
+}
+#tools[data-kit]::before {
+  content: attr(data-title);
+  color: #fff2a5;
+  text-align: center;
+  font-size: clamp(18px, min(3vw, 3.8dvh), 34px);
+  grid-column: 1/-1;
+}
+[data-game='blaster'] #tools[data-kit] button {
+  grid-column: span 10;
+  min-width: 0;
+  padding: 3px;
+  height: clamp(40px, 6.4dvh, 58px);
+  font-size: clamp(14px, min(2.6vw, 2.6dvh), 23px);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  gap: 2px;
+  border-radius: 16px;
+  border: 2px solid #100e2d;
+  box-shadow: 0 3px #0c0928;
+  touch-action: pan-y;
+  background: #f7f5ff;
+}
+[data-game='blaster']
+  #tools[data-kit]
+  button:is([data-kind='cast'], [data-kind='gear'], [data-kind='boost']) {
+  height: var(--slot);
+}
+[data-game='blaster'] #tools[data-kit] button[data-kind='cast'] {
+  grid-column: span 2;
+  font-size: clamp(10px, 1.35vw, 15px);
+  overflow-wrap: anywhere;
+}
+[data-game='blaster'] #tools[data-kit] button[data-kind='gear'] {
+  grid-column: span 5;
+  font-size: clamp(12px, 2.6vw, 18px);
+}
+[data-game='blaster'] #tools[data-kit] button[data-kind='boost'] {
+  height: clamp(105px, 24dvh, 198px);
+  font-size: clamp(19px, 3.8vw, 27px);
+  background: linear-gradient(135deg, #e7ecff, #9adaff);
+}
+[data-game='blaster'] #tools[data-kit] button[data-kind='boost']:nth-child(2) {
+  background: linear-gradient(135deg, #ffe7b4, #ffacca);
+}
+#tools[data-kit] canvas {
+  height: 58%;
+  flex: 1;
+  min-height: 0;
+  max-width: 95%;
+  object-fit: contain;
+  transition: transform 0.16s;
+}
+#tools[data-kit] button:hover canvas {
+  transform: rotate(-7deg) scale(1.12);
+}
+#tools[data-kit] small {
+  display: block;
+  color: #583982;
+  font-size: 0.84em;
+}
+[data-game='blaster'] #tools[data-kit] button[aria-pressed='true'] {
+  background: #ffdc60;
+}
+[data-game='blaster'] #tools[data-kit] button[aria-pressed='true']::before {
+  content: none;
+}
+[data-game='blaster'] #tools[data-kit] #tool-auto {
+  background: #67f3bf;
+}
+[data-game='blaster'] #tools[data-kit] #tool-buy {
+  background: #ffaecb;
+  grid-column: span 6;
+}
+[data-game='blaster'] #tools[data-kit]:has(#tool-buy) :is(#tool-start, #tool-auto) {
+  grid-column: span 7;
+}
+[data-game='blaster'] #tools[data-kit] #tool-friends {
+  pointer-events: none;
+}
+[data-game='blaster']:has(#tools[data-kit]) #game-bar:has(#city-ledger:not([hidden])) {
+  max-width: 49vw;
+  font-size: 14px;
+  padding: 5px 8px;
+}
+[data-game='blaster']:has(#tools[data-kit]) :is(#score, #run-xp, #timer) {
+  display: none;
+}
+@media (max-width: 720px) {
+  [data-game='blaster']:not(.picking) #tools[data-kit] {
+    --slot: clamp(73px, 10.7dvh, 102px);
+    gap: 5px;
+  }
+  [data-game='blaster'] #tools[data-kit] button[data-kind='cast'] {
+    grid-column: span 4;
+    font-size: clamp(10px, 2.8vw, 14px);
+  }
+  [data-game='blaster'] #tools[data-kit] button[data-kind='gear'] {
+    font-size: clamp(11px, 3.2vw, 16px);
+  }
+  [data-game='blaster']:has(#tools[data-kit]) #city-ledger span:not(:is(:nth-child(4), :nth-child(5))) {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  [data-game='blaster']:not(.picking) #tools[data-kit] {
+    inset: 55% auto auto 50%;
+    max-height: 79dvh;
+    --slot: 77px;
+  }
+  [data-game='blaster']:has(#tools[data-kit]) #city-ledger span:not(:is(:nth-child(4), :nth-child(5))) {
+    display: none;
+  }
+}
 @media (max-width: 550px) {
-  [data-game='blaster'] #tools[data-stick]:has(#tool-buy) #tool-start {
+  [data-game='blaster'] #tools[data-stick]:has(#tool-buy, #tool-lineup) #tool-start {
     grid-column: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  [data-game='blaster']:not(.picking) #tools[data-kit='solo'] {
+    --slot: clamp(47px, 15dvh, 80px);
+    inset: 56% auto auto 50%;
+    max-height: 83dvh;
+    padding: 6px 9px 9px;
+    gap: 5px;
+  }
+  [data-game='blaster'] #tools[data-kit='solo']::before {
+    font-size: 16px;
+  }
+  [data-game='blaster'] #tools[data-kit='solo'] button {
+    height: clamp(32px, 9.4dvh, 44px);
+    border-radius: 11px;
+    font-size: 14px;
+  }
+  [data-game='blaster'] #tools[data-kit='solo'] button[data-kind='cast'] {
+    grid-column: span 2;
+    padding: 1px;
+    height: var(--slot);
+    font-size: 10px;
+    gap: 0;
+  }
+  [data-game='blaster'] #tools[data-kit='solo'] button[data-kind='gear'] {
+    height: clamp(37px, 10.5dvh, 54px);
+    font-size: 12px;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0 5px;
+  }
+  [data-game='blaster'] #tools[data-kit='solo'] button[data-kind='gear'] canvas {
+    width: clamp(28px, 8dvh, 43px);
+    height: 100%;
+    grid-row: 1/3;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1390px) {
+  [data-game='blaster']:not(.picking) #timer:not([hidden]) {
+    left: 47%;
+    width: 20vw;
   }
 }

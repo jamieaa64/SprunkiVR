@@ -310,7 +310,7 @@ try {
   await menuTap(204, 500)
   await menuTap(300, 540)
   assert.match(await page.innerText('#game-title'), /Blaster/)
-  await press(-0.478, 1.405, -1.16)
+  await press(0.49, 1.65, -1.44)
   await page.waitForFunction(() => /[1-9]\d* tagged/.test(document.querySelector('#score').textContent))
   await press(-0.92, 3.04, -2.67)
   await menuTap(300, 65)

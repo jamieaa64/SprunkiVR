@@ -105,6 +105,7 @@ try {
   assert.equal(await stick.isVisible(), false)
   await tap('blaster')
   await tap('hero-J')
+  await tap('tool-start')
   await stick.waitFor()
   assert.equal(await stick.getAttribute('data-axis'), 'xz')
   const rest = await center('#move-stick')

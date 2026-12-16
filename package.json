@@ -18,6 +18,7 @@
     "test:hosts": "node tests/preview-pin.mjs && node tests/hostnames.mjs",
     "test:audio": "node tests/audio-output.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
+    "test:blaster": "node tests/blaster.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:round-end": "node tests/round-end.mjs",
     "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs && node tests/simon-dev.mjs",

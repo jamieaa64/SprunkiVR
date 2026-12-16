@@ -105,7 +105,7 @@ try {
     Math.random = () => 0.35 + window.savedRandom() * 0.65
   })
   await click('tool-auto')
-  await page.waitForFunction(() => starts.length >= 5)
+  await page.waitForFunction(() => starts.length > 6)
   await shot('dino-blaster')
   const starts = await page.evaluate(() => window.starts)
   assert(starts.every((s) => s.hz === 24000))
@@ -166,10 +166,10 @@ try {
         ),
       ).album.sprunkiFoil > 0,
   )
-  for (let upgrades = 0; upgrades < 7; upgrades++) {
-    await page.waitForSelector('#tool-chord, #tool-again', { timeout: 60000 })
+  for (let upgrades = 0; upgrades < 9; upgrades++) {
+    await page.waitForSelector('[data-kind=boost], #tool-again', { timeout: 60000 })
     if (await page.isVisible('#tool-again')) break
-    await click(upgrades % 2 ? 'tool-heart' : 'tool-chord')
+    await page.locator('[data-kind=boost]').first().click()
   }
   await page.waitForSelector('#tool-again', { timeout: 10000 })
   assert.match(await page.textContent('#score'), /All clear!/)

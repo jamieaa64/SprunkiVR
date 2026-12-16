@@ -1,4 +1,5 @@
 import { levelCount, levelDistance, maxSeed } from '../arcade/hop-course.mjs'
+import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
 import { meadowMoves } from '../characters/actions/social.mjs'
 import { validMoves } from '../arcade/commands.mjs'
@@ -24,6 +25,8 @@ const controls = new Set([
   'jump',
   'pause',
   'chord',
+  'boots',
+  ...gear.map((g) => g.id),
   'tempo',
   'heart',
 ])
@@ -107,36 +110,42 @@ function hopFrame(a) {
   return true
 }
 function blasterFrame(a) {
+  const stats = frameStatsOffset(orbSlots)
   if (
-    a.length !== 203 + orbSlots * 4 ||
+    a.length !== stats + 39 ||
+    !int(a[stats], 0, gear.length - 1) ||
+    !int(a[203], 0, 8) ||
     !int(a[196], 1, 5) ||
-    !int(a[1], 0, 30) ||
-    !int(a[197], 1, 7) ||
+    !int(a[1], 0, totalTags) ||
+    !int(a[197], 1, 9) ||
     !int(a[198], 0, xpGoal(a[197]) - 1) ||
-    !int(a[199], 0, 6) ||
-    !int(a[200], 0, 6) ||
-    !int(a[201], 0, 6) ||
+    !int(a[199], 0, 8) ||
+    !int(a[200], 0, 8) ||
+    !int(a[201], 0, 8) ||
     !int(a[202], 0, a[1]) ||
     !int(a[2], 0, (a[196] >= 4 ? 4 : 3) + a[201]) ||
     !int(a[3], 1, 5) ||
     !int(a[4], 0, 5)
   )
     return false
-  const unspent = a[197] - 1 - a[199] - a[200] - a[201]
+  const unspent = a[197] - 1 - a[199] - a[200] - a[201] - a[203]
   // Once the final wave is clear, remaining orbs can cross multiple
   // thresholds without prompting players to choose powers they cannot use.
-  const finishing = a[3] === 5 && a[1] === 30
+  const finishing = a[3] === 5 && a[1] === totalTags
   if (unspent < 0 || (unspent > 1 && !finishing) || (a[4] === 5 && unspent !== 1)) return false
   let earned = a[198]
   for (let i = 1; i < a[197]; i++) earned += xpGoal(i)
   if (earned < 10 * a[202] || earned > 100 * a[202] || earned % 5 !== 0) return false
-  for (let i = 203; i < a.length; i += 4)
-    if (!int(a[i], 0, 3) || !num(a[i + 1], -12, 12) || !num(a[i + 2], 0, 1) || !num(a[i + 3], -12, 12))
+  for (let i = stats + 1; i < a.length; i += 2) {
+    if (![0, 2, 4, 6].includes(a[i + 1]) || !int(a[i], 0, a[i + 1])) return false
+  }
+  for (let i = 204; i < stats; i += 4)
+    if (!int(a[i], 0, 3) || !num(a[i + 1], -29, 29) || !num(a[i + 2], 0, 1) || !num(a[i + 3], -29, 29))
       return false
   for (let i = 5; i < 21; i += 8) {
     if (
-      !num(a[i], -6, 6) ||
-      !num(a[i + 1], -6, 6) ||
+      !num(a[i], -24, 24) ||
+      !num(a[i + 1], -24, 24) ||
       !num(a[i + 2], -7, 7) ||
       !num(a[i + 3], -1, 1) ||
       !bit(a[i + 4]) ||
@@ -147,16 +156,16 @@ function blasterFrame(a) {
       return false
   }
   for (let i = 21; i < 63; i += 3)
-    if (!bit(a[i]) || !num(a[i + 1], -10, 10) || !num(a[i + 2], -10, 10)) return false
+    if (!bit(a[i]) || !num(a[i + 1], -26, 26) || !num(a[i + 2], -26, 26)) return false
   for (let i = 63; i < 196; i += 7) {
     if (
       !bit(a[i]) ||
       !int(a[i + 1], 0, 3) ||
-      !num(a[i + 2], -12, 12) ||
+      !num(a[i + 2], -29, 29) ||
       !num(a[i + 3], -2, 8) ||
-      !num(a[i + 4], -12, 12) ||
+      !num(a[i + 4], -29, 29) ||
       !num(a[i + 5], -7, 7) ||
-      !num(a[i + 6], a[i] ? 0 : -0.25, 3)
+      !num(a[i + 6], a[i] ? 0 : -0.25, 3.2)
     )
       return false
   }

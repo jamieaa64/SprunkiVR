@@ -133,9 +133,9 @@ export function skies(world: T.Group) {
   }
   bake(g)
 }
-export function hero(world: T.Group, who: Hero) {
+export function hero(world: T.Group, who: Hero, lightSticks = true) {
   const root = group(world)
-  const { root: model, animate } = createHero(who)
+  const { root: model, animate } = createHero(who, lightSticks)
   root.add(model)
   const shade = shadow(world, 0, 0.02, 0, 0.63, 0.4)
   return {

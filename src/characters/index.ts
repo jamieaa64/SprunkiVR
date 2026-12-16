@@ -36,9 +36,9 @@ export function createSprunki(id: string, phase: 1 | 2 = 1, original = true) {
   }
 }
 
-export function createHero(who: Hero) {
+export function createHero(who: Hero, lightSticks = true) {
   const root = new T.Group()
-  return { root, animate: visitor(root, who === 'E') }
+  return { root, animate: visitor(root, who === 'E', lightSticks) }
 }
 export function createCompanion() {
   const root = new T.Group()

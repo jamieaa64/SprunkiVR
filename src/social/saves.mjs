@@ -1,4 +1,5 @@
 import { campaignDistance } from '../arcade/hop-course.mjs'
+import { gear, price, readKit, totalTags } from '../arcade/blaster-rules.mjs'
 import { heartPrice } from '../arcade/blaster-xp.mjs'
 import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
@@ -190,7 +191,9 @@ export function profiles(doc = document) {
       sound: soundModes.includes(raw?.sound) ? raw.sound : soundModes[0],
       town: unpackTown(raw?.city),
       hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= campaignDistance ? raw.hop : 0,
-      blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
+      kit: readKit(raw?.kit),
+      blaster:
+        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags ? raw.blaster : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,
       cityNames: raw?.cityNames === true,
@@ -244,6 +247,39 @@ export function profiles(doc = document) {
     earnGold() {
       list[active].gold = Math.min(999999, list[active].gold + 1)
       persist()
+    },
+    playProgression(value) {
+      list[active].kit.progression = value === true
+      persist()
+    },
+    befriend(pack, index) {
+      const profile = list[active]
+      if (
+        !isPack(pack) ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= 19 ||
+        profile.kit[pack] & (1 << index) ||
+        profile.gold < price(index)
+      )
+        return false
+      profile.kit[pack] |= 1 << index
+      profile.gold -= price(index)
+      persist()
+      return true
+    },
+    unlockGear(index, points) {
+      if (
+        !Number.isInteger(index) ||
+        !gear[index] ||
+        !Number.isInteger(points) ||
+        points < gear[index].cost ||
+        list[active].kit.gear & (1 << index)
+      )
+        return false
+      list[active].kit.gear |= 1 << index
+      persist()
+      return true
     },
     buyHeart() {
       if (list[active].gold < heartPrice) return false

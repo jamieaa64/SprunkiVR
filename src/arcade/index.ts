@@ -3,6 +3,7 @@ import { thumbstick } from './thumbstick'
 import { roundEnd } from './round-end'
 import { simon } from './simon'
 import { blaster } from './blaster'
+import { blasterBoard, blasterButton } from './blaster-menu'
 import { hop } from './hop'
 import { duo } from './duo'
 import { city } from './city'
@@ -47,6 +48,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   xp.hidden = true
   score.before(ledger, xp)
   let lastLedger = ''
+  let loadout: ReturnType<typeof blasterBoard> | undefined
+  let pickingGear = false
   const buttons = new Map<string, HTMLButtonElement>()
   let actions: Button[] = []
   let lastScore = '',
@@ -85,8 +88,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     actions = next
     xp.hidden = !game.xpProgress
     if (game.xpProgress) xp.value = game.xpProgress()
-    if (actions[0]?.[0] === 'chord') strip.dataset.upgrade = text
-    else delete strip.dataset.upgrade
+    pickingGear = mode === 'blaster' && actions.some(([id]) => id === 'plasma')
+    if (pickingGear) {
+      loadout ??= blasterBoard(scene)
+      strip.dataset.kit = actions.some(([id]) => id === 'open')
+        ? 'solo'
+        : actions.some(([id]) => id === 'start')
+          ? 'pair'
+          : 'boost'
+      strip.dataset.title = text
+      loadout.draw(actions, text, data[5] === 'Dino')
+    } else delete strip.dataset.kit
     if (changed) {
       strip.replaceChildren()
       buttons.clear()
@@ -95,6 +107,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         button.id = 'tool-' + id
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
+          if (pickingGear) return
           button.setPointerCapture(e.pointerId)
           if (id === 'pause' || id === 'start') stick.reset()
           game?.action(id)
@@ -104,7 +117,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           if (id === 'left' || id === 'right') game?.release?.()
         }
         button.onclick = (e) => {
-          if (e.detail === 0) {
+          if (pickingGear || e.detail === 0) {
             game?.action(id)
             draw()
           }
@@ -188,6 +201,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
             small.textContent = price
             el.append(small)
           }
+          if (pickingGear) blasterButton(el, id, data[5] === 'Dino')
         }
       }
       el.setAttribute('aria-pressed', String(!!selected))
@@ -219,6 +233,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     game?.panel?.stop()
     game?.music?.(true)
     base.band.leaveArcade()
+    if (loadout) loadout.face.visible = false
+    pickingGear = false
     table.visible = ui.visible = false
     resetInput()
   }
@@ -249,7 +265,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     document.body.classList.toggle('arcade', active)
     document.body.dataset.game = m
     table.visible = active
-    delete strip.dataset.upgrade
+    delete strip.dataset.kit
     xp.hidden = true
     if (!active) return
     if (m === 'simon' || m === 'studio') {
@@ -339,6 +355,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   function hit(r: T.Ray) {
     if (end.active) return end.hit(r)
     if (game?.panel) return game.panel.distance(r) !== undefined ? 'panel' : ''
+    if (loadout?.face.visible) return loadout.hit(r, local)
     if (!ui.visible || !game) return ''
     ray.copy(r).applyMatrix4(inverse.copy(ui.matrixWorld).invert())
     if (!ray.intersectPlane(plane, local) || Math.abs(local.x) > 1.23 || Math.abs(local.y) > 0.164)
@@ -394,7 +411,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     // Use the existing controls to follow game state, including city rides,
     // the end of a round and remote restarts in a two-player session.
     const axis =
-      mode === 'blaster' && buttons.has('start')
+      mode === 'blaster' && !pickingGear && buttons.has('start')
         ? 'xz'
         : mode === 'city' && buttons.has('exit')
           ? buttons.has('roomTurn')
@@ -430,7 +447,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
     zoom.show(mode === 'city' && !xr && !ride)
-    ui.visible = xr && !game.panel && !end.active
+    ui.visible = xr && !game.panel && !end.active && !pickingGear
+    if (loadout) loadout.face.visible = xr && pickingGear && !end.active
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the
       // world past the seat so both the head and tracked hands remain live.
@@ -474,7 +492,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   function distance(r: T.Ray) {
     if (end.active) return end.distance(r)
     if (game?.panel) return game.panel.distance(r) ?? 3.35
-    if (hit(r)) return r.origin.distanceTo(local.applyMatrix4(ui.matrixWorld))
+    if (hit(r))
+      return r.origin.distanceTo(
+        local.applyMatrix4(loadout?.face.visible ? loadout.face.matrixWorld : ui.matrixWorld),
+      )
     if (mode === 'hop') return 3.35
     ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
     if (ray.intersectPlane(floor, local))

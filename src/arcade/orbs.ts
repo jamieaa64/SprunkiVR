@@ -39,6 +39,7 @@ export function pickups(world: T.Group) {
     if (type) p.root.add(designs[type - 1].clone())
   }
   return {
+    size: orbSlots * 4,
     reset() {
       for (const p of pool) show(p, 0)
     },
