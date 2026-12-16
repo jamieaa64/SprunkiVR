@@ -67,15 +67,18 @@ export function wild(variant: number) {
 
 export function cottage(variant: number, upgraded: boolean) {
   return design('cottage' + variant + upgraded, (g) => {
-    const walls = ['#37c4da', '#ff879e', '#aa82ed'][variant]
-    const roof = ['#e94855', '#713eb0', '#217f9b'][variant]
+    const style = variant % 3
+    const walls = ['#37c4da', '#ff879e', '#aa82ed', '#f7c053', '#73c987', '#ff9663'][variant]
+    const roof = ['#e94855', '#713eb0', '#217f9b', '#315978', '#345557', '#a33359'][variant]
     const h = upgraded ? 0.81 : 0.48
     box(g, '#7dd158', 0, 0.028, 0, 0.97, 0.056, 0.97)
     box(g, cream, 0, 0.063, 0.32, 0.24, 0.024, 0.31)
     box(g, walls, 0, h / 2 + 0.056, -0.054, 0.68, h, 0.61)
     for (const s of [-1, 1]) {
-      const panel = box(g, roof, 0.206 * s, h + 0.18, -0.054, 0.52, 0.085, 0.8)
-      panel.rotation.z = -s * 0.55
+      if (style === 0) {
+        const panel = box(g, roof, 0.206 * s, h + 0.18, -0.054, 0.52, 0.085, 0.8)
+        panel.rotation.z = -s * 0.55
+      }
       for (const y of upgraded ? [0.28, 0.63] : [0.28]) {
         box(g, cream, s * 0.207, y, 0.26, 0.185, 0.192, 0.036)
         box(g, '#264568', s * 0.207, y, 0.29, 0.135, 0.14, 0.03)
@@ -93,22 +96,34 @@ export function cottage(variant: number, upgraded: boolean) {
       }
       ball(g, '#339967', s * 0.278, 0.114, 0.337, 0.113, 0.113, 0.084)
     }
-    const triangle = new T.Shape([
-      new T.Vector2(-0.34, 0),
-      new T.Vector2(0.34, 0),
-      new T.Vector2(0, 0.224),
-    ])
-    const gable = new T.Mesh(
-      new T.ExtrudeGeometry(triangle, { depth: 0.61, bevelEnabled: false }),
-      new T.MeshBasicMaterial({ color: cream }),
-    )
-    gable.position.set(0, h + 0.06, -0.359)
-    g.add(gable)
-    disk(g, plum, 0, h + 0.14, 0.262, 0.056, 0.025).rotation.x = Math.PI / 2
+    if (style === 0) {
+      const triangle = new T.Shape([
+        new T.Vector2(-0.34, 0),
+        new T.Vector2(0.34, 0),
+        new T.Vector2(0, 0.224),
+      ])
+      const gable = new T.Mesh(
+        new T.ExtrudeGeometry(triangle, { depth: 0.61, bevelEnabled: false }),
+        new T.MeshBasicMaterial({ color: cream }),
+      )
+      gable.position.set(0, h + 0.06, -0.359)
+      g.add(gable)
+      disk(g, plum, 0, h + 0.14, 0.262, 0.056, 0.025).rotation.x = Math.PI / 2
+    } else if (style === 1) {
+      box(g, roof, 0, h + 0.095, -0.05, 0.83, 0.114, 0.75)
+      box(g, cream, 0, h + 0.166, -0.05, 0.68, 0.04, 0.63)
+      for (let j = -2; j <= 2; j++)
+        box(g, j % 2 ? cream : roof, j * 0.124, 0.387, 0.35, 0.124, 0.05, 0.19).rotation.x = 0.34
+    } else {
+      disk(g, roof, 0, h + 0.12, -0.04, 0.52, 0.16)
+      disk(g, cream, 0, h + 0.22, -0.04, 0.37, 0.08)
+      ball(g, roof, 0, h + 0.265, -0.04, 0.32, 0.16, 0.32)
+      ball(g, gold, 0, h + 0.456, -0.04, 0.055)
+    }
     box(g, plum, 0, 0.221, 0.267, 0.164, 0.312, 0.055)
     ball(g, gold, 0.043, 0.22, 0.304, 0.02)
-    box(g, wood, 0.218, h + 0.29, -0.178, 0.105, 0.34, 0.124)
-    box(g, cream, 0.218, h + 0.467, -0.178, 0.146, 0.046, 0.156)
+    if (style === 0) box(g, wood, 0.218, h + 0.29, -0.178, 0.105, 0.34, 0.124)
+    if (style === 0) box(g, cream, 0.218, h + 0.467, -0.178, 0.146, 0.046, 0.156)
     if (upgraded) {
       box(g, cream, 0, h + 0.265, 0.155, 0.22, 0.205, 0.2)
       box(g, '#274572', 0, h + 0.265, 0.26, 0.133, 0.132, 0.02)

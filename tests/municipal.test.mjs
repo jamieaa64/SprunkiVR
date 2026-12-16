@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { town, index } from '../src/arcade/town.mjs'
-import { day, prices } from '../src/arcade/districts.mjs'
-import { packTown, unpackTown } from '../src/social/saves.mjs'
+import { town, index, area, cols, rows, neighbors, col, row } from '../src/arcade/town.mjs'
+import { day, prices, districts } from '../src/arcade/districts.mjs'
+import { packTown, unpackTown, profiles } from '../src/social/saves.mjs'
 import { moving } from '../src/physics.mjs'
 
 function play(city, seconds) {
@@ -33,10 +33,10 @@ test('jobs, local fun and beds limit growth and employed residents pay taxes', (
   assert.equal(city.stats.income, 0)
 })
 
-test('buy both expansions, improve houses near attractions, reach all residents and save', () => {
+test('buy the first two districts, improve houses near attractions, reach all residents and save', () => {
   const city = town()
   assert.equal(city.expand(), false)
-  assert.equal(city.paint(index(0, 0), 'shop'), false)
+  assert.equal(city.paint(index(cols, 0), 'shop'), false)
   const before = city.money
   assert.ok(city.paint(index(5, 6), 'fountain'))
   assert.equal(city.money, before - prices.fountain)
@@ -50,8 +50,8 @@ test('buy both expansions, improve houses near attractions, reach all residents 
   const cash = city.money
   assert.ok(city.expand())
   assert.equal(city.money, cash - price)
-  assert.ok(city.owned(index(2, 3)))
-  assert.equal(city.owned(index(0, 0)), false)
+  assert.ok(city.owned(index(cols, 0)))
+  assert.equal(city.owned(index(0, rows)), false)
   for (const [x, z, type] of [
     [6, 6, 'home'],
     [7, 6, 'shop'],
@@ -70,8 +70,7 @@ test('buy both expansions, improve houses near attractions, reach all residents 
   play(city, 45)
   assert.equal(city.people, 19)
   assert.ok(city.expand())
-  assert.equal(city.expand(), false)
-  assert.ok(city.paint(index(0, 0), 'park'))
+  assert.ok(city.paint(index(0, rows), 'park'))
   const copy = town(unpackTown(packTown(city.save())))
   assert.equal(copy.money, city.money)
   assert.equal(copy.land, 2)
@@ -79,6 +78,7 @@ test('buy both expansions, improve houses near attractions, reach all residents 
   assert.equal(copy.stats.income, city.stats.income)
   assert.equal(copy.cells[index(7, 4)].type, 'wheel')
   assert.equal(copy.cells[index(5, 6)].type, 'fountain')
+  assert.equal(copy.cells[index(0, rows)].type, 'park')
   assert.equal(copy.payday, city.payday)
 })
 
@@ -159,9 +159,148 @@ test('a builder can be grabbed, thrown and land safely while the site is reassig
   assert.equal(city.cells[site].progress, 1)
   assert.ok(w.goal >= 0 && !w.held && !w.work)
 })
-test('version one plots keep their full island after migration', () => {
+test('the centre island preserves plot and vehicle IDs from both old save formats', () => {
   const save = town().save()
-  const city = town({ version: 1, plots: save.plots, people: 6, units: save.units })
-  assert.equal(city.land, 2)
-  assert.equal(unpackTown(packTown(save).slice(0, 3)).land, 2)
+  const plots = save.plots.slice(0, area)
+  const city = town({ version: 1, plots, people: 6, units: save.units })
+  assert.equal(city.land, 0)
+  assert.ok(city.owned(index(0, 0)))
+  assert.ok(city.owned(index(cols - 1, rows - 1)))
+  assert.equal(city.owned(index(-1, 0)), false)
+  const old = packTown(save).slice(0, 3)
+  const legacy = unpackTown(old)
+  assert.equal(legacy.land, 0)
+  assert.deepEqual(legacy.plots.slice(0, area), plots)
+  const second = unpackTown([...old, [377, 2, 5100, 1200]])
+  assert.deepEqual(second.units, save.units)
+  assert.deepEqual(second.plots.slice(0, area), plots)
+  assert.deepEqual([second.money, second.land, second.clock, second.arrival], [377, 2, 5.1, 1.2])
+})
+
+test('eight purchases each add a district and plots connect across all district seams', () => {
+  const city = town({ ...town().save(), people: 19, money: 999999 })
+  assert.equal(area, 13 * 11)
+  assert.equal(districts.length, 9)
+  const count = () => city.cells.filter((_, i) => city.owned(i)).length
+  assert.equal(count(), area)
+  for (const [k, [dx, dz]] of districts.entries()) {
+    const first = index(dx * cols, dz * rows)
+    if (k) {
+      assert.equal(city.paint(first, 'park'), false)
+      const balance = city.money - city.sale.price
+      assert.ok(city.expand())
+      assert.equal(city.money, balance)
+    }
+    assert.equal(count(), (k + 1) * area)
+    assert.ok(city.paint(first, 'park'))
+    assert.equal(town(unpackTown(packTown(city.save()))).cells[first].type, 'park')
+  }
+  assert.equal(city.expand(), false)
+  assert.equal(city.sale, undefined)
+  for (let x = -cols; x < cols * 2; x++) {
+    for (let z = -rows; z < rows * 2; z++) {
+      const i = index(x, z)
+      assert.deepEqual([col(i), row(i)], [x, z])
+      for (const j of neighbors(i)) {
+        if (j >= 0) assert.ok(neighbors(j).includes(i))
+      }
+    }
+  }
+  assert.equal(index(-cols - 1, 0), -1)
+  assert.equal(index(cols * 2, 0), -1)
+  assert.equal(index(0, -rows - 1), -1)
+  assert.equal(index(0, rows * 2), -1)
+
+  const edge = index(cols - 1, 3)
+  assert.ok(city.paint(edge, 'track'))
+  assert.ok(city.paint(index(cols, 3), 'track'))
+  assert.ok(city.paint(edge, 'train'))
+  const train = city.units.at(-1)
+  play(city, 0.9)
+  assert.equal(train.at, index(cols, 3))
+})
+
+test('moving residents reserves beds through replanning and reload, then frees them on demolition', () => {
+  const city = town()
+  const destination = index(8, 6)
+  for (const id of [0, 1]) {
+    assert.ok(city.pick(id))
+    assert.ok(city.settle(id, destination))
+    assert.equal(city.workers[id].held, false)
+    assert.equal(city.workers[id].home, destination)
+  }
+  assert.ok(city.pick(2))
+  assert.equal(city.settle(2, destination), false)
+  assert.match(city.reason, /spare beds/)
+  city.drop(2)
+  play(city, 12)
+  const copy = town(unpackTown(packTown(city.save())))
+  assert.equal(copy.workers[0].home, destination)
+  assert.equal(copy.workers[1].home, destination)
+  assert.notEqual(copy.workers[2].home, destination)
+  assert.ok(copy.paint(destination, 'erase'))
+  assert.ok(copy.workers.every((w) => w.home !== destination))
+  assert.ok(copy.save().homes.every((id) => id !== destination))
+})
+
+test('cars and trains carry one driver, who can be grabbed again or leave automatically', () => {
+  const city = town()
+  for (const vehicle of city.units.slice()) {
+    assert.ok(city.pick(0))
+    assert.ok(city.settle(0, -1, vehicle))
+    assert.ok(city.pick(1))
+    assert.equal(city.settle(1, -1, vehicle), false)
+    city.drop(1)
+    play(city, 1.5)
+    const rider = city.workers[0]
+    const where = city.travel(vehicle)
+    assert.deepEqual([rider.x, rider.z], [where.x, where.z])
+    assert.equal(rider.ride, vehicle)
+    assert.ok(city.pick(0))
+    assert.equal(rider.ride, null)
+    assert.ok(city.settle(0, -1, vehicle))
+    play(city, 13)
+    assert.equal(rider.ride, null)
+    assert.ok(city.pick(0))
+    assert.ok(city.settle(0, -1, vehicle))
+    assert.ok(city.paint(vehicle.at, 'erase'))
+    assert.equal(rider.ride, null)
+  }
+})
+
+test('a full city and album with twelve vehicles fit in one profile cookie', () => {
+  let written = ''
+  const doc = {
+    location: { protocol: 'https:' },
+    get cookie() {
+      return written.split(';')[0]
+    },
+    set cookie(value) {
+      written = value
+    },
+  }
+  const book = profiles(doc)
+  const mask = (1 << 20) - 1
+  Object.assign(book.current.album, {
+    xp: 999999,
+    sprunki: mask,
+    dino: mask,
+    sprunkiFoil: mask,
+    dinoFoil: mask,
+  })
+  Object.assign(book.current, { hop: 86, blaster: 30, gold: 999999 })
+  const save = town().save()
+  Object.assign(save, { people: 19, money: 999999, land: 8, clock: 7.999, arrival: 4.999, mixed: true })
+  save.plots = save.plots.map(() => ({ type: 'track', progress: 0 }))
+  save.units = Array.from({ length: 12 }, (_, i) => ({ kind: 'track', at: save.plots.length - i - 1 }))
+  save.homes = save.homes.map((_, i) => {
+    const home = 1200 + i
+    save.plots[home] = { type: 'home', progress: 1 }
+    return home
+  })
+  assert.ok(book.city().save(save))
+  assert.ok(written.length < 4096, 'Full cookie uses ' + written.length + ' bytes including attributes')
+  const copy = profiles(doc)
+  assert.deepEqual(copy.city().load(), save)
+  assert.deepEqual(copy.current.album, book.current.album)
 })

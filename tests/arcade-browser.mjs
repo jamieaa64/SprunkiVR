@@ -156,6 +156,7 @@ try {
   await click('games')
   await click('city')
   await page.waitForSelector('#tool-home')
+  await click('tool-home')
   await page.mouse.move(531, 284)
   await page.mouse.down()
   await page.mouse.move(746, 284, { steps: 9 })
@@ -204,25 +205,31 @@ try {
     await menuTap(600, 730)
   }
   // Exercise the world-space controls and game picker with a controller ray.
+  // Select the matching button on the live world-space toolbar.
+  async function buildTool(id) {
+    const tools = await page.locator('#tools button').evaluateAll((nodes) => nodes.map((n) => n.id))
+    const i = tools.indexOf('tool-' + id)
+    assert.ok(i >= 0, id)
+    await press(((i - (tools.length - 1) / 2) * 2.46) / tools.length, 1.405, -1.16)
+  }
+  await buildTool('home')
   // Build a new home one row beyond the road on the right.
   const site = 4 * 13 + 10
   assert.equal((await readTown()).plots[site].type, '')
   await press(0.77, 2, -2.85)
   assert.equal((await readTown()).plots[site].type, 'home')
-  // Ten equally spaced build tools across the 2.46 m toolbar.
-  const buildTool = (i) => press((i - 4.5) * 0.246, 1.405, -1.16)
-  await buildTool(5)
+  await buildTool('land')
   assert.ok(await page.locator('#tool-buy').count())
   await press(0.239, 1.405, -1.16)
-  await buildTool(3)
+  await buildTool('luxury')
   assert.ok(await page.locator('#tool-wheel').count())
   await press(0.7175, 1.405, -1.16)
-  await buildTool(6)
-  await buildTool(9)
+  await buildTool('grab')
+  await buildTool('names')
   assert.equal(await page.getAttribute('#tool-names', 'aria-pressed'), 'true')
   assert.equal(await page.getAttribute('#tool-grab', 'aria-pressed'), 'true')
   await shot('city-xr')
-  await buildTool(7)
+  await buildTool('ride')
   assert.ok(await page.locator('#tool-rideTrain').count())
   await press(-0.478, 1.405, -1.16)
   assert.match(await score(), /Train ride/)

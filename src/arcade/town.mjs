@@ -1,14 +1,28 @@
 import { motion, launch, flight, moving } from '../physics.mjs'
-import { attractions, prices, day, landSales, district, neighbourhood } from './districts.mjs'
+import {
+  attractions,
+  prices,
+  day,
+  landSales,
+  districts,
+  district,
+  neighbourhood,
+  cols,
+  rows,
+} from './districts.mjs'
 import { cast } from '../characters/catalog.mjs'
 // Simulation uses one-metre squares. A vehicle's target is always an adjacent
 // square of the right kind. Dead ends reverse and isolated vehicles wait.
-export const cols = 13,
-  rows = 11
+export { cols, rows }
 export const types = ['home', 'shop', 'park', 'road', 'track', 'fountain', 'wheel']
-export const index = (x, z) => (x < 0 || z < 0 || x >= cols || z >= rows ? -1 : z * cols + x)
-export const col = (i) => i % cols
-export const row = (i) => Math.floor(i / cols)
+export const area = cols * rows
+export const index = (x, z) => {
+  const d = district(x, z)
+  if (d < 0) return -1
+  return d * area + (z - districts[d][1] * rows) * cols + x - districts[d][0] * cols
+}
+export const col = (i) => (i % cols) + districts[Math.floor(i / area)][0] * cols
+export const row = (i) => Math.floor((i % area) / cols) + districts[Math.floor(i / area)][1] * rows
 export const neighbors = (i) =>
   [
     [1, 0],
@@ -19,10 +33,10 @@ export const neighbors = (i) =>
 const zone = (t) => t === 'home' || t === 'shop' || Object.hasOwn(attractions, t)
 const newCell = (type = '', progress = 0) => ({ type, progress })
 function vehicle(kind, at) {
-  return { kind, at, to: at, prev: -1, fraction: 0, turn: 0 }
+  return { kind, at, to: at, prev: -1, fraction: 0, turn: 0, history: [] }
 }
 export function town(saved) {
-  const cells = Array.from({ length: rows * cols }, () => newCell())
+  const cells = Array.from({ length: area * districts.length }, () => newCell())
   const units = []
   let people = 3,
     arrival = 0
@@ -33,13 +47,13 @@ export function town(saved) {
     tax = 0,
     grant = 0,
     reason = ''
-  const level = (i) => district(col(i), row(i))
+  const level = (i) => Math.floor(i / area)
   const owned = (i) => valid(i) && level(i) <= land
   const restored =
     saved &&
-    (saved.version === 1 || saved.version === 2) &&
+    [1, 2, 3].includes(saved.version) &&
     Array.isArray(saved.plots) &&
-    saved.plots.length === cells.length
+    [area, cells.length].includes(saved.plots.length)
   if (
     restored &&
     saved.plots.every(
@@ -52,14 +66,14 @@ export function town(saved) {
     )
   ) {
     saved.plots.forEach((c, i) => (cells[i] = newCell(c.type, c.progress)))
-    if (saved.version === 2) {
+    if (saved.version >= 2) {
       if (Number.isInteger(saved.money) && saved.money >= 0 && saved.money <= 999999) money = saved.money
       if (Number.isInteger(saved.land) && saved.land >= 0 && saved.land <= landSales.length)
         land = saved.land
       if (Number.isFinite(saved.clock) && saved.clock >= 0 && saved.clock < day) clock = saved.clock
       if (Number.isFinite(saved.arrival) && saved.arrival >= 0 && saved.arrival < 5)
         arrival = saved.arrival
-    } else land = landSales.length
+    } else land = 0
     for (const [i, c] of cells.entries()) if (c.type) land = Math.max(land, level(i))
     if (Array.isArray(saved.units))
       for (const v of saved.units.slice(0, 12)) {
@@ -83,6 +97,14 @@ export function town(saved) {
       cells[index(x, z)] = newCell(t, 1)
     units.push(vehicle('track', index(2, 9)), vehicle('road', index(4, 5)))
   }
+  const preferences = Array.from({ length: cast.length }, (_, i) => {
+    const h = saved?.homes?.[i]
+    return valid(h) && cells[h].type === 'home' ? h : -1
+  })
+  const options = {
+    mixed: saved?.mixed === true,
+    info: ['Off', 'On', 'Hover'].includes(saved?.info) ? saved.info : 'Hover',
+  }
   const workers = Array.from({ length: cast.length }, (_, i) => ({
     x: 4 + (i % 5),
     z: i % 2 ? 5 : 7,
@@ -100,13 +122,18 @@ export function town(saved) {
     wait: 0,
     route: [],
     held: false,
+    ride: null,
+    rideTime: 0,
+    mood: 0,
+    face: 0,
     motion: motion(),
   }))
   const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b))
   let stats
   function plan() {
-    stats = neighbourhood(cells, people, distance)
+    stats = neighbourhood(cells, people, distance, preferences)
     for (const [i, entry] of stats.roster.entries()) {
+      if (preferences[i] !== entry.home) preferences[i] = -1
       const w = workers[i]
       if (!w.work && (w.home !== entry.home || w.job !== entry.job || w.play !== entry.play)) w.goal = -1
       Object.assign(w, entry)
@@ -167,8 +194,11 @@ export function town(saved) {
     cells[i] = newCell(tool === 'erase' ? '' : tool)
     for (let k = units.length - 1; k >= 0; k--) {
       const v = units[k]
-      if (v.at === i) units.splice(k, 1)
-      else if (v.to === i) {
+      if (v.history.includes(i)) v.history = []
+      if (v.at === i) {
+        for (const w of workers) if (w.ride === v) w.ride = null
+        units.splice(k, 1)
+      } else if (v.to === i) {
         v.to = v.at
         v.fraction = 0
       }
@@ -217,6 +247,8 @@ export function town(saved) {
     if (v.at !== v.to) {
       v.fraction += dt * (v.kind === 'track' ? 1.24 : 0.98)
       if (v.fraction >= 1) {
+        v.history.unshift(v.at)
+        v.history.length = Math.min(v.history.length, 3)
         v.prev = v.at
         v.at = v.to
         v.fraction -= 1
@@ -227,10 +259,23 @@ export function town(saved) {
       if (!next.length) return
       const routes = next.length === 1 ? next : next.filter((j) => j !== v.prev)
       v.to = routes[v.turn++ % routes.length]
+      // Populate the coaches immediately when loading a train on a continuous track.
+      if (v.kind === 'track' && !v.history.length) {
+        let front = v.to,
+          at = v.at
+        for (let n = 0; n < 2; n++) {
+          const last = neighbors(at).find((i) => i !== front && cells[i]?.type === 'track')
+          if (last === undefined) break
+          v.history.push(last)
+          front = at
+          at = last
+        }
+      }
     }
   }
   // These visual reactions run alongside the existing routes and tax clock.
   function react(w, gesture, seconds) {
+    w.face = 0
     w.gesture = gesture
     w.gestureDuration = seconds
     w.progress = 0
@@ -244,9 +289,17 @@ export function town(saved) {
     const x = col(i) + (building ? 0 : w.offset),
       z = row(i) + 0.46
     const lane = Math.floor(w.x) + 0.5
+    // A pair of unlocked edge districts can surround a locked corner.
+    const across = owned(index(Math.round(w.x), row(i)))
     w.route = [
       { x: lane, z: w.z },
-      { x: lane, z },
+      ...(across
+        ? [{ x: lane, z }]
+        : [
+            { x: lane, z: 5.5 },
+            { x: 6.5, z: 5.5 },
+            { x: 6.5, z },
+          ]),
       { x, z },
     ]
   }
@@ -257,11 +310,44 @@ export function town(saved) {
     w.gesture = ''
     w.progress = 0
   }
-  const bounds = { left: -0.23, right: cols - 0.77, back: -0.23, front: rows - 0.77 }
+  const bounds = {
+    left: -cols - 0.23,
+    right: 2 * cols - 0.77,
+    back: -rows - 0.23,
+    front: 2 * rows - 0.77,
+  }
+  function settle(i, home, vehicle) {
+    const w = workers[i]
+    if (!w?.held) return false
+    if (vehicle && units.includes(vehicle)) {
+      if (workers.some((other) => other.ride === vehicle)) {
+        reason = 'Already has a driver'
+        return false
+      }
+      w.ride = vehicle
+      w.rideTime = 12
+    } else {
+      if (cells[home]?.type !== 'home' || cells[home].progress !== 1) return false
+      const other = workers.slice(0, people).filter((a) => a !== w && a.home === home)
+      if (other.length >= (stats.upgrades.has(home) ? 3 : 2)) {
+        reason = 'No spare beds here'
+        return false
+      }
+      preferences[i] = home
+      plan()
+      w.x = col(home) + w.offset
+      w.z = row(home) + 0.46
+      react(w, 'cheer', 1.6)
+    }
+    w.held = false
+    launch(w.motion, 0)
+    return true
+  }
   function pick(i) {
     const w = workers[i]
     if (!w || i >= people || w.held) return false
     interrupt(w)
+    w.ride = null
     w.held = true
     launch(w.motion, Math.max(0.88, w.motion.height))
     return true
@@ -269,6 +355,7 @@ export function town(saved) {
   function hold(i, x, z, height) {
     const w = workers[i]
     if (!w?.held) return
+    if (!owned(index(Math.round(x), Math.round(z)))) return
     w.x = Math.max(bounds.left, Math.min(bounds.right, x))
     w.z = Math.max(bounds.back, Math.min(bounds.front, z))
     w.motion.height = Math.max(0.6, Math.min(4, height))
@@ -305,7 +392,7 @@ export function town(saved) {
 
     const available = [],
       done = []
-    for (let i = 0; i < cells.length; i++) {
+    for (let i = 0; i < (land + 1) * area; i++) {
       const c = cells[i]
       if (zone(c.type) && c.progress < 1 && !workers.some((w) => w.work && w.goal === i))
         available.push(i)
@@ -313,8 +400,24 @@ export function town(saved) {
     for (let i = 0; i < people; i++) {
       const w = workers[i]
       if (w.held) continue
+      if (w.ride) {
+        const at = travel(w.ride)
+        w.x = at.x
+        w.z = at.z
+        if ((w.rideTime -= dt) > 0) continue
+        w.ride = null
+        w.z += 0.43
+      }
       if (moving(w.motion)) {
+        const x = w.x,
+          z = w.z
         flight(w.motion, w, dt, bounds)
+        if (!owned(index(Math.round(w.x), Math.round(w.z)))) {
+          w.x = x
+          w.z = z
+          w.motion.vx *= -0.4
+          w.motion.vz *= -0.4
+        }
         if (!moving(w.motion)) {
           const at = index(Math.round(w.x), Math.round(w.z))
           if (zone(cells[at]?.type)) w.z = row(at) + 0.46
@@ -336,7 +439,7 @@ export function town(saved) {
       if (dest) {
         const dx = dest.x - w.x,
           dz = dest.z - w.z
-        const speed = w.work ? 2.65 : 1.06 + (i % 4) * 0.105
+        const speed = w.work || w.mood % 4 === 2 ? 2.65 : 1.06 + (i % 4) * 0.105
         const d = Math.hypot(dx, dz)
         if (d <= speed * dt) {
           w.x = dest.x
@@ -345,7 +448,31 @@ export function town(saved) {
           if (!w.route.length) {
             w.wait = 1.2 + (i % 4) * 0.25
             if (!w.work) {
-              if (w.goal === w.play) react(w, 'dance', w.wait)
+              w.mood++
+              // Friends arriving at the same stop can turn to each other for a short chat.
+              const friend = workers.find(
+                (other) =>
+                  other !== w &&
+                  other.goal === w.goal &&
+                  !other.work &&
+                  other.wait > 0 &&
+                  !other.route.length &&
+                  other.gesture !== 'talk' &&
+                  Math.abs(other.x - w.x) > 0.1,
+              )
+              if (friend && w.mood % 2 === 0) {
+                friend.wait = w.wait
+                react(w, 'talk', w.wait)
+                react(friend, 'talk', w.wait)
+                w.face = Math.sign(friend.x - w.x)
+                friend.face = -w.face
+              } else if (w.mood % 2 === 0)
+                react(
+                  w,
+                  ['talk', 'jump', 'angry', 'sad', 'happy'][(i + Math.floor(w.mood / 2)) % 5],
+                  w.wait,
+                )
+              else if (w.goal === w.play) react(w, 'dance', w.wait)
               else if (w.goal === w.home) react(w, 'wave', w.wait)
               else if (w.goal === w.job) react(w, 'clap', w.wait)
             }
@@ -372,6 +499,8 @@ export function town(saved) {
     units,
     workers,
     paint,
+    options,
+    settle,
     owned,
     expand,
     pick,
@@ -407,7 +536,9 @@ export function town(saved) {
       return people
     },
     save: () => ({
-      version: 2,
+      version: 3,
+      ...options,
+      homes: [...preferences],
       money,
       land,
       clock,

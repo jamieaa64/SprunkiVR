@@ -1,3 +1,4 @@
+import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
 import { rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
@@ -26,6 +27,13 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   const pair = room.live
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map((id, i) => {
     const player = hero(world, id)
+    const rex = id === 'E' ? createCompanion() : undefined
+    if (rex) {
+      rex.root.name = "E's T-rex"
+      world.add(rex.root)
+      rex.root.scale.setScalar(1.55)
+    }
+    const trail: { time: number; x: number; y: number }[] = []
     const shield = new T.Mesh(
       new T.TorusGeometry(0.31, 0.028, 6, 28),
       new T.MeshBasicMaterial({ color: '#fff6a2' }),
@@ -36,6 +44,8 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     player.root.add(shield)
     return {
       player,
+      rex,
+      trail,
       feedback: lifeFeedback(world, player, sound),
       shield,
       seat: i,
@@ -131,6 +141,29 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   }
   const groundAt = (x: number) => route.islands.find(([a, b]) => x > a - 0.09 && x < b + 0.09)
   function pose(p: Runner) {
+    // Replay E’s footsteps so her companion follows jumps on host and guest alike.
+    if (p.rex) {
+      const { trail, pos, rex } = p,
+        last = trail.at(-1)
+      if (!last || time < last.time || Math.abs(last.x - pos.x) > 2 || Math.abs(last.y - pos.y) > 2)
+        trail.length = 0
+      if (trail.at(-1)?.time !== time) trail.push({ time, x: pos.x, y: pos.y })
+      while (trail.length > 1 && trail[1].time <= time - 0.24) trail.shift()
+      const target = trail[0]
+      const x =
+        target.x +
+        (Math.abs(target.x - pos.x) < 0.55
+          ? (target.x > pos.x ? 1 : -1) * (0.55 - Math.abs(target.x - pos.x))
+          : 0)
+      const ground = groundAt(x)
+      rex.root.position.set(
+        ground ? x : target.x,
+        Math.max(ground?.[2] ?? -5, target.y) + 0.02,
+        pos.z + 0.32,
+      )
+      rex.root.rotation.y = pos.x < target.x ? -1.03 : 1.03
+      rex.animate(time, Math.abs(target.x - pos.x) > 0.08 ? Math.sin(time * 17) : 0)
+    }
     const ground = groundAt(p.pos.x)
     const { player } = p
     player.shade.visible = !!ground

@@ -62,14 +62,16 @@ export function residentNames(world: T.Group, residents: { root: T.Group; body: 
   const placed: T.Box2[] = []
   const relative = vec()
   const up = vec()
-  const toward = vec()
+  const toward = vec(),
+    right = vec()
   function arrange(cards: Card[], view: { eye: T.Vector3; look: T.Vector3; fov: number }, xr: boolean) {
     // City cameras look down the Z axis. Use the camera's up direction in
     // tabletop coordinates so labels stay upright even during a throw.
     toward.subVectors(view.eye, view.look)
     const distance = toward.length()
     toward.normalize()
-    up.set(0, toward.z, -toward.y)
+    right.set(toward.z, 0, -toward.x).normalize()
+    up.crossVectors(toward, right)
     const pixel = (2 * distance * Math.tan(T.MathUtils.degToRad(view.fov / 2))) / innerHeight
     const height = xr ? 0.46 : clamp(23 * pixel, 0.28, 1.15)
     placed.length = 0
@@ -96,7 +98,7 @@ export function residentNames(world: T.Group, residents: { root: T.Group; body: 
         relative.subVectors(tag.position, view.eye)
         const scale = -relative.dot(toward) / distance
         if (scale <= 0) break
-        const x = relative.x / scale
+        const x = relative.dot(right) / scale
         const y = relative.dot(up) / scale - (under ? height : 0)
         const half = height * (aspect / 2 + 0.05)
         box.min.set(x - half, y)

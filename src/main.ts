@@ -683,7 +683,7 @@ async function start() {
       hovered = home
       view.step(dt, frame, space, games.active || menu.open)
       if (menu.open) menu.controllers(frame)
-      else if (games.active) games.controllers(frame)
+      else if (games.active) games.controllers(frame,space)
     },
     get directTouch() {
       return games.active && !menu.open && (games.mode === 'simon' || games.mode === 'studio')

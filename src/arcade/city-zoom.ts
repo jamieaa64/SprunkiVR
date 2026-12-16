@@ -3,7 +3,7 @@ import { clamp, floor, vec } from './common'
 import { cols, rows } from './town.mjs'
 import './city-zoom.css'
 
-const stops = [1, 1.5, 2, 3, 4]
+const stops = [1 / 3, 0.5, 0.75, 1, 1.5, 2, 3, 4]
 const maxZoom = stops[stops.length - 1]
 const tolerance = 8 // Finger movement in CSS pixels before painting starts.
 
@@ -19,8 +19,51 @@ export function cityZoom(
   panel.setAttribute('aria-label', 'City view')
   panel.hidden = true
   tools.before(panel)
-  const center = vec()
-  let zoom = 1
+  const center = vec(),
+    renderedCenter = vec()
+  let zoom = 1,
+    yaw = 0,
+    minimum = 1
+  const axis = vec(0, 1, 0)
+  function reset() {
+    center.set(0, 0, 0)
+    yaw = 0
+    setZoom(1)
+  }
+  function pan(delta: T.Vector3) {
+    center.add(delta)
+    setZoom(zoom)
+  }
+  // Multiple drag events can use the same rendered ray before the next frame.
+  function dragTo(delta: T.Vector3) {
+    center.copy(renderedCenter).add(delta)
+    setZoom(zoom)
+  }
+  function rotate(angle: number) {
+    yaw += angle
+  }
+  function expand(level: number) {
+    minimum = level ? 1 / 3 : 1
+    setZoom(zoom)
+  }
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (
+        panel.hidden ||
+        !(e.target instanceof HTMLCanvasElement) ||
+        document.querySelector('dialog[open]')
+      )
+        return
+      e.preventDefault()
+      const scale = e.deltaMode ? 16 : 1
+      if (e.ctrlKey) setZoom(zoom * Math.exp(-e.deltaY * scale * 0.006))
+      else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))
+        rotate((e.deltaX || e.deltaY) * scale * 0.006)
+      else pan(vec(0, 0, (clamp(e.deltaY * scale, -200, 200) * 0.013) / zoom).applyAxisAngle(axis, yaw))
+    },
+    { passive: false },
+  )
   function button(id: string, label: string, text: string, action: () => void) {
     const el = document.createElement('button')
     el.id = 'city-zoom-' + id
@@ -34,19 +77,18 @@ export function cityZoom(
     return el
   }
   const more = button('in', 'Zoom in', '+', () => setZoom(stops.find((v) => v > zoom) ?? maxZoom))
-  const fit = button('fit', 'Show whole city', '', () => setZoom(1))
+  const fit = button('fit', 'Reset camera', '', reset)
   const less = button('out', 'Zoom out', '−', () =>
     setZoom(stops[stops.findIndex((v) => v >= zoom) - 1] ?? 1),
   )
   function setZoom(scale: number) {
-    zoom = clamp(scale, 1, maxZoom)
-    // Keep the island within reach. At full view always return to its centre.
-    const limit = Math.min(1, zoom - 1)
-    center.x = clamp(center.x, (-cols / 2) * limit, (cols / 2) * limit)
-    center.z = clamp(center.z, (-rows / 2) * limit, (rows / 2) * limit)
+    zoom = clamp(scale, minimum, maxZoom)
+    const limit = minimum === 1 ? 0.5 : 1.5
+    center.x = clamp(center.x, -cols * limit, cols * limit)
+    center.z = clamp(center.z, -rows * limit, rows * limit)
     const label = Math.round(zoom * 10) / 10 + '×'
     if (fit.textContent !== label) fit.textContent = label
-    less.disabled = fit.disabled = zoom === 1
+    less.disabled = zoom <= minimum
     more.disabled = zoom === maxZoom
   }
   setZoom(1)
@@ -62,7 +104,9 @@ export function cityZoom(
   const anchor = vec(),
     origin = vec(),
     current = vec()
-  let span = 0,
+  let startAngle = 0,
+    initialYaw = 0,
+    span = 0,
     initialZoom = 1
 
   // Project both midpoints with the camera from the start of the gesture.
@@ -74,6 +118,8 @@ export function cityZoom(
     const distance = Math.max(12, a.distanceTo(b))
     midpoint.set((a.x + b.x) / innerWidth - 1, 1 - (a.y + b.y) / innerHeight)
     if (start) {
+      initialYaw = yaw
+      startAngle = Math.atan2(b.y - a.y, b.x - a.x)
       span = distance
       initialZoom = zoom
       origin.copy(center)
@@ -85,8 +131,11 @@ export function cityZoom(
       anchor.copy(current)
       return
     }
-    const next = clamp((initialZoom * distance) / span, 1, maxZoom)
-    center.copy(anchor).addScaledVector(current.sub(origin), -initialZoom / next)
+    const next = clamp((initialZoom * distance) / span, minimum, maxZoom)
+    yaw = initialYaw + startAngle - Math.atan2(b.y - a.y, b.x - a.x)
+    center
+      .copy(anchor)
+      .addScaledVector(current.sub(origin).applyAxisAngle(axis, yaw - initialYaw), -initialZoom / next)
     setZoom(next)
   }
   function cancel() {
@@ -158,18 +207,32 @@ export function cityZoom(
   function frame(eye: T.Vector3, look: T.Vector3) {
     eye
       .sub(look)
+      .applyAxisAngle(axis, yaw)
       .multiplyScalar(1 / zoom)
       .add(center)
+    renderedCenter.copy(center)
     look.copy(center)
   }
   return {
     show,
     frame,
+    pan,
+    dragTo,
+    reset,
+    rotate,
+    expand,
+    overview() {
+      center.set(0, 0, 0)
+      yaw = 0
+      minimum = 1 / 3
+      setZoom(minimum)
+    },
     touch,
     cancel,
     stop() {
       show(false)
-      setZoom(1)
+      minimum = 1
+      reset()
     },
   }
 }

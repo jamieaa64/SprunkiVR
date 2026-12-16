@@ -7,6 +7,7 @@ import { hop } from './hop'
 import { duo } from './duo'
 import { city } from './city'
 import { cityZoom } from './city-zoom'
+import { cityButton, paintCityButton } from './city-tools'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
@@ -179,15 +180,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (el.dataset.caption !== title) {
         el.dataset.caption = title
         const [label, price] = title.split('\n')
-        el.textContent = label
-        if (price) {
-          const small = document.createElement('small')
-          small.textContent = price
-          el.append(small)
+        if (mode === 'city') cityButton(el, id, label, price)
+        else {
+          el.textContent = label
+          if (price) {
+            const small = document.createElement('small')
+            small.textContent = price
+            el.append(small)
+          }
         }
       }
       el.setAttribute('aria-pressed', String(!!selected))
-      pill(900 + (i - actions.length / 2) * w + 7, 126, w - 14, title, selected)
+      const x = 900 + (i - actions.length / 2) * w + 7
+      if (mode === 'city') paintCityButton(c, el, x, w - 14, title, selected)
+      else pill(x, 126, w - 14, title, selected)
     })
     map.needsUpdate = true
   }
@@ -205,6 +211,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     padX = padZ = 0
   }
   function stop() {
+    lastGrip = undefined
     zoom.stop()
     end.clear()
     bar.hidden = false
@@ -274,7 +281,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (!games.has(id))
         games.set(
           id,
-          m === 'city' ? city(parts, zoom.frame) : m === 'hop' ? hop(parts, who) : blaster(parts, who),
+          m === 'city' ? city(parts, zoom) : m === 'hop' ? hop(parts, who) : blaster(parts, who),
         )
       game = games.get(id)!
       if (game.result?.()) game.action('again')
@@ -289,11 +296,34 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     return game.sky
   }
   const pad = (v = 0) => (Math.abs(v) < 0.16 ? 0 : v)
-  function controllers(frame: XRFrame) {
+  let lastGrip: T.Vector3 | undefined,
+    lastAngle = 0
+  function controllers(frame: XRFrame, space: XRReferenceSpace) {
     padX = padZ = 0
     trigger = false
     if (end.active) return
-    for (const src of frame.session.inputSources) {
+    const sources = Array.from(frame.session.inputSources)
+    if (mode === 'city' && !buttons.has('exit')) {
+      const grips = sources.filter((src) => src.gamepad?.buttons[1]?.pressed && src.gripSpace)
+      const [a, b] = grips.map((s) => frame.getPose(s.gripSpace!, space)?.transform.position)
+      if (a && b) {
+        const mid = vec((a.x + b.x) / 2, 0, (a.z + b.z) / 2)
+        const angle = Math.atan2(b.z - a.z, b.x - a.x)
+        if (lastGrip) {
+          const delta = angle - lastAngle
+          zoom.rotate(T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.05, 0.05))
+          zoom.pan(
+            lastGrip
+              .sub(mid)
+              .multiplyScalar(1 / table.scale.x)
+              .applyAxisAngle(vec(0, 1, 0), -table.rotation.y),
+          )
+        }
+        lastGrip = mid
+        lastAngle = angle
+      } else lastGrip = undefined
+    } else lastGrip = undefined
+    for (const src of sources) {
       if (src.handedness === 'left') {
         padX = pad(src.gamepad?.axes[2])
         padZ = pad(src.gamepad?.axes[3])
@@ -367,7 +397,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       mode === 'blaster' && buttons.has('start')
         ? 'xz'
         : mode === 'city' && buttons.has('exit')
-          ? 'x'
+          ? buttons.has('roomTurn')
+            ? 'xz'
+            : 'x'
           : undefined
     stick.show(xr ? undefined : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
@@ -406,7 +438,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       const pitch = Math.asin((eye.y - look.y) / distance)
       table.rotation.set(
         ride ? 0 : pitch - 0.285,
-        ride ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
+        ride || mode === 'city' ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
         0,
       )
       const scale = ride ? 1.55 : 4.45 / distance
@@ -427,7 +459,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.position.copy(eye)
       camera.lookAt(look)
       const near = ride ? 0.03 : 0.35
-      if (camera.fov !== fov || camera.near !== near) {
+      const far = mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
+      if (camera.fov !== fov || camera.near !== near || camera.far !== far) {
+        camera.far = far
         camera.near = near
         camera.fov = fov
         camera.updateProjectionMatrix()

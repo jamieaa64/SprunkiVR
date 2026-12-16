@@ -14,6 +14,7 @@ export const prices = {
 export const landSales = [
   { people: 6, price: 100 },
   { people: 12, price: 240 },
+  ...[14, 15, 16, 17, 18, 19].map((people, i) => ({ people, price: 300 + 60 * i })),
 ]
 export const day = 8
 export const attractions = {
@@ -22,15 +23,29 @@ export const attractions = {
   wheel: { seats: 9, radius: 5 },
 }
 
+// Keep the original island first so old vehicle, home and plot IDs stay valid.
+export const cols = 13,
+  rows = 11
+export const districts = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+]
 export function district(x, z) {
-  if (x === 0 || x === 12 || z === 0 || z === 10) return 2
-  if (x === 1 || x === 11 || z === 1 || z === 9 || z === 5) return 0
-  return x === 2 || z === 2 || z === 8 ? 1 : 0
+  const a = Math.floor(x / cols),
+    b = Math.floor(z / rows)
+  return districts.findIndex(([dx, dz]) => dx === a && dz === b)
 }
 
 // Build a roster when zoning or occupancy changes, never per animation frame.
 // Each bed, job and leisure place can be claimed by only one resident.
-export function neighbourhood(cells, people, distance) {
+export function neighbourhood(cells, people, distance, preferred = []) {
   const houses = [],
     jobs = [],
     venues = []
@@ -77,17 +92,24 @@ export function neighbourhood(cells, people, distance) {
   )
   const fun = beds.filter((b) => b.fun >= 0).length
   const capacity = Math.min(jobs.length, fun)
+  // Reserve a requested bed before assigning the remaining homes. Reuse its leisure slot.
+  const reserved = Array.from({ length: people }, (_, i) => {
+    const k = beds.findIndex((b) => b.home === preferred[i])
+    return k < 0 ? undefined : beds.splice(k, 1)[0]
+  })
+  for (let i = 0; i < people; i++) reserved[i] ??= beds.shift()
   const jobCount = jobs.length
   const roster = []
   let income = 0
   for (let n = 0; n < people; n++) {
-    const home = beds[n]?.home ?? -1,
-      play = beds[n]?.fun ?? -1
+    const home = reserved[n]?.home ?? -1,
+      play = reserved[n]?.fun ?? -1
     if (home >= 0) jobs.sort((a, b) => distance(a, home) - distance(b, home))
     const job = jobs.shift() ?? -1
     if (job >= 0 && home >= 0) income += 2 + Number(play >= 0) + Number(upgrades.has(home))
     roster.push({ home, job, play })
   }
-  const need = beds.length <= capacity ? 'Homes' : jobCount <= capacity ? 'Jobs' : 'Fun near homes'
-  return { beds: beds.length, jobs: jobCount, fun, capacity, need, income, upgrades, roster }
+  const total = beds.length + reserved.filter(Boolean).length
+  const need = total <= capacity ? 'Homes' : jobCount <= capacity ? 'Jobs' : 'Fun near homes'
+  return { beds: total, jobs: jobCount, fun, capacity, need, income, upgrades, roster }
 }

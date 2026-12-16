@@ -1,6 +1,10 @@
 import * as T from 'three'
-import { cottage, wild, attraction, site } from './buildings'
-import { prices, district, attractions } from './districts.mjs'
+import { house } from './city-house'
+import { sign, occupancy, guests, carriage } from './city-life'
+import { resources } from '../characters/resources'
+import type { cityZoom } from './city-zoom'
+import { cottage, attraction, site } from './buildings'
+import { prices, districts, attractions } from './districts.mjs'
 import { spring, releaseMotion } from '../physics.mjs'
 import { town, neighbors, index, col, row, rows, cols } from './town.mjs'
 import {
@@ -11,8 +15,8 @@ import {
   clamp,
   disk,
   floor,
-  group,
   pine,
+  group,
   skies,
   vec,
   type Game,
@@ -25,8 +29,10 @@ import { residentNames } from './city-names'
 
 const halfX = (cols - 1) / 2,
   halfZ = (rows - 1) / 2
+const feelings: Record<string, string> = { talk: '💬', angry: '😡', happy: '😄', sad: '😢' }
 const terrain = new Map<string, T.Group>()
 const tools: Button[] = [
+  ['auto', 'Move'],
   ['home', 'Homes'],
   ['shop', 'Jobs'],
   ['park', 'Park'],
@@ -52,6 +58,7 @@ const leisure: Button[] = [
   ['build', 'Back'],
 ]
 const hints: Record<string, string> = {
+  auto: 'Drag to pan or move a friend · Double tap a home or vehicle',
   home: '2 beds per house',
   shop: '3 jobs per shop',
   park: 'Fun for 5 within 4 tiles',
@@ -180,22 +187,28 @@ function vehicle(rail: boolean) {
   return bake(g)
 }
 
-export function city(
-  { pack, sound, book }: Parts,
-  zoom: (eye: T.Vector3, look: T.Vector3) => void,
-): Game {
+export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
   const model = town(saves.load()),
-    world = new T.Group(),
+    scene = new T.Group(),
+    world = group(scene),
     land = group(world)
+  const interior = house(scene)
+  const stroll = guests(world)
+  function residentPack(i: number) {
+    if (!model.options.mixed) return pack
+    return resources(i % 2 === 1 ? 'dino' : 'sprunki')
+  }
+  let cards = model.workers.map((_, i) => residentPack(i).cards[i])
   const save = () => {
     if (!saves.save(model.save())) info('Save unavailable on this browser')
   }
-  const plots = model.cells.map((_, i) => group(world, col(i) - halfX, 0, row(i) - halfZ))
-  const settling = plots.map(() => spring(18, 8))
+  // Empty lots share the district mesh. Only active buildings need an
+  // object in the scene graph and an individual construction spring.
+  const plots = new Map<number, { root: T.Group; settling: ReturnType<typeof spring> }>()
   const vehicles = new Map<(typeof model.units)[number], T.Group>()
   const residents = model.workers.map((w, i) => {
-    const body = pack.figure(i)
+    const body = residentPack(i).figure(i)
     const root = group(world)
     body.scale.setScalar(0.79)
     root.add(body)
@@ -205,10 +218,13 @@ export function city(
     ball(hat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
     bake(hat)
     let gesture: ReturnType<typeof crowdGestures> | undefined
-    return { root, body, w, hat, shade, gesture }
+    const emotion = group(root, 0, 0.96, 0)
+    return { root, body, w, hat, shade, gesture, emotion, mood: '' }
   })
   const names = residentNames(world, residents)
   function residentsName(text: string) {
+    if (model.options.mixed)
+      return text.replaceAll('Sprunkis', 'neighbours').replaceAll('Sprunki', 'neighbour')
     return pack.key === 'dino'
       ? text.replaceAll('Sprunkis', 'dinosaurs').replaceAll('Sprunki', 'dinosaur')
       : text
@@ -219,31 +235,51 @@ export function city(
     box(marker, '#fffead', 0, 0.127, s * 0.5, 1, 0.058, 0.045)
   }
   marker.visible = false
-  box(land, '#4a9878', 0, -0.5, 0, cols + 0.22, 0.81, rows + 0.22)
-  box(land, '#9bdb59', 0, -0.109, 0, cols + 0.27, 0.19, rows + 0.27)
-  model.cells.forEach((_, i) => {
-    const x = col(i) - halfX,
-      z = row(i) - halfZ
-    box(land, i % 2 ? '#a4e26a' : '#afe572', x, -0.036, z, 0.965, 0.072, 0.965)
-    if (Math.abs(x) === halfX || Math.abs(z) === halfZ) {
-      if (i % 3 === 0) pine(land, x, 0, z, 0.71)
-      else ball(land, '#54bc69', x, 0.04, z, 0.19, 0.18, 0.19)
-    }
+  const districtTile = new T.Group()
+  box(districtTile, '#498a69', 0, -0.39, 0, cols, 0.68, rows)
+  box(districtTile, '#78bf49', 0, -0.057, 0, cols, 0.09, rows)
+  for (let x = -halfX; x <= halfX; x++)
+    for (let z = -halfZ; z <= halfZ; z++)
+      box(districtTile, (x + z) % 2 ? '#a4e26a' : '#afe572', x, -0.036, z, 0.965, 0.072, 0.965)
+  bake(districtTile)
+  const islands = districts.map(([x, z]) => {
+    const g = districtTile.clone()
+    g.position.set(x * cols, 0, z * rows)
+    land.add(g)
+    return g
   })
-  // Trees on the rim are only scenery outside the buildable grid.
-  land.children.forEach((m) => {
-    if (m.position.y > 0) {
-      if (Math.abs(m.position.x) === halfX) m.position.x *= 1.145
-      if (Math.abs(m.position.z) === halfZ) m.position.z *= 1.17
-    }
-  })
-  box(land, '#78c447', 0, -0.287, 0, cols + 2.86, 0.53, rows + 2.84)
-  box(land, '#4fccea', 0, -0.68, 0, 68, 0.41, 68)
-  bake(land)
-  skies(world)
+  box(land, '#4fccea', 0, -0.68, 0, 114, 0.41, 114)
+  // The beach follows the bought land. Opening a district removes the
+  // shared shoreline so roads and rails can cross the seam.
+  const shores = districts.map(([x, z]) =>
+    [0, 1, 2, 3].map((side) => {
+      const g = group(land, x * cols, 0, z * rows)
+      g.rotation.y = (side * Math.PI) / 2
+      const length = side % 2 ? rows : cols,
+        edge = (side % 2 ? cols : rows) / 2
+      const trim = group(g)
+      box(trim, '#ffdf95', 0, -0.29, edge + 0.23, length + 0.44, 0.32, 0.48)
+      box(trim, '#95f3ec', 0, -0.432, edge + 0.63, length + 0.94, 0.064, 0.43)
+      for (let i = 0; i < length; i++) {
+        const u = i - (length - 1) / 2
+        if ((i + side) % 4 === 0) pine(trim, u, -0.14, edge + 0.16, 0.44 + (i % 3) * 0.08)
+        else if ((i + side) % 3 === 0) ball(trim, '#49aa75', u, -0.043, edge + 0.12, 0.2, 0.15, 0.17)
+        if (i % 3 === 1) box(trim, '#b5f9ef', u, -0.46, edge + 1.12 + (i % 4) * 0.28, 0.49, 0.028, 0.066)
+      }
+      bake(trim)
+      return g
+    }),
+  )
+  const hills = group(world)
+  skies(hills)
+  hills.scale.set(2.1, 1, 2.1)
   const ring = new T.RingGeometry(0.55, 0.609, 32)
   ring.rotateX(-Math.PI / 2)
-  const reach = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ color: '#fff58c' }), plots.length)
+  const reach = new T.InstancedMesh(
+    ring,
+    new T.MeshBasicMaterial({ color: '#fff58c' }),
+    model.cells.length,
+  )
   reach.frustumCulled = false
   reach.count = 0
   world.add(reach)
@@ -291,32 +327,45 @@ export function city(
     }
     pay.instanceMatrix.needsUpdate = true
   }
-  const wilderness = [group(world), group(world)]
+  const preview = group(world)
+  box(preview, '#ffe469', 0, 0.03, 0, cols, 0.07, rows)
+  const here = sign('＋ 143')
+  here.position.y = 0.6
+  here.scale.multiplyScalar(5)
+  preview.add(here)
   function refreshLand() {
-    for (const [k, g] of wilderness.entries()) g.visible = model.land <= k
-  }
-  plots.forEach((_, i) => {
-    const x = col(i),
-      z = row(i),
-      tier = district(x, z)
-    if (!tier) return
-    const plot = wild((i * 7 + row(i)) % 4)
-    plot.position.set(x - halfX, 0, z - halfZ)
-    wilderness[tier - 1].add(plot)
-  })
-  for (const g of wilderness) {
-    bake(g)
-    const patch = g.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
-    patch.material = patch.material.clone()
+    islands.forEach((g, i) => (g.visible = i <= model.land))
+    shores.forEach((edges, i) =>
+      edges.forEach((g, k) => {
+        const [x, z] = districts[i]
+        g.visible =
+          i <= model.land &&
+          !districts.some(
+            ([a, b], n) => n <= model.land && a === x + [0, 1, 0, -1][k] && b === z + [1, 0, -1, 0][k],
+          )
+      }),
+    )
+    zoom.expand(model.land)
   }
   function lightExpansion(on: boolean) {
-    wilderness.forEach((patch, i) => {
-      const surface = patch.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
-      surface.material.emissive.set(on && i === model.land ? '#8e7826' : '#000000')
-    })
+    const next = districts[model.land + 1]
+    preview.visible = !!next && on
+    if (preview.visible) preview.position.set(next[0] * cols, 0, next[1] * rows)
   }
+  lightExpansion(false)
   refreshLand()
-  const stages = plots.map(() => -1)
+  const signs = new Map<number, T.Sprite>()
+  let hover = -1,
+    lastStats = model.stats
+  function showInfo() {
+    for (const [i, s] of signs) {
+      s.visible =
+        !onboard && (model.options.info === 'On' || (model.options.info === 'Hover' && hover === i))
+      if (lastStats !== model.stats) s.material = sign(occupancy(model, i)).material
+    }
+    lastStats = model.stats
+  }
+  const stages = model.cells.map(() => -1)
   const wheels = new Map<number, T.Object3D>()
   function stage(i: number) {
     const { progress, type } = model.cells[i]
@@ -327,14 +376,23 @@ export function city(
   function redraw(i: number) {
     if (i < 0) return
     const { type } = model.cells[i]
-    const cell = plots[i]
-    cell.clear()
+    let plot = plots.get(i)
+    signs.delete(i)
     wheels.delete(i)
-    settling[i].reset()
-    cell.rotation.z = 0
-    cell.scale.y = 1
     const s = (stages[i] = stage(i))
-    if (!type) return
+    if (!type) {
+      plot?.root.removeFromParent()
+      plots.delete(i)
+      return
+    }
+    if (!plot) {
+      plot = { root: group(world, col(i) - halfX, 0, row(i) - halfZ), settling: spring(18, 8) }
+      plots.set(i, plot)
+    }
+    const cell = plot.root
+    cell.clear()
+    plot.settling.reset()
+    cell.scale.y = 1
     if (s < 0) {
       const links = neighbors(i).reduce(
         (mask, j, k) => (model.cells[j]?.type === type ? mask | (1 << k) : mask),
@@ -345,20 +403,29 @@ export function city(
     }
     if (s < 3) cell.add(site(type, s))
     else {
-      if (type === 'home') cell.add(cottage(i % 3, s === 4))
+      if (type === 'home') cell.add(cottage((i + Math.floor(i / cols)) % 6, s === 4))
       else if (type === 'wheel' || type === 'fountain') {
         const a = attraction(type)
         cell.add(a)
         if (type === 'wheel') wheels.set(i, a.getObjectByName('wheel')!)
       } else cell.add(tile(type, 0))
+      const label = sign(occupancy(model, i))
+      label.position.set(0, s === 4 ? 1.64 : type === 'wheel' ? 1.84 : 1.29, 0)
+      label.visible = false
+      signs.set(i, label)
+      cell.add(label)
       shadow(cell, 0.08, 0.012, 0.058, 1.15, 1.07)
     }
   }
-  plots.forEach((_, i) => redraw(i))
+  model.cells.forEach((c, i) => {
+    if (c.type) redraw(i)
+  })
+  const coaches = new Map<T.Group, T.Group[]>()
   function sync() {
     for (const [v, m] of vehicles)
       if (!model.units.includes(v)) {
-        world.remove(m)
+        world.remove(m, ...(coaches.get(m) ?? []))
+        coaches.delete(m)
         vehicles.delete(v)
       }
     for (const v of model.units)
@@ -367,12 +434,17 @@ export function city(
         shadow(m, 0, 0.004, 0.027, 0.9, 1.2)
         vehicles.set(v, m)
         world.add(m)
+        if (v.kind === 'track') {
+          const cars = [carriage(), carriage()]
+          coaches.set(m, cars)
+          world.add(...cars)
+        }
         m.rotation.y = Math.PI / 2
       }
   }
   sync()
   let page = 'build',
-    tool = 'home',
+    tool = 'auto',
     drag = -1,
     time = 0,
     notice = 0,
@@ -402,7 +474,7 @@ export function city(
       redraw(i)
       neighbors(i).forEach(redraw)
       sync()
-      if (tool !== 'erase') settling[i].kick(4.2)
+      if (tool !== 'erase') plots.get(i)?.settling.kick(4.2)
       sound(tool === 'erase' ? 180 : 400, 610, 0.087)
       save()
     } else if (model.reason) info(model.reason)
@@ -422,6 +494,42 @@ export function city(
   const center = vec(),
     lift = new T.Plane(vec(0, 1, 0), -1.18),
     point = vec()
+  function vehicleAt(ray: T.Ray, range = 0.47) {
+    let which: typeof onboard
+    for (const [v, body] of vehicles) {
+      for (const m of [body, ...(coaches.get(body) ?? [])]) {
+        if (!m.visible) continue
+        center.copy(m.position)
+        center.y += 0.31
+        const d = ray.distanceToPoint(center)
+        if (d < range) {
+          which = v
+          range = d
+        }
+      }
+    }
+    return which
+  }
+  function homeAt(ray: T.Ray) {
+    let choice = -1,
+      best = 0.49
+    for (const i of signs.keys()) {
+      if (model.cells[i].type !== 'home') continue
+      center.copy(plots.get(i)!.root.position)
+      center.y += model.stats.upgrades.has(i) ? 0.58 : 0.41
+      const d = ray.distanceToPoint(center)
+      if (d < best) {
+        choice = i
+        best = d
+      }
+    }
+    return choice
+  }
+  let dropHome = -1,
+    dropVehicle: typeof onboard,
+    lastTap = 0,
+    tapped: unknown,
+    anchor: T.Vector3 | undefined
   function pick(ray: T.Ray) {
     let best = tool === 'grab' ? 0.53 : 0.255,
       choice = -1
@@ -438,13 +546,14 @@ export function city(
     }
     if (choice < 0 || !model.pick(choice)) return false
     held = choice
+    dropHome = -1
+    dropVehicle = undefined
     gripHeight = ray.origin.y
     showCatchment(-1)
     drag = -1
     notice = 0
     marker.visible = false
     samples = releaseMotion()
-    moveHeld(ray)
     sound(390, 680, 0.095)
     return true
   }
@@ -454,6 +563,14 @@ export function city(
     const height = clamp(1.18 + ray.origin.y - gripHeight, 0.62, 3.6)
     lift.constant = -height
     if (!ray.intersectPlane(lift, point)) return
+    dropVehicle = vehicleAt(ray, 0.57)
+    dropHome = homeAt(ray)
+    hover = dropHome
+    marker.visible = !!dropVehicle || dropHome >= 0
+    if (marker.visible)
+      marker.position.copy(
+        dropVehicle ? vehicles.get(dropVehicle)!.position : plots.get(dropHome)!.root.position,
+      )
     const w = model.workers[held]
     model.hold(held, point.x + halfX, point.z + halfZ, height)
     samples.sample(w.x, height, w.z, performance.now() / 1000)
@@ -466,7 +583,14 @@ export function city(
       speed.vz *= 1.65
       speed.vy = clamp(speed.vy + Math.hypot(speed.vx, speed.vz) * 0.68, -3, 5)
     }
-    model.drop(held, speed)
+    if ((dropVehicle || dropHome >= 0) && model.settle(held, dropHome, dropVehicle)) {
+      info(dropVehicle ? 'All aboard!' : 'Moved in!')
+      save()
+    } else {
+      if (dropVehicle || dropHome >= 0) info(model.reason)
+      model.drop(held, speed)
+    }
+    marker.visible = false
     sound(speed ? 720 : 440, 250, 0.18)
     held = -1
   }
@@ -479,7 +603,7 @@ export function city(
       : 'Build more ' + model.stats.need.toLowerCase() + ' to grow'
   }
   function ledger() {
-    if (onboard) return []
+    if (onboard || interior.room.visible) return []
     const { beds, jobs, fun, income } = model.stats
     return [
       '$' + model.money,
@@ -491,11 +615,12 @@ export function city(
     ]
   }
   function status() {
+    if (interior.room.visible) return interior.status()
     if (onboard) return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
     if (held >= 0) {
       const w = model.workers[held]
       return (
-        pack.cards[held].name +
+        cards[held].name +
         ' · ' +
         (w.home < 0 ? 'Needs a home' : w.job < 0 ? 'Needs a job' : w.play < 0 ? 'Needs fun' : 'Happy') +
         ' · Release to drop'
@@ -505,15 +630,24 @@ export function city(
     if (page === 'land') {
       const sale = model.sale
       return sale
-        ? residentsName('Next expansion · ' + sale.people + ' Sprunkis and $' + sale.price)
+        ? residentsName(
+            'District ' + (model.land + 2) + '/9 · ' + sale.people + ' Sprunkis and $' + sale.price,
+          )
         : 'You own the whole island'
     }
     return (
-      residentsName(hints[tool]) +
-      (page === 'build' && tool !== 'grab' && tool !== 'erase' ? ' · ' + growth() : '')
+      residentsName(hints[tool] ?? 'Select a tool') +
+      (page === 'build' && tool !== 'auto' && tool !== 'grab' && tool !== 'erase'
+        ? ' · ' + growth()
+        : '')
     )
   }
   function controls(): Button[] {
+    if (interior.room.visible)
+      return [
+        ['roomTurn', 'Turn'],
+        ['exit', 'Leave house'],
+      ]
     if (onboard) return [['exit', 'Leave ride', true]]
     if (tool === 'ride')
       return [
@@ -535,51 +669,98 @@ export function city(
       id === tool,
     ])
     if (page === 'build') buttons.push(['names', 'Names', book.current.cityNames])
+    if (page === 'build')
+      buttons.push(
+        ['info', 'Info\n' + model.options.info, model.options.info !== 'Off'],
+        ['mixed', 'Dinos +', model.options.mixed],
+        ['reset', 'Reset'],
+      )
     return buttons
   }
+  function changeCast() {
+    cards = model.workers.map((_, i) => residentPack(i).cards[i])
+    residents.forEach((r, i) => {
+      r.root.remove(r.body)
+      r.gesture = undefined
+      r.body = residentPack(i).figure(i)
+      r.body.scale.setScalar(0.79)
+      r.root.add(r.body)
+    })
+    for (let i = 0; i < model.people; i++) book.collect(residentPack(i).key, i)
+  }
   return {
-    world,
+    world: scene,
     sky: '#77d9ff',
     title: 'Sprunki City',
     recast(next) {
+      refreshLand()
       if (next.key !== pack.key) {
         pack = next
-        residents.forEach((r, i) => {
-          r.root.remove(r.body)
-          r.gesture = undefined
-          r.body = pack.figure(i)
-          r.body.scale.setScalar(0.79)
-          r.root.add(r.body)
-        })
+        changeCast()
       }
-      for (let i = 0; i < model.people; i++) book.collect(pack.key, i)
+      for (let i = 0; i < model.people; i++) book.collect(residentPack(i).key, i)
     },
     get help() {
       return residentsName(
-        'Tap Names to show or hide your neighbours’ names. Pinch with two fingers to zoom. Drag both fingers to move around the map. Tap the zoom number to show the whole city. Build houses for 2 and shops for 3 jobs. A park gives 5 nearby residents a place to play. Workers pay tax every 8 seconds. Fun + adds fountains and big wheels that improve nearby homes and bring more Sprunkis. Buy land at 6 and 12 residents. Use Transit for roads, rail and vehicles, then Ride for a first-person view. Grab a Sprunki and flick to throw. In VR, hold the trigger or pinch to pick up.',
+        'Move lets you drag the map or a neighbour. Drop a friend on a home with a free bed or on a vehicle. Double tap a house or vehicle to go inside. Walk with WASD, arrows or the stick. Drag a toy to toss it.\n\nPinch to zoom, twist to rotate, scroll to pan or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Fun + upgrades nearby homes. Land adds a full district. Dinos + mixes the two casts.',
       )
     },
     controls,
     ledger,
     status,
     action(k) {
+      anchor = undefined
+      tapped = undefined
+      if (k === 'roomTurn') {
+        interior.turn()
+        return
+      }
+      if (k === 'exit' && interior.room.visible) {
+        interior.release()
+        interior.room.visible = false
+        world.visible = true
+        return
+      }
+      if (k === 'reset') {
+        zoom.reset()
+        return
+      }
+      if (k === 'info') {
+        model.options.info = ({ Hover: 'Off', Off: 'On', On: 'Hover' } as Record<string, string>)[
+          model.options.info
+        ]
+        save()
+        return
+      }
+      if (k === 'mixed') {
+        model.options.mixed = !model.options.mixed
+        changeCast()
+        save()
+        return
+      }
       if (k === 'names') {
         book.toggleNames('cityNames')
         return
       }
       letGo()
-      lightExpansion(k === 'land')
+      if (k === 'land') zoom.overview()
+      if (page === 'land' && k === 'build') {
+        zoom.reset()
+        refreshLand()
+      }
+      lightExpansion(k === 'land' || k === 'buy')
       showCatchment(-1)
       drag = -1
       marker.visible = false
       notice = 0
       if (k === 'buy') {
         if (model.expand()) {
+          lightExpansion(false)
           refreshLand()
           save()
           sound(480, 1320, 0.43)
           page = 'build'
-          tool = 'home'
+          tool = 'auto'
           info('New land is ready to build on!')
         } else info(model.reason)
         return
@@ -594,11 +775,11 @@ export function city(
         onboard = undefined
         cab.visible = false
         page = 'build'
-        tool = 'home'
+        tool = 'auto'
       } else if (k === 'land' || k === 'travel' || k === 'luxury') {
         page = k
-        tool = k === 'travel' ? 'road' : k === 'luxury' ? 'fountain' : 'land'
-      } else tool = k
+        tool = k === 'land' ? 'land' : 'auto'
+      } else tool = k === tool ? 'auto' : k
       marker.children.forEach((m) => {
         ;(m as T.Mesh).material = highlight(colors[tool] ?? '#fffcdc')
       })
@@ -606,9 +787,41 @@ export function city(
       drag = -1
     },
     point(ray, down) {
+      if (interior.room.visible) return interior.point(ray, down)
       if (onboard || page === 'land') return
       if (held >= 0) return moveHeld(ray)
-      if (down && tool !== 'ride' && tool !== 'erase' && pick(ray)) return
+      const ground = ray.intersectPlane(floor, point)
+      hover = homeAt(ray)
+      if (hover < 0 && ground) hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
+      if (tool === 'auto') {
+        marker.visible = false
+        if (down) {
+          const vehicle = vehicleAt(ray),
+            home = homeAt(ray)
+          const target = vehicle ?? home,
+            now = performance.now()
+          if (target !== -1 && target === tapped && now - lastTap < 520) {
+            tapped = undefined
+            if (vehicle) return ride(vehicle)
+            const who = Math.max(
+              0,
+              model.workers.findIndex((w) => w.home === home),
+            )
+            interior.start(residentPack(who).figure(who), model.stats.upgrades.has(home) ? 3 : 2)
+            world.visible = false
+            return
+          }
+          tapped = target
+          lastTap = now
+          if (pick(ray)) return
+          anchor = ground?.clone()
+        } else if (anchor && ground) {
+          if (anchor.distanceTo(ground) > 0.15) tapped = undefined
+          zoom.dragTo(anchor.clone().sub(ground))
+        }
+        return
+      }
+      if (down && tool === 'grab' && pick(ray)) return
       if (tool === 'grab') {
         marker.visible = false
         if (down) info('Aim for a Sprunki and hold')
@@ -627,15 +840,7 @@ export function city(
       }
       marker.position.set(x - halfX, 0, z - halfZ)
       if (tool === 'ride' && down) {
-        let best = 0.82,
-          pick
-        for (const [v, m] of vehicles) {
-          const d = ray.distanceToPoint(m.position.clone().add(vec(0, 0.28, 0)))
-          if (d < best) {
-            best = d
-            pick = v
-          }
-        }
+        const pick = vehicleAt(ray, 0.82)
         if (pick) ride(pick)
         else info('Tap a moving car or train')
         return
@@ -649,24 +854,31 @@ export function city(
         while (drag !== i) {
           const dx = x - col(drag),
             dz = z - row(drag)
-          drag += Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : cols * Math.sign(dz)
+          drag =
+            Math.abs(dx) > Math.abs(dz)
+              ? index(col(drag) + Math.sign(dx), row(drag))
+              : index(col(drag), row(drag) + Math.sign(dz))
           edit(drag)
         }
       }
     },
     pan(dx) {
+      if (interior.room.visible) interior.pan(dx)
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {
+      anchor = undefined
+      interior.release()
       letGo()
       drag = -1
     },
     camera(aspect, xr) {
+      if (interior.room.visible) return interior.camera()
       names.layer.visible = book.current.cityNames && !onboard
       if (!onboard) {
         const view = board(aspect, 7.27, 7.14, 0.935, 34)
-        if (!xr) zoom(view.eye, view.look)
-        if (names.layer.visible) names.arrange(pack.cards, view, xr)
+        zoom.frame(view.eye, view.look)
+        if (names.layer.visible) names.arrange(cards, view, xr)
         return view
       }
       const m = vehicles.get(onboard)!
@@ -678,19 +890,26 @@ export function city(
     update(dt, input) {
       notice -= dt
       time += dt
+      if (interior.room.visible) {
+        interior.update(dt, input, time)
+        return
+      }
+      if (!onboard && page !== 'land' && (input.x || input.z))
+        zoom.pan(vec(input.x * dt * 5, 0, input.z * dt * 5))
+      stroll(time)
       nextSave -= dt
       const before = model.people
       const done = model.step(dt)
       payday(dt)
       if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
       if (before !== model.people) {
-        book.collect(pack.key, model.people - 1)
-        info(pack.cards[model.people - 1].name + ' moved in!')
+        book.collect(residentPack(model.people - 1).key, model.people - 1)
+        info(cards[model.people - 1].name + ' moved in!')
         sound(660, 1120, 0.19)
       }
       if (model.tax || model.grant || before !== model.people) save()
       if (done.length) {
-        for (const i of done) settling[i].kick(5.8)
+        for (const i of done) plots.get(i)?.settling.kick(5.8)
         sound(530, 960, 0.24)
         save()
       }
@@ -698,20 +917,36 @@ export function city(
         nextSave = 5
         save()
       }
-      model.cells.forEach(({ type }, i) => {
-        if (!type) return
+      for (const [i, { root, settling }] of plots) {
         if (stage(i) !== stages[i]) {
           redraw(i)
-          settling[i].kick(stages[i] >= 3 ? 5 : 2)
+          settling.kick(stages[i] >= 3 ? 5 : 2)
         }
-        plots[i].scale.y = 1 + settling[i].step(dt)
-      })
+        root.scale.y = 1 + settling.step(dt)
+      }
+      showInfo()
       for (const wheel of wheels.values()) wheel.rotation.z = -time * 0.68
       residents.forEach((resident, i) => {
         const { root, body, hat, w, shade } = resident
         shade.visible = i < model.people
         root.visible = i < model.people
         if (!root.visible) return
+        const mood = feelings[w.gesture] ?? ''
+        if (mood !== resident.mood) {
+          resident.mood = mood
+          resident.emotion.clear()
+          if (mood) resident.emotion.add(sign(mood))
+        }
+        if (w.ride) {
+          const m = vehicles.get(w.ride)!
+          root.position.copy(m.position).y += 0.42
+          root.rotation.set(0, m.rotation.y, 0)
+          body.scale.setScalar(0.96)
+          shade.visible = hat.visible = false
+          root.visible = w.ride !== onboard
+          resident.gesture?.()
+          return
+        }
         const x = w.x - halfX,
           z = w.z - halfZ
         const cell = model.cells[index(Math.round(w.x), Math.round(w.z))]
@@ -725,8 +960,8 @@ export function city(
           base + height + (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0),
           z,
         )
-        if (pack.key === 'sprunki' && w.gesture) {
-          const card = pack.cards[i]
+        if (w.gesture) {
+          const card = cards[i]
           resident.gesture ??= crowdGestures(body, card.color, card.id)
           resident.gesture(w.gesture, w.progress)
         } else resident.gesture?.()
@@ -739,7 +974,7 @@ export function city(
             : w.work && !w.walking
               ? 0.29 * Math.sin(time * 9)
               : 0.088 * Math.cos(time * 5 + i)
-        root.rotation.y = 0.54 * Math.sin(time * 1.5 + i)
+        root.rotation.y = w.gesture === 'talk' && w.face ? w.face : 0.54 * Math.sin(time * 1.5 + i)
       })
       for (const v of model.units) {
         const m = vehicles.get(v)!
@@ -753,6 +988,15 @@ export function city(
         }
         // Bank the vehicle body only. Keep the rider's horizon level.
         m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
+        coaches.get(m)?.forEach((car, n) => {
+          const at = v.history[n],
+            to = n ? v.history[n - 1] : v.at
+          car.visible = at !== undefined && v.at !== v.to && at !== v.to
+          if (!car.visible) return
+          const sample = model.travel({ ...v, at, to })
+          car.position.set(sample.x - halfX, 0.105, sample.z - halfZ)
+          car.rotation.y = Math.atan2(sample.dx, sample.dz)
+        })
         m.visible = v !== onboard
         if (onboard === v) {
           lookAround = clamp(lookAround - input.x * dt * 1.76, -2.5, 2.5)

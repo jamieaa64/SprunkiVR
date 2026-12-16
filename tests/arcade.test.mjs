@@ -28,7 +28,7 @@ test('A plot starts vacant, attracts a builder, completes, and provides room for
   const saved = JSON.parse(JSON.stringify(city.save()))
   const restored = town(saved)
   assert.deepEqual(restored.save(), saved)
-  assert.equal(town({ version: 1, plots: [null] }).cells.length, cols * rows)
+  assert.equal(town({ version: 1, plots: [null] }).cells.length, 9 * cols * rows)
   assert.ok(city.paint(plot, 'erase'))
   assert.ok(city.paint(plot, 'park'))
 })

@@ -33,6 +33,28 @@ export class Gesture {
     this.x = this.y = this.rz = this.ry = this.hz = 0
     this.lift = this.spread = this.depth = this.step = this.stride = 0
     switch (cmd) {
+      case 'talk':
+        this.step = sin(3 * a) * e
+        this.lift = 0.17 * e + 0.07 * this.step
+        this.hz = 0.13 * this.step
+        this.depth = 0.09 * e
+        break
+      case 'jump':
+      case 'happy':
+        this.y = abs(sin(2 * a)) * e * (cmd === 'jump' ? 0.38 : 0.14)
+        this.lift = 0.35 * e
+        this.rz = 0.19 * sin(a) * e
+        break
+      case 'angry':
+        this.rz = 0.13 * sin(7 * a) * e
+        this.spread = -0.08 * e
+        this.lift = 0.22 * e
+        break
+      case 'sad':
+        this.hz = -0.54 * e
+        this.lift = -0.12 * e
+        this.y = -0.06 * e
+        break
       case 'wave':
         this.hz = -0.18 * e
         break

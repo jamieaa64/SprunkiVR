@@ -3,7 +3,8 @@ import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
-import { types, cols, rows, town } from '../arcade/town.mjs'
+import { area, types, town } from '../arcade/town.mjs'
+import { districts } from '../arcade/districts.mjs'
 
 export const initial = (value) =>
   typeof value === 'string' && /^[A-Za-z]$/.test(value) ? value.toUpperCase() : ''
@@ -17,25 +18,29 @@ export function validMix(list, count = cast.length) {
   return true
 }
 
-// Two characters per plot preserve construction progress to 1%. The whole
-// town, including up to twelve vehicles, fits comfortably in one cookie.
+// Older saves contain just the centre district. Keep that plot order and only
+// append purchased districts. Two base-36 digits store a type and progress to 1%.
+const maxPlots = area * districts.length
+const pair = (value) => value.toString(36).padStart(2, '0')
 export function packTown(save) {
   return [
     save.people,
     save.plots
-      .map(({ type, progress }) =>
-        ((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)).toString(36).padStart(2, '0'),
-      )
+      .slice(0, (save.land + 1) * area)
+      .map(({ type, progress }) => pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)))
       .join(''),
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
+    // Reserve 00 for no preference. The last plot is 1287, below 36².
+    [save.mixed, save.info, save.homes?.map((i) => pair(i + 1)).join('')],
   ]
 }
 export function unpackTown(data) {
   if (
     !Array.isArray(data) ||
     typeof data[1] !== 'string' ||
-    data[1].length !== rows * cols * 2 ||
+    data[1].length > maxPlots * 2 ||
+    data[1].length % (area * 2) !== 0 ||
     !/^[0-9a-z]+$/.test(data[1]) ||
     !Array.isArray(data[2])
   )
@@ -44,10 +49,19 @@ export function unpackTown(data) {
     const n = parseInt(pair, 36)
     return { type: n < 101 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 }
   })
+  while (plots.length < maxPlots) plots.push({ type: '', progress: 0 })
+  const [mixed, info, encoded] = Array.isArray(data[4]) ? data[4] : []
+  const homes =
+    typeof encoded === 'string' && encoded.length === cast.length * 2 && /^[0-9a-z]+$/.test(encoded)
+      ? encoded.match(/../g).map((code) => parseInt(code, 36) - 1)
+      : []
   const units = data[2].slice(0, 12).map((u) => ({ kind: types[u?.[0]], at: u?.[1] }))
   const [money, land, clock, arrival] = Array.isArray(data[3]) ? data[3] : []
   return town({
-    version: data[3] ? 2 : 1,
+    version: data[4] ? 3 : data[3] ? 2 : 1,
+    mixed,
+    info,
+    homes,
     people: data[0],
     plots,
     units,

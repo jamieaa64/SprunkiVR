@@ -1,0 +1,225 @@
+import './city-tools.css'
+
+const ink = '#233252',
+  paper = '#fffcf0',
+  gold = '#ffca38',
+  red = '#ff586d'
+const blue = '#478be9',
+  sky = '#8cebff',
+  lime = '#82df67',
+  mint = '#29b69a'
+
+// Each stamp is drawn once when its button is created. Reuse those pixels on
+// the XR panel so the same symbols work without DOM overlays or system emoji.
+function stamp(id: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 144
+  canvas.setAttribute('aria-hidden', 'true')
+  const c = canvas.getContext('2d')!
+  c.scale(3, 3)
+  c.lineJoin = c.lineCap = 'round'
+  c.strokeStyle = ink
+  function path(d: string, fill = '', width = 2.7) {
+    const p = new Path2D(d)
+    if (fill) {
+      c.fillStyle = fill
+      c.fill(p)
+    }
+    if (width) {
+      c.lineWidth = width
+      c.stroke(p)
+    }
+  }
+  function dot(x: number, y: number, r: number, color: string, width = 2.5) {
+    c.beginPath()
+    c.arc(x, y, r, 0, Math.PI * 2)
+    c.fillStyle = color
+    c.fill()
+    if (width) {
+      c.lineWidth = width
+      c.stroke()
+    }
+  }
+  switch (id) {
+    case 'auto':
+      path('M8 4L40 22L27 25L36 39L28 44L19 29L10 39Z', paper, 3.3)
+      path('M14 14L15 26L19 22L25 21Z', sky, 0)
+      path('M30 5V11M27 8H33M39 11L42 8')
+      break
+    case 'home':
+      path('M10 20L24 8L39 20V42H10Z', paper)
+      path('M30 13V5H36V18Z', red)
+      path('M4 21L24 4L44 21L39 26L24 13L9 26Z', red)
+      path('M17 41V32Q17 25 23 25Q29 25 29 32V41Z', blue)
+      dot(25, 34, 1.3, paper, 0)
+      dot(23, 20, 2, gold, 1.7)
+      break
+    case 'shop':
+      path('M6 17H42V42H6Z', gold)
+      path('M12 41V27H23V41M28 27H37V35H28Z', sky, 2)
+      path('M9 6H39L45 16H3Z', paper)
+      for (let i = 0; i < 5; i++) {
+        const x = 3 + i * 8.4
+        path('M' + x + ' 16v2a4.2 4.2 0 0 0 8.4 0v-2Z', i % 2 ? paper : red, 2)
+      }
+      path('M9 7L5 15H12L15 7M21 7L20 15H28L27 7M33 7L36 15H43L39 7', red, 0)
+      break
+    case 'park':
+      path('M19 21H28L29 41H18Z', '#dc8c51')
+      path('M11 33C-1 31 2 15 11 15C12 0 34 0 35 15C48 16 47 34 35 34Q28 34 24 31Q19 35 11 33Z', lime)
+      path('M8 26Q14 31 23 25Q33 31 40 26Q38 36 24 30Q14 35 8 26', mint, 0)
+      dot(17, 14, 3, red, 1.7)
+      dot(30, 21, 3, red, 1.7)
+      path('M7 42H41')
+      break
+    case 'wheel':
+    case 'luxury':
+      dot(24, 21, 16, paper)
+      for (let i = 0; i < 8; i++) {
+        const theta = (i * Math.PI) / 4
+        const x = 24 + 16 * Math.cos(theta),
+          y = 21 + 16 * Math.sin(theta)
+        path('M24 21L' + x + ' ' + y, '', 1.9)
+        dot(x, y, 4, [red, gold, blue, lime][i % 4], 2)
+      }
+      path('M14 44L24 21L34 44M9 44H39', '', 3.2)
+      dot(24, 21, 5, gold)
+      break
+    case 'land':
+    case 'buy':
+      path('M3 23L24 13L45 23V33L24 44L3 33Z', '#d5874b')
+      path('M3 23L24 13L45 23L24 34Z', lime)
+      path('M24 35V43M22 23V4')
+      path('M22 4L39 10L22 16Z', red)
+      break
+    case 'grab':
+      path(
+        'M13 28L9 24C5 20 0 24 4 30L14 41Q16 44 22 44H30Q41 43 41 32V16C41 11 34 11 34 16V23V9C34 4 27 4 27 9V20V7C27 2 20 2 20 7V21V11C20 6 13 6 13 11Z',
+        paper,
+      )
+      path('M13 33Q23 40 37 32Q36 41 28 41H21Q17 41 13 33', '#b1c9ff', 0)
+      path('M14 28Q19 25 23 30', '', 2)
+      break
+    case 'erase':
+      path('M4 28L26 5Q29 2 32 5L44 17Q46 19 43 22L24 42H15Z', red)
+      path('M4 28L14 17L31 34L24 42H15Z', paper)
+      path('M26 12L30 8L34 12L30 16Z', '#ffacbb', 0)
+      path('M22 42H44M34 37H39')
+      break
+    case 'road':
+      path('M15 5H33L44 43H4Z', '#637698')
+      path('M23 8H25V15H23ZM22 20H26V27H22ZM21 33H27V41H21Z', paper, 0)
+      break
+    case 'track':
+      for (let i = 0; i < 4; i++)
+        path(
+          'M' + (11 - i * 2) + ' ' + (6 + i * 11) + 'h' + (26 + i * 4) + 'v5h-' + (26 + i * 4) + 'Z',
+          '#fabc63',
+          2,
+        )
+      path('M17 4H21L15 45H9ZM27 4H31L39 45H33Z', sky, 2)
+      break
+    case 'train':
+    case 'rideTrain':
+      path('M15 32L7 45M33 32L41 45M11 41H37', '', 3.3)
+      path('M9 34V12Q9 4 17 4H31Q39 4 39 12V34L34 37H14Z', red)
+      path('M13 12H35V23H13ZM24 12V23', sky, 2.3)
+      path('M20 8H28')
+      dot(16, 30, 3, gold, 2)
+      dot(32, 30, 3, gold, 2)
+      break
+    case 'car':
+    case 'rideCar':
+    case 'travel':
+      path('M8 22L14 10H34L40 22Z', sky)
+      path('M7 32H15V41H7ZM33 32H41V41H33Z', ink)
+      path('M4 35V26Q4 21 10 21H38Q44 21 44 26V35Z', gold)
+      dot(11, 28, 3, paper, 2)
+      dot(37, 28, 3, paper, 2)
+      path('M20 30Q24 34 28 30M5 17L9 19M43 17L39 19')
+      break
+    case 'ride':
+      dot(24, 24, 20, ink)
+      dot(24, 24, 14, sky)
+      path('M8 19L24 21L40 19V25Q28 25 27 41H21Q20 25 8 25Z', ink)
+      dot(24, 25, 6, gold)
+      break
+    case 'names':
+      path('M4 9H32L45 23L32 38H4Z', paper)
+      dot(35, 23, 3, gold, 2)
+      path('M10 31L18 15L26 31M13 26H23', '', 3.6)
+      break
+    case 'mixed':
+      path(
+        'M5 42L9 32L3 25L12 21L7 13L17 13L18 4L25 9L30 6Q43 6 44 20V26H27L39 30Q36 36 25 34L22 43Z',
+        lime,
+      )
+      path('M11 40Q14 32 22 32L19 40Z', gold, 0)
+      dot(26, 17, 4, paper, 2)
+      dot(27, 17, 2, ink, 0)
+      dot(39, 20, 1.6, ink, 0)
+      break
+    case 'info':
+      dot(24, 24, 20, blue)
+      dot(24, 14, 3.4, paper, 0)
+      path('M19 21H27V33H30V37H18V33H21V25H19Z', paper, 0)
+      break
+    case 'reset':
+      path('M10 14L14 8H34L38 14H44V40H4V14Z', blue)
+      dot(24, 26, 11, paper)
+      dot(24, 26, 6, sky)
+      dot(26, 24, 2, paper, 0)
+      break
+    case 'fountain':
+      path('M24 34V17C20 4 7 6 6 19Q16 12 19 30M24 17C27 4 41 6 42 19Q32 12 29 30', sky)
+      path('M4 28H44Q42 35 29 37V42H19V37Q6 35 4 28Z', blue)
+      dot(24, 7, 3, sky, 2)
+      break
+    case 'roomTurn':
+      path('M6 27C6 4 35 4 36 22L29 20L36 33L46 22L40 22C40 0 2 0 3 27Z', blue)
+      path('M9 27Q14 44 32 36Q11 50 5 28Z', gold)
+      break
+    default:
+      path('M23 6L4 24L23 42V32H43V16H23Z', gold, 3.2)
+  }
+  return canvas
+}
+
+export function cityButton(el: HTMLButtonElement, id: string, label: string, value?: string) {
+  const name = document.createElement('span')
+  name.textContent = label
+  el.title = el.dataset.caption!.replace('\n', ' · ')
+  el.setAttribute('aria-label', el.title)
+  el.replaceChildren(stamp(id), name)
+  if (value) {
+    const badge = document.createElement('small')
+    badge.textContent = value
+    el.append(badge)
+  }
+}
+
+export function paintCityButton(
+  c: CanvasRenderingContext2D,
+  el: HTMLButtonElement,
+  x: number,
+  w: number,
+  title: string,
+  on = false,
+) {
+  const [name, price] = title.split('\n')
+  c.beginPath()
+  c.roundRect(x, 126, w, 102, 24)
+  c.fillStyle = on ? '#ffdc48' : paper
+  c.fill()
+  c.lineWidth = 7
+  c.strokeStyle = ink
+  c.stroke()
+  c.drawImage(el.querySelector('canvas')!, x + w / 2 - 29 - (price ? 18 : 0), 131, 58, 58)
+  c.fillStyle = ink
+  if (price) {
+    c.font = '700 28px Fredoka,sans-serif'
+    c.fillText(price, x + w / 2 + 29, 162, w * 0.42)
+  }
+  c.font = '700 34px Fredoka,sans-serif'
+  c.fillText(name, x + w / 2, 205, w - 10)
+}

@@ -65,6 +65,8 @@ try {
     }
     const dt = 1 / 60
     const control = (x = 0, jump = false) => ({ x, z: 0, fire: false, jump })
+    for (const game of [solo, host, guest])
+      check(game.world.getObjectByName("E's T-rex"), 'E has a companion')
     check(solo.status().includes('♥ 10'), 'initial lives')
     for (let i = 0; i < 2000 && !solo.status().startsWith('Try again'); i++) solo.update(dt, control(1))
     check(solo.status().startsWith('Try again') && solo.pack()[1] === 0, 'ten falls end a round')
@@ -115,6 +117,8 @@ try {
         step(control(1, jump))
       }
       const impact = game.pack()
+      const pet = game.world.getObjectByName("E's T-rex").position
+      check(pet.x > 2 && pet.x < impact[6], 'the T-rex follows behind E')
       check(
         impact[1] === 9 && impact[6] > 5 && impact[6] < 9,
         'side contact before respawn: ' + impact.slice(0, 10),

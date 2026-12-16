@@ -2,7 +2,7 @@
   display: none;
 }
 
-@media (any-pointer: coarse), (max-width: 900px) {
+@media screen {
   #city-zoom {
     position: fixed;
     right: max(2.5vw, env(safe-area-inset-right), 10px);

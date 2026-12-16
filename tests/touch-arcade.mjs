@@ -135,6 +135,8 @@ try {
   assert.equal(await namesOn(), 'false')
   await tap('tool-names')
   assert.equal(await namesOn(), 'true')
+  assert.equal(await phone.getAttribute('#tool-auto', 'aria-pressed'), 'true')
+  await tap('tool-home')
   assert.equal(await phone.getAttribute('#tool-home', 'aria-pressed'), 'true')
   await snap('city-overview')
   assert.equal(await scale(), '1×')
@@ -188,6 +190,9 @@ try {
   await fingers('touchCancel')
   assert.equal(await scale(), '1×')
   assert.equal((await city()).plots[index(8, 3)].type, 'home')
+  // The new city camera can pan even at 1×. Return to the starter island
+  // before painting the row at fixed screen coordinates.
+  await tap('city-zoom-fit')
   await tap('tool-home')
   await fingers('touchStart', { x: 123, y: 383, id: 1 })
   await fingers('touchMove', { x: 195, y: 383, id: 1 })

@@ -78,7 +78,7 @@ try {
     ])
       saved.plots[index(x, y)] = { type, progress: 1 }
     const book = { city: () => ({ load: () => saved, save: () => true }), current: { cityNames: false } }
-    const map = city({ pack: resources('sprunki'), book, sound() {} }, () => {})
+    const map = city({ pack: resources('sprunki'), book, sound() {} }, { expand() {} })
     map.update(0.016, { x: 0, z: 0 })
     const townView = new T.Group()
     townView.add(map.world)
