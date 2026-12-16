@@ -9,7 +9,7 @@
 body, h1, h2, p { margin: 0 }
 [hidden] { display: none !important }
 header { background: #211d41; color: white }
-header .row, nav, main { width: min(1080px, 92%); margin: auto }
+header .row, nav, main { width: min(1200px, 92%); margin: auto }
 header .row { min-height: 78px }
 .row, nav, .record { display: flex; gap: 16px; align-items: center; flex-wrap: wrap }
 .logo { font: 700 29px Fredoka, sans-serif; letter-spacing: -.7px }
@@ -58,8 +58,8 @@ legend { position: absolute; clip-path: inset(50%) }
 .art i:first-child { background-position: 25% 100% }
 .art i:last-child { background-position: 75% 0 }
 .art strong { font: 700 clamp(21px,3vw,36px) Fredoka; transform: rotate(-6deg); color: white; text-shadow: 0 3px 0 #42257c }
-.art.all { background: linear-gradient(130deg,#967dff,#6341ce) }
-.art.bakery { background: #ffe0db; font-size: clamp(60px,8vw,98px) }
+.art.wordmark { background: linear-gradient(130deg,#967dff,#6341ce) }
+.art.symbol { background: #ffe0db; font-size: clamp(60px,8vw,98px) }
 .options { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px }
 .options label { font-weight: 600 }
 .options input { width: 136px; margin-left: 8px }
@@ -128,19 +128,48 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 14px/1.6 ui-monospac
 /* Workspace navigation and game directory */
 nav { gap: 8px clamp(12px,3vw,34px) }
 header .badge { margin-right: 8px }
+main:has(#game-menu:not([hidden])) {
+  display: grid; grid-template-columns: 222px minmax(0,1fr); gap: 24px; align-items: start;
+}
+#error { grid-column: 1 / -1 }
+#game-menu { position: sticky; top: 18px }
+#game-links {
+  background: white; border: 1px solid var(--line); border-radius: 16px; padding: 8px;
+  display: grid; gap: 3px; max-height: calc(100dvh - 36px); overflow-y: auto;
+}
+#game-links a {
+  display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px;
+  color: #403c5d; font-size: 14px; font-weight: 600; line-height: 1.3;
+}
+#game-links a:hover { background: #f5f3fc; text-decoration: none }
+#game-links a[aria-current] { background: #ede8ff; color: #5632c4 }
+#game-links .art {
+  width: 36px; height: 36px; flex-shrink: 0; margin: 0; border-radius: 9px; font-size: 24px;
+}
+#game-links .wordmark strong { font-size: 0; text-shadow: 0 1px 0 #42257c }
+#game-links .wordmark strong::after { content: 'VR'; font-size: 17px }
+#game-links .portraits i { display: none }
+#game-links .portraits i:nth-child(2) { display: block; width: 100%; transform: none }
+.grid-icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--accent) }
+.grid-icon::after {
+  content: ''; width: 8px; height: 8px; background: currentColor; border-radius: 2px;
+  transform: translate(-5px,-5px); box-shadow: 10px 0,0 10px,10px 10px;
+}
+#game-switch { display: none; width: 100%; font-weight: 600; color: var(--accent) }
 #shelf { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px }
 #shelf a { display: grid; grid-template-columns: 1fr auto; color: inherit; align-items: center;
   border-radius: 16px; background: white; overflow: hidden; box-shadow: 0 2px 5px #1e20390b;
   border: 1px solid var(--line); transition: transform .15s }
 #shelf a:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-3px) }
-#shelf b { font-size: 17px; padding: 15px 0 16px 16px }
+#shelf b { font-size: clamp(14px,1.3vw,17px); padding: 15px 0 16px 14px }
 #shelf a>span:last-child { color: var(--accent); font-size: 20px; padding-right: 15px }
 #shelf .art { grid-column: span 2; height: auto; aspect-ratio: 1.4; margin: 0 }
 .art { min-width: 0; overflow: hidden }
-.art.vanilla { background: linear-gradient(125deg,#e5d6ff,#ffc1df) }
-.art.vanilla i { flex-shrink: 0 }
-.art.vanilla i:nth-child(2) { transform: translateY(-12%) }
+.art.portraits { background: linear-gradient(125deg,#e5d6ff,#ffc1df) }
+.art.portraits i { flex-shrink: 0 }
+.art.portraits i:nth-child(2) { transform: translateY(-12%) }
 .game-intro,.game-info { display: grid; grid-template-columns: 1fr 2fr; gap: 26px; margin: 18px 0 24px; align-items: center }
+.game-intro { margin-top: 0 }
 .game-intro .art { height: auto; aspect-ratio: 1.2; margin: 0; border-radius: 11px }
 .game-intro small { display: block; color: var(--accent); margin-bottom: 8px; font-weight: 600 }
 .game-info { align-items: stretch; grid-template-columns: 1fr 1fr }
@@ -187,7 +216,17 @@ header .badge { margin-right: 8px }
 #audition b { margin-right: auto }
 #profile h3 { margin: 16px 0 3px; font-size: 17px }
 #profile p { margin: 6px 0 14px }
+@media(max-width:1140px) {
+  #shelf { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  main:has(#game-menu:not([hidden])) { grid-template-columns: 196px minmax(0,1fr); gap: 16px }
+  #game-links a { gap: 8px; padding: 8px; font-size: 13px }
+  .game-intro,.game-info { gap: 16px }
+}
 @media(max-width:900px) {
+  main:has(#game-menu:not([hidden])) { grid-template-columns: minmax(0,1fr) }
+  #game-menu { position: static }
+  #game-links { display: none }
+  #game-switch { display: block }
   #shelf { grid-template-columns: repeat(2,minmax(0,1fr)) }
   header .row { padding: 12px 0 }
   nav { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 20px }

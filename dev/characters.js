@@ -1,5 +1,5 @@
-import { packLabels } from './games.js'
-import { packs } from '../src/characters/packs.mjs'
+import { games } from './games.js'
+import { packs, packLabels } from '../src/characters/packs.mjs'
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { model } from './model.js'
@@ -147,40 +147,27 @@ function biography(pack, card) {
   link.href = '#docs/characters/' + file + '.md'
   extra.append(link)
 }
-const phaseNotes = {
-  oren: 'The heart pulses independently of the headphone band.',
-  raddy: 'A short tether suspends the swaying model.',
-  clukr: 'The raised cymbal rocks on two axes.',
-  'fun-bot': 'The display stretches vertically on the beat.',
-  vineria: 'Moving stalks rise above the darker vines.',
-  gray: 'The head sways sideways with the vocal envelope.',
-  brud: 'A crescent is missing from one side of the head.',
-  garnold: 'Light flashes across the visor with each note.',
-  owakcx: 'Uneven pupils and a moving jaw accompany the head shake.',
-  sky: 'The two eyes sit at different heights on the blue face.',
-  'mr-sun': 'The rays rotate around a single blinking eye.',
-  durple: 'The mouth stretches and the head lifts with the beat.',
-  'mr-tree': 'A missing poster hangs beneath the grey canopy.',
-  simon: 'The lower teeth pivot with the jaw.',
-  tunner: 'The ears droop below the darker hat.',
-  computer: 'The monitor switches to the night display.',
-  wenda: 'Pale eyes and a broad grin replace the daytime expression.',
-  pinki: 'The head tilts and trembles beneath the tall ears.',
-  jevin: 'The hood darkens and the eyelids sit low.',
-}
+const phaseNotes = new Map(
+  notes('phases')
+    .split(/^## /m)
+    .slice(1)
+    .map((section) => {
+      const [id, ...lines] = section.split('\n')
+      return [id, lines.join(' ').trim()]
+    }),
+)
 function changes(pack, card, night) {
+  const note = phaseNotes.get(card.id)
   if (!pack)
-    return card.id === 'little-rex'
-      ? 'The companion keeps the same rig in both phases.'
-      : 'Phase 2 gives the same visitor a worried expression and smaller gestures.'
-  if (card.id === 'black')
-    return 'Meadow Hop uses the daytime disguise. On the music stage the tile switches directly to the masked Phase 2 performer.'
-  if (card.id === 'meteor')
-    return 'Meteor keeps the same form and switches the band to the moonlit arrangement.'
+    return note || 'Phase 2 gives the same visitor a worried expression and smaller gestures.'
+  if (card.index === packs[pack].length - 1) return note
   if (pack === 'dino')
-    return 'Built in 3D. Phase 2 keeps the silhouette, adds exposed ribs and lowers the calls and instrumental pitch.'
+    return (
+      note ||
+      'Built in 3D. Phase 2 keeps the silhouette, adds exposed ribs and lowers the calls and instrumental pitch.'
+    )
   return night
-    ? 'Phase 2 · 140 BPM. ' + phaseNotes[card.id] + ' The tray icon stays the same.'
+    ? 'Phase 2 · 140 BPM. ' + (note || '') + ' The tray icon stays the same.'
     : 'Phase 1 · Day costume and 200 BPM recordings. Select Phase 2 to compare the night model, artwork and two alternate takes.'
 }
 function filter() {
@@ -240,11 +227,23 @@ export function show(parts, viewingVisitors = false) {
   byId('changes').textContent = changes(pack, card, night)
   audio(pack, card, night)
   byId('story-heading').textContent = viewingVisitors ? 'Role' : 'In-game card'
-  byId('story').textContent = pack
-    ? card.story + ' ' + card.fact
-    : card.id === 'little-rex'
-      ? 'A small companion who follows E.'
-      : 'Meadow and City visitor. Playable in Blaster and Meadow Hop.'
+  const story = byId('story')
+  story.textContent = pack ? card.story + ' ' + card.fact : ''
+  if (viewingVisitors) {
+    for (const game of games) {
+      if (game.id === 'all') continue
+      const role = game.heroes.includes(card)
+        ? 'Playable'
+        : game.visitors.includes(card)
+          ? 'Visitor'
+          : ''
+      if (role) {
+        const link = make('a', game.title)
+        link.href = '#game/' + game.id
+        story.append(role + ' in ', link, make('br'))
+      }
+    }
+  }
   biography(pack, card)
 }
 

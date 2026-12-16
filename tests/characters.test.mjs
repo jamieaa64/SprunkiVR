@@ -34,6 +34,16 @@ test('every character has a unique ID and a linked, readable profile', () => {
   )
 })
 
+test('phase notes are indexed by character ID', () => {
+  const ids = guide('phases.md')
+    .split(/^## /m)
+    .slice(1)
+    .map((entry) => entry.split('\n')[0])
+  assert.equal(new Set(ids).size, ids.length)
+  for (const id of [...band.map((card) => card.id), 'meteor', 'little-rex'])
+    assert.ok(ids.includes(id), id)
+})
+
 test('the supplied icons and audio resolve by ID and phase, including the gated slot', () => {
   assert.equal(cast.length, 19)
   for (const { id } of band) {

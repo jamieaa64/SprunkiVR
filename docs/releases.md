@@ -42,6 +42,18 @@ The test samples frame intervals and Three.js counters over seven frames at 1280
 
 The game list and public asset rules are in `src/targets.mjs`. Keep the literal import guards in `src/arcade/index.ts` and `src/main.ts` aligned with it. The release builder uses Vite with a relative base, copies only allowed assets and archives the contents with `index.html` at the root. It requires `zip` and `unzip`. The CLI runs the type checker first. All targets share the project's TypeScript check.
 
+### Adding a game to the library
+
+Register a build target in `src/targets.mjs` using a stable ID. The dashboard generates the shelf, sidebar, narrow-screen selector, detail page and ZIP choices from these entries. The picker uses the same names, subtitles and player choices. Game loading and picker placement still need wiring in the game itself.
+
+- Give the target a name and its release assets. The first cover is the game artwork. The launcher includes the games’ covers automatically.
+- Set `pack` to a fixed key from `src/characters/packs.mjs` or `equipped` to use the selected pack. The launcher collects the packs used by its games.
+- Put the short description, gameplay notes, source path relative to `src/` and test script suffix in `guide`. Follow the existing `describe &&` pattern so these notes stay out of releases.
+- Set `guide.visitors` for games with visiting characters. The picker’s `players` list identifies playable visitors. Set `guide.animations` to a shared move list or `catalogue` for all commands. Set `guide.parent` on an embedded game to link both pages.
+- Run `npm test` to check the references. Run `npm run build` followed by `npm run test:dashboard` to check the generated navigation and release boundary. `npm run test:releases` exercises each standalone package locally.
+
+### Verification
+
 Run these checks from the same checkout. Run the build first and keep its output unchanged during browser tests.
 
 ```sh

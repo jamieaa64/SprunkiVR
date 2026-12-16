@@ -1,24 +1,147 @@
-// Stable IDs are shared by the picker, build tool and release history.
-export const targets = {
+import { greetings, cityGestures } from './characters/actions/social.mjs'
+
+// Each target owns its picker entry, release assets and game guide. Vite
+// removes guides from hosted and standalone builds. Node can validate them.
+const describe = typeof __LOCAL_DEV__ === 'undefined' || __LOCAL_DEV__
+const heroes = /** @type {const} */ (['E', 'J'])
+const stars = /** @type {const} */ (['oren', 'pinki'])
+
+export const targets = /** @type {const} */ ({
   all: {
     name: 'SprunkiVR',
-    covers: ['dino', 'simon', 'oren', 'pinki', 'blaster', 'hop', 'city', 'E', 'J'],
+    covers: [],
     music: true,
     tiles: true,
+    guide: describe && {
+      title: 'Full launcher',
+      kind: 'Game library',
+      intro: 'Open the game picker to choose a game, manage profiles or set parental controls.',
+      detail: 'Arcade modules load on selection. The itch.io version is single-player.',
+      source: 'main.ts',
+      test: 'startup',
+    },
   },
-  vanilla: { name: 'Vanilla Phase 1', covers: [], music: true, tiles: true },
-  dino: { name: 'Dinosaur Jam', covers: ['dino'] },
-  simon: { name: 'Simon Says', covers: ['simon', 'oren', 'pinki'] },
-  blaster: { name: 'Sprunki Blaster', covers: ['blaster', 'E', 'J'], music: true },
-  hop: { name: 'Meadow Hop', covers: ['hop', 'E', 'J'], music: true },
-  city: { name: 'Sprunki City', covers: ['city'] },
-  bakery: { name: 'Bakery', covers: [] },
-}
+  vanilla: {
+    name: 'Vanilla Phase 1',
+    covers: [],
+    music: true,
+    tiles: true,
+    pack: 'sprunki',
+    guide: describe && {
+      kind: 'Music stage',
+      art: 'portraits',
+      visitors: true,
+      animations: greetings,
+      intro:
+        'Arrange up to seven performers on the pads to make a mix. Drop others on the meadow to see them meet.',
+      detail:
+        'Enable Phase 2 in parent controls and place Mr Black to switch to the night arrangement. Returning to Games saves your mix.',
+      source: 'performer.ts',
+      test: 'browser',
+    },
+  },
+  dino: {
+    name: 'Dinosaur Jam',
+    covers: ['dino'],
+    pack: 'dino',
+    guide: describe && {
+      kind: 'Music stage',
+      visitors: true,
+      intro: 'Build a dinosaur band and switch between calls, instruments and a blend of both.',
+      detail:
+        'The music worker generates two stems per performer. Meteor wakes the moonlit cast when Phase 2 is enabled.',
+      source: 'dino-audio.mjs',
+      test: 'dino',
+    },
+  },
+  simon: {
+    name: 'Simon Says',
+    subtitle: 'Type a trick',
+    players: stars,
+    covers: ['simon', ...stars],
+    pack: 'sprunki',
+    guide: describe && {
+      kind: 'Command game',
+      animations: 'catalogue',
+      intro: 'Direct Oren or Pinki with short phrases. Join moves with “then” to play a routine.',
+      detail:
+        'Try “wave then dance”. The gallery lists exact synonyms separately from optional close matches. Only move IDs travel between players.',
+      source: 'arcade/simon.ts',
+      test: 'simon',
+    },
+  },
+  blaster: {
+    name: 'Sprunki Blaster',
+    subtitle: 'Phase 2 • 5 waves',
+    players: heroes,
+    covers: ['blaster', ...heroes],
+    music: true,
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Arcade',
+      intro: 'Play as E or J, choose a lineup and tag the incoming cast across five waves.',
+      detail:
+        'Requires Phase 2 permission. Check saved XP, unlocks and best scores with each pack. Local co-op uses the host’s cast.',
+      source: 'arcade/blaster.ts',
+      test: 'blaster',
+    },
+  },
+  hop: {
+    name: 'Meadow Hop',
+    subtitle: '4 levels • Rescue',
+    players: heroes,
+    covers: ['hop', ...heroes],
+    music: true,
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Platformer',
+      intro:
+        'Choose a hero, rescue performers and reach the portal. Each rescued musician joins the moving soundtrack.',
+      detail:
+        'Requires Phase 2 permission. In a room both runners must finish. Solo runs keep the best distance on your profile.',
+      source: 'arcade/hop.ts',
+      test: 'rescue',
+    },
+  },
+  city: {
+    name: 'Sprunki City',
+    subtitle: 'Build & ride',
+    covers: ['city'],
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Town builder',
+      visitors: true,
+      animations: Object.values(cityGestures),
+      intro: 'Plan a town, place homes and jobs, meet residents and visit their rooms.',
+      detail:
+        'Open a bakery and tap Help wanted to load decorating. The City save includes land, money, building progress and home choices.',
+      source: 'arcade/city.ts',
+      test: 'city',
+    },
+  },
+  bakery: {
+    name: 'Bakery',
+    covers: [],
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Inside City · Standalone',
+      symbol: '🧁',
+      parent: 'city',
+      intro: 'Cut shapes, draw icing and add toppings. Send the finished pastry to the baker.',
+      detail:
+        'Inside City the shop remembers three cupcake designs and serves customers. The standalone counter skips the town economy and returns to its own title screen.',
+      source: 'arcade/bakery-game.ts',
+      test: 'bakery',
+    },
+  },
+})
 
 export function includesAsset(id, file) {
   const target = targets[id]
   if (file.startsWith('covers/'))
-    return target.covers.some((name) => file === 'covers/' + name + '.webp')
+    return (id === 'all' ? Object.values(targets) : [target]).some((game) =>
+      game.covers.some((name) => file === 'covers/' + name + '.webp'),
+    )
   if (/^(band|phase2)\/\d+-[01]\.wav$/.test(file)) return !!target.music
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (

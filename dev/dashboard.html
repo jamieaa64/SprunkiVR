@@ -21,6 +21,12 @@
   </header>
   <main>
     <p id="error" role="alert" hidden></p>
+    <aside id="game-menu" aria-label="Game navigation" hidden>
+      <div id="game-links" role="navigation" aria-label="Game library">
+        <a href="#games"><span aria-hidden="true" class="grid-icon"></span>All games</a>
+      </div>
+      <select id="game-switch" aria-label="Switch game"><option value="#games">All games</option></select>
+    </aside>
     <section id="games">
       <div class="row"><h1>Game library</h1><code id="revision"></code></div>
       <p>Choose a game to see how it works, browse its characters and check recent builds.</p>

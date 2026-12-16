@@ -22,7 +22,7 @@ On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If anoth
 
 Choose **Dev tools ↗** on the game picker to open [the local dashboard](http://127.0.0.1:5173/__dev/) in a new tab. If you use a different port, open `/__dev/` on that server. With `npm run local`, the dashboard can also be viewed on trusted Wi-Fi. Only Terminal creates ZIPs. Open the dashboard through 127.0.0.1 on the serving Mac for commands and downloads. Anyone on that network can read the project docs, source and release history. The dashboard is absent from preview, staging, production and static releases.
 
-- **Games** opens first. Select a game to check how it works, open the relevant packs, see recent versions and get the ZIP command.
+- **Games** opens first. Use the left menu or the dropdown on narrow screens to switch games, browse packs and check recent builds. The library comes from the [game and build definitions](docs/releases.md#adding-a-game-to-the-library).
 - **Builds** gives you a command to copy into Terminal for the launcher or one game, then lists completed releases. See [Building for itch.io](docs/releases.md).
 - **Performance** runs ten rounds of game switching on the Mac. Compare first and repeat visits, rendering work, and resources retained at the picker across recent commits. [How measurements work](docs/releases.md#local-performance-checks).
 - **Animations** shows synonyms, close matches, example phrases and where each move appears. Choose Oren, Pinki or Simon, pause playback or scrub through the pose. See [Working with animations](docs/animations.md).

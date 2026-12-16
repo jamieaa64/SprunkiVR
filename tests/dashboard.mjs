@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { createServer, preview } from 'vite'
 import { chromium } from 'playwright'
+import { targets } from '../src/targets.mjs'
+import { packs, packLabels } from '../src/characters/packs.mjs'
 import { commands } from '../src/characters/actions/clips.mjs'
 
 const folder = mkdtempSync(join(tmpdir(), 'sprunki-dashboard-test-'))
@@ -28,10 +30,10 @@ try {
   ])
     assert.equal((await fetch(release + path)).status, 404)
   for (const file of readdirSync('dist/assets').filter((f) => f.endsWith('.js'))) {
-    assert.doesNotMatch(
-      readFileSync('dist/assets/' + file, 'utf8'),
-      /__dev\/|installRuntime|XRDevice|__performanceProbe/,
-    )
+    const source = readFileSync('dist/assets/' + file, 'utf8')
+    assert.doesNotMatch(source, /__dev\/|installRuntime|XRDevice|__performanceProbe/)
+    for (const { guide } of Object.values(targets))
+      assert.ok(!source.includes(guide.intro), 'Game guide in ' + file)
   }
   for (const headers of [{}, { origin: 'https://example.com', 'x-sprunki': 'dashboard' }])
     assert.equal((await fetch(url + '__dev/build', { method: 'POST', headers })).status, 403)
@@ -57,32 +59,57 @@ try {
   const tools = await opened
   tools.on('pageerror', (error) => errors.push(error.message))
   await tools.waitForSelector('#revision:not(:empty)')
-  assert.equal(await tools.locator('#shelf a').count(), 8)
-  for (const id of ['all', 'vanilla', 'dino', 'city', 'bakery', 'hop', 'blaster', 'simon']) {
-    await tools.click('#shelf a[href="#game/' + id + '"]')
-    await tools.waitForSelector('#game h1')
-    const expected =
-      id === 'dino'
-        ? ['Dinosaurs']
-        : ['vanilla', 'simon'].includes(id)
-          ? ['Sprunkis Vanilla']
-          : ['Sprunkis Vanilla', 'Dinosaurs']
+  const ids = Object.keys(targets)
+  const hashes = ids.map((id) => '#game/' + id)
+  const hrefs = (selector) =>
+    tools.locator(selector).evaluateAll((links) => links.map((link) => link.hash))
+  assert.deepEqual(await hrefs('#shelf a'), hashes)
+  assert.deepEqual(await hrefs('#game-links a'), ['#games', ...hashes])
+  assert.equal(await tools.getAttribute('#game-links [aria-current]', 'href'), '#games')
+  const menu = await tools.locator('#game-links').boundingBox()
+  assert.ok(menu.x + menu.width < (await tools.locator('#shelf').boundingBox()).x)
+  await tools.click('#shelf a[href="#game/vanilla"]')
+  await tools.waitForSelector('#game h1')
+  for (const [id, target] of Object.entries(targets)) {
+    await tools.click('#game-links a[href="#game/' + id + '"]')
+    await tools.waitForSelector('#game-links a[aria-current][href="#game/' + id + '"]')
+    assert.equal(await tools.innerText('#game h1'), target.guide.title || target.name)
+    assert.equal(await tools.inputValue('#game-switch'), '#game/' + id)
+    assert.ok(menu.x + menu.width < (await tools.locator('#game').boundingBox()).x)
+    const expected = id === 'all' || target.pack === 'equipped' ? Object.keys(packs) : [target.pack]
     const links = tools
       .locator('.game-info article')
       .filter({ has: tools.getByRole('heading', { name: 'Character packs' }) })
       .locator('a')
     assert.deepEqual(
       await links.allTextContents(),
-      expected.map((label) => label + ' →'),
+      expected.map((key) => packLabels[key] + ' →'),
     )
-    if (id !== 'simon') await tools.click('#game a[href="#games"]')
+    assert.deepEqual(await tools.locator('.game-info code').allTextContents(), [
+      'src/' + target.guide.source,
+      'npm run test:' + target.guide.test,
+    ])
   }
-  await tools.waitForSelector('#game h1')
-  assert.equal(await tools.innerText('#game h1'), 'Simon Says')
+  await tools.click('#game-links a[href="#games"]')
+  await tools.waitForSelector('#shelf')
+  await tools.setViewportSize({ width: 390, height: 844 })
+  assert.equal(await tools.isVisible('#game-links'), false)
+  await tools.selectOption('#game-switch', '#game/city')
+  await tools.waitForSelector('#game h1:text-is("Sprunki City")')
+  assert.equal(await tools.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await tools.click('#game a[href="#game/bakery"]')
+  await tools.waitForSelector('#game a[href="#game/city"]')
+  await tools.goBack()
+  await tools.waitForSelector('#game h1:text-is("Sprunki City")')
+  assert.equal(await tools.inputValue('#game-switch'), '#game/city')
+  await tools.selectOption('#game-switch', '#game/simon')
+  await tools.waitForSelector('#game h1:text-is("Simon Says")')
+  await tools.setViewportSize({ width: 1280, height: 800 })
   await tools.click('#game .primary')
   await tools.waitForSelector('#source:not(:empty)')
   assert.equal(await tools.isChecked('input[value="simon"]'), true)
-  assert.equal(await tools.locator('#targets input').count(), 8)
+  assert.equal(await tools.isVisible('#game-menu'), false)
+  assert.equal(await tools.locator('#targets input').count(), ids.length)
   assert.equal(await tools.locator('#build').count(), 0)
   await tools.fill('#version', 'bad; echo 1')
   assert.equal(await tools.isEnabled('#copy-command'), false)
@@ -96,12 +123,18 @@ try {
   assert.equal(await tools.innerText('#output-folder'), folder)
   await tools.click('#copy-command')
   assert.deepEqual(readdirSync(folder), [])
+  await tools.click('nav a[href="#games"]')
+  await tools.click('#game-links a[href="#game/bakery"]')
+  await tools.waitForSelector('#recent-builds p')
   // Run the known arguments directly. The test never executes text from the page.
   execFileSync('npm', ['run', 'zip', '--', 'bakery', '1.0-test'], {
     env: { ...process.env, NODE_ENV: 'production' },
   })
   await tools.bringToFront()
-  await tools.waitForSelector('#history a', { timeout: 30000 })
+  await tools.waitForSelector('#recent-builds .record', { timeout: 30000 })
+  assert.match(await tools.innerText('#recent-builds'), /1.0-test/)
+  await tools.click('nav a[href="#builds"]')
+  await tools.waitForSelector('#history a')
   const href = await tools.getAttribute('#history a', 'href')
   assert.equal((await fetch(new URL(href, url))).status, 403)
   const download = tools.waitForEvent('download')
@@ -130,7 +163,14 @@ try {
   assert.match(await tools.innerText('#clip-summary'), /A fast dash/)
   await tools.fill('#search', 'wave')
   await tools.click('#clips button[value="wave"]')
-  assert.equal(await tools.locator('#usage a').count(), 3)
+  assert.deepEqual(
+    await hrefs('#usage a'),
+    Object.entries(targets)
+      .filter(
+        ([, { guide }]) => guide.animations === 'catalogue' || guide.animations?.includes('wave'),
+      )
+      .map(([id]) => '#game/' + id),
+  )
   await tools.selectOption('#actor', 'pinki')
   await tools.click('#pause')
   assert.equal(await tools.innerText('#pause'), 'Play')
@@ -139,10 +179,10 @@ try {
   await tools.click('nav a[href="#characters"]')
   await tools.waitForSelector('#model canvas')
   await tools.waitForSelector('#notes p')
-  assert.deepEqual(await tools.locator('#banks a').allTextContents(), [
-    'Sprunkis Vanilla · 20',
-    'Dinosaurs · 20',
-  ])
+  assert.deepEqual(
+    await tools.locator('#banks a').allTextContents(),
+    Object.entries(packs).map(([key, cards]) => packLabels[key] + ' · ' + cards.length),
+  )
   assert.equal(await tools.locator('#cast a').count(), 20)
   assert.match(await tools.innerText('#story'), /headphones/)
   assert.match(await tools.innerText('#notes'), /Easygoing/)
@@ -156,6 +196,7 @@ try {
   await tools.click('#reset-pose')
   await tools.click('#phases a:last-child')
   await tools.waitForSelector('img[src="/phase2/0-0.svg"]')
+  assert.match(await tools.innerText('#changes'), /heart pulses/)
   await tools.click('#audition button:first-of-type')
   await tools.waitForSelector('#audition button:has-text("Stop")')
   await tools.click('#banks a[href="#characters/dino"]')
@@ -169,6 +210,7 @@ try {
   assert.equal(await tools.innerText('#cast-heading'), 'Visitors')
   await tools.click('#cast a[href="#visitors/e"]')
   await tools.waitForSelector('#character-name:text-is("E")')
+  assert.ok((await hrefs('#story a')).includes('#game/hop'))
   await tools.click('#phases a:last-child')
   await tools.waitForURL('**/#visitors/e/2')
   await tools.click('a[href="#docs/character-packs.md"]')

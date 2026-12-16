@@ -209,6 +209,7 @@ const landmarks = [
   ],
 ]
 export const packNames = { sprunki: 'Sprunkis', dino: 'Dinosaurs' }
+export const packLabels = { ...packNames, sprunki: packNames.sprunki + ' Vanilla' }
 export const packs = {
   sprunki: band.map(({ id, name, part, color }, index) => {
     const [story, fact, page] = stories[index]

@@ -27,6 +27,7 @@ import { releaseMotion, type Velocity } from './physics.mjs'
 import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
+import { targets } from './targets.mjs'
 import { tracking } from './tracking'
 import { makeTimer } from './timer'
 
@@ -157,8 +158,10 @@ async function start() {
       shared.reset()
       if (room.role === 'guest') room.send({ type: 'ready' })
     }
-    if (mode === 'vanilla' || mode === 'dino') setCast(mode === 'dino')
-    const sky = games.select(mode, who, resources(pack))
+    const selection = mode === 'studio' ? 'sprunki' : targets[mode].pack
+    const castPack = selection === 'equipped' ? pack : selection
+    if (mode === 'vanilla' || mode === 'dino') setCast(castPack === 'dino')
+    const sky = games.select(mode, who, resources(castPack))
     stageScene.visible = !games.active
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageScene.background

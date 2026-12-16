@@ -1,5 +1,5 @@
 import { commandDetails } from '../src/arcade/command-details'
-import { greetings } from '../src/characters/actions/social.mjs'
+import { games } from './games.js'
 import * as T from 'three'
 import { createPerformer } from '../src/characters/actions'
 import { commands, groups } from '../src/characters/actions/clips.mjs'
@@ -41,17 +41,13 @@ function play(next) {
   byId('clip-summary').textContent = clip.group + ' · ' + clip.description
   commandDetails(byId('description'), clip)
   const usage = byId('usage')
-  function game(id, label) {
+  usage.replaceChildren('Used in ')
+  for (const { id, title, animations } of games) {
+    if (id === 'all' || (animations !== 'catalogue' && !animations.includes(clip.name))) continue
     const link = document.createElement('a')
     link.href = '#game/' + id
-    link.textContent = label
+    link.textContent = title
     usage.append(link)
-  }
-  usage.replaceChildren('Used in ')
-  game('simon', 'Simon Says')
-  if (greetings.includes(clip.name)) {
-    game('vanilla', 'Vanilla meadow')
-    game('city', 'Sprunki City')
   }
   const example = byId('example')
   const label = document.createElement('b')

@@ -96,7 +96,8 @@ export function library(
     error = false,
     x = 0,
     y = 0
-  let choose: Mode | undefined
+  type PickerMode = Exclude<Mode, 'studio'>
+  let choose: { id: PickerMode; players: readonly Player[] } | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
   const version = byId('version')
@@ -439,16 +440,17 @@ export function library(
     if (e.key === 'Backspace') input('Clear')
     if (e.key === 'Escape') category(other)
   })
-  function entry(id: Mode, label: string, subtitle: string): Item {
+  function entry(id: PickerMode): Item {
+    const game = targets[id]
     return {
       id,
-      label,
-      subtitle,
+      label: game.name,
+      subtitle: !single && 'subtitle' in game ? game.subtitle : '',
       picture: id,
       action() {
-        if (id === 'city' || id === 'vanilla' || id === 'dino') play(id)
+        if (!('players' in game)) play(id)
         else {
-          choose = id
+          choose = { id, players: game.players }
           if ((id === 'blaster' || id === 'hop') && !allowed) gate()
           else reflect()
         }
@@ -492,26 +494,20 @@ export function library(
           action: saveControls,
         },
       ]
-    if (choose === 'simon')
-      return (['oren', 'pinki'] as const).map((hero) => ({
+    if (choose) {
+      const { id, players } = choose
+      return players.map((hero) => ({
         id: 'hero-' + hero,
-        label: hero === 'oren' ? 'Oren' : 'Pinki',
+        label: id === 'simon' ? hero[0].toUpperCase() + hero.slice(1) : 'Play as ' + hero,
         picture: hero,
-        action: () => play('simon', hero),
+        action: () => play(id, hero),
       }))
-    if (choose)
-      return (['E', 'J'] as const).map((hero) => ({
-        id: 'hero-' + hero,
-        label: 'Play as ' + hero,
-        picture: hero,
-        action: () => play(choose!, hero),
-      }))
+    }
     if (__GAME__ !== 'all') {
-      const item = entry(__GAME__, targets[__GAME__].name, '')
+      const item = entry(__GAME__)
       if (__GAME__ === 'bakery') {
         item.picture = undefined
-        item.label = 'Play Bakery'
-        item.action = () => play('bakery')
+        item.label = 'Play ' + item.label
       }
       return [
         item,
@@ -521,10 +517,10 @@ export function library(
     }
     if (other)
       return [
-        entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
-        entry('hop', 'Meadow Hop', '4 levels • Rescue'),
-        ...(room.live ? [] : [entry('city', 'Sprunki City', 'Build & ride')]),
-        ...(full ? [entry('simon', 'Simon Says', 'Type a trick')] : []),
+        entry('blaster'),
+        entry('hop'),
+        ...(room.live ? [] : [entry('city')]),
+        ...(full ? [entry('simon')] : []),
         ...(full
           ? [
               {
@@ -535,8 +531,8 @@ export function library(
             ]
           : []),
       ]
-    const list = [entry('vanilla', 'Vanilla Phase 1', '')]
-    if (full) list.push(entry('dino', 'Dinosaur Jam', ''))
+    const list = [entry('vanilla')]
+    if (full) list.push(entry('dino'))
     if (full)
       list.push({
         id: 'phase',

@@ -1,3 +1,4 @@
+import { cityGestures } from '../characters/actions/social.mjs'
 import { cityGoals } from './city-goals.mjs'
 import { motion, launch, flight, moving } from '../physics.mjs'
 import {
@@ -383,7 +384,7 @@ export function town(saved) {
       plan()
       w.x = col(home) + w.offset
       w.z = row(home) + 0.46
-      react(w, 'cheer', 1.6)
+      react(w, cityGestures.celebration, 1.6)
     }
     w.held = false
     launch(w.motion, 0)
@@ -429,7 +430,7 @@ export function town(saved) {
     if (people < Math.min(cast.length, stats.capacity)) {
       arrival += dt
       if (arrival >= 5 / (1 + 0.15 * Math.min(5, stats.upgrades.size))) {
-        react(workers[people], 'wave', 2.1)
+        react(workers[people], cityGestures.arrival, 2.1)
         people++
         arrival = 0
         plan()
@@ -514,9 +515,9 @@ export function town(saved) {
                   ['talk', 'jump', 'angry', 'sad', 'happy'][(i + Math.floor(w.mood / 2)) % 5],
                   w.wait,
                 )
-              else if (w.goal === w.play) react(w, 'dance', w.wait)
-              else if (w.goal === w.home) react(w, 'wave', w.wait)
-              else if (w.goal === w.job) react(w, 'clap', w.wait)
+              else if (w.goal === w.play) react(w, cityGestures.play, w.wait)
+              else if (w.goal === w.home) react(w, cityGestures.arrival, w.wait)
+              else if (w.goal === w.job) react(w, cityGestures.work, w.wait)
             }
           }
         } else {
@@ -530,7 +531,7 @@ export function town(saved) {
           construction.delete(w.goal)
           done.push(w.goal)
           interrupt(w)
-          react(w, 'cheer', 1.8)
+          react(w, cityGestures.celebration, 1.8)
           plan()
         }
       } else if ((w.wait -= dt) <= 0) w.goal = -1

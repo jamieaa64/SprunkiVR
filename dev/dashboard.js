@@ -1,7 +1,7 @@
 import { performanceTab } from './performance.js'
 import '@fontsource/fredoka/latin-700.css'
 import { targets } from '../src/targets.mjs'
-import { gamePage } from './games.js'
+import { games, gamePage, recentBuilds } from './games.js'
 
 const byId = (id) => document.getElementById(id)
 const element = (tag, text = '', style = '') => {
@@ -32,29 +32,37 @@ const date = (iso) =>
 const form = byId('release')
 let writable = false
 let checkout
-for (const [id, game] of Object.entries(targets)) {
+const gameLinks = byId('game-links')
+const switcher = byId('game-switch')
+switcher.onchange = () => {
+  location.hash = switcher.value
+}
+for (const { id, title, guide } of games) {
+  const game = targets[id]
   const label = element('label')
   const input = element('input')
   Object.assign(input, { type: 'radio', name: 'target', value: id, checked: id === 'all' })
-  const art = element('span', '', 'art ' + id)
+  const style = guide.art || (guide.symbol ? 'symbol' : game.covers.length ? 'cover' : 'wordmark')
+  const art = element('span', '', 'art ' + style)
   art.setAttribute('aria-hidden', 'true')
-  if (id === 'vanilla') art.append(element('i'), element('i'), element('i'))
-  else if (id === 'all') art.append(element('strong', 'SprunkiVR'))
-  else if (id === 'bakery') art.textContent = '🧁'
+  if (style === 'portraits') art.append(element('i'), element('i'), element('i'))
+  else if (style === 'wordmark') art.append(element('strong', game.name))
+  else if (style === 'symbol') art.textContent = guide.symbol
   else {
     const img = new Image()
-    img.src = '/covers/' + id + '.webp'
+    img.src = '/covers/' + game.covers[0] + '.webp'
     img.alt = ''
     art.append(img)
   }
   const card = element('a')
   card.href = '#game/' + id
-  card.append(
-    art.cloneNode(true),
-    element('b', id === 'all' ? 'Full launcher' : game.name),
-    element('span', '↗'),
-  )
+  card.append(art.cloneNode(true), element('b', title), element('span', '↗'))
   byId('shelf').append(card)
+  const shortcut = element('a')
+  shortcut.href = card.hash
+  shortcut.append(art.cloneNode(true), title)
+  gameLinks.append(shortcut)
+  switcher.add(new Option(title, card.hash))
   label.append(input, art, id === 'all' ? 'All games' : game.name)
   byId('targets').append(label)
 }
@@ -142,11 +150,19 @@ form.onsubmit = async (event) => {
 }
 
 async function syncHistory() {
-  if (document.hidden || byId('builds').hidden) return
+  if (document.hidden || (byId('builds').hidden && byId('game').hidden)) return
   const response = await fetch('/__dev/history')
   if (!response.ok) throw Error('Cannot refresh local release history')
   const data = await response.json()
-  if (JSON.stringify(data) !== JSON.stringify(builds)) history(data)
+  if (JSON.stringify(data) === JSON.stringify(builds)) return
+  history(data)
+  if (!byId('game').hidden)
+    recentBuilds(byId('recent-builds'), location.hash.slice('#game/'.length), {
+      builds,
+      date,
+      element,
+      size,
+    })
 }
 setInterval(() => syncHistory().catch(fail), 4000)
 window.addEventListener('focus', () => syncHistory().catch(fail))
@@ -251,8 +267,22 @@ function route() {
   for (const node of tabs) node.hidden = node !== tab
   for (const link of document.querySelectorAll('nav a'))
     link.toggleAttribute('aria-current', link.hash === '#' + active)
-  if (tab.id === 'game') gamePage(tab, path, { builds, date, element, size })
-  if (tab.id === 'builds') syncHistory().catch(fail)
+  byId('game-menu').hidden = active !== 'games'
+  if (active === 'games') {
+    const selected = tab.id === 'game' ? '#game/' + path : '#games'
+    switcher.value = selected
+    for (const link of gameLinks.children) {
+      if (link.hash === selected) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
+    }
+    if (tab.id === 'game')
+      gamePage(
+        tab,
+        games.find((game) => game.id === path),
+        { builds, date, element, size },
+      )
+  }
+  if (tab.id === 'builds' || tab.id === 'game') syncHistory().catch(fail)
   if (tab.id === 'performance') tests()
   if (tab.id === 'animations')
     import('./preview.js').then((module) => module.show(path)).catch(fail)

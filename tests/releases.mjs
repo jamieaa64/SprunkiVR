@@ -31,11 +31,12 @@ try {
     assert.ok(files.includes('index.html'))
     assert.ok(!files.some((f) => /emulator|dashboard|__dev|\.map$/.test(f)))
     const scripts = files.filter((f) => f.endsWith('.js'))
-    for (const f of scripts)
-      assert.doesNotMatch(
-        await readFile(join(path, f), 'utf8'),
-        /__dev\/|installRuntime|XRDevice|\/api\/(room|relay)/,
-      )
+    for (const f of scripts) {
+      const source = await readFile(join(path, f), 'utf8')
+      assert.doesNotMatch(source, /__dev\/|installRuntime|XRDevice|\/api\/(room|relay)/)
+      for (const { guide } of Object.values(targets))
+        assert.ok(!source.includes(guide.intro), 'Game guide in ' + f)
+    }
     for (const mode of ['hop', 'blaster', 'city', 'simon', 'bakery', 'nightscape', 'moonlight']) {
       assert.equal(
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
