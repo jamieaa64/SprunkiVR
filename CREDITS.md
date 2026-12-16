@@ -1,0 +1,49 @@
+# SprunkiVR credits and licences
+
+SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https://nyankobflol.itch.io/). No endorsement by the original creators is implied.
+
+## Original work and adaptations
+
+- **Sprunki** was created by [NyankoBfLol](https://nyankobflol.itch.io/), who [welcomes credited fan mods and sprite edits](https://itch.io/post/17257201).
+- **So Far So Good** created the music game that inspired Sprunki.
+- **Additional modding resources** credited in Sprunki to @craftyvision and @IncrediFedor1825.
+- **SprunkiVR contributors** adapted the character designs into articulated 3D models, created new performances and environments, and wrote the game and interaction code.
+
+## Project history
+
+The Sprunki project archive was downloaded from a listing on wolf-hal.itch.io on 1 December 2025. This identifies the download location only. The costumes, icons and sounds were organised for Sprunki Blaster that day. SprunkiVR later used the same material. The [import script](scripts/import-band.mjs) selects and renames files from the extracted project. The [asset notes](README.md#assets-and-timing) describe how the game uses them.
+
+[IrfantheRobloxDeveloper’s downloadable Sprunki project](https://irfanismalay.itch.io/sprunki-reborn-downloadable-sb3) is a related edition for people exploring the Scratch project. Its listing has not been verified as the exact revision used here.
+
+## Reusing the artwork and sound
+
+The SprunkiVR contributors license their original contributions to the 3D artwork and animation under [Creative Commons Attribution-ShareAlike 2.0 Generic](https://creativecommons.org/licenses/by-sa/2.0/) ([legal terms](https://creativecommons.org/licenses/by-sa/2.0/legalcode.en)). Credit the work and its creators, link the licence, identify your changes and share adaptations under terms permitted by that licence. For example, when adapting this artwork, include a credit like the following and fill in your changes.
+
+> Based on Sprunki by [NyankoBfLol](https://nyankobflol.itch.io/). So Far So Good created the music game that inspired Sprunki. Original 3D art and animation by SprunkiVR contributors under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). Changes by [your name] include [describe changes].
+
+This grant covers only the rights we hold in our contributions. Underlying designs, third-party resources and original files in [public/band](public/band) and [public/phase2](public/phase2) retain their respective rights. The same distinction applies to portraits, covers and cards incorporating those designs. Preserve applicable upstream credits and notices.
+
+Scratch’s [previous terms, section 4.3](https://scratch.mit.edu/discuss/post/5065312/), described CC BY-SA 2.0 for shared projects. The [terms dated 22 January 2026](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000219182-scratch-terms-of-service) describe a different user licence in section 8.2. A valid earlier licence continues under [its terms](https://creativecommons.org/faq/). The date of extraction alone cannot establish which version was shared on Scratch or the rights in each recording and image. We have not verified a blanket CC grant for all source assets. Check the original terms or obtain permission before redistributing them.
+
+## Code
+
+SprunkiVR is free software. You can redistribute and modify the original SprunkiVR code under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+SprunkiVR is distributed in the hope that it will be useful, but **without any warranty**, including the implied warranties of merchantability or fitness for a particular purpose. See the [GNU General Public License](LICENSE.txt) for details.
+
+The code licence applies to SprunkiVR’s own program source, including the code that builds and animates models. The artistic contributions depicted by the game are covered separately above. Third-party libraries and fonts retain their licences.
+
+To rebuild a release, check out its revision and run `npm ci` followed by `npm run build`. When distributing compiled code under GPL v2, follow [section 3](LICENSE.txt). One option is to offer a matching source archive alongside the build, including build scripts and configuration. Verify that players can retrieve it without signing in.
+
+## Browser dependencies
+
+| Component | Licence and copyright |
+| --- | --- |
+| [Three.js](https://threejs.org/) via super-three | [MIT](public/licences/three.txt), Three.js authors |
+| [Fredoka](https://github.com/hafontia/Fredoka-One) via Fontsource | [SIL Open Font License 1.1](public/licences/fredoka.txt), The Fredoka Project Authors |
+
+The browser build includes both notices. Headsets use the browser’s WebXR API via Three.js.
+
+### Development and testing
+
+[Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) emulates a headset during local development and tests. The production build excludes it. If distributing copies or substantial portions of IWER, include its [MIT copyright and permission notice](https://github.com/meta-quest/immersive-web-emulation-runtime/blob/main/LICENSE) from `node_modules/iwer/LICENSE`. Check the notices for bundled dependencies too, including gl-matrix and webxr-layers-polyfill. The [lockfile](package-lock.json) records dependency versions and licences.

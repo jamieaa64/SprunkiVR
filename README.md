@@ -239,7 +239,7 @@ The initial elevated view adapts to your headset height. The left stick moves ac
 
 ### Mac emulator
 
-Use one of the simulator links above with the development server and choose **Enter VR**. Move and drag the mouse to operate the right hand or trigger. Switch input modes with the top button. Use **Exit VR** or Escape to leave. The simulator uses [Meta IWER](https://github.com/meta-quest/immersive-web-emulator) and is excluded from production builds. It checks interaction logic and appearance. Fit, hand tracking, audio and frame rate still need a physical headset check.
+Use one of the simulator links above with the development server and choose **Enter VR**. Move and drag the mouse to operate the right hand or trigger. Switch input modes with the top button. Use **Exit VR** or Escape to leave. The simulator uses [Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) and is excluded from production builds. It checks interaction logic and appearance. Fit, hand tracking, audio and frame rate still need a physical headset check.
 
 ### USB alternative
 
@@ -272,9 +272,19 @@ Use a fresh rig for each animated actor. `createFigure` returns a lightweight, f
 
 The [shared gestures](src/characters/actions/gestures.ts) drive waving, clapping, dancing and cheering in Simon Says, the meadow and the city. For a crowd, attach `crowdGestures(body, color, id)` to a fresh figure or a dedicated group. Pass the move name and progress from 0 to 1 to the returned function. Call it with no arguments to reset. Each figure keeps its own hands. Wide characters have extra clearance. Face-specific props such as the tongue still need a matching mouth on the model.
 
+## Credits and licences
+
+SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https://nyankobflol.itch.io/). We adapted the characters for 3D, animated them to the original sounds and built new games around them.
+
+- SprunkiVR source code is free software under the [GNU GPL version 2 or later](LICENSE.txt).
+- Our contributions to the 3D art and animation are available under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
+- Original Sprunki assets and third-party components retain their own terms. See [credits, sources and licence scope](CREDITS.md) before reusing them.
+
+Choose **Credits & licences** on the game picker for the creator credit and licence notices.
+
 ## Assets and timing
 
-The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Incredibox – Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
+The 19 Phase 1 performers in `src/characters/catalog.mjs` use the supplied **Sprunki** project by NyankoBfLol. The original project credits @craftyvision and @IncrediFedor1825 for additional modding resources. The icon and sound files retain their source artwork and audio. The 3D models, interaction code and meadow are part of SprunkiVR.
 
 `public/band` includes three icon states and two phrases per performer, 57 SVGs and 38 WAVs in total. Names use the zero-based roster index. The `available` file signals that the bank is installed. Without that file the game falls back to three built-in synth parts. To refresh the files from an extraction, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The default is `../extracted`.
 
