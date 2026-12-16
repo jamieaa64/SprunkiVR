@@ -1,3 +1,4 @@
+import { band, cast, soundURL } from './characters/catalog.mjs'
 import { greetings, cityGestures } from './characters/actions/social.mjs'
 
 // Each target owns its picker entry, release assets and game guide. Vite
@@ -10,7 +11,7 @@ export const targets = /** @type {const} */ ({
   all: {
     name: 'SprunkiVR',
     covers: [],
-    music: true,
+    music: { day: true, night: true, boss: true },
     tiles: true,
     guide: describe && {
       title: 'Full launcher',
@@ -24,7 +25,7 @@ export const targets = /** @type {const} */ ({
   vanilla: {
     name: 'Vanilla Phase 1',
     covers: [],
-    music: true,
+    music: { day: true, night: true, boss: true },
     tiles: true,
     pack: 'sprunki',
     guide: describe && {
@@ -75,7 +76,7 @@ export const targets = /** @type {const} */ ({
     subtitle: 'Phase 2 • 5 waves',
     players: heroes,
     covers: ['blaster', ...heroes],
-    music: true,
+    music: { day: true, night: true },
     pack: 'equipped',
     guide: describe && {
       kind: 'Arcade',
@@ -91,7 +92,7 @@ export const targets = /** @type {const} */ ({
     subtitle: '4 levels • Rescue',
     players: heroes,
     covers: ['hop', ...heroes],
-    music: true,
+    music: { night: true, boss: true },
     pack: 'equipped',
     guide: describe && {
       kind: 'Platformer',
@@ -136,13 +137,28 @@ export const targets = /** @type {const} */ ({
   },
 })
 
+// Derive both takes from the same catalogue and URL rules as the player.
+// Hop plays night patrols and the boss. Blaster alternates the regular cast.
+export function recordings(id) {
+  const { music } = targets[id]
+  if (!music) return []
+  const files = []
+  for (const night of [false, true]) {
+    if (!(night ? music.night : music.day)) continue
+    for (const person of night && music.boss ? band : cast) {
+      for (const take of [0, 1]) files.push(soundURL(person.id, take, night).slice(2))
+    }
+  }
+  return files
+}
+
 export function includesAsset(id, file) {
   const target = targets[id]
   if (file.startsWith('covers/'))
     return (id === 'all' ? Object.values(targets) : [target]).some((game) =>
       game.covers.some((name) => file === 'covers/' + name + '.webp'),
     )
-  if (/^(band|phase2)\/\d+-[01]\.wav$/.test(file)) return !!target.music
+  if (file.endsWith('.wav')) return recordings(id).includes(file)
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
     file === 'licences/three.txt' ||

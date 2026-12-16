@@ -8,6 +8,12 @@ Open the HTTPS URL printed by `npm run quest` directly in Quest Browser and choo
 
 Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
 
+### Testing a second checkout
+
+If another checkout already uses port 4443, run `npm run quest -- 192.168.0.250 4458` with the Mac’s current Wi-Fi address. Open the printed HTTPS address directly on the headset. The shared shortcut and the tablet link still point to port 4443.
+
+Use a fresh private browsing session when comparing incompatible save formats on the same host. The two ports share cookies in a regular browser session. Keep the original tab closed during a migration test.
+
 ## View controls
 
 The initial elevated view adapts to your headset height. The left stick moves across and towards or away from the stage. The right stick orbits the stage and changes height. Click the left stick to recenter without resetting the music. On the Mac use WASD, the left and right arrows, Q/E for height and R to recenter.

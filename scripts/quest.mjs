@@ -43,13 +43,17 @@ extendedKeyUsage = serverAuth
     rmSync(folder, {recursive:true,force:true})
   }
 }
+// A second checkout may specify a different port explicitly. Never switch
+// silently because the shared headset bookmark and tablet link use 4443.
+const port = Number(process.argv[dev ? 4 : 3] ?? 4443)
+if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+  throw Error('Choose a Quest port between 1024 and 65535.')
+}
 const https = certificate()
-const network = { host, port: 4443, strictPort: true, https }
-// Choose either live editing or a production preview. Never change ports
-// silently, since both the headset bookmark and the tablet link use 4443.
+const network = { host, port, strictPort: true, https }
 const server = dev
   ? await (await createServer({ server: network })).listen()
   : await preview({ preview: network })
 server.printUrls()
-if (host === '192.168.0.250') console.log('Shortcut via Vercel: https://local.sprunkivr.org/')
+if (host === '192.168.0.250' && port === 4443) console.log('Shortcut via Vercel: https://local.sprunkivr.org/')
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)

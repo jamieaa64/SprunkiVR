@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { includesAsset, targets } from '../src/targets.mjs'
+import { includesAsset, recordings, targets } from '../src/targets.mjs'
 import { clips } from '../src/characters/actions/clips.mjs'
 import { packLabels, packs } from '../src/characters/packs.mjs'
 import { visitors } from '../src/characters/catalog.mjs'
@@ -41,3 +41,26 @@ for (const [id, target] of Object.entries(targets)) {
       for (const name of guide.animations) assert.ok(clips.has(name), name)
   })
 }
+
+test('standalone music banks match the playable cast and phases', () => {
+  const counts = {
+    all: [19, 20],
+    vanilla: [19, 20],
+    blaster: [19, 19],
+    hop: [0, 20],
+  }
+  for (const id of Object.keys(targets)) {
+    const [day, night] = counts[id] ?? [0, 0]
+    const expected = []
+    for (const [phase, count] of [
+      ['band', day],
+      ['phase2', night],
+    ]) {
+      for (let i = 0; i < count; i++)
+        for (const take of [0, 1]) expected.push(phase + '/' + i + '-' + take + '.wav')
+    }
+    assert.deepEqual(recordings(id), expected, id)
+    for (const path of expected) assert.ok(existsSync('public/' + path))
+    assert.equal(includesAsset(id, 'band/19-1.wav'), false)
+  }
+})

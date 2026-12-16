@@ -16,9 +16,17 @@ The dashboard has no ZIP creation endpoint. Copying a command does not run it. D
 
 - The website uses `npm run build`. It keeps the existing launcher, PIN middleware on preview hosts and multiplayer support on hosts with a room server.
 - All itch.io targets are static and single-player. They share profiles, parental controls, sound and WebXR. Saves use browser storage separated by target and profile. Blocking embedded storage can prevent saves. Check VR and persistence on the real embed before publishing.
-- Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster and Meadow Hop use recorded music as well as the optional dinosaur bank.
+- Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster uses day and night recordings for the 19 regular performers. Meadow Hop uses only night recordings, including the boss. Both games can also use synthesised dinosaur sounds.
 - City loads the decorating counter on demand. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
 - Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
+
+## Audio in ZIPs
+
+The local ZIP builder uses FFmpeg with `libmp3lame` when available. It converts each distinct recording once to variable bitrate MP3 at quality 2. The original WAVs remain in the repository and website. Without that encoder, the CLI prints a warning and packages the selected WAVs instead. If encoding fails, the build stops.
+
+The `music` entry in [each target](../src/targets.mjs) selects day, night and boss recordings. The builder generates paths for both takes of each selected character, checks for identical files by SHA-256 and embeds the relative URLs in the game. A missing source file fails the build. The music player uses the same phrase lengths for both formats.
+
+After changing the cast or audio, run `npm run test:releases`. It checks the audio files in each archive, opens the games from a subdirectory and checks for missing recordings or unexpected synthesiser fallback.
 
 ## Keeping the dashboard local
 

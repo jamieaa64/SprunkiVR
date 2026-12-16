@@ -5,9 +5,51 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
-import { targets } from '../src/targets.mjs'
+import { createHash } from 'node:crypto'
+import { recordings, targets } from '../src/targets.mjs'
 import { packageGame, validTarget } from '../scripts/release.mjs'
 import { history, markUploaded } from '../scripts/release-history.mjs'
+
+// Decode each unique take against its source once. A padded or shifted
+// opening can put the parts out of time even if the game still launches.
+async function checkAudio(page, audio) {
+  await page.route('**/all/source/*/*.wav', (route) => {
+    const file = new URL(route.request().url()).pathname.slice('/all/source/'.length)
+    return route.fulfill({ path: join('public', file), contentType: 'audio/wav' })
+  })
+  await page.evaluate(async (files) => {
+    const context = new OfflineAudioContext(2, 1, 48000)
+    const decode = async (file) => context.decodeAudioData(await (await fetch(file)).arrayBuffer())
+    for (const file of files) {
+      const source = await decode('source/' + file.replace(/\.mp3$/, '.wav'))
+      const packed = await decode(file)
+      if (
+        source.numberOfChannels !== packed.numberOfChannels ||
+        Math.abs(source.duration - packed.duration) > 0.002
+      )
+        throw Error(
+          'Changed channels or duration in ' +
+            file +
+            ' ' +
+            source.duration +
+            ' vs ' +
+            packed.duration,
+        )
+      for (let channel = 0; channel < packed.numberOfChannels; channel++) {
+        const a = source.getChannelData(channel)
+        const b = packed.getChannelData(channel)
+        let energy = 0,
+          error = 0
+        for (let i = 0; i < Math.min(a.length, b.length); i += 4) {
+          energy += a[i] ** 2
+          error += (a[i] - b[i]) ** 2
+        }
+        if (error > energy * 0.1)
+          throw Error('Check timing or encoding in ' + file + ' ' + error / energy)
+      }
+    }
+  }, audio)
+}
 
 assert.ok(!validTarget('constructor', '1.0'))
 assert.ok(!validTarget('all', '../1'))
@@ -32,6 +74,18 @@ try {
     for (const licence of ['three', 'fredoka'])
       assert.ok(files.includes('licences/' + licence + '.txt'))
     assert.ok(!files.some((f) => /emulator|dashboard|__dev|\.map$/.test(f)))
+    const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))
+    const unique = new Map()
+    for (const source of recordings(id).sort()) {
+      const hash = createHash('sha256')
+        .update(await readFile(join('public', source)))
+        .digest('hex')
+      if (!unique.has(hash)) unique.set(hash, source)
+    }
+    const compressed = audio.some((f) => f.endsWith('.mp3'))
+    const expected = [...unique.values()].map((f) => (compressed ? f.replace(/\.wav$/, '.mp3') : f))
+    assert.deepEqual(audio.sort(), expected.sort(), id + ' packaged recordings')
+    if (compressed) assert.ok(row.bytes < 12_000_000, id + ' compressed ZIP budget')
     const scripts = files.filter((f) => f.endsWith('.js'))
     for (const f of scripts) {
       const source = await readFile(join(path, f), 'utf8')
@@ -52,8 +106,13 @@ try {
     }
     const page = await browser.newPage({ viewport: { width: 1080, height: 740 } })
     const errors = []
+    const music = []
+    page.on('console', (m) => {
+      if (m.text().includes('Using a synth')) errors.push(m.text())
+    })
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {
+      if (/\.(wav|mp3)$/.test(r.url())) music.push(r.url())
       if (r.status() >= 400) errors.push(r.url())
     })
     page.on('request', (r) => {
@@ -81,12 +140,27 @@ try {
     if (['hop', 'blaster'].includes(game)) await page.click('#hero-E')
     await page.waitForSelector('body[data-game="' + game + '"]:not(.picking)')
     if (['vanilla', 'dino'].includes(game)) await page.locator('.name').first().click()
+    if (game === 'blaster') await page.click('#tool-auto')
+    if (audio.length) {
+      await page.waitForFunction(() =>
+        performance.getEntriesByType('resource').some((entry) => /\.(wav|mp3)$/.test(entry.name)),
+      )
+    }
     await page.waitForTimeout(450)
+    assert.equal(music.length > 0, audio.length > 0, id + ' music request')
+    if (game === 'hop') assert.ok(music.every((url) => url.includes('/phase2/')))
     await page.click('#games')
     await page.waitForSelector('#' + game)
+    if (id === 'all' && compressed) await checkAudio(page, audio)
     assert.deepEqual(errors, [])
     await page.close()
-    console.log(id, row.bytes, 'bytes, nested build, game start and return passed')
+    console.log(
+      id,
+      row.bytes,
+      'bytes,',
+      audio.length,
+      'recordings, nested build, game start and return passed',
+    )
     assert.equal(row.uploaded, null)
     await markUploaded(row.id, dir)
     assert.ok((await history(dir)).find((r) => r.id === row.id).uploaded)

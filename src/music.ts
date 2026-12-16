@@ -31,13 +31,22 @@ function synth(ctx: AudioContext, part: number) {
 
 async function loadPart(ctx: AudioContext, index: number, night: boolean) {
   const duration = night ? nightPhrase : phrase
-  const [one, two] = await Promise.all(
-    [0, 1].map(async (i) => {
-      const response = await fetch(soundURL(band[index].id, i, night))
-      if (!response.ok) throw Error('Missing track')
-      return ctx.decodeAudioData(await response.arrayBuffer())
-    }),
-  )
+  const url = (take: number) => {
+    const path = soundURL(band[index].id, take, night)
+    if (!__ITCH__) return path
+    const asset = __ITCH_AUDIO__[path]
+    if (!asset) throw Error('Unpackaged track ' + path)
+    return asset
+  }
+  const decode = async (path: string) => {
+    const response = await fetch(path)
+    if (!response.ok) throw Error('Missing track')
+    return ctx.decodeAudioData(await response.arrayBuffer())
+  }
+  const first = url(0)
+  const second = url(1)
+  const pending = decode(first)
+  const [one, two] = await Promise.all([pending, first === second ? pending : decode(second)])
   // OWAKCX changes from stereo to mono between Phase 2 takes. Duplicate the mono channel.
   const buffer = ctx.createBuffer(
     Math.max(one.numberOfChannels, two.numberOfChannels),
