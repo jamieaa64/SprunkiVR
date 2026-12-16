@@ -19,6 +19,7 @@ export interface Game {
   sky: string
   title: string
   help: string
+  readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
     point: (id: XRInputSource, ray: T.Ray, down: boolean) => void
     fingers: (id: XRInputSource, index: T.Vector3, thumb: T.Vector3) => void

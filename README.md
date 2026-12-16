@@ -191,6 +191,7 @@ A new city starts with three Sprunkis, $135, a car and a train. The top bar show
 
 - **Move** is the default. Drag the ground to pan, or drag a neighbour, E or J. Flick to toss them. E’s T-rex runs after her. Tap a selected building tool again to return to Move. Double-click or double-tap a finished house, bakery, office, car, engine or carriage to go inside.
 - In a **house**, walk with WASD, the arrows or the stick. Drag the scene to look up, down or around, or choose **Turn**. Try the cooker, lights, TV, taps and bathroom fixtures. Pick up individual books, pillows, toys and kitchen items, then flick to throw. Find the smiling star on the little stand to the right of the rug. Shake it to scatter loose items. Grab an item and follow the arrow until its glowing outline comes into view. Release when it snaps into place. Each item you tidy earns the city $1 or $2, with a 5% chance of $3 and a longer fanfare. Residents also help but only your own tidy-ups pay. Residents cook, read, dance, watch TV, sleep and help tidy up. Tap the front door or choose **Leave house** to return to town.
+- **Help wanted** opens the decorating game from the sign at the back of a bakery. Choose a cupcake or a round, heart, star or flower biscuit. Draw with a finger, mouse or VR pointer. Pick from 12 icing colours, two piping widths and six toppings. Undo removes the last stroke or topping. Clear or changing the shape gives you a fresh base. Send hands the treat to the baker and starts the next one. Decorations and the order count last for this visit.
 - **Jobs** plots with a loaf on the roof are bakeries. Staff use the till, bake, weigh ingredients and restock shelves. The blue office with a pencil on its roof has designers who type, sketch, print and draw. Try the equipment and tidy scattered objects just as you would at home. Portraits feature the household or staff assigned to that address. Décor takes its colours from their cards. Look for personal belongings on the play mat, including Oren’s stereo, Raddy’s trophy and Clukr’s wind-up robot. An unoccupied building has a visiting helper.
 - Scroll to tilt, scroll sideways or hold Shift while scrolling to turn, and use Ctrl with the wheel to zoom. Swipe two fingers sideways to rotate around the centre or vertically to tilt. A two-finger tap turns 45°. Pinch to zoom and twist to rotate. Hold both Quest grip buttons and move or twist the controllers together. Choose **Reset** or tap the zoom number to face the original district at 1×.
 - **Info** cycles through Hover, Off and On. Houses show a person for each assigned bed and a bed for each vacancy. Shops and attractions show how many places are taken. **Names** labels residents. **Dinos +** mixes Sprunkis and dinosaurs in the same 19 resident slots. Turn it off to use your selected card pack again.
@@ -313,6 +314,7 @@ npm run test:simon
 npm run test:hosts
 npm run test:audio
 npm run test:city
+npm run test:bakery
 npm run test:multiplayer
 npm run test:render
 npm run test:night

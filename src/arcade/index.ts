@@ -319,7 +319,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     trigger = false
     if (end.active) return
     const sources = Array.from(frame.session.inputSources)
-    if (mode === 'city' && !buttons.has('exit')) {
+    if (mode === 'city' && !game?.station && !buttons.has('exit')) {
       const grips = sources.filter((src) => src.gamepad?.buttons[1]?.pressed && src.gripSpace)
       const [a, b] = grips.map((s) => frame.getPose(s.gripSpace!, space)?.transform.position)
       if (a && b) {
@@ -443,11 +443,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       stick.show()
     }
     end.update(result, xr, dt)
-    if (bar.hidden !== end.active) bar.hidden = end.active
+    const hideBar = end.active || !!game.station
+    if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
     zoom.show(mode === 'city' && !xr && !ride)
-    ui.visible = xr && !game.panel && !end.active && !pickingGear
+    ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
     if (xr) {
       // Anchor the tabletop around the recentered eye. For a ride, move the
@@ -498,6 +499,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       )
     if (mode === 'hop') return 3.35
     ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
+    if (game?.station) return Math.min(6, (game.station.distance(ray) ?? 2) * table.scale.x)
     if (ray.intersectPlane(floor, local))
       return Math.min(6, r.origin.distanceTo(local.applyMatrix4(table.matrixWorld)))
     return 2.4

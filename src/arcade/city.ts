@@ -1,6 +1,7 @@
 import { tile, vehicle, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
+import { bakery } from './bakery'
 import { house } from './city-house'
 import { sign, plaqueMaterial, occupancy, carriage } from './city-life'
 import { guests } from './city-visitors'
@@ -101,17 +102,29 @@ const colors: Record<string, string> = {
   road: '#dde5ec',
   erase: '#ff656e',
 }
-export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
+export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
   const model = town(saves.load()),
     scene = new T.Group(),
     world = group(scene),
     land = group(world)
-  const interior = house(scene, sound, leaveBuilding, () => {
-    const reward = model.tidyReward()
-    if (reward) save()
-    return reward
-  })
+  let station: ReturnType<typeof bakery> | undefined,
+    baker = 0
+  function decorate() {
+    station ??= bakery(scene, sound, () => band.say('hello', 1.16))
+    station.start(residentPack(baker), baker)
+  }
+  const interior = house(
+    scene,
+    sound,
+    leaveBuilding,
+    () => {
+      const reward = model.tidyReward()
+      if (reward) save()
+      return reward
+    },
+    decorate,
+  )
   function leaveBuilding() {
     interior.room.visible = false
     world.visible = true
@@ -123,12 +136,15 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
   function enter(i: number) {
     inside = model.cells[i].type === 'home' ? 'home' : workplace(i)
     const field = inside === 'home' ? 'home' : 'job'
-    const figures = model.workers.slice(0, model.people).flatMap((w, person) => {
-      if (w[field] !== i) return []
+    const assigned = model.workers
+      .slice(0, model.people)
+      .flatMap((w, person) => (w[field] === i ? [person] : []))
+    if (inside === 'shop') baker = assigned[0] ?? 0
+    const figures = assigned.map((person) => {
       const choice = residentPack(person)
       const figure = choice.figure(person)
       Object.assign(figure.userData, { card: choice.cards[person], pack: choice.key, address: i })
-      return [figure]
+      return figure
     })
     // A guest can help with cleanup even if nobody has moved in yet.
     if (!figures.length) {
@@ -584,6 +600,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     ]
   }
   function status() {
+    if (station?.active) return station.status
     if (interior.room.visible) return interior.status() + ' · $' + model.money
     if (onboard) return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
     if (held !== undefined) {
@@ -613,6 +630,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     )
   }
   function controls(): Button[] {
+    if (station?.active) return []
     if (interior.room.visible)
       return [
         ['roomTurn', 'Turn'],
@@ -677,6 +695,9 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     world: scene,
     sky: '#77d9ff',
     title: 'Sprunki City',
+    get station() {
+      return station?.active ? station : undefined
+    },
     recast(next) {
       refreshLand()
       if (next.key !== pack.key) {
@@ -687,7 +708,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     },
     get help() {
       return residentsName(
-        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
+        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted to decorate cupcakes and biscuits. Draw icing, add toppings and tap Send. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
       )
     },
     controls,
@@ -793,6 +814,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
       drag = -1
     },
     point(ray, down) {
+      if (station?.active) return station.point(ray, down)
       if (interior.room.visible) return interior.point(ray, down)
       if (onboard || page === 'land' || page === 'goals') return
       if (held !== undefined) return moveHeld(ray, held)
@@ -864,16 +886,19 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
       }
     },
     pan(dx, dy) {
+      if (station?.active) return
       if (interior.room.visible) interior.pan(dx, dy)
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {
       anchor = undefined
+      if (station?.active) return station.release()
       interior.release()
       letGo()
       drag = -1
     },
     camera(aspect, xr) {
+      if (station?.active) return station.camera(aspect, xr)
       if (interior.room.visible) return interior.camera(aspect, xr)
       names.layer.visible = book.current.cityNames && !onboard
       if (!onboard) {
@@ -891,6 +916,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     update(dt, input) {
       notice -= dt
       time += dt
+      if (station?.active) return station.update(dt)
       if (interior.room.visible) {
         interior.update(dt, input, time)
         return

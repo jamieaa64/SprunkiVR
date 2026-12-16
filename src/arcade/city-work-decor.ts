@@ -1,3 +1,4 @@
+import { helpWanted } from './bakery-board'
 import type { Group } from 'three'
 import { bake, box, disk, ball, group, cone } from './common'
 import { roomBuilder, flower, type RoomKind } from './city-house-decor'
@@ -121,7 +122,7 @@ function bakery(builder: Builder) {
       )
   for (const [i, tint] of [cherry, cream, '#ffac61'].entries())
     disk(g, tint, 0, 0.036 + i * 0.011, 0, 1.98 - i * 0.13, 0.014)
-  // Scalloped bakery awning, with a giant frosted cupcake on the shop sign.
+  // Scalloped awning above the counter.
   for (let i = -7; i <= 7; i++) {
     const color = i % 2 ? cherry : cream
     const x = i * 0.52
@@ -130,11 +131,7 @@ function bakery(builder: Builder) {
     ball(g, color, x, 2.747, -2.911, 0.255, 0.144, 0.068)
   }
   for (const side of [-1, 1]) skyline(g, side * 2.355, 2.438)
-  for (const [i, tint] of [wood, gold, cream].entries())
-    disk(g, tint, 0, 2.064, -3.249 + i * 0.062, 0.764 - i * 0.067, 0.088).rotation.x = Math.PI / 2
-  const cupcake = group(g, 0, 1.606, -3.041)
-  cake(cupcake, pink)
-  cupcake.scale.setScalar(1.945)
+  fixture('Help wanted', 0, 2.04, -2.89, 2.29, 1.05, 0.1, 0)
   // Cash register and its sliding coin tray.
   box(g, mint, -1.9, 1.131, -3.209, 0.936, 0.445, 0.702)
   box(g, ink, -1.9, 1.081, -2.85, 0.795, 0.161, 0.05)
@@ -341,8 +338,10 @@ export function furnishWork(room: Group, kind: Workplace) {
     item('Tea', side * 2.507, top, 3.38, (b) => mug(b, side === 1 ? gold : mint))
     item('Loaf', side * 1.932, top, 3.365, loaf)
   }
-  if (shop) bakery(builder)
-  else office(builder)
+  if (shop) {
+    bakery(builder)
+    helpWanted(room)
+  } else office(builder)
   for (const sw of switches) bake(sw.effect)
   bake(g)
   return { items, switches, shaker }

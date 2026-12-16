@@ -26,7 +26,8 @@ try {
     renderer.setSize(1120, 630)
     const sounds = [],
       shots = {}
-    let left = false
+    let left = false,
+      bakeryVisits = 0
     const home = house(
       scene,
       (...args) => sounds.push(args),
@@ -34,6 +35,7 @@ try {
         left = true
       },
       () => model.tidyReward(rolls.shift()),
+      () => bakeryVisits++,
     )
     const start = (n = 2, kind = 'home') =>
       home.start(
@@ -197,6 +199,13 @@ try {
       check(get('Team portrait'), 'workplace portrait')
       if (preview) await new Promise((r) => setTimeout(r, 360))
       shot(kind)
+      const sign = get('Help wanted sign')
+      check(!!sign === (kind === 'shop'), 'only the bakery offers a decorating job')
+      if (sign) {
+        aim(sign.position)
+        home.release()
+        check(bakeryVisits === 1, 'tapping the bakery sign')
+      }
       const device = kind === 'shop' ? 'Till' : 'Computer'
       tick(214)
       check(get(device).visible, 'staff using ' + device)

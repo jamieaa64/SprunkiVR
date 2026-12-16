@@ -8,7 +8,13 @@ import { furnishWork, workFloor } from './city-work-decor'
 import { decorate } from './city-keepsakes'
 
 const limits = { left: -3.55, right: 3.55, front: 3.55, back: -3.55 }
-function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void, reward: () => number) {
+function interior(
+  sound: Parts['sound'],
+  kind: RoomKind,
+  leave: () => void,
+  reward: () => number,
+  bake: () => void,
+) {
   const room = new T.Group()
   room.name = kind
   const layout =
@@ -206,6 +212,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void, rewa
     const tapped = pressed
     pressed = undefined
     if (tapped?.name === 'Door') return leave()
+    if (tapped?.name === 'Help wanted') return bake()
     if (tapped) toggle(tapped)
     if (!held) return
     if (snapped) {
@@ -350,7 +357,13 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void, rewa
   }
 }
 
-export function house(world: T.Group, sound: Parts['sound'], leave: () => void, reward: () => number) {
+export function house(
+  world: T.Group,
+  sound: Parts['sound'],
+  leave: () => void,
+  reward: () => number,
+  bake: () => void,
+) {
   const room = group(world)
   room.visible = false
   // Lazily build each room type once. Only the active interior is attached,
@@ -362,7 +375,7 @@ export function house(world: T.Group, sound: Parts['sound'], leave: () => void, 
     start(figures: T.Group[], beds = 2, kind: RoomKind = 'home') {
       scene = layouts.get(kind)
       if (!scene) {
-        scene = interior(sound, kind, leave, reward)
+        scene = interior(sound, kind, leave, reward, bake)
         layouts.set(kind, scene)
       }
       room.clear()
