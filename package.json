@@ -22,7 +22,7 @@
     "test:round-end": "node tests/round-end.mjs",
     "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs && node tests/simon-dev.mjs",
     "test:packs": "node tests/packs-browser.mjs",
-    "test:city": "node tests/city-browser.mjs && node tests/city-world.mjs",
+    "test:city": "node tests/city-browser.mjs && node tests/city-world.mjs && node tests/city-cost.mjs",
     "test:render": "node tests/render-cost.mjs",
     "test:rescue": "node tests/rescue.mjs",
     "test:dino": "node tests/dino-browser.mjs",

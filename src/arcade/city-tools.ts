@@ -175,6 +175,43 @@ function stamp(id: string) {
       path('M4 28H44Q42 35 29 37V42H19V37Q6 35 4 28Z', blue)
       dot(24, 7, 3, sky, 2)
       break
+    case 'carousel':
+      path('M24 12V3L36 6L24 9Z', gold, 2)
+      path('M10 17V39M24 17V39M38 17V39', '', 2)
+      path('M4 18L24 9L44 18V22H4Z', red)
+      path('M11 17L23 11L19 17ZM26 11L37 17H29Z', paper, 0)
+      path('M6 38H42V44H6Z', gold)
+      path('M15 34Q12 27 18 28H26L29 24L35 29L33 32L30 31L27 34V37H24L23 34H20L19 37H16Z', paper, 2)
+      path('M20 28H25V31H20Z', blue, 0)
+      break
+    case 'pond':
+      path('M4 19Q11 24 19 22C13 12 22 4 30 6Q39 7 39 17L34 22Q40 33 30 37H14Q5 34 4 19Z', '#ffdc39')
+      path('M13 25Q23 24 26 29Q17 36 13 25Z', '#ffa329', 1.8)
+      path('M35 16L45 18Q43 24 34 22Z', '#ff8330', 2)
+      dot(31, 14, 2.6, ink, 0)
+      dot(30, 13, 0.8, paper, 0)
+      path(
+        'M3 35Q8 40 14 35Q20 40 25 35Q31 40 36 35Q41 39 45 35V40Q40 45 36 41Q31 46 25 41Q20 46 14 41Q8 45 3 40Z',
+        sky,
+        2.3,
+      )
+      break
+    case 'observatory':
+      path('M14 44L23 24L34 44M23 24V40', '', 3.3)
+      path('M5 28L19 20L22 26L8 34Z', gold, 2.3)
+      path('M12 20L35 6L42 18L18 30Z', blue)
+      path('M31 6L36 3L46 18L40 21Z', sky)
+      dot(23, 25, 4, gold, 2.1)
+      path('M10 3L12 8L17 10L12 12L10 17L8 12L3 10L8 8Z', gold, 2)
+      path('M39 27V34M35.5 30.5H42.5', '', 2.6)
+      break
+    case 'goals':
+      path('M12 10H3Q3 25 16 24M36 10H45Q45 25 32 24', gold)
+      path('M11 5H37Q37 25 27 28V35H21V28Q11 25 11 5Z', gold)
+      path('M24 9L26 14L32 15L28 19L29 24L24 21L19 24L20 19L16 15L22 14Z', paper, 1.8)
+      path('M15 34H33L36 43H12Z', '#9e5142')
+      path('M20 37H28V40H20Z', gold, 0)
+      break
     case 'roomTurn':
       path('M6 27C6 4 35 4 36 22L29 20L36 33L46 22L40 22C40 0 2 0 3 27Z', blue)
       path('M9 27Q14 44 32 36Q11 50 5 28Z', gold)
@@ -190,7 +227,7 @@ export function cityButton(el: HTMLButtonElement, id: string, label: string, val
   name.textContent = label
   el.title = el.dataset.caption!.replace('\n', ' · ')
   el.setAttribute('aria-label', el.title)
-  el.replaceChildren(stamp(id), name)
+  el.replaceChildren(stamp(id.replace(/^award-/, '')), name)
   if (value) {
     const badge = document.createElement('small')
     badge.textContent = value

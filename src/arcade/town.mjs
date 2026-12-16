@@ -1,3 +1,4 @@
+import { cityGoals } from './city-goals.mjs'
 import { motion, launch, flight, moving } from '../physics.mjs'
 import {
   attractions,
@@ -14,7 +15,18 @@ import { cast } from '../characters/catalog.mjs'
 // Simulation uses one-metre squares. A vehicle's target is always an adjacent
 // square of the right kind. Dead ends reverse and isolated vehicles wait.
 export { cols, rows }
-export const types = ['home', 'shop', 'park', 'road', 'track', 'fountain', 'wheel']
+export const types = [
+  'home',
+  'shop',
+  'park',
+  'road',
+  'track',
+  'fountain',
+  'wheel',
+  'carousel',
+  'pond',
+  'observatory',
+]
 export const area = cols * rows
 export const index = (x, z) => {
   const d = district(x, z)
@@ -97,6 +109,12 @@ export function town(saved) {
       cells[index(x, z)] = newCell(t, 1)
     units.push(vehicle('track', index(2, 9)), vehicle('road', index(4, 5)))
   }
+  let earned =
+    Number.isInteger(saved?.earned) && saved.earned >= 0 && saved.earned <= 63 ? saved.earned : 0
+  const construction = new Set()
+  cells.forEach((c, i) => {
+    if (zone(c.type) && c.progress < 1) construction.add(i)
+  })
   const preferences = Array.from({ length: cast.length }, (_, i) => {
     const h = saved?.homes?.[i]
     return valid(h) && cells[h].type === 'home' ? h : -1
@@ -130,7 +148,24 @@ export function town(saved) {
   }))
   const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b))
   let stats
+  /** @type {ReturnType<typeof cityGoals> | undefined} */
+  let goals
+  function awards() {
+    return (goals ??= cityGoals({ stats, people, land }, earned))
+  }
+  function claim(id) {
+    const all = awards()
+    const i = all.findIndex((g) => g.id === id)
+    if (i < 0 || !all[i].ready) return 0
+    const prize = Math.min(999999 - money, all[i].reward)
+    if (!prize) return 0
+    earned |= 1 << i
+    money += prize
+    goals = undefined
+    return prize
+  }
   function plan() {
+    goals = undefined
     stats = neighbourhood(cells, people, distance, preferences)
     for (const [i, entry] of stats.roster.entries()) {
       if (preferences[i] !== entry.home) preferences[i] = -1
@@ -152,6 +187,7 @@ export function town(saved) {
       return false
     }
     money -= sale.price
+    goals = undefined
     land++
     return true
   }
@@ -192,6 +228,8 @@ export function town(saved) {
       return true
     }
     cells[i] = newCell(tool === 'erase' ? '' : tool)
+    if (zone(tool)) construction.add(i)
+    else construction.delete(i)
     for (let k = units.length - 1; k >= 0; k--) {
       const v = units[k]
       if (v.history.includes(i)) v.history = []
@@ -203,6 +241,8 @@ export function town(saved) {
         v.fraction = 0
       }
     }
+    // Roads and rails do not change occupancy or walking destinations.
+    if (!zone(type) && !zone(tool)) return true
     for (const w of workers) {
       if (w.goal === i) {
         w.goal = -1
@@ -392,11 +432,7 @@ export function town(saved) {
 
     const available = [],
       done = []
-    for (let i = 0; i < (land + 1) * area; i++) {
-      const c = cells[i]
-      if (zone(c.type) && c.progress < 1 && !workers.some((w) => w.work && w.goal === i))
-        available.push(i)
-    }
+    for (const i of construction) if (!workers.some((w) => w.work && w.goal === i)) available.push(i)
     for (let i = 0; i < people; i++) {
       const w = workers[i]
       if (w.held) continue
@@ -485,6 +521,7 @@ export function town(saved) {
         const plot = cells[w.goal]
         plot.progress = Math.min(1, plot.progress + dt / 4.2)
         if (plot.progress === 1) {
+          construction.delete(w.goal)
           done.push(w.goal)
           interrupt(w)
           react(w, 'cheer', 1.8)
@@ -503,6 +540,8 @@ export function town(saved) {
     settle,
     owned,
     expand,
+    awards,
+    claim,
     pick,
     hold,
     drop,
@@ -537,6 +576,7 @@ export function town(saved) {
     },
     save: () => ({
       version: 3,
+      earned,
       ...options,
       homes: [...preferences],
       money,

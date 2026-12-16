@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { createHero, createCompanion } from '../characters'
 import { bake, box, group, disk, vec } from './common'
+import { attractions } from './districts.mjs'
 import type { town } from './town.mjs'
 
 const plaques = new Map<string, T.SpriteMaterial>()
-export function sign(text: string) {
+export function plaqueMaterial(text: string) {
   let mat = plaques.get(text)
   if (!mat) {
     const canvas = document.createElement('canvas')
@@ -28,7 +29,10 @@ export function sign(text: string) {
     mat = new T.SpriteMaterial({ map, depthWrite: false })
     plaques.set(text, mat)
   }
-  const sprite = new T.Sprite(mat)
+  return mat
+}
+export function sign(text: string) {
+  const sprite = new T.Sprite(plaqueMaterial(text))
   sprite.scale.set(0.98, 0.37, 1)
   return sprite
 }
@@ -41,7 +45,7 @@ export function occupancy(model: ReturnType<typeof town>, i: number) {
     return '👤'.repeat(n) + '🛏'.repeat((model.stats.upgrades.has(i) ? 3 : 2) - n)
   }
   if (type === 'shop') return '💼 ' + count('job') + '/3'
-  return '🎟 ' + count('play') + '/' + (type === 'wheel' ? 9 : 5)
+  return '🎟 ' + count('play') + '/' + attractions[type as keyof typeof attractions].seats
 }
 export function guests(world: T.Group) {
   const e = createHero('E'),

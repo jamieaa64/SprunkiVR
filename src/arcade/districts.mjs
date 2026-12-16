@@ -10,6 +10,9 @@ export const prices = {
   train: 24,
   fountain: 54,
   wheel: 95,
+  carousel: 72,
+  pond: 28,
+  observatory: 135,
 }
 export const landSales = [
   { people: 6, price: 100 },
@@ -21,6 +24,9 @@ export const attractions = {
   park: { seats: 5, radius: 4 },
   fountain: { seats: 5, radius: 4 },
   wheel: { seats: 9, radius: 5 },
+  carousel: { seats: 7, radius: 5 },
+  pond: { seats: 4, radius: 3 },
+  observatory: { seats: 12, radius: 6 },
 }
 
 // Keep the original island first so old vehicle, home and plot IDs stay valid.
@@ -56,6 +62,7 @@ export function neighbourhood(cells, people, distance, preferred = []) {
     const venue = attractions[c.type]
     if (venue) venues.push({ id: i, ...venue, luxury: c.type !== 'park' })
   }
+  const places = new Set(venues.map((v) => cells[v.id].type))
   const upgrades = new Set()
   const beds = []
   for (const home of houses) {
@@ -111,5 +118,5 @@ export function neighbourhood(cells, people, distance, preferred = []) {
   }
   const total = beds.length + reserved.filter(Boolean).length
   const need = total <= capacity ? 'Homes' : jobCount <= capacity ? 'Jobs' : 'Fun near homes'
-  return { beds: total, jobs: jobCount, fun, capacity, need, income, upgrades, roster }
+  return { places, beds: total, jobs: jobCount, fun, capacity, need, income, upgrades, roster }
 }

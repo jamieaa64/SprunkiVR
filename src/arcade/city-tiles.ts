@@ -1,0 +1,163 @@
+import * as T from 'three'
+import { bake, box, ball, disk, pine, group } from './common'
+import { col, row, neighbors, cols, rows } from './town.mjs'
+
+const terrain = new Map<string, T.Group>()
+export function tile(type: string, links: number) {
+  const id = [type, links].join('-')
+  const cached = terrain.get(id)
+  if (cached) return cached.clone()
+  const g = new T.Group()
+  if (type === 'road' || type === 'track') {
+    const rail = type === 'track'
+    box(g, rail ? '#a58c82' : '#52657a', 0, 0.016, 0, 0.99, 0.03, 0.99)
+    const corner = [3, 6, 12, 9].indexOf(links)
+    if (rail && corner !== -1) {
+      const bend = group(g)
+      bend.rotation.y = (-corner * Math.PI) / 2
+      for (let j = 0; j < 12; j++) {
+        const a = ((j + 0.5) * Math.PI) / 24
+        if (j % 3 === 1)
+          box(
+            bend,
+            '#644144',
+            0.5 - 0.5 * Math.sin(a),
+            0.044,
+            0.5 - 0.5 * Math.cos(a),
+            0.1,
+            0.052,
+            0.73,
+          ).rotation.y = a
+        for (const d of [0.28, 0.72])
+          box(
+            bend,
+            '#d9e5ef',
+            0.5 - d * Math.sin(a),
+            0.083,
+            0.5 - d * Math.cos(a),
+            d * 0.146,
+            0.048,
+            0.064,
+          ).rotation.y = a
+      }
+      links = 0
+    } else if (!links) links = 5
+    for (let i = 0; i < 4; i++) {
+      if (!(links & (1 << i))) continue
+      const arm = group(g)
+      arm.rotation.y = (-i * Math.PI) / 2
+      if (rail) {
+        for (const x of [0.13, 0.39]) box(arm, '#644144', x, 0.044, 0, 0.12, 0.052, 0.73)
+        for (const s of [-1, 1]) box(arm, '#d9e5ef', 0.25, 0.083, s * 0.22, 0.505, 0.048, 0.064)
+      } else {
+        box(arm, '#fff3ad', 0.31, 0.037, 0, 0.24, 0.01, 0.055)
+        for (const s of [-1, 1]) box(arm, '#c7d5dd', 0.25, 0.038, s * 0.44, 0.49, 0.015, 0.03)
+      }
+    }
+  } else if (type === 'park') {
+    box(g, '#65be55', 0, 0.016, 0, 0.97, 0.033, 0.97)
+    pine(g, -0.19, 0, -0.19, 0.85)
+    pine(g, 0.16, 0, 0.03, 0.56)
+    for (let j = -2; j <= 2; j++) ball(g, j % 2 ? '#faf465' : '#ff7292', j * 0.15, 0.1, 0.31, 0.072)
+  } else if (type === 'shop') {
+    const height = 0.63,
+      tint = '#ff895b'
+    box(g, '#ffedcf', 0, 0.03, 0, 0.94, 0.06, 0.94)
+    box(g, tint, 0, height / 2 + 0.05, 0, 0.75, height, 0.68)
+    for (const s of [-1, 1]) {
+      for (const z of [-0.14, 0.14]) box(g, '#335377', s * 0.38, 0.32, z, 0.02, 0.19, 0.16)
+      box(g, '#fff2bd', s * 0.23, 0.31, 0.347, 0.21, 0.22, 0.038)
+      box(g, '#235579', s * 0.23, 0.31, 0.367, 0.163, 0.17, 0.027)
+      box(g, '#66c7de', s * 0.23, 0.348, 0.385, 0.148, 0.074, 0.012)
+      box(g, '#335377', s * 0.19, 0.29, -0.347, 0.18, 0.18, 0.02)
+    }
+    box(g, '#613856', 0, 0.216, 0.357, 0.17, 0.34, 0.058)
+    ball(g, '#ffd64e', 0.049, 0.21, 0.395, 0.022)
+    for (let j = -3; j <= 3; j++)
+      box(g, j % 2 ? '#ff3868' : '#fffadf', j * 0.123, 0.54, 0.393, 0.126, 0.11, 0.181).rotation.x = 0.25
+    box(g, '#633e72', 0, 0.71, 0, 0.848, 0.104, 0.78)
+    box(g, '#ffc848', 0, 0.864, 0, 0.37, 0.22, 0.1)
+    ball(g, '#fffdef', 0, 0.864, 0.058, 0.078)
+  }
+  bake(g)
+  terrain.set(id, g)
+  return g.clone()
+}
+
+export function vehicle(rail: boolean) {
+  const g = new T.Group()
+  box(g, '#222843', 0, 0.165, 0, 0.55, 0.14, 0.79)
+  const tint = rail ? '#fe414e' : '#ffb622'
+  box(g, tint, 0, 0.285, 0, 0.54, 0.2, 0.79)
+  box(g, '#a0eeff', 0, 0.451, -0.09, 0.47, 0.22, 0.45)
+  box(g, rail ? '#373458' : '#ffbe24', 0, 0.587, -0.09, 0.57, 0.085, 0.566)
+  for (const s of [-1, 1]) {
+    box(g, tint, s * 0.234, 0.46, 0.13, 0.04, 0.25, 0.05)
+    ball(g, '#fff6ac', s * 0.17, 0.291, 0.39, 0.064)
+    for (const z of [-0.23, 0.23]) {
+      disk(g, '#302b4b', s * 0.27, 0.16, z, 0.134, 0.089).rotation.z = Math.PI / 2
+      disk(g, '#ceddea', s * 0.318, 0.16, z, 0.062, 0.013).rotation.z = Math.PI / 2
+    }
+  }
+  if (rail) {
+    disk(g, '#452e54', 0, 0.462, 0.267, 0.074, 0.162)
+    disk(g, '#ffb535', 0, 0.546, 0.267, 0.105, 0.065)
+    box(g, '#ffaf49', 0, 0.145, 0.417, 0.65, 0.103, 0.097)
+  }
+  return bake(g)
+}
+
+// One draw per connection pattern, independent of the length of a road.
+// Each bucket holds packed plot IDs so a removal needs at most one matrix copy.
+export function routeTiles(world: T.Group, cells: { type: string }[]) {
+  type Bucket = { mesh: T.InstancedMesh; ids: number[] }
+  const batches = new Map<string, Bucket>()
+  const entries = new Map<number, { bucket: Bucket; slot: number }>()
+  const matrix = new T.Matrix4()
+  function update(bucket: Bucket) {
+    const { mesh, ids } = bucket
+    mesh.count = ids.length
+    mesh.visible = !!mesh.count
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.boundingSphere = null
+  }
+  return (i: number) => {
+    const old = entries.get(i)
+    if (old) {
+      const { bucket, slot } = old
+      const last = bucket.ids.pop()!
+      if (last !== i) {
+        bucket.ids[slot] = last
+        entries.get(last)!.slot = slot
+        bucket.mesh.getMatrixAt(bucket.ids.length, matrix)
+        bucket.mesh.setMatrixAt(slot, matrix)
+      }
+      entries.delete(i)
+      update(bucket)
+    }
+    const type = cells[i].type
+    if (type !== 'road' && type !== 'track') return
+    const links = neighbors(i).reduce(
+      (mask, j, k) => (cells[j]?.type === type ? mask | (1 << k) : mask),
+      0,
+    )
+    const key = type + links
+    let bucket = batches.get(key)
+    if (!bucket) {
+      const sample = tile(type, links).children[0] as T.Mesh
+      const mesh = new T.InstancedMesh(sample.geometry, sample.material, cells.length)
+      mesh.name = key
+      world.add(mesh)
+      bucket = { mesh, ids: [] }
+      batches.set(key, bucket)
+    }
+    const slot = bucket.ids.length
+    entries.set(i, { bucket, slot })
+    bucket.ids.push(i)
+    bucket.mesh.setMatrixAt(
+      slot,
+      matrix.makeTranslation(col(i) - (cols - 1) / 2, 0, row(i) - (rows - 1) / 2),
+    )
+    update(bucket)
+  }
+}

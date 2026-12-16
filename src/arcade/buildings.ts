@@ -7,6 +7,9 @@ const paint: Record<string, string> = {
   park: '#51c981',
   fountain: '#658de4',
   wheel: '#f780bc',
+  carousel: '#fc5968',
+  pond: '#4acbd4',
+  observatory: '#8565e6',
 }
 const cream = '#fff4ca',
   wood = '#9a5a3e',

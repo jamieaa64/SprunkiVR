@@ -91,6 +91,18 @@ body[data-game='city'] #tool-track,
 body[data-game='city'] #tool-train {
   background: #ffd4aa;
 }
+body[data-game='city'] #tool-carousel {
+  background: #ffbfd9;
+}
+body[data-game='city'] #tool-pond {
+  background: #9ce9f8;
+}
+body[data-game='city'] #tool-observatory {
+  background: #cfbeff;
+}
+body[data-game='city'] #tool-goals {
+  background: #fff3b4;
+}
 @media (prefers-reduced-motion: no-preference) {
   body[data-game='city'] #tools button:is(:hover, :focus-visible, :active) canvas {
     animation: pop-tool 0.67s ease-in-out infinite alternate;
@@ -98,12 +110,64 @@ body[data-game='city'] #tool-train {
   body[data-game='city'] #tools #tool-grab:is(:hover, :focus-visible, :active) canvas {
     animation-name: grab-tool;
   }
+  body[data-game='city'] #tools #tool-carousel:is(:hover, :focus-visible, :active) canvas {
+    animation-name: spin-carousel;
+  }
+  body[data-game='city'] #tools #tool-pond:is(:hover, :focus-visible, :active) canvas {
+    animation-name: bob-duck;
+  }
+  body[data-game='city'] #tools #tool-observatory:is(:hover, :focus-visible, :active) canvas {
+    animation-name: scan-stars;
+  }
+  body[data-game='city'] #tools #tool-goals:is(:hover, :focus-visible, :active) canvas {
+    animation-name: raise-cup;
+  }
   body[data-game='city']
     #tools
     :is(#tool-wheel, #tool-luxury, #tool-ride):is(:hover, :focus-visible, :active)
     canvas {
     animation-name: rock-tool;
     transform-origin: 50% 50%;
+  }
+}
+@keyframes spin-carousel {
+  from {
+    transform: rotateY(-36deg) rotate(-5deg);
+  }
+  50% {
+    transform: scale(1.08) translateY(-2px);
+  }
+  to {
+    transform: rotateY(36deg) rotate(5deg);
+  }
+}
+@keyframes bob-duck {
+  from {
+    transform: translateX(-7%) rotate(-9deg);
+  }
+  55% {
+    transform: translateY(-10%);
+  }
+  to {
+    transform: translateX(8%) rotate(8deg);
+  }
+}
+@keyframes scan-stars {
+  from {
+    transform: rotate(-19deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+@keyframes raise-cup {
+  0%,
+  20% {
+    transform: scale(0.96, 0.9);
+  }
+  75%,
+  100% {
+    transform: translateY(-12%) scale(1.1);
   }
 }
 @keyframes pop-tool {
@@ -199,6 +263,20 @@ body[data-game='city'] #tool-train {
   }
 }
 
+/* One row for Fun + on wide boards, two groups of four on narrow phones. */
+body[data-game='city'].arcade:not(.picking) #tools:is(:has(#tool-observatory), :has(#tool-award-pond)) {
+  --slot: min(11.1vw, 112px);
+}
+@media (max-width: 670px) and (min-height: 431px) {
+  body[data-game='city'].arcade:not(.picking) #tools:is(:has(#tool-observatory), :has(#tool-award-pond)) {
+    --slot: 22vw;
+  }
+}
+@media (min-width: 671px) and (max-width: 884px) {
+  body[data-game='city'] #tools #tool-observatory span {
+    font-size: 10px;
+  }
+}
 /* Reserve the row of browser controls even with long building tips or large budgets. */
 body[data-game='city'] {
   --city-nav: 510px;

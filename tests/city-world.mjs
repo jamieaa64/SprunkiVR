@@ -67,6 +67,53 @@ try {
   await p.waitForSelector('#tool-exit')
   assert.match(await p.textContent('#score'), /Train ride/)
   await tool('exit')
+  await tool('luxury')
+  await tool('goals')
+  await tool('award-pond')
+  assert.match(await p.textContent('#score'), /Finish a duck pond/)
+  await tool('luxury')
+  await tool('pond')
+  await p.mouse.click(589, 402)
+  await tool('carousel')
+  await p.mouse.click(640, 402)
+  await p.waitForFunction(
+    () => document.querySelector('#tool-goals').textContent.includes('ready'),
+    null,
+    { timeout: 27000 },
+  )
+  await tool('goals')
+  assert.match(await p.textContent('#tool-award-pond'), /\$20/)
+  await shot('city-goals')
+  await tool('award-pond')
+  assert.match(await p.textContent('#tool-award-pond'), /Won/)
+  await p.reload()
+  await enter()
+  await tool('luxury')
+  await tool('goals')
+  assert.match(await p.textContent('#tool-award-pond'), /Won/)
+  await tool('luxury')
+  await shot('city-attractions')
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1280, 720],
+  ]) {
+    await p.setViewportSize({ width, height })
+    for (const id of ['goals', 'luxury']) {
+      await tool(id)
+      const clipped = await p.locator('#tools button').evaluateAll((nodes) =>
+        nodes
+          .filter((node) => {
+            const rect = node.getBoundingClientRect()
+            return rect.left < 0 || rect.right > innerWidth || rect.bottom > innerHeight || rect.top < 0
+          })
+          .map((n) => n.id),
+      )
+      assert.deepEqual(clipped, [])
+      if (width === 390) await shot('city-phone-' + id)
+    }
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Contextual house and train entry, toy throw and cleanup, mixed neighbours, info, pan, spin and reset passed',

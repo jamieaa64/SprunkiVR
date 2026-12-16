@@ -71,20 +71,28 @@ try {
     for (const [x, y, type] of [
       [6, 4, 'wheel'],
       [7, 4, 'home'],
-      [6, 6, 'fountain'],
-      [5, 6, 'park'],
+      [6, 6, 'pond'],
+      [5, 6, 'carousel'],
+      [7, 6, 'observatory'],
       [5, 3, 'home'],
       [7, 3, 'park'],
+      [8, 5, 'road'],
     ])
       saved.plots[index(x, y)] = { type, progress: 1 }
+    // Frame the actual engine and both coaches between the park and foreground pair.
+    for (let x = 1; x <= 11; x++) saved.plots[index(x, 7)] = { type: 'track', progress: 0 }
+    saved.units = [
+      { kind: 'track', at: index(7, 7) },
+      { kind: 'road', at: index(7, 5) },
+    ]
     const book = { city: () => ({ load: () => saved, save: () => true }), current: { cityNames: false } }
     const map = city({ pack: resources('sprunki'), book, sound() {} }, { expand() {} })
     map.update(0.016, { x: 0, z: 0 })
     const townView = new T.Group()
     townView.add(map.world)
-    townView.rotation.x = 0.68
-    townView.position.set(-0.022, 0.704, -3)
-    map.world.rotation.y = -0.21
+    townView.rotation.x = 0.79
+    townView.position.set(-0.022, 0.79, -3)
+    map.world.rotation.y = -0.16
     townView.scale.setScalar(0.265)
     scene.add(townView)
     friend('oren', -0.226, -0.28, 1.01, 0.2)
@@ -112,8 +120,10 @@ try {
     return { hop, city: cityCover, blaster }
   })
   if (errors.length) throw Error(errors.join('\n'))
-  for (const [name, image] of Object.entries(images))
+  for (const [name, image] of Object.entries(images)) {
+    if (process.argv.includes('--city-only') && name !== 'city') continue
     await writeFile('public/covers/' + name + '.webp', Buffer.from(image.split(',')[1], 'base64'))
+  }
 } finally {
   await browser.close()
   await server.close()

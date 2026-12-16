@@ -34,7 +34,7 @@ Open **Players** between the two game tabs. Pick one of three slots, then choose
 
 Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer start off after a reload and share their settings across profiles in this tab. Arcade rounds start fresh after a reload.
 
-The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles.
+The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles. City can also recover the first slot from local storage when that storage remains available.
 
 ### Play together
 
@@ -189,7 +189,18 @@ A new city starts with three Sprunkis, $135, a car and a train. The top bar show
 - Scroll to pan, scroll sideways or hold Shift while scrolling to turn, and use Ctrl with the wheel to zoom. Two fingers pan, pinch to zoom and twist to rotate. Hold both Quest grip buttons and move or twist the controllers together. Choose **Reset** or tap the zoom number to face the original district at 1×.
 - **Info** cycles through Hover, Off and On. Houses show a person for each assigned bed and a bed for each vacancy. Shops and attractions show how many places are taken. **Names** labels residents. **Dinos +** mixes Sprunkis and dinosaurs in the same 19 resident slots. Turn it off to use your selected card pack again.
 - **Homes** cost $12 for two beds. **Jobs** builds a $16 shop with three jobs. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
-- **Park** costs $10 and serves five residents within four tiles. Under **Fun +**, a $54 fountain serves five within four tiles and a $95 big wheel serves nine within five. Both attractions give nearby homes a third bed and bring new neighbours sooner. **Erase** clears a tile for reuse. Removing the last attraction in range also removes the house upgrade.
+- **Fun +** shows six attractions. The duck pond has swimming ducks, the carousel has little dinosaurs, and the observatory turns its telescope. Every attraction except the basic park gives nearby homes a third bed. Use **Erase** to clear a tile. Removing the last qualifying attraction in range also removes the upgrade.
+
+| Attraction | Cost | Places | Range in tiles |
+| --- | ---: | ---: | ---: |
+| Park | $10 | 5 | 4 |
+| Duck pond | $28 | 4 | 3 |
+| Fountain | $54 | 5 | 4 |
+| Carousel | $72 | 7 | 5 |
+| Big wheel | $95 | 9 | 5 |
+| Observatory | $135 | 12 | 6 |
+
+- **Fun + → Goals** has six one-time prizes worth $530 in total. Tap an unfinished goal for a clue or a yellow goal to collect its prize. Try building a duck pond next to the lower left house for the $20 Duck club prize. Completed buildings count toward goals. Each profile remembers which prizes you have collected.
 - E and J visit town with E’s little T-rex. Residents run, chat, jump and show their moods between trips to work, parks and home. Picking one up interrupts the gesture.
 - **Taxes** arrive every eight seconds. Each worker with a home pays $2, plus $1 for a local leisure spot and $1 for an upgraded home. If all income stops and you cannot afford the missing house or shop, the city gets a small grant to rebuild.
 - **Land** highlights the next 13 × 11 district. Choose **Buy land** at six residents for $100 and again at twelve for $240. Further sales unlock at 14 through 19 residents. Eight purchases complete a 3 × 3 map with 1,287 plots. Build roads and tracks across the boundaries.
@@ -271,7 +282,7 @@ Deploy the repository root with the Vite preset, `npm run build` and output dire
 
 The hosted game requires a relay. Before deploying multiplayer, enable Fluid compute and connect a Redis service supporting TCP, transactions and Pub/Sub, such as [Redis Cloud on Vercel](https://vercel.com/marketplace/redis). Configure the server-only `REDIS_URL` for the deployment, preferably a TLS connection (`rediss://`). Keep credentials out of source, browser settings and `VITE_*` variables. Use separate databases for previews and production. Redeploy after changing the environment. Without the store, hosted multiplayer is unavailable and solo games still run.
 
-[Room approval](api/room.js) issues two private, role-specific relay tickets. [The relay](api/relay.js) uses same-origin secure WebSockets and Redis Pub/Sub so two Vercel instances can relay a game. Players connect to the service and do not exchange network addresses. The hosting provider sees connections and the relay processes game data. Redis stores expiring invitations and ticket records. Live game packets are published without saving a game history. Tickets expire after two hours. [Vercel WebSockets](https://vercel.com/docs/functions/websockets) have a function time limit and incur compute and transfer usage. Redis usage can also cost money. Check the service limits before opening the game to a wider audience.
+[Room approval](api/room.js) checks the request origin, operation, allowed fields and 16,000-byte payload limit before contacting the invitation store. It issues two private, role-specific relay tickets. [The relay](api/relay.js) uses same-origin secure WebSockets and Redis Pub/Sub so two Vercel instances can relay a game. Players connect to the service and do not exchange network addresses. The hosting provider sees connections and the relay processes game data. Redis stores expiring invitations and ticket records. Live game packets are published without saving a game history. Tickets expire after two hours. [Vercel WebSockets](https://vercel.com/docs/functions/websockets) have a function time limit and incur compute and transfer usage. Redis usage can also cost money. Check the service limits before opening the game to a wider audience.
 
 For home play, open the Mac server by private IPv4 address or its local hostname on trusted Wi-Fi. The [Vite plugin](server/local.mjs) shares temporary invitation files between local servers for the same Mac user. Local and hosted codes are separate. Loopback, private IPv4 and `local.sprunkivr.org` on ports 4173, 4443 or 5173 use a direct WebRTC data channel, which can disclose network addresses to the other player. The Vercel sites always require the relay even on home Wi-Fi.
 
@@ -304,6 +315,8 @@ npm run test:dino
 npm run test:packs
 npm run test:rescue
 ```
+
+`npm run test:city` also compares draw calls for the nine-district starter layout with the same layout after paving every spare plot. It checks that repeated road shapes share GPU submissions. This test measures a single camera view and leaves headset frame timing to a device check. To regenerate just the City cover from the shared models, run `node scripts/arcade-portraits.mjs --city-only`.
 
 For a local relay check, run `npm run test:relay` after building, with Chrome, Docker and the `redis:7` image available. It starts a disposable localhost database and runs two browser clients against separate preview servers with WebRTC disabled.
 

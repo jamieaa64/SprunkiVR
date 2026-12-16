@@ -3,8 +3,8 @@ import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
-import { area, types, town } from '../arcade/town.mjs'
-import { districts } from '../arcade/districts.mjs'
+import { area, types } from '../arcade/town.mjs'
+import { day, districts } from '../arcade/districts.mjs'
 
 export const initial = (value) =>
   typeof value === 'string' && /^[A-Za-z]$/.test(value) ? value.toUpperCase() : ''
@@ -22,6 +22,10 @@ export function validMix(list, count = cast.length) {
 // append purchased districts. Two base-36 digits store a type and progress to 1%.
 const maxPlots = area * districts.length
 const pair = (value) => value.toString(36).padStart(2, '0')
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
+const prizeMask = (value) => (integer(value, 0, 63) ? value : 0)
+// A full grid with long type names and unrounded progress can exceed 64 KiB.
+const mirrorLimit = 96 * 1024
 export function packTown(save) {
   return [
     save.people,
@@ -32,36 +36,114 @@ export function packTown(save) {
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
     // Reserve 00 for no preference. The last plot is 1287, below 36².
-    [save.mixed, save.info, save.homes?.map((i) => pair(i + 1)).join('')],
+    [save.mixed, save.info, save.homes?.map((i) => pair(i + 1)).join(''), prizeMask(save.earned)],
   ]
 }
+
+// Both storage paths produce plain data. Only opening City should run the
+// neighbourhood planner and create workers, routes and vehicle state.
+function readCity(save) {
+  if (![1, 2, 3].includes(save?.version) || !integer(save.people, 3, cast.length)) return
+  const { money = 135, land = 0, clock = 0, arrival = 0 } = save
+  if (
+    !integer(money, 0, 999999) ||
+    !integer(land, 0, districts.length - 1) ||
+    !Number.isFinite(clock) ||
+    clock < 0 ||
+    clock >= day ||
+    !Number.isFinite(arrival) ||
+    arrival < 0 ||
+    arrival >= 5 ||
+    !Array.isArray(save.plots) ||
+    !Array.isArray(save.units)
+  )
+    return
+  const owned = (land + 1) * area
+  const count = save.version < 3 ? area : owned
+  if (save.plots.length !== count && save.plots.length !== maxPlots) return
+  const plots = []
+  for (const plot of save.plots) {
+    if (
+      !plot ||
+      (plot.type !== '' && !types.includes(plot.type)) ||
+      !Number.isFinite(plot.progress) ||
+      plot.progress < 0 ||
+      plot.progress > 1 ||
+      (plots.length >= owned && plot.type !== '')
+    )
+      return
+    plots.push({ type: plot.type, progress: plot.progress })
+  }
+  while (plots.length < maxPlots) plots.push({ type: '', progress: 0 })
+  const units = []
+  for (const unit of save.units.slice(0, 12)) {
+    if (
+      integer(unit?.at, 0, owned - 1) &&
+      (unit.kind === 'track' || unit.kind === 'road') &&
+      plots[unit.at].type === unit.kind
+    )
+      units.push({ kind: unit.kind, at: unit.at })
+  }
+  const homes = Array.from({ length: cast.length }, (_, i) => {
+    const id = Array.isArray(save.homes) ? save.homes[i] : -1
+    return integer(id, 0, owned - 1) && plots[id].type === 'home' && plots[id].progress === 1 ? id : -1
+  })
+  return {
+    version: 3,
+    money,
+    land,
+    clock,
+    arrival,
+    plots,
+    units,
+    homes,
+    people: save.people,
+    earned: prizeMask(save.earned),
+    mixed: save.mixed === true,
+    info: ['Off', 'On', 'Hover'].includes(save.info) ? save.info : 'Hover',
+  }
+}
+
 export function unpackTown(data) {
   if (
     !Array.isArray(data) ||
+    data.length < 3 ||
+    data.length > 5 ||
     typeof data[1] !== 'string' ||
     data[1].length > maxPlots * 2 ||
-    data[1].length % (area * 2) !== 0 ||
     !/^[0-9a-z]+$/.test(data[1]) ||
     !Array.isArray(data[2])
   )
     return
-  const plots = data[1].match(/../g).map((pair) => {
-    const n = parseInt(pair, 36)
-    return { type: n < 101 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 }
-  })
-  while (plots.length < maxPlots) plots.push({ type: '', progress: 0 })
-  const [mixed, info, encoded] = Array.isArray(data[4]) ? data[4] : []
+  const economy = data[3]
+  if (
+    data.length > 3 &&
+    (!Array.isArray(economy) || economy.length !== 4 || !economy.every(Number.isInteger))
+  )
+    return
+  const [money, land = 0, clock = 0, arrival = 0] = economy ?? []
+  if (data[1].length !== (data.length === 5 ? land + 1 : 1) * area * 2) return
+  const plots = []
+  for (let i = 0; i < data[1].length; i += 2) {
+    const n = parseInt(data[1].slice(i, i + 2), 36)
+    if ((n > 0 && n < 101) || n >= (types.length + 1) * 101) return
+    plots.push({ type: n === 0 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 })
+  }
+  const [mixed, info, encoded, earned] = Array.isArray(data[4]) ? data[4] : []
   const homes =
     typeof encoded === 'string' && encoded.length === cast.length * 2 && /^[0-9a-z]+$/.test(encoded)
       ? encoded.match(/../g).map((code) => parseInt(code, 36) - 1)
       : []
-  const units = data[2].slice(0, 12).map((u) => ({ kind: types[u?.[0]], at: u?.[1] }))
-  const [money, land, clock, arrival] = Array.isArray(data[3]) ? data[3] : []
-  return town({
-    version: data[4] ? 3 : data[3] ? 2 : 1,
+  const units = data[2]
+    .slice(0, 12)
+    .filter((u) => Array.isArray(u) && u.length === 2 && integer(u[0], 0, types.length - 1))
+    .map(([kind, at]) => ({ kind: types[kind], at }))
+  return readCity({
+    version: data.length - 2,
     mixed,
     info,
     homes,
+    earned,
     people: data[0],
     plots,
     units,
@@ -69,7 +151,7 @@ export function unpackTown(data) {
     land,
     clock: clock / 1000,
     arrival: arrival / 1000,
-  }).save()
+  })
 }
 
 export function profiles(doc = document) {
@@ -80,7 +162,8 @@ export function profiles(doc = document) {
       if (entry) return JSON.parse(decodeURIComponent(entry.substring(name.length + 1)))
     } catch {}
   }
-  let available = true
+  let available = true,
+    checkedMirror = false
   function write(name, value) {
     const raw = encodeURIComponent(JSON.stringify(value))
     try {
@@ -90,10 +173,10 @@ export function profiles(doc = document) {
         raw +
         '; Max-Age=31536000; Path=/; SameSite=Strict' +
         (doc.location.protocol === 'https:' ? '; Secure' : '')
-      if (!doc.cookie.split('; ').includes(name + '=' + raw)) available = false
-    } catch {
-      available = false
-    }
+      if (doc.cookie.split('; ').includes(name + '=' + raw)) return true
+    } catch {}
+    available = false
+    return false
   }
   const list = [0, 1, 2].map((i) => {
     const raw = read(key(i))
@@ -116,7 +199,7 @@ export function profiles(doc = document) {
   if (![0, 1, 2].includes(active)) active = 0
   function persist() {
     const { town, ...data } = list[active]
-    write(key(active), { ...data, city: town ? packTown(town) : undefined })
+    return write(key(active), { ...data, city: town ? packTown(town) : undefined })
   }
   return {
     list,
@@ -197,26 +280,40 @@ export function profiles(doc = document) {
     city() {
       const slot = active
       const legacy = 'sprunkivr.city.1'
-      if (!list[slot].town && slot === 0)
+      if (!checkedMirror && slot === 0) {
+        checkedMirror = true
         try {
           const raw = doc.defaultView?.localStorage.getItem(legacy)
-          if (raw && raw.length <= 65536) {
-            list[slot].town = town(JSON.parse(raw)).save()
-            persist()
+          if (raw && raw.length <= mirrorLimit) {
+            const stored = JSON.parse(raw)
+            // A browser can still return the old cookie after blocking writes.
+            if (!list[slot].town || stored?.pendingCookie === true) {
+              const city = readCity(stored)
+              if (city) {
+                list[slot].town = city
+                persist()
+              }
+            }
           }
         } catch {}
+      }
       return {
         load: () => list[slot].town,
         save(value) {
           if (slot !== active) return false
           list[slot].town = value
-          persist()
+          const saved = persist()
           // Maintain the original town for existing installations.
           if (slot === 0)
             try {
-              doc.defaultView?.localStorage.setItem(legacy, JSON.stringify(value))
+              const store = doc.defaultView?.localStorage
+              if (store) {
+                const raw = JSON.stringify(saved ? value : { ...value, pendingCookie: true })
+                store.setItem(legacy, raw)
+                return saved || store.getItem(legacy) === raw
+              }
             } catch {}
-          return available
+          return saved
         },
       }
     },
