@@ -107,12 +107,17 @@ export function neighbourhood(cells, people, distance, preferred = []) {
   for (let i = 0; i < people; i++) reserved[i] ??= beds.shift()
   const jobCount = jobs.length
   const roster = []
+  const staff = new Map()
   let income = 0
   for (let n = 0; n < people; n++) {
     const home = reserved[n]?.home ?? -1,
       play = reserved[n]?.fun ?? -1
-    if (home >= 0) jobs.sort((a, b) => distance(a, home) - distance(b, home))
+    // Prefer a nearby workplace, spreading staff between neighbouring buildings
+    // before filling a third desk. This keeps the starter bakery and office active.
+    const commute = (i) => (home >= 0 ? distance(i, home) : 0) + (staff.get(i) ?? 0) * 1.5
+    jobs.sort((a, b) => commute(a) - commute(b))
     const job = jobs.shift() ?? -1
+    if (job >= 0) staff.set(job, (staff.get(job) ?? 0) + 1)
     if (job >= 0 && home >= 0) income += 2 + Number(play >= 0) + Number(upgrades.has(home))
     roster.push({ home, job, play })
   }

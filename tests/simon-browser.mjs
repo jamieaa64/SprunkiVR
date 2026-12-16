@@ -243,8 +243,19 @@ try {
   assert.equal(await game(), 'studio')
   await wait(353)
   await shot('studio-phone')
-  await click('says-missed')
   const missed = page.locator('.says-history li')
+  await click('says-missed')
+  assert.equal(await missed.count(), 0)
+  await click('says-back')
+  await click('says-record-misses')
+  await click('says-play')
+  await enter('test@example.com')
+  await enter('Simon says SKATEBOARD!')
+  await enter('skateboard')
+  await enter('play guitar')
+  await enter('look')
+  await click('says-dev')
+  await click('says-missed')
   assert.equal(await missed.first().textContent(), 'skateboard×2')
   assert.ok((await missed.allTextContents()).includes('play guitar×1'))
   assert.ok(
@@ -291,7 +302,7 @@ try {
   for (const key of sequence) await page.locator('#secret-pad [aria-label="' + key + '"]').tap()
   assert.equal(await game(), 'studio')
   await click('says-missed')
-  assert.equal(await missed.first().textContent(), 'skateboard×3')
+  assert.equal(await missed.first().textContent(), 'skateboard×2')
   await shot('missed')
   await click('says-back')
   await click('games')
@@ -313,11 +324,7 @@ try {
   await shot('xr')
   const tap = (x, y) => {
     const delta = ((312 - y) * 0.56) / 1440
-    return press(
-      ((x - 720) * 0.56) / 1440,
-      2.43 + delta * Math.cos(0.72),
-      0.15 - delta * Math.sin(0.72),
-    )
+    return press(((x - 720) * 0.56) / 1440, 2.43 + delta * Math.cos(0.72), 0.15 - delta * Math.sin(0.72))
   }
   await tap(355, 174) // E
   await tap(130, 540) // Clear
@@ -431,8 +438,11 @@ try {
     }
   }
   await tap(552, 530) // Missed words
-  assert.equal(await missed.first().textContent(), 'skateboard×3')
+  assert.equal(await missed.first().textContent(), 'skateboard×2')
   await shot('xr-missed')
+  await tap(222, 160)
+  assert.equal(await page.getAttribute('#says-record-misses', 'aria-pressed'), 'true')
+  await tap(222, 160)
   await tap(950, 530) // Clear list
   await tap(950, 530) // Yes, clear
   assert.equal(await missed.count(), 0)

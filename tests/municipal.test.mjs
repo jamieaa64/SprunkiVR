@@ -12,6 +12,7 @@ test('jobs, local fun and beds limit growth and employed residents pay taxes', (
   const city = town()
   const start = city.money
   assert.equal(city.stats.income, 9)
+  assert.deepEqual(new Set(city.stats.roster.map((w) => w.job)), new Set([index(5, 4), index(9, 6)]))
   assert.ok(city.workers.slice(0, 3).every((w) => w.home >= 0 && w.job >= 0 && w.play >= 0))
   play(city, day + 0.1)
   assert.equal(city.money, start + 12)

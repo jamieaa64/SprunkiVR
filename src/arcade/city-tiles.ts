@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bake, box, ball, disk, pine, group } from './common'
+import { bake, box, ball, cone, disk, pine, group } from './common'
 import { col, row, neighbors, cols, rows } from './town.mjs'
 
 const terrain = new Map<string, T.Group>()
@@ -59,6 +59,25 @@ export function tile(type: string, links: number) {
     pine(g, -0.19, 0, -0.19, 0.85)
     pine(g, 0.16, 0, 0.03, 0.56)
     for (let j = -2; j <= 2; j++) ball(g, j % 2 ? '#faf465' : '#ff7292', j * 0.15, 0.1, 0.31, 0.072)
+  } else if (type === 'office') {
+    // A glass studio with a rooftop pencil marks the second Jobs interior.
+    box(g, '#fff6d9', 0, 0.034, 0, 0.94, 0.068, 0.94)
+    box(g, '#3d548c', 0, 0.443, 0, 0.75, 0.76, 0.69)
+    for (const y of [0.315, 0.666]) {
+      box(g, '#83e4fc', 0, y, 0, 0.766, 0.213, 0.705)
+      for (const x of [-0.32, -0.12, 0.12, 0.32]) box(g, '#f0faff', x, y, 0, 0.037, 0.264, 0.726)
+      for (const z of [-0.31, 0, 0.31]) box(g, '#f0faff', 0, y, z, 0.795, 0.264, 0.038)
+    }
+    box(g, '#6b5be2', 0, 0.843, 0, 0.853, 0.1, 0.795)
+    box(g, '#fff6c5', 0, 0.258, 0.369, 0.266, 0.416, 0.056)
+    box(g, '#394470', 0, 0.246, 0.4, 0.193, 0.35, 0.018)
+    box(g, '#ffba52', 0, 0.49, 0.416, 0.4, 0.065, 0.156)
+    const pencil = group(g, 0, 0.946, 0.04)
+    pencil.rotation.z = -0.25
+    box(pencil, '#ffb023', 0, 0, 0, 0.433, 0.123, 0.12)
+    box(pencil, '#ff6781', -0.248, 0, 0, 0.082, 0.125, 0.122)
+    cone(pencil, '#fff3c2', 0.273, 0, 0, 0.084, 0.123).rotation.z = -Math.PI / 2
+    ball(pencil, '#293354', 0.317, 0, 0, 0.028)
   } else if (type === 'shop') {
     const height = 0.63,
       tint = '#ff895b'
@@ -76,8 +95,9 @@ export function tile(type: string, links: number) {
     for (let j = -3; j <= 3; j++)
       box(g, j % 2 ? '#ff3868' : '#fffadf', j * 0.123, 0.54, 0.393, 0.126, 0.11, 0.181).rotation.x = 0.25
     box(g, '#633e72', 0, 0.71, 0, 0.848, 0.104, 0.78)
-    box(g, '#ffc848', 0, 0.864, 0, 0.37, 0.22, 0.1)
-    ball(g, '#fffdef', 0, 0.864, 0.058, 0.078)
+    ball(g, '#ffbd56', 0, 0.865, 0, 0.284, 0.128, 0.15)
+    for (const x of [-0.13, 0, 0.13])
+      box(g, '#fff5c8', x, 0.932, 0.083, 0.039, 0.13, 0.066).rotation.z = -0.42
   }
   bake(g)
   terrain.set(id, g)

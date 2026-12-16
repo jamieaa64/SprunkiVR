@@ -100,6 +100,7 @@ export function sessionLog() {
   const entries = []
   return {
     recording: false,
+    recordingMisses: false,
     assist: false,
     entries,
     add(text, kind, result) {

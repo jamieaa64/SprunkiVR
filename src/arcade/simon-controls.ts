@@ -15,7 +15,7 @@ export function showControls(
   misses: ReturnType<typeof missedWords>,
   session: ReturnType<typeof sessionLog>,
   submit: (text: string) => boolean,
-  preview: (id: number, who: Star) => void,
+  preview: (id: number | null, who: Star) => void,
   dismissError: () => void,
 ) {
   const panel = document.createElement('section')
@@ -32,13 +32,24 @@ export function showControls(
       </div>
       <output aria-live="polite"></output>
     </form>
-    <button id="says-stop" hidden>● Recording · Stop</button>
+    <div class="says-dev-bar">
+      <button id="says-dev" aria-expanded="false" aria-controls="says-gallery" hidden>Dev ▸</button>
+      <button id="says-stop" hidden></button>
+    </div>
     <span id="says-live" role="status"></span>
-    <aside aria-label="Animation gallery">
-      <h2>Dev mode <small></small><button id="says-session">Session</button></h2>
-      <div class="says-actors"><button id="says-missed">Missed words</button></div>
-      <input id="says-search" type="search" placeholder="Find an animation or synonym" aria-label="Find an animation or synonym" autocomplete="off" autocorrect="off" spellcheck="false">
-      <div class="says-catalogue"></div>
+    <aside id="says-gallery" aria-label="Animation gallery">
+      <h2><span class="says-heading"></span><button id="says-play" aria-label="Close Dev menu and play Simon Says">Play ▸</button></h2>
+      <div class="says-logs">
+        <button id="says-record-misses" title="Save only unanswered words on this device until cleared"></button>
+        <button id="says-missed">Misses</button>
+        <button id="says-session">Session</button>
+      </div>
+      <div class="says-actors"><button id="says-aliases" aria-pressed="false">Show synonyms</button></div>
+      <div class="says-find">
+        <input id="says-search" type="search" placeholder="Search commands" aria-label="Find an animation or synonym" autocomplete="off" autocorrect="off" spellcheck="false">
+        <select id="says-jump" aria-label="Jump to command group"><option value="">Jump to…</option></select>
+      </div>
+      <div class="says-catalogue" tabindex="0" aria-label="All Simon Says commands and synonyms"></div>
       <strong></strong>
       <div class="says-details" tabindex="0"><p></p><p></p><p></p></div>
       <div class="says-transport"></div>
@@ -87,6 +98,7 @@ export function showControls(
   const pressed = (el: HTMLElement, on: boolean) => el.setAttribute('aria-pressed', String(on))
   let star: Star = 'oren',
     dev = false,
+    unlocked = false,
     current = 0,
     loop = true,
     page = 0,
@@ -113,9 +125,11 @@ export function showControls(
     if (!immersive) input.focus({ preventScroll: true })
   }
   const typing = spelling(panel, input, edited, go, () => immersive)
+  const openDev = find('#says-dev')
+  const play = find('#says-play')
   const stop = find('#says-stop')
   function stopRecording() {
-    session.recording = false
+    session.recording = session.recordingMisses = false
     stop.hidden = true
     paint()
   }
@@ -137,6 +151,18 @@ export function showControls(
   const buttons = commands.map((c) =>
     button(rows[groups.indexOf(c.group)], c.name, 'cmd-' + c.id, () => pick(c.id)),
   )
+  const aliases = find('#says-aliases')
+  for (const cmd of commands) {
+    const terms = document.createElement('span')
+    terms.textContent = cmd.aliases.join(', ')
+    buttons[cmd.id].after(terms)
+  }
+  aliases.onclick = () => {
+    const on = choices.classList.toggle('with-synonyms')
+    aliases.textContent = on ? 'Hide synonyms' : 'Show synonyms'
+    pressed(aliases, on)
+    choices.scrollTop = 0
+  }
   const review = reviewPanel(gallery, misses, session, paint)
   const search = panel.querySelector<HTMLInputElement>('#says-search')!
   const searchNotice = document.createElement('div')
@@ -166,6 +192,15 @@ export function showControls(
     for (const row of rows) row.hidden = !row.querySelector('button:not([hidden])')
     choices.scrollTop = 0
     if (first >= 0 && buttons[current].hidden) pick(first)
+  }
+  const jump = panel.querySelector<HTMLSelectElement>('#says-jump')!
+  groups.forEach((label, i) => jump.add(new Option(label, String(i))))
+  jump.onchange = () => {
+    const row = rows[Number(jump.value)]
+    jump.value = ''
+    search.value = ''
+    filter()
+    choices.scrollTop = row.offsetTop
   }
   search.oninput = filter
   search.onkeydown = (e) => e.stopPropagation()
@@ -265,18 +300,20 @@ export function showControls(
           mint,
           review.toggleAssist,
         )
-      }
+      } else
+        pill(
+          session.recordingMisses ? '● Stop recording misses' : 'Record misses on this device',
+          20,
+          124,
+          1400,
+          83,
+          '#ffc3e8',
+          review.toggleMisses,
+        )
       if (!review.rows.length)
         pill(log ? 'No submissions yet' : 'No missed words yet.', 20, 228, 1400, 185, white)
       review.rows.forEach(([word, result], i) =>
-        pill(
-          word + ' ' + result,
-          20 + (i % 2) * 708,
-          (log ? 220 : 129) + Math.floor(i / 2) * (log ? 75 : 105),
-          692,
-          log ? 65 : 93,
-          white,
-        ),
+        pill(word + ' ' + result, 20 + (i % 2) * 708, 220 + Math.floor(i / 2) * 75, 692, 65, white),
       )
       pill(review.confirming ? 'Cancel' : 'Animations', 20, 452, 650, 150, yellow, review.exit)
       if (review.rows.length)
@@ -310,7 +347,8 @@ export function showControls(
       })
     } else if (dev) {
       pill('‹', 20, 20, 144, 112, white, () => browse(-1))
-      pill('Dev mode  ·  ' + groups[page], 180, 20, 740, 112, mint)
+      pill('Play', 180, 20, 195, 112, yellow, () => setGallery(false))
+      pill(groups[page] + ' · ' + (page + 1) + '/' + groups.length, 390, 20, 530, 112, mint)
       pill('›', 936, 20, 144, 112, white, () => browse(1))
       pill(names[star] + '  ↻', 1096, 20, 324, 112, yellow, () => pick(current, opposite(star)))
       commands
@@ -335,15 +373,11 @@ export function showControls(
       pill(loop ? 'Loop on' : 'Loop off', 1126, 452, 294, 150, loop ? yellow : white, toggle)
     } else {
       const feedback = !input.value && message.textContent
-      pill(
-        feedback || names[star] + '  •  ' + input.value.slice(-24) + '_',
-        20,
-        18,
-        session.recording ? 716 : 1040,
-        92,
-        mint,
-      )
-      if (session.recording) pill('● Stop rec', 750, 18, 310, 92, '#ffc3e8', stopRecording)
+      const recording = session.recording || session.recordingMisses
+      const field = 1040 - (recording ? 324 : 0) - (unlocked ? 190 : 0)
+      pill(feedback || names[star] + '  •  ' + input.value.slice(-24) + '_', 20, 18, field, 92, mint)
+      if (recording) pill('● Stop rec', field + 34, 18, 310, 92, '#ffc3e8', stopRecording)
+      if (unlocked) pill('Dev', 884, 18, 176, 92, yellow, () => setGallery(true))
       pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')
       ;['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
         const offset = 20 + (10 - row.length) * 70.5
@@ -364,28 +398,50 @@ export function showControls(
   function type(k: string) {
     typing.insert(k)
   }
-  return {
-    start(who: Star, studio: boolean) {
-      star = who
-      dev = studio
-      loop = true
-      synonymPage = -1
-      fitKeyboard()
-      panel.hidden = false
-      input.value = message.textContent = live.textContent = ''
-      gallery.hidden = !dev
-      form.hidden = dev
+  function setGallery(on: boolean) {
+    if (dev && !on) preview(null, star)
+    dev = on
+    synonymPage = -1
+    input.blur()
+    search.blur()
+    message.textContent = live.textContent = ''
+    gallery.hidden = !dev
+    form.hidden = dev
+    openDev.hidden = !unlocked || dev
+    openDev.setAttribute('aria-expanded', String(dev))
+    stop.hidden = dev || !(session.recording || session.recordingMisses)
+    stop.textContent = (session.recording ? '● Recording' : '● Misses') + ' · Stop'
+    typing.layout()
+    if (dev) {
+      search.value = ''
+      filter()
+      review.show()
+      gallery.scrollTop = choices.scrollTop = 0
+      pick(current)
+      if (!immersive && matchMedia('(pointer:fine)').matches) play.focus({ preventScroll: true })
+    } else {
+      review.reset()
       panel.dataset.star = star
       find('label').textContent = names[star]
-      typing.layout()
-      stop.hidden = dev || !session.recording
-      if (dev) {
-        search.value = ''
-        filter()
-        review.show()
-        choices.scrollTop = 0
-        pick(0)
-      } else if (matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
+      if (!immersive && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
+    }
+    paint()
+  }
+  openDev.onclick = () => setGallery(true)
+  play.onclick = () => setGallery(false)
+  return {
+    start(who: Star, studio: boolean, available: boolean) {
+      star = who
+      unlocked = available || studio
+      loop = true
+      current = 0
+      fitKeyboard()
+      panel.hidden = false
+      input.value = ''
+      setGallery(studio)
+    },
+    get expanded() {
+      return dev
     },
     announce(oren: string, pinki: string) {
       const parts = []
@@ -404,6 +460,7 @@ export function showControls(
       return dev && loop
     },
     stop() {
+      dev = false
       keyboard.show(false)
       immersive = false
       panel.hidden = true

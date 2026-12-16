@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { createHero, createCompanion } from '../characters'
-import { bake, box, group, disk, vec } from './common'
+import { bake, box, disk } from './common'
 import { attractions } from './districts.mjs'
 import type { town } from './town.mjs'
 
@@ -47,40 +46,6 @@ export function occupancy(model: ReturnType<typeof town>, i: number) {
   if (type === 'shop') return '💼 ' + count('job') + '/3'
   return '🎟 ' + count('play') + '/' + attractions[type as keyof typeof attractions].seats
 }
-export function guests(world: T.Group) {
-  const e = createHero('E'),
-    j = createHero('J'),
-    pet = createCompanion()
-  world.add(e.root, j.root, pet.root)
-  // Walk along the seams between plots so new buildings never cover the trio.
-  const path = (t: number, offset = 0) => {
-    const d = ((t % 24) + 24) % 24
-    const x = 3.5 + offset,
-      z = 2.5 + offset
-    if (d < 7) return vec(x * ((2 * d) / 7 - 1), 0.08, z)
-    if (d < 12) return vec(x, 0.08, z * (1 - (2 * (d - 7)) / 5))
-    if (d < 19) return vec(x * (1 - (2 * (d - 12)) / 7), 0.08, -z)
-    return vec(-x, 0.08, z * ((2 * (d - 19)) / 5 - 1))
-  }
-  for (const rig of [e, j, pet]) rig.root.scale.setScalar(rig === pet ? 1.25 : 0.96)
-  return (time: number) => {
-    const t = time * 1.05
-    const near = path(t).distanceTo(path(12 - t)) < 1.6
-    for (const [actor, phase, dir, offset] of [
-      [e, t, 1, 0.13],
-      [j, 12 - t, -1, -0.13],
-      [pet, t - 0.72, 1, 0.13],
-    ] as const) {
-      const p = path(phase, offset)
-      actor.root.position.copy(p)
-      const facing = path(phase + 0.22 * dir, offset).sub(path(phase - 0.22 * dir, offset))
-      actor.root.rotation.y = Math.atan2(facing.x, facing.z)
-    }
-    for (const actor of [e, j]) actor.animate(time, Math.sin(time * 10), near, near)
-    pet.animate(time, Math.sin(time * 14))
-  }
-}
-
 export function carriage() {
   const g = new T.Group()
   box(g, '#24314e', 0, 0.15, 0, 0.54, 0.12, 0.82)

@@ -157,7 +157,7 @@ try {
   assert.equal(await scale(), '1×')
 
   // In the full portrait view plot (8,3) is at (244,383). Spread two
-  // fingers around that plot, then move both to the left together.
+  // fingers around that plot. Zoom should preserve its screen position.
   const city = () => phone.evaluate(() => JSON.parse(localStorage.getItem('sprunkivr.city.1')))
   const pair = (x, half) => [
     { x: x - half, y: 383, id: 1 },
@@ -169,19 +169,25 @@ try {
   await fingers('touchMove', ...pair(244, 102))
   await phone.waitForTimeout(125)
   assert.equal(await scale(), '3×')
-  await fingers('touchMove', ...pair(195, 102))
   await fingers('touchEnd')
   await phone.waitForTimeout(160)
   assert.equal(await scale(), '3×')
   // The first autosave may still be pending if no edit has been made.
   const beforeTap = await city()
   if (beforeTap) assert.equal(beforeTap.plots.filter((p) => p.type === 'home').length, 3)
-  await snap('city-pan')
-  await phone.touchscreen.tap(195, 383)
+  await phone.touchscreen.tap(244, 383)
   const built = await city()
   assert.equal(built.plots[index(8, 3)].type, 'home')
   assert.equal(built.plots.filter((p) => p.type === 'home').length, 4)
 
+  // Orbit and tilt without changing finger spacing or placing more houses.
+  await fingers('touchStart', ...pair(244, 102))
+  await fingers('touchMove', ...pair(168, 102).map((p) => ({ ...p, y: 509 })))
+  await fingers('touchEnd')
+  await phone.waitForTimeout(180)
+  await snap('city-orbit')
+  assert.equal(await scale(), '3×')
+  assert.equal((await city()).plots.filter((p) => p.type === 'home').length, 4)
   // Starting a pinch on a house while Erase is selected must not remove it.
   await tap('tool-erase')
   await fingers('touchStart', ...pair(235, 40))
@@ -221,7 +227,7 @@ try {
   assert.equal(await namesOn(), 'true')
   console.log('Music and city name toggles work independently with touch')
   console.log(
-    'City zoom, centred pinch, two-finger pan, cancel, single-finger zoning and ride views passed',
+    'City zoom, centred pinch, two-finger orbit, cancel, single-finger zoning and ride views passed',
   )
   assert.deepEqual(errors, [])
   console.log('Touch movement, second-finger jump and aim, cancellation, rotation and city ride passed')

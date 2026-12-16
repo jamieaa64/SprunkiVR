@@ -48,6 +48,18 @@ try {
   await p.keyboard.up('w')
   await tool('roomTurn')
   await tool('exit')
+  for (const [x, y, place] of [
+    [590, 306, 'bakery'],
+    [803, 390, 'office'],
+  ]) {
+    await p.waitForTimeout(140)
+    await p.mouse.dblclick(x, y)
+    await p.waitForSelector('#tool-roomTurn')
+    assert.equal(await p.innerText('#tool-exit'), 'Leave ' + place)
+    await p.waitForTimeout(350)
+    await shot('inside-' + place)
+    await tool('exit')
+  }
   await tool('mixed')
   await tool('info')
   await tool('info')
@@ -116,7 +128,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Contextual house and train entry, toy throw and cleanup, mixed neighbours, info, pan, spin and reset passed',
+    'Contextual house, bakery, office and train entry, toy throw and cleanup, mixed neighbours, info, pan, spin and reset passed',
   )
 } finally {
   await browser.close()

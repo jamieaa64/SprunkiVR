@@ -504,10 +504,37 @@ h2 {
   display: none;
 }
 .shelf {
+  position: relative;
   width: min(92vw, 96vh, 790px);
   margin-top: min(13vh, 20vw);
   container-type: inline-size;
 }
+#dev-drawer:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(clamp(15px, 2.5cqw, 20px) * 2.25 + 12px);
+  padding: 8px;
+  border-radius: 24px;
+  background: var(--ink);
+  box-shadow: 0 6px 0 #14203a44;
+  z-index: 2;
+}
+#dev-gallery {
+  background: #fff9de;
+  font-size: clamp(18px, 3.1cqw, 25px);
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: nowrap;
+  gap: 2px;
+  height: auto;
+  padding: 12px 24px;
+  box-shadow: none;
+  border: 0;
+  border-radius: 17px;
+}
+#dev-gallery small {font-size: .76em; color: #5943aa;}
+#dev-gallery:is(:hover,:focus-visible){ background: #fff09d }
 .categories {
   display: flex;
   gap: 2.6%;

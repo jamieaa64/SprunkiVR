@@ -498,8 +498,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
     },
-    pan(id: number, dx: number) {
-      if (pointer === id) game?.pan?.(dx)
+    pan(id: number, dx: number, dy: number) {
+      if (pointer === id) game?.pan?.(dx, dy)
     },
     up,
     stop,

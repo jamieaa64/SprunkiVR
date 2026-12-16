@@ -16,6 +16,7 @@ export function reviewPanel(
   const clear = gallery.querySelector<HTMLButtonElement>('#says-erase')!
   const record = get('#says-record')
   const assist = get('#says-assist')
+  const recordMisses = get('#says-record-misses')
   let view: Review | undefined
   let confirming = false
   let results: [string, string][] = []
@@ -26,9 +27,11 @@ export function reviewPanel(
     confirming = false
     page = 0
     const words = misses.list()
-    get('#says-missed').textContent = 'Missed words · ' + words.length
+    get('#says-missed').textContent = 'Misses · ' + words.length
+    recordMisses.textContent = session.recordingMisses ? '● Stop misses' : 'Record misses'
+    recordMisses.setAttribute('aria-pressed', String(session.recordingMisses))
     get('#says-session').textContent = session.recording ? '● Recording' : 'Session'
-    get('small').textContent = view ? 'On this device' : commands.length + ' commands'
+    get('.says-heading').textContent = view ? 'On this device' : 'All ' + commands.length + ' commands'
     history.hidden = !view
     gallery.classList.toggle('reviewing', !!view)
     entries.replaceChildren()
@@ -44,7 +47,7 @@ export function reviewPanel(
       for (const id of Object.keys(tabs))
         get('#says-tab-' + id).setAttribute('aria-pressed', String(id === view))
       get('.says-settings').hidden = !logging
-      record.textContent = session.recording ? 'Stop recording' : 'Start recording'
+      record.textContent = session.recording ? 'Stop recording' : 'Record all'
       record.setAttribute('aria-pressed', String(session.recording))
       assist.textContent = 'Close matches ' + (session.assist ? 'on' : 'off')
       assist.setAttribute('aria-pressed', String(session.assist))
@@ -59,17 +62,19 @@ export function reviewPanel(
         entries.append(row)
       }
       entries.scrollTop = 0
-      back.textContent = 'Animations'
+      back.textContent = 'All commands'
       clear.disabled = !results.length && (logging || !words.length)
       clear.textContent = 'Clear list'
       note.textContent = logging
         ? 'Last 200 local submissions until reload. ≈ means a close match.'
         : !results.length
-          ? 'No missed words yet.'
+          ? session.recordingMisses
+            ? 'No missed words yet.'
+            : 'Select Record misses to save failed attempts here.'
           : misses.temporary
             ? 'Saved until reload only.'
             : view === 'attempts'
-              ? 'Last 500 misses, newest first. Includes close matches.'
+              ? 'Last 500 missed attempts, newest first.'
               : 'Most frequent first · All local profiles'
     }
     paint()
@@ -91,6 +96,10 @@ export function reviewPanel(
     clear.textContent = 'Yes, clear'
     paint()
   }
+  function toggleMisses() {
+    session.recordingMisses = !session.recordingMisses
+    show(view)
+  }
   function toggleRecording() {
     session.recording = !session.recording
     show('session')
@@ -105,6 +114,7 @@ export function reviewPanel(
   for (const tab of Object.keys(tabs) as Review[]) get('#says-tab-' + tab).onclick = () => show(tab)
   back.onclick = exit
   clear.onclick = erase
+  recordMisses.onclick = toggleMisses
   record.onclick = toggleRecording
   assist.onclick = toggleAssist
   return {
@@ -112,6 +122,7 @@ export function reviewPanel(
     exit,
     erase,
     toggleRecording,
+    toggleMisses,
     toggleAssist,
     get view() {
       return view

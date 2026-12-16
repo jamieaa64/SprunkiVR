@@ -190,8 +190,7 @@ try {
   await host.fill('#says-input', 'skateboard')
   await host.press('#says-input', 'Enter')
   const missed = (p) => p.evaluate(() => localStorage.getItem('sprunkivr.simon.missed.1'))
-  const localOnly = { counts: [['skateboard', 1]], trail: ['skateboard'] }
-  assert.deepEqual(JSON.parse(await missed(host)), localOnly)
+  assert.equal(await missed(host), null)
   await host.fill('#says-input', 'private host words dance twice')
   await guest.fill('#says-input', 'please run then pop')
   await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])
@@ -207,7 +206,7 @@ try {
     document.querySelector('#says-live')?.textContent.includes('Oren pop'),
   )
   assert.equal(await missed(guest), null)
-  assert.deepEqual(JSON.parse(await missed(host)), localOnly)
+  assert.equal(await missed(host), null)
   await host.fill('#says-input', 'wee')
   await guest.fill('#says-input', 'poo')
   await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])

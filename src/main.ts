@@ -137,10 +137,7 @@ async function start() {
     () => band.unlock(),
   )
   function begin(mode: Mode, who: Player, pack: Pack) {
-    // The Dev hostname can open the gallery before the first user gesture.
-    if (mode === 'studio' && !navigator.userActivation?.isActive)
-      window.addEventListener('click', () => band.unlock(), { capture: true, once: true })
-    else band.unlock()
+    band.unlock()
     if (room.live) {
       shared.reset()
       if (room.role === 'guest') room.send({ type: 'ready' })
@@ -304,7 +301,8 @@ async function start() {
     menu.draw()
   }
   function updateTimer(xr: boolean) {
-    const clue = book.current.trayNames && xr && !games.active && !menu.open ? players[hovered]?.name : ''
+    const clue =
+      book.current.trayNames && xr && !games.active && !menu.open ? players[hovered]?.name : ''
     timer(
       band.seconds,
       band.running,
@@ -504,7 +502,6 @@ async function start() {
     | undefined
   restore()
   layout()
-  menu.openDefault()
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
     if (renderer.xr.isPresenting ? menu.select(ray) : menu.open) return
@@ -616,10 +613,14 @@ async function start() {
     canvas.style.cursor = 'default'
     refresh()
   }
-  let lastX = 0
+  let lastX = 0,
+    lastY = 0
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || renderer.xr.isPresenting) return
-    lastX = e.clientX
+    if (e.isPrimary) {
+      lastX = e.clientX
+      lastY = e.clientY
+    }
     canvas.setPointerCapture(e.pointerId)
     const ray = mouseRay(e)
     if (!games.cityTouch(e, ray)) grab(e.pointerId, ray)
@@ -629,8 +630,13 @@ async function start() {
     const ray = mouseRay(e)
     if (games.cityTouch(e, ray)) return
     if (games.active && e.isPrimary && canvas.hasPointerCapture(e.pointerId)) {
-      games.pan(e.pointerId, (e.clientX - lastX) / canvas.clientWidth)
+      games.pan(
+        e.pointerId,
+        (e.clientX - lastX) / canvas.clientWidth,
+        (e.clientY - lastY) / canvas.clientHeight,
+      )
       lastX = e.clientX
+      lastY = e.clientY
     }
     move(e.pointerId, ray)
   }
@@ -683,7 +689,7 @@ async function start() {
       hovered = home
       view.step(dt, frame, space, games.active || menu.open)
       if (menu.open) menu.controllers(frame)
-      else if (games.active) games.controllers(frame,space)
+      else if (games.active) games.controllers(frame, space)
     },
     get directTouch() {
       return games.active && !menu.open && (games.mode === 'simon' || games.mode === 'studio')

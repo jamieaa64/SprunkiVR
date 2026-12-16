@@ -215,11 +215,12 @@
   align-items: center;
   justify-content: space-between;
 }
-#says h2 small {
-  font-size: 0.6em;
-  color: var(--ink);
+#says #says-play {
+  font-size: 0.7em;
+  background: var(--mint);
 }
 .says-actors,
+.says-logs,
 .says-transport {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -228,16 +229,28 @@
 .says-actors {
   grid-template-columns: 1fr 1fr 1.95fr;
 }
-#says-missed {
+.says-logs {
+  grid-template-columns: 1.45fr 1fr 1fr;
+}
+#says-aliases {
   order: 1;
 }
-#says .says-actors button {
+#says :is(.says-actors, .says-logs) button {
   padding-inline: 0.25em;
+  width: 100%;
+  white-space: normal;
+  line-height: 1.02;
+}
+#says #says-record-misses {
+  background: #ffe4e8;
+}
+#says #says-record-misses[aria-pressed='true'] {
+  background: #ffb9c5;
+  color: #821335;
 }
 #says #says-missed {
   background: #e0d7ff;
 }
-#says aside.reviewing #says-session,
 #says aside.reviewing > :not(h2, .says-history) {
   display: none;
 }
@@ -311,6 +324,7 @@
   white-space: pre;
 }
 .says-catalogue {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -343,19 +357,58 @@
   background: var(--sun);
 }
 #says #says-session {
-  font-size: 0.65em;
+  background: var(--mint);
+}
+.says-catalogue span {
+  display: none;
+}
+.says-catalogue.with-synonyms section {
+  grid-template-columns: minmax(6.8em, 1fr) 2fr;
+  align-items: start;
+  gap: 0.7em;
+}
+.says-catalogue.with-synonyms button:not([hidden]) + span {
+  display: block;
+  font-size: 0.95em;
+  line-height: 1.32;
+  color: #554c73;
+  overflow-wrap: anywhere;
+}
+#says .says-catalogue.with-synonyms button {
+  width: 100%;
+}
+.says-dev-bar {
+  position: absolute;
+  display: flex;
+  gap: 0.5em;
+  top: max(11vh, 58px);
+  left: 3vw;
+  font-size: clamp(13px, 1.5vw, 17px);
+  pointer-events: auto;
+}
+#says #says-dev {
   background: var(--mint);
 }
 #says #says-stop {
-  position: absolute;
-  top: max(9.8vh, 58px);
-  left: 3vw;
-  font-size: clamp(13px, 1.5vw, 17px);
   background: #ffdbdf;
   color: #861039;
 }
+.says-find {
+  display: flex;
+  gap: 0.4em;
+}
+#says-jump {
+  width: 34%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--sun);
+  border: 2px solid currentColor;
+  border-radius: 1em;
+  padding: 0 0.54em;
+  cursor: pointer;
+}
 #says #says-search {
-  flex: none;
+  flex: 1;
   width: 100%;
   padding: 0.35em 0.65em;
   font-size: max(16px, 1em);
@@ -399,6 +452,7 @@
 }
 #says aside {
   width: clamp(325px, 33vw, 580px);
+  overflow-y: auto;
 }
 #says .says-catalogue {
   min-height: 4em;
@@ -409,15 +463,12 @@
     bottom: max(1.8vh, env(safe-area-inset-bottom));
     right: 3vw;
     width: 94vw;
-    height: 48dvh;
+    height: min(62dvh, max(48dvh, 385px));
     padding: 0.65em 0.9em;
     gap: 0.44em;
   }
   #says .says-actors button {
     height: 2.2em;
-  }
-  #says aside h2 small {
-    display: none;
   }
 }
 @media (max-width: 640px) {
@@ -467,21 +518,18 @@
   #says aside {
     top: 65px;
     bottom: 2vh;
-    padding: 0.55em;
-    gap: 0.4em;
+    padding: 0.42em;
+    gap: 0.28em;
   }
   #says aside h2 {
     font-size: 1.3em;
   }
-  #says aside h2 small {
-    display: none;
-  }
   #says .says-details {
-    height: 3.6em;
+    height: 2.7em;
     min-height: 2.6em;
   }
-  #says aside {
-    overflow-y: auto;
+  #says .says-catalogue {
+    min-height: 5.1em;
   }
   #says .says-history {
     min-height: 15em;

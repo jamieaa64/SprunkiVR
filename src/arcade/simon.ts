@@ -114,7 +114,6 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
   const misses = missedWords()
   const session = sessionLog()
   let me: Star = 'oren',
-    dev = false,
     pair = false,
     clock = 0,
     unknown = 0
@@ -122,14 +121,14 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
   function start(id: Star, moves: number[]) {
     stage.stop(id)
     acts[id] = { moves, time: 0 }
-    if (!dev) book.collect('sprunki', id === 'oren' ? 0 : 17)
+    if (!controls.expanded) book.collect('sprunki', id === 'oren' ? 0 : 17)
   }
   function submit(text: string) {
     band.unlock()
     const { moves, kind } = matchRoutine(text, session.assist)
     const result = moves.map((i) => commands[i].name).join('  →  ')
-    if (!dev) {
-      if (kind !== 'exact') misses.add(text)
+    if (!controls.expanded) {
+      if (session.recordingMisses && kind === 'miss') misses.add(text)
       session.add(text, kind, result)
     }
     if (!moves.length) {
@@ -151,7 +150,8 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     (id, who) => {
       me = who
       stage.arrange(me, false)
-      start(me, [id])
+      unknown = 0
+      start(me, id === null ? [] : [id])
     },
     () => {
       unknown = 0
@@ -205,7 +205,7 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     },
     camera(aspect, xr) {
       controls.xr(xr)
-      return stage.camera(aspect, xr, dev, controls.splitKeys)
+      return stage.camera(aspect, xr, controls.expanded, controls.splitKeys)
     },
     panel: {
       point: controls.point,
@@ -220,15 +220,14 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     },
   }
   return (who: Star, studio: boolean) => {
-    dev = studio
-    pair = !dev && room.live
+    pair = !studio && room.live
     me = who
     unknown = clock = 0
     acts.oren = empty()
     acts.pinki = empty()
     stage.arrange(me, pair)
-    controls.start(me, dev)
-    if (!dev) book.collect('sprunki', 13)
+    controls.start(me, studio, !pair && document.body.classList.contains('dev-unlocked'))
+    if (!controls.expanded) book.collect('sprunki', 13)
     return game
   }
 }

@@ -3,13 +3,28 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 const cookie = '__Host-sprunki_preview'
 const lifetime = 7 * 86400
 const path = '/preview-unlock'
+// Only this fixed script can run on the PIN screen. Credentials stay server-side.
+const submitPin = `
+const input = document.querySelector('input')
+const form = input.form
+let sending = false
+form.addEventListener('submit', event => {
+  if (sending) event.preventDefault()
+  sending = true
+})
+input.addEventListener('input', () => {
+  input.value = input.value.replace(/[^0-9]/g, '')
+  if (input.value.length === 4 && !sending) form.requestSubmit()
+})
+window.addEventListener('pageshow', () => { sending = false })
+`
+const scriptHash = createHash('sha256').update(submitPin).digest('base64')
 const headers = {
   'Cache-Control': 'private, no-store',
   'Content-Type': 'text/html; charset=utf-8',
   'X-Robots-Tag': 'noindex, nofollow',
   'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy':
-    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
 }
 
 function prompt(status = 200, message = '') {
@@ -21,13 +36,13 @@ function prompt(status = 200, message = '') {
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#533882,#161430 75%);color:#241d4a;font:600 1rem system-ui}
 form{width:min(90vw,23rem);padding:2rem;background:#fffaf1;border-radius:2rem;box-shadow:0 .5rem #b3a2df;text-align:center}
 strong{letter-spacing:.18em;color:#6541b4;font-size:.8rem}h1{margin:.4rem 0 1.4rem;font-size:2.3rem;letter-spacing:-.04em}
-input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{margin:.5rem 0 1rem;border:2px solid #afa3d3}
+input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{margin:.8rem 0 0;border:2px solid #afa3d3;text-align:center;font-size:2rem;letter-spacing:.45em;text-indent:.45em}input:focus{outline:3px solid #7856ce;outline-offset:2px}
 button{background:#ffca48;color:inherit;border:0;box-shadow:0 .25rem #df8632;cursor:pointer}p{color:#9d2346}
 </style>
 <form method="post" action="${path}"><strong>♫ &nbsp; DEV PREVIEW</strong><h1>SprunkiVR</h1>
-<label>Shared password<input autofocus type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+<label>Enter the 4-digit PIN<input autofocus type="password" inputmode="numeric" pattern="[0-9]{4}" name="password" autocomplete="off" required maxlength="4"></label>
 ${message ? '<p role="alert">' + message + '</p>' : ''}
-<button>Play SprunkiVR</button></form></html>`,
+<noscript><button>Play SprunkiVR</button></noscript></form><script>${submitPin}</script></html>`,
     { status, headers },
   )
 }
@@ -97,7 +112,7 @@ export async function previewAccess(request, env, ip, allowAttempt) {
     return prompt(503, 'Preview temporarily unavailable. Try again shortly.')
   }
   const value = new URLSearchParams(body + decoder.decode()).get('password') ?? ''
-  if (!equal(value, password)) return prompt(401, 'That password didn’t match. Try again.')
+  if (!equal(value, password)) return prompt(401, 'That PIN didn’t match. Try again.')
   return redirect('/', {
     'Set-Cookie':
       cookie +

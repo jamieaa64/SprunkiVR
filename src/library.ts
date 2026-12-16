@@ -61,9 +61,11 @@ export function library(
   const section = byId('library')
   const shelf = byId('choices')
   const full = players.length > 3
-  const devSite = full && (['dev.sprunkivr.org','local.sprunkivr.org'].includes(location.hostname) ||
-    (location.hostname === '192.168.0.250' && location.port === '4443') ||
-    (['localhost','127.0.0.1','[::1]'].includes(location.hostname) && location.port==='5173'))
+  const devSite =
+    full &&
+    (['dev.sprunkivr.org', 'local.sprunkivr.org'].includes(location.hostname) ||
+      (location.hostname === '192.168.0.250' && location.port === '4443') ||
+      (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && location.port === '5173'))
   let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
     allowed = false,
@@ -82,9 +84,18 @@ export function library(
   const code = konami()
   const version = byId('version')
   const pad = byId('secret-pad')
+  const drawer = byId('dev-drawer')
+  document.body.classList.toggle('dev-unlocked', devSite)
+  function showTools(expand: boolean) {
+    drawer.hidden = !expand
+    version.textContent = expand ? 'Dev tools ▾' : 'Dev tools ▴'
+    version.setAttribute('aria-expanded', String(expand))
+  }
   if (devSite) {
-    version.textContent = 'Open Dev mode'
     version.classList.add('studio-link')
+    version.setAttribute('aria-controls', drawer.id)
+    byId('dev-gallery').onclick = studio
+    showTools(false)
   }
   let social = false
   let cards = false
@@ -285,6 +296,7 @@ export function library(
     open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
   function studio() {
     if (room.state !== 'idle') return
+    document.body.classList.add('dev-unlocked')
     people.close()
     pad.hidden = true
     launch('studio', 'oren')
@@ -294,7 +306,7 @@ export function library(
   }
   version.onclick = () => {
     if (!atShelf()) return
-    if (devSite) studio()
+    if (devSite) showTools(drawer.hidden)
     else pad.hidden = !pad.hidden
   }
   for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
@@ -342,7 +354,10 @@ export function library(
   }
   window.addEventListener('keydown', (e) => {
     if (atShelf() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      secret(e.key)
+      if (e.key === 'Escape' && !drawer.hidden) {
+        showTools(false)
+        version.focus()
+      } else secret(e.key)
       return
     }
     if (open && social && people.editing && !e.metaKey && !e.ctrlKey) {
@@ -529,7 +544,7 @@ export function library(
               w = 495
             } else if (devSite && atShelf()) {
               w = 570
-              pill(612, y, w, h, '#85edc1', 'Open Dev mode', 46)
+              pill(612, y, w, h, '#85edc1', 'Simon Says · Dev tools', 42)
               hits.push({ x: 612, y, w, h, action: studio })
             }
           } else if (other) {
@@ -607,6 +622,7 @@ export function library(
   }
   function reflect() {
     version.hidden = !atShelf() && full
+    if (devSite && !drawer.hidden) showTools(false)
     if (!atShelf()) {
       code('')
       pad.hidden = true
@@ -721,10 +737,6 @@ export function library(
     controllers,
     confirmed,
     roomChanged,
-    openDefault() {
-      // Launch once, after the game and player profiles are ready. Games still exits normally.
-      if (devSite && atShelf()) studio()
-    },
     remoteMenu: () => games(false),
     get phaseAllowed() {
       return allowed

@@ -33,7 +33,7 @@ export interface Game {
   xpProgress?: () => number
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
-  pan?: (dx: number) => void
+  pan?: (dx: number, dy: number) => void
   release?: (seat?: number) => void
   pack?: () => number[]
   apply?: (frame: number[]) => void

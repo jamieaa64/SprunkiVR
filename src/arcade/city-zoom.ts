@@ -23,11 +23,13 @@ export function cityZoom(
     renderedCenter = vec()
   let zoom = 1,
     yaw = 0,
+    tilt = 0,
     minimum = 1
-  const axis = vec(0, 1, 0)
+  const axis = vec(0, 1, 0),
+    horizontal = vec(1, 0, 0)
   function reset() {
     center.set(0, 0, 0)
-    yaw = 0
+    yaw = tilt = 0
     setZoom(1)
   }
   function pan(delta: T.Vector3) {
@@ -60,7 +62,7 @@ export function cityZoom(
       if (e.ctrlKey) setZoom(zoom * Math.exp(-e.deltaY * scale * 0.006))
       else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))
         rotate((e.deltaX || e.deltaY) * scale * 0.006)
-      else pan(vec(0, 0, (clamp(e.deltaY * scale, -200, 200) * 0.013) / zoom).applyAxisAngle(axis, yaw))
+      else tilt = clamp(tilt + clamp(e.deltaY * scale, -200, 200) * 0.002, -0.47, 0.51)
     },
     { passive: false },
   )
@@ -98,44 +100,61 @@ export function cityZoom(
   let drag: number | undefined,
     multiple = false
   let hold: number | undefined
-  const projection = new T.PerspectiveCamera()
   const ray = new T.Raycaster()
   const midpoint = new T.Vector2()
-  const anchor = vec(),
-    origin = vec(),
-    current = vec()
+  const origin = vec(),
+    anchor = vec()
   let startAngle = 0,
     initialYaw = 0,
+    initialTilt = 0,
+    startX = 0,
+    startY = 0,
     span = 0,
-    initialZoom = 1
+    initialZoom = 1,
+    tapUntil = 0,
+    orbiting = false
 
-  // Project both midpoints with the camera from the start of the gesture.
-  // This keeps the plot under the fingers fixed as their separation changes,
-  // even if several pointer events arrive between two rendered frames.
+  // Measure every event from the original pair. Only changing finger spacing
+  // moves the zoom centre. Parallel swipes orbit the plot already in view.
   function pinch(start: boolean) {
-    if (touches.size !== 2) return
-    const [a, b] = touches.values()
-    const distance = Math.max(12, a.distanceTo(b))
-    midpoint.set((a.x + b.x) / innerWidth - 1, 1 - (a.y + b.y) / innerHeight)
-    if (start) {
-      initialYaw = yaw
-      startAngle = Math.atan2(b.y - a.y, b.x - a.x)
-      span = distance
-      initialZoom = zoom
-      origin.copy(center)
-      projection.copy(camera, false)
-    }
-    ray.setFromCamera(midpoint, projection)
-    if (!ray.ray.intersectPlane(floor, current)) return
-    if (start) {
-      anchor.copy(current)
+    if (touches.size !== 2) {
+      tapUntil = 0
       return
     }
+    const [a, b] = touches.values()
+    const distance = Math.max(12, a.distanceTo(b))
+    const x = (a.x + b.x) / 2,
+      y = (a.y + b.y) / 2
+    const angle = Math.atan2(b.y - a.y, b.x - a.x)
+    if (start) {
+      initialYaw = yaw
+      initialTilt = tilt
+      startAngle = angle
+      span = distance
+      initialZoom = zoom
+      startX = x
+      startY = y
+      orbiting = false
+      origin.copy(center)
+      midpoint.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight)
+      ray.setFromCamera(midpoint, camera)
+      if (!ray.ray.intersectPlane(floor, anchor)) anchor.copy(origin)
+      return
+    }
+    const dx = x - startX,
+      dy = y - startY
+    const twist = Math.atan2(Math.sin(startAngle - angle), Math.cos(startAngle - angle))
+    if (
+      !orbiting &&
+      Math.max(Math.hypot(dx, dy), Math.abs(distance - span), (Math.abs(twist) * span) / 2) < tolerance
+    )
+      return
+    orbiting = true
+    tapUntil = 0
+    yaw = initialYaw + twist - (dx * Math.PI) / innerWidth
+    tilt = clamp(initialTilt + (dy * 1.6) / innerHeight, -0.47, 0.51)
     const next = clamp((initialZoom * distance) / span, minimum, maxZoom)
-    yaw = initialYaw + startAngle - Math.atan2(b.y - a.y, b.x - a.x)
-    center
-      .copy(anchor)
-      .addScaledVector(current.sub(origin).applyAxisAngle(axis, yaw - initialYaw), -initialZoom / next)
+    center.copy(origin).lerp(anchor, 1 - initialZoom / next)
     setZoom(next)
   }
   function cancel() {
@@ -162,6 +181,7 @@ export function cityZoom(
           }, 200)
       } else {
         clearTimeout(hold)
+        tapUntil = touches.size === 2 && drag === undefined ? performance.now() + 280 : 0
         if (drag !== undefined) up(drag)
         drag = undefined
         multiple = true
@@ -186,6 +206,9 @@ export function cityZoom(
       }
     } else {
       clearTimeout(hold)
+      if (multiple && touches.size === 2 && e.type === 'pointerup' && performance.now() < tapUntil)
+        rotate(Math.PI / 4)
+      tapUntil = 0
       touches.delete(id)
       if (!multiple) {
         if (e.type === 'pointerup' && drag === undefined) point(id, startRay, true)
@@ -205,8 +228,9 @@ export function cityZoom(
     panel.hidden = !on
   }
   function frame(eye: T.Vector3, look: T.Vector3) {
+    eye.sub(look)
+    if (tilt) eye.applyAxisAngle(horizontal, -tilt)
     eye
-      .sub(look)
       .applyAxisAngle(axis, yaw)
       .multiplyScalar(1 / zoom)
       .add(center)
@@ -223,7 +247,7 @@ export function cityZoom(
     expand,
     overview() {
       center.set(0, 0, 0)
-      yaw = 0
+      yaw = tilt = 0
       minimum = 1 / 3
       setZoom(minimum)
     },
