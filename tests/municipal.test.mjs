@@ -34,7 +34,10 @@ test('jobs, local fun and beds limit growth and employed residents pay taxes', (
   const city = town()
   const start = city.money
   assert.equal(city.stats.income, 9)
-  assert.deepEqual(new Set(city.stats.roster.map((w) => w.job)), new Set([index(5, 4), index(9, 6)]))
+  assert.deepEqual(
+    new Set(city.stats.roster.map((w) => w.job)),
+    new Set([index(5, 4), index(9, 6), index(3, 6)]),
+  )
   assert.ok(city.workers.slice(0, 3).every((w) => w.home >= 0 && w.job >= 0 && w.play >= 0))
   play(city, day + 0.1)
   assert.equal(city.money, start + 12)
@@ -43,10 +46,11 @@ test('jobs, local fun and beds limit growth and employed residents pay taxes', (
   assert.equal(city.stats.need, 'Fun near homes')
   for (const w of city.workers.slice(0, 5)) {
     assert.equal(city.cells[w.home].type, 'home')
-    assert.equal(city.cells[w.job].type, 'shop')
+    assert.ok(['shop', 'pizza'].includes(city.cells[w.job].type))
     assert.equal(city.cells[w.play].type, 'park')
   }
   city.paint(index(5, 4), 'erase')
+  city.paint(index(3, 6), 'erase')
   assert.equal(city.stats.income, 9)
   assert.equal(city.workers.filter((w) => w.job >= 0).length, 3)
   city.paint(index(9, 6), 'erase')
@@ -67,8 +71,8 @@ test('buy the first two districts, improve houses near attractions, reach all re
   play(city, 22)
   assert.ok(city.stats.upgrades.has(index(4, 6)))
   assert.equal(city.stats.beds, 9)
-  assert.equal(city.people, 6)
-  assert.equal(city.stats.income, 24)
+  assert.equal(city.people, 8)
+  assert.equal(city.stats.income, 32)
   const price = city.sale.price
   const cash = city.money
   assert.ok(city.expand())
@@ -122,7 +126,7 @@ test('a distant attraction does not upgrade a home and removing one ends the bon
 test('demolition cannot strand a town with no funds and no jobs', () => {
   const data = town().save()
   data.money = 0
-  for (const c of data.plots) if (c.type === 'home' || c.type === 'shop') c.type = ''
+  for (const c of data.plots) if (['home', 'shop', 'pizza'].includes(c.type)) c.type = ''
   const city = town(data)
   assert.equal(city.paint(index(5, 4), 'train'), false)
   assert.equal(city.paint(index(5, 4), 'shop'), false)

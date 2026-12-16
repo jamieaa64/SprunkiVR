@@ -10,7 +10,7 @@ Follow [Add a game](../../docs/adding-a-game.md). Extend the `Mode` union in `co
 
 ## Choose the right module
 
-- City owns shops, purchases and residents. `bakery.ts` owns the shared decorating activity. Exercise both the shop and `bakery-game.ts` after changing it.
+- City owns shops, purchases and residents. `bakery.ts` owns the shared decorating activity. Exercise both the shop and `bakery-game.ts` after changing it. Keep `pizza.ts` and the decorating counter lazy-loaded from City. Check `test:pizza` for the oven, slicing and serving.
 - For Simon Says, keep typing and matching in the game and put reusable performances in [actions](../characters/actions/AGENTS.md). Send recognised IDs only.
 - Keep a run's boosts separate from permanent Blaster progress. In Hop, check both the music radius and silent rescued followers. Test with both packs.
 

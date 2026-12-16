@@ -3,6 +3,8 @@
 export const prices = {
   home: 12,
   shop: 16,
+  pizza: 16,
+  station: 18,
   park: 10,
   road: 2,
   track: 4,
@@ -49,16 +51,25 @@ export function district(x, z) {
   return districts.findIndex(([dx, dz]) => dx === a && dz === b)
 }
 
+// Preserve the original shop split for towns saved before the pizzeria.
+export function workplace(i, type) {
+  if (type === 'pizza') return 'pizza'
+  const [dx, dz] = districts[Math.floor(i / (cols * rows))]
+  const x = (i % cols) + dx * cols
+  const z = (Math.floor(i / cols) % rows) + dz * rows
+  return (x + Math.floor(z / 2)) % 2 ? 'bakery' : 'office'
+}
+
 // Build a roster when zoning or occupancy changes, never per animation frame.
 // Each bed, job and leisure place can be claimed by only one resident.
-export function neighbourhood(cells, people, distance, preferred = []) {
+export function neighbourhood(cells, people, distance, preferred = [], workers = []) {
   const houses = [],
     jobs = [],
     venues = []
   for (const [i, c] of cells.entries()) {
     if (c.progress !== 1) continue
     if (c.type === 'home') houses.push(i)
-    if (c.type === 'shop') jobs.push(i, i, i)
+    if (c.type === 'shop' || c.type === 'pizza') jobs.push(i, i, i)
     const venue = attractions[c.type]
     if (venue) venues.push({ id: i, ...venue, luxury: c.type !== 'park' })
   }
@@ -68,7 +79,10 @@ export function neighbourhood(cells, people, distance, preferred = []) {
   for (const home of houses) {
     const nearby = venues
       .filter((v) => distance(home, v.id) <= v.radius)
-      .sort((a, b) => Number(b.luxury) - Number(a.luxury) || distance(home, a.id) - distance(home, b.id))
+      .sort(
+        (a, b) =>
+          Number(b.luxury) - Number(a.luxury) || distance(home, a.id) - distance(home, b.id),
+      )
     if (nearby.some((v) => v.luxury)) upgrades.add(home)
     for (let j = 0; j < (upgrades.has(home) ? 3 : 2); j++) beds.push({ home, nearby, fun: -1 })
   }
@@ -81,7 +95,8 @@ export function neighbourhood(cells, people, distance, preferred = []) {
       if (visited.has(venue.id)) continue
       visited.add(venue.id)
       const users = assigned.get(venue.id)
-      const k = users.length < venue.seats ? users.length : users.findIndex((b) => match(b, visited))
+      const k =
+        users.length < venue.seats ? users.length : users.findIndex((b) => match(b, visited))
       if (k < 0) continue
       users[k] = bed
       bed.fun = venue.id
@@ -110,11 +125,35 @@ export function neighbourhood(cells, people, distance, preferred = []) {
   const staff = new Map()
   let income = 0
   for (let n = 0; n < people; n++) {
+    const w = workers[n]
+    // Move into a free preferred venue, or trade slots within the household.
+    // Leave the maximum matching intact when the favourite is full.
+    const bed = reserved[n]
+    if (bed && w && cells[bed.fun]?.type !== w.favoriteFun) {
+      const venue = bed.nearby.find(
+        (v) => cells[v.id].type === w.favoriteFun && assigned.get(v.id).length < v.seats,
+      )
+      if (venue) {
+        const old = assigned.get(bed.fun)
+        if (old) old.splice(old.indexOf(bed), 1)
+        assigned.get(venue.id).push(bed)
+        bed.fun = venue.id
+      } else {
+        const favorite = reserved.findIndex(
+          (other, j) =>
+            j > n && other?.home === bed.home && cells[other.fun]?.type === w.favoriteFun,
+        )
+        if (favorite >= 0) [reserved[n], reserved[favorite]] = [reserved[favorite], bed]
+      }
+    }
     const home = reserved[n]?.home ?? -1,
       play = reserved[n]?.fun ?? -1
     // Prefer a nearby workplace, spreading staff between neighbouring buildings
     // before filling a third desk. This keeps the starter bakery and office active.
-    const commute = (i) => (home >= 0 ? distance(i, home) : 0) + (staff.get(i) ?? 0) * 1.5
+    const commute = (i) =>
+      (home >= 0 ? distance(i, home) : 0) +
+      (staff.get(i) ?? 0) * 1.5 -
+      (w && workplace(i, cells[i].type) === w.favoriteJob ? 3 : 0)
     jobs.sort((a, b) => commute(a) - commute(b))
     const job = jobs.shift() ?? -1
     if (job >= 0) staff.set(job, (staff.get(job) ?? 0) + 1)

@@ -1,6 +1,8 @@
 import { tile, vehicle, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
+import type { pizza } from './pizza'
+import { workplace as jobKind } from './districts.mjs'
 import type { bakery } from './bakery'
 export { cityZoom } from './city-zoom'
 export { cityButton, paintCityButton } from './city-tools'
@@ -35,7 +37,13 @@ import { residentNames } from './city-names'
 
 const halfX = (cols - 1) / 2,
   halfZ = (rows - 1) / 2
-const feelings: Record<string, string> = { talk: '💬', angry: '😡', happy: '😄', sad: '😢' }
+const feelings: Record<string, string> = {
+  talk: '💬',
+  angry: '😡',
+  happy: '😄',
+  jump: '🥳',
+  sad: '😢',
+}
 const menus: Record<string, Button[]> = {
   build: [
     ['auto', 'Click'],
@@ -62,6 +70,7 @@ const menus: Record<string, Button[]> = {
   travel: [
     ['road', 'Road'],
     ['track', 'Rail'],
+    ['station', 'Station'],
     ['car', 'Car'],
     ['train', 'Train'],
     ['build', 'Back'],
@@ -82,11 +91,11 @@ const hints: Record<string, string> = {
   move: 'Drag anywhere to pan the map',
   use: 'Tap a home, workplace or vehicle to go inside',
   zones: 'Choose a zone, then drag across empty land',
-  travel: 'Choose a road, railway or vehicle',
+  travel: 'Choose a road, railway, station or vehicle',
   luxury: 'Choose an attraction or check your goals',
   settings: 'Show names, building details or dinosaurs',
   home: '2 beds per house',
-  shop: '3 jobs per bakery or office',
+  shop: '3 jobs per bakery, pizzeria or office',
   goals: 'Tap a goal for a clue or collect its prize',
   ...Object.fromEntries(
     Object.entries(attractions).map(([id, v]) => [
@@ -101,6 +110,7 @@ const hints: Record<string, string> = {
   ),
   road: 'Drag to lay roads',
   track: 'Drag to lay rails',
+  station: 'Build beside a rail · Neighbours queue and ride to the next stop',
   car: 'Choose an empty road',
   train: 'Choose an empty rail',
   grab: 'Pick E, J or a Sprunki, move and let go',
@@ -118,34 +128,46 @@ const colors: Record<string, string> = {
   observatory: '#8565e6',
   park: '#5af79f',
   track: '#fff7a5',
+  station: '#40f3d0',
   road: '#dde5ec',
   erase: '#ff656e',
 }
 export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
-  const model = town(saves.load()),
+  const model = town(saves.load(), pack.key),
     scene = new T.Group(),
     world = group(scene),
     land = group(world)
-  let station: ReturnType<typeof bakery> | undefined,
+  let station: ReturnType<typeof bakery> | ReturnType<typeof pizza> | undefined,
+    bakeryGame: ReturnType<typeof bakery> | undefined,
+    pizzaGame: ReturnType<typeof pizza> | undefined,
     baker = 0
   let visit = 0
   async function decorate() {
     const ticket = ++visit
+    const cancelled = () => ticket !== visit || !interior.room.visible || !scene.parent?.visible
     try {
-      const { bakery } = await import('./bakery')
-      if (ticket !== visit || !interior.room.visible || !scene.parent?.visible) return
-      station ??= bakery(
-        scene,
-        sound,
-        () => band.say('helloOnly', 1),
-        () => band.crunch(),
-        interior.stock,
-      )
+      if (inside === 'pizza') {
+        const { pizza } = await import('./pizza')
+        if (cancelled()) return
+        pizzaGame ??= pizza(scene, sound, () => band.say('helloOnly', 1), interior.serve)
+        station = pizzaGame
+      } else {
+        const { bakery } = await import('./bakery')
+        if (cancelled()) return
+        bakeryGame ??= bakery(
+          scene,
+          sound,
+          () => band.say('helloOnly', 1),
+          () => band.crunch(),
+          interior.stock,
+        )
+        station = bakeryGame
+      }
       station.start(residentPack(baker), baker, interior.room)
     } catch (error) {
       console.error(error)
-      if (ticket === visit) window.alert('Could not open the counter. Tap Help wanted to retry.')
+      if (!cancelled()) window.alert('Could not open the counter. Tap Help wanted to retry.')
     }
   }
   const interior = house(
@@ -179,16 +201,19 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     world.visible = true
   }
   // Preserve legacy shop save IDs. The plot determines the workplace on every visit.
-  const workplace = (i: number) => ((col(i) + Math.floor(row(i) / 2)) % 2 ? 'shop' : 'office')
-  let inside: 'home' | 'shop' | 'office' = 'home'
-  const buildingNames = { home: 'house', shop: 'bakery', office: 'office' }
+  const workplace = (i: number) => {
+    const kind = jobKind(i, model.cells[i].type)
+    return kind === 'bakery' ? 'shop' : kind
+  }
+  let inside: 'home' | 'shop' | 'office' | 'pizza' = 'home'
+  const buildingNames = { home: 'house', shop: 'bakery', office: 'office', pizza: 'pizzeria' }
   function enter(i: number) {
     inside = model.cells[i].type === 'home' ? 'home' : workplace(i)
     const field = inside === 'home' ? 'home' : 'job'
     const assigned = model.workers
       .slice(0, model.people)
       .flatMap((w, person) => (w[field] === i ? [person] : []))
-    if (inside === 'shop') baker = assigned[0] ?? 0
+    if (inside === 'shop' || inside === 'pizza') baker = assigned[0] ?? 0
     const figures = assigned.map((person) => {
       const choice = residentPack(person)
       const figure = choice.figure(person)
@@ -206,7 +231,12 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       Object.assign(guest.userData, { address: i, pack: residentPack(0).key, slot: 0 })
       figures.push(guest)
     }
-    interior.start(figures, model.stats.upgrades.has(i) ? 3 : 2, inside)
+    interior.start(
+      figures,
+      model.stats.upgrades.has(i) ? 3 : 2,
+      inside,
+      (i + Math.floor(i / cols)) % 6,
+    )
     world.visible = false
   }
   const visitors = guests(world, (x, z) =>
@@ -321,7 +351,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     const limit = choices[tool].radius
     for (const [j, cell] of model.cells.entries()) {
       if (cell.type !== 'home' || Math.hypot(col(i) - col(j), row(i) - row(j)) > limit) continue
-      reach.setMatrixAt(reach.count++, matrix.makeTranslation(col(j) - halfX, 0.146, row(j) - halfZ))
+      reach.setMatrixAt(
+        reach.count++,
+        matrix.makeTranslation(col(j) - halfX, 0.146, row(j) - halfZ),
+      )
     }
     reach.instanceMatrix.needsUpdate = true
   }
@@ -368,7 +401,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         g.visible =
           i <= model.land &&
           !districts.some(
-            ([a, b], n) => n <= model.land && a === x + [0, 1, 0, -1][k] && b === z + [1, 0, -1, 0][k],
+            ([a, b], n) =>
+              n <= model.land && a === x + [0, 1, 0, -1][k] && b === z + [1, 0, -1, 0][k],
           )
       }),
     )
@@ -388,7 +422,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     for (const [i, s] of signs) {
       s.visible =
         !onboard && (model.options.info === 'On' || (model.options.info === 'Hover' && hover === i))
-      if (lastStats !== model.stats) s.material = plaqueMaterial(occupancy(model, i))
+      if (lastStats !== model.stats || (s.visible && model.cells[i].type === 'station'))
+        s.material = plaqueMaterial(occupancy(model, i))
     }
     lastStats = model.stats
   }
@@ -438,7 +473,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
           axis: 'y',
           speed: type === 'carousel' ? 1.25 : type === 'pond' ? 0.7 : 0.28,
         })
-      } else cell.add(tile(type === 'shop' ? workplace(i) : type, 0))
+      } else if (type === 'station') cell.add(tile(type, model.platformSide(i)))
+      else cell.add(tile(type === 'shop' ? workplace(i) : type, 0))
       const label = sign(occupancy(model, i))
       label.position.set(0, s === 4 ? 1.64 : type === 'wheel' ? 1.84 : 1.29, 0)
       label.visible = false
@@ -502,7 +538,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     if (model.paint(i, tool)) {
       showCatchment(-1)
       redraw(i)
-      for (const j of neighbors(i)) if (j >= 0) redrawRoute(j)
+      for (const j of neighbors(i)) {
+        if (j < 0) continue
+        if (model.cells[j].type === 'station') redraw(j)
+        else redrawRoute(j)
+      }
       sync()
       if (tool !== 'erase') plots.get(i)?.settling.kick(4.2)
       sound(tool === 'erase' ? 180 : 400, 610, 0.087)
@@ -525,15 +565,15 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     lift = new T.Plane(vec(0, 1, 0), -1.18),
     point = vec()
   function vehicleAt(ray: T.Ray, range = 0.47) {
-    let which: typeof onboard
+    let which: { unit: (typeof model.units)[number]; seat: number; body: T.Group } | undefined
     for (const [v, body] of vehicles) {
-      for (const m of [body, ...(coaches.get(body) ?? [])]) {
+      for (const [seat, m] of [body, ...(coaches.get(body) ?? [])].entries()) {
         if (!m.visible) continue
         center.copy(m.position)
         center.y += 0.31
         const d = ray.distanceToPoint(center)
         if (d < range) {
-          which = v
+          which = { unit: v, seat, body: m }
           range = d
         }
       }
@@ -545,9 +585,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       best = 0.49
     for (const i of signs.keys()) {
       const type = model.cells[i].type
-      if (type !== 'home' && (homesOnly || type !== 'shop')) continue
+      if (type !== 'home' && (homesOnly || (type !== 'shop' && type !== 'pizza'))) continue
       center.copy(plots.get(i)!.root.position)
-      center.y += type === 'shop' ? 0.5 : model.stats.upgrades.has(i) ? 0.58 : 0.41
+      center.y += type !== 'home' ? 0.5 : model.stats.upgrades.has(i) ? 0.58 : 0.41
       const d = ray.distanceToPoint(center)
       if (d < best) {
         choice = i
@@ -557,7 +597,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     return choice
   }
   let dropHome = -1,
-    dropVehicle: typeof onboard,
+    dropVehicle: ReturnType<typeof vehicleAt>,
     lastClickTool = -Infinity,
     pendingRide: typeof onboard,
     lastTap = 0,
@@ -618,7 +658,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     marker.visible = !!dropVehicle || dropHome >= 0
     if (marker.visible)
       marker.position.copy(
-        dropVehicle ? vehicles.get(dropVehicle)!.position : plots.get(dropHome)!.root.position,
+        dropVehicle ? dropVehicle.body.position : plots.get(dropHome)!.root.position,
       )
     const w = model.workers[held]
     model.hold(held, point.x + halfX, point.z + halfZ, height)
@@ -633,7 +673,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       speed.vy = clamp(speed.vy + Math.hypot(speed.vx, speed.vz) * 0.68, -3, 5)
     }
     if (typeof held !== 'number') held.drop(speed)
-    else if ((dropVehicle || dropHome >= 0) && model.settle(held, dropHome, dropVehicle)) {
+    else if (
+      (dropVehicle || dropHome >= 0) &&
+      model.settle(held, dropHome, dropVehicle?.unit, dropVehicle?.seat)
+    ) {
       info(dropVehicle ? 'All aboard!' : 'Moved in!')
       save()
     } else {
@@ -667,15 +710,27 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   function status() {
     if (station?.active) return station.status
     if (interior.room.visible) return interior.status() + ' · $' + model.money
-    if (onboard) return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
+    if (onboard)
+      return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
     if (held !== undefined) {
       if (typeof held !== 'number') return held.name + ' · Release to drop'
       const w = model.workers[held]
       return (
         cards[held].name +
         ' · ' +
-        (w.home < 0 ? 'Needs a home' : w.job < 0 ? 'Needs a job' : w.play < 0 ? 'Needs fun' : 'Happy') +
-        ' · Release to drop'
+        (w.home < 0
+          ? 'Needs a home'
+          : w.job < 0
+            ? 'Needs a job'
+            : w.play < 0
+              ? 'Needs fun'
+              : w.happiness < 0
+                ? 'Sad'
+                : w.happiness > 0
+                  ? 'Happy'
+                  : w.activity || 'Settling in') +
+        ` · Likes ${w.favoriteJob} & ${w.favoriteFun}` +
+        (w.friend >= 0 ? ' · Friend ' + cards[w.friend].name : '')
       )
     }
     if (notice > 0) return message
@@ -689,9 +744,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     }
     return (
       residentsName(hints[tool === 'auto' && page !== 'build' ? page : tool] ?? 'Select a tool') +
-      (page === 'zones' && tool !== 'auto'
-        ? ' · ' + growth()
-        : '')
+      (page === 'zones' && tool !== 'auto' ? ' · ' + growth() : '')
     )
   }
   function controls(): Button[] {
@@ -713,7 +766,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         .awards()
         .map((g) => [
           g.id,
-          g.title + '\n' + (g.claimed ? 'Won' : g.ready ? '$' + g.reward : g.progress + '/' + g.target),
+          g.title +
+            '\n' +
+            (g.claimed ? 'Won' : g.ready ? '$' + g.reward : g.progress + '/' + g.target),
           g.ready,
         ])
       items.push(['luxury', 'Back'])
@@ -767,7 +822,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     sky: '#77d9ff',
     title: 'Sprunki City',
     get bakeryOpen() {
-      return inside === 'shop' && interior.room.visible
+      return (inside === 'shop' || inside === 'pizza') && interior.room.visible
     },
     get station() {
       return station?.active ? station : undefined
@@ -782,7 +837,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Double tap a house, bakery or office to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Double tap a house, bakery, pizzeria or office to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
       )
     },
     controls,
@@ -816,7 +871,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         return
       }
       if (k === 'mixed') {
-        model.options.mixed = !model.options.mixed
+        model.toggleMixed()
         changeCast()
         save()
         return
@@ -898,12 +953,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       const ground = ray.intersectPlane(floor, point)
       const building = buildingAt(ray)
       hover = building
-      if (hover < 0 && ground) hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
+      if (hover < 0 && ground)
+        hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
       if (tool === 'use') {
         marker.visible = false
         if (down) {
           const vehicle = vehicleAt(ray)
-          if (vehicle) ride(vehicle)
+          if (vehicle) ride(vehicle.unit)
           else if (building >= 0) enter(building)
           else info(hints.use)
         }
@@ -914,7 +970,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         if (down) {
           lastClickTool = -Infinity
           if (tool === 'auto') {
-            pendingRide = vehicleAt(ray)
+            pendingRide = vehicleAt(ray)?.unit
             const now = performance.now()
             if (!pendingRide && building >= 0 && building === tapped && now - lastTap < 520) {
               tapped = undefined
@@ -954,14 +1010,14 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       marker.position.set(x - halfX, 0, z - halfZ)
       if (tool === 'ride' && down) {
         const pick = vehicleAt(ray, 0.82)
-        if (pick) ride(pick)
+        if (pick) ride(pick.unit)
         else info('Tap a moving car or train')
         return
       }
       if (tool === 'ride') return
       if (down) {
         edit(i)
-        drag = ['car', 'train', 'ride'].includes(tool) ? -1 : i
+        drag = ['car', 'train', 'station', 'ride'].includes(tool) ? -1 : i
       } else if (drag >= 0 && i !== drag) {
         // Fill skipped squares even when a controller moves faster than the frame rate.
         while (drag !== i) {
@@ -1059,26 +1115,31 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
           if (mood) resident.emotion.add(sign(mood))
         }
         if (w.ride) {
-          const m = vehicles.get(w.ride)!
-          root.position.copy(m.position).y += 0.42
+          const engine = vehicles.get(w.ride)!
+          const m = coaches.get(engine)?.[w.seat - 1] ?? engine
+          const y = m.position.y + (w.seat ? 0.36 : 0.42) + 0.24 * Math.sin(Math.PI * w.boarding)
+          root.position.set(w.x - halfX, y, w.z - halfZ)
           root.rotation.set(0, m.rotation.y, 0)
           body.scale.setScalar(0.96)
           shade.visible = hat.visible = false
-          root.visible = w.ride !== onboard
+          root.visible = w.seat > 0 || w.ride !== onboard
           resident.gesture?.()
           return
         }
         const x = w.x - halfX,
           z = w.z - halfZ
         const cell = model.cells[index(Math.round(w.x), Math.round(w.z))]
-        const base = cell?.type === 'track' ? 0.11 : 0.056
+        const base = cell?.type === 'track' ? 0.11 : cell?.type === 'station' ? 0.093 : 0.056
         const height = w.motion.height
         body.scale.setScalar(T.MathUtils.damp(body.scale.x, w.held ? 1.34 : 0.79, 14, dt))
         shade.position.set(x, base + 0.002, z)
         shade.scale.set(0.38 + 0.07 * height, 0.3 + 0.05 * height, 1)
         root.position.set(
           x,
-          base + height + (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0),
+          base +
+            height +
+            0.24 * Math.sin(Math.PI * w.disembark) +
+            (w.walking ? 0.045 * Math.abs(Math.sin(time * 8 + i)) : 0),
           z,
         )
         if (w.gesture) {

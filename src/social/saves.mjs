@@ -28,14 +28,19 @@ const integer = (value, min, max) => Number.isInteger(value) && value >= min && 
 const prizeMask = (value) => (integer(value, 0, 63) ? value : 0)
 // A full grid with long type names and unrounded progress can exceed 64 KiB.
 const mirrorLimit = 96 * 1024
+const base36Limit = (types.indexOf('station') + 2) * 101
 export function packTown(save) {
   return [
     save.people,
     save.plots
       .slice(0, (save.land + 1) * area)
-      .map(({ type, progress }) =>
-        pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)),
-      )
+      .map(({ type, progress }) => {
+        // A twelfth plot type no longer fits 101 progress values in two base36
+        // digits. Uppercase prefixes extend the grid without growing old saves.
+        const percent = Math.round(progress * 100)
+        if (type === 'pizza') return 'ABC'[Math.floor(percent / 36)] + (percent % 36).toString(36)
+        return pair((types.indexOf(type) + 1) * 101 + percent)
+      })
       .join(''),
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
@@ -117,7 +122,7 @@ export function unpackTown(data) {
     data.length > 5 ||
     typeof data[1] !== 'string' ||
     data[1].length > maxPlots * 2 ||
-    !/^[0-9a-z]+$/.test(data[1]) ||
+    !/^(?:[0-9a-zA-C][0-9a-z])+$/.test(data[1]) ||
     !Array.isArray(data[2])
   )
     return
@@ -131,8 +136,15 @@ export function unpackTown(data) {
   if (data[1].length !== (data.length === 5 ? land + 1 : 1) * area * 2) return
   const plots = []
   for (let i = 0; i < data[1].length; i += 2) {
+    const prefix = 'ABC'.indexOf(data[1][i])
+    if (prefix >= 0) {
+      const percent = prefix * 36 + parseInt(data[1][i + 1], 36)
+      if (percent > 100) return
+      plots.push({ type: 'pizza', progress: percent / 100 })
+      continue
+    }
     const n = parseInt(data[1].slice(i, i + 2), 36)
-    if ((n > 0 && n < 101) || n >= (types.length + 1) * 101) return
+    if ((n > 0 && n < 101) || n >= base36Limit) return
     plots.push({ type: n === 0 ? '' : types[Math.floor(n / 101) - 1], progress: (n % 101) / 100 })
   }
   const [mixed, info, encoded, earned] = Array.isArray(data[4]) ? data[4] : []

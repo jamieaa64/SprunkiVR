@@ -115,7 +115,7 @@ export const targets = /** @type {const} */ ({
       animations: Object.values(cityGestures),
       intro: 'Plan a town, place homes and jobs, meet residents and visit their rooms.',
       detail:
-        'Visit a bakery and tap Help wanted to decorate a cupcake or biscuit. The City save includes land, money, building progress and home choices.',
+        'Tap Help wanted in a bakery or pizzeria to make a treat or cook a pizza. The City save includes land, money, building progress and home choices.',
       source: 'arcade/city.ts',
       test: 'city',
     },
@@ -130,7 +130,7 @@ export const targets = /** @type {const} */ ({
       parent: 'city',
       intro: 'Cut shapes, draw icing and add toppings. Send the finished pastry to the baker.',
       detail:
-        'Inside City the shop remembers three cupcake designs and serves customers. The standalone counter skips the town economy and returns to its own title screen.',
+        'Inside City the shop remembers three cupcake or biscuit designs and serves customers. The standalone counter skips the town economy and returns to its own title screen.',
       source: 'arcade/bakery-game.ts',
       test: 'bakery',
     },

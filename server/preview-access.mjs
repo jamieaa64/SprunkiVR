@@ -82,7 +82,10 @@ function isPreview(url, env) {
   return (
     ['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(url.hostname) ||
     (env.VERCEL_ENV === 'preview' &&
-      (['codex/city-world', 'codex/separate-build'].includes(env.VERCEL_GIT_COMMIT_REF) ||
+      // Protect these branches from their first preview, before scoped secrets exist.
+      (['codex/city-world', 'codex/separate-build', 'codex/pizza-and-houses'].includes(
+        env.VERCEL_GIT_COMMIT_REF,
+      ) ||
         env.SPRUNKI_PREVIEW_SIGNING_KEY ||
         env.SPRUNKI_PREVIEW_PASSWORD))
   )

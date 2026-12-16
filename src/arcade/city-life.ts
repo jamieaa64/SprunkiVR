@@ -43,14 +43,22 @@ export function occupancy(model: ReturnType<typeof town>, i: number) {
     const n = count('home')
     return '👤'.repeat(n) + '🛏'.repeat((model.stats.upgrades.has(i) ? 3 : 2) - n)
   }
-  if (type === 'shop') return '💼 ' + count('job') + '/3'
+  if (type === 'station')
+    return model.platformSide(i) < 0 ? 'No rail' : '🚂 ' + model.queueSize(i) + '/2'
+  if (type === 'shop' || type === 'pizza') return '💼 ' + count('job') + '/3'
   return '🎟 ' + count('play') + '/' + attractions[type as keyof typeof attractions].seats
 }
 export function carriage() {
   const g = new T.Group()
   box(g, '#24314e', 0, 0.15, 0, 0.54, 0.12, 0.82)
   box(g, '#2c9ddb', 0, 0.31, 0, 0.5, 0.24, 0.77)
-  box(g, '#ffcb36', 0, 0.48, 0, 0.58, 0.11, 0.84)
+  // Open the roof around the seat so a passenger can sit inside the carriage.
+  box(g, '#24314e', 0, 0.435, 0, 0.49, 0.016, 0.71)
+  for (const s of [-1, 1]) {
+    box(g, '#ffcb36', s * 0.26, 0.46, 0, 0.058, 0.079, 0.84)
+    box(g, '#ffc545', 0, 0.46, s * 0.333, 0.49, 0.079, 0.176)
+    box(g, '#ff655a', 0, 0.487, s * 0.262, 0.426, 0.072, 0.067)
+  }
   for (const side of [-1, 1])
     for (const z of [-0.24, 0, 0.24]) {
       box(g, '#cefaff', side * 0.254, 0.34, z, 0.02, 0.15, 0.17)

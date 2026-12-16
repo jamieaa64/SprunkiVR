@@ -2,6 +2,8 @@ import * as T from 'three'
 import { group, box, bake, ball, disk, vec } from './common'
 import { star } from '../characters/actions/festive'
 import { motion } from '../physics.mjs'
+import { wings } from './city-house-wings'
+import { floorPlan, type FloorPlan } from './city-house-plan'
 import { shadow } from '../meadow'
 const oak = '#ac6645',
   cream = '#fff5d9',
@@ -18,7 +20,8 @@ function bed(g: T.Group, x: number, tint: string) {
       ball(g, honey, x + s * 0.73, 0.83, z, 0.09)
     }
     for (let k = 0; k < 3; k++)
-      box(g, cream, x + s * 0.39, 0.735, -1.46 - k * 0.43, 0.18, 0.018, 0.18).rotation.y = Math.PI / 4
+      box(g, cream, x + s * 0.39, 0.735, -1.46 - k * 0.43, 0.18, 0.018, 0.18).rotation.y =
+        Math.PI / 4
   }
   box(g, tint, x, 0.29, -1.135, 1.24, 0.34, 0.06)
   ball(g, honey, x, 0.3, -1.08, 0.055)
@@ -26,33 +29,50 @@ function bed(g: T.Group, x: number, tint: string) {
 
 export type RoomKind = 'home' | 'shop' | 'office'
 
-function shell(room: T.Group, walls: string[]) {
+function shell(room: T.Group, walls: string[], plan: FloorPlan) {
   const g = group(room)
   g.name = 'Shell'
-  box(g, oak, 0, -0.09, 0, 8, 0.1, 8)
-  for (let i = 0; i < 16; i++)
-    box(g, i % 2 ? '#edbc83' : '#efc891', 0, -0.054, i * 0.5 - 3.75, 8, 0.11, 0.495)
+  const { width, rear } = plan
+  if (plan.extension) wings(g, plan)
+  box(g, oak, 0, -0.09, 0, 2 * width, 0.1, 8)
+  if (rear) box(g, oak, 0, -0.09, -4 - rear / 2, 8, 0.1, rear)
+  const boards = rear ? 23 : 16
+  const board = (8 + rear) / boards
+  for (let i = 0; i < boards; i++)
+    box(
+      g,
+      rear ? (i % 2 ? '#d4916e' : '#da9e73') : i % 2 ? '#edbc83' : '#efc891',
+      0,
+      -0.054,
+      4 - board * (i + 0.5),
+      8,
+      0.11,
+      board - 0.005,
+    )
   for (const s of [-1, 1]) {
-    box(g, walls[0] ?? '#95d8da', s * 4, 1.75, 0, 0.1, 3.5, 8)
-    box(g, walls[1] ?? '#afe7db', 0, 1.75, s * 4, 8, 3.5, 0.1)
+    const z = s < 0 ? -4 - rear : 4,
+      w = s < 0 ? 8 : width * 2
+    box(g, walls[0] ?? '#95d8da', s * width, 1.75, 0, 0.1, 3.5, 8)
+    box(g, walls[1] ?? '#afe7db', 0, 1.75, z, w, 3.5, 0.1)
     for (const y of [0.1, 3.41]) {
-      box(g, cream, s * 3.91, y, 0, 0.1, 0.19, 8)
-      box(g, cream, 0, y, s * 3.91, 8, 0.19, 0.1)
+      box(g, cream, s * (width - 0.09), y, 0, 0.1, 0.19, 8)
+      box(g, cream, 0, y, z - s * 0.09, w, 0.19, 0.1)
     }
   }
   box(g, oak, 0, 1.15, 3.91, 1.35, 2.3, 0.14)
   box(g, cream, 0, 1.19, 3.85, 1.55, 2.44, 0.12)
   box(g, '#238980', 0, 1.15, 3.76, 1.32, 2.3, 0.13)
   ball(g, honey, 0.44, 1, 3.65, 0.09)
-  box(g, cream, 0, 3.54, 0, 8, 0.08, 8)
+  box(g, cream, 0, 3.54, -rear / 2, 8, 0.08, 8 + rear)
   disk(g, honey, 0, 3.44, 0, 0.5, 0.08)
   ball(g, '#fffde8', 0, 3.39, 0, 0.44, 0.14, 0.44)
   bake(g)
 }
 
-function bedroom(room: T.Group) {
+function bedroom(room: T.Group, rear: number) {
   const g = group(room)
   g.name = 'Bedroom'
+  g.position.z = -rear
   for (const s of [-1, 1]) {
     const x = s * 2.58
     bed(g, x, s === 1 ? '#ec618c' : '#4572cb')
@@ -81,11 +101,11 @@ function bedroom(room: T.Group) {
       box(g, honey, edge, 2.02, -3.62, 0.36, 0.11, 0.18)
     }
   }
-  disk(g, '#d63b70', 0, 0.016, 0, 1.96, 0.032)
-  disk(g, '#ffda89', 0, 0.039, 0, 1.8, 0.018)
-  disk(g, '#45beae', 0, 0.054, 0, 1.57, 0.02)
+  disk(g, '#d63b70', 0, 0.016, rear, 1.96, 0.032)
+  disk(g, '#ffda89', 0, 0.039, rear, 1.8, 0.018)
+  disk(g, '#45beae', 0, 0.054, rear, 1.57, 0.02)
   bake(g)
-  const third = group(room)
+  const third = group(room, 0, 0, -rear)
   third.name = 'Third bed'
   bed(third, 0, '#9b5cc7')
   bake(third)
@@ -124,7 +144,13 @@ function movable(
   return { origin, root, shade, geometry, bounds, center, body: motion(), delay: 0, tidy: true }
 }
 export type Item = ReturnType<typeof movable>
-export type Switch = { name: string; bounds: T.Box3; effect: T.Group; seconds: number; left: number }
+export type Switch = {
+  name: string
+  bounds: T.Box3
+  effect: T.Group
+  seconds: number
+  left: number
+}
 
 export function toy(g: T.Group, i: number) {
   const tint = ['#ff6844', '#f5c327', '#5989ed', '#e860bc', '#5ce8c5'][i]
@@ -177,8 +203,14 @@ export function flower(g: T.Group) {
     ball(g, '#7eba46', s * 0.082, 0.348, 0, 0.106, 0.041, 0.058).rotation.z = 0.54 * s
 }
 
-export function roomBuilder(room: T.Group, walls: string[] = [], rattleSide: -1 | 1 = 1) {
-  shell(room, walls)
+export function roomBuilder(
+  room: T.Group,
+  walls: string[] = [],
+  rattleSide: -1 | 1 = 1,
+  plan = floorPlan('studio'),
+  rattleOffset = 2.48,
+) {
+  shell(room, walls, plan)
   const g = group(room)
   const items: Item[] = [],
     switches: Switch[] = []
@@ -204,7 +236,7 @@ export function roomBuilder(room: T.Group, walls: string[] = [], rattleSide: -1 
     return effect
   }
   // Keep the rattle just beyond the play mat and clear of the residents' paths.
-  const x = rattleSide * 2.48,
+  const x = rattleSide * rattleOffset,
     z = 0.72
   const shaker = item('Star rattle', x, 0.09, z, (parent) => {
     const toy = group(parent)
@@ -237,7 +269,8 @@ function favourites(item: ReturnType<typeof roomBuilder>['item'], x: number) {
       disk(g, honey, 0, 0.175, 0, 0.052, 0.2)
       ball(g, honey, 0, 0.33, 0, 0.174, 0.16, 0.174)
       disk(g, '#fff1a6', 0, 0.417, 0, 0.185, 0.044)
-      for (const s of [-1, 1]) disk(g, honey, s * 0.166, 0.33, 0, 0.09, 0.04).rotation.x = Math.PI / 2
+      for (const s of [-1, 1])
+        disk(g, honey, s * 0.166, 0.33, 0, 0.09, 0.04).rotation.x = Math.PI / 2
     }),
     inventor: make('Wind-up robot', (g) => {
       box(g, blue, 0, 0.15, 0, 0.3, 0.28, 0.226)
@@ -292,11 +325,42 @@ function favourites(item: ReturnType<typeof roomBuilder>['item'], x: number) {
   }
 }
 
-export function furnish(room: T.Group) {
-  const { g, item, fixture, items, switches, shaker } = roomBuilder(room)
-  const third = bedroom(room)
+export function furnish(room: T.Group, plan: FloorPlan) {
+  const parts = roomBuilder(room, [], 1, plan)
+  const { items, switches, shaker } = parts
+  const { rear, extension } = plan
+  const third = bedroom(room, rear)
+  // Stage furniture, switches and individual movable objects in the same local
+  // frame, baking the fixed pieces but keeping grab bounds in room space.
+  let g = parts.g
+  function area(x = 0, z = 0, turn = false) {
+    g = group(parts.g, x, 0, z)
+    if (turn) g.rotation.y = Math.PI
+  }
+  function at(x: number, y: number, z: number) {
+    return vec(x, y, z).applyQuaternion(g.quaternion).add(g.position)
+  }
+  function item(name: string, x: number, y: number, z: number, draw: (g: T.Group) => void) {
+    const p = at(x, y, z)
+    return parts.item(name, p.x, p.y, p.z, draw)
+  }
+  function fixture(
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    seconds: number,
+  ) {
+    const p = at(x, y, z)
+    const effect = parts.fixture(name, p.x, p.y, p.z, w, h, d, seconds)
+    effect.rotation.y = g.rotation.y
+    return effect
+  }
   const pillows = [-2.58, 2.58, 0].map((x) =>
-    item('Pillow', x, 0.634, -3.23, (g) => {
+    item('Pillow', x, 0.634, -3.23 - rear, (g) => {
       ball(g, cream, 0, 0.15, 0, 0.59, 0.15, 0.32)
       ball(g, '#f9debc', 0, 0.16, 0, 0.602, 0.037, 0.324)
     }),
@@ -308,8 +372,12 @@ export function furnish(room: T.Group) {
     rightToy(figures[1])
   }
   for (let i = 1; i < 4; i++)
-    item(i % 2 ? 'Block' : 'Ball', (i - 2) * 0.69, 0.065, i === 2 ? 0.99 : (i % 2) * 0.69 - 0.36, (g) =>
-      toy(g, i),
+    item(
+      i % 2 ? 'Block' : 'Ball',
+      (i - 2) * 0.69,
+      0.065,
+      i === 2 ? 0.99 : (i % 2) * 0.69 - 0.36,
+      (g) => toy(g, i),
     )
 
   // Reading nook. The coloured spines have individual bands and page blocks.
@@ -345,6 +413,13 @@ export function furnish(room: T.Group) {
     box(b, plum, 0, 0.373, 0, 0.127, 0.016, 0.029)
   })
 
+  area(-extension)
+  if (extension) {
+    item('Fruit bowl', -2.29, 0.83, -2.64, (b) => {
+      disk(b, mint, 0, 0.09, 0, 0.26, 0.18)
+      for (const i of [-1, 0, 1]) ball(b, colours[i + 1], i * 0.13, 0.226, i ? 0 : -0.12, 0.13)
+    })
+  }
   // Kitchen with a tiled backsplash, wash basin, oven, hob and refrigerator.
   for (let i = 0; i < 7; i++)
     for (let j = 0; j < 3; j++)
@@ -406,7 +481,8 @@ export function furnish(room: T.Group) {
   box(fridge, '#36749d', 0.53, -0.294, 0, 0.09, 1.304, 0.876)
   for (const y of [-0.73, -0.356, 0.013]) {
     box(fridge, cream, 0.591, y, 0, 0.194, 0.046, 0.841)
-    for (let i = 0; i < 3; i++) disk(fridge, colours[i], 0.59, y + 0.158, i * 0.23 - 0.23, 0.084, 0.247)
+    for (let i = 0; i < 3; i++)
+      disk(fridge, colours[i], 0.59, y + 0.158, i * 0.23 - 0.23, 0.084, 0.247)
   }
   box(fridge, sky, 0.893, -0.294, -0.414, 0.782, 1.293, 0.056)
   box(g, oak, -3.717, 1.96, 0.013, 0.425, 0.107, 1.981)
@@ -423,6 +499,7 @@ export function furnish(room: T.Group) {
     disk(b, oak, 0, 0.395, 0, 0.02, 0.115)
   })
 
+  area()
   // Sofa, side table, bedside light and television by the entrance.
   box(g, '#663676', -3.298, 0.276, 2.99, 1.076, 0.445, 1.766)
   box(g, '#a75ac2', -3.78, 0.626, 2.99, 0.284, 1.156, 1.766)
@@ -452,6 +529,7 @@ export function furnish(room: T.Group) {
   box(tv, sky, 0, 0, -0.042, 1.611, 0.901, 0.026)
   for (const s of [-1, 1]) ball(tv, mint, s * 0.39, -0.313, -0.095, 0.409, 0.127, 0.03)
   star(tv, 0, 0.026, -0.128, 0.362)
+  area(0, -rear)
   const lamp = fixture('Lamp', -1.249, 1.004, -3.28, 0.565, 0.678, 0.556, Infinity)
   disk(g, oak, -1.249, 0.315, -3.28, 0.335, 0.619)
   disk(g, honey, -1.249, 0.876, -3.28, 0.047, 0.512)
@@ -459,18 +537,21 @@ export function furnish(room: T.Group) {
   disk(lamp, '#fffbd1', 0, 0.185, 0, 0.273, 0.326)
 
   // A tiled washroom with a flushing toilet, sink and shower bath.
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 6; j++)
-      box(
-        g,
-        (i + j) % 2 ? '#8dddde' : '#eff8f6',
-        1.196 + i * 0.493,
-        0.008,
-        1.186 + j * 0.493,
-        0.484,
-        0.019,
-        0.484,
-      )
+  area()
+  if (!extension)
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 6; j++)
+        box(
+          g,
+          (i + j) % 2 ? '#8dddde' : '#eff8f6',
+          1.196 + i * 0.493,
+          0.008,
+          1.186 + j * 0.493,
+          0.484,
+          0.019,
+          0.484,
+        )
+  if (extension) area(8, 0, true)
   box(g, '#428ab6', 1.318, 0.406, 3.51, 0.72, 0.81, 0.718)
   box(g, cream, 1.318, 0.882, 3.506, 0.804, 0.162, 0.809)
   disk(g, sky, 1.32, 0.975, 3.492, 0.264, 0.026)
@@ -490,6 +571,7 @@ export function furnish(room: T.Group) {
   const flush = fixture('Toilet', 2.281, 0.778, 3.19, 0.803, 1.21, 1.214, 2.3)
   for (let j = 0; j < 5; j++)
     ball(flush, '#dffeff', 0.179 * Math.sin(j * 1.26), j * 0.013, 0.179 * Math.cos(j * 1.26), 0.098)
+  area(extension)
   box(g, cream, 3.391, 0.321, 2.649, 1.07, 0.63, 2.326)
   box(g, sky, 3.391, 0.634, 2.649, 0.904, 0.062, 2.145)
   disk(g, '#a2a8bb', 3.844, 1.43, 2.06, 0.048, 1.71)
@@ -505,21 +587,41 @@ export function furnish(room: T.Group) {
     for (const s of [-1, 1]) ball(b, plum, -0.145, 0.314, s * 0.116, 0.019)
   })
   for (const sw of switches) bake(sw.effect)
-  bake(g)
+  bake(parts.g)
   return { items, setToys, third, extraPillow: pillows[2], shaker, switches }
 }
 
 // The same footprints stop walkers and support dropped belongings.
-export function floor(x: number, z: number, third: boolean, margin = 0) {
-  if (z < -1.1 + margin && (Math.abs(x) > 1.8 - margin || (third && Math.abs(x) < 0.8 + margin)))
+export function floor(x: number, z: number, third: boolean, margin = 0, plan?: FloorPlan) {
+  const extension = plan?.extension ?? 0
+  const kitchenX = x + extension
+  if (kitchenX < -3.043 + margin && z >= -1.04 - margin && z < 1.06 + margin) return 1.045
+  if (kitchenX < -3.03 + margin && z >= 1.06 - margin && z < 2.07 + margin) return 2.07
+  if (extension && x < -4) {
+    if (Math.hypot(x + 5.69, z + 2.64) < 0.84 + margin) return 0.83
+    if (Math.hypot(Math.abs(x + 5.69) - 1.14, z + 2.64) < 0.27 + margin) return 0.516
+    return 0.022
+  }
+  if (extension && x > 4) {
+    if (z < 0) {
+      if (x > 6.24 - margin && z < -3.083 + margin) return 0.97
+      if (x > 5.31 - margin && x < 6.13 + margin && z < -2.69 + margin) return 0.736
+    } else {
+      if (x > 6.22 - margin && z > 1.46 - margin) return 0.668
+      if (z > 3.59 - margin && x < 7.1 + margin) return 2.77
+    }
+    return 0.055
+  }
+  const bedZ = z + (plan?.rear ?? 0)
+  if (bedZ < -1.1 + margin && (Math.abs(x) > 1.8 - margin || (third && Math.abs(x) < 0.8 + margin)))
     return 0.75
-  if (Math.hypot(x + 1.249, z + 3.28) < 0.335 + margin) return 1.38
-  if (x < -3.043 + margin && z >= -1.04 - margin && z < 1.06 + margin) return 1.045
-  if (x < -3.03 + margin && z >= 1.06 - margin && z < 2.07 + margin) return 2.07
+  if (Math.hypot(x + 1.249, bedZ + 3.28) < 0.335 + margin) return 1.38
   if (x < -2.73 + margin && z >= 2.07 - margin) return 0.628
   if (Math.hypot(x + 2.054, z - 2.436) < 0.517 + margin) return 0.747
-  if (x > 0.905 - margin && z > 3.083 - margin && x < 1.76 + margin) return 0.97
-  if (x > 1.87 - margin && x < 2.69 + margin && z > 2.693 - margin) return 0.736
-  if (x > 2.824 - margin && z > 1.46 - margin) return 0.668
+  if (!extension) {
+    if (x > 0.905 - margin && z > 3.083 - margin && x < 1.76 + margin) return 0.97
+    if (x > 1.87 - margin && x < 2.69 + margin && z > 2.693 - margin) return 0.736
+    if (x > 2.824 - margin && z > 1.46 - margin) return 0.668
+  }
   return x * x + z * z < 3.85 ? 0.065 : 0
 }

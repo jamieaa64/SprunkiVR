@@ -2,7 +2,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
-const server = await createServer({ server: { host: '127.0.0.1', port: 5297 } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 5297, hmr: false } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -82,13 +82,18 @@ try {
         topping.children[0].isMesh && Math.abs(topping.position.y - position.getY(mid)) < 0.001,
         'topping sits on surface',
       )
-      if (shape === -1) {
+      {
         const special = pastry(
           new T.Group(),
           sweets.map((_, i) => candy(i)),
         )
         const saved = cake.recipe()
-        check(special.restore(saved) && special.recipe() === saved, 'round trip decorated cupcake')
+        check(special.restore(saved) && special.recipe() === saved, 'round trip decorated treat')
+        check(special.shape === shape, 'restore the original cutter shape')
+        for (const invalid of [null, -2, 2.5, 4]) {
+          check(!special.restore(JSON.stringify([JSON.parse(saved)[0], [], invalid])), 'bad shape')
+          check(special.recipe() === saved, 'invalid recipe leaves previous design intact')
+        }
         check(!special.restore('invalid') && !special.restore('[null,[]]'), 'invalid local recipe')
         check(
           !special.restore(JSON.stringify([JSON.parse(saved)[0], [[99, 0, 0, 0]]])),
@@ -140,7 +145,7 @@ try {
 
     const { displayCase } = await import('/src/arcade/bakery-display.ts')
     const recipes = [1, 2, 3, 4, 5].map((topping) => {
-      cake.reset(-1)
+      cake.reset(topping === 3 ? 1 : topping === 5 ? 2 : -1)
       cake.paint(0, 0, { ...red, colour: topping })
       cake.stop()
       cake.paint(0, 0, { ...red, topping })
@@ -157,12 +162,15 @@ try {
     check(lineup(shelf) === '2,1,0', 'fill the counter newest first')
     for (const data of recipes.slice(2)) shelf.display(data)
     shelf.display('invalid')
-    check(lineup(shelf) === '5,4,3', 'fourth cupcake replaces just the oldest')
+    check(lineup(shelf) === '5,4,3', 'newest treat replaces just the oldest')
+    const shapes = (shelf) => shelf.stock.map((item) => item.userData.shape).join(',')
+    check(shapes(shelf) === '2,-1,1', 'star biscuit, cupcake and heart biscuit')
     check(
       localStorage.getItem('sprunkivr.bakery.2.1') === JSON.stringify(recipes.slice(-3).reverse()),
       'exact recipes persist',
     )
-    check(lineup(displayCase(new T.Group(), 1)) === '5,4,3', 'reload in the same order')
+    const reloaded = displayCase(new T.Group(), 1)
+    check(lineup(reloaded) === '5,4,3' && shapes(reloaded) === '2,-1,1', 'reload in the same order')
     check(lineup(displayCase(new T.Group(), 2)) === '0,0,0', 'separate shelf per profile')
   })
   await page.click('#other')
@@ -310,13 +318,15 @@ try {
   const cash = async () => Number((await page.locator('#score').textContent()).split('$').at(-1))
   const startCash = await cash()
   const saved = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.2.0'))
-  assert.ok(saved?.length > 100000 && JSON.parse(saved).length === 1)
+  assert.ok(saved?.length > 200000)
+  assert.deepEqual(JSON.parse(saved).map((recipe) => JSON.parse(recipe)[2] ?? -1), [2, -1])
   await page.mouse.move(790, 315)
   await page.mouse.down()
   await waitForStatus('Drag down')
   assert.equal(await cash(), startCash - 2)
   await page.waitForTimeout(510)
-  await page.mouse.move(565, 299, { steps: 6 })
+  // The initial bakery has one assigned worker, who comes to the centre.
+  await page.mouse.move(640, 307, { steps: 6 })
   await waitForStatus('Release to share')
   await page.mouse.up()
   await waitForStatus('Munch!')
@@ -381,6 +391,8 @@ try {
   await shot('vr-biscuit')
   await select(1.916, 0.127, 1.42)
   await response('Yummy!')
+  const vrShelf = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.2.0'))
+  assert.deepEqual(JSON.parse(vrShelf).map((recipe) => JSON.parse(recipe)[2] ?? -1), [3, 2, -1])
   await select(-2.025, 0.127, 1.42)
   await page.waitForSelector('#tool-roomTurn')
   await page.evaluate(() => quest.quaternion.set(0, 0, 0, 1))

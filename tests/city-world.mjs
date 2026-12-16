@@ -86,6 +86,7 @@ try {
   for (const [x, y, place] of [
     [590, 306, 'bakery'],
     [803, 390, 'office'],
+    [479, 390, 'pizzeria'],
   ]) {
     await p.waitForTimeout(140)
     await p.mouse.click(x, y)

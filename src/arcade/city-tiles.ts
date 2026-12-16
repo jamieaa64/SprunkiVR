@@ -59,6 +59,76 @@ export function tile(type: string, links: number) {
     pine(g, -0.19, 0, -0.19, 0.85)
     pine(g, 0.16, 0, 0.03, 0.56)
     for (let j = -2; j <= 2; j++) ball(g, j % 2 ? '#faf465' : '#ff7292', j * 0.15, 0.1, 0.31, 0.072)
+  } else if (type === 'station') {
+    // The platform edge faces the same rail used by queueSpot in city-transit.
+    const stop = group(g)
+    stop.rotation.y = (-Math.max(0, links) * Math.PI) / 2
+    box(stop, '#334364', 0, 0.038, 0, 0.99, 0.076, 0.98)
+    box(stop, '#efe5d1', 0, 0.083, 0, 0.98, 0.02, 0.97)
+    for (let k = -3; k <= 3; k++)
+      box(stop, links < 0 ? '#ff6575' : '#ffb723', 0.421, 0.098, k * 0.136, 0.102, 0.018, 0.108)
+    // Low bench, open shelter and a double-sided station clock.
+    for (const z of [-0.36, 0.36]) {
+      box(stop, '#24415f', -0.35, 0.41, z, 0.058, 0.64, 0.058)
+      box(stop, '#1c918d', -0.35, 0.21, z, 0.09, 0.23, 0.09)
+    }
+    box(stop, '#e87945', -0.263, 0.218, 0, 0.185, 0.054, 0.7)
+    box(stop, '#ffb452', -0.338, 0.324, 0, 0.049, 0.145, 0.68)
+    for (const s of [-1, 1]) {
+      const shade = group(stop, -0.258 + 0.113 * s, 0.745, 0)
+      shade.rotation.z = -0.32 * s
+      box(shade, '#16475b', 0, 0, 0, 0.272, 0.094, 0.994)
+      box(shade, '#22c7ae', 0, 0.048, 0, 0.265, 0.072, 0.99)
+      for (const z of [-0.36, -0.12, 0.12, 0.36])
+        box(shade, '#11797b', 0, 0.083, z, 0.247, 0.025, 0.033)
+    }
+    const clock = group(stop, -0.2, 0.993, 0)
+    clock.rotation.z = 0.28
+    disk(clock, '#153954', 0, 0, 0, 0.205, 0.087).rotation.z = Math.PI / 2
+    for (const s of [-1, 1]) {
+      disk(clock, '#fffbd7', 0.049 * s, 0, 0, 0.168, 0.022).rotation.z = Math.PI / 2
+      box(clock, '#253556', 0.064 * s, 0.055, 0, 0.022, 0.134, 0.028)
+      box(clock, '#db4141', 0.067 * s, -0.018, -0.038, 0.023, 0.025, 0.102).rotation.x = -0.46
+    }
+  } else if (type === 'pizza') {
+    box(g, '#fff1d3', 0, 0.03, 0, 0.96, 0.06, 0.97)
+    box(g, '#ffc694', 0, 0.35, 0, 0.795, 0.599, 0.672)
+    box(g, '#9b432f', 0, 0.115, 0, 0.823, 0.124, 0.697)
+    for (const s of [-1, 1]) {
+      box(g, '#156856', s * 0.24, 0.313, 0.353, 0.227, 0.247, 0.041)
+      box(g, '#a6f4ff', s * 0.24, 0.313, 0.375, 0.177, 0.19, 0.027)
+      box(g, '#fff9cc', s * 0.24, 0.313, 0.39, 0.021, 0.21, 0.021)
+      for (const z of [-0.143, 0.143]) box(g, '#36516c', s * 0.402, 0.327, z, 0.022, 0.209, 0.178)
+    }
+    box(g, '#2c5a53', 0, 0.24, 0.359, 0.19, 0.37, 0.044)
+    ball(g, '#ffca31', 0.056, 0.211, 0.393, 0.022)
+    for (let j = 0; j < 9; j++) {
+      const tint = ['#149165', '#fff8d9', '#f84443'][j % 3]
+      box(g, tint, (j - 4) * 0.098, 0.511, 0.383, 0.099, 0.073, 0.199).rotation.x = 0.27
+      ball(g, tint, (j - 4) * 0.098, 0.466, 0.461, 0.05, 0.055, 0.04)
+    }
+    box(g, '#9e3037', 0, 0.665, 0, 0.879, 0.078, 0.774)
+    box(g, '#159578', 0, 0.705, 0, 0.841, 0.034, 0.721)
+    const pie = group(g, 0, 0.979, 0.008)
+    pie.rotation.x = 0.805
+    disk(pie, '#b35a23', 0, 0, 0, 0.377, 0.083)
+    disk(pie, '#ffae4c', 0, 0.05, 0, 0.371, 0.05)
+    disk(pie, '#ffc', 0, 0.082, 0, 0.302, 0.024)
+    for (let j = 0; j < 6; j++) {
+      const a = (j * Math.PI) / 3
+      disk(pie, '#ee3621', 0.204 * Math.cos(a), 0.103, 0.204 * Math.sin(a), 0.073, 0.02)
+      ball(
+        pie,
+        '#179b51',
+        0.142 * Math.cos(a + 0.48),
+        0.11,
+        0.142 * Math.sin(a + 0.48),
+        0.036,
+        0.018,
+        0.03,
+      )
+    }
+    disk(pie, '#c92527', 0, 0.105, 0, 0.07, 0.022)
   } else if (type === 'office') {
     // A glass studio with a rooftop pencil marks the second Jobs interior.
     box(g, '#fff6d9', 0, 0.034, 0, 0.94, 0.068, 0.94)

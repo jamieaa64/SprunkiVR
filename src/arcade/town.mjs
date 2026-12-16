@@ -1,4 +1,6 @@
 import { cityGestures } from '../characters/actions/social.mjs'
+import { transit } from './city-transit.mjs'
+import { arrivalGesture, happiness, nextStop, setPersonalities } from './resident-life.mjs'
 import { cityGoals } from './city-goals.mjs'
 import { motion, launch, flight, moving } from '../physics.mjs'
 import {
@@ -27,6 +29,8 @@ export const types = [
   'carousel',
   'pond',
   'observatory',
+  'station',
+  'pizza',
 ]
 export const cupcakePrice = 2
 export const area = cols * rows
@@ -44,12 +48,13 @@ export const neighbors = (i) =>
     [-1, 0],
     [0, -1],
   ].map(([x, z]) => index(col(i) + x, row(i) + z))
-const zone = (t) => t === 'home' || t === 'shop' || Object.hasOwn(attractions, t)
+const zone = (t) =>
+  t === 'home' || t === 'shop' || t === 'pizza' || t === 'station' || Object.hasOwn(attractions, t)
 const newCell = (type = '', progress = 0) => ({ type, progress })
 function vehicle(kind, at) {
-  return { kind, at, to: at, prev: -1, fraction: 0, turn: 0, history: [] }
+  return { kind, at, to: at, prev: -1, fraction: 0, turn: 0, dwell: 0, history: [] }
 }
-export function town(saved) {
+export function town(saved, pack = 'sprunki') {
   const cells = Array.from({ length: area * districts.length }, () => newCell())
   const units = []
   let people = 3,
@@ -81,7 +86,8 @@ export function town(saved) {
   ) {
     saved.plots.forEach((c, i) => (cells[i] = newCell(c.type, c.progress)))
     if (saved.version >= 2) {
-      if (Number.isInteger(saved.money) && saved.money >= 0 && saved.money <= 999999) money = saved.money
+      if (Number.isInteger(saved.money) && saved.money >= 0 && saved.money <= 999999)
+        money = saved.money
       if (Number.isInteger(saved.land) && saved.land >= 0 && saved.land <= landSales.length)
         land = saved.land
       if (Number.isFinite(saved.clock) && saved.clock >= 0 && saved.clock < day) clock = saved.clock
@@ -107,6 +113,9 @@ export function town(saved) {
       [8, 6, 'home'],
       [9, 6, 'shop'],
       [4, 6, 'home'],
+      [3, 6, 'pizza'],
+      [8, 2, 'station'],
+      [6, 8, 'station'],
     ])
       cells[index(x, z)] = newCell(t, 1)
     units.push(vehicle('track', index(2, 9)), vehicle('road', index(4, 5)))
@@ -138,16 +147,31 @@ export function town(saved) {
     job: -1,
     play: -1,
     offset: ((i % 3) - 1) * 0.26,
-    visit: i % 3,
+    visit: 0,
     wait: 0,
     route: [],
     held: false,
     ride: null,
     rideTime: 0,
-    mood: 0,
+    seat: 0,
+    queue: -1,
+    transitDelay: i < 2 ? 0 : 6 + i,
+    boarding: 0,
+    disembark: 0,
+    exitSpot: null,
+    friend: -1,
+    favoriteJob: '',
+    favoriteFun: '',
+    happiness: 0,
+    activity: '',
+    routine: 'early',
+    arrivals: 0,
     face: 0,
     motion: motion(),
   }))
+  setPersonalities(workers, pack, options.mixed)
+  const trains = transit({ cells, units, workers, neighbors, col, row, visit, interrupt, react })
+  trains.rebuild()
   const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b))
   let stats
   /** @type {ReturnType<typeof cityGoals> | undefined} */
@@ -173,12 +197,18 @@ export function town(saved) {
   }
   function plan() {
     goals = undefined
-    stats = neighbourhood(cells, people, distance, preferences)
+    stats = neighbourhood(cells, people, distance, preferences, workers)
     for (const [i, entry] of stats.roster.entries()) {
       if (preferences[i] !== entry.home) preferences[i] = -1
       const w = workers[i]
-      if (!w.work && (w.home !== entry.home || w.job !== entry.job || w.play !== entry.play)) w.goal = -1
+      if (
+        !w.work &&
+        w.queue < 0 &&
+        (w.home !== entry.home || w.job !== entry.job || w.play !== entry.play)
+      )
+        w.goal = -1
       Object.assign(w, entry)
+      w.happiness = happiness(w, cells)
     }
   }
   plan()
@@ -224,6 +254,10 @@ export function town(saved) {
         return false
       }
     }
+    if (tool === 'station' && trains.platformSide(i) < 0) {
+      reason = 'Place a station beside a rail'
+      return false
+    }
     const price = tool === 'erase' ? 0 : prices[tool]
     if (money < price) {
       reason = 'Save ' + (price - money) + ' more coins'
@@ -232,25 +266,30 @@ export function town(saved) {
     money -= price
     if (vehicleTool) {
       units.push(vehicle(type, i))
+      if (tool === 'train') trains.rebuild()
       return true
     }
-    cells[i] = newCell(tool === 'erase' ? '' : tool)
+    // Resolve the Jobs tool once. Never reinterpret bakeries or offices in old saves.
+    const pizzeria = tool === 'shop' && (col(i) + row(i)) % 3 === 0
+    cells[i] = newCell(tool === 'erase' ? '' : pizzeria ? 'pizza' : tool)
     if (zone(tool)) construction.add(i)
     else construction.delete(i)
     for (let k = units.length - 1; k >= 0; k--) {
       const v = units[k]
       if (v.history.includes(i)) v.history = []
       if (v.at === i) {
-        for (const w of workers) if (w.ride === v) w.ride = null
+        for (const w of workers) if (w.ride === v) trains.leave(w)
         units.splice(k, 1)
       } else if (v.to === i) {
         v.to = v.at
         v.fraction = 0
       }
     }
-    // Roads and rails do not change occupancy or walking destinations.
+    if (tool === 'track' || type === 'track' || type === 'station') trains.rebuild()
+    // Roads and rails do not change home, job or leisure assignments.
     if (!zone(type) && !zone(tool)) return true
     for (const w of workers) {
+      if (w.queue >= 0) continue
       if (w.goal === i) {
         w.goal = -1
         w.work = false
@@ -291,6 +330,7 @@ export function town(saved) {
     return { x: col(v.at) + dx * v.fraction, z: row(v.at) + dz * v.fraction, dx, dz }
   }
   function drive(v, dt) {
+    if (trains.exchange(v, dt)) return
     if (v.at !== v.to) {
       v.fraction += dt * (v.kind === 'track' ? 1.24 : 0.98)
       if (v.fraction >= 1) {
@@ -299,6 +339,7 @@ export function town(saved) {
         v.prev = v.at
         v.at = v.to
         v.fraction -= 1
+        if (v.kind === 'track') trains.arrive(v)
       }
     }
     if (v.to === v.at) {
@@ -329,7 +370,10 @@ export function town(saved) {
   }
   // Walk along plot edges and make the last stretch to the doorway.
   function visit(w, i, building) {
-    if (building) w.gesture = ''
+    if (building) {
+      w.gesture = ''
+      w.activity = 'Building'
+    }
     w.goal = i
     w.work = building
     w.wait = 0
@@ -351,6 +395,7 @@ export function town(saved) {
     ]
   }
   function interrupt(w) {
+    trains.cancel(w)
     w.goal = -1
     w.route = []
     w.work = w.walking = false
@@ -363,16 +408,15 @@ export function town(saved) {
     back: -rows - 0.23,
     front: 2 * rows - 0.77,
   }
-  function settle(i, home, vehicle) {
+  function settle(i, home, vehicle, seat = 0) {
     const w = workers[i]
     if (!w?.held) return false
     if (vehicle && units.includes(vehicle)) {
-      if (workers.some((other) => other.ride === vehicle)) {
-        reason = 'Already has a driver'
+      if (!trains.vacant(vehicle, seat)) {
+        reason = seat ? 'Choose an empty carriage' : 'Already has a driver'
         return false
       }
-      w.ride = vehicle
-      w.rideTime = 12
+      trains.board(w, vehicle, seat)
     } else {
       if (cells[home]?.type !== 'home' || cells[home].progress !== 1) return false
       const other = workers.slice(0, people).filter((a) => a !== w && a.home === home)
@@ -394,7 +438,8 @@ export function town(saved) {
     const w = workers[i]
     if (!w || i >= people || w.held) return false
     interrupt(w)
-    w.ride = null
+    if (w.ride) trains.leave(w)
+    w.disembark = 0
     w.held = true
     launch(w.motion, Math.max(0.88, w.motion.height))
     return true
@@ -439,18 +484,37 @@ export function town(saved) {
 
     const available = [],
       done = []
-    for (const i of construction) if (!workers.some((w) => w.work && w.goal === i)) available.push(i)
+    for (const i of construction)
+      if (!workers.some((w) => w.work && w.goal === i)) available.push(i)
     for (let i = 0; i < people; i++) {
       const w = workers[i]
       if (w.held) continue
+      if (w.disembark && w.exitSpot) {
+        const t = Math.min(1, dt / (0.38 * w.disembark))
+        w.x += (w.exitSpot.x - w.x) * t
+        w.z += (w.exitSpot.z - w.z) * t
+        w.disembark = Math.max(0, w.disembark - dt / 0.38)
+        continue
+      }
       if (w.ride) {
-        const at = travel(w.ride)
-        w.x = at.x
-        w.z = at.z
-        if ((w.rideTime -= dt) > 0) continue
-        w.ride = null
+        const v = w.ride
+        const coach = v.history[w.seat - 1]
+        if (w.seat && (coach === undefined || coach === v.to || v.at === v.to)) {
+          // The coach disappears at a reversal or if its track is erased.
+          trains.leave(w)
+        } else {
+          const at = travel(w.seat ? { ...v, at: coach, to: v.history[w.seat - 2] ?? v.at } : v)
+          const t = w.boarding ? Math.min(1, dt / (0.38 * w.boarding)) : 1
+          w.x += (at.x - w.x) * t
+          w.z += (at.z - w.z) * t
+          w.boarding = Math.max(0, w.boarding - dt / 0.38)
+          if ((w.rideTime -= dt) > 0) continue
+          trains.leave(w)
+        }
         w.z += 0.43
       }
+      w.transitDelay = Math.max(0, w.transitDelay - dt)
+      if (w.queue >= 0 && (!w.transitDelay || available.length)) interrupt(w)
       if (moving(w.motion)) {
         const x = w.x,
           z = w.z
@@ -472,9 +536,17 @@ export function town(saved) {
         if (w.progress === 1) w.gesture = ''
       }
       if (!w.work && available.length) visit(w, available.shift(), true)
-      else if (w.goal < 0) {
-        const dest = [w.job, w.play, w.home][w.visit++ % 3]
-        visit(w, dest >= 0 ? dest : index(3 + ((i * 7 + w.visit) % 7), 3 + ((i + w.visit) % 5)), false)
+      else if (w.goal < 0 && !trains.commute(w, people)) {
+        const dest = nextStop(w, workers)
+        visit(
+          w,
+          dest >= 0 ? dest : index(3 + ((i * 7 + w.visit) % 7), 3 + ((i + w.visit) % 5)),
+          false,
+        )
+      }
+      if (w.queue >= 0 && !w.route.length) {
+        w.walking = false
+        continue
       }
       if (!w.route.length && !w.wait) visit(w, w.goal, w.work)
       const dest = w.route[0]
@@ -482,16 +554,19 @@ export function town(saved) {
       if (dest) {
         const dx = dest.x - w.x,
           dz = dest.z - w.z
-        const speed = w.work || w.mood % 4 === 2 ? 2.65 : 1.06 + (i % 4) * 0.105
+        const speed =
+          w.queue >= 0 ? 1.84 : w.work || w.arrivals % 4 === 2 ? 2.65 : 1.06 + (i % 4) * 0.105
         const d = Math.hypot(dx, dz)
         if (d <= speed * dt) {
           w.x = dest.x
           w.z = dest.z
           w.route.shift()
-          if (!w.route.length) {
+          if (!w.route.length && w.queue >= 0) {
+            react(w, 'wave', 0.9)
+          } else if (!w.route.length) {
             w.wait = 1.2 + (i % 4) * 0.25
             if (!w.work) {
-              w.mood++
+              const expression = arrivalGesture(w, i)
               // Friends arriving at the same stop can turn to each other for a short chat.
               const friend = workers.find(
                 (other) =>
@@ -503,31 +578,26 @@ export function town(saved) {
                   other.gesture !== 'talk' &&
                   Math.abs(other.x - w.x) > 0.1,
               )
-              if (friend && w.mood % 2 === 0) {
+              if (friend && w.arrivals % 2 === 0) {
                 friend.wait = w.wait
                 react(w, 'talk', w.wait)
                 react(friend, 'talk', w.wait)
                 w.face = Math.sign(friend.x - w.x)
                 friend.face = -w.face
-              } else if (w.mood % 2 === 0)
-                react(
-                  w,
-                  ['talk', 'jump', 'angry', 'sad', 'happy'][(i + Math.floor(w.mood / 2)) % 5],
-                  w.wait,
-                )
-              else if (w.goal === w.play) react(w, cityGestures.play, w.wait)
-              else if (w.goal === w.home) react(w, cityGestures.arrival, w.wait)
-              else if (w.goal === w.job) react(w, cityGestures.work, w.wait)
+              } else react(w, expression, w.wait)
             }
           }
         } else {
-          w.x += dx * speed * dt
-          w.z += dz * speed * dt
+          // Commuters walk at constant speed so they can catch the train.
+          const delta = (speed * dt) / (w.queue >= 0 ? d : 1)
+          w.x += dx * delta
+          w.z += dz * delta
         }
       } else if (w.work) {
         const plot = cells[w.goal]
         plot.progress = Math.min(1, plot.progress + dt / 4.2)
         if (plot.progress === 1) {
+          if (plot.type === 'station') trains.rebuild()
           construction.delete(w.goal)
           done.push(w.goal)
           interrupt(w)
@@ -544,6 +614,11 @@ export function town(saved) {
     workers,
     paint,
     options,
+    toggleMixed() {
+      options.mixed = !options.mixed
+      setPersonalities(workers, pack, options.mixed)
+      plan()
+    },
     settle,
     owned,
     expand,
@@ -588,6 +663,8 @@ export function town(saved) {
       return Math.ceil(day - clock)
     },
     step,
+    queueSize: trains.queueSize,
+    platformSide: trains.platformSide,
     travel,
     get people() {
       return people

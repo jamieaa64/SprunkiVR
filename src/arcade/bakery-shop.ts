@@ -30,7 +30,7 @@ export function cupcakeShop(
   const shoppers = customers(stall, stock, () => {
     drawer.ring()
     const income = till.sell()
-    if (income) say('Cupcake sold! +$' + income)
+    if (income) say('Treat sold! +$' + income)
   })
   const meal = eating(stall, till.crunch)
   const head = vec(),
@@ -77,7 +77,7 @@ export function cupcakeShop(
     let item: T.Group | undefined
     for (const cake of [...dropped.map((t) => t.root), ...stock]) {
       center.copy(cake.position)
-      center.y += 0.18
+      center.y += cake.userData.shape >= 0 ? 0.06 : 0.18
       const d = ray.distanceSqToPoint(center)
       if (d < 0.274 ** 2 && d < best) {
         best = d

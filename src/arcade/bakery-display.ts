@@ -33,6 +33,7 @@ export function displayCase(stall: T.Group, slot: number) {
     stall.add(tag)
     const item = group(stall, x, 0.714, counter.z)
     item.name = 'Shop cupcake ' + i
+    item.userData.shape = -1
     item.scale.setScalar(0.245)
     item.add(base(-1))
     const swirls = group(item)
@@ -69,6 +70,11 @@ export function displayCase(stall: T.Group, slot: number) {
     recipes.unshift(data)
     recipes.length = Math.min(3, recipes.length)
     for (let j = 0; j < recipes.length; j++) {
+      // Prop biscuits up so the shape and decorations face the customer.
+      const biscuit = specials[j].shape >= 0
+      stock[j].userData.shape = specials[j].shape
+      stock[j].rotation.x = biscuit ? 0.52 : 0
+      stock[j].position.y = biscuit ? 0.84 : 0.714
       stock[j].clear()
       stock[j].add(specials[j].root)
     }

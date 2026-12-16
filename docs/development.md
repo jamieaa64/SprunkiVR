@@ -114,7 +114,7 @@ Run `npm test` for the Node tests and `npm run build` for TypeScript and the com
 | Profiles, settings or sound output | `npm run test:settings` and `npm run test:audio` |
 | Touch controls or switching games | `npm run test:touch`, `npm run test:arcade` and `npm run test:round-end` |
 | Cast or choreography | `npm run test:packs`, `npm run test:dino` and `npm run test:simon` |
-| Arcade rules or interiors | Choose `npm run test:blaster`, `npm run test:rescue`, `npm run test:city` or `npm run test:bakery` |
+| Arcade rules or interiors | Choose `npm run test:blaster`, `npm run test:rescue`, `npm run test:city`, `npm run test:bakery` or `npm run test:pizza` |
 | Rendering or comfort | `npm run test:render`, `npm run test:motion` and `npm run test:night`, then try a headset |
 | Rooms and input from two players | `npm run test:multiplayer` and `npm run test:relay` |
 | Dashboard, startup or packaging | [Release checks](releases.md#verification) |
