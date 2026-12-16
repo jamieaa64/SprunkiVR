@@ -2,7 +2,7 @@
   {
     "id": 0,
     "name": "run",
-    "group": "Move",
+    "group": "Movement",
     "duration": 2.1,
     "description": "A fast dash",
     "purpose": "Travel quickly",
@@ -24,7 +24,7 @@
   {
     "id": 1,
     "name": "walk",
-    "group": "Move",
+    "group": "Movement",
     "duration": 2.5,
     "description": "A gentle stroll",
     "purpose": "Move at an easy pace",
@@ -44,7 +44,7 @@
   {
     "id": 2,
     "name": "jump",
-    "group": "Move",
+    "group": "Movement",
     "duration": 3.96,
     "description": "Three rising jumps",
     "purpose": "Leap repeatedly",
@@ -63,7 +63,7 @@
   {
     "id": 3,
     "name": "bounce",
-    "group": "Move",
+    "group": "Movement",
     "duration": 2.1,
     "description": "Springy hops",
     "purpose": "Rebound like a toy",
@@ -82,7 +82,7 @@
   {
     "id": 4,
     "name": "skip",
-    "group": "Move",
+    "group": "Movement",
     "duration": 2.3,
     "description": "A musical skip",
     "purpose": "Move playfully",
@@ -99,7 +99,7 @@
   {
     "id": 5,
     "name": "slide",
-    "group": "Move",
+    "group": "Movement",
     "duration": 2,
     "description": "A sideways glide",
     "purpose": "Glide across the floor",
@@ -118,7 +118,7 @@
   {
     "id": 6,
     "name": "spin",
-    "group": "Tricks",
+    "group": "Poses & stunts",
     "duration": 1.7,
     "description": "An upright twirl",
     "purpose": "Turn in place",
@@ -139,7 +139,7 @@
   {
     "id": 7,
     "name": "flip",
-    "group": "Tricks",
+    "group": "Poses & stunts",
     "duration": 1.55,
     "description": "An airborne somersault",
     "purpose": "Perform an acrobatic jump",
@@ -159,7 +159,7 @@
   {
     "id": 8,
     "name": "roll",
-    "group": "Tricks",
+    "group": "Poses & stunts",
     "duration": 1.86,
     "description": "A sideways tumble",
     "purpose": "Roll the whole body",
@@ -177,7 +177,7 @@
   {
     "id": 9,
     "name": "duck",
-    "group": "Tricks",
+    "group": "Poses & stunts",
     "duration": 1.62,
     "description": "A low crouch",
     "purpose": "Avoid something overhead",
@@ -197,7 +197,7 @@
   {
     "id": 10,
     "name": "stretch",
-    "group": "Tricks",
+    "group": "Poses & stunts",
     "duration": 2.05,
     "description": "An upward reach",
     "purpose": "Loosen up",
@@ -215,7 +215,7 @@
   {
     "id": 11,
     "name": "bow",
-    "group": "Tricks",
+    "group": "Speech & gestures",
     "duration": 2.8,
     "description": "A stage bow",
     "purpose": "Thank the audience",
@@ -233,7 +233,7 @@
   {
     "id": 12,
     "name": "wave",
-    "group": "Showtime",
+    "group": "Speech & gestures",
     "duration": 2.7,
     "description": "A friendly wave",
     "purpose": "Greet or say goodbye",
@@ -255,7 +255,7 @@
   {
     "id": 13,
     "name": "clap",
-    "group": "Showtime",
+    "group": "Speech & gestures",
     "duration": 1.85,
     "description": "Rhythmic clapping",
     "purpose": "Applaud a performance",
@@ -274,7 +274,7 @@
   {
     "id": 14,
     "name": "dance",
-    "group": "Showtime",
+    "group": "Music & dance",
     "duration": 2.95,
     "description": "A little dance",
     "purpose": "Move to a beat",
@@ -295,7 +295,7 @@
   {
     "id": 15,
     "name": "sing",
-    "group": "Showtime",
+    "group": "Music & dance",
     "duration": 2.82,
     "description": "A musical performance",
     "purpose": "Perform a tune",
@@ -315,7 +315,7 @@
   {
     "id": 16,
     "name": "shake",
-    "group": "Showtime",
+    "group": "Music & dance",
     "duration": 1.75,
     "description": "A rapid wiggle",
     "purpose": "Shake off tension",
@@ -334,7 +334,7 @@
   {
     "id": 17,
     "name": "robot",
-    "group": "Showtime",
+    "group": "Music & dance",
     "duration": 2.65,
     "description": "A mechanical dance",
     "purpose": "Pretend to be a machine",
@@ -392,7 +392,7 @@
   {
     "id": 20,
     "name": "sleep",
-    "group": "Feelings",
+    "group": "Daily routines",
     "duration": 2.9,
     "description": "A short nap",
     "purpose": "Take a rest",
@@ -415,7 +415,7 @@
   {
     "id": 21,
     "name": "sneeze",
-    "group": "Feelings",
+    "group": "Body humour",
     "duration": 3.4,
     "description": "A big sneeze",
     "purpose": "Act out a tickle in the nose",
@@ -433,7 +433,7 @@
   {
     "id": 22,
     "name": "kiss",
-    "group": "Feelings",
+    "group": "Friendship",
     "duration": 2,
     "description": "A blown kiss",
     "purpose": "Send affection",
@@ -450,7 +450,7 @@
   {
     "id": 23,
     "name": "cheer",
-    "group": "Feelings",
+    "group": "Celebrations",
     "duration": 2.1,
     "description": "A victory cheer",
     "purpose": "Celebrate success",
@@ -492,7 +492,7 @@
   {
     "id": 25,
     "name": "fly",
-    "group": "Magic",
+    "group": "Travel & flight",
     "duration": 2.7,
     "description": "A soaring flight",
     "purpose": "Take to the air",
@@ -590,7 +590,7 @@
   {
     "id": 30,
     "name": "swim",
-    "group": "Play",
+    "group": "Sports",
     "duration": 2.4,
     "description": "Swimming strokes",
     "purpose": "Pretend to move through water",
@@ -608,7 +608,7 @@
   {
     "id": 31,
     "name": "float",
-    "group": "Play",
+    "group": "Travel & flight",
     "duration": 2.72,
     "description": "Gentle hovering",
     "purpose": "Stay suspended",
@@ -626,7 +626,7 @@
   {
     "id": 32,
     "name": "stomp",
-    "group": "Play",
+    "group": "Movement",
     "duration": 2,
     "description": "Heavy steps",
     "purpose": "Stamp the feet",
@@ -642,7 +642,7 @@
   {
     "id": 33,
     "name": "dizzy",
-    "group": "Play",
+    "group": "Feelings",
     "duration": 2.36,
     "description": "An unsteady wobble",
     "purpose": "Show disorientation",
@@ -660,7 +660,7 @@
   {
     "id": 34,
     "name": "nod",
-    "group": "Play",
+    "group": "Speech & gestures",
     "duration": 1.56,
     "description": "An agreeing nod",
     "purpose": "Say yes without words",
@@ -679,7 +679,7 @@
   {
     "id": 35,
     "name": "stop",
-    "group": "Play",
+    "group": "Movement",
     "duration": 0.5,
     "description": "A quick reset",
     "purpose": "Cancel the current action",
@@ -701,7 +701,7 @@
   {
     "id": 36,
     "name": "sit",
-    "group": "Silly",
+    "group": "Poses & stunts",
     "duration": 2.35,
     "description": "A seated rest",
     "purpose": "Take a seat",
@@ -717,7 +717,7 @@
   {
     "id": 37,
     "name": "eat",
-    "group": "Silly",
+    "group": "Food & drink",
     "duration": 2.45,
     "description": "A cookie snack",
     "purpose": "Act out hunger",
@@ -739,7 +739,7 @@
   {
     "id": 38,
     "name": "roar",
-    "group": "Silly",
+    "group": "Animals",
     "duration": 3.6,
     "description": "A big animal roar",
     "purpose": "Make a fierce noise",
@@ -758,7 +758,7 @@
   {
     "id": 39,
     "name": "dab",
-    "group": "Silly",
+    "group": "Music & dance",
     "duration": 1.75,
     "description": "A dance pose",
     "purpose": "Strike a stylish pose",
@@ -775,7 +775,7 @@
   {
     "id": 40,
     "name": "rain",
-    "group": "Silly",
+    "group": "Weather",
     "duration": 2.65,
     "description": "A little rain shower",
     "purpose": "Create wet weather",
@@ -794,7 +794,7 @@
   {
     "id": 41,
     "name": "bounce ball",
-    "group": "Silly",
+    "group": "Sports",
     "duration": 2.35,
     "description": "A bouncing ball",
     "purpose": "Dribble a ball in place",
@@ -813,7 +813,7 @@
   {
     "id": 42,
     "name": "shrug",
-    "group": "Encore",
+    "group": "Speech & gestures",
     "duration": 1.75,
     "description": "A puzzled shrug",
     "purpose": "Show uncertainty",
@@ -831,7 +831,7 @@
   {
     "id": 43,
     "name": "blink",
-    "group": "Encore",
+    "group": "Speech & gestures",
     "duration": 1.72,
     "description": "A deliberate blink",
     "purpose": "Briefly close the eyes",
@@ -848,7 +848,7 @@
   {
     "id": 44,
     "name": "fall",
-    "group": "Encore",
+    "group": "Poses & stunts",
     "duration": 3.45,
     "description": "A comic tumble",
     "purpose": "Lose balance",
@@ -869,7 +869,7 @@
   {
     "id": 45,
     "name": "juggle",
-    "group": "Encore",
+    "group": "Poses & stunts",
     "duration": 3.15,
     "description": "A juggling act",
     "purpose": "Keep several objects airborne",
@@ -887,7 +887,7 @@
   {
     "id": 46,
     "name": "rainbow",
-    "group": "Encore",
+    "group": "Weather",
     "duration": 2.64,
     "description": "A colourful arch",
     "purpose": "Make a rainbow appear",
@@ -907,7 +907,7 @@
   {
     "id": 47,
     "name": "rocket",
-    "group": "Encore",
+    "group": "Travel & flight",
     "duration": 2.35,
     "description": "A space launch",
     "purpose": "Blast upwards",
@@ -927,7 +927,7 @@
   {
     "id": 48,
     "name": "poo",
-    "group": "Every day",
+    "group": "Daily routines",
     "duration": 7.5,
     "description": "A private toilet trip",
     "purpose": "Use the toilet for number two",
@@ -951,7 +951,7 @@
   {
     "id": 49,
     "name": "wee",
-    "group": "Every day",
+    "group": "Daily routines",
     "duration": 7.5,
     "description": "A quick toilet visit",
     "purpose": "Take a bathroom break",
@@ -980,7 +980,7 @@
   {
     "id": 50,
     "name": "wash hands",
-    "group": "Every day",
+    "group": "Daily routines",
     "duration": 3,
     "description": "A soapy hand wash",
     "purpose": "Clean up at the sink",
@@ -1001,7 +1001,7 @@
   {
     "id": 51,
     "name": "brush teeth",
-    "group": "Every day",
+    "group": "Daily routines",
     "duration": 2.8,
     "description": "Tooth brushing",
     "purpose": "Clean the teeth",
@@ -1022,7 +1022,7 @@
   {
     "id": 52,
     "name": "fart",
-    "group": "Every day",
+    "group": "Body humour",
     "duration": 1.95,
     "description": "A cheeky toot",
     "purpose": "Make a silly sound",
@@ -1042,7 +1042,7 @@
   {
     "id": 53,
     "name": "burp",
-    "group": "Every day",
+    "group": "Body humour",
     "duration": 2.1,
     "description": "A sudden belch",
     "purpose": "Make a comic mouth noise",
@@ -1169,7 +1169,7 @@
   {
     "id": 60,
     "name": "ice cream",
-    "group": "Party",
+    "group": "Food & drink",
     "duration": 2.55,
     "description": "A frozen treat",
     "purpose": "Enjoy a sweet snack",
@@ -1188,7 +1188,7 @@
   {
     "id": 61,
     "name": "pizza",
-    "group": "Party",
+    "group": "Food & drink",
     "duration": 2.6,
     "description": "A slice of pizza",
     "purpose": "Eat a savoury snack",
@@ -1205,7 +1205,7 @@
   {
     "id": 62,
     "name": "drink",
-    "group": "Party",
+    "group": "Food & drink",
     "duration": 2.5,
     "description": "A refreshing sip",
     "purpose": "Quench thirst",
@@ -1228,7 +1228,7 @@
   {
     "id": 63,
     "name": "birthday",
-    "group": "Party",
+    "group": "Celebrations",
     "duration": 3.4,
     "description": "A birthday wish",
     "purpose": "Celebrate with cake",
@@ -1249,7 +1249,7 @@
   {
     "id": 64,
     "name": "bubbles",
-    "group": "Party",
+    "group": "Celebrations",
     "duration": 5.8,
     "description": "Floating soap bubbles",
     "purpose": "Blow bubbles",
@@ -1271,7 +1271,7 @@
   {
     "id": 65,
     "name": "balloon",
-    "group": "Party",
+    "group": "Celebrations",
     "duration": 6.2,
     "description": "A runaway balloon",
     "purpose": "Inflate a toy",
@@ -1292,7 +1292,7 @@
   {
     "id": 66,
     "name": "peekaboo",
-    "group": "Pretend",
+    "group": "Looking & finding",
     "duration": 2.86,
     "description": "A hiding game",
     "purpose": "Hide and surprise",
@@ -1310,7 +1310,7 @@
   {
     "id": 67,
     "name": "football",
-    "group": "Pretend",
+    "group": "Sports",
     "duration": 2.65,
     "description": "A football kick",
     "purpose": "Play a ball sport",
@@ -1329,7 +1329,7 @@
   {
     "id": 68,
     "name": "superhero",
-    "group": "Pretend",
+    "group": "Travel & flight",
     "duration": 2.74,
     "description": "A caped hero",
     "purpose": "Pretend to save the day",
@@ -1347,7 +1347,7 @@
   {
     "id": 69,
     "name": "train",
-    "group": "Pretend",
+    "group": "Travel & flight",
     "duration": 2.9,
     "description": "A pretend train",
     "purpose": "Imitate a locomotive",
@@ -1367,7 +1367,7 @@
   {
     "id": 70,
     "name": "car",
-    "group": "Pretend",
+    "group": "Travel & flight",
     "duration": 2.8,
     "description": "A pretend car ride",
     "purpose": "Drive a vehicle",
@@ -1386,7 +1386,7 @@
   {
     "id": 71,
     "name": "teddy",
-    "group": "Pretend",
+    "group": "Friendship",
     "duration": 2.7,
     "description": "A bear hug",
     "purpose": "Comfort a cuddly toy",
@@ -1407,7 +1407,7 @@
   {
     "id": 72,
     "name": "look",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 4.15,
     "description": "A curious survey",
     "purpose": "Inspect the surroundings",
@@ -1431,7 +1431,7 @@
   {
     "id": 73,
     "name": "look up",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 1.96,
     "description": "An upward glance",
     "purpose": "Inspect something above",
@@ -1447,7 +1447,7 @@
   {
     "id": 74,
     "name": "look down",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 1.96,
     "description": "A downward glance",
     "purpose": "Inspect the ground",
@@ -1463,7 +1463,7 @@
   {
     "id": 75,
     "name": "look left",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 1.96,
     "description": "A glance left",
     "purpose": "Check the left side",
@@ -1479,7 +1479,7 @@
   {
     "id": 76,
     "name": "look right",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 1.96,
     "description": "A glance right",
     "purpose": "Check the right side",
@@ -1495,7 +1495,7 @@
   {
     "id": 77,
     "name": "look behind",
-    "group": "Look",
+    "group": "Looking & finding",
     "duration": 2.32,
     "description": "An over-the-shoulder glance",
     "purpose": "Check behind the body",
@@ -1512,7 +1512,7 @@
   {
     "id": 78,
     "name": "die",
-    "group": "Stories",
+    "group": "Magic",
     "duration": 7.8,
     "description": "A pretend angel story",
     "purpose": "Act out a cartoon revival",
@@ -1535,7 +1535,7 @@
   {
     "id": 79,
     "name": "speak",
-    "group": "Stories",
+    "group": "Speech & gestures",
     "duration": 3.85,
     "description": "A spoken greeting",
     "purpose": "Talk to the audience",
@@ -1555,7 +1555,7 @@
   {
     "id": 80,
     "name": "jump once",
-    "group": "Stories",
+    "group": "Movement",
     "duration": 1.32,
     "description": "A single leap",
     "purpose": "Perform exactly one jump",
@@ -1572,7 +1572,7 @@
   {
     "id": 81,
     "name": "decorate",
-    "group": "Stories",
+    "group": "Celebrations",
     "duration": 7.8,
     "description": "Christmas tree decorating",
     "purpose": "Prepare for Christmas",
@@ -1600,7 +1600,7 @@
   {
     "id": 82,
     "name": "wrap presents",
-    "group": "Stories",
+    "group": "Celebrations",
     "duration": 7.6,
     "description": "Gift wrapping",
     "purpose": "Prepare presents",
@@ -1647,7 +1647,7 @@
   {
     "id": 83,
     "name": "boo",
-    "group": "Stories",
+    "group": "Feelings",
     "duration": 5.8,
     "description": "A sudden fright",
     "purpose": "React to a surprise",
@@ -1669,7 +1669,7 @@
   {
     "id": 84,
     "name": "angry",
-    "group": "Emotions & antics",
+    "group": "Feelings",
     "duration": 4.4,
     "description": "A cross outburst",
     "purpose": "Express anger",
@@ -1690,7 +1690,7 @@
   {
     "id": 85,
     "name": "sad",
-    "group": "Emotions & antics",
+    "group": "Feelings",
     "duration": 4.6,
     "description": "A downcast expression",
     "purpose": "Show unhappiness",
@@ -1710,7 +1710,7 @@
   {
     "id": 86,
     "name": "happy",
-    "group": "Emotions & antics",
+    "group": "Feelings",
     "duration": 4.2,
     "description": "An excited smile",
     "purpose": "Show joy",
@@ -1731,7 +1731,7 @@
   {
     "id": 87,
     "name": "scared",
-    "group": "Emotions & antics",
+    "group": "Feelings",
     "duration": 4.8,
     "description": "A frightened tremble",
     "purpose": "Show fear",
@@ -1754,7 +1754,7 @@
   {
     "id": 88,
     "name": "fight",
-    "group": "Emotions & antics",
+    "group": "Sports",
     "duration": 5,
     "description": "A pretend boxing match",
     "purpose": "Act out a playful contest",
@@ -1773,7 +1773,7 @@
   {
     "id": 89,
     "name": "pick nose",
-    "group": "Emotions & antics",
+    "group": "Body humour",
     "duration": 7.5,
     "description": "A cheeky nose pick",
     "purpose": "Act out a naughty habit",
@@ -1798,7 +1798,7 @@
   {
     "id": 90,
     "name": "punch",
-    "group": "Action",
+    "group": "Sports",
     "duration": 3,
     "description": "A single comic punch",
     "purpose": "Show a boxing move",
@@ -1816,7 +1816,7 @@
   {
     "id": 91,
     "name": "headbutt",
-    "group": "Action",
+    "group": "Sports",
     "duration": 4,
     "description": "A bouncing header",
     "purpose": "Hit a prop with the head",
@@ -1837,7 +1837,7 @@
   {
     "id": 92,
     "name": "butt",
-    "group": "Action",
+    "group": "Body humour",
     "duration": 4.5,
     "description": "A cheeky wiggle",
     "purpose": "Tease the audience",
@@ -1877,7 +1877,7 @@
   {
     "id": 93,
     "name": "tongue",
-    "group": "Action",
+    "group": "Body humour",
     "duration": 4,
     "description": "A silly face",
     "purpose": "Playfully tease",
@@ -1900,7 +1900,7 @@
   {
     "id": 94,
     "name": "throw",
-    "group": "Action",
+    "group": "Sports",
     "duration": 4,
     "description": "A toss and catch",
     "purpose": "Throw a ball upwards",
@@ -1924,7 +1924,7 @@
   {
     "id": 95,
     "name": "give",
-    "group": "Action",
+    "group": "Friendship",
     "duration": 4.6,
     "description": "A surprise gift",
     "purpose": "Offer a present",
@@ -1987,7 +1987,7 @@
   {
     "id": 96,
     "name": "subscribe",
-    "group": "Spotlight",
+    "group": "Arts & media",
     "duration": 7,
     "description": "A tablet video",
     "purpose": "Support a video creator",
@@ -2008,7 +2008,7 @@
   {
     "id": 97,
     "name": "star",
-    "group": "Spotlight",
+    "group": "Travel & flight",
     "duration": 6.6,
     "description": "A shooting star ride",
     "purpose": "Travel on a star",
@@ -2029,7 +2029,7 @@
   {
     "id": 98,
     "name": "t-rex",
-    "group": "Spotlight",
+    "group": "Animals",
     "duration": 7.6,
     "description": "A dinosaur costume",
     "purpose": "Pretend to be a T-rex",
@@ -2049,7 +2049,7 @@
   {
     "id": 99,
     "name": "energetic",
-    "group": "Spotlight",
+    "group": "Feelings",
     "duration": 7.8,
     "description": "A burst of energy",
     "purpose": "Run until dizzy",
@@ -2073,7 +2073,7 @@
   {
     "id": 100,
     "name": "love",
-    "group": "Spotlight",
+    "group": "Friendship",
     "duration": 6.3,
     "description": "A cartoon heartbeat",
     "purpose": "Show affection",
@@ -2096,7 +2096,7 @@
   {
     "id": 101,
     "name": "hop",
-    "group": "On the move",
+    "group": "Movement",
     "duration": 2.2,
     "description": "A springy lily pad",
     "purpose": "Balance on one foot",
@@ -2114,7 +2114,7 @@
   {
     "id": 102,
     "name": "climb",
-    "group": "On the move",
+    "group": "Movement",
     "duration": 4.6,
     "description": "A rainbow ladder",
     "purpose": "Reach the clouds",
@@ -2132,7 +2132,7 @@
   {
     "id": 103,
     "name": "kick",
-    "group": "On the move",
+    "group": "Sports",
     "duration": 3.5,
     "description": "A comet kick",
     "purpose": "Send a ball into orbit",
@@ -2149,7 +2149,7 @@
   {
     "id": 104,
     "name": "ride",
-    "group": "On the move",
+    "group": "Travel & flight",
     "duration": 4.4,
     "description": "A flying carpet",
     "purpose": "Balance on a moving rug",
@@ -2167,7 +2167,7 @@
   {
     "id": 105,
     "name": "catch",
-    "group": "On the move",
+    "group": "Sports",
     "duration": 3.6,
     "description": "A falling star",
     "purpose": "Catch something from above",
@@ -2185,7 +2185,7 @@
   {
     "id": 106,
     "name": "start",
-    "group": "On the move",
+    "group": "Movement",
     "duration": 3.8,
     "description": "A wind-up race",
     "purpose": "Set a toy in motion",
@@ -2202,7 +2202,7 @@
   {
     "id": 107,
     "name": "draw",
-    "group": "Art room",
+    "group": "Arts & media",
     "duration": 4.8,
     "description": "A doodle comes alive",
     "purpose": "Trace a shape",
@@ -2220,7 +2220,7 @@
   {
     "id": 108,
     "name": "paint",
-    "group": "Art room",
+    "group": "Arts & media",
     "duration": 4.6,
     "description": "A rainbow brush",
     "purpose": "Paint with colour",
@@ -2237,7 +2237,7 @@
   {
     "id": 109,
     "name": "read",
-    "group": "Art room",
+    "group": "Arts & media",
     "duration": 4.5,
     "description": "A pop-up book",
     "purpose": "Follow a story",
@@ -2254,7 +2254,7 @@
   {
     "id": 110,
     "name": "write",
-    "group": "Art room",
+    "group": "Arts & media",
     "duration": 4.4,
     "description": "An airborne hello",
     "purpose": "Write a greeting",
@@ -2272,7 +2272,7 @@
   {
     "id": 111,
     "name": "build",
-    "group": "Art room",
+    "group": "Using objects",
     "duration": 4.8,
     "description": "A tower with a face",
     "purpose": "Stack blocks",
@@ -2290,7 +2290,7 @@
   {
     "id": 112,
     "name": "make",
-    "group": "Art room",
+    "group": "Food & drink",
     "duration": 4.6,
     "description": "A bowl of magic",
     "purpose": "Mix something new",
@@ -2308,7 +2308,7 @@
   {
     "id": 113,
     "name": "hug",
-    "group": "Little friends",
+    "group": "Friendship",
     "duration": 3.8,
     "description": "A cloud cuddle",
     "purpose": "Comfort a friend",
@@ -2325,7 +2325,7 @@
   {
     "id": 114,
     "name": "help",
-    "group": "Little friends",
+    "group": "Friendship",
     "duration": 4.2,
     "description": "A wobbly rescue",
     "purpose": "Help a friend up",
@@ -2343,7 +2343,7 @@
   {
     "id": 115,
     "name": "share",
-    "group": "Little friends",
+    "group": "Friendship",
     "duration": 4.2,
     "description": "A biscuit for two",
     "purpose": "Divide a snack fairly",
@@ -2360,7 +2360,7 @@
   {
     "id": 116,
     "name": "take",
-    "group": "Little friends",
+    "group": "Using objects",
     "duration": 3.8,
     "description": "A borrowed star",
     "purpose": "Collect a special prize",
@@ -2377,7 +2377,7 @@
   {
     "id": 117,
     "name": "smile",
-    "group": "Little friends",
+    "group": "Feelings",
     "duration": 3.4,
     "description": "A contagious grin",
     "purpose": "Pass on a smile",
@@ -2395,7 +2395,7 @@
   {
     "id": 118,
     "name": "frown",
-    "group": "Little friends",
+    "group": "Feelings",
     "duration": 3.4,
     "description": "A grumpy forecast",
     "purpose": "Show displeasure",
@@ -2411,7 +2411,7 @@
   {
     "id": 119,
     "name": "talk",
-    "group": "Sound & speech",
+    "group": "Speech & gestures",
     "duration": 4,
     "description": "A bubbly conversation",
     "purpose": "Take turns speaking",
@@ -2429,7 +2429,7 @@
   {
     "id": 120,
     "name": "listen",
-    "group": "Sound & speech",
+    "group": "Speech & gestures",
     "duration": 4,
     "description": "A secret tune",
     "purpose": "Pay attention to a sound",
@@ -2446,7 +2446,7 @@
   {
     "id": 121,
     "name": "ask",
-    "group": "Sound & speech",
+    "group": "Speech & gestures",
     "duration": 3.6,
     "description": "A bouncing question",
     "purpose": "Ask a question",
@@ -2463,7 +2463,7 @@
   {
     "id": 122,
     "name": "answer",
-    "group": "Sound & speech",
+    "group": "Speech & gestures",
     "duration": 3.6,
     "description": "A bright idea",
     "purpose": "Solve a puzzle",
@@ -2480,7 +2480,7 @@
   {
     "id": 123,
     "name": "play",
-    "group": "Sound & speech",
+    "group": "Music & dance",
     "duration": 4.2,
     "description": "A rainbow xylophone",
     "purpose": "Play a little song",
@@ -2498,7 +2498,7 @@
   {
     "id": 124,
     "name": "see",
-    "group": "Detectives",
+    "group": "Looking & finding",
     "duration": 3.8,
     "description": "A butterfly surprise",
     "purpose": "Notice a tiny visitor",
@@ -2515,7 +2515,7 @@
   {
     "id": 125,
     "name": "watch",
-    "group": "Detectives",
+    "group": "Looking & finding",
     "duration": 4,
     "description": "A ball in motion",
     "purpose": "Follow a moving object",
@@ -2532,7 +2532,7 @@
   {
     "id": 126,
     "name": "find",
-    "group": "Detectives",
+    "group": "Looking & finding",
     "duration": 4.3,
     "description": "A star under a hat",
     "purpose": "Discover a hidden prize",
@@ -2549,7 +2549,7 @@
   {
     "id": 127,
     "name": "hide",
-    "group": "Detectives",
+    "group": "Looking & finding",
     "duration": 4,
     "description": "A sneaky disguise",
     "purpose": "Stay out of sight",
@@ -2566,7 +2566,7 @@
   {
     "id": 128,
     "name": "seek",
-    "group": "Detectives",
+    "group": "Looking & finding",
     "duration": 4.4,
     "description": "A magnifying glass",
     "purpose": "Search for a friend",
@@ -2583,7 +2583,7 @@
   {
     "id": 129,
     "name": "push",
-    "group": "Magic box",
+    "group": "Using objects",
     "duration": 3.6,
     "description": "A stubborn parcel",
     "purpose": "Move an object away",
@@ -2601,7 +2601,7 @@
   {
     "id": 130,
     "name": "pull",
-    "group": "Magic box",
+    "group": "Using objects",
     "duration": 3.9,
     "description": "A stretchy rope",
     "purpose": "Bring something closer",
@@ -2619,7 +2619,7 @@
   {
     "id": 131,
     "name": "open",
-    "group": "Magic box",
+    "group": "Using objects",
     "duration": 3.8,
     "description": "A surprise chest",
     "purpose": "Lift a lid",
@@ -2637,7 +2637,7 @@
   {
     "id": 132,
     "name": "close",
-    "group": "Magic box",
+    "group": "Using objects",
     "duration": 3.8,
     "description": "A bouncy lid",
     "purpose": "Shut a box",

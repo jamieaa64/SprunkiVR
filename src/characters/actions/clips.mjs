@@ -3,8 +3,13 @@ import catalog from './catalog.json' with { type: 'json' }
 // IDs are array positions on the wire. Only append to the catalogue.
 // Typed phrases, aliases and descriptions stay on this device.
 export const commands = catalog.map((c) => ({ ...c, aliases: c.synonyms }))
-export const groups = [...new Set(commands.map((c) => c.group))]
 export const clips = new Map(commands.map((c) => [c.name, c]))
+
+// Sort only the display copy. The parser and multiplayer still index commands by ID.
+export const gallery = [...commands].sort(
+  (a, b) => a.group.localeCompare(b.group, 'en') || a.name.localeCompare(b.name, 'en'),
+)
+export const groups = [...new Set(gallery.map((c) => c.group))]
 
 export const toiletDuration = clips.get('poo').duration
 export const washDuration = clips.get('wash hands').duration

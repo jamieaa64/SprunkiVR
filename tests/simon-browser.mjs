@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { commands, groups, sequence } from '../src/arcade/commands.mjs'
+import { commands, galleryPages, sequence } from '../src/arcade/commands.mjs'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
 const testPin = String(randomInt(10000, 100000))
@@ -438,15 +438,15 @@ try {
   assert.equal(await game(), 'studio')
   await tap(1004, 75)
   await tap(217, 201)
-  assert.equal(await page.getAttribute('#says-cmd-6', 'aria-pressed'), 'true')
+  const secondPage = galleryPages[1].entries[0]
+  assert.equal(await page.getAttribute('#says-cmd-' + secondPage.id, 'aria-pressed'), 'true')
   await shot('xr-gallery')
   await tap(143, 530) // Synonyms
   await tap(720, 550) // Animations
-  // Wrap backwards from Tricks and exercise every entry on the newest pages.
-  await tap(92, 75) // Move
-  for (const group of groups.slice(groups.indexOf(commands[90].group)).reverse()) {
+  // Return to the first page, then wrap backwards through every topic and page.
+  await tap(92, 75)
+  for (const { entries } of [...galleryPages].reverse()) {
     await tap(92, 75)
-    const entries = commands.filter((cmd) => cmd.group === group)
     for (const [slot, cmd] of entries.entries()) {
       await tap(217 + (slot % 3) * 471, 201 + Math.floor(slot / 3) * 151)
       assert.equal(await page.getAttribute('#says-cmd-' + cmd.id, 'aria-pressed'), 'true')

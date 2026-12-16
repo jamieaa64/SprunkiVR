@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { commands } from '../src/arcade/commands.mjs'
+import { commands, gallery, groups } from '../src/arcade/commands.mjs'
 
 const testPin = String(randomInt(10000, 100000))
 process.env.SPRUNKI_PREVIEW_PASSWORD = testPin
@@ -62,15 +62,22 @@ try {
   const aliases = await page.locator('.says-catalogue section span:visible').allTextContents()
   assert.deepEqual(
     aliases,
-    commands.map((c) => c.aliases.join(', ')),
+    gallery.map((c) => c.aliases.join(', ')),
   )
   await shot('synonyms')
   await tap('says-aliases')
-  await page.selectOption('#says-jump', { label: commands.at(-1).group })
+  await page.selectOption('#says-jump', { label: groups.at(-1) })
   assert.ok(await page.locator('.says-catalogue').evaluate((el) => el.scrollTop > 0))
   await tap('says-record-misses')
   assert.equal(await page.getAttribute('#says-record-misses', 'aria-pressed'), 'true')
   assert.equal(await page.locator('.says-catalogue button').count(), commands.length)
+  await page.fill('#says-search', 'Food & drink')
+  assert.deepEqual(
+    await page.locator('.says-catalogue button:visible').allTextContents(),
+    gallery.filter((c) => c.group === 'Food & drink').map((c) => c.name),
+  )
+  await page.fill('#says-search', 'dance')
+  assert.equal(await page.textContent('.says-catalogue button[aria-pressed=true]'), 'dance')
   await page.fill('#says-search', 'tyrannosaurus')
   assert.deepEqual(await page.locator('.says-catalogue button:visible').allTextContents(), ['t-rex'])
   assert.match(await page.textContent('.says-details'), /tyrannosaurus rex/)

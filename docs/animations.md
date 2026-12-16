@@ -1,6 +1,6 @@
 # Working with animations
 
-Use **Dev tools → Animations** to search commands, exact synonyms, descriptions or optional close matches. Pick Oren, Pinki or Simon, pause and scrub to inspect the pose. Simon is available for preview. Players direct Oren or Pinki in Simon Says.
+Use **Dev tools → Animations** to browse by group or search group names, commands, exact synonyms, descriptions or optional close matches. Pick Oren, Pinki or Simon, pause and scrub to inspect the pose. Simon is available for preview. Players direct Oren or Pinki in Simon Says.
 
 ## New Animations
 
@@ -16,12 +16,15 @@ The source of truth is `src/characters/actions/catalog.json`. Each record has a 
 
 | Field | What to put there |
 | --- | --- |
-| name, group | Canonical command and category in the gallery |
+| name | Canonical command |
+| group | Topic used in the gallery and the New Animations suggestions |
 | duration | Length in seconds, including the return to rest |
 | description | Short searchable summary |
 | purpose, action | What the player is asking for and what the actor does |
 | synonyms | Distinct, exact phrases that trigger the same animation |
 | related | Possible whole-phrase matches only when close matching is enabled |
+
+Choose the existing group where someone would look for the action. For example, **bounce** belongs in **Movement** and **bounce ball** belongs in **Sports**. Add a group only for a distinct topic. The gallery sorts groups and their actions alphabetically. Quest automatically gives larger groups more pages.
 
 For example, “sprint then wave” runs the same two moves as “run then wave”. “Hurry” is a close match for run. It requires the optional assist. Keep punctuation outside the highlighted phrases. `clips.mjs` exposes synonyms as aliases and `src/arcade/command-details.ts` formats them in both galleries.
 

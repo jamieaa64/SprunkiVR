@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   commands,
+  gallery,
+  galleryPages,
   groups,
   konami,
   matchRoutine,
@@ -17,6 +19,28 @@ test('every gallery entry and alias selects exactly one move', () => {
   for (const cmd of commands) {
     assert.ok(groups.includes(cmd.group) && cmd.duration > 0 && cmd.duration <= 8)
     for (const phrase of [cmd.name, ...cmd.aliases]) assert.deepEqual(routine(phrase), [cmd.id], phrase)
+  }
+})
+test('the gallery groups related moves alphabetically and fits each Quest page', () => {
+  const alphabetical = (a, b) => a.localeCompare(b, 'en')
+  assert.deepEqual(groups, [...groups].sort(alphabetical))
+  for (const group of groups) {
+    const names = gallery.filter((c) => c.group === group).map((c) => c.name)
+    assert.deepEqual(names, [...names].sort(alphabetical))
+  }
+  for (const moves of [
+    ['hop', 'jump', 'jump once'],
+    ['bounce ball', 'catch', 'throw', 'football'],
+    ['happy', 'smile', 'sad'],
+  ]) {
+    const topics = moves.map((name) => commands.find((c) => c.name === name).group)
+    assert.equal(new Set(topics).size, 1)
+  }
+  assert.deepEqual([...gallery].sort((a, b) => a.id - b.id), commands)
+  assert.deepEqual(galleryPages.flatMap((page) => page.entries), gallery)
+  for (const { entries, label } of galleryPages) {
+    assert.ok(entries.length > 0 && entries.length <= 6, label)
+    assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
 })
 test('all 50 action verbs select distinct clips on both seats without close matching', () => {
@@ -37,8 +61,6 @@ test('all 50 action verbs select distinct clips on both seats without close matc
     for (const sender of ['host', 'guest'])
       assert.ok(validMessage({ type: 'says', moves: routine(input) }, sender))
   }
-  for (const group of groups)
-    assert.ok(commands.filter((c) => c.group === group).length <= 6, group)
   assert.deepEqual(names('hop once then jump twice'), ['hop', 'jump once', 'jump once'])
   assert.deepEqual(names('look see watch then watch a video'), [
     'look',

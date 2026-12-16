@@ -1,5 +1,17 @@
-import { commands } from '../characters/actions/clips.mjs'
-export { commands, groups } from '../characters/actions/clips.mjs'
+import { commands, gallery, groups } from '../characters/actions/clips.mjs'
+export { commands, gallery, groups }
+
+// The Quest grid has two rows of three. Balance each topic across its pages
+// so a seventh animation doesn't need a whole screen to itself.
+export const galleryPages = groups.flatMap((group) => {
+  const entries = gallery.filter((c) => c.group === group)
+  const count = Math.ceil(entries.length / 6)
+  const size = Math.ceil(entries.length / count)
+  return Array.from({ length: count }, (_, i) => ({
+    label: count === 1 ? group : group + ' · ' + (i + 1) + '/' + count,
+    entries: entries.slice(i * size, (i + 1) * size),
+  }))
+})
 
 const oneJump = commands.find((c) => c.name === 'jump once').id
 const words = new Map()

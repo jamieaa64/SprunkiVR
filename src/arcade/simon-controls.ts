@@ -2,7 +2,7 @@ import { dashboardAddress } from '../social/transport.mjs'
 import { commandDetails, phrases } from './command-details'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
-import { commands, groups, matchRoutine } from './commands.mjs'
+import { commands, gallery as actions, galleryPages, groups, matchRoutine } from './commands.mjs'
 import { floatingKeyboard, type Key } from './simon-keyboard'
 import { spelling } from './simon-typing'
 import { reviewPanel } from './simon-review'
@@ -49,7 +49,7 @@ export function showControls(
       </div>
       <div class="says-actors"><button id="says-aliases" aria-pressed="false">Show synonyms</button></div>
       <div class="says-find">
-        <input id="says-search" type="search" placeholder="Search commands" aria-label="Find an animation or synonym" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input id="says-search" type="search" placeholder="Search commands or groups" aria-label="Find an animation, group or synonym" autocomplete="off" autocorrect="off" spellcheck="false">
         <select id="says-jump" aria-label="Jump to command group"><option value="">Jump to…</option></select>
       </div>
       <div class="says-catalogue" tabindex="0" aria-label="All Simon Says commands and synonyms"></div>
@@ -104,7 +104,7 @@ export function showControls(
   let star: Star = 'oren',
     dev = false,
     unlocked = false,
-    current = 0,
+    current = actions[0].id,
     loop = true,
     page = 0,
     synonymPage = -1,
@@ -153,11 +153,11 @@ export function showControls(
     choices.append(group)
     return group
   })
-  const buttons = commands.map((c) =>
-    button(rows[groups.indexOf(c.group)], c.name, 'cmd-' + c.id, () => pick(c.id)),
-  )
+  const buttons: HTMLButtonElement[] = []
   const aliases = find('#says-aliases')
-  for (const cmd of commands) {
+  for (const cmd of actions) {
+    const row = rows[groups.indexOf(cmd.group)]
+    buttons[cmd.id] = button(row, cmd.name, 'cmd-' + cmd.id, () => pick(cmd.id))
     const terms = document.createElement('span')
     phrases(terms, cmd.aliases)
     buttons[cmd.id].after(terms)
@@ -176,12 +176,13 @@ export function showControls(
   function filter() {
     const query = search.value.trim().toLowerCase()
     let first = -1
-    for (const cmd of commands) {
-      const matches = [cmd.name, ...cmd.aliases, ...cmd.related, cmd.description, cmd.purpose].some(
-        (term) => term.toLowerCase().includes(query),
-      )
+    let exact = -1
+    for (const cmd of actions) {
+      const terms = [cmd.name, cmd.group, ...cmd.aliases, ...cmd.related, cmd.description, cmd.purpose]
+      const matches = terms.some((term) => term.toLowerCase().includes(query))
       buttons[cmd.id].hidden = !matches
       if (matches && first < 0) first = cmd.id
+      if (cmd.name.toLowerCase() === query) exact = cmd.id
     }
     searchNotice.hidden = first !== -1
     if (first === -1) {
@@ -196,7 +197,8 @@ export function showControls(
     }
     for (const row of rows) row.hidden = !row.querySelector('button:not([hidden])')
     choices.scrollTop = 0
-    if (first >= 0 && buttons[current].hidden) pick(first)
+    if (exact >= 0 && exact !== current) pick(exact)
+    else if (first >= 0 && buttons[current].hidden) pick(first)
   }
   const jump = panel.querySelector<HTMLSelectElement>('#says-jump')!
   groups.forEach((label, i) => jump.add(new Option(label, String(i))))
@@ -222,7 +224,7 @@ export function showControls(
     current = id
     star = who
     const cmd = commands[current]
-    page = groups.indexOf(cmd.group)
+    page = galleryPages.findIndex((part) => part.entries.includes(cmd))
     actors.forEach((el, i) => pressed(el, i === (star === 'oren' ? 0 : 1)))
     buttons.forEach((el, i) => pressed(el, i === current))
     pressed(repeat, loop)
@@ -370,22 +372,20 @@ export function showControls(
     } else if (dev) {
       pill('‹', 20, 20, 144, 112, white, () => browse(-1))
       pill('Play', 180, 20, 195, 112, yellow, () => setGallery(false))
-      pill(groups[page] + ' · ' + (page + 1) + '/' + groups.length, 390, 20, 530, 112, mint)
+      pill(galleryPages[page].label, 390, 20, 530, 112, mint)
       pill('›', 936, 20, 144, 112, white, () => browse(1))
       pill(names[star] + '  ↻', 1096, 20, 324, 112, yellow, () => pick(current, opposite(star)))
-      commands
-        .filter((c) => c.group === groups[page])
-        .forEach((c, i) =>
-          pill(
-            c.name,
-            20 + (i % 3) * 471,
-            148 + Math.floor(i / 3) * 151,
-            456,
-            135,
-            c.id === current ? yellow : white,
-            () => pick(c.id),
-          ),
-        )
+      galleryPages[page].entries.forEach((c, i) =>
+        pill(
+          c.name,
+          20 + (i % 3) * 471,
+          148 + Math.floor(i / 3) * 151,
+          456,
+          135,
+          c.id === current ? yellow : white,
+          () => pick(c.id),
+        ),
+      )
       pill('Synonyms', 20, 452, 344, 150, white, () => {
         synonymPage = 0
         paint()
@@ -421,7 +421,7 @@ export function showControls(
     map.needsUpdate = true
   }
   function browse(dir: number) {
-    page = (page + groups.length + dir) % groups.length
+    page = (page + galleryPages.length + dir) % galleryPages.length
     paint()
   }
   function type(k: string) {
@@ -463,7 +463,7 @@ export function showControls(
       star = who
       unlocked = available || studio
       loop = true
-      current = 0
+      current = actions[0].id
       fitKeyboard()
       panel.hidden = false
       input.value = ''

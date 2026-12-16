@@ -7,7 +7,7 @@ import { createServer, preview } from 'vite'
 import { chromium } from 'playwright'
 import { targets } from '../src/targets.mjs'
 import { packs, packLabels } from '../src/characters/packs.mjs'
-import { commands } from '../src/characters/actions/clips.mjs'
+import { commands, gallery, groups } from '../src/characters/actions/clips.mjs'
 
 const folder = mkdtempSync(join(tmpdir(), 'sprunki-dashboard-test-'))
 process.env.SPRUNKI_RELEASE_DIR = folder
@@ -166,6 +166,24 @@ try {
   await tools.click('a[href="#animations"]')
   await tools.waitForSelector('#stage canvas')
   assert.equal(await tools.locator('#clips button').count(), commands.length)
+  const clipNames = () =>
+    tools.locator('#clips button').evaluateAll((buttons) => buttons.map((b) => b.value))
+  assert.deepEqual(await clipNames(), gallery.map((c) => c.name))
+  assert.deepEqual(
+    await tools.locator('#clips h3').evaluateAll((titles) => titles.map((h) => h.firstChild.data)),
+    groups,
+  )
+  await tools.selectOption('#group', 'Food & drink')
+  const food = gallery.filter((c) => c.group === 'Food & drink').map((c) => c.name)
+  assert.deepEqual(await clipNames(), food)
+  assert.equal(await tools.textContent('#clip'), food[0])
+  await tools.selectOption('#group', '')
+  await tools.fill('#search', 'Weather')
+  const weather = await clipNames()
+  assert.ok(weather.includes('rain') && weather.includes('rainbow'))
+  await tools.fill('#search', 'dance')
+  assert.equal(await tools.textContent('#clip'), 'dance')
+  assert.ok((await clipNames()).includes('dab'))
   await tools.fill('#search', 'sprint')
   await tools.click('#clips button[value="run"]')
   assert.equal(await tools.innerText('#description button:first-of-type'), 'sprint')
@@ -192,6 +210,10 @@ try {
   const cell = (index, name) => rows.nth(index).locator('[name=' + name + ']')
   const title = 'Moonwalk  & Glide!'
   await cell(0, 'title').fill(title)
+  assert.deepEqual(
+    await tools.locator('#request-groups option').evaluateAll((opts) => opts.map((o) => o.value)),
+    groups,
+  )
   await tools.keyboard.press('Tab')
   assert.ok(await cell(0, 'synonyms').evaluate((node) => node === document.activeElement))
   await tools.keyboard.type('backwards,  sliding,')

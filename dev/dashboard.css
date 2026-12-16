@@ -78,6 +78,14 @@ small { color: #66617c; font-size: 14px }
 .list button { display: block; width: 100%; text-align: left; border-color: transparent; margin-bottom: 3px; overflow-wrap: anywhere }
 .list button[aria-pressed=true] { color: var(--accent); background: #eee9ff }
 #search, #group { width: 100%; margin-bottom: 8px }
+#clips { position: relative }
+#clips h3 {
+  position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center;
+  margin: 0 0 4px; padding: 7px 14px; font-size: 14px; color: #514979;
+  background: #f5f5fb; border-bottom: 1px solid var(--line);
+}
+#clips h3 span { font-size: 12px; font-weight: 500 }
+#clips button { scroll-margin-top: 40px }
 #stage, #stage canvas { width: 100%; border-radius: 12px; aspect-ratio: 1.56 }
 #stage { background: #e6e3fc; margin: 18px 0 }
 #time { padding: 0; flex: 1; min-width: 70px; accent-color: var(--accent) }

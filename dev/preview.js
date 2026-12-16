@@ -2,10 +2,11 @@ import { commandDetails } from '../src/arcade/command-details'
 import { games } from './games.js'
 import * as T from 'three'
 import { createPerformer } from '../src/characters/actions'
-import { commands, groups } from '../src/characters/actions/clips.mjs'
+import { gallery, groups } from '../src/characters/actions/clips.mjs'
 
 const byId = (id) => document.getElementById(id)
 const stage = byId('stage')
+const list = byId('clips')
 const scene = new T.Scene()
 scene.background = new T.Color('#e6e3fc')
 const camera = new T.PerspectiveCamera(35, 1.56, 0.01, 50)
@@ -72,7 +73,7 @@ function play(next) {
     document.createTextNode('Choose a synonym above to change the example.'),
   )
 
-  for (const b of byId('clips').children) b.setAttribute('aria-pressed', b.value === clip.name)
+  for (const b of list.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === clip.name)
 }
 byId('actor').onchange = () => play(clip)
 byId('pause').onclick = () => {
@@ -84,42 +85,62 @@ time.oninput = () => {
   byId('pause').textContent = 'Play'
 }
 for (const group of groups) byId('group').add(new Option(group, group))
+function select(c) {
+  play(c)
+  history.replaceState(null, '', '#animations/' + encodeURIComponent(c.name))
+}
 function filter() {
   const term = byId('search').value.toLowerCase().trim()
   const group = byId('group').value
-  const results = commands.filter(
+  const results = gallery.filter(
     (c) =>
       (!group || c.group === group) &&
-      [c.name, c.description, c.purpose, c.action, ...c.aliases, ...c.related]
+      [c.name, c.group, c.description, c.purpose, c.action, ...c.aliases, ...c.related]
         .join(' ')
         .toLowerCase()
         .includes(term),
   )
-  byId('count').textContent = results.length + ' of ' + commands.length + ' actions'
-  byId('clips').replaceChildren(
-    ...results.map((c) => {
+  byId('count').textContent = results.length + ' of ' + gallery.length + ' actions'
+  list.replaceChildren()
+  for (const topic of groups) {
+    const matches = results.filter((c) => c.group === topic)
+    if (!matches.length) continue
+    const section = document.createElement('section')
+    const heading = document.createElement('h3')
+    const count = document.createElement('span')
+    count.textContent = matches.length
+    heading.append(topic, count)
+    section.append(heading)
+    for (const c of matches) {
       const button = document.createElement('button')
       button.value = c.name
       button.textContent = c.name + ' · ' + c.duration + ' s'
       button.setAttribute('aria-pressed', c === clip)
-      button.onclick = () => {
-        play(c)
-        history.replaceState(null, '', '#animations/' + encodeURIComponent(c.name))
-      }
-      return button
-    }),
-  )
+      button.onclick = () => select(c)
+      section.append(button)
+    }
+    list.append(section)
+  }
+  list.scrollTop = 0
+  const exact = results.find((c) => c.name.toLowerCase() === term)
+  return exact || (results.includes(clip) ? clip : results[0])
 }
-byId('search').oninput = filter
-byId('group').onchange = filter
+function updateFilter() {
+  const match = filter()
+  if (match && match !== clip) select(match)
+}
+byId('search').oninput = updateFilter
+byId('group').onchange = updateFilter
 export function show(path) {
-  const next = commands.find((c) => encodeURIComponent(c.name) === path)
+  const next = gallery.find((c) => encodeURIComponent(c.name) === path)
   if (next) {
     byId('search').value = ''
     byId('group').value = ''
   }
   filter()
-  play(next || clip || commands[0])
+  play(next || clip || gallery[0])
+  const selected = list.querySelector('[aria-pressed=true]')
+  if (selected) list.scrollTop = selected.offsetTop - list.clientHeight / 2
 }
 
 let last = 0
