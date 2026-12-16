@@ -6,11 +6,13 @@ const useFirefox = process.argv.includes('--firefox')
 const browser = useFirefox
   ? await firefox.launch()
   : await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-const server = await preview({ preview: { host: '127.0.0.1', port: 4196 } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 4196, strictPort: false } })
 try {
   const errors = []
   for (const picking of [false, true]) {
-    const page = await browser.newPage()
+    const page = await browser.newPage(
+      picking ? { viewport: { width: 375, height: 667 }, hasTouch: true } : {},
+    )
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => errors.push(error.message))
     await page.addInitScript((picking) => {
@@ -41,6 +43,22 @@ try {
     }, picking)
     const response = await page.goto(server.resolvedUrls.local[0])
     assert.match(response.headers()['permissions-policy'], /microphone=\(\)/)
+    await page.waitForSelector('#vanilla')
+    assert.equal(await page.isVisible('#sound'), true)
+    assert.equal(await page.isVisible('#output'), false)
+    await page.click('#settings')
+    await page.waitForSelector('#choices #output')
+    const sizes = picking ? [[320, 568], [844, 390], [390, 844], [375, 667]] : [[1280, 720]]
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      const logo = await page.locator('h1').boundingBox()
+      const tabs = await page.locator('.categories').boundingBox()
+      const back = await page.locator('#settings-back').boundingBox()
+      assert.ok(!logo || logo.y + logo.height <= tabs.y, 'Logo overlaps tabs at ' + width)
+      assert.ok(back.y + back.height <= height, 'Back button clipped at ' + width)
+      if (process.env.ARCADE_PREVIEW)
+        await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/output-' + width + '.png' })
+    }
     await page.click('#output')
     const list = page.locator('#audio-device')
     assert.equal(await list.inputValue(), '')
@@ -71,8 +89,13 @@ try {
     await page.click('#audio-test')
     assert.equal(await page.evaluate(() => window.tones), 1)
     await page.keyboard.press('Escape')
+    await page.click('#settings-back')
     await page.click('#vanilla')
+    assert.equal(await page.isVisible('#output'), false)
+    await page.click('#games')
     await page.click('#sound')
+    assert.equal(await page.getAttribute('#sound', 'aria-label'), 'Unmute')
+    await page.click('#settings')
     await page.click('#output')
     assert.equal(await list.inputValue(), 'phones')
     await page.click('#audio-test')

@@ -30,13 +30,6 @@
             <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
           </svg>
         </button>
-        <button id="output" title="Audio output" aria-label="Audio output" aria-haspopup="dialog" aria-controls="audio-panel">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 15v-3a9 9 0 0 1 18 0v3" />
-            <rect x="3" y="12" width="5" height="9" rx="2" />
-            <rect x="16" y="12" width="5" height="9" rx="2" />
-          </svg>
-        </button>
         <button id="fullscreen" title="Full screen" aria-label="Full screen" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path class="expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
@@ -69,6 +62,14 @@
         <div id="explain" role="status" hidden></div>
         <div id="prompt" hidden></div>
         <div id="choices">
+          <button id="output" title="Audio output" aria-haspopup="dialog" aria-controls="audio-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 15v-3a9 9 0 0 1 18 0v3" />
+              <rect x="3" y="12" width="5" height="9" rx="2" />
+              <rect x="16" y="12" width="5" height="9" rx="2" />
+            </svg>
+            Audio output
+          </button>
           <canvas width="1200" height="480" id="thumbnail" aria-hidden="true"></canvas>
         </div>
         <button class="version" id="version">Sprunki VR · 0.2</button>

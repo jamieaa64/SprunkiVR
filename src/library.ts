@@ -65,6 +65,7 @@ export function library(
   cover(thumbnail, renderer, players)
   const section = byId('library')
   const shelf = byId('choices')
+  const output = byId('output')
   const full = players.length > 3
   const devSite =
     full &&
@@ -905,6 +906,11 @@ export function library(
     shelf.classList.toggle('duet', full && !other && !settings && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
+    // The browser's device dialog is available on screen before entering immersive VR.
+    if (settings === 'options' && !renderer.xr.isPresenting) {
+      shelf.append(output)
+      if (focus === output.id) output.focus()
+    }
     for (const item of social || cards ? [] : items()) {
       const b = document.createElement('button')
       b.id = item.id

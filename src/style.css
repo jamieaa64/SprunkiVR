@@ -478,7 +478,7 @@ h2 {
 .picking nav {
   width: 100%;
 }
-.picking #output {
+.picking #sound {
   margin-right: auto;
 }
 .picking h1 {
@@ -802,13 +802,12 @@ h2 {
   .picking h1 {
     top: 10vh;
   }
-  .picking nav button:not(#vr):not(#output):not(#settings) {
+  .picking nav button:not(#vr):not(#sound):not(#settings) {
     display: none;
   }
 }
 @media (max-width: 640px), (max-height: 470px) {
   .arcade:not(.picking) #help,
-  .arcade:not(.picking) #output,
   .arcade:not(.picking) #sound,
   #game-title {
     display: none;
@@ -1249,6 +1248,15 @@ body[data-game='dino'] #names.full .name {
   left: 5%;
   font-size: 1.5em;
 }
+#choices.settings-page:has(#output) { gap: 2.2cqw; }
+@media (max-width: 990px) {
+  body.picking:has(#choices.settings-page) h1 { display: none; }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  #choices.settings-page:has(#output) button { min-height: 44px; }
+}
+#choices.settings-page #output { display: flex; align-items: center; gap: 0.45em; }
+#output svg { width: 1.1em; height: 1.1em; }
 #choices.settings-page button { height: 8.4cqw; font-size: 3.5cqw; }
 #choices.settings-page #settings-clear { background: #ffded4; }
 #choices.settings-page #settings-confirm { background: #ffb2a6; }
