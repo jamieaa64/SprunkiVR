@@ -3,15 +3,23 @@ import { mitten } from '../characters/actions/gestures'
 import { star } from '../characters/actions/festive'
 import { group, vec, clamp, type Parts } from './common'
 import { shapes, cookieTop } from './bakery-art'
+import { eating, servingTime } from './bakery-eating'
 import { counter } from './bakery-board'
 import { pastry, type Brush } from './bakery-icing'
 
-export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void) {
+export function bakery(
+  parent: T.Group,
+  sound: Parts['sound'],
+  greet: () => void,
+  crunch: () => void,
+  stock: (recipe: string) => void,
+) {
   const root = group(parent)
   root.name = 'Decorating counter'
   root.visible = false
   const tools = counter(root)
   const cake = pastry(root, tools.candies)
+  const meal = eating(root, crunch)
   const baker = group(root),
     actor = group(baker)
   baker.name = 'Baker'
@@ -74,6 +82,7 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
         node.visible &&
         (node.name.startsWith('House resident ') ||
           node.name === 'Help wanted sign' ||
+          node.name === 'Cupcake stall' ||
           node.name === 'Bakery emblem')
       ) {
         hidden.push(node)
@@ -101,9 +110,11 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
     Object.assign(brush, { colour: 4, radius: 0.134, topping: -1 })
     tools.layout(compact)
     highlight()
-    say('Hi, chef!')
+    tools.hover('')
+    meal.update(servingTime)
+    say('Hello!')
     excited = 1
-    talk = 0.8
+    talk = 1.05
     greet()
     update(0)
   }
@@ -126,7 +137,9 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
         react('Add icing!', 395)
         return
       }
-      sent = 1.65
+      if (cake.shape < 0) stock(cake.recipe())
+      meal.start(cake.root)
+      sent = servingTime
       done++
       react('Yummy!', 587, true)
     } else if (id === 'undo' || id === 'clear') {
@@ -169,8 +182,9 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
   }
   function point(r: T.Ray, down: boolean) {
     local(r)
+    const button = tools.pick(ray)
+    tools.hover(!drawing && !dragging ? (button?.id ?? '') : '')
     if (down) {
-      const button = tools.pick(ray)
       if (button && !drawing) {
         action(button.id)
         // A player can tap a dish and then the cake, or drag straight across.
@@ -222,6 +236,7 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
     icingCursor.position.set(hit.x, cake.height(hit.x, hit.z) + 0.016, hit.z)
   }
   function update(dt: number) {
+    tools.animate(dt)
     time += dt
     talk -= dt
     excited = Math.max(0, excited - dt)
@@ -241,13 +256,15 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
     if (sent) {
       const prev = sent
       sent = Math.max(0, sent - dt)
-      if (prev > 1.37 && sent <= 1.37) sound(740, 1047, 0.21)
-      if (prev > 1.1 && sent <= 1.1) sound(988, 1568, 0.35)
+      if (prev > servingTime - 0.33 && sent <= servingTime - 0.33) sound(740, 1047, 0.21)
       if (!sent) {
         cake.reset()
         say('Sent! ×' + done)
       }
     }
+    const elapsed = servingTime - sent
+    const chomp = sent ? meal.update(elapsed) : 0
+    if (!sent && meal.root.visible) meal.update(servingTime)
     cake.flush()
     const energy = Math.min(1, excited * 2.4),
       bounce = Math.abs(Math.sin(time * 9)) * energy
@@ -255,12 +272,12 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
       kiss: 0,
       talking: talk > 0,
       mood: 'happy',
-      mouth: sent ? 'grin' : talk > 0 ? undefined : 'smile',
-      eyesClosed: time % 3.6 > 3.49,
+      mouth: sent ? (chomp > 0.45 ? 'smile' : 'round') : talk > 0 ? undefined : 'smile',
+      eyesClosed: chomp > 0.55 || time % 3.6 > 3.49,
     })
     const x = compact ? -0.983 : -0.99,
       z = compact ? -2.73 : -1.67
-    baker.position.set(x, -0.18 + bounce * (sent ? 0.28 : 0.107), z)
+    baker.position.set(x, -0.18 + (sent ? chomp * 0.093 : bounce * 0.107), z)
     baker.scale.setScalar((compact ? 1.21 : 1.41) * (1 + bounce * 0.04))
     const look = drawing || held >= 0
     baker.rotation.y = T.MathUtils.damp(
@@ -269,20 +286,33 @@ export function bakery(parent: T.Group, sound: Parts['sound'], greet: () => void
       10,
       dt,
     )
-    baker.rotation.x = T.MathUtils.damp(baker.rotation.x, look ? 0.31 : -0.07, 10, dt)
+    baker.rotation.x = T.MathUtils.damp(
+      baker.rotation.x,
+      sent ? 0.16 - 0.21 * chomp : look ? 0.31 : -0.07,
+      10,
+      dt,
+    )
     baker.rotation.z = 0.046 * Math.sin(time * 4) + 0.079 * energy * Math.sin(time * 12)
     hands.forEach((m, i) => {
       m.scale.setScalar(1.27)
       m.position.set(
-        (i ? 1 : -1) * (0.355 - (sent ? 0.195 * bounce : 0)),
-        0.32 + energy * (0.18 + 0.12 * Math.sin(time * 15 + i)),
-        0.265,
+        (i ? 1 : -1) * (sent ? 0.232 : 0.355),
+        sent ? 0.409 + chomp * 0.06 : 0.32 + energy * (0.18 + 0.12 * Math.sin(time * 15 + i)),
+        sent ? 0.49 : 0.265,
       )
     })
-    const t = sent ? T.MathUtils.smoothstep(1.65 - sent, 0.13, 1.12) : 0
-    cake.root.position.set(x * t, t * 0.78 + Math.sin(t * Math.PI) * 0.92, (z + 0.52) * t)
-    cake.root.scale.setScalar(1 - 0.95 * t)
-    cake.root.visible = t < 0.99
+    cake.root.visible = !sent
+    if (sent) {
+      const t = T.MathUtils.smoothstep(elapsed, 0, 0.73)
+      const lift = Math.sin(t * Math.PI)
+      meal.root.position.set(
+        (x + 0.11) * t,
+        (0.36 + 0.1 * chomp) * t + lift * 1.07,
+        (z + 0.86 - 0.16 * chomp) * t,
+      )
+      meal.root.scale.setScalar(1 - t * 0.65)
+      meal.root.rotation.set(0.24 * t, 0, -0.14 * lift + 0.08 * chomp)
+    }
     sparks.forEach((m, i) => {
       m.visible = !!sent
       if (!sent) return

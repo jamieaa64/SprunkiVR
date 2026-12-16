@@ -5,6 +5,7 @@ import { floor, furnish, type Item, type Switch, type RoomKind } from './city-ho
 import { houseEffects } from './city-house-effects'
 import { residents } from './city-house-life'
 import { furnishWork, workFloor } from './city-work-decor'
+import { cupcakeShop, type Till } from './bakery-shop'
 import { decorate } from './city-keepsakes'
 
 const limits = { left: -3.55, right: 3.55, front: 3.55, back: -3.55 }
@@ -14,6 +15,7 @@ function interior(
   leave: () => void,
   reward: () => number,
   bake: () => void,
+  till?: Till,
 ) {
   const room = new T.Group()
   room.name = kind
@@ -32,6 +34,7 @@ function interior(
     kind === 'home' ? floor(x, z, upgraded, margin) : workFloor(x, z, kind, margin)
   const base = (p: T.Vector3) => ground(p.x, p.z)
   const people = residents(room, ground, effects.thanks, kind)
+  const shop = kind === 'shop' && till ? cupcakeShop(room, people.family, till, sound, say) : undefined
   let held: Item | undefined, pressed: Switch | undefined
   let sample = releaseMotion()
   let yaw = 0,
@@ -58,6 +61,7 @@ function interior(
     up = vec(),
     offset = vec()
   function start(figures: T.Group[], beds: number) {
+    shop?.reset()
     upgraded = beds > 2
     if (layout.third) layout.third.visible = layout.extraPillow.root.visible = upgraded
     if (layout.third) layout.setToys(figures)
@@ -198,6 +202,7 @@ function interior(
     if (manual) sample.sample(target.x, target.y, target.z, now)
   }
   function point(ray: T.Ray, down: boolean) {
+    if (shop?.point(ray, down)) return
     if (down) {
       firstDirection.copy(ray.direction)
       grab(ray)
@@ -209,6 +214,7 @@ function interior(
   }
   function release() {
     aiming = false
+    if (shop?.release()) return
     const tapped = pressed
     pressed = undefined
     if (tapped?.name === 'Door') return leave()
@@ -263,6 +269,9 @@ function interior(
       -Math.cos(yaw) * Math.cos(pitch),
     )
   }
+  function fieldOfView() {
+    return shop && !xr ? clamp(T.MathUtils.radToDeg(2 * Math.atan(0.628 / aspect)), 76, 111) : 76
+  }
   function moveHeld(dt: number) {
     if (xr || !held) return
     // Scroll the view near the edges on a touchscreen or with a mouse.
@@ -270,7 +279,7 @@ function interior(
     right.set(Math.cos(yaw), 0, Math.sin(yaw))
     up.crossVectors(right, face())
     const d = pointer.direction
-    const tan = Math.tan(T.MathUtils.degToRad(38))
+    const tan = Math.tan(T.MathUtils.degToRad(fieldOfView() / 2))
     const h = Math.max(0.01, d.dot(forward)) * tan
     const x = d.dot(right) / (h * aspect),
       y = d.dot(up) / h
@@ -318,7 +327,8 @@ function interior(
       t.shade.position.set(p.x, base(p) + 0.009, p.z)
       t.shade.visible = p.y < 1.64
     }
-    people.update(dt, time, eye, joy, putBack, switches)
+    if (!shop?.active) people.update(dt, time, eye, joy, putBack, switches)
+    shop?.update(dt, eye, face())
     effects.update(time, joy, snapped)
   }
   return {
@@ -337,8 +347,10 @@ function interior(
       pressed = undefined
       yaw += Math.PI / 4
     },
+    stock: shop?.display,
     status: () =>
-      held
+      shop?.status() ||
+      (held
         ? heldMessage()
         : joy
           ? prize
@@ -348,11 +360,11 @@ function interior(
             ? message
             : people.task()
               ? 'Tidying up!'
-              : 'Walk with arrows or stick · Drag to look or throw',
+              : 'Walk with arrows or stick · Drag to look or throw'),
     camera(ratio: number, headset: boolean) {
       aspect = ratio
       xr = headset
-      return { eye: eye.clone(), look: eye.clone().add(face()), ride: true, fov: 76 }
+      return { eye: eye.clone(), look: eye.clone().add(face()), ride: true, fov: fieldOfView() }
     },
   }
 }
@@ -363,6 +375,7 @@ export function house(
   leave: () => void,
   reward: () => number,
   bake: () => void,
+  till?: Till,
 ) {
   const room = group(world)
   room.visible = false
@@ -375,7 +388,7 @@ export function house(
     start(figures: T.Group[], beds = 2, kind: RoomKind = 'home') {
       scene = layouts.get(kind)
       if (!scene) {
-        scene = interior(sound, kind, leave, reward, bake)
+        scene = interior(sound, kind, leave, reward, bake, till)
         layouts.set(kind, scene)
       }
       room.clear()
@@ -383,6 +396,7 @@ export function house(
       room.visible = true
       scene.start(figures, beds)
     },
+    stock: (recipe: string) => scene?.stock?.(recipe),
     point: (ray: T.Ray, down: boolean) => scene?.point(ray, down),
     release: () => scene?.release(),
     update: (dt: number, input: Input, time: number) => scene?.update(dt, input, time),

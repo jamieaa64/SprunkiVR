@@ -5,6 +5,14 @@ import { day, prices, districts } from '../src/arcade/districts.mjs'
 import { packTown, unpackTown, profiles } from '../src/social/saves.mjs'
 import { moving } from '../src/physics.mjs'
 
+test('shop pickup spends saved city cash and refuses a purchase below the price', () => {
+  const city = town({ ...town().save(), money: 3 })
+  assert.equal(city.buyCupcake(), true)
+  assert.equal(city.money, 1)
+  const loaded = town(unpackTown(packTown(city.save())))
+  assert.equal(loaded.buyCupcake(), false)
+  assert.equal(loaded.money, 1)
+})
 function play(city, seconds) {
   for (let i = 0; i < seconds * 60; i++) city.step(1 / 60)
 }

@@ -192,6 +192,7 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     last = vec(x, y, z)
     if (topping >= 0) {
       const m = candies[topping].clone()
+      m.userData.sweet = topping
       m.position.copy(last)
       m.rotation.y = 0.33 * Math.sin(tray.children.length * 5.1)
       tray.add(m)
@@ -231,8 +232,62 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     dirty = true
     return true
   }
+  // A bounded four-byte sample per grid vertex captures the finished surface,
+  // independent of the number of strokes. Keep this local, outside save cookies.
+  function recipe() {
+    const pixels = new Uint8Array(count * 4)
+    for (let i = 0; i < count; i++) {
+      pixels[i * 4] = Math.round((depth[i] * 255) / 0.46)
+      pixels[i * 4 + 1] = rgb[i * 3]
+      pixels[i * 4 + 2] = rgb[i * 3 + 1]
+      pixels[i * 4 + 3] = rgb[i * 3 + 2]
+    }
+    let binary = ''
+    for (let i = 0; i < pixels.length; i += 8192)
+      binary += String.fromCharCode(...pixels.subarray(i, i + 8192))
+    return JSON.stringify([
+      btoa(binary),
+      tray.children.map((m) => [m.userData.sweet, ...m.position.toArray()]),
+    ])
+  }
+  function restore(recipe: string) {
+    if (recipe.length > 155000) return false
+    try {
+      const [data, toppings] = JSON.parse(recipe)
+      if (typeof data !== 'string' || !Array.isArray(toppings) || toppings.length > 96) return false
+      const pixels = atob(data)
+      if (pixels.length !== count * 4) return false
+      for (const m of toppings) {
+        if (!Array.isArray(m) || m.length !== 4 || !m.every(Number.isFinite)) return false
+        const [id, x, y, z] = m
+        if (!Number.isInteger(id) || !candies[id] || Math.hypot(x, z) > 1 || y < 0.65 || y > 1.34)
+          return false
+      }
+      reset(-1)
+      for (let i = 0; i < count; i++) {
+        depth[i] = (pixels.charCodeAt(i * 4) * 0.46) / 255
+        rgb[i * 3] = pixels.charCodeAt(i * 4 + 1)
+        rgb[i * 3 + 1] = pixels.charCodeAt(i * 4 + 2)
+        rgb[i * 3 + 2] = pixels.charCodeAt(i * 4 + 3)
+      }
+      for (const [id, x, y, z] of toppings) {
+        const m = candies[id].clone()
+        m.userData.sweet = id
+        m.position.set(x, y, z)
+        m.rotation.y = 0.33 * Math.sin(tray.children.length * 5.1)
+        tray.add(m)
+      }
+      refresh()
+      flush()
+      return true
+    } catch {
+      return false
+    }
+  }
   reset()
   return {
+    recipe,
+    restore,
     root,
     hit,
     paint,

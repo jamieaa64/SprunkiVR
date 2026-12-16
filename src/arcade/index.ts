@@ -468,8 +468,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         .applyQuaternion(table.quaternion)
         .multiplyScalar(-scale)
         .add(vec(0, 2.83, 0.53))
-      ui.position.set(0, ride ? 2.19 : 1.47, ride ? -1.45 : -1.23)
-      ui.rotation.x = ride ? -0.31 : -0.81
+      // Keep the bakery's price tags, food and serving gestures clear.
+      ui.position.set(0, game.bakeryOpen ? 1.62 : ride ? 2.19 : 1.47, ride ? -1.45 : -1.23)
+      ui.rotation.x = game.bakeryOpen ? -0.55 : ride ? -0.31 : -0.81
       ui.scale.setScalar(ride ? 0.7 : 1)
     } else {
       table.position.set(0, 0, 0)

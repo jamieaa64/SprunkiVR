@@ -19,6 +19,7 @@ export interface Game {
   sky: string
   title: string
   help: string
+  readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
     point: (id: XRInputSource, ray: T.Ray, down: boolean) => void

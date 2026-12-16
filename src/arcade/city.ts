@@ -111,7 +111,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   let station: ReturnType<typeof bakery> | undefined,
     baker = 0
   function decorate() {
-    station ??= bakery(scene, sound, () => band.say('hello', 1.16))
+    station ??= bakery(
+      scene,
+      sound,
+      () => band.say('helloOnly', 1),
+      () => band.crunch(),
+      interior.stock,
+    )
     station.start(residentPack(baker), baker, interior.room)
   }
   const interior = house(
@@ -124,6 +130,15 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       return reward
     },
     decorate,
+    {
+      slot: book.active,
+      crunch: () => band.crunch(),
+      buy() {
+        if (!model.buyCupcake()) return false
+        save()
+        return true
+      },
+    },
   )
   function leaveBuilding() {
     interior.room.visible = false
@@ -143,13 +158,18 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     const figures = assigned.map((person) => {
       const choice = residentPack(person)
       const figure = choice.figure(person)
-      Object.assign(figure.userData, { card: choice.cards[person], pack: choice.key, address: i })
+      Object.assign(figure.userData, {
+        card: choice.cards[person],
+        pack: choice.key,
+        slot: person,
+        address: i,
+      })
       return figure
     })
     // A guest can help with cleanup even if nobody has moved in yet.
     if (!figures.length) {
       const guest = residentPack(0).figure(0)
-      guest.userData.address = i
+      Object.assign(guest.userData, { address: i, pack: residentPack(0).key, slot: 0 })
       figures.push(guest)
     }
     interior.start(figures, model.stats.upgrades.has(i) ? 3 : 2, inside)
@@ -695,6 +715,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     world: scene,
     sky: '#77d9ff',
     title: 'Sprunki City',
+    get bakeryOpen() {
+      return inside === 'shop' && interior.room.visible
+    },
     get station() {
       return station?.active ? station : undefined
     },
@@ -708,7 +731,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, add toppings and tap Send. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
+        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. Your latest cupcake appears on the gold plate. Pick up any cupcake for $2. Drag it down towards you or onto a Sprunki and release. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
       )
     },
     controls,

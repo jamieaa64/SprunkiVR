@@ -3,6 +3,7 @@ import { group, vec, box, bake, ball } from './common'
 import { mitten, wave } from '../characters/actions/gestures'
 import { shadow } from '../meadow'
 import type { Item, Switch, RoomKind } from './city-house-decor'
+import { resources } from '../characters/resources'
 import { bubble } from './city-house-effects'
 
 type Activity = { name: string; x: number; z: number; yaw: number; device?: string }
@@ -66,6 +67,50 @@ function neighbour(
     box(prop, '#2f2352', 0, -0.167, 0, 0.025, 0.037, 0.025)
   }
   bake(prop)
+  let rig: ReturnType<ReturnType<typeof resources>['performer']> | undefined,
+    rigKey = ''
+  function offer(eye: T.Vector3, dt: number, x: number, eating: boolean) {
+    const p = root.position
+    p.x = T.MathUtils.damp(p.x, x, 10, dt)
+    p.y = T.MathUtils.damp(p.y, eating ? 0.686 : 0.365, 10, dt)
+    p.z = T.MathUtils.damp(p.z, -0.08, 10, dt)
+    shade.position.set(p.x, 0.075, p.z)
+    root.rotation.y = Math.atan2(eye.x - p.x, eye.z - p.z)
+    book.visible = note.visible = prop.visible = false
+    hands.forEach((h, i) => h.position.set((i ? 1 : -1) * 0.36, 0.55, 0.34))
+  }
+  function taste(eye: T.Vector3, time: number, chew: number) {
+    const figure = body.children[0]
+    const { pack, slot } = figure.userData
+    if (chew < 0) {
+      figure.visible = true
+      if (rig) rig.root.visible = false
+      return
+    }
+    const key = String(pack) + slot
+    if ((!rig || rigKey !== key) && pack && Number.isInteger(slot)) {
+      if (rig) body.remove(rig.root)
+      rigKey = key
+      rig = resources(pack).performer(slot, false)
+      rig.root.scale.multiplyScalar(1.71)
+      body.add(rig.root)
+    }
+    if (rig && rigKey === key) {
+      figure.visible = false
+      rig.root.visible = true
+      rig.animate(time, 0.32, true, {
+        talking: false,
+        kiss: 0,
+        mood: 'happy',
+        mouth: chew > 0.37 ? 'smile' : 'round',
+        eyesClosed: chew > 0.45,
+      })
+    }
+    root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z)
+    prop.visible = book.visible = note.visible = false
+    body.rotation.set(-chew * 0.17, 0, chew * 0.07)
+    hands.forEach((h, i) => h.position.set((i ? 1 : -1) * 0.24, 0.53 + chew * 0.09, 0.51))
+  }
   let routine = 0,
     elapsed = 0,
     viaCenter = false
@@ -73,8 +118,10 @@ function neighbour(
     root.visible = shade.visible = !!figure
     if (!figure) return
     body.clear()
+    if (rig) rig.root.visible = false
     figure.scale.setScalar(1.71)
     body.add(figure)
+    if (rig) body.add(rig.root)
     root.position.set([0, 1.23, -1.23][index], 0.08, -0.734)
     root.rotation.y = body.rotation.x = body.rotation.z = body.position.y = 0
     note.visible = book.visible = prop.visible = false
@@ -185,7 +232,7 @@ function neighbour(
     }
     return reached && !joy
   }
-  return { root, shade, start, move }
+  return { root, shade, start, move, taste, offer }
 }
 
 export function residents(
@@ -262,5 +309,5 @@ export function residents(
       }
     }
   }
-  return { start, collect, cancel, task: () => task, update }
+  return { start, collect, cancel, task: () => task, update, family }
 }

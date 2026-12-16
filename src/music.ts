@@ -201,6 +201,24 @@ export class Band {
     osc.stop(now + length)
   }
 
+  crunch() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const source = ctx.createBufferSource()
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.18), ctx.sampleRate)
+    const samples = buffer.getChannelData(0)
+    let smooth = 0
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate
+      smooth = 0.63 * smooth + 0.37 * (2 * Math.random() - 1)
+      samples[i] = smooth * 0.28 * Math.exp(-21 * t) * (0.58 + 0.42 * Math.cos(306 * t))
+    }
+    source.buffer = buffer
+    source.connect(this.master!)
+    source.start()
+    this.chime(260, 96, 0.16)
+  }
+
   say(line: VoiceLine, pitch: number) {
     const ctx = this.ctx
     if (!ctx || this.muted) return

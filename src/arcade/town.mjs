@@ -27,6 +27,7 @@ export const types = [
   'pond',
   'observatory',
 ]
+export const cupcakePrice = 2
 export const area = cols * rows
 export const index = (x, z) => {
   const d = district(x, z)
@@ -548,6 +549,11 @@ export function town(saved) {
     awards,
     claim,
     tidyReward,
+    buyCupcake() {
+      if (money < cupcakePrice) return false
+      money -= cupcakePrice
+      return true
+    },
     pick,
     hold,
     drop,

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { icon } from './bakery-icons'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { bake, ball, box, disk, group, vec } from './common'
 import { candy, cutter, icing, shapes, sweets } from './bakery-art'
@@ -6,7 +7,7 @@ import { candy, cutter, icing, shapes, sweets } from './bakery-art'
 const cream = '#fff6de',
   ink = '#56223b',
   mint = '#22b9b3'
-function plaque(w: number, h: number, fill: string, text: string) {
+export function plaque(w: number, h: number, fill: string, text: string, illustrated = false) {
   const canvas = document.createElement('canvas')
   canvas.height = 160
   canvas.width = Math.round((160 * w) / h)
@@ -18,7 +19,7 @@ function plaque(w: number, h: number, fill: string, text: string) {
     new T.PlaneGeometry(w, h),
     new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.25 }),
   )
-  function write(label: string, tint = fill) {
+  function write(label: string, tint = fill, phase = 0) {
     const width = canvas.width
     c.clearRect(0, 0, width, 160)
     c.beginPath()
@@ -32,7 +33,8 @@ function plaque(w: number, h: number, fill: string, text: string) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.font = '700 96px Fredoka,sans-serif'
-    if (label === 'Help wanted') {
+    if (illustrated) icon(c, label, phase)
+    else if (label === 'Help wanted') {
       c.font = '700 72px Fredoka,sans-serif'
       c.fillText('Help', width / 2, 49, width - 40)
       c.fillStyle = '#d5345f'
@@ -183,13 +185,33 @@ export function counter(root: T.Group) {
   const buttons = ['Back', 'Cupcake', 'Biscuit', 'Undo', 'Clear', 'Send'].map((text, i) => {
     const w = [0.63, 0.879, 0.785, 0.608, 0.608, 0.827][i]
     const node = control(text.toLowerCase(), w, 0.405, 0.127)
-    const sign = plaque(w, 0.357, ['#ffa6aa', cream, cream, cream, cream, '#56eca3'][i], text)
+    const sign = plaque(w, 0.357, ['#ffa6aa', cream, cream, cream, cream, '#56eca3'][i], text, true)
     slab(node, w - 0.009, 0.106, 0.323, 0, 0.064, 0, ink)
     sign.mesh.rotation.x = -Math.PI / 2
     sign.mesh.position.y = 0.12
     node.add(sign.mesh)
-    return node
+    return { node, sign, text }
   })
+  let hovering = '',
+    phase = 0
+  function hover(id: string) {
+    if (id === hovering) return
+    const old = buttons.find((b) => b.node.name === hovering)
+    if (old) {
+      old.sign.write(old.text)
+      old.node.position.y = 0
+    }
+    hovering = id
+    phase = 0
+  }
+  function animate(dt: number) {
+    const active = buttons.find((b) => b.node.name === hovering)
+    if (!active) return
+    const frame = Math.floor(phase * 28)
+    phase = (phase + dt * 0.87) % 1
+    active.node.position.y = 0.045 + 0.025 * Math.sin(phase * Math.PI)
+    if (frame !== Math.floor(phase * 28)) active.sign.write(active.text, '#ffe991', phase)
+  }
   const ring = new T.Mesh(
     new T.TorusGeometry(0.2, 0.025, 8, 36),
     new T.MeshBasicMaterial({ color: '#ffda19' }),
@@ -197,7 +219,7 @@ export function counter(root: T.Group) {
   ring.rotation.x = Math.PI / 2
   const sizeRing = ring.clone()
   root.add(ring, sizeRing)
-  const speech = plaque(1.25, 0.35, '#fff195', 'Hi, chef!')
+  const speech = plaque(1.25, 0.35, '#fff195', 'Hello!')
   root.add(speech.mesh)
   const hand = group(root)
   hand.name = 'Held cutter'
@@ -232,7 +254,7 @@ export function counter(root: T.Group) {
         compact ? -2.38 : 0.888,
       ),
     )
-    buttons.forEach((g, i) => {
+    buttons.forEach(({ node: g }, i) => {
       g.scale.setScalar(compact ? 0.95 : 1)
       if (compact)
         g.position.set(
@@ -287,5 +309,5 @@ export function counter(root: T.Group) {
     tools.forEach((tool, j) => (tool.visible = i !== j))
     hand.visible = i >= 0
   }
-  return { layout, highlight, pick, hold, hand, candies, speech }
+  return { layout, highlight, pick, hold, hand, candies, speech, hover, animate }
 }

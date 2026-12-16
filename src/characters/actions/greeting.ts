@@ -48,7 +48,9 @@ function teasingVoice(pitch: number) {
   })
 }
 
-export type VoiceLine = 'hello' | 'nurr' | 'roar'
+// The second phrase in the Simon Says recording is the standalone "hello".
+const helloOnly = hello.slice(6).map(([t, ...rest]) => [t - hello[6][0], ...rest])
+export type VoiceLine = 'helloOnly' | 'hello' | 'nurr' | 'roar'
 const voices = new Map<string, AudioBuffer>()
 export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
   // Tune the pulses instead of playing the taunt faster on Pinki.
@@ -64,7 +66,8 @@ export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
     voices.set(key, voice)
     return voice
   }
-  const syllables = line === 'hello' ? hello : teasingVoice(high ? 1.09 : 1)
+  const syllables =
+    line === 'helloOnly' ? helloOnly : line === 'hello' ? hello : teasingVoice(high ? 1.09 : 1)
   const rate = 22050
   const duration = syllables[syllables.length - 1][0]
   const voice = ctx.createBuffer(1, Math.ceil(rate * duration), rate)

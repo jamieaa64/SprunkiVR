@@ -22,6 +22,7 @@ export function workFloor(x: number, z: number, kind: Workplace, margin = 0) {
   if (z < -2.62 + margin && Math.abs(x) < 3.71 + margin) return top
   if (Math.abs(x) > 3.02 - margin && Math.abs(z) < 1.7 + margin) return top
   if (Math.abs(x) > 1.45 - margin && Math.abs(x) < 3.55 + margin && z > 3.02 - margin) return top
+  if (kind === 'shop' && Math.abs(x) < 1.26 + margin && Math.abs(z - 0.85) < 0.36 + margin) return 0.68
   if (kind === 'shop') return Math.hypot(x, z) < 1.98 ? 0.065 : 0.027
   return Math.abs(x) < 2.15 && Math.abs(z) < 1.7 ? 0.065 : 0
 }
@@ -87,13 +88,6 @@ function loaf(g: Group) {
   for (let i = -1; i <= 1; i++)
     ball(g, '#ffe4a3', i * 0.142, 0.32 - 0.018 * i * i, 0, 0.026, 0.024, 0.104).rotation.y = 0.34
 }
-function cake(g: Group, tint: string) {
-  disk(g, '#f89847', 0, 0.118, 0, 0.166, 0.231)
-  disk(g, tint, 0, 0.132, 0, 0.17, 0.07)
-  ball(g, tint, 0, 0.235, 0, 0.198, 0.094, 0.2)
-  ball(g, cream, 0, 0.304, 0, 0.126, 0.087, 0.128)
-  ball(g, cherry, 0, 0.398, 0, 0.068)
-}
 function oven({ g, fixture }: Builder) {
   box(g, cherry, 1.9, 1.376, -3.35, 1.44, 0.94, 0.754)
   box(g, ink, 1.9, 1.308, -2.942, 1.277, 0.577, 0.077)
@@ -152,7 +146,7 @@ function bakery(builder: Builder) {
     box(b, cream, 0, 0.276, 0.168, 0.316, 0.207, 0.024)
     ball(b, wood, 0, 0.276, 0.191, 0.109, 0.05, 0.022)
   })
-  for (const i of [-1, 1]) item('Cupcake', i * 0.354, top, -2.964, (b) => cake(b, i < 0 ? pink : mint))
+  item('Baguette', 0, top, -2.964, loaf)
   item('Cocoa', 3.054, top, -3.014, (b) => mug(b, cherry))
   // Individually stocked pantry shelves and movable produce.
   for (const [shelf, y] of [top, 1.635, 2.363].entries()) {
@@ -160,8 +154,13 @@ function bakery(builder: Builder) {
     for (let k = 0; k < 5; k++) {
       const z = (k - 2) * 0.603
       const tint = rainbow[(k + shelf) % 5]
-      item(shelf === 0 ? 'Cupcake' : shelf === 1 ? 'Jam' : 'Flour', -3.5, y, z, (b) => {
-        if (!shelf) return cake(b, tint)
+      item(shelf === 0 ? 'Mixing bowl' : shelf === 1 ? 'Jam' : 'Flour', -3.5, y, z, (b) => {
+        if (!shelf) {
+          ball(b, tint, 0, 0.132, 0, 0.201, 0.132, 0.201)
+          disk(b, cream, 0, 0.212, 0, 0.189, 0.043)
+          disk(b, '#ffd284', 0, 0.239, 0, 0.168, 0.021)
+          return
+        }
         if (shelf === 1) {
           disk(b, tint, 0, 0.204, 0, 0.197, 0.402)
           disk(b, cream, 0, 0.198, 0, 0.201, 0.13)

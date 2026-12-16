@@ -9,6 +9,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true })
   const errors = []
   page.setDefaultTimeout(8000)
+  page.on('console', (m) => {
+    if (m.type() === 'error' && m.text().includes('Shader Error')) errors.push(m.text())
+  })
   page.on('pageerror', (e) => {
     console.log(e.message)
     errors.push(e.message)
@@ -22,6 +25,11 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
+    const { toyVoice } = await import('/src/characters/actions/greeting.ts')
+    const ctx = new OfflineAudioContext(1, 44100, 22050)
+    const voice = toyVoice(ctx, 'helloOnly', 1)
+    if (voice.duration > 1.1 || voice.duration < 1 || !voice.getChannelData(0).some((v) => v > 0.05))
+      throw Error('Single hello greeting')
     const { pastry } = await import('/src/arcade/bakery-icing.ts')
     const { candy, sweets } = await import('/src/arcade/bakery-art.ts')
     const cake = pastry(
@@ -67,6 +75,19 @@ try {
         topping.children[0].isMesh && Math.abs(topping.position.y - position.getY(mid)) < 0.001,
         'topping sits on surface',
       )
+      if (shape === -1) {
+        const special = pastry(
+          new T.Group(),
+          sweets.map((_, i) => candy(i)),
+        )
+        const saved = cake.recipe()
+        check(special.restore(saved) && special.recipe() === saved, 'round trip decorated cupcake')
+        check(!special.restore('invalid') && !special.restore('[null,[]]'), 'invalid local recipe')
+        check(
+          !special.restore(JSON.stringify([JSON.parse(saved)[0], [[99, 0, 0, 0]]])),
+          'unknown topping',
+        )
+      }
       cake.revert()
       check(!topping.parent, 'undo removes just the topping')
       cake.revert()
@@ -93,6 +114,7 @@ try {
       throw e
     }
   }
+  await response('Hello!')
   // Project known 3D landmarks independently of the game's picking code.
   function xy(x, y, z) {
     const { width: w, height: h } = page.viewportSize(),
@@ -136,9 +158,13 @@ try {
   await tap(0.455, 0.852, -0.23)
   await page.mouse.move(60, 111)
   await shot('cupcake')
+  await page.mouse.move(...xy(1.916, 0.13, 1.42))
+  await shot('send-hover')
   await tap(1.916, 0.13, 1.42)
   await response('Yummy!')
   await shot('sending')
+  await page.waitForTimeout(845)
+  await shot('chomp')
   await response('Sent! ×1')
   await tap(-0.319, 0.127, 1.42)
   await response('Pick a cutter!')
@@ -182,8 +208,57 @@ try {
   await response('Sent! ×2')
   await tap(-0.94, 0.13, 2.9)
   await page.waitForSelector('#tool-roomTurn')
+  await shot('shop-phone')
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.waitForTimeout(240)
+  await shot('shop')
+  const waitForStatus = async (prefix) => {
+    try {
+      await page.waitForFunction(
+        (value) => document.querySelector('#score').textContent.startsWith(value),
+        prefix,
+      )
+    } catch (e) {
+      console.log('Expected', prefix, 'got', await page.locator('#score').textContent())
+      await shot('checkout-fail')
+      throw e
+    }
+  }
+  const cash = async () => Number((await page.locator('#score').textContent()).split('$').at(-1))
+  const startCash = await cash()
+  const saved = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.1.0'))
+  assert.ok(saved?.length > 100000)
+  await page.mouse.move(815, 364)
+  await page.mouse.down()
+  await waitForStatus('Drag down')
+  assert.equal(await cash(), startCash - 2)
+  await page.waitForTimeout(510)
+  await page.mouse.move(565, 299, { steps: 6 })
+  await waitForStatus('Release to share')
+  await page.mouse.up()
+  await waitForStatus('Munch!')
+  await page.waitForTimeout(1030)
+  await shot('share')
+  await waitForStatus('Thank you!')
+  assert.equal(await cash(), startCash - 2)
+  await page.mouse.move(466, 353)
+  await page.mouse.down()
+  await page.mouse.move(631, 675, { steps: 6 })
+  await waitForStatus('Release to eat')
+  await page.mouse.up()
+  await waitForStatus('Munch!')
+  await page.waitForTimeout(1140)
+  await shot('eat')
+  await waitForStatus('Yum!')
+  assert.equal(await cash(), startCash - 4)
+  await page.reload()
+  await page.click('#other')
+  await page.click('#city')
+  await page.waitForSelector('#tool-auto')
+  await page.mouse.dblclick(590, 306)
+  await page.waitForSelector('#tool-roomTurn')
+  assert.equal(await cash(), startCash - 4)
+  await shot('restocked')
   await page.click('#vr')
   await page.waitForFunction(() => window.session)
   await page.waitForTimeout(500)
@@ -226,10 +301,32 @@ try {
   await response('Yummy!')
   await select(-2.025, 0.127, 1.42)
   await page.waitForSelector('#tool-roomTurn')
+  await page.evaluate(() => quest.quaternion.set(0, 0, 0, 1))
+  const shopTarget = (x, y, z) => [x * 1.55, 2.83 + (y - 1.48) * 1.55, 0.53 + (z - 3.15) * 1.55]
+  await aim(...shopTarget(0.8925, 0.89, 0.85))
+  await trigger(1)
+  await waitForStatus('Drag down')
+  await aim(...shopTarget(0, 0.26, 2.65))
+  await waitForStatus('Release to eat')
+  await trigger(0)
+  await waitForStatus('Munch!')
+  await page.waitForTimeout(1060)
+  await shot('vr-eat')
+  await waitForStatus('Yum!')
+  assert.equal(await cash(), startCash - 6)
   await page.evaluate(() => session.end())
+  await page.waitForTimeout(420)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(250)
+  await page.touchscreen.tap(310, 427)
+  await waitForStatus('Drag down')
+  await page.touchscreen.tap(195, 682)
+  await waitForStatus('Munch!')
+  await waitForStatus('Yum!')
+  assert.equal(await cash(), startCash - 8)
   assert.deepEqual(errors, [])
   console.log(
-    '3D bakery, icing, toppings, sending, touch tools, drag and tap cutters, Quest drawing and cutting passed',
+    '3D bakery, hello, icing and cutter tools, saved shop special, checkout, sharing and eating on desktop, touch and Quest passed',
   )
 } finally {
   await server.close()
