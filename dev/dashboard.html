@@ -106,42 +106,40 @@
     </section>
     <section id="new-animations" hidden>
       <a href="#animations" id="back-to-clips">← Animations</a>
-      <div class="row">
+      <div class="row request-bar">
         <h1>New Animations</h1>
-        <button id="new-request" disabled>New</button>
-        <button class="primary" id="save-requests" disabled>Save list</button>
-      </div>
-      <p>Add ideas for the next round of animations. AI keeps your title exactly as written and can expand or rewrite everything else.</p>
-      <div class="row request-toolbar">
-        <h2 id="pending-count">Pending</h2>
         <span id="request-status" role="status"></span>
-        <button id="reload-requests">Reload list</button>
+        <button id="undo-request" hidden>Undo remove</button>
+        <button id="reload-requests">Reload</button>
+        <button class="primary" id="save-requests" disabled>Save</button>
       </div>
-      <div id="request-list"></div>
-      <small>Save list writes to <code>dev/animation-requests/pending.json</code> in this checkout. You can commit the file in Git.</small>
-      <dialog id="request-editor" aria-labelledby="editor-title">
-        <form id="request-form">
-          <h2 id="editor-title">New animation</h2>
-          <label>Animation title
-            <input name="title" required autofocus autocomplete="off" placeholder="e.g. Moonwalk">
-          </label>
-          <label>Synonyms
-            <input name="synonyms" placeholder="Separate phrases with commas">
-          </label>
-          <label>Group
-            <input name="group" list="request-groups" placeholder="Choose a group or type a new one">
-          </label>
-          <datalist id="request-groups"></datalist>
-          <label>Description
-            <textarea name="description" rows="4" placeholder="What happens in the animation?"></textarea>
-          </label>
-          <small>Only the title is required. You can save several ideas together.</small>
-          <div class="row">
-            <button type="button" id="cancel-request">Cancel</button>
-            <button type="submit" class="primary" id="add-request">Add to list</button>
-          </div>
-        </form>
-      </dialog>
+      <p>Only the title is required. AI keeps it exactly as written and can refine the other fields.</p>
+      <div class="request-sheet">
+        <table aria-label="Pending animations">
+          <thead><tr>
+            <th scope="col">#</th><th scope="col">Animation title</th><th scope="col">Synonyms</th>
+            <th scope="col">Group</th><th scope="col">Description</th><th scope="col" aria-label="Remove"></th>
+          </tr></thead>
+          <tbody id="request-list"></tbody>
+        </table>
+        <div class="row">
+          <button id="new-request" disabled><span aria-hidden="true">+</span> Add row</button>
+          <small id="request-keys">Tab across · Enter for the next row · Shift+Enter for a new line</small>
+          <small id="pending-count"></small>
+        </div>
+      </div>
+      <datalist id="request-groups"></datalist>
+      <template id="request-row">
+        <tr>
+          <th scope="row"></th>
+          <td><label><span>Animation title</span><input name="title" autocomplete="off" placeholder="Animation title"></label></td>
+          <td><label><span>Synonyms</span><input name="synonyms" placeholder="Comma-separated"></label></td>
+          <td><label><span>Group</span><input name="group" list="request-groups" placeholder="Choose or type"></label></td>
+          <td><label><span>Description</span><textarea name="description" rows="1" placeholder="What happens?"></textarea></label></td>
+          <td><button class="remove-request" title="Remove row" tabindex="-1">×</button></td>
+        </tr>
+      </template>
+      <small>Saved in <code>dev/animation-requests/pending.json</code></small>
     </section>
     <section id="characters" hidden>
       <div class="row"><h1 id="cast-heading">Character packs</h1><a href="#docs/character-packs.md">Character guide ↗</a></div>

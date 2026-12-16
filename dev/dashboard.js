@@ -242,7 +242,7 @@ async function refresh(first = false) {
   command()
 }
 byId('refresh').onclick = () => refresh().catch(fail)
-const requests = animationRequests({ byId, element, writable: () => writable, refresh })
+const requests = animationRequests({ byId, writable: () => writable, refresh })
 const tests = performanceTab({
   api,
   fail,

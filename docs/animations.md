@@ -4,9 +4,9 @@ Use **Dev tools → Animations** to search commands, exact synonyms, description
 
 ## New Animations
 
-On the Mac, choose **Animations → New Animations → New**. Enter an animation title and optionally add comma-separated synonyms, a group and a description. Choose an existing group or type a new one. Select **Add to list** and repeat for more ideas. You can edit or remove entries before saving.
+On the Mac, open **Animations → New Animations** and type directly into the list. Only the title is required. Tab through synonyms (separated by commas), group and description. Choose an existing group or type a new one. Press Enter or click **+ Add row** to keep going. Shift+Enter adds a line inside a description. Use **×** to remove a row and **Undo remove** to restore it.
 
-**Save list** writes [pending.json](../dev/animation-requests/pending.json) in this Git checkout. You can review and commit that file like any other change. Saving does not commit, push or start an AI job. Other Wi-Fi devices can read the list. Use **Reload list** to see changes made outside the dashboard.
+**Save** (⌘S or Ctrl+S) skips empty rows and writes [pending.json](../dev/animation-requests/pending.json) in this Git checkout. You can review and commit that file like any other change. Saving does not commit, push or start an AI job. Other Wi-Fi devices can read the list. Use **Reload** to see changes made outside the dashboard.
 
 When you ask an AI to implement requests, it keeps the exact title and can rewrite or expand the other fields. It removes each request from the list once the animation is implemented and tested. Finished animations appear in the main catalogue.
 

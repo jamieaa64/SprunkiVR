@@ -1,136 +1,193 @@
 import { groups } from '../src/characters/actions/clips.mjs'
 
-export function animationRequests({ byId, element, writable, refresh }) {
+export function animationRequests({ byId, writable, refresh }) {
   const endpoint = '/__dev/animation-requests'
-  const editor = byId('request-editor')
-  const form = byId('request-form')
-  const fields = form.elements
   const list = byId('request-list')
   const status = byId('request-status')
   const save = byId('save-requests')
   const reload = byId('reload-requests')
   const create = byId('new-request')
-  let saved, editing
-  let items = []
+  const undo = byId('undo-request')
+  let saved, removed
   let busy = false
 
-  const dirty = () => saved && JSON.stringify(items) !== JSON.stringify(saved.items)
+  function read(row) {
+    const value = (field) => row.querySelector('[name=' + field + ']').value
+    return {
+      title: value('title'),
+      synonyms: value('synonyms')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      group: value('group').trim(),
+      description: value('description'),
+    }
+  }
+
+  // A spare row is for typing, never an empty request in the Git file.
+  const filled = (item) => item.title || item.synonyms.length || item.group || item.description
+  const entries = () => Array.from(list.rows, read).filter(filled)
+  const dirty = (items = entries()) =>
+    saved && JSON.stringify(items) !== JSON.stringify(saved.items)
+
   function message(text, problem = false) {
     status.textContent = text
     status.classList.toggle('problem', problem)
   }
 
-  function edit(index) {
-    editing = index
-    const item = items[index]
-    byId('editor-title').textContent = item ? 'Edit animation' : 'New animation'
-    byId('add-request').textContent = item ? 'Update list' : 'Add to list'
-    fields.title.value = item?.title ?? ''
-    fields.title.setCustomValidity('')
-    fields.group.value = item?.group ?? ''
-    fields.description.value = item?.description ?? ''
-    fields.synonyms.value = item?.synonyms.join(', ') ?? ''
-    const options = new Set([...groups, ...items.map((row) => row.group).filter(Boolean)])
-    byId('request-groups').replaceChildren(...Array.from(options, (name) => new Option(name, name)))
-    editor.showModal()
-    fields.title.focus()
+  function update(changed = false) {
+    const items = entries()
+    const modified = dirty(items)
+    const canEdit = writable() && saved && !busy
+    save.disabled = !canEdit || !modified
+    undo.hidden = !removed
+    byId('pending-count').textContent = items.length + ' pending'
+    if (changed) return message(modified ? 'Unsaved changes' : 'Up to date')
+    create.disabled = !canEdit
+    reload.disabled = busy
+    undo.disabled = busy
+    for (const field of list.querySelectorAll('input, textarea')) field.readOnly = !canEdit
+    for (const button of list.querySelectorAll('button')) button.disabled = !canEdit
   }
 
-  function render() {
-    const canEdit = writable() && !!saved && !busy
-    create.disabled = !canEdit
-    save.disabled = !canEdit || !dirty()
-    reload.disabled = busy
-    byId('pending-count').textContent = 'Pending (' + items.length + ')'
-    list.replaceChildren()
-    if (!saved) return
-    if (!items.length) {
-      const empty = element('article', '', 'empty')
-      empty.append(element('h2', 'No animations waiting'))
-      if (writable()) empty.append(element('p', 'Choose New to add your first idea.'))
-      list.append(empty)
+  function addRow(item = {}) {
+    const row = byId('request-row').content.firstElementChild.cloneNode(true)
+    for (const field of row.querySelectorAll('[name]')) {
+      const value = item[field.name]
+      field.value = Array.isArray(value) ? value.join(', ') : (value ?? '')
     }
-    items.forEach((item, index) => {
-      const row = element('div', '', 'record')
-      const info = element('div', '', 'request-info')
-      info.append(element('b', item.title))
-      if (item.group) info.append(element('span', item.group))
-      if (item.synonyms.length) info.append(element('small', 'Synonyms · ' + item.synonyms.join(', ')))
-      if (item.description) info.append(element('p', item.description))
-      row.append(info)
-      if (writable()) {
-        const change = element('button', 'Edit')
-        const remove = element('button', 'Remove')
-        change.disabled = remove.disabled = busy
-        change.onclick = () => edit(index)
-        remove.onclick = () => {
-          if (!confirm('Remove “' + item.title + '” from the list?')) return
-          items.splice(index, 1)
-          changed()
-        }
-        row.append(change, remove)
-      }
-      list.append(row)
+    row.querySelector('button').hidden = !writable()
+    list.append(row)
+    return row
+  }
+
+  function numberRows() {
+    Array.from(list.rows).forEach((row, i) => {
+      row.querySelector('th').textContent = i + 1
+      row.querySelector('button').setAttribute('aria-label', 'Remove row ' + (i + 1))
     })
   }
 
-  function changed() {
-    render()
-    message(dirty() ? 'Unsaved changes' : 'Up to date')
+  function suggestions() {
+    const options = new Set([
+      ...groups,
+      ...entries()
+        .map((row) => row.group)
+        .filter(Boolean),
+    ])
+    byId('request-groups').replaceChildren(...Array.from(options, (name) => new Option(name, name)))
+  }
+
+  function nextRow(row) {
+    const next = row?.nextElementSibling || addRow()
+    numberRows()
+    next.querySelector('input').focus()
+  }
+
+  function validate() {
+    const titles = new Set()
+    for (const row of list.rows) {
+      const item = read(row)
+      if (!filled(item)) continue
+      const key = item.title.trim().toLowerCase()
+      if (!key || titles.has(key)) {
+        const input = row.querySelector('input')
+        message(
+          'Row ' + (row.sectionRowIndex + 1) + (key ? ' has a duplicate title' : ' needs a title'),
+          true,
+        )
+        input.focus()
+        input.select()
+        return false
+      }
+      titles.add(key)
+    }
+    return true
   }
 
   async function sync(write = false) {
-    if (busy) return
+    if (busy || (write && (save.disabled || !validate()))) return
     busy = true
-    render()
+    update()
     message(write ? 'Saving…' : 'Loading…')
     try {
-      const response = await fetch(endpoint, write ? {
-        method: 'POST',
-        headers: { 'X-Sprunki': 'dashboard', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: saved.version, items }),
-      } : {})
+      const response = await fetch(
+        endpoint,
+        write
+          ? {
+              method: 'POST',
+              headers: { 'X-Sprunki': 'dashboard', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ version: saved.version, items: entries() }),
+            }
+          : {},
+      )
       if (!response.ok) throw Error(await response.text())
       saved = await response.json()
-      items = saved.items.slice()
+      removed = undefined
+      list.replaceChildren()
+      saved.items.forEach(addRow)
+      if (writable()) {
+        const blank = addRow()
+        if (write || !saved.items.length) blank.querySelector('input').focus()
+      }
+      numberRows()
+      suggestions()
       message(!writable() ? 'View only on Wi-Fi' : write ? 'List saved' : 'Up to date')
       if (write) refresh().catch(() => message('List saved. Could not refresh Git status.'))
     } catch (error) {
       message(error.message, true)
     } finally {
       busy = false
-      render()
+      update()
     }
   }
 
-  create.onclick = () => edit(items.length)
-  byId('cancel-request').onclick = () => editor.close()
-  fields.title.oninput = () => fields.title.setCustomValidity('')
-  form.onsubmit = (event) => {
-    event.preventDefault()
-    const title = fields.title.value
-    const key = title.trim().toLowerCase()
-    const duplicate = items.some((item, i) => i !== editing && item.title.trim().toLowerCase() === key)
-    if (!key || duplicate) {
-      fields.title.setCustomValidity(duplicate ? 'This title is already in the list.' : 'Enter a title.')
-      fields.title.reportValidity()
-      return
+  create.onclick = () => nextRow()
+  list.oninput = () => update(true)
+  list.onchange = (event) => {
+    if (event.target.name === 'group') suggestions()
+  }
+  list.onkeydown = (event) => {
+    if (!writable() || busy || event.isComposing || event.shiftKey || !event.target.name) return
+    const row = event.target.closest('tr')
+    const tabFromLast =
+      event.key === 'Tab' &&
+      event.target.name === 'description' &&
+      !row.nextElementSibling &&
+      filled(read(row))
+    if (event.key === 'Enter' || tabFromLast) {
+      event.preventDefault()
+      nextRow(row)
     }
-    items[editing] = {
-      title,
-      synonyms: fields.synonyms.value.split(',').map((s) => s.trim()).filter(Boolean),
-      group: fields.group.value.trim(),
-      description: fields.description.value,
-    }
-    editor.close()
-    changed()
+  }
+  list.onclick = (event) => {
+    const button = event.target.closest('button')
+    if (!button || !writable() || busy) return
+    const row = button.closest('tr')
+    removed = { index: row.sectionRowIndex, row }
+    row.remove()
+    if (!list.rows.length) addRow()
+    numberRows()
+    update(true)
+  }
+  undo.onclick = () => {
+    list.insertBefore(removed.row, list.rows[removed.index] ?? null)
+    removed = undefined
+    numberRows()
+    update(true)
   }
   save.onclick = () => sync(true)
+  byId('new-animations').onkeydown = (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      sync(true)
+    }
+  }
   reload.onclick = () => {
     if (!dirty() || confirm('Discard unsaved changes and reload the saved list?')) sync()
   }
   window.addEventListener('beforeunload', (event) => {
-    if (!dirty() && !editor.open) return
+    if (!dirty()) return
     event.preventDefault()
     event.returnValue = true
   })

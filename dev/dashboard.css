@@ -177,32 +177,52 @@ main:has(#game-menu:not([hidden])) {
 .game-info a, #usage a { display: inline-block; margin: 4px 8px 4px 0; padding: 5px 11px; border-radius: 8px; background: #f2efff; font-weight: 600 }
 .game-info code { display: block; margin: 12px 0 }
 #animations .row:first-child { margin-bottom: 20px }
-#new-animations > .row { margin-top: 14px }
-#save-requests { margin-left: 0 }
-.request-toolbar { border-top: 1px solid var(--line); padding: 18px 0 12px }
+.request-bar { position: sticky; top: 0; z-index: 1; background: #f5f5fb; gap: 10px; padding: 12px 0 }
+.request-bar .primary { margin-left: 0; padding: 10px 22px }
+.request-bar + p { margin-top: 0 }
 #request-status { font-size: 14px; color: var(--accent); overflow-wrap: anywhere }
 #request-status.problem { color: #9d2039 }
-#request-list { margin-bottom: 16px }
-#request-list .record { align-items: start; gap: 10px }
-.request-info { flex: 1 1 340px; overflow-wrap: anywhere }
-.request-info b { font-size: 18px; white-space: pre-wrap }
-.request-info p { margin: 6px 0 0; white-space: pre-wrap }
-.request-info span { display: inline-block; font-size: 13px; color: #5632c4; background: #ede8ff;
-  margin-left: 12px; padding: 3px 9px; border-radius: 7px; vertical-align: 2px }
-#request-list .empty { padding: 40px 16px; text-align: center; border-style: dashed }
-#request-list .empty p { margin-bottom: 0 }
-#request-editor { width: min(500px, 94%); padding: 0; color: inherit; border: 0; border-radius: 16px }
-#request-editor::backdrop { background: #211d4166 }
-#request-form { margin: 0; display: grid; gap: 16px; border: none }
-#request-form label { display: grid; gap: 5px; font-weight: 600; min-width: 0 }
-#request-form input, #request-form textarea { font: inherit; font-weight: 400; width: 100%; min-width: 0 }
-#request-form textarea { color: inherit; padding: 9px 14px; border: 1px solid #cdcbe1;
-  border-radius: 9px; resize: vertical }
-#request-form :is(input, textarea):focus { outline: 2px solid var(--accent) }
-@media(max-width:560px) {
-  #new-animations h1 { width: 100% }
-  #save-requests { margin-left: auto }
-  #request-status { order: 3; width: 100% }
+.request-sheet { background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 10px }
+.request-sheet table { table-layout: fixed; border-spacing: 0; width: 100%; text-align: left }
+.request-sheet thead { background: #eeeafb; color: #4d4076; font-size: 14px }
+.request-sheet :is(th, td) { padding: 0; border-bottom: 1px solid var(--line); vertical-align: top }
+.request-sheet th { padding: 10px 12px }
+.request-sheet tr > :first-child, .request-sheet tr > :last-child { width: 44px; text-align: center; padding-inline: 0 }
+.request-sheet th:nth-child(2) { width: 22% }
+.request-sheet th:nth-child(3) { width: 23% }
+.request-sheet th:nth-child(4) { width: 18% }
+.request-sheet tbody th { font-weight: 500; color: #716c88; background: #faf9ff }
+.request-sheet tbody tr:focus-within th { background: #eae3ff; color: var(--accent) }
+.request-sheet td { border-left: 1px solid var(--line) }
+.request-sheet label { display: block }
+.request-sheet label span { position: absolute; clip-path: inset(50%) }
+.request-sheet :is(input, textarea) {
+  display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 0;
+  font: inherit; line-height: 22px; color: inherit; background: transparent;
+}
+.request-sheet textarea { field-sizing: content; resize: vertical; min-height: 44px }
+.request-sheet [name=title] { font-weight: 600 }
+.request-sheet :is(input, textarea)::placeholder { color: #89859c; font-weight: 400 }
+.request-sheet :is(input, textarea):focus { outline: 2px solid var(--accent); outline-offset: -2px }
+.request-sheet button { border: 0; padding: 0 14px; background: transparent; color: var(--accent); height: 44px }
+.request-sheet .remove-request { color: #77718e; width: 100%; font-size: 21px; font-weight: 400 }
+.request-sheet .remove-request:hover { color: #ab2145; background: #fff1f5 }
+#new-request { display: inline-flex; align-items: center; gap: 8px; height: 48px }
+#new-request span { font-size: 23px; font-weight: 400 }
+#new-request:hover { background: #f4f1ff }
+#pending-count { margin-left: auto; padding-right: 14px }
+@media(max-width:780px) {
+  .request-bar h1 { width: 100% }
+  #request-status { margin-right: auto }
+  #request-keys, .request-sheet thead { display: none }
+  .request-sheet :is(table, tbody) { display: block }
+  .request-sheet tr { display: grid; grid-template-columns: 32px minmax(0,1fr) 40px; border-bottom: 2px solid var(--line) }
+  .request-sheet tr > :first-child, .request-sheet tr > :last-child { width: auto; grid-row: 1 / 5; border-bottom: none }
+  .request-sheet tr > :last-child { grid-column: 3; padding: 0 }
+  .request-sheet td:nth-last-child(2) { border-bottom: none }
+  .request-sheet label { display: grid; align-items: center; grid-template-columns: 86px minmax(0,1fr) }
+  .request-sheet label span { position: static; clip-path: none; color: #63598a; font-size: 12px; padding-left: 10px }
+  .request-sheet :is(input, textarea) { font-size: 16px; padding-inline: 8px }
 }
 #description p { margin: .65em 0 }
 #description b, #example b, #notes b { color: #211d41 }
