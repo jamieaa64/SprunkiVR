@@ -4,11 +4,10 @@ import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { model } from './model.js'
 
-const profiles = import.meta.glob('../docs/characters/*.md', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const profiles = import.meta.glob(
+  ['../docs/characters/*.md', '!../docs/characters/AGENTS.md'],
+  { query: '?raw', import: 'default', eager: true },
+)
 const notes = (id) => profiles['../docs/characters/' + id + '.md']
 const byId = (id) => document.getElementById(id)
 const make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text })

@@ -11,7 +11,7 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 
 ## Project history
 
-The Sprunki project archive was downloaded from a listing on wolf-hal.itch.io on 1 December 2025. This identifies the download location only. The costumes, icons and sounds were organised for Sprunki Blaster that day. SprunkiVR later used the same material. The [import script](scripts/import-band.mjs) selects and renames files from the extracted project. The [asset notes](README.md#assets-and-timing) describe how the game uses them.
+The Sprunki project archive was downloaded from a listing on wolf-hal.itch.io on 1 December 2025. This identifies the download location only. The costumes, icons and sounds were organised for Sprunki Blaster that day. SprunkiVR later used the same material. The [import script](scripts/import-band.mjs) selects and renames files from the extracted project. The [asset notes](docs/development.md#assets-and-timing) describe how the game uses them.
 
 [IrfantheRobloxDeveloper’s downloadable Sprunki project](https://irfanismalay.itch.io/sprunki-reborn-downloadable-sb3) is a related edition for people exploring the Scratch project. Its listing has not been verified as the exact revision used here.
 

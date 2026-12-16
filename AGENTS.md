@@ -7,31 +7,50 @@ Start each new feature on a fresh `codex/<feature>` branch from the latest `main
 | Address | What it runs |
 | --- | --- |
 | [sprunkivr.org](https://sprunkivr.org) | Production from `main` |
-| [dev.sprunkivr.org](https://dev.sprunkivr.org) | The one feature branch currently selected for testing on Quest, tablet and desktop |
-| [local.sprunkivr.org](https://local.sprunkivr.org) | The shared Quest bookmark redirects to the Mac on HTTPS port 4443 for both `npm run quest` and `npm run local`. |
+| [dev.sprunkivr.org](https://dev.sprunkivr.org) | One feature branch selected for shared testing on Quest, tablet and desktop |
+| [local.sprunkivr.org](https://local.sprunkivr.org) | A redirect to the Mac on HTTPS port 4443 for either `npm run quest` or `npm run local` |
 
-## Start and test a feature
+Check `git status -sb`, `git worktree list` and the latest GitHub `main` commit before branching. Local `main` may contain unpublished changes. Leave other chats’ checkouts, uncommitted work and servers intact. If the active checkout is busy, create a separate worktree at the verified commit. Run commands from the intended repository root and check the branch before committing.
 
-1. Check `git status -sb`, `git worktree list` and the latest GitHub `main` commit. Other chats may have separate checkouts. Preserve their work. Create the branch from the verified main commit even if this checkout is still on the previous feature.
-2. Run `npm run build`, `npm test` and the relevant browser tests from [package.json](package.json). Distinguish emulator checks from testing on a physical Quest.
-3. Use plain `git add <paths> && git commit` with a descriptive subject and detailed bullets explaining what changed and why. For commands that require authentication, including pushes, give the user the exact terminal commands and let them run them. Never ask for passwords or put secrets in Git.
-4. Keep the existing preview available until the new feature is ready for shared testing. A push can trigger a deployment, so check preview protection first.
+## Find the right owner
+
+Read the instructions along the path to each file you edit. Use [the developer guide](docs/development.md) for the code map and [the play guide](docs/playing.md) for player-visible behaviour. Keep automation instructions in `AGENTS.md` and human guides in `docs/`.
+
+| Change | Start here |
+| --- | --- |
+| Launcher, WebXR, music or build targets | [src](src/AGENTS.md) |
+| New game, City activity or input | [arcade](src/arcade/AGENTS.md) and [adding a game](docs/adding-a-game.md) |
+| Pack, model, recording or move | [characters](src/characters/AGENTS.md), [actions](src/characters/actions/AGENTS.md), [art](public/AGENTS.md) and [audio](audio/AGENTS.md) |
+| Profiles or multiplayer | [social](src/social/AGENTS.md), [API](api/AGENTS.md) and [server](server/AGENTS.md) |
+| Local dashboard or packaging | [dev](dev/AGENTS.md), [scripts](scripts/AGENTS.md) and [release checks](docs/releases.md#verification) |
+| Player help, reference material or tests | [docs](docs/AGENTS.md) and [tests](tests/AGENTS.md) |
+
+## Preserve the shared contracts
+
+- Keep the launcher and standalone games in the same source tree. Register content once and check both entrances. Keep local dashboard code and the emulator out of web and itch.io builds.
+- Keep save keys, pack slots, action IDs and network meanings stable. Validate old saves before rewriting them. Test switching profiles and returning to the picker.
+- Preserve the adult check for Phase 2 and multiplayer. Keep typed commands and missed words on the device. Use only the public initials J and E. Keep personal details out of assets, examples, screenshots and commits.
+- Read [CREDITS.md](CREDITS.md) before importing or shipping material. Original code is GPL-2.0-or-later. Contributors’ original 3D art and animation use CC BY-SA 2.0. Track upstream rights separately. Record sources and changes, keep applicable notices and provide matching source with releases. Flag unclear redistribution rights.
+
+## Test and commit
+
+Use `npm ci` in a fresh checkout. Run `npm test`, `npm run build` and the [relevant browser checks](tests/AGENTS.md). Report the commands run and distinguish Chrome, emulated VR and physical headset checks. Inspect the staged diff. Use plain `git add <paths> && git commit` with a descriptive subject and detailed bullets explaining the request, approach, reasons and verification. Give the user exact commands for pushes and other authenticated operations. Never request a password or store a secret in the repository.
 
 ## Switch the local Quest build
 
-Keep every headset test on [local.sprunkivr.org](https://local.sprunkivr.org/) using port 4443. Prepare the selected checkout first. Identify the current listener and its working directory before stopping the previous SprunkiVR Quest server. Leave unrelated processes alone. Start the selected checkout on 4443 and verify the shortcut serves that build. Keep other worktree previews on loopback.
+Prepare the selected checkout first. Identify the current listener on 4443 and its working directory. Stop only the previous SprunkiVR Quest server when switching. Start the chosen checkout on 4443 and verify the shared bookmark serves it. Use loopback and separate ports for other worktrees. See [Quest setup](docs/quest.md).
 
 ## Switch the shared preview
 
-- In the SprunkiVR Vercel project, check the current branch assignments for both `dev` and `local`. Record the previous targets for rollback. Leave the production branch and Namecheap DNS alone.
-- **Before deploying the new preview**, verify that its Preview environment includes `SPRUNKI_PREVIEW_PASSWORD`, `SPRUNKI_PREVIEW_SIGNING_KEY` and `REDIS_URL`. Check scopes without revealing values. The first two were originally scoped to `codex/city-world`. A domain change alone does not transfer those settings. Keep secrets restricted to trusted builds.
-- Check [preview access](server/preview-access.mjs) and [its tests](tests/preview-access.test.mjs) for branch-specific assumptions. The original City branch has an explicit guard. Check how the new branch’s generated URL will be protected too.
-- Have the user push the feature branch. Verify the intended commit on GitHub and Vercel. Redeploy if the environment settings changed after the build. Check that the generated preview URL asks for the PIN.
-- Assign `dev.sprunkivr.org` to the feature’s Git branch in Vercel so subsequent pushes update that address. Verify the signed-out PIN screen, the launcher with Dev tools collapsed after sign-in, and the unchanged public launcher. Let the user enter the PIN. If the switch fails, restore the previous working preview.
-- If `local.sprunkivr.org` points at a branch being retired, reassign it to a deployment with the [local redirect](vercel.json) and verify its destination before removing the old branch. The redirect should still lead to the Mac.
+Keep the working preview until a replacement is ready. Follow [the hosting checklist](docs/hosting.md#switch-the-shared-preview).
+
+1. Record the Vercel branch assignments for both `dev` and `local` for rollback. Leave Namecheap DNS and the production branch alone.
+2. Before a push can trigger a build, verify the selected trusted Preview branch has `SPRUNKI_PREVIEW_PASSWORD`, `SPRUNKI_PREVIEW_SIGNING_KEY` and `REDIS_URL`. Inspect scopes without revealing values. Check [the guard](server/preview-access.mjs) and [its tests](tests/preview-access.test.mjs). Generated URLs can be public if a new branch lacks preview settings.
+3. Have the user push. Match GitHub and Vercel to the intended commit. Redeploy if settings changed after the build. Verify the generated URL asks for the PIN when signed out, then assign `dev.sprunkivr.org` to the feature branch so later pushes follow it.
+4. Check the shared PIN prompt, let the user sign in and verify the launcher opens with tools collapsed. Check the public launcher is unchanged. Restore the previous assignment if the switch fails.
 
 ## Release and retire
 
-Once the user is happy and asks to release, merge the tested feature into `main` in the main checkout. Fast-forward when possible. If main has advanced, merge it into the shared feature branch and retest before release. Avoid rewriting published history.
+Only release when requested. If `main` advanced, merge it into the shared branch and retest. Avoid rewriting published history. Merge the tested revision into `main` in its checkout, fast-forwarding when possible. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
 
-Have the user run `git push origin main`. Verify GitHub and the production deployment against the release commit. Keep the previous preview until the next feature takes over. Check both domain assignments and active worktrees before cleanup. Only delete branches or worktrees when the user requests it.
+Keep the preview until its replacement is ready. Before retiring a branch, check both domain assignments and active worktrees. If necessary move `local` to a deployment with [the redirect](vercel.json) and verify its destination. Delete branches and worktrees only on request.

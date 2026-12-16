@@ -1,0 +1,7 @@
+# Launcher and shared runtime
+
+- `main.ts` coordinates the stage, arcade and profile changes. `library.ts` presents the picker and `launcher-settings.ts` owns settings. Keep parental checks on every entry path, including locked game shortcuts.
+- `runtime.ts` owns the renderer and frame loop. Use `tracking.ts` for controller and hand input. Clear grabs on lost tracking, cancellation and exit. Keep the same interaction available by mouse and touch. Avoid allocating geometry, materials or textures per frame. Check shared ownership in `release-graphics.ts` before disposing anything.
+- The band follows the Web Audio clock in `music.ts`. Preserve the immediate first voice, queued later starts and silence for meadow visitors. Keep mute and device selection in the shared audio path. Leave microphone permission disabled.
+- Define target names, covers, packs and music in `targets.mjs`. Keep local guide data under `describe &&`. Maintain the compile-time `__GAME__` branches in `main.ts` and `arcade/index.ts`. Check [standalone packaging](../docs/releases.md) after changing imports.
+- Follow [arcade](arcade/AGENTS.md), [characters](characters/AGENTS.md) or [social](social/AGENTS.md) for their contracts. Rebuild and run `npm run test:browser` for stage changes. Use `test:settings`, `test:audio`, `test:render` and `test:motion` as appropriate. Check both eyes and physical headset comfort separately.
