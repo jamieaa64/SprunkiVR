@@ -11,7 +11,12 @@ const palette = icing.map((c) => new T.Color(c))
 const sponge = new T.Color('#ffce77'),
   crust = new T.Color('#e89540')
 const count = n * n
-type Layer = { depth: Float32Array; colour: Uint8Array; placed: number }
+type Layer = {
+  shape: number
+  depth: Float32Array
+  colour: Uint8Array
+  toppings: { item: T.Object3D; y: number }[]
+}
 export type Brush = { colour: number; radius: number; topping: number }
 
 function mask(shape: number) {
@@ -73,12 +78,9 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     for (let i = 0; i < count; i++) pos.setY(i, heights[i] + depth[i])
     dirty = true
   }
-  function reset(next = shape) {
+  function setBase(next: number) {
     shape = next
-    stroke = last = undefined
-    undo.length = 0
     pieces.clear()
-    tray.clear()
     if (!cases.has(shape)) cases.set(shape, base(shape))
     pieces.add(cases.get(shape)!)
     const key = Math.max(0, shape)
@@ -109,6 +111,48 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     indices.set(triangles)
     indices.needsUpdate = true
     geom.setDrawRange(0, triangles.length)
+  }
+  function reset(next = shape) {
+    stop()
+    undo.length = 0
+    tray.clear()
+    setBase(next)
+    refresh()
+    flush()
+  }
+  function remember(): Layer {
+    const layer = {
+      shape,
+      depth: depth.slice(),
+      colour: rgb.slice(),
+      toppings: tray.children.map((item) => ({ item, y: item.position.y })),
+    }
+    undo.push(layer)
+    if (undo.length > 48) undo.shift()
+    return layer
+  }
+  function reshape(next: number) {
+    stop()
+    if (next === shape) return
+    const before = remember()
+    const oldEdge = edge
+    setBase(next)
+    // All treats share counter coordinates. Keep the overlap without stretching
+    // the pattern. Only taper icing where the new edge is closer than the old one.
+    for (let i = 0; i < count; i++) {
+      if (!edge[i] || !oldEdge[i] || !before.depth[i]) continue
+      depth[i] = before.depth[i] * Math.min(1, edge[i] / oldEdge[i])
+      const k = 3 * i
+      rgb[k] = before.colour[k]
+      rgb[k + 1] = before.colour[k + 1]
+      rgb[k + 2] = before.colour[k + 2]
+    }
+    for (const { item } of before.toppings) {
+      const { x, z } = item.position
+      const y = height(x, z)
+      if (y < 0) tray.remove(item)
+      else item.position.y = y
+    }
     refresh()
     flush()
   }
@@ -135,9 +179,14 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     stop()
     const prev = undo.pop()
     if (!prev) return
+    if (prev.shape !== shape) setBase(prev.shape)
     depth = prev.depth
     rgb.set(prev.colour)
-    while (tray.children.length > prev.placed) tray.remove(tray.children.at(-1)!)
+    tray.clear()
+    for (const { item, y } of prev.toppings) {
+      item.position.y = y
+      tray.add(item)
+    }
     refresh()
   }
   function height(x: number, z: number, before = false) {
@@ -184,11 +233,7 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     const len2 = dx * dx + dz * dz
     if (last && len2 < (topping < 0 ? 0.005 : topping === 0 ? 0.16 : 0.235) ** 2) return false
     if (topping >= 0 && tray.children.length >= 96) return false
-    if (!stroke) {
-      stroke = { depth: depth.slice(), colour: rgb.slice(), placed: tray.children.length }
-      undo.push(stroke)
-      if (undo.length > 48) undo.shift()
-    }
+    if (!stroke) stroke = remember()
     last = vec(x, y, z)
     if (topping >= 0) {
       const m = candies[topping].clone()
@@ -292,6 +337,7 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
     hit,
     paint,
     reset,
+    reshape,
     flush,
     stop,
     revert,
@@ -303,7 +349,7 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
       return shape
     },
     get decorated() {
-      return !!undo.length || !!tray.children.length || depth.some((d) => d > 0)
+      return !!tray.children.length || depth.some((d) => d > 0)
     },
   }
 }

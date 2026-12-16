@@ -156,7 +156,7 @@ export function bakery(
       react('Tap to add!', 570)
     } else if (id === 'biscuit' || id === 'cupcake') {
       const next = id === 'cupcake' ? -1 : Math.max(0, cake.shape)
-      if (next !== cake.shape) cake.reset(next)
+      cake.reshape(next)
       react(next < 0 ? 'Cupcake!' : 'Pick a cutter!', 462)
     }
     highlight()
@@ -171,9 +171,8 @@ export function bakery(
     if (held < 0 || press || !dragging) return
     dragging = false
     if (overDough) {
-      if (cake.shape < 0) cake.reset(0)
       press = 0.56
-      tools.hand.position.set(0, 0.56, 0)
+      tools.hand.position.set(0, cake.shape < 0 ? 0.98 : 0.56, 0)
       react('Cut!', 365)
     } else {
       tools.hand.position.set(0, cake.shape < 0 ? 0.98 : 0.48, 0)
@@ -245,9 +244,10 @@ export function bakery(
       const prev = press
       press = Math.max(0, press - dt)
       const t = 1 - press / 0.56
-      tools.hand.position.y = 0.56 - 0.4 * Math.sin(t * Math.PI)
+      const extra = cake.shape < 0 ? 0.42 * (1 - T.MathUtils.smoothstep(t, 0, 0.42)) : 0
+      tools.hand.position.y = 0.56 + extra - 0.4 * Math.sin(t * Math.PI)
       if (prev > 0.32 && press <= 0.32) {
-        cake.reset(held)
+        cake.reshape(held)
         sound(276, 610, 0.16)
         say(shapes[held] + '!')
       }
