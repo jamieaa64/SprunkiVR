@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
-const server = await preview({ preview: { host: '127.0.0.1', port: 4195 } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 4195, strictPort: false } })
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await b.newPage({ viewport: { width: 1360, height: 824 }, hasTouch: true })
@@ -190,7 +190,7 @@ try {
   await page.reload()
   await click('cards')
   assert.equal((await saved()).xp, earned.xp)
-  assert.equal(await page.locator('#card-19').count(), 0)
+  assert.equal(await page.locator('#card-19').count(), 1)
   await click('album-back')
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)

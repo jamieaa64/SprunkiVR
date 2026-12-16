@@ -113,6 +113,10 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
   })
   const misses = missedWords()
   const session = sessionLog()
+  document.addEventListener('sprunkivr:dev-off', () => {
+    session.recording = session.recordingMisses = session.assist = false
+    session.clear()
+  })
   let me: Star = 'oren',
     pair = false,
     clock = 0,

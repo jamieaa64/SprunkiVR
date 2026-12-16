@@ -188,7 +188,7 @@ try {
   await page.reload()
   await click('other')
   await click('city')
-  assert.equal(await labels.count(), 19)
+  assert.equal(await labels.count(), 20)
   assert.equal((await readTown()).units.length, 3)
   console.log(
     'Blaster transformation, both heroes, platform controls, zoning, adding rail, both rides and reload passed',
@@ -260,7 +260,7 @@ try {
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   await menuTap(451, 460) // Meadow Hop is the second of four games.
-  await unlockXR()
+  assert.equal(await page.locator('#key-1').count(), 0)
   await press(-0.53, 1.9, -1.4)
   assert.match(await page.innerText('#game-title'), /Meadow Hop/)
   await page.evaluate(() => (quest.primaryInputMode = 'hand'))

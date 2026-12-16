@@ -501,6 +501,10 @@ async function start() {
       }
     | undefined
   restore()
+  if (menu.phaseAllowed) {
+    enabled = true
+    blackTile()
+  }
   layout()
   function grab(id: Control, ray: T.Ray) {
     if (drag) return

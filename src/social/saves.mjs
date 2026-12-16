@@ -33,7 +33,9 @@ export function packTown(save) {
     save.people,
     save.plots
       .slice(0, (save.land + 1) * area)
-      .map(({ type, progress }) => pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)))
+      .map(({ type, progress }) =>
+        pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)),
+      )
       .join(''),
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
@@ -88,7 +90,9 @@ function readCity(save) {
   }
   const homes = Array.from({ length: cast.length }, (_, i) => {
     const id = Array.isArray(save.homes) ? save.homes[i] : -1
-    return integer(id, 0, owned - 1) && plots[id].type === 'home' && plots[id].progress === 1 ? id : -1
+    return integer(id, 0, owned - 1) && plots[id].type === 'home' && plots[id].progress === 1
+      ? id
+      : -1
   })
   return {
     version: 3,
@@ -193,7 +197,9 @@ export function profiles(doc = document) {
       hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= campaignDistance ? raw.hop : 0,
       kit: readKit(raw?.kit),
       blaster:
-        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags ? raw.blaster : 0,
+        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags
+          ? raw.blaster
+          : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,
       cityNames: raw?.cityNames === true,
@@ -207,6 +213,45 @@ export function profiles(doc = document) {
   }
   return {
     list,
+    get permissions() {
+      const value = read('sprunkivr_controls')
+      return { phase: value?.phase === true, multiplayer: value?.multiplayer === true }
+    },
+    savePermissions(phase, multiplayer) {
+      return write('sprunkivr_controls', {
+        phase: phase === true,
+        multiplayer: multiplayer === true,
+      })
+    },
+    clearGameData() {
+      let ok = true
+      try {
+        for (const name of [
+          'sprunkivr_controls',
+          'sprunkivr_slot',
+          ...list.map((_, i) => key(i)),
+        ]) {
+          doc.cookie =
+            name +
+            '=; Max-Age=0; Path=/; SameSite=Strict' +
+            (doc.location.protocol === 'https:' ? '; Secure' : '')
+          if (doc.cookie.split('; ').some((c) => c.startsWith(name + '='))) ok = false
+        }
+      } catch {
+        ok = false
+      }
+      try {
+        const storage = doc.defaultView?.localStorage
+        if (storage)
+          for (let i = storage.length - 1; i >= 0; i--) {
+            const k = storage.key(i)
+            if (k?.startsWith('sprunkivr.')) storage.removeItem(k)
+          }
+      } catch {
+        ok = false
+      }
+      return ok
+    },
     get active() {
       return active
     },

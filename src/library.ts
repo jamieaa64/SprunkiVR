@@ -1,3 +1,4 @@
+import { devRequest, requiresPhase, warning, requestPermission } from './launcher-settings'
 import * as T from 'three'
 import { shape } from './shape'
 import { createPortrait } from './characters'
@@ -34,7 +35,11 @@ function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Ca
   indexes.forEach((i, j) => {
     const offset = j - (indexes.length - 1) / 2
     const body = createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
-    body.position.set(offset * 0.436, -0.027 - 0.03 * Math.abs(offset), -Math.abs(offset) * 0.19 + 0.26)
+    body.position.set(
+      offset * 0.436,
+      -0.027 - 0.03 * Math.abs(offset),
+      -Math.abs(offset) * 0.19 + 0.26,
+    )
     body.rotation.set(0, -0.135 * offset, offset * -0.085)
     body.scale.setScalar(1.16 - 0.061 * Math.abs(offset))
     scene.add(body)
@@ -67,9 +72,10 @@ export function library(
       (location.hostname === '192.168.0.250' && location.port === '4443') ||
       (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && location.port === '5173'))
   let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
+  const permissions = book.permissions
   let other = false,
-    allowed = false,
-    multiplayer = false,
+    allowed = full && permissions.phase,
+    multiplayer = permissions.multiplayer,
     editing = false,
     fromPlayers = false,
     draftPhase = false,
@@ -79,24 +85,42 @@ export function library(
     error = false,
     x = 0,
     y = 0
+  let settings: '' | 'options' | 'pin' | 'clear' = ''
+  let fromSettings = false,
+    focusSetting = '',
+    settingsMessage = '',
+    saveWarning = false
+  let devEnabled = devSite,
+    checking = false,
+    openGallery = false,
+    requestId = 0
   let choose: Mode | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
   const version = byId('version')
   const pad = byId('secret-pad')
   const drawer = byId('dev-drawer')
-  document.body.classList.toggle('dev-unlocked', devSite)
   function showTools(expand: boolean) {
     drawer.hidden = !expand
     version.textContent = expand ? 'Dev tools ▾' : 'Dev tools ▴'
     version.setAttribute('aria-expanded', String(expand))
   }
-  if (devSite) {
-    version.classList.add('studio-link')
-    version.setAttribute('aria-controls', drawer.id)
-    byId('dev-gallery').onclick = studio
+  const versionText = version.textContent
+  function setDev(on: boolean) {
+    devEnabled = on
+    document.body.classList.toggle('dev-unlocked', on)
+    version.classList.toggle('studio-link', on)
     showTools(false)
+    if (on) version.setAttribute('aria-controls', drawer.id)
+    else {
+      version.textContent = versionText
+      version.removeAttribute('aria-controls')
+      version.removeAttribute('aria-expanded')
+      document.dispatchEvent(new Event('sprunkivr:dev-off'))
+    }
   }
+  byId('dev-gallery').onclick = studio
+  setDev(devEnabled)
   let social = false
   let cards = false
   const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
@@ -120,10 +144,16 @@ export function library(
     unlock,
     () => !!pending,
     () => multiplayer,
-    () => gate(true),
+    () => gate(true, 'multi'),
     studio,
   )
+  function leaveSettings() {
+    requestId++
+    settings = settingsMessage = answer = ''
+    checking = fromSettings = openGallery = false
+  }
   function showPeople() {
+    leaveSettings()
     cards = false
     if (invitation && room.live) room.send({ type: 'menu' })
     social = true
@@ -144,7 +174,7 @@ export function library(
     cards = false
     social = false
     other = mode !== 'vanilla' && mode !== 'dino'
-    if ((night || mode === 'blaster' || mode === 'hop') && !allowed) {
+    if ((night || requiresPhase(mode)) && !allowed) {
       invitation = { mode, hero, pack }
       open = true
       gate()
@@ -176,10 +206,20 @@ export function library(
     picture?: string
     subtitle?: string
     lit?: boolean
+    locked?: boolean
   }
   let hits: { x: number; y: number; w: number; h: number; action: () => void }[] = []
   const ink = '#24314e'
-  function pill(x: number, y: number, w: number, h: number, bg: string, text = '', size = 44, fg = ink) {
+  function pill(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    bg: string,
+    text = '',
+    size = 44,
+    fg = ink,
+  ) {
     ctx.beginPath()
     ctx.roundRect(x, y, w, h, Math.min(50, h * 0.4))
     ctx.fillStyle = bg
@@ -194,7 +234,7 @@ export function library(
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
   function play(mode: Mode, hero: Player = 'E', pack = equipped()) {
-    if ((mode === 'hop' || mode === 'blaster') && !allowed) return
+    if (requiresPhase(mode) && !allowed) return
     if (room.live && (mode === 'city' || mode === 'studio')) return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
@@ -215,6 +255,7 @@ export function library(
     if (pending) launch(pending.mode, pending.hero)
   }
   function launch(mode: Mode, hero: Player, pack = equipped()) {
+    leaveSettings()
     pending = undefined
     social = false
     invitation = undefined
@@ -226,6 +267,7 @@ export function library(
     reflect()
   }
   function category(alt: boolean) {
+    leaveSettings()
     cards = false
     if (pending) {
       pending = undefined
@@ -253,6 +295,7 @@ export function library(
     editing = false
     allowed = draftPhase
     multiplayer = draftMulti
+    saveWarning = !book.savePermissions(allowed, multiplayer)
     enable(allowed)
     if (!multiplayer && room.state !== 'idle') return room.leave()
     if (invitation) {
@@ -261,9 +304,13 @@ export function library(
     }
     if (!allowed) choose = undefined
     if (fromPlayers) return showPeople()
+    if (fromSettings) return showSettings()
     reflect()
   }
-  function gate(players = false) {
+  function gate(players = false, focus = '') {
+    fromSettings = settings === 'options'
+    settings = ''
+    focusSetting = choose || invitation ? 'phase' : focus
     fromPlayers = players
     social = editing = false
     people.close()
@@ -274,7 +321,66 @@ export function library(
     challenge = true
     reflect()
   }
+  function showSettings(view: typeof settings = 'options', gallery = false) {
+    if (room.state !== 'idle') return
+    leaveSettings()
+    people.close()
+    settings = view
+    openGallery = gallery
+    social = cards = editing = challenge = false
+    choose = invitation = undefined
+    reflect()
+  }
+  function back() {
+    if (settings === 'options') return category(other)
+    if (settings || fromSettings) return showSettings()
+    if (fromPlayers || invitation) return showPeople()
+    category(other)
+  }
+  async function checkPin() {
+    const current = ++requestId
+    checking = true
+    const result = devRequest({ pin: answer })
+    answer = ''
+    reflect()
+    const message = await result
+    if (requestId !== current || settings !== 'pin') return
+    checking = false
+    if (message) {
+      settingsMessage = message
+      return reflect()
+    }
+    setDev(true)
+    if (openGallery) return studio()
+    showSettings()
+  }
+  async function clearData() {
+    if (checking) return
+    checking = true
+    const current = ++requestId
+    settingsMessage = 'Clearing game data…'
+    reflect()
+    const message = await devRequest({ logout: true })
+    if (current !== requestId) return
+    checking = false
+    setDev(false)
+    const ok = book.clearGameData()
+    if (!ok || (location.hostname === 'dev.sprunkivr.org' && message)) {
+      settingsMessage = !ok
+        ? 'Some saves could not be cleared. Check browser storage.'
+        : 'Preview sign-out unavailable. Reload to finish.'
+      return reflect()
+    }
+    location.reload()
+  }
   function input(digit: string) {
+    if (settings === 'pin') {
+      if (checking) return
+      settingsMessage = ''
+      answer = digit === 'Clear' ? '' : answer + digit
+      if (answer.length === 5) return void checkPin()
+      return reflect()
+    }
     if (!challenge) return
     error = false
     if (digit === 'Clear') answer = ''
@@ -293,10 +399,18 @@ export function library(
     reflect()
   }
   const atShelf = () =>
-    open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
+    open &&
+    full &&
+    !settings &&
+    !social &&
+    !cards &&
+    !choose &&
+    !challenge &&
+    !editing &&
+    room.state === 'idle'
   function studio() {
     if (room.state !== 'idle') return
-    document.body.classList.add('dev-unlocked')
+    if (!devEnabled) return showSettings('pin', true)
     people.close()
     pad.hidden = true
     launch('studio', 'oren')
@@ -306,7 +420,7 @@ export function library(
   }
   version.onclick = () => {
     if (!atShelf()) return
-    if (devSite) showTools(drawer.hidden)
+    if (devEnabled) showTools(drawer.hidden)
     else pad.hidden = !pad.hidden
   }
   for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
@@ -365,33 +479,71 @@ export function library(
       if (!e.repeat) people.key(e.key)
       return
     }
-    if (!open || !challenge || e.repeat) return
+    if (!open || e.repeat) return
+    if (e.key === 'Escape' && (settings || challenge || editing)) return back()
+    if (!challenge && settings !== 'pin') return
     if (/^\d$/.test(e.key)) input(e.key)
     if (e.key === 'Backspace') input('Clear')
-    if (e.key === 'Escape') category(other)
   })
   function entry(id: Mode, label: string, subtitle: string): Item {
     return {
       id,
       label,
-      subtitle,
+      subtitle: requiresPhase(id) && !allowed ? 'Phase 2 required' : subtitle,
+      locked: requiresPhase(id) && !allowed,
       picture: id,
       action() {
         if (id === 'city' || id === 'vanilla' || id === 'dino') play(id)
         else {
           choose = id
-          if ((id === 'blaster' || id === 'hop') && !allowed) gate()
+          if (requiresPhase(id) && !allowed) gate()
           else reflect()
         }
       },
     }
   }
   function items(): Item[] {
-    if (challenge)
+    if (settings === 'options')
+      return [
+        {
+          id: 'settings-phase',
+          label: 'Phase 2 gore  •  ' + (allowed ? 'On' : 'Off'),
+          lit: allowed,
+          action: () => gate(false, 'phase'),
+        },
+        {
+          id: 'settings-multi',
+          label: 'Multiplayer  •  ' + (multiplayer ? 'On' : 'Off'),
+          lit: multiplayer,
+          action: () => gate(false, 'multi'),
+        },
+        {
+          id: 'settings-dev',
+          label: 'Dev tools  •  ' + (devEnabled ? 'On' : 'Off'),
+          lit: devEnabled,
+          action() {
+            if (!devEnabled) return showSettings('pin')
+            setDev(false)
+            reflect()
+          },
+        },
+        {
+          id: 'settings-clear',
+          label: 'Clear all game cookies',
+          action: () => showSettings('clear'),
+        },
+        { id: 'settings-back', label: 'Back to games', action: back },
+      ]
+    if (settings === 'clear')
+      return [
+        { id: 'settings-cancel', label: 'Keep my saves', action: back },
+        { id: 'settings-confirm', label: 'Delete all game data', action: clearData },
+      ]
+    if (challenge || settings === 'pin')
       return ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Back', '0', 'Clear'].map((d) => ({
         id: 'key-' + d,
         label: d,
-        action: () => (d === 'Back' ? (fromPlayers ? showPeople() : category(other)) : input(d)),
+        action: () => (d === 'Back' ? back() : input(d)),
       }))
     if (editing)
       return [
@@ -415,7 +567,12 @@ export function library(
         },
         {
           id: 'parent-done',
-          label: room.live && !draftMulti ? 'Save & leave server' : 'Save & close',
+          label:
+            room.live && !draftMulti
+              ? 'Save & leave server'
+              : (choose || invitation) && draftPhase
+                ? 'Save & continue'
+                : 'Save & close',
           action: saveControls,
         },
       ]
@@ -456,10 +613,57 @@ export function library(
         id: 'phase',
         label: 'Parental Controls',
         lit: allowed || multiplayer,
-        action: () => gate(),
+        action: () => gate(false, 'phase'),
       })
     if (full) list.push({ id: 'cards', label: '★  My cards', action: showCards })
     return list
+  }
+  function instructions() {
+    if (settings === 'pin') return [settingsMessage || 'Enter the five-digit Dev tools code.']
+    if (settings === 'clear')
+      return [
+        settingsMessage ||
+          'This erases all three profiles, progress, cupcakes, settings and word history on this browser. It cannot be undone.',
+      ]
+    if (settings)
+      return [
+        saveWarning
+          ? 'Cookies are blocked. Changes may be temporary.'
+          : 'Parental controls apply to all three players on this browser.',
+      ]
+    if (challenge) {
+      if (focusSetting === 'phase' && (choose || invitation)) return [warning, requestPermission]
+      if (focusSetting === 'phase')
+        return [
+          'Phase 2 contains gore that may be unsuitable for children.',
+          'Ask a grown-up to solve the sum to change parental controls.',
+        ]
+      return [
+        focusSetting === 'multi'
+          ? 'Ask a grown-up to solve the sum to change multiplayer.'
+          : 'Ask a grown-up to solve the sum for parental controls.',
+      ]
+    }
+    if (editing) {
+      if (choose || invitation)
+        return [
+          draftPhase
+            ? 'Phase 2 is on. Save to continue.'
+            : 'This game requires Phase 2. Turn it on below, then save.',
+        ]
+      if (focusSetting === 'multi')
+        return ['Change Multiplayer below, then save for all three players.']
+      return [
+        'Phase 2 includes gore, scary images and sounds. Changes apply to all players on this browser.',
+      ]
+    }
+    return []
+  }
+  function required(id: string) {
+    return (
+      (id === 'allow-phase2' && focusSetting === 'phase') ||
+      (id === 'allow-multiplayer' && focusSetting === 'multi')
+    )
   }
   function draw() {
     hits = []
@@ -474,17 +678,18 @@ export function library(
       panel.scale.set(2.13, 1.598, 1)
       for (const alt of [false, true]) {
         const x = alt ? 745 : 13
+        const tabWidth = alt && !byId('settings').hidden ? 329 : 442
         pill(
           x,
           13,
-          442,
+          tabWidth,
           104,
           !social && alt === other ? '#ffe266' : '#7055db',
           byId(alt ? 'other' : 'regular').textContent!,
           43,
           !social && alt === other ? ink : 'white',
         )
-        hits.push({ x, y: 13, w: 442, h: 104, action: () => category(alt) })
+        hits.push({ x, y: 13, w: tabWidth, h: 104, action: () => category(alt) })
       }
       pill(
         470,
@@ -497,6 +702,10 @@ export function library(
         social ? ink : 'white',
       )
       hits.push({ x: 470, y: 13, w: 260, h: 104, action: showPeople })
+      if (!byId('settings').hidden) {
+        pill(1087, 13, 100, 104, settings ? '#ffe266' : '#fffdf5', '⚙', 66)
+        hits.push({ x: 1087, y: 13, w: 100, h: 104, action: toggleSettings })
+      }
       if (cards) {
         album.paint(allowed)
         ctx.drawImage(album.sheet, 0, 144)
@@ -507,27 +716,37 @@ export function library(
           if (action) hits.push({ x, y: y + 144, w, h, action })
         }
       } else {
-        if (choose || challenge || editing)
+        if (choose || challenge || editing || settings) {
+          const lines = instructions()
+          if (lines.length) {
+            pill(16, 130, 1168, 134, '#fffdf5')
+            ctx.font = '700 30px Fredoka,sans-serif'
+            lines.forEach((line, i) => ctx.fillText(line, 600, 151 + i * 32, 1110))
+          }
           pill(
-            16,
-            148,
-            1168,
-            100,
-            '#fffdf5',
-            (challenge ? 'Parental Controls • ' : '') + byId('prompt').textContent!,
-            47,
+            252,
+            lines.length ? 205 : 151,
+            696,
+            lines.length ? 56 : 94,
+            '#ffe689',
+            byId('prompt').textContent!,
+            42,
           )
+        }
         const actions = items()
-        actions.forEach(({ id, label, picture, action, lit }, i) => {
+        actions.forEach(({ id, label, picture, action, lit, locked }, i) => {
           let x = 18,
             y = 150,
             w = 1164,
             h = full ? 585 : 705
-          if (challenge) {
+          if (challenge || settings === 'pin') {
             x += (i % 3) * 396
             y = 276 + Math.floor(i / 3) * 151
             w = 372
             h = 128
+          } else if (settings) {
+            y = 284 + i * 119
+            h = 102
           } else if (editing) {
             y = 280 + i * 187
             h = 155
@@ -542,7 +761,7 @@ export function library(
             if (!other) {
               x = 687
               w = 495
-            } else if (devSite && atShelf()) {
+            } else if (devEnabled && atShelf()) {
               w = 570
               pill(612, y, w, h, '#85edc1', 'Simon Says · Dev tools', 42)
               hits.push({ x: 612, y, w, h, action: studio })
@@ -568,8 +787,12 @@ export function library(
             y,
             w,
             h,
-            id === 'cards' ? '#ffdf55' : lit ? '#84edbf' : '#fffdf5',
-            picture ? '' : label,
+            id === 'cards' || (required(id) && !lit) ? '#ffdf55' : lit ? '#84edbf' : '#fffdf5',
+            picture
+              ? ''
+              : required(id) && !lit
+                ? '➜  ' + label + (choose || invitation ? '  ·  Required' : '')
+                : label,
             52,
           )
           if (!picture) return
@@ -587,6 +810,7 @@ export function library(
               height * s,
             )
           }
+          if (locked) pill(x + 12, y + 18, w - 24, 69, '#ffe3af', 'Phase 2 required', 33)
           pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
         })
       }
@@ -620,9 +844,16 @@ export function library(
     texture.needsUpdate = true
     panel.updateMatrixWorld()
   }
+  function toggleSettings() {
+    if (settings) category(other)
+    else showSettings()
+  }
+  byId('settings').onclick = toggleSettings
   function reflect() {
+    byId('settings').hidden = !open || !full || room.state !== 'idle' || !!invitation
+    byId('settings').setAttribute('aria-pressed', String(!!settings || fromSettings))
     version.hidden = !atShelf() && full
-    if (devSite && !drawer.hidden) showTools(false)
+    if (devEnabled && !drawer.hidden) showTools(false)
     if (!atShelf()) {
       code('')
       pad.hidden = true
@@ -630,8 +861,8 @@ export function library(
     document.body.classList.toggle('picking', open)
     section.hidden = !open || renderer.xr.isPresenting
     panel.visible = renderer.xr.isPresenting
-    byId('regular').setAttribute('aria-pressed', String(!social && !other))
-    byId('other').setAttribute('aria-pressed', String(!social && other))
+    byId('regular').setAttribute('aria-pressed', String(!settings && !social && !other))
+    byId('other').setAttribute('aria-pressed', String(!settings && !social && other))
     byId('players').textContent = room.live
       ? book.current.name + ' + ' + room.peer
       : 'Players · ' + book.current.name
@@ -641,37 +872,65 @@ export function library(
     shelf.hidden = social || cards
     if (social) people.render()
     const prompt = byId('prompt')
-    prompt.textContent = challenge
-      ? (error ? 'Try again   ' : '') + x + ' + ' + y + ' = ' + answer.padEnd(2, '_')
-      : editing
-        ? 'Parental Controls'
-        : choose
-          ? 'Choose your character'
-          : ''
-    prompt.hidden = !choose && !challenge && !editing
+    prompt.textContent =
+      settings === 'pin'
+        ? checking
+          ? 'Checking…'
+          : '●'.repeat(answer.length).padEnd(5, '○')
+        : settings === 'clear'
+          ? 'Clear all game data?'
+          : settings
+            ? 'Settings'
+            : challenge
+              ? (error ? 'Try again   ' : '') + x + ' + ' + y + ' = ' + answer.padEnd(2, '_')
+              : editing
+                ? 'Parental Controls'
+                : choose
+                  ? 'Choose your character'
+                  : ''
+    prompt.hidden = !prompt.textContent
     const explain = byId('explain')
-    explain.hidden = !challenge && !editing
-    explain.textContent = editing
-      ? 'Applies to all profiles until reload. Phase 2 includes scary images and sounds.'
-      : (choose || invitation ? 'Phase 2 is off. ' : fromPlayers ? 'Multiplayer is off. ' : '') +
-        'Ask a grown-up to solve the sum for Parental Controls.'
-    shelf.className = challenge
-      ? 'keypad'
-      : editing
-        ? 'parents'
-        : choose
-          ? 'heroes'
-          : other
-            ? 'collection'
-            : 'regular'
+    const lines = instructions()
+    explain.hidden = !lines.length
+    explain.replaceChildren(
+      ...lines.map((line, i) => {
+        const row = document.createElement(i ? 'strong' : 'span')
+        row.textContent = line
+        return row
+      }),
+    )
+    shelf.className =
+      challenge || settings === 'pin'
+        ? 'keypad'
+        : settings
+          ? 'parents settings-page'
+          : editing
+            ? 'parents'
+            : choose
+              ? 'heroes'
+              : other
+                ? 'collection'
+                : 'regular'
     shelf.classList.toggle('paired', room.live)
-    shelf.classList.toggle('with-simon', full && other && !choose && !challenge && !editing)
-    shelf.classList.toggle('duet', full && !other && !choose && !challenge && !editing)
+    shelf.classList.toggle(
+      'with-simon',
+      full && other && !settings && !choose && !challenge && !editing,
+    )
+    shelf.classList.toggle('duet', full && !other && !settings && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     for (const item of social || cards ? [] : items()) {
       const b = document.createElement('button')
       b.id = item.id
+      if (item.locked) b.classList.add('phase-locked')
+      if (required(item.id)) {
+        b.classList.add('required-setting')
+        if (choose || invitation) {
+          const tag = document.createElement('small')
+          tag.textContent = 'Required for this game'
+          b.append(tag)
+        }
+      }
       b.onclick = item.action
       if (item.picture) {
         if (item.picture === 'vanilla') b.append(thumbnail)

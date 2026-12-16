@@ -802,7 +802,7 @@ h2 {
   .picking h1 {
     top: 10vh;
   }
-  .picking nav button:not(#vr):not(#output) {
+  .picking nav button:not(#vr):not(#output):not(#settings) {
     display: none;
   }
 }
@@ -1198,4 +1198,68 @@ body[data-game='dino'] #names.full .name {
   .shelf:has(#card-album:not([hidden])) {
     width: min(94vw, 102vh, 940px);
   }
+}
+
+/* The same shelf hosts the game picker, adult check and settings. */
+#settings[aria-pressed='true'] { background: #ffe266; }
+#explain:not([hidden]) {
+  display: grid;
+  gap: 0.35em;
+  font-size: clamp(14px, 3.1cqw, 24px);
+  line-height: 1.16;
+  background: #fff6da;
+  border: 0.48cqw solid var(--ink);
+  border-radius: 3cqw;
+  padding: 1.55cqw 2.3cqw;
+  margin-bottom: 2.4cqw;
+}
+#explain strong { color: #5434a2; }
+#choices.collection .phase-locked small {
+  background: #ffe2a3;
+  color: #59320e;
+  border-radius: 2em;
+  padding: .36em .62em;
+  line-height: 1;
+  font-size: 2.25cqw;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 0.45em;
+}
+.phase-locked small::before {
+  content: '';
+  width: 0.8em;
+  height: 1em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 20' xmlns='http://www.w3.org/2000/svg'%3E%3Crect y='8' width='16' height='12' rx='3'/%3E%3Cpath d='M3 9V6a5 5 0 0110 0v3' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#choices.parents .required-setting {
+  position: relative;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.04;
+  height: 12cqw;
+}
+.required-setting small { font-size: .67em; }
+.required-setting[aria-pressed='false'] { background: #ffdc64; }
+.required-setting[aria-pressed='false']::before {
+  content: '➜';
+  position: absolute;
+  left: 5%;
+  font-size: 1.5em;
+}
+#choices.settings-page button { height: 8.4cqw; font-size: 3.5cqw; }
+#choices.settings-page #settings-clear { background: #ffded4; }
+#choices.settings-page #settings-confirm { background: #ffb2a6; }
+#choices.settings-page :is(#settings-cancel, #settings-back) { background: #ffe266; }
+@media (orientation: portrait) {
+  #choices.collection .phase-locked small { font-size: 3.45cqw; }
+  #choices.parents button, #choices.parents .required-setting { min-height: 51px; }
+  #choices.parents button { font-size: 4.5cqw; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body.picking:has(#explain:not([hidden])) h1 { display: none; }
+  .shelf:has(#explain:not([hidden])) { margin-top: 3vh; width: min(85dvh, 75vw); }
+  #explain:not([hidden]) { font-size: 3.5cqw; }
 }

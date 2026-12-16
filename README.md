@@ -21,10 +21,10 @@ On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If anoth
 ### Domain names
 
 - **sprunkivr.org** opens the regular game picker. **www** redirects there.
-- **dev.sprunkivr.org** follows the `codex/city-world` branch. Enter the four-digit PIN to open the game picker. The fourth digit submits it automatically. Choose **Dev tools → Simon Says** to open the command gallery, or tap **Dev** while playing Simon Says solo. On Quest, open **Other Sprunki Games → Simon Says · Dev tools**. Recording, multiplayer and Phase 2 stay off by default. The server checks the PIN on this hostname and the branch’s generated preview URLs. A signed cookie remembers each browser for seven days. Set `SPRUNKI_PREVIEW_PASSWORD` (four digits) and a random `SPRUNKI_PREVIEW_SIGNING_KEY` (at least 32 characters) as sensitive Preview variables for `codex/city-world` and redeploy to change them. Redis limits PIN submissions to ten per minute per address. Vercel deployment protection, if enabled, runs first. The game sends a noindex header to search engines.
+- **dev.sprunkivr.org** follows the `codex/city-world` branch. Enter the five-digit PIN to open the game picker. The last digit submits it automatically. Choose **Dev tools → Simon Says** to open the command gallery, or tap **Dev** while playing Simon Says solo. On Quest, open **Other Sprunki Games → Simon Says · Dev tools**. Recording, multiplayer and Phase 2 stay off by default. The server checks the PIN on this hostname and the branch’s generated preview URLs. A signed cookie remembers each browser for seven days. Set `SPRUNKI_PREVIEW_PASSWORD` (five digits) as a sensitive variable in both Production and the `codex/city-world` Preview. Set a random `SPRUNKI_PREVIEW_SIGNING_KEY` (at least 32 characters) for that Preview. Redeploy each environment after changes. Redis limits PIN submissions to ten per minute per address. Vercel deployment protection, if enabled, runs first. The game sends a noindex header to search engines.
 - **local.sprunkivr.org** uses the same Vercel branch to send a temporary redirect to [the Mac on home Wi-Fi](https://192.168.0.250:4443/). Reserve that address on the router. The shortcut needs internet access and reveals the private address. It does not expose the Mac to the public internet. Run `npm run local` on the Mac. The IP address also works directly. The local HTTPS server and localhost on port 5173 start at the game picker with Dev tools collapsed. Use `?game=vanilla` to start directly in the mixer.
 
-Each hostname has separate browser saves and missed words. On the public site the existing Dev codes continue to work.
+Each hostname has separate browser saves and missed words. On the public site, the server checks the PIN only when you enable Dev tools. For local PIN testing set the same server variable in the process running Vite.
 
 ## Play
 
@@ -32,14 +32,14 @@ Each hostname has separate browser saves and missed words. On the public site th
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer start off after a reload and share their settings across profiles in this tab. Arcade rounds start fresh after a reload.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
 
 The browser stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles. City can also recover the first slot from local storage when that storage remains available.
 
 ### Play together
 
-1. Open **Players → Parental Controls** on both devices. Solve the sum, turn on **Multiplayer**, then **Save & close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
-2. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
+1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then **Save & close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
+2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
@@ -87,13 +87,15 @@ Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dino
 
 ### Parental Controls
 
-**Phase 2 gore** and **Multiplayer** start off each time the page loads. They are independent switches. No PIN is stored. Anyone who can solve the addition can change these settings.
+**Phase 2 gore** and **Multiplayer** start off. The top-right **Settings** cog shows both switches. Saving remembers both choices for all three players in a browser cookie for up to one year. Anyone who can solve the addition can change them.
+
+**Settings → Clear all game cookies** asks for confirmation before deleting all three profiles, saved progress, local towns, bakery designs, missed words and permissions on this site. It also signs out of the preview when used there. To keep your progress, turn the individual switches off instead.
 
 1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Save & close** to allow scary images and sounds.
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and save. Clearing the stage alone keeps the current phase.
 
-Sprunki Blaster and Meadow Hop also use Phase 2 imagery. Opening either asks for the same sum if the setting is off. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album for this page. Each player in a room solves their own sum. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop show a **Phase 2 required** lock while the setting is off. Choose a locked game to see a warning and the sum. Turn on the highlighted switch and choose **Save & continue**. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album on this site. Each player in a room needs permission on their own device. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ### Other Sprunki Games
 
@@ -153,9 +155,9 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 
 #### Simon Says Dev mode
 
-Outside a room, choose **Players → Change name**. Spell **sprunkidev** with the letter buttons or a physical keyboard. The last letter opens Dev mode immediately. Your saved initial stays the same. Use **Games** to leave. On the public site, unlock again after reloading. The code is a shortcut anyone using the device can enter. It leaves parental controls unchanged.
+Outside a room, choose **Settings → Dev tools** and enter the five-digit preview PIN. The server checks the code automatically. Return to the game picker and open **Dev tools → Simon Says**. Turning Dev tools off stops recording and clears the in-memory session. The public site starts with Dev tools off on each reload. This switch leaves parental controls unchanged.
 
-The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
+Spelling **sprunkidev** in **Players → Change name** opens the same PIN check, or the gallery if already enabled. Your saved initial stays the same. The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
 
 - The gallery lists every command. Choose **Show synonyms** for all accepted wording or **Jump to…** for a group. Pick Oren or Pinki, search for an animation or synonym and use **Loop** or **Replay**. Scroll the details to see longer lists. On Quest, use the arrows to change groups and **Synonyms** to page through every phrase.
 - Choose **Record misses** and press **Play** to record unanswered commands only. The switch starts off on each reload. Words that triggered an animation, including close matches, are excluded. On Quest, open **Logs & session** to switch on missed-word recording.
@@ -164,7 +166,7 @@ The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game sel
 - **Misses → By word** shows counts for the latest 100 distinct recorded misses. **Failed attempts** shows the last 500 eligible misses, newest first, including repeats. Past recordings remain available after you stop or reload.
 - **Clear list** asks before erasing either the session recording or both missed lists. The logs exclude common contact formats, markup and the unlock code. The missed lists store short phrases of up to five words and 48 characters, normalised to lower case. Avoid entering personal details.
 
-No typed text goes to the server or another player. Missed lists are shared across profiles in this browser for this site. The HTTP tablet address, HTTPS headset address and hosted site each have separate lists. If browser storage is blocked, the missed lists last until reload.
+Simon Says words stay on this device. The Dev tools keypad sends the PIN to this site for verification. Missed lists are shared across profiles in this browser for this site. The HTTP tablet address, HTTPS headset address and hosted site each have separate lists. If browser storage is blocked, the missed lists last until reload.
 
 #### Using the animations in another game
 
@@ -317,6 +319,7 @@ npm run test:arcade
 npm run test:round-end
 npm run test:simon
 npm run test:hosts
+npm run test:settings
 npm run test:audio
 npm run test:city
 npm run test:bakery

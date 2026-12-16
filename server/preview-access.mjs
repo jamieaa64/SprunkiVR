@@ -14,7 +14,7 @@ form.addEventListener('submit', event => {
 })
 input.addEventListener('input', () => {
   input.value = input.value.replace(/[^0-9]/g, '')
-  if (input.value.length === 4 && !sending) form.requestSubmit()
+  if (input.value.length === input.maxLength && !sending) form.requestSubmit()
 })
 window.addEventListener('pageshow', () => { sending = false })
 `
@@ -27,7 +27,7 @@ const headers = {
   'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
 }
 
-function prompt(status = 200, message = '') {
+function prompt(digits, status = 200, message = '') {
   return new Response(
     `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,7 +40,7 @@ input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{mar
 button{background:#ffca48;color:inherit;border:0;box-shadow:0 .25rem #df8632;cursor:pointer}p{color:#9d2346}
 </style>
 <form method="post" action="${path}"><strong>♫ &nbsp; DEV PREVIEW</strong><h1>SprunkiVR</h1>
-<label>Enter the 4-digit PIN<input autofocus type="password" inputmode="numeric" pattern="[0-9]{4}" name="password" autocomplete="off" required maxlength="4"></label>
+<label>Enter the ${digits}-digit PIN<input autofocus type="password" inputmode="numeric" pattern="[0-9]{${digits}}" name="password" autocomplete="off" required maxlength="${digits}"></label>
 ${message ? '<p role="alert">' + message + '</p>' : ''}
 <noscript><button>Play SprunkiVR</button></noscript></form><script>${submitPin}</script></html>`,
     { status, headers },
@@ -52,19 +52,82 @@ function equal(a, b) {
   return timingSafeEqual(digest(a), digest(b))
 }
 
+// Both PIN screens share an attempt budget. Bound actual bytes even when a
+// client sends chunked input. Never put the PIN or a raw address in Redis.
+async function readPinBody(request) {
+  if (Number(request.headers.get('content-length')) > 1024) return
+  const chunks = []
+  let size = 0
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength
+    if (size > 1024) return
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+async function attemptStatus(env, ip, allowAttempt) {
+  const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
+  const digest = key ? createHmac('sha256', key) : createHash('sha256')
+  try {
+    const allowed = await allowAttempt(digest.update('ip:' + (ip || 'unknown')).digest('base64url'))
+    return allowed ? 200 : 429
+  } catch {
+    return 503
+  }
+}
+
+function isPreview(url, env) {
+  if (url.hostname === 'local.sprunkivr.org') return false
+  return (
+    url.hostname === 'dev.sprunkivr.org' ||
+    (env.VERCEL_ENV === 'preview' &&
+      (env.VERCEL_GIT_COMMIT_REF === 'codex/city-world' ||
+        env.SPRUNKI_PREVIEW_SIGNING_KEY ||
+        env.SPRUNKI_PREVIEW_PASSWORD))
+  )
+}
+
+// Unlocks only the local tools UI. This never grants access to preview hosts,
+// changes parental permissions, returns credentials or creates a session.
+export async function devToolsAccess(request, env, ip, allowAttempt) {
+  const reply = (status) => new Response(null, { status, headers })
+  if (request.method !== 'POST') return reply(405)
+  const url = new URL(request.url)
+  if (request.headers.get('origin') !== url.origin) return reply(403)
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply(415)
+  let input
+  try {
+    const body = await readPinBody(request)
+    if (body === undefined) return reply(413)
+    input = JSON.parse(body)
+  } catch {
+    return reply(400)
+  }
+  // The browser cannot delete this HttpOnly cookie when clearing game data.
+  if (input?.logout === true) {
+    const response = reply(204)
+    if (isPreview(url, env))
+      response.headers.set(
+        'Set-Cookie',
+        cookie + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
+      )
+    return response
+  }
+  const password = env.SPRUNKI_PREVIEW_PASSWORD
+  if (!/^\d{4,5}$/.test(password)) return reply(503)
+  const pin = input?.pin
+  if (typeof pin !== 'string' || !/^\d{4,5}$/.test(pin)) return reply(400)
+  const status = await attemptStatus(env, ip, allowAttempt)
+  if (status !== 200) return reply(status)
+  return reply(equal(pin, password) ? 204 : 401)
+}
+
 export async function previewAccess(request, env, ip, allowAttempt) {
   const url = new URL(request.url)
   const password = env.SPRUNKI_PREVIEW_PASSWORD
   const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
-  if (url.hostname === 'local.sprunkivr.org') return
-  if (
-    url.hostname !== 'dev.sprunkivr.org' &&
-    !(
-      env.VERCEL_ENV === 'preview' &&
-      (env.VERCEL_GIT_COMMIT_REF === 'codex/city-world' || key || password)
-    )
-  )
-    return
+  if (!isPreview(url, env)) return
   if (!password || !key || key.length < 32)
     return new Response('Preview unavailable', { status: 503, headers })
 
@@ -90,7 +153,8 @@ export async function previewAccess(request, env, ip, allowAttempt) {
       return redirect(path)
     return new Response(null, { status: 401, headers })
   }
-  if (request.method === 'GET' || request.method === 'HEAD') return prompt()
+  const digits = /^\d{5}$/.test(password) ? 5 : 4
+  if (request.method === 'GET' || request.method === 'HEAD') return prompt(digits)
   if (
     request.method !== 'POST' ||
     request.headers.get('origin') !== url.origin ||
@@ -98,21 +162,14 @@ export async function previewAccess(request, env, ip, allowAttempt) {
   )
     return new Response(null, { status: 403, headers })
 
-  // Bound the body even for a chunked request. Never log credentials or store raw addresses.
-  let body = ''
-  const decoder = new TextDecoder()
-  for await (const chunk of request.body ?? []) {
-    if (chunk.length + body.length > 1024) return new Response(null, { status: 413, headers })
-    body += decoder.decode(chunk, { stream: true })
-  }
-  try {
-    if (!(await allowAttempt(sign('ip:' + (ip || 'unknown')))))
-      return prompt(429, 'Too many tries. Wait a minute and try again.')
-  } catch {
-    return prompt(503, 'Preview temporarily unavailable. Try again shortly.')
-  }
-  const value = new URLSearchParams(body + decoder.decode()).get('password') ?? ''
-  if (!equal(value, password)) return prompt(401, 'That PIN didn’t match. Try again.')
+  const body = await readPinBody(request)
+  if (body === undefined) return new Response(null, { status: 413, headers })
+  const status = await attemptStatus(env, ip, allowAttempt)
+  if (status === 429) return prompt(digits, 429, 'Too many tries. Wait a minute and try again.')
+  if (status === 503)
+    return prompt(digits, 503, 'Preview temporarily unavailable. Try again shortly.')
+  const value = new URLSearchParams(body).get('password') ?? ''
+  if (!equal(value, password)) return prompt(digits, 401, 'That PIN didn’t match. Try again.')
   return redirect('/', {
     'Set-Cookie':
       cookie +

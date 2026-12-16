@@ -1,5 +1,5 @@
 import { ipAddress, next } from '@vercel/functions'
-import { previewAccess } from './server/preview-access.mjs'
+import { devToolsAccess, previewAccess } from './server/preview-access.mjs'
 import { database, prefix } from './server/redis.mjs'
 
 export const config = { runtime: 'nodejs' }
@@ -12,5 +12,10 @@ async function allowAttempt(key) {
 }
 
 export default async function middleware(request) {
-  return (await previewAccess(request, process.env, ipAddress(request), allowAttempt)) ?? next()
+  const ip = ipAddress(request)
+  const guard = await previewAccess(request, process.env, ip, allowAttempt)
+  if (guard) return guard
+  if (new URL(request.url).pathname === '/api/dev-tools')
+    return devToolsAccess(request, process.env, ip, allowAttempt)
+  return next()
 }
