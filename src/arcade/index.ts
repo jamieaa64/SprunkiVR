@@ -1,3 +1,4 @@
+import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
 import { roundEnd } from './round-end'
@@ -14,7 +15,6 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   table.add(sun, new T.HemisphereLight('#fff', '#fee1ee', 1.95))
   scene.add(table)
   table.visible = false
-  const games = new Map<string, Game>()
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
@@ -254,13 +254,25 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     end.clear()
     bar.hidden = false
     stick.show()
+    resetInput()
     game?.panel?.stop()
     game?.music?.(true)
     base.band.leaveArcade()
-    if (loadout) loadout.face.visible = false
+    if (game) {
+      const roots = game.close?.() ?? []
+      if (loadout) roots.push(loadout.face)
+      releaseGraphics(scene, game.world, ...roots)
+      game = undefined
+      loadout = undefined
+      strip.replaceChildren()
+      buttons.clear()
+      actions = []
+      lastScore = lastLedger = ''
+      ledger.hidden = xp.hidden = true
+      delete strip.dataset.kit
+    }
     pickingGear = false
     table.visible = ui.visible = false
-    resetInput()
   }
   window.addEventListener('blur', resetInput)
   window.addEventListener('keydown', (e) => {
@@ -282,10 +294,6 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   function select(m: Mode, who: Player, pack?: Parts['pack']) {
     stop()
     mode = m
-    if (game) table.remove(game.world)
-    game = undefined
-    actions = []
-    lastScore = ''
     const active = m !== 'vanilla' && m !== 'dino'
     document.body.classList.toggle('arcade', active)
     document.body.dataset.game = m
@@ -307,29 +315,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (!pack) throw Error('Missing arcade pack')
     const parts = { ...base, pack }
     const { book, room } = parts
-    const id = book.active + m + (m === 'city' ? '' : who + pack.key)
     if (m === 'blaster' || m === 'hop')
       base.band.arcadeMode(pack.key === 'dino', book.current.sound)
     const build = m === 'hop' ? platform?.hop : shooter?.blaster
     if (room.live && build) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
-      const key = 'pair' + book.active + m + first + room.role + pack.key
-      if (!games.has(key)) games.set(key, build(parts, first))
-      const pair = games.get(key)!
-      pair.action('again')
-      game = duo(pair, room)
+      game = duo(build(parts, first), room)
     } else {
-      if (!games.has(id))
-        games.set(
-          id,
-          m === 'city'
-            ? town!.city(parts, zoom!)
-            : m === 'bakery'
-              ? counter!.bakeryGame(parts)
-              : build!(parts, who),
-        )
-      game = games.get(id)!
-      if (game.result?.()) game.action('again')
+      game =
+        m === 'city'
+          ? town!.city(parts, zoom!)
+          : m === 'bakery'
+            ? counter!.bakeryGame(parts)
+            : build!(parts, who)
       game.recast?.(pack)
     }
     title.textContent =

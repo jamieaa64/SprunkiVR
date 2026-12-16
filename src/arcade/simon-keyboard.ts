@@ -121,6 +121,7 @@ export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key
     } else if (press) key.click()
   }
   return {
+    board,
     point,
     fingers,
     distance: hit,

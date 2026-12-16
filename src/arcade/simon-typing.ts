@@ -6,6 +6,7 @@ export function spelling(
   edited: () => void,
   go: () => void,
   inVR: () => boolean,
+  signal: AbortSignal,
 ) {
   const pads = document.createElement('div')
   pads.className = 'says-thumbs'
@@ -22,7 +23,7 @@ export function spelling(
     panel.classList.toggle('split-keys', split)
     pads.hidden = !split || input.form!.hidden
   }
-  wide.addEventListener('change', layout)
+  wide.addEventListener('change', layout, { signal })
 
   function insert(key: string) {
     const end = input.selectionEnd ?? input.value.length
@@ -78,7 +79,7 @@ export function spelling(
       if (key === 'Enter') go()
       else insert(key === 'Backspace' ? '' : key)
     },
-    true,
+    { capture: true, signal },
   )
   return { layout, insert }
 }

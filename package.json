@@ -16,6 +16,7 @@
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:startup": "node tests/startup.mjs",
     "test:releases": "node tests/releases.mjs",
+    "test:performance": "node tests/performance.mjs",
     "test:dashboard": "node tests/dashboard.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:hosts": "node tests/preview-pin.mjs && node tests/hostnames.mjs",

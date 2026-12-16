@@ -103,7 +103,21 @@ function reaction(action: string, time: number) {
   return bathroomLine(action, time)
 }
 
-export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, 'pack'>) {
+export function simon(scene: T.Scene, base: Omit<Parts, 'pack'>) {
+  // Keep the spelling log for this tab, independent of the lifetime of the stage.
+  const misses = missedWords()
+  const session = sessionLog()
+  return (who: Star, studio: boolean) => createShow(scene, base, misses, session, who, studio)
+}
+
+function createShow(
+  scene: T.Scene,
+  { room, book, sound, band }: Omit<Parts, 'pack'>,
+  misses: ReturnType<typeof missedWords>,
+  session: ReturnType<typeof sessionLog>,
+  who: Star,
+  studio: boolean,
+) {
   const stage = showStage({
     sound,
     water: (flush) => band.water(flush),
@@ -111,10 +125,8 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
     tease: (pitch) => band.say('nurr', pitch),
     roar: (pitch) => band.say('roar', pitch),
   })
-  const misses = missedWords()
-  const session = sessionLog()
-  let me: Star = 'oren',
-    pair = false,
+  const pair = !studio && room.live
+  let me = who,
     clock = 0,
     unknown = 0
   const acts = { oren: empty(), pinki: empty() }
@@ -219,15 +231,8 @@ export function simon(scene: T.Scene, { room, book, sound, band }: Omit<Parts, '
       },
     },
   }
-  return (who: Star, studio: boolean) => {
-    pair = !studio && room.live
-    me = who
-    unknown = clock = 0
-    acts.oren = empty()
-    acts.pinki = empty()
-    stage.arrange(me, pair)
-    controls.start(me, studio, !pair && document.body.classList.contains('dev-unlocked'))
-    if (!controls.expanded) book.collect('sprunki', 13)
-    return game
-  }
+  stage.arrange(me, pair)
+  controls.start(me, studio, !pair && document.body.classList.contains('dev-unlocked'))
+  if (!controls.expanded) book.collect('sprunki', 13)
+  return game
 }

@@ -1,3 +1,4 @@
+import { releaseGraphics } from './release-graphics'
 import './style.css'
 import { fullscreen } from './fullscreen'
 import * as T from 'three'
@@ -125,6 +126,8 @@ async function start() {
     () => {
       shared.reset()
       games.stop()
+      band.releaseTracks()
+      releaseGraphics(scene, ...players.flatMap((player) => player.releaseModels()))
       stageScene.visible = true
       visitorLight(night)
       scene.fog = stageScene.fog

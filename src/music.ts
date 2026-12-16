@@ -131,6 +131,7 @@ export class Band {
         audio.copyToChannel(stems[1], 1)
         this.jobs.get(index)!.resolve({ audio, energy: envelope(audio), music: envelope(audio, 1) })
         this.jobs.delete(index)
+        this.releaseIdleWorker()
       }
       this.worker.onerror = () => {
         for (const [index, job] of this.jobs) {
@@ -158,6 +159,16 @@ export class Band {
     this.switchPhase(false)
     this.switchDinosaurs(dino, sound)
     this.battle = true
+  }
+  private releaseIdleWorker() {
+    if (this.jobs.size || this.tracks.size) return
+    this.worker?.terminate()
+    this.worker = undefined
+  }
+  releaseTracks() {
+    this.sync([])
+    this.tracks.clear()
+    this.releaseIdleWorker()
   }
   leaveArcade() {
     const back = this.restoreBank

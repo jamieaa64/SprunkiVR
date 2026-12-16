@@ -46,6 +46,8 @@ try {
   await tap('games')
   await tap('hop')
   await tap('hero-E')
+  // Wait until the lazy chunk has installed the new round before sending input.
+  await page.waitForSelector('#tool-jump')
   await page.keyboard.down('ArrowRight')
   await lost(/Game over! .*rescued.*note/)
   await page.keyboard.up('ArrowRight')

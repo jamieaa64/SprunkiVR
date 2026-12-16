@@ -16,12 +16,19 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 try {
   const url = dev.resolvedUrls.local[0]
   const release = built.resolvedUrls.local[0]
-  for (const path of ['__dev/', '__dev/state', 'dev/dashboard.html', 'dev/preview.js'])
+  for (const path of [
+    '__dev/',
+    '__dev/state',
+    '__dev/performance',
+    'dev/performance.js',
+    'dev/dashboard.html',
+    'dev/preview.js',
+  ])
     assert.equal((await fetch(release + path)).status, 404)
   for (const file of readdirSync('dist/assets').filter((f) => f.endsWith('.js'))) {
     assert.doesNotMatch(
       readFileSync('dist/assets/' + file, 'utf8'),
-      /__dev\/|installRuntime|XRDevice/,
+      /__dev\/|installRuntime|XRDevice|__performanceProbe/,
     )
   }
   for (const headers of [{}, { origin: 'https://example.com', 'x-sprunki': 'dashboard' }])

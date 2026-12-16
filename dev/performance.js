@@ -1,0 +1,136 @@
+import { targets } from '../src/targets.mjs'
+
+const median = (numbers) => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)]
+const ms = (value) => value + ' ms'
+const name = (id) => targets[id]?.name ?? 'Picker'
+
+export function performanceTab({ api, fail, element, byId, sourceLabel, date, size, writable }) {
+  const run = byId('run-tests'),
+    status = byId('test-status'),
+    runs = byId('runs')
+  function table(id, headings, rows) {
+    const table = element('table')
+    for (const [i, cells] of [headings, ...rows].entries()) {
+      const row = element('tr')
+      cells.forEach((cell, j) => row.append(element(i && j ? 'td' : 'th', cell)))
+      table.append(row)
+    }
+    byId(id).replaceChildren(table)
+  }
+  function display(report, previous) {
+    const { chrome, samples, elapsed } = report
+    byId('test-machine').textContent =
+      'Chrome ' + chrome.split('.')[0] + ' · ' + Math.round(elapsed / 1000) + ' s · Local build'
+    const pickers = samples.filter((row) => row.id === 'launcher')
+    const first = pickers[0],
+      last = pickers.at(-1)
+    const cards = byId('metrics')
+    cards.replaceChildren()
+    for (const [label, value, before] of [
+      ['Picker ready', ms(first.ms), previous && ms(previous.samples[0].ms)],
+      ['Initial download', size(first.bytes), previous && size(previous.samples[0].bytes)],
+      ['Final heap', size(last.heap), previous && size(previous.samples.at(-1).heap)],
+      ['Music retained', size(last.pcm), previous && size(previous.samples.at(-1).pcm)],
+    ]) {
+      const card = element('article')
+      card.append(element('small', label), element('strong', value))
+      if (previous)
+        card.append(element('small', previous.source.commit.slice(0, 7) + ' · ' + before))
+      cards.append(card)
+    }
+    const chart = byId('heap-chart')
+    chart.replaceChildren()
+    const max = Math.max(...pickers.map((row) => row.heap))
+    for (const row of pickers) {
+      const col = element('div')
+      const bar = element('i')
+      bar.style.height = (65 * row.heap) / max + '%'
+      col.title = (row.cycle ? 'Round ' + row.cycle : 'Start') + ' · ' + size(row.heap)
+      col.append(
+        element('small', (row.heap / 1e6).toFixed(1), 'value'),
+        bar,
+        element('small', row.cycle || 'Start'),
+      )
+      chart.append(col)
+    }
+    const resources = (row) => [
+      size(row.heap),
+      row.geometries,
+      row.textures,
+      size(row.pcm),
+      row.voices,
+    ]
+    table(
+      'returns',
+      ['Picker', 'Heap', 'Geometries', 'Textures', 'Music', 'Voices'],
+      [
+        ['Start', ...resources(first)],
+        ['Round 1', ...resources(pickers[1])],
+        ['Round ' + last.cycle, ...resources(last)],
+        ...(previous
+          ? [
+              [
+                'Prior run · ' + previous.source.commit.slice(0, 7),
+                ...resources(previous.samples.at(-1)),
+              ],
+            ]
+          : []),
+      ],
+    )
+    const games = samples.filter((row) => row.cycle === 1 && row.id !== 'launcher')
+    table(
+      'breakdown',
+      ['Game', 'First', 'Return', 'Download', 'Requests', 'Frame', 'Draws', 'Triangles', 'Music'],
+      games.map((row) => {
+        const rows = samples.filter((other) => other.id === row.id)
+        const typical = (key) => median(rows.map((sample) => sample[key]))
+        return [
+          name(row.id),
+          ms(row.ms),
+          ms(median(rows.slice(1).map((sample) => sample.ms))),
+          size(row.bytes),
+          row.requests,
+          ms(typical('frame')),
+          typical('draws'),
+          typical('triangles').toLocaleString(),
+          size(Math.max(...rows.map((sample) => sample.pcm))),
+        ]
+      }),
+    )
+  }
+
+  let timer,
+    loading = false
+  async function update(start = false) {
+    if (loading) return
+    clearTimeout(timer)
+    loading = run.disabled = true
+    try {
+      const { progress, error, reports } = await api('performance', start ? {} : undefined)
+      status.textContent = progress || error || (!writable() ? 'Start tests on the Mac.' : '')
+      status.classList.toggle('running', !!progress)
+      if (progress) {
+        timer = setTimeout(() => update(), 1000)
+        return
+      }
+      byId('results').hidden = !reports.length
+      if (!reports.length && !error) status.textContent ||= 'Your first run will appear here.'
+      runs.replaceChildren(
+        ...reports.map((report) =>
+          element('option', date(report.started) + ' · ' + sourceLabel(report.source)),
+        ),
+      )
+      runs.onchange = () => display(reports[runs.selectedIndex], reports[runs.selectedIndex + 1])
+      if (reports.length) runs.onchange()
+    } catch (error) {
+      status.classList.remove('running')
+      status.textContent = ''
+      fail(error)
+    } finally {
+      loading = false
+      run.disabled = !writable() || status.classList.contains('running')
+    }
+  }
+  run.onclick = () => update(true)
+  return update
+}

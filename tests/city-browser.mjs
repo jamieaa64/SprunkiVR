@@ -75,6 +75,13 @@ try {
   await p.waitForFunction(
     () => !document.querySelector('#score').textContent.includes('Release to drop'),
   )
+  // Games destroys the old scene. A fresh town should restore this profile.
+  await p.click('#games')
+  await p.click('#city')
+  await ready()
+  assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
+  assert.match(await p.textContent('#city-ledger'), /9 beds/)
+  assert.equal((await town()).land, 1)
   await p.reload()
   await p.click('#other')
   await p.click('#city')

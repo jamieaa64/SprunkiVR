@@ -23,6 +23,7 @@ On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If anoth
 Choose **Dev tools ↗** on the game picker to open [the local dashboard](http://127.0.0.1:5173/__dev/) in a new tab. If you use a different port, open `/__dev/` on that server. With `npm run local`, the dashboard can also be viewed on trusted Wi-Fi. Only a browser on the serving Mac can create, download or mark ZIPs uploaded. Anyone on that network can read the project docs, source and release history. The dashboard is absent from preview, staging, production and static releases.
 
 - **Builds** packages the full launcher or a single game and lists previous releases. See [Building for itch.io](docs/releases.md).
+- **Performance** runs ten rounds of game switching on the Mac. Compare first and repeat visits, rendering work, and resources retained at the picker across recent commits. [How measurements work](docs/releases.md#local-performance-checks).
 - **Animations** searches actions and aliases. Choose Oren, Pinki or Simon, pause playback or scrub through the pose.
 - **Packages** shows the character packs, source modules and npm version ranges. **Docs** displays this README and Markdown files in `docs/`.
 - **Enter VR** on the local game offers **Use controllers** or **Use hands** if the browser has no immersive headset. Aim with the mouse, press and drag, then use **Exit VR** or Escape. Reload to restore native WebXR after using the emulator.

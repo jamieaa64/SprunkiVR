@@ -1,3 +1,4 @@
+import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { commands, groups, matchRoutine } from './commands.mjs'
 import { floatingKeyboard, type Key } from './simon-keyboard'
@@ -80,8 +81,10 @@ export function showControls(
     panel.style.bottom = Math.max(0, gap) + 'px'
     panel.classList.toggle('typing', viewport.height < innerHeight * 0.8)
   }
-  window.visualViewport?.addEventListener('resize', fitKeyboard)
-  window.visualViewport?.addEventListener('scroll', fitKeyboard)
+  const events = new AbortController()
+  const { signal } = events
+  window.visualViewport?.addEventListener('resize', fitKeyboard, { signal })
+  window.visualViewport?.addEventListener('scroll', fitKeyboard, { signal })
   const message = find('output')
   const live = find('#says-live')
   const gallery = find('aside')
@@ -124,7 +127,7 @@ export function showControls(
     edited()
     if (!immersive) input.focus({ preventScroll: true })
   }
-  const typing = spelling(panel, input, edited, go, () => immersive)
+  const typing = spelling(panel, input, edited, go, () => immersive, signal)
   const openDev = find('#says-dev')
   const play = find('#says-play')
   const stop = find('#says-stop')
@@ -468,6 +471,9 @@ export function showControls(
       search.blur()
       input.value = ''
       input.blur()
+      events.abort()
+      panel.remove()
+      releaseGraphics(scene, keyboard.board)
     },
     xr(on: boolean) {
       if (immersive === on) return

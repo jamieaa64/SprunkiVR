@@ -100,3 +100,29 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 14px/1.6 ui-monospac
   .logo { font-size: 23px }
   header .button { padding: 7px }
 }
+
+#test-status { color: #5a5771; margin-bottom: 16px; white-space: pre-wrap; overflow-wrap: anywhere }
+#test-status.running { color: var(--accent); font-weight: 600 }
+#runs { max-width: 100% }
+#metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-top: 18px }
+#metrics strong { display: block; font-size: clamp(21px,3vw,30px); letter-spacing: -.04em }
+#metrics small:last-child { font-size: 12px }
+#results article { margin-bottom: 16px; min-width: 0 }
+#heap-chart { height: 132px; display: flex; gap: clamp(5px,1.8vw,24px); margin: 18px 0 }
+#heap-chart div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end }
+#heap-chart i { flex-shrink: 0; width: 100%; background: #a995f2; border-radius: 6px 6px 0 0 }
+#heap-chart div:last-child i { background: var(--accent) }
+#heap-chart small { font-size: 12px; margin-top: 4px }
+.table-wrap { overflow-x: auto }
+#results table { width: 100%; text-align: right; font-size: 14px; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums }
+#results th, #results td { border-top: 1px solid var(--line); padding: 10px }
+#results th:first-child { text-align: left }
+#results tr:first-child { background: #f5f5fb; color: #5a5771 }
+#breakdown { margin-bottom: 15px }
+@media(max-width:720px) {
+  #metrics { grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 12px }
+  #metrics article { margin: 0 }
+  #heap-chart .value { display: none }
+  nav { gap: 0; justify-content: space-between; font-size: clamp(11px,3.2vw,14px) }
+  #run-tests { margin: 0 }
+}

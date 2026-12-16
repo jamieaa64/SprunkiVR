@@ -135,6 +135,14 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
   }
   return {
     root,
+    releaseModels() {
+      const roots = Array.from(models.values(), (model) => model.root)
+      models.clear()
+      current = undefined
+      body.visible = false
+      gesture?.()
+      return roots
+    },
     bench,
     label,
     animate,

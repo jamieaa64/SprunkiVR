@@ -33,6 +33,7 @@ test('the private dashboard allows Wi-Fi reading and keeps build controls on the
   assert.equal(await request('GET', '/doc?file=README.md', '203.0.113.1'), 403)
   assert.equal(await request('GET', '/doc?file=README.md', localAddress, 'staging.sprunkivr.org'), 403)
   assert.equal(await request('POST', '/build', tablet), 403)
+  assert.equal(await request('POST', '/performance', tablet), 403)
   assert.equal(await request('POST', '/uploaded', tablet), 403)
   assert.equal(await request('POST', '/build', localAddress), 400)
 })

@@ -1,3 +1,4 @@
+import { performanceTab } from './performance.js'
 import '@fontsource/fredoka/latin-700.css'
 import { targets } from '../src/targets.mjs'
 import { packs, packNames } from '../src/characters/packs.mjs'
@@ -30,6 +31,7 @@ const date = (iso) =>
   new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 const form = byId('release')
 let writable = false
+let ready = false
 for (const [id, game] of Object.entries(targets)) {
   const label = element('label')
   const input = element('input')
@@ -175,6 +177,8 @@ function documents(names) {
 async function refresh(first = false) {
   const state = await api('state')
   writable = state.mac
+  ready = true
+  if (first && location.hash === '#performance') tests()
   byId('access').textContent = writable ? 'Local Mac' : 'Wi-Fi · View only'
   byId('source').textContent = sourceLabel(state.source)
   byId('build').disabled = !writable || state.building
@@ -190,12 +194,23 @@ async function refresh(first = false) {
   }
 }
 byId('refresh').onclick = () => refresh().catch(fail)
+const tests = performanceTab({
+  api,
+  fail,
+  element,
+  byId,
+  sourceLabel,
+  date,
+  size,
+  writable: () => writable,
+})
 function route() {
   const sections = [...document.querySelectorAll('main section')]
   const tab = sections.find((node) => '#' + node.id === location.hash) || sections[0]
   for (const node of sections) node.hidden = node !== tab
   for (const link of document.querySelectorAll('nav a'))
     link.toggleAttribute('aria-current', link.hash === '#' + tab.id)
+  if (ready && tab.id === 'performance') tests()
   if (tab.id === 'animations') import('./preview.js').catch(fail)
   window.scrollTo(0, 0)
 }

@@ -15,7 +15,7 @@
       <a class="button" href="/" target="_blank" rel="noopener">Open game ↗</a>
     </div>
     <nav aria-label="Workspace">
-      <a href="#builds">Builds</a><a href="#animations">Animations</a><a href="#packages">Packages</a><a href="#docs">Docs</a>
+      <a href="#builds">Builds</a><a href="#performance">Performance</a><a href="#animations">Animations</a><a href="#packages">Packages</a><a href="#docs">Docs</a>
     </nav>
   </header>
   <main>
@@ -34,6 +34,32 @@
       <div class="row"><h2>Release history</h2><button id="refresh">Refresh</button></div>
       <p>Upload the ZIP on your itch.io game page. After saving, mark it uploaded here to record the date.</p>
       <div id="history"></div>
+    </section>
+    <section id="performance" hidden>
+      <div class="row">
+        <h1>Performance</h1>
+        <button class="primary" id="run-tests" disabled>Run performance tests</button>
+      </div>
+      <p>Ten rounds through every game in a fresh local Chrome profile. Your saves and release ZIPs stay untouched.</p>
+      <div id="test-status" role="status"></div>
+      <div id="results" hidden>
+        <div class="row">
+          <select id="runs" aria-label="Test run"></select>
+          <small id="test-machine"></small>
+        </div>
+        <div id="metrics"></div>
+        <article>
+          <div class="row"><h2>Back at the picker</h2><small>JavaScript heap after garbage collection · MB</small></div>
+          <div id="heap-chart"></div>
+          <div class="table-wrap" id="returns"></div>
+        </article>
+        <article>
+          <h2>Game breakdown</h2>
+          <p>First visit and median return time. Downloads include actions during the first visit. Bakery opens from City.</p>
+          <div class="table-wrap" id="breakdown"></div>
+          <small>Frame interval, draw calls and triangles are medians across visits. Music shows the largest decoded buffer total sampled in each game. Graphics counts exclude byte sizes. Check headset performance separately.</small>
+        </article>
+      </div>
     </section>
     <section id="animations" hidden>
       <h1>Animation browser</h1>

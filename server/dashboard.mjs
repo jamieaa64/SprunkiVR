@@ -1,3 +1,4 @@
+import { benchmark } from './performance.mjs'
 import { execFile } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
@@ -25,6 +26,7 @@ export const dashboard = {
   apply: 'serve',
   configureServer(server) {
     let building = false
+    const perf = benchmark()
     server.middlewares.use('/__dev', async (req, res) => {
       const { localAddress: ip, localPort: port, remoteAddress } = req.socket
       const host = normalize(ip)
@@ -52,11 +54,16 @@ export const dashboard = {
         if (req.method === 'POST') {
           if (!mac || req.headers.origin !== origin || req.headers['x-sprunki'] !== 'dashboard')
             return send(403, 'Open the dashboard on the Mac to make changes')
+          if (pathname === '/performance') {
+            if (building || perf.running) return send(409, 'A build or performance test is running')
+            void perf.start()
+            return json(await perf.status())
+          }
           if (pathname === '/build') {
             const target = searchParams.get('target')
             const version = searchParams.get('version')
             if (!validTarget(target, version)) return send(400, 'Select a game and a valid version')
-            if (building) return send(409, 'A build is already running')
+            if (building || perf.running) return send(409, 'A build or performance test is running')
             building = true
             try {
               await run(process.execPath, ['scripts/release.mjs', target, version], {
@@ -77,6 +84,7 @@ export const dashboard = {
             const html = await readFile('dev/dashboard.html', 'utf8')
             return send(200, await server.transformIndexHtml('/__dev/', html), 'text/html')
           }
+          if (pathname === '/performance') return json(await perf.status())
           if (pathname === '/state') {
             const pkg = JSON.parse(await readFile('package.json', 'utf8'))
             return json({

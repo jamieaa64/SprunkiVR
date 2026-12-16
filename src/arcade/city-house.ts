@@ -390,6 +390,7 @@ export function house(
   let scene: ReturnType<typeof interior> | undefined
   return {
     room,
+    rooms: () => Array.from(layouts.values(), (layout) => layout.room),
     start(figures: T.Group[], beds = 2, kind: RoomKind = 'home') {
       scene = layouts.get(kind)
       if (!scene) {

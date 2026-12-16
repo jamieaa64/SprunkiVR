@@ -730,6 +730,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   }
   return {
     world: scene,
+    close() {
+      visit++
+      save()
+      return interior.rooms()
+    },
     sky: '#77d9ff',
     title: 'Sprunki City',
     get bakeryOpen() {

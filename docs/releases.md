@@ -15,7 +15,15 @@ The ZIPs and JSON records live together in `~/Library/Application Support/Sprunk
 - All itch.io targets are static and single-player. They share profiles, parental controls, sound and WebXR. Saves use browser storage separated by target and profile. Blocking embedded storage can prevent saves. Check VR and persistence on the real embed before publishing.
 - Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster and Meadow Hop use recorded music as well as the optional dinosaur bank.
 - City loads the decorating counter on demand. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
-- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. Returning to the menu stops gameplay and voices. Previously visited scenes are cached for resuming play.
+- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
+
+## Local performance checks
+
+On the Mac, open **Dev tools → Performance → Run performance tests**. Keep this checkout unchanged while the test runs. It builds a disposable copy and launches local Chrome with a fresh profile, separate from your own saves. The Mac can run one test or ZIP build at a time per server. Wi-Fi viewers can read reports. The twenty most recent results appear in the selector, with the preceding run shown for comparison. The full JSON records stay under `performance/` in the releases folder.
+
+The first sample measures navigation to two frames after the picker appears. Each of ten rounds visits Simon Says, City, its Bakery, Blaster, Meadow Hop, Vanilla and Dinosaur Jam, returning to the picker between games. Bakery timing includes the trip into the shop. The other launch times include character selection where relevant. The return column shows the median of rounds 2–10. Page timing entries give request counts and encoded body bytes between samples, including scripted actions. Worker-internal requests and HTTP headers are outside that total.
+
+The test samples frame intervals and Three.js counters over seven frames at 1280 × 720 with a 0.5 device scale. Music counts unique decoded loop buffers in the cache and active voices as 32-bit samples. The picker heap is sampled after requesting garbage collection. The stage, shared assets and loaded code can stay resident. Look for growth across repeated rounds. These counts cannot measure total GPU or audio memory or establish performance on Quest. Repeat runs under similar load and check actual headset behaviour separately.
 
 ## Maintenance
 
@@ -28,6 +36,7 @@ npm test
 npm run build
 npm run test:startup
 npm run test:dashboard
+npm run test:performance
 npm run test:releases
 npm run test:hosts
 ```
