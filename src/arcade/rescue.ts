@@ -59,7 +59,8 @@ export function rescueParty(
   world: T.Group,
   { pack, sound, book }: Pick<Parts, 'pack' | 'sound' | 'book'>,
 ) {
-  let islands: number[][] = []
+  let islands: number[][] = [],
+    tempos: number[][] = []
   const attack = pack.key === 'sprunki' ? bossAttack(world, pack) : null
   let charge = -1
   const charging = (time: number) => !!attack && charge >= 0 && time - charge < chargeTime
@@ -84,7 +85,8 @@ export function rescueParty(
   const mobs: ReturnType<typeof makeMob>[] = []
   // Keep at most one rig per character, even after many new routes.
   const cache = new Map<number, ReturnType<typeof makeMob>>()
-  function arrange(terrain: number[][], patrols: Map<number, number>) {
+  function arrange(terrain: number[][], patrols: Map<number, number>, speeds: number[][]) {
+    tempos = speeds
     islands = terrain
     for (const m of mobs) m.root.visible = m.shade.visible = false
     mobs.length = 0
@@ -160,7 +162,7 @@ export function rescueParty(
       const walking = m.boss
         ? time - (attack ? charge + chargeTime : 0) - (bossHealth - health) * 0.81
         : time
-      const a = walking * (m.boss ? 1.06 : 0.74 + i * 0.07) + i * 2.7
+      const a = m.boss ? walking * 1.06 + i * 2.7 : walking * tempos[i][0] + tempos[i][1]
       m.trail.set(T.MathUtils.lerp(m.lo, m.hi, 0.5 + 0.5 * Math.sin(a)), m.y, 0)
     })
   }
@@ -315,7 +317,21 @@ export function rescueParty(
     }
   }
 
+  // A negative level removes a voice, while zero keeps a distant performer
+  // looping silently so walking back never waits for another download.
+  const levels = Array<number>(40).fill(-1)
+  function nearby(listener: T.Vector3) {
+    levels.fill(-1)
+    for (const m of mobs) {
+      if (!m.root.visible || (m.boss && m.owner >= 0)) continue
+      const distance = m.root.position.distanceTo(listener)
+      const gain = 1 - T.MathUtils.smoothstep(distance, 0.65, 12)
+      levels[m.index + (m.owner < 0 ? 20 : 0)] = gain
+    }
+    return levels
+  }
   return {
+    nearby,
     arrange,
     charging,
     get waiting() {

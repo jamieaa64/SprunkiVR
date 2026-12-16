@@ -4,18 +4,20 @@ import { course } from '../src/arcade/hop-course.mjs'
 import { rollOrb, runProgress, xpGoal } from '../src/arcade/blaster-xp.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
 
-test('each seeded Hop campaign can be repeated, with twelve different rescues and safe jumps', () => {
+test('each seeded Hop campaign can be repeated, with all nineteen rescues and safe jumps', () => {
   assert.deepEqual(course(17, 2), course(17, 2))
   assert.notDeepEqual(course(17, 1).islands, course(18, 1).islands)
   for (let seed = 1; seed < 1000000; seed += 271) {
     const cast = new Set()
-    for (const level of [1, 2]) {
+    for (const level of [1, 2, 3, 4]) {
       const { islands, patrols, flags, night } = course(seed, level)
       assert.equal(night, level === 2)
       assert.equal(islands.length, 9)
       assert.equal(flags.length, 3)
+      assert.equal(patrols.size, 6)
+      assert.equal(new Set(patrols.values()).size, 6)
       for (const [i, id] of patrols) {
-        assert.ok(id >= 0 && id < 19 && !cast.has(id))
+        assert.ok(id >= 0 && id < 19 && (cast.size === 19 || !cast.has(id)))
         assert.ok(i > 0 && i < 8)
         cast.add(id)
       }
@@ -31,7 +33,7 @@ test('each seeded Hop campaign can be repeated, with twelve different rescues an
         assert.ok(a > prev + 0.8 && a - prev + 1 < 4.45 * flight)
       }
     }
-    assert.equal(cast.size, 12)
+    assert.equal(cast.size, 19)
   }
 })
 

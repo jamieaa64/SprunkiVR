@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { ball, box, bake, disk, group, note, pine, skies } from './common'
+import { backdrop, cloud, crystals } from './hop-biomes'
 import type { course } from './hop-course.mjs'
 
 function eclipse(back: T.Group) {
@@ -39,6 +40,20 @@ function deadTree(g: T.Group, x: number, y: number, size: number) {
   }
 }
 
+const terrainColours = [
+  ['#ad6047', '#754861', '#6db43f', '#a3e558', '#7ec940', '#97da4b', '#d7884f'],
+  ['#482043', '#281832', '#902948', '#ed5a5a', '#ab2e48', '#d5434b', '#893650'],
+  ['#433aa1', '#281853', '#28749e', '#60fff2', '#399cd4', '#34c8ee', '#9853dc'],
+  ['#bb689c', '#7b5497', '#ffbb77', '#fff4c5', '#ffc486', '#ffdb9c', '#f89292'],
+]
+const noteHeights = [
+  [0.95, 1.39, 0.95],
+  [0.8, 1.12, 1.5],
+  [1.5, 1.12, 0.8],
+  [1.41, 0.86, 1.41],
+  [0.85, 0.85, 0.85],
+]
+
 export function hopLand(world: T.Group) {
   const land = group(world),
     day = group(world),
@@ -50,50 +65,43 @@ export function hopLand(world: T.Group) {
     x: 0,
     y: 0,
   }))
-  function build({ islands, flags, night }: ReturnType<typeof course>) {
-    day.visible = !night
+  function build({ islands, flags, night, level, patterns }: ReturnType<typeof course>) {
+    const [wall, base, rim, top, odd, even, brick] = terrainColours[level - 1]
+    day.visible = level === 1
     dark.visible = night
     for (const old of land.children) if (old instanceof T.Mesh) old.geometry.dispose()
     land.clear()
     for (const [i, [a, b, y]] of islands.entries()) {
       const x = (a + b) / 2,
         w = b - a
-      box(land, night ? '#482043' : '#ad6047', x, y - 0.86, 0, w - 0.14, 1.42, 1.96)
-      box(land, night ? '#281832' : '#754861', x, y - 1.65, 0, w - 0.68, 0.28, 1.46)
-      box(land, night ? '#902948' : '#6db43f', x, y - 0.23, 0, w, 0.34, 2.12)
-      box(land, night ? '#ed5a5a' : '#a3e558', x, y - 0.065, 0, w + 0.04, 0.13, 2.16)
+      box(land, wall, x, y - 0.86, 0, w - 0.14, 1.42, 1.96)
+      box(land, base, x, y - 1.65, 0, w - 0.68, 0.28, 1.46)
+      box(land, rim, x, y - 0.23, 0, w, 0.34, 2.12)
+      box(land, top, x, y - 0.065, 0, w + 0.04, 0.13, 2.16)
       for (let k = 0; k / 3 <= w - 0.31; k++) {
-        ball(
-          land,
-          night ? (k % 2 ? '#ab2e48' : '#d5434b') : k % 2 ? '#7ec940' : '#97da4b',
-          a + 0.16 + k / 3,
-          y - 0.25,
-          1,
-          0.18,
-          0.26,
-          0.14,
-        )
+        ball(land, k % 2 ? odd : even, a + 0.16 + k / 3, y - 0.28, 1, 0.18, 0.26, 0.14)
         if (k % 3 === 0 && a + 0.3 + k / 3 <= b - 0.24)
-          box(
-            land,
-            night ? '#893650' : '#d7884f',
-            a + 0.3 + k / 3,
-            y - 0.75 - (k % 2) * 0.48,
-            0.983,
-            0.34,
-            0.19,
-            0.035,
-          )
+          box(land, brick, a + 0.3 + k / 3, y - 0.75 - (k % 2) * 0.48, 0.983, 0.34, 0.19, 0.035)
       }
       for (let j = 0; j < 3; j++) {
         const item = notes[i * 3 + j]
-        item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * 0.73
-        item.y = y + 0.95 + (j === 1 ? 0.44 : 0)
+        item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * Math.min(0.54 + patterns[i] * 0.1, w * 0.32)
+        item.y = y + noteHeights[patterns[i]][j]
         item.root.position.set(item.x, item.y, 0)
         item.root.visible = true
       }
       const size = 1.02 + (i % 3) * 0.46
       const treeX = flags.some((flag) => flag.x >= a && flag.x <= b) ? b - 0.55 : a + 0.45
+      if (level === 3) {
+        crystals(land, treeX, y, -0.79, size * 0.78)
+        crystals(land, x, y - 1.68, 1.12, 0.51)
+        continue
+      }
+      if (level === 4) {
+        for (let k = a + 0.36; k < b; k += 0.89) cloud(land, k, y - 1.52, 1, 0.7)
+        cloud(land, treeX, y + 0.19, -0.95, 0.46 * size)
+        continue
+      }
       if (night) deadTree(land, treeX, y, size)
       else pine(land, treeX, y, -0.78, size)
       for (let j = 0; j < 4; j++) {
@@ -109,31 +117,33 @@ export function hopLand(world: T.Group) {
       box(land, '#386aec', x + 0.46, y + 1.82, -0.25, 0.9, 0.64, 0.064)
       note(land, '#fff9ed', x + 0.42, y + 1.76, -0.19, 1.05)
     }
-    for (let j = 0; j < 38; j++) {
-      const x = j * 1.65 - 8
-      ball(
-        land,
-        night ? (j % 2 ? '#542046' : '#731e42') : j % 2 ? '#51c68b' : '#59d1b2',
-        x,
-        -3,
-        -6 - (j % 3),
-        3.3,
-        4 + Math.sin(j * 3.7) * 2.2,
-        2.9,
-      )
-      if (j % 3 === 0)
-        for (const k of [-1, 0, 1])
-          ball(
-            land,
-            night ? '#702441' : '#fffef6',
-            x + k,
-            4.8 + Math.sin(j) * 1.5,
-            -7,
-            1.1,
-            k ? 0.41 : 0.81,
-            0.7,
-          )
-    }
+    if (level > 2) backdrop(land, level === 3)
+    else
+      for (let j = 0; j < 38; j++) {
+        const x = j * 1.65 - 8
+        ball(
+          land,
+          night ? (j % 2 ? '#542046' : '#731e42') : j % 2 ? '#51c68b' : '#59d1b2',
+          x,
+          -3,
+          -6 - (j % 3),
+          3.3,
+          4 + Math.sin(j * 3.7) * 2.2,
+          2.9,
+        )
+        if (j % 3 === 0)
+          for (const k of [-1, 0, 1])
+            ball(
+              land,
+              night ? '#702441' : '#fffef6',
+              x + k,
+              4.8 + Math.sin(j) * 1.5,
+              -7,
+              1.1,
+              k ? 0.41 : 0.81,
+              0.7,
+            )
+      }
     bake(land)
   }
   return {

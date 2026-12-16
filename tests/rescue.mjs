@@ -76,33 +76,42 @@ try {
     // Wait at the takeoff edge for the next patrol to enter jumping range.
     const route = (frame, pair) => course(frame.at(pair ? -7 : -5), frame.at(pair ? -6 : -4))
     const terrain = (frame, pair) => route(frame, pair).islands
-    const targets = [0, 1, 2, -1, 3, 4, 5, 6]
     const launched = [-1, -1]
     function guide(frame, seat, pair) {
-      const islands = terrain(frame, pair)
+      const { islands, patrols } = route(frame, pair)
+      let next = 0
+      const targets = islands.slice(1).map((_, i) => (i === 7 || patrols.has(i + 1) ? next++ : -1))
       const edges = islands.map(([, right]) => right)
       const j = 6 + seat * 9
       const x = frame[j],
         grounded = !!frame[j + 3]
       const offset = 6 + (pair ? 18 : 9) + 27
-      const step = targets.findIndex((id, k) =>
-        id < 0 ? x < islands[4][0] - 0.08 : frame[offset + 2 + id * 8] === -1,
+      const step = targets.findIndex(
+        (id, k) =>
+          x < islands[k + 1][0] - 0.08 ||
+          (id >= 0 && frame[offset + 2 + id * 8] === -1) ||
+          (launched[seat] === k && !grounded && x < islands[k + 1][0] + 0.35),
       )
       const goal = step < 0 ? 43.05 : edges[step] - 0.18
       const near = (target) => Math.max(-1, Math.min(1, (target - x) * 5))
       if (step < 0) return control(near(goal))
-      const mob = targets[step]
+      const id = targets[step]
+      const mob = id >= 0 && frame[offset + 2 + id * 8] === -1 ? id : -1
       if (mob === 6 && x >= 38.25 && grounded) launched[seat] = 8
       const tx =
         mob < 0
-          ? islands[4][0] + 0.98
+          ? islands[step + 1][0] + 0.98
           : mob === 6 && launched[seat] !== 8
             ? 38.62
             : frame[offset + 2 + mob * 8 + 2]
       if (mob === 6 && launched[seat] === 8) return control(near(tx), grounded)
       if (!grounded && launched[seat] !== step) return control(near(goal))
       if (grounded && x < goal - 0.14) return control(near(goal))
-      if (grounded && x < goal + 0.22 && mob !== -1 && tx - goal > 2.52) return control(near(goal))
+      if (grounded && x < goal + 0.22 && mob >= 0 && mob < 6) {
+        // Choose takeoff as the patrol approaches the front of its island.
+        const [speed, phase] = route(frame, pair).tempos[mob]
+        if (Math.sin((frame[0] + 0.7) * speed + phase) > -0.92) return control(near(goal))
+      }
       if (grounded) launched[seat] = step
       return control(near(tx), grounded)
     }
@@ -111,22 +120,32 @@ try {
     function checkHit(game, pair) {
       let jumped = false
       const step = (input = control()) => game.update(dt, input, pair ? control() : undefined)
-      for (let i = 0; i < 180 && game.pack()[1] === 10; i++) {
+      const lip = terrain(game.pack(), pair)[1][0] + 0.05
+      let across = false
+      for (let i = 0; i < 245 && game.pack()[1] === 10; i++) {
         const jump = !jumped && game.pack()[6] > 2.3
         jumped ||= jump
-        step(control(1, jump))
+        const f = game.pack()
+        if (f[9] && f[6] > 4) across = true
+        step(control(across ? 1 : Math.min(1, (lip - f[6]) * 6), jump))
       }
       const impact = game.pack()
       const pet = game.world.getObjectByName("E's T-rex").position
-      check(pet.x > 2 && pet.x < impact[6], 'the T-rex follows behind E')
+      check(pet.x > 2 && pet.x < impact[6], 'the T-rex follows behind E ' + pet.x + ' / ' + impact[6])
       check(
-        impact[1] === 9 && impact[6] > 5 && impact[6] < 9,
+        impact[1] === 9 && impact[6] > lip && impact[6] < terrain(impact, pair)[1][1],
         'side contact before respawn: ' + impact.slice(0, 10),
       )
       if (pair) {
         const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
+        bad[111] = 5
+        check(!valid(bad), 'invalid campaign level')
+        bad[111] = impact[111]
+        bad[112] = 7
+        check(!valid(bad), 'future rescues')
+        bad[112] = impact[112]
         bad[bad.length - 4] = 40
         check(!valid(bad), 'unknown damage cue')
         bad[bad.length - 4] = impact.at(-4)
@@ -192,7 +211,14 @@ try {
           return
         }
       }
-      throw Error('checkpoint not reached: ' + game.status())
+      throw Error(
+        'checkpoint not reached: ' +
+          game.status() +
+          ' ' +
+          game.pack().slice(0, 24) +
+          ' ' +
+          game.pack().slice(-7),
+      )
     }
     checkHealing(solo, false)
     checkHealing(host, true)
@@ -207,16 +233,19 @@ try {
       let pauseTest = false,
         jumped = false,
         landed = false
-      for (let i = 0; i < 10500; i++) {
+      for (let i = 0; i < 21000; i++) {
         const frame = game.pack()
         const level = frame.at(pair ? -6 : -4)
         const charge = frame.at(pair ? -8 : -6)
         if (level !== current) {
-          check(level === 2 && frame.at(pair ? -7 : -5) === firstSeed, 'next level uses same seed')
-          check(game.sky === '#3d153c', 'phase 2 sky')
+          check(
+            level === current + 1 && frame.at(pair ? -7 : -5) === firstSeed,
+            'next level uses same seed',
+          )
+          check(game.sky === route(frame, pair).theme.sky, 'level sky')
           current = level
           launched.fill(-1)
-          if (!pair) shot('rescue-night')
+          if (!pair) shot(['', '', 'rescue-night', 'crystals', 'sunset'][level])
         }
         if (charge >= 0 && frame[0] - charge < 3.45) {
           if (pair) check(frame[6] >= 38.3 && frame[15] >= 38.3, 'both players watch the attack')
@@ -254,6 +283,7 @@ try {
         }
         if (!pair) {
           if (x > 12.7 && x < 14.5) shot('rescue-trail')
+          if (level >= 3 && x > 16 && x < 17) shot('level-' + level)
           if (x >= 36 && x < 38.3) shot('rescue-before')
           if (x >= 38.7 && stage === 3 && charge >= 0 && frame[0] - charge > 3.48) shot('rescue-boss')
           if (escape > 0 && frame[0] - escape > 2.1) shot('rescue-portal')
@@ -269,13 +299,13 @@ try {
       }
       check(jumped && landed, 'a rescued friend jumps a gap independently and lands')
       check(
-        game.status().includes('All 14 freed!'),
+        game.status().includes('All 28 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
-      check(attacks.size === (game.help.includes('Meteor') ? 0 : 2), 'both Mr Black transformations')
-      check(game.result()?.won && game.result().summary.includes('14 of 14 freed'), 'win summary')
+      check(attacks.size === (game.help.includes('Meteor') ? 0 : 4), 'all Mr Black transformations')
+      check(game.result()?.won && game.result().summary.includes('28 of 28 freed'), 'win summary')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
-      check(game.best() === 86 && states.size === 8 && pauseTest, 'three stomps and parade required')
+      check(game.best() === 172 && states.size === 16 && pauseTest, 'three stomps and parade required')
       game.action('again')
       check(
         game.status().includes('0 / 7 saved') && game.pack()[healthIndex] === 3,
@@ -289,7 +319,7 @@ try {
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()
       check(mask & (1 << 19), 'boss foil')
-      check(mask.toString(2).split('1').length >= 14, 'twelve rescued foils plus the boss')
+      check(mask.toString(2).split('1').length === 21, 'nineteen rescued foils plus the boss')
     }
     renderer.dispose()
     return { shots, result }
@@ -298,7 +328,7 @@ try {
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, two generated levels, friend attacks, Meteor and foils passed',
+    'Meadow Hop hits, checkpoint healing, solo and shared rescues, four generated levels, friend attacks, Meteor and foils passed',
   )
 } finally {
   await browser.close()

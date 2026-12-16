@@ -1,3 +1,4 @@
+import { campaignDistance } from '../arcade/hop-course.mjs'
 import { heartPrice } from '../arcade/blaster-xp.mjs'
 import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
@@ -188,7 +189,7 @@ export function profiles(doc = document) {
       dinoMix: validMix(raw?.dinoMix) ? raw.dinoMix : cast.map(() => home),
       sound: soundModes.includes(raw?.sound) ? raw.sound : soundModes[0],
       town: unpackTown(raw?.city),
-      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= 86 ? raw.hop : 0,
+      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= campaignDistance ? raw.hop : 0,
       blaster: Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= 30 ? raw.blaster : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,

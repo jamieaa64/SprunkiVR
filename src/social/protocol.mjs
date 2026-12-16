@@ -1,3 +1,4 @@
+import { levelCount, levelDistance, maxSeed } from '../arcade/hop-course.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
 import { meadowMoves } from '../characters/actions/social.mjs'
 import { validMoves } from '../arcade/commands.mjs'
@@ -68,14 +69,14 @@ function hopFrame(a) {
   if (
     a.length !== 117 ||
     !int(a[1], 0, 10) ||
-    !int(a[111], 1, 2) ||
+    !int(a[111], 1, levelCount) ||
     !int(a[2], 0, 27 * a[111]) ||
     !bit(a[3]) ||
     !int(a[4], -1, 1) ||
-    !int(a[5], 0, 86) ||
+    !int(a[5], 0, levelDistance * a[111]) ||
     (a[109] !== -1 && !num(a[109], 0, a[0])) ||
-    !int(a[110], 1, 999999) ||
-    !int(a[112], 0, a[111] === 1 ? 0 : 7)
+    !int(a[110], 1, maxSeed) ||
+    !int(a[112], 0, (a[111] - 1) * 7)
   )
     return false
   for (let i = 6; i < 24; i += 9) {

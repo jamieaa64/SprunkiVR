@@ -5,10 +5,10 @@ import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
 import './hop.css'
 import * as T from 'three'
 import { group, hero, vec, clamp, type Game, type Hero, type Parts } from './common'
-import { course, newSeed, levelDistance } from './hop-course.mjs'
+import { course, newSeed, levelDistance, levelCount, campaignDistance } from './hop-course.mjs'
 import { hopLand } from './hop-land'
 
-export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
+export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const world = new T.Group()
   const land = hopLand(world)
   const { notes } = land
@@ -22,7 +22,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
     level = stage
     route = course(seed, level)
     land.build(route)
-    rescue.arrange(route.islands, route.patrols)
+    rescue.arrange(route.islands, route.patrols, route.tempos)
   }
   const pair = room.live
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map((id, i) => {
@@ -113,13 +113,13 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   function reset(nextLevel = false) {
     ended = ''
     if (nextLevel) {
-      freed = rescue.count()
-      record = levelDistance
+      freed += rescue.count()
+      record = levelDistance * level
     } else {
       lives = maxLives
       record = score = freed = 0
     }
-    build(nextLevel ? seed : newSeed(), nextLevel ? 2 : 1)
+    build(nextLevel ? seed : newSeed(), nextLevel ? level + 1 : 1)
     time = 0
     paused = false
     for (const p of runners) {
@@ -250,10 +250,13 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
   return {
     world,
     get sky() {
-      return level === 2 ? '#3d153c' : '#77d6ff'
+      return route.theme.sky
     },
     title: 'Meadow Hop',
-    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'} in two changing levels! Jump on a Phase 2 head to rescue a friend. Each new blue flag restores one life up to ten. ${pack.key === 'sprunki' ? 'Your friends rush Mr Black and reveal his mask. ' : ''}Bounce on ${pack.boss} three times, then enter the portal. Both runners must reach it together. The second level takes you into Phase 2. Use Left, Right and Jump, arrows or A/D and Space, or the Quest stick and trigger.`,
+    music(stop = false) {
+      band.nearby(stop || paused || ended ? [] : rescue.nearby(me.pos), time)
+    },
+    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'} in four changing levels! Move closer to hear each part. Rescued friends sing their Phase 1 loops. Jump on a Phase 2 head to rescue a friend. Each new blue flag restores one life up to ten. ${pack.key === 'sprunki' ? 'Your friends rush Mr Black and reveal his mask. ' : ''}Bounce on ${pack.boss} three times, then enter the portal. Both runners must reach it together. Cross the meadow, eclipse, crystal caves and sunset clouds. Use Left, Right and Jump, arrows or A/D and Space, or the Quest stick and trigger.`,
     controls: () =>
       ended
         ? [['again', 'Play again', true]]
@@ -285,17 +288,17 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       const saved = rescue.count()
       if (ended === 'Finish!')
         return (
-          (freed + saved === rescue.total * 2 ? 'All ' : '') +
+          (freed + saved === rescue.total * levelCount ? 'All ' : '') +
           (freed + saved) +
           ' freed!  •  ♫ ' +
           score +
           ' / ' +
-          notes.length * 2
+          notes.length * levelCount
         )
       if (ended) return ended + '  •  Level ' + level + '  •  ' + (freed + saved) + ' rescued'
       if (rescue.freeing)
-        return level === 1
-          ? 'Through the portal!  •  Level 2 ahead'
+        return level < levelCount
+          ? 'Through the portal!  •  Level ' + (level + 1) + ' ahead'
           : 'Through the portal!  •  ' + (freed + saved) + ' rescued'
       if (rescue.charging(time)) return 'Level ' + level + '  •  Friends, charge!'
       const progress = pair
@@ -320,6 +323,8 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       return (
         'Level ' +
         level +
+        ' · ' +
+        route.theme.name +
         '  •  ♥ ' +
         lives +
         '  •  ' +
@@ -332,7 +337,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
         goal
       )
     },
-    best: () => (ended === 'Finish!' ? levelDistance * 2 : record),
+    best: () => (ended === 'Finish!' ? campaignDistance : record),
     action(key, i = 0) {
       const p = runners[i]
       if (key === 'again') reset()
@@ -366,7 +371,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
           p.player.root.rotation.y = T.MathUtils.damp(p.player.root.rotation.y, -0.52, 6, dt)
         }
         if (rescue.parade(time, dt)) {
-          if (level === 1) {
+          if (level < levelCount) {
             reset(true)
             return
           }
@@ -445,7 +450,7 @@ export function hop({ pack, sound, room, book }: Parts, who: Hero): Game {
       score = data[k++]
       paused = !!data[k++]
       ended = ['Try again', '', 'Finish!'][data[k++] + 1] ?? ''
-      record = clamp(Math.floor(data[k++]), 0, levelDistance * 2)
+      record = clamp(Math.floor(data[k++]), 0, campaignDistance)
       for (const p of runners) {
         p.pos.x = data[k++]
         p.pos.y = data[k++]

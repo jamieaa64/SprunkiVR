@@ -218,7 +218,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     stick.show()
     game?.panel?.stop()
     game?.music?.(true)
-    base.band.leaveBattle()
+    base.band.leaveArcade()
     table.visible = ui.visible = false
     resetInput()
   }
@@ -268,7 +268,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const parts = { ...base, pack }
     const { book, room } = parts
     const id = book.active + m + (m === 'city' ? '' : who + pack.key)
-    if (m === 'blaster') base.band.battleMode(pack.key === 'dino', book.current.sound)
+    if (m === 'blaster' || m === 'hop') base.band.arcadeMode(pack.key === 'dino', book.current.sound)
     if (room.live) {
       const build = m === 'hop' ? hop : blaster
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'

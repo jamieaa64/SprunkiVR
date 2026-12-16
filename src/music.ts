@@ -60,7 +60,14 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean) {
 }
 
 type Track = { audio: AudioBuffer; energy: Float32Array; music?: Float32Array }
-type Voice = { node?: AudioBufferSourceNode; start?: number; gain: GainNode; track?: Track }
+type Voice = {
+  trim: number
+  proximity?: number
+  node?: AudioBufferSourceNode
+  start?: number
+  gain: GainNode
+  track?: Track
+}
 
 // A short amplitude envelope lets percussion, vocals and effects react to their
 // own recorded accents without a live analyser or frame-rate dependent clock.
@@ -144,7 +151,7 @@ export class Band {
   private night = false
   private battle = false
   private restoreBank?: { dino: boolean; night: boolean; sound: string }
-  battleMode(dino: boolean, sound: string) {
+  arcadeMode(dino: boolean, sound: string) {
     if (this.battle) return
     this.restoreBank = { dino: this.dino, night: this.night, sound: this.sound }
     this.sync([])
@@ -152,7 +159,7 @@ export class Band {
     this.switchDinosaurs(dino, sound)
     this.battle = true
   }
-  leaveBattle() {
+  leaveArcade() {
     const back = this.restoreBank
     if (!back) return
     this.sync([])
@@ -313,14 +320,53 @@ export class Band {
     return pending
   }
 
-  sync(positions: number[], hostSeconds = 0) {
+  // Hop's cast is already on the course. Start each loop at its current
+  // musical position, then ride the gain without restarting the source.
+  nearby(levels: number[], elapsed: number) {
+    if (!this.ctx) return
+    if (!levels.length) {
+      if (this.voices.size) this.sync([])
+      return
+    }
+    let count = 0,
+      changed = false
+    for (let i = 0; i < levels.length; i++)
+      if (levels[i] >= 0) {
+        count++
+        if (!this.voices.has(i)) changed = true
+      }
+    if (changed || count !== this.voices.size)
+      this.sync(
+        levels.map((value) => (value < 0 ? -1 : 0)),
+        elapsed,
+        true,
+      )
+    const now = this.ctx.currentTime
+    for (const [i, v] of this.voices) {
+      const level = levels[i]
+      if (
+        v.proximity !== undefined &&
+        (v.proximity === level || (level > 0 && Math.abs(v.proximity - level) < 0.005))
+      )
+        continue
+      v.proximity = level
+      v.gain.gain.setTargetAtTime(v.trim * level, now, 0.055)
+    }
+  }
+
+  sync(positions: number[], hostSeconds = 0, aligned = false) {
     const ctx = this.ctx
     if (!ctx) return
     const now = ctx.currentTime
     const empty = this.clock.epoch === null
     this.clock = schedule(this.clock, positions, now, this.duration)
     if (this.clock.epoch === null) this.starting = undefined
-    else if (empty && hostSeconds > 0) {
+    else if (aligned) {
+      // Anchor the first sample to simulation time, including on resume or
+      // a guest's first frame. A rescue changes timbre on the same beat.
+      if (empty) this.clock.epoch = now - hostSeconds
+      this.clock.cues = this.clock.cues.map((cue) => (cue === null ? null : Math.min(cue, now)))
+    } else if (empty && hostSeconds > 0) {
       // Joining a running mix starts at the host's phrase offset.
       this.clock.epoch = now - hostSeconds
       this.clock.cues = this.clock.cues.map((cue) => (cue === null ? null : now))
@@ -351,7 +397,8 @@ export class Band {
               0.3, 0.25, 0.25, 0.25, 0.23,
             ][i % 20]
           : [0.46, 0.4, 0.28][i % 3]
-      const voice: Voice = { gain }
+      const voice: Voice = { gain, trim: gain.gain.value }
+      if (aligned) gain.gain.value = 0
       this.voices.set(i, voice)
       void Promise.all([this.load(i), this.starting]).then(([track]) => {
         const { audio } = track
@@ -373,13 +420,17 @@ export class Band {
           gain.connect(splitter)
           this.stems.forEach((bus, i) => splitter.connect(bus, i))
         } else {
-          if (this.dino) gain.gain.value = 0.3
+          if (this.dino) {
+            voice.trim = 0.3
+            gain.gain.cancelScheduledValues(ctx.currentTime)
+            gain.gain.value = voice.trim * (voice.proximity ?? 1)
+          }
           gain.connect(this.master!)
         }
         node.buffer = audio
         node.loop = true
         // Each recorded pair covers two phrases. Bring the slower Phase 2
-        // recordings onto the same grid as the daytime crowd in Blaster.
+        // recordings onto the same grid as the daytime crowd in Blaster and Hop.
         const rate = this.battle ? audio.duration / (2 * phrase) : 1
         node.playbackRate.value = rate
         node.connect(gain)
@@ -392,6 +443,7 @@ export class Band {
       if (this.clock.cues[i] != null) continue
       this.voices.delete(i)
       const pending = (voice.start ?? Infinity) > now
+      voice.gain.gain.cancelScheduledValues(now)
       if (pending) voice.gain.gain.setValueAtTime(0, now)
       else voice.gain.gain.setTargetAtTime(0, now, 0.004)
       if (voice.node) {
