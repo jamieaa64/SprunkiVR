@@ -8,7 +8,7 @@ Start each new feature on a fresh `codex/<feature>` branch from the latest `main
 | --- | --- |
 | [sprunkivr.org](https://sprunkivr.org) | Production from `main` |
 | [dev.sprunkivr.org](https://dev.sprunkivr.org) | The one feature branch currently selected for testing on Quest, tablet and desktop |
-| [local.sprunkivr.org](https://local.sprunkivr.org) | A Vercel redirect to the Mac running `npm run local`. The Mac serves its own checkout. |
+| [local.sprunkivr.org](https://local.sprunkivr.org) | The shared Quest bookmark redirects to the Mac on HTTPS port 4443 for both `npm run quest` and `npm run local`. |
 
 ## Start and test a feature
 
@@ -16,6 +16,10 @@ Start each new feature on a fresh `codex/<feature>` branch from the latest `main
 2. Run `npm run build`, `npm test` and the relevant browser tests from [package.json](package.json). Distinguish emulator checks from testing on a physical Quest.
 3. Use plain `git add <paths> && git commit` with a descriptive subject and detailed bullets explaining what changed and why. For commands that require authentication, including pushes, give the user the exact terminal commands and let them run them. Never ask for passwords or put secrets in Git.
 4. Keep the existing preview available until the new feature is ready for shared testing. A push can trigger a deployment, so check preview protection first.
+
+## Switch the local Quest build
+
+Keep every headset test on [local.sprunkivr.org](https://local.sprunkivr.org/) using port 4443. Prepare the selected checkout first. Identify the current listener and its working directory before stopping the previous SprunkiVR Quest server. Leave unrelated processes alone. Start the selected checkout on 4443 and verify the shortcut serves that build. Keep other worktree previews on loopback.
 
 ## Switch the shared preview
 

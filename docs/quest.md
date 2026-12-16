@@ -8,11 +8,13 @@ Open the HTTPS URL printed by `npm run quest` directly in Quest Browser and choo
 
 Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
 
-### Testing a second checkout
+### One bookmark for all test builds
 
-If another checkout already uses port 4443, run `npm run quest -- 192.168.0.250 4458` with the Mac’s current Wi-Fi address. Open the printed HTTPS address directly on the headset. The shared shortcut and the tablet link still point to port 4443.
+On the home Wi-Fi, bookmark [local.sprunkivr.org](https://local.sprunkivr.org/) in Quest Browser. The shortcut redirects to [the Mac on port 4443](https://192.168.0.250:4443/). Both `npm run quest` and `npm run local` reserve this port. The server exits if the port is occupied.
 
-Use a fresh private browsing session when comparing incompatible save formats on the same host. The two ports share cookies in a regular browser session. Keep the original tab closed during a migration test.
+To switch checkouts, prepare and test the next build first. Stop the previous Quest server, then run `npm run quest` in the selected checkout and reopen the bookmark. For live development use `npm run local` instead. Other checkouts can keep running on loopback with `npm run dev`.
+
+Use a fresh private browsing session when comparing incompatible save formats. Builds on the same address share browser storage.
 
 ## View controls
 
