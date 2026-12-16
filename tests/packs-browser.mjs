@@ -48,6 +48,30 @@ try {
         ).album,
     )
   await page.goto(server.resolvedUrls.local[0])
+  const credits = page.locator('#credits')
+  const panel = page.locator('#credits-panel')
+  assert.match(await credits.innerText(), /Based on Sprunki by NyankoBfLol/)
+  assert.doesNotMatch(await credits.innerText(), /So Far So Good/)
+  await click('credits')
+  assert.ok(await panel.isVisible())
+  assert.match(await panel.innerText(), /So Far So Good created the music game that inspired Sprunki/)
+  assert.match(await panel.innerText(), /independent fan game based on Sprunki by NyankoBfLol/)
+  assert.equal(await panel.locator('a[href*="github.com"]').count(), 0)
+  assert.match(await panel.innerText(), /CC BY-SA 2.0/)
+  assert.match(await panel.innerText(), /GPL v2 or later/)
+  for (const [label, notice] of [
+    ['GPL v2 or later', 'GNU GENERAL PUBLIC LICENSE'],
+    ['Three.js · MIT', 'three.js authors'],
+    ['Fredoka · SIL OFL 1.1', 'SIL OPEN FONT LICENSE'],
+  ]) {
+    const url = await panel.getByRole('link', { name: label }).evaluate((link) => link.href)
+    assert.equal(new URL(url).origin, new URL(page.url()).origin)
+    const response = await page.request.get(url)
+    assert.ok(response.ok() && (await response.text()).includes(notice), label)
+  }
+  await page.keyboard.press('Escape')
+  assert.ok(await panel.isHidden())
+  assert.ok(await credits.evaluate((button) => button === document.activeElement))
   await click('cards')
   await wait(650)
   assert.equal(await page.locator('#card-19').count(), 0)

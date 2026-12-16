@@ -82,6 +82,9 @@ export function library(
   let choose: Mode | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
+  const credits = byId('credits')
+  const creditsPanel = byId('credits-panel') as HTMLDialogElement
+  credits.onclick = () => creditsPanel.showModal()
   const version = byId('version')
   const pad = byId('secret-pad')
   const drawer = byId('dev-drawer')
@@ -353,6 +356,7 @@ export function library(
     }
   }
   window.addEventListener('keydown', (e) => {
+    if (creditsPanel.open) return
     if (atShelf() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.key === 'Escape' && !drawer.hidden) {
         showTools(false)
@@ -562,6 +566,7 @@ export function library(
             y = 764
             h = 112
           }
+          if (picture && !credits.hidden) h -= 28
           hits.push({ x, y, w, h, action })
           pill(
             x,
@@ -589,6 +594,16 @@ export function library(
           }
           pill(x + 22, y + h - 110, w - 44, 88, '#ffe266', label, 48)
         })
+        if (!credits.hidden) {
+          const credit = byId('attribution').textContent!
+          const y = full ? 736 : 860
+          ctx.font = '600 30px Fredoka,sans-serif'
+          ctx.lineWidth = 6
+          ctx.strokeStyle = ink
+          ctx.strokeText(credit, 600, y)
+          ctx.fillStyle = 'white'
+          ctx.fillText(credit, 600, y)
+        }
       }
     } else {
       panel.position.set(0, 3.04, -2.67)
@@ -622,6 +637,7 @@ export function library(
   }
   function reflect() {
     version.hidden = !atShelf() && full
+    credits.hidden = social || cards || !!choose || challenge || editing
     if (devSite && !drawer.hidden) showTools(false)
     if (!atShelf()) {
       code('')

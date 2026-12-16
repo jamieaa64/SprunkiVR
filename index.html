@@ -65,6 +65,10 @@
         <div id="choices">
           <canvas width="1200" height="480" id="thumbnail" aria-hidden="true"></canvas>
         </div>
+        <button id="credits" aria-haspopup="dialog" aria-controls="credits-panel">
+          <span id="attribution">Based on Sprunki by NyankoBfLol</span>
+          <span>Credits &amp; licences</span>
+        </button>
         <button class="version" id="version">Sprunki VR · 0.2</button>
         <div id="dev-drawer" hidden>
           <button id="dev-gallery"><span>Simon Says</span><small>Commands &amp; recording</small></button>
@@ -91,6 +95,32 @@
       <form method="dialog"><button aria-label="Close">×</button></form>
       <h2></h2>
       <div id="info"></div>
+    </dialog>
+    <dialog id="credits-panel" aria-labelledby="credits-heading">
+      <form method="dialog"><button aria-label="Close credits">×</button></form>
+      <h2 id="credits-heading">Credits &amp; licences</h2>
+      <p>
+        SprunkiVR is an independent fan game based on <strong>Sprunki</strong> by
+        <a href="https://nyankobflol.itch.io/" target="_blank" rel="noopener noreferrer">NyankoBfLol</a>.
+        We adapted the characters for 3D and animated them to the original sounds.
+      </p>
+      <p>
+        So Far So Good created the music game that inspired Sprunki.
+        The original Sprunki project credits @craftyvision and @IncrediFedor1825 for modding resources.
+      </p>
+      <p>
+        Our contributions to the 3D art and animation are licensed under
+        <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>.
+        The original designs, sprites, icons and recordings retain their creators’ rights.
+      </p>
+      <p>
+        SprunkiVR’s code is licensed under <a id="code-licence" target="_blank" rel="noopener noreferrer">GPL v2 or later</a>, without warranty.
+      </p>
+      <p>
+        <a href="/licences/three.txt" target="_blank" rel="noopener noreferrer">Three.js · MIT</a>
+        &nbsp;·&nbsp;
+        <a href="/licences/fredoka.txt" target="_blank" rel="noopener noreferrer">Fredoka · SIL OFL 1.1</a>
+      </p>
     </dialog>
     <dialog id="audio-panel" aria-labelledby="audio-heading">
       <form method="dialog"><button aria-label="Close audio settings">×</button></form>
