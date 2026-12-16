@@ -1,205 +1,291 @@
 import * as T from 'three'
-import {
-  cream,
-  dot,
-  icing,
-  ink,
-  label,
-  pastry,
-  pink,
-  shapes,
-  sweets,
-  tile,
-  topping,
-  type Brush,
-  type Pen,
-} from './bakery-art'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { bake, ball, box, disk, group, vec } from './common'
+import { candy, cutter, icing, shapes, sweets } from './bakery-art'
 
-export function helpWanted(room: T.Group) {
+const cream = '#fff6de',
+  ink = '#56223b',
+  mint = '#22b9b3'
+function plaque(w: number, h: number, fill: string, text: string) {
   const canvas = document.createElement('canvas')
-  canvas.width = 768
-  canvas.height = 352
+  canvas.height = 160
+  canvas.width = Math.round((160 * w) / h)
   const c = canvas.getContext('2d')!
-  tile(c, 9, 9, 750, 334, 60, '#f99f44', ink, 15)
-  tile(c, 23, 24, 722, 288, 49, cream, pink, 14)
-  c.save()
-  c.translate(142, 139)
-  c.scale(0.37, 0.37)
-  pastry(c, -1)
-  for (let j = 0; j < 4; j++)
-    dot(c, 0, 27 - j * 49, 207 - 42 * j, j % 2 ? '#ff7698' : '#ef416b', 80 - j * 8)
-  topping(c, 1, 0, -189, 68)
-  c.restore()
-  label(c, 'Help', 476, 100, 140, 400)
-  label(c, 'wanted', 490, 226, 146, 466, pink)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  const card = new T.Mesh(
-    new T.PlaneGeometry(2.29, 1.05),
-    new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35 }),
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.25 }),
   )
-  card.name = 'Help wanted sign'
-  card.position.set(0, 2.04, -2.89)
-  room.add(card)
-}
-
-export const wide = {
-  w: 1320,
-  h: 800,
-  plateX: 566,
-  plateY: 348,
-  r: 309,
-  workerX: 142,
-  workerY: 286,
-  workerSize: 163,
-}
-export const tall = {
-  w: 720,
-  h: 1260,
-  plateX: 360,
-  plateY: 482,
-  r: 253,
-  workerX: 110,
-  workerY: 208,
-  workerSize: 110,
-}
-export type Layout = typeof wide
-type Hit = { id: string; x: number; y: number; w: number; h: number }
-export function counterArt(
-  c: Pen,
-  layout: Layout,
-  shape: number,
-  brush: Brush,
-  reply: string,
-  sent: number,
-) {
-  const portrait = layout === tall
-  const { w, h, plateX: x, plateY: y, r, workerX, workerY } = layout
-  c.clearRect(0, 0, w, h)
-  const hits: Hit[] = []
-  c.save()
-  tile(c, 5, 5, w - 10, h - 10, 43, '#ffeab7', ink, 9)
-  c.clip()
-  c.fillStyle = '#ff947636'
-  for (let j = 0; j < w; j += 72) c.fillRect(j, 0, 36, h)
-  for (let j = 0; j < h; j += 72) c.fillRect(0, j, w, 36)
-  c.restore()
-  function button(id: string, x: number, y: number, w: number, h: number, on = false, fill = cream) {
-    hits.push({ id, x, y, w, h })
-    tile(c, x, y + 4, w, h, 19, ink, ink, 4)
-    tile(c, x, y, w, h, 19, on ? '#ffd740' : fill, ink, on ? 6 : 4)
+  function write(label: string, tint = fill) {
+    const width = canvas.width
+    c.clearRect(0, 0, width, 160)
+    c.beginPath()
+    c.roundRect(6, 6, width - 12, 148, 52)
+    c.fillStyle = tint
+    c.strokeStyle = ink
+    c.lineWidth = 11
+    c.fill()
+    c.stroke()
+    c.fillStyle = ink
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = '700 96px Fredoka,sans-serif'
+    if (label === 'Help wanted') {
+      c.font = '700 72px Fredoka,sans-serif'
+      c.fillText('Help', width / 2, 49, width - 40)
+      c.fillStyle = '#d5345f'
+      c.fillText('wanted', width / 2, 113, width - 40)
+    } else c.fillText(label, width / 2, 82, width - 40)
+    map.needsUpdate = true
   }
-  function card(x: number, y: number, w: number, h: number) {
-    tile(c, x, y, w, h, 28, '#fff9ea', '#b75d51', 4)
-  }
-  // Ceramic platter with a piped rim.
-  dot(c, x, y + 10, r + 6, '#a64b5060')
-  dot(c, x, y, r + 3, '#487586')
-  dot(c, x, y, r, '#45c6b8')
-  dot(c, x, y - 2, r - 13, '#fffdf3')
-  dot(c, x, y, r - 34, '#ffedda')
-  for (let i = 0; i < 56; i++)
-    dot(
-      c,
-      x + (r - 23) * Math.cos((i * Math.PI) / 28),
-      y + (r - 23) * Math.sin((i * Math.PI) / 28),
-      3,
-      '#faa486',
+  write(text)
+  return { mesh, write }
+}
+export function helpWanted(room: T.Group) {
+  const { mesh } = plaque(2.29, 1.05, '#fff0bc', 'Help wanted')
+  mesh.name = 'Help wanted sign'
+  mesh.position.set(0, 2.04, -2.89)
+  room.add(mesh)
+  const g = group(room, 0, 2.67, -2.82)
+  g.name = 'Bakery emblem'
+  disk(g, '#ed4273', 0, 0, 0, 0.18, 0.18)
+  for (let i = 0; i < 3; i++)
+    ball(
+      g,
+      i % 2 ? '#ff83a4' : '#fff0b2',
+      0,
+      0.104 + i * 0.066,
+      0,
+      0.21 - 0.046 * i,
+      0.073,
+      0.18 - 0.04 * i,
     )
-
-  if (!portrait) card(23, 22, 238, 285)
-  dot(c, workerX, workerY, portrait ? 71 : 78, '#a9613836', 12)
-  tile(
-    c,
-    workerX - (portrait ? 90 : 105),
-    portrait ? 18 : 35,
-    portrait ? 180 : 210,
-    51,
-    25,
-    '#ffe873',
-    ink,
-    4,
+  ball(g, '#ff264f', 0, 0.299, 0, 0.057)
+  bake(g)
+}
+function slab(
+  g: T.Group,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  colour: string,
+) {
+  const mesh = new T.Mesh(
+    new RoundedBoxGeometry(w, h, d, 2, Math.min(0.084, h * 0.43)),
+    new T.MeshStandardMaterial({ color: colour }),
   )
-  label(c, reply, workerX, portrait ? 43 : 60, portrait ? 27 : 30, portrait ? 164 : 194)
-  for (let i = 0; i < 2; i++) {
-    const bx = portrait ? 222 + i * 242 : 32,
-      by = portrait ? 25 : 327 + i * 99
-    const bw = portrait ? 225 : 222,
-      bh = portrait ? 79 : 82
-    button(i ? 'biscuit' : 'cupcake', bx, by, bw, bh, i ? shape >= 0 : shape < 0)
-    c.save()
-    c.translate(bx + 43, by + bh / 2 - (i ? 0 : 6))
-    c.scale(0.117, 0.117)
-    pastry(c, i ? 0 : -1)
-    c.restore()
-    label(c, i ? 'Biscuit' : 'Cupcake', bx + 144, by + bh / 2, 31, 141)
-  }
-  shapes.forEach((name, i) => {
-    const bx = portrait ? 224 + i * 119 : 34 + (i % 2) * 117,
-      by = portrait ? 124 : 525 + Math.floor(i / 2) * 81
-    button(name, bx, by, 101, portrait ? 71 : 64, i === shape)
-    c.save()
-    c.translate(bx + 51, by + 34)
-    c.scale(0.109, 0.109)
-    pastry(c, i)
-    c.restore()
-  })
-  const rail = portrait ? 755 : 686
-  const actions = ['back', 'undo', 'small', 'big', 'clear']
-  const columns = portrait ? [24, 182, 318, 429, 540, 696] : [30, 266, 442, 578, 714, 872]
-  actions.forEach((id, i) => {
-    const bx = columns[i],
-      bw = columns[i + 1] - bx - 10
-    const on =
-      brush.topping === -1 && (id === 'small' ? brush.size === 12 : id === 'big' && brush.size === 32)
-    button(id, bx, rail, bw, 74, on, id === 'back' ? '#ffc2bf' : cream)
-    if (id === 'small' || id === 'big') {
-      dot(c, bx + bw / 2, rail + 37, id === 'small' ? 13 : 27, ink)
-      dot(c, bx + bw / 2, rail + 37, id === 'small' ? 9 : 23, icing[brush.colour])
-    } else label(c, ['‹ Back', 'Undo', '', '', 'Clear'][i], bx + bw / 2, rail + 37, 32, bw - 9)
-  })
-  const right = portrait ? 24 : 891
-  const span = portrait ? 672 : 402
-  if (!portrait) card(right, 25, span, 632)
-  if (!portrait) label(c, 'Icing', 1092, 68, 42, 330, pink)
-  const across = portrait ? 6 : 4
-  const between = portrait ? 111 : 94
-  icing.forEach((colour, i) => {
-    const bx = right + (portrait ? 7 : 21) + (i % across) * between,
-      by = (portrait ? 853 : 111) + Math.floor(i / across) * (portrait ? 95 : 91)
-    const picked = brush.topping === -1 && brush.colour === i
-    const mx = bx + (portrait ? 50 : 39),
-      my = by + 37
-    hits.push({ id: 'colour' + i, x: bx, y: by - 3, w: between - 5, h: 84 })
-    if (picked) dot(c, mx, my, 44, ink)
-    dot(c, mx, my, 39, picked ? '#ffdb44' : '#bf876d')
-    dot(c, mx, my, 35, colour)
-    dot(c, mx - 12, my - 16, 11, '#ffffffa0', 6)
-    if (picked) {
-      c.beginPath()
-      c.moveTo(mx - 16, my)
-      c.lineTo(mx - 3, my + 14)
-      c.lineTo(mx + 18, my - 13)
-      c.lineCap = 'round'
-      c.lineJoin = 'round'
-      c.strokeStyle = cream
-      c.lineWidth = 15
-      c.stroke()
-      c.strokeStyle = ink
-      c.lineWidth = 7
-      c.stroke()
+  mesh.position.set(x, y, z)
+  g.add(mesh)
+  return mesh
+}
+function table(parent: T.Group, compact: boolean) {
+  const g = group(parent)
+  const width = compact ? 3.35 : 5.55,
+    depth = compact ? 6.05 : 3.57,
+    center = compact ? 0.38 : 0
+  slab(g, width, 0.24, depth, 0, -0.16, center, '#bc603e')
+  slab(g, width, 0.132, depth, 0, -0.076, center, '#ffbe74')
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      box(g, '#a4513a', x * (width / 2 - 0.29), -0.8, center + z * (depth / 2 - 0.27), 0.29, 1.19, 0.29)
+  const nx = compact ? 12 : 20,
+    nz = compact ? 20 : 12
+  const dx = (width - 0.14) / nx,
+    dz = (depth - 0.14) / nz
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      box(
+        g,
+        ['#fff1cf', '#ffd4ad', '#fdb493'][(i % 2) + (j % 2)],
+        (i - (nx - 1) / 2) * dx,
+        -0.01,
+        center + (j - (nz - 1) / 2) * dz,
+        dx,
+        0.02,
+        dz,
+      )
     }
+  // Colour-coded storage trays, with a lip around the bowls.
+  function rack(x: number, z: number, w: number, d: number, tint: string) {
+    slab(g, w, 0.094, d, x, 0.05, z, tint)
+    slab(g, w - 0.052, 0.079, d - 0.055, x, 0.071, z, cream)
+  }
+  if (compact) {
+    rack(0, 1.95, 2.71, 1.32, mint)
+    rack(0.47, -1.89, 2.13, 0.63, '#e35371')
+  } else {
+    rack(-1.9, -0.07, 1.42, 2.44, mint)
+    rack(1.9, -0.77, 1.42, 1.02, '#e35371')
+    rack(1.9, 0.532, 1.42, 1.27, '#f79a3c')
+  }
+  return bake(g)
+}
+export function counter(root: T.Group) {
+  const wide = table(root, false),
+    tall = table(root, true)
+  const plate = group(root)
+  disk(plate, '#15778a', 0, 0.046, 0, 1.148, 0.085)
+  disk(plate, mint, 0, 0.085, 0, 1.157, 0.049)
+  disk(plate, cream, 0, 0.101, 0, 1.068, 0.016)
+  disk(plate, '#e5bf99', 0, 0.11, 0, 0.909, 0.004)
+  for (let i = 0; i < 48; i++) {
+    const angle = (i * Math.PI) / 24
+    ball(plate, cream, 1.107 * Math.sin(angle), 0.109, 1.107 * Math.cos(angle), 0.019, 0.01, 0.019)
+  }
+  bake(plate)
+  const candies = sweets.map((_, i) => candy(i))
+  const cutters = shapes.map((_, i) => cutter(i))
+  const controls: { id: string; node: T.Group; w: number; d: number; h: number }[] = []
+  function control(id: string, w: number, d: number, h: number) {
+    const node = group(root)
+    node.name = id
+    controls.push({ id, node, w, d, h })
+    return node
+  }
+  const pots = icing.map((colour, i) => {
+    const g = control('colour' + i, 0.426, 0.422, 0.13)
+    disk(g, '#954952', 0, 0.025, 0, 0.182, 0.046)
+    disk(g, cream, 0, 0.077, 0, 0.193, 0.097)
+    disk(g, colour, 0, 0.121, 0, 0.169, 0.022)
+    ball(g, colour, 0, 0.126, 0, 0.17, 0.063, 0.17)
+    ball(g, '#fff7df', -0.059, 0.178, 0.006, 0.034, 0.01, 0.018)
+    return bake(g)
   })
-  if (!portrait) label(c, 'Toppings', 1092, 412, 40, 352, pink)
-  sweets.forEach((name, i) => {
-    const bx = right + (portrait ? 1 : 19) + (i % (portrait ? 6 : 3)) * (portrait ? 113 : 125),
-      by = portrait ? 1051 : 455 + Math.floor(i / 3) * 93
-    button('sweet' + i, bx, by, portrait ? 101 : 112, 76, brush.topping === i)
-    topping(c, i, bx + (portrait ? 51 : 56), by + 36, 34)
+  const servings = candies.map((sweet, i) => {
+    const g = control('sweet' + i, 0.423, 0.429, 0.107)
+    disk(g, '#df7282', 0, 0.028, 0, 0.18, 0.045)
+    disk(g, '#ffebd8', 0, 0.051, 0, 0.18, 0.035)
+    disk(g, '#ffc2b1', 0, 0.071, 0, 0.145, 0.011)
+    const m = sweet.clone()
+    m.position.y = 0.079
+    m.scale.setScalar(1.06)
+    g.add(m)
+    return bake(g)
   })
-  const sendY = portrait ? 1150 : 681
-  button('send', right, sendY, span, 84, false, '#56e7a9')
-  label(c, sent ? 'Sent!  ★' : 'Send  ➜', right + span / 2, sendY + 42, 44, span - 35)
-  return hits
+  const tools = cutters.map((c, i) => {
+    const g = control('cut' + i, 0.604, 0.585, 0.07)
+    c.scale.setScalar(0.249)
+    g.add(c)
+    return g
+  })
+  const sizes = [0.05, 0.126].map((r, i) => {
+    const g = control(i ? 'big' : 'small', 0.505, 0.38, 0.09)
+    disk(g, '#a15a49', 0, 0.052, 0, 0.176, 0.067)
+    disk(g, '#ffe4a5', 0, 0.09, 0, 0.167, 0.034)
+    disk(g, ink, 0, 0.111, 0, r, 0.017)
+    return bake(g)
+  })
+  const buttons = ['Back', 'Cupcake', 'Biscuit', 'Undo', 'Clear', 'Send'].map((text, i) => {
+    const w = [0.63, 0.879, 0.785, 0.608, 0.608, 0.827][i]
+    const node = control(text.toLowerCase(), w, 0.405, 0.127)
+    const sign = plaque(w, 0.357, ['#ffa6aa', cream, cream, cream, cream, '#56eca3'][i], text)
+    slab(node, w - 0.009, 0.106, 0.323, 0, 0.064, 0, ink)
+    sign.mesh.rotation.x = -Math.PI / 2
+    sign.mesh.position.y = 0.12
+    node.add(sign.mesh)
+    return node
+  })
+  const ring = new T.Mesh(
+    new T.TorusGeometry(0.2, 0.025, 8, 36),
+    new T.MeshBasicMaterial({ color: '#ffda19' }),
+  )
+  ring.rotation.x = Math.PI / 2
+  const sizeRing = ring.clone()
+  root.add(ring, sizeRing)
+  const speech = plaque(1.25, 0.35, '#fff195', 'Hi, chef!')
+  root.add(speech.mesh)
+  const hand = group(root)
+  hand.name = 'Held cutter'
+  function layout(compact: boolean) {
+    wide.visible = !compact
+    tall.visible = compact
+    pots.forEach((g, i) =>
+      g.position.set(
+        compact ? ((i % 6) - 2.5) * 0.436 : -1.9 + ((i % 3) - 1) * 0.442,
+        0.113,
+        compact ? 1.946 + 0.43 * Math.floor(i / 6) : -1.028 + 0.46 * Math.floor(i / 3),
+      ),
+    )
+    servings.forEach((g, i) =>
+      g.position.set(
+        compact ? (i - 2.5) * 0.436 : 1.9 + ((i % 3) - 1) * 0.442,
+        0.113,
+        compact ? 1.51 : -1 + 0.454 * Math.floor(i / 3),
+      ),
+    )
+    tools.forEach((g, i) =>
+      g.position.set(
+        compact ? 0.47 + (i - 1.5) * 0.518 : 1.9 + ((i % 2) - 0.5) * 0.647,
+        0.112,
+        compact ? -1.89 : 0.236 + 0.594 * Math.floor(i / 2),
+      ),
+    )
+    sizes.forEach((g, i) =>
+      g.position.set(
+        compact ? 0.719 + i * 0.473 : -2.21 + i * 0.61,
+        compact ? 0.004 : 0.113,
+        compact ? -2.38 : 0.888,
+      ),
+    )
+    buttons.forEach((g, i) => {
+      g.scale.setScalar(compact ? 0.95 : 1)
+      if (compact)
+        g.position.set(
+          [-0.94, -0.92, -0.055, -0.29, 0.354, 1.078][i],
+          0,
+          i === 1 || i === 2 ? -2.38 : 2.9,
+        )
+      else g.position.set([-2.025, -1.209, -0.319, 0.461, 1.132, 1.916][i], 0, 1.42)
+    })
+    speech.mesh.position.set(compact ? 0.27 : 0.14, compact ? 1.12 : 1.162, compact ? -2.62 : -1.54)
+  }
+  function highlight(colour: number, sweet: number, large: boolean) {
+    ring.position.copy((sweet < 0 ? pots[colour] : servings[sweet]).position)
+    ring.position.y += sweet < 0 ? 0.127 : 0.079
+    sizeRing.visible = sweet < 0
+    sizeRing.position.copy(sizes[large ? 1 : 0].position)
+    sizeRing.position.y += 0.101
+  }
+  // Rectangle footprints make the openings of hollow cutters grabbable too.
+  const point = vec(),
+    cherryCenter = vec()
+  function pick(ray: T.Ray) {
+    if (ray.direction.y >= 0) return
+    // The cherry stands above the rim. Hitting the fruit itself should
+    // select it even when viewed from a low angle in the headset.
+    cherryCenter.copy(servings[1].position)
+    cherryCenter.y += 0.225
+    if (ray.distanceSqToPoint(cherryCenter) < 0.13 ** 2)
+      return { id: 'sweet1', t: ray.origin.distanceTo(cherryCenter) }
+    for (const item of controls) {
+      const { node, w, h, d } = item
+      const t = (node.position.y + h - ray.origin.y) / ray.direction.y
+      if (t <= 0) continue
+      ray.at(t, point)
+      if (
+        Math.abs(point.x - node.position.x) <= w * 0.5 &&
+        Math.abs(point.z - node.position.z) <= d * 0.5
+      )
+        return { id: item.id, t }
+    }
+  }
+  function hold(i: number) {
+    hand.clear()
+    if (i >= 0) {
+      const tool = cutters[i].clone()
+      tool.scale.setScalar(1)
+      hand.add(tool)
+      hand.position.copy(tools[i].position)
+      hand.position.y += 0.18
+      hand.scale.setScalar(0.39)
+    }
+    tools.forEach((tool, j) => (tool.visible = i !== j))
+    hand.visible = i >= 0
+  }
+  return { layout, highlight, pick, hold, hand, candies, speech }
 }

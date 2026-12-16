@@ -20,33 +20,60 @@ try {
       await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/bakery-' + name + '.png' })
   }
   await page.goto(server.resolvedUrls.local[0])
-  // Verify pixels in the real canvas renderer, including masking and overlapping strokes.
   await page.evaluate(async () => {
-    const { icingPad } = await import('/src/arcade/bakery-art.ts')
-    const pad = icingPad()
-    const ctx = pad.surface.getContext('2d', { willReadFrequently: true })
-    const pixel = (x = 0, y = 0) => ctx.getImageData(340 + x, 340 + y, 1, 1).data.join(',')
-    const brush = { colour: 3, size: 32, topping: -1 }
-    for (const shape of [-1, 0, 1, 2, 3]) {
-      pad.reset(shape)
-      const bare = pixel()
-      if (pad.paint(320, 320, brush) || pad.decorated) throw Error('Outside pastry')
-      pad.paint(-80, 0, brush)
-      pad.paint(80, 0)
-      pad.stop()
-      const red = pixel()
-      pad.paint(0, 0, { ...brush, colour: 7 })
-      pad.stop()
-      if (pixel() === red || red === bare) throw Error('Layer colours')
-      pad.undo()
-      if (pixel() !== red) throw Error('Undo should reveal the previous colour')
-      pad.undo()
-      if (pixel() !== bare || pad.decorated) throw Error('Undo should restore the pastry')
+    const T = await import('/node_modules/three/build/three.module.js')
+    const { pastry } = await import('/src/arcade/bakery-icing.ts')
+    const { candy, sweets } = await import('/src/arcade/bakery-art.ts')
+    const cake = pastry(
+      new T.Group(),
+      sweets.map((_, i) => candy(i)),
+    )
+    const surface = cake.root.getObjectByName('Piped icing')
+    const { position, color } = surface.geometry.attributes
+    const mid = (color.count - 1) / 2
+    function check(ok, message) {
+      if (!ok) throw Error(message)
     }
-    pad.reset(-1)
-    const edge = pixel(0, 203)
-    pad.paint(0, 190, brush)
-    if (pixel(0, 203) !== edge) throw Error('Icing on the paper case')
+    const red = { colour: 3, radius: 0.13, topping: -1 }
+    for (const shape of [-1, 0, 1, 2, 3]) {
+      cake.reset(shape)
+      const y = cake.height(0, 0)
+      check(!cake.paint(0.93, 0.95, red) && !cake.decorated, 'cutout mask')
+      check(shape !== 1 || cake.height(0, -0.79) < 0, 'heart notch')
+      for (let i = 0; i < color.count; i++)
+        check(color.getX(i) > 0.57, 'golden crumb colour must not wrap')
+      cake.paint(-0.42, 0, red)
+      cake.paint(0.42, 0, red)
+      cake.stop()
+      cake.flush()
+      const first = cake.height(0, 0)
+      check(
+        first > y && position.getY(mid) > y && color.getX(mid) > color.getZ(mid),
+        'first icing layer',
+      )
+      for (let i = -18; i <= 18; i++)
+        check(position.getY(mid + i) > y + 0.04, 'continuous piping between sparse points')
+      cake.paint(0, -0.31, { ...red, colour: 7 })
+      cake.paint(0, 0.31, { ...red, colour: 7 })
+      cake.stop()
+      cake.flush()
+      check(position.getY(mid) > first && color.getZ(mid) > color.getX(mid), 'second colour sits on top')
+      const down = new T.Ray(new T.Vector3(0, 2, 0), new T.Vector3(0, -1, 0))
+      check(Math.abs(cake.hit(down).y - position.getY(mid)) < 0.002, 'ray hits raised icing')
+      cake.paint(0, 0, { ...red, topping: 1 })
+      cake.stop()
+      const topping = cake.root.getObjectByName('Toppings').children[0]
+      check(
+        topping.children[0].isMesh && Math.abs(topping.position.y - position.getY(mid)) < 0.001,
+        'topping sits on surface',
+      )
+      cake.revert()
+      check(!topping.parent, 'undo removes just the topping')
+      cake.revert()
+      check(cake.height(0, 0) === first && color.getX(mid) > color.getZ(mid), 'undo uncovers red')
+      cake.revert()
+      check(!cake.decorated && cake.height(0, 0) === y, 'undo uncovers bare pastry')
+    }
   })
   await page.click('#other')
   await page.click('#city')
@@ -57,107 +84,152 @@ try {
   await page.mouse.click(640, 198)
   await shot('start')
   await page.waitForSelector('#tool-roomTurn', { state: 'detached' })
-  function xy(x, y) {
-    const { width: w, height: h } = page.viewportSize()
-    const [cw, ch] = w < h ? [720, 1260] : [1320, 800]
-    const top = Math.min(0.19, Math.max(0.08, 70 / h))
-    const k = Math.min(((1 - top - 0.025) * h) / ch, (w * 0.978) / cw)
-    return [w * 0.5 + (x - cw * 0.5) * k, h * (1 + top) * 0.5 + (y - ch * 0.5) * k]
+  const response = async (expected) => {
+    try {
+      await page.waitForFunction((msg) => document.querySelector('#score').textContent === msg, expected)
+    } catch (e) {
+      console.log('Expected', expected, 'got', await page.locator('#score').textContent())
+      await shot('fail')
+      throw e
+    }
   }
-  const response = (message) =>
-    page.waitForFunction((msg) => document.getElementById('score').textContent === msg, message)
-  const tap = (x, y) => page.touchscreen.tap(...xy(x, y))
-  const stroke = async (pts) => {
+  // Project known 3D landmarks independently of the game's picking code.
+  function xy(x, y, z) {
+    const { width: w, height: h } = page.viewportSize(),
+      a = w / h,
+      small = a < 1.14
+    const half = small ? Math.max(0.446, 0.252 / a) : Math.max(0.356, 0.625 / a)
+    const pitch = small ? 1.012 : 0.69,
+      s = Math.sin(pitch),
+      c = Math.cos(pitch)
+    const dy = y - (small ? 0.24 : 0.411),
+      dz = z - (small ? 0.62 : 0)
+    const k = (h * 0.5) / half / ((small ? 7.4 : 5.2) - dy * s - dz * c)
+    return [w / 2 + x * k, h / 2 - (dy * c - dz * s) * k]
+  }
+  const tap = (...p) => page.touchscreen.tap(...xy(...p))
+  async function stroke(pts) {
     await page.mouse.move(...xy(...pts[0]))
     await page.mouse.down()
     for (const p of pts.slice(1)) await page.mouse.move(...xy(...p))
     await page.mouse.up()
   }
-  await tap(1062, 721)
+  const top = (x, z) => [x, 0.84 - 0.152 * (x * x + z * z), z]
+  await tap(1.916, 0.13, 1.42)
   await response('Add icing!')
   await stroke(
-    Array.from({ length: 80 }, (_, n) => [
-      566 + n * 2.65 * Math.sin(n * 0.24),
-      299 + n * 1.92 * Math.cos(n * 0.24),
-    ]),
+    Array.from({ length: 85 }, (_, n) =>
+      top(0.009 * n * Math.sin(n * 0.222), 0.009 * n * Math.cos(n * 0.222)),
+    ),
   )
-  await tap(972, 143)
-  await tap(503, 718)
-  await stroke([
-    [391, 307],
-    [450, 338],
-    [508, 310],
-    [559, 352],
-    [640, 305],
-    [730, 312],
-  ])
-  await tap(964, 489)
-  await stroke([
-    [387, 270],
-    [705, 248],
-  ])
-  await tap(1091, 492)
-  await tap(566, 291)
+  await response('Ooh!')
+  await tap(-2.342, 0.24, -1.028)
+  await tap(-2.21, 0.2, 0.888)
+  await stroke(
+    Array.from({ length: 60 }, (_, n) => top(-0.74 + n * 0.025, 0.18 + 0.115 * Math.cos(n * 0.272))),
+  )
+  await tap(1.9, 0.22, -1)
+  await tap(0, 0.96, 0.01)
   await response('Cherry!')
+  await tap(1.458, 0.22, -1)
+  await tap(-0.455, 0.852, -0.23)
+  await tap(0.455, 0.852, -0.23)
+  await page.mouse.move(60, 111)
   await shot('cupcake')
-  await tap(1062, 721)
+  await tap(1.916, 0.13, 1.42)
+  await response('Yummy!')
   await shot('sending')
   await response('Sent! ×1')
-  await tap(183, 559)
-  await response('Heart!')
-  await tap(618, 723)
-  await tap(1056, 234)
+  await tap(-0.319, 0.127, 1.42)
+  await response('Pick a cutter!')
+  await shot('biscuit')
   await stroke([
-    [413, 379],
-    [453, 385],
-    [531, 420],
-    [602, 413],
-    [720, 310],
+    [2.22, 0.182, 0.236],
+    [1.6, 0.3, 0.3],
+    [0.6, 0.34, 0.3],
+    [0, 0.31, 0],
   ])
-  await tap(1090, 588)
-  await tap(539, 303)
-  await tap(629, 300)
+  await response('Heart!')
+  await page.waitForTimeout(420)
+  await tap(-1.9, 0.24, -0.568)
+  await tap(-1.6, 0.2, 0.888)
+  await stroke([
+    [-0.59, 0.31, -0.09],
+    [-0.27, 0.31, 0.23],
+    [0.11, 0.31, 0.24],
+    [0.37, 0.31, 0.08],
+    [0.61, 0.31, -0.16],
+  ])
+  await tap(1.9, 0.22, -0.546)
+  await tap(-0.32, 0.31, -0.26)
+  await tap(0.32, 0.31, -0.26)
   await response('A star!')
   await shot('heart')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
-  await tap(567, 993)
-  await tap(356, 474)
-  await tap(291, 793)
-  await shot('undo')
-  await tap(397, 1201)
+  await tap(-0.29, 0.127, 2.9)
+  await response('Your turn!')
+  await tap(0.729, 0.182, -1.89)
+  await response('Press here!')
+  await tap(0, 0.31, 0)
+  await response('Star!')
+  await page.waitForTimeout(420)
+  await tap(-0.22, 0.24, 2.376)
+  await tap(0, 0.31, 0)
+  await response('Ooh!')
+  await shot('star')
+  await tap(1.078, 0.13, 2.9)
   await response('Sent! ×2')
-  await tap(90, 790)
+  await tap(-0.94, 0.13, 2.9)
   await page.waitForSelector('#tool-roomTurn')
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.waitForTimeout(250)
+  await page.waitForTimeout(240)
   await page.click('#vr')
   await page.waitForFunction(() => window.session)
-  await page.waitForTimeout(450)
-  const { press } = questControls(page)
+  await page.waitForTimeout(500)
+  const { press, aim } = questControls(page)
   await press(0, 3.7, -8.83)
   await page.waitForSelector('#tool-roomTurn', { state: 'detached' })
-  const tapBoard = async (x, y) => {
-    const dy = ((400 - y) * 1.53) / 1320
-    await press(
-      (((x - 660) * 1.53) / 1320) * 1.55,
-      2.83 + 1.55 * (-0.45 + dy * Math.cos(0.3)),
-      0.53 + 1.55 * (-1.41 - dy * Math.sin(0.3)),
-    )
-  }
-  await tapBoard(566, 302)
-  await tapBoard(1090, 492)
-  await tapBoard(582, 315)
+  const scale = 0.277 * 1.55
+  const target = (x, y, z) => [x * scale, 2.83 + (y - 2.32) * scale, 0.53 + (z - 3.45) * scale]
+  const select = (...p) => press(...target(...p))
+  await page.evaluate(() => quest.quaternion.set(-Math.sin(0.24), 0, 0, Math.cos(0.24)))
+  await select(-1.458, 0.24, -0.108)
+  await response('Swirl it!')
+  const trigger = (value) =>
+    page.evaluate((value) => quest.controllers.right.updateButtonValue('trigger', value), value)
+  const move = (...p) => aim(...target(...p))
+  await move(...top(-0.54, 0.1))
+  await trigger(1)
+  await page.waitForTimeout(230)
+  await move(...top(0, 0.26))
+  await move(...top(0.54, 0.1))
+  await trigger(0)
+  await response('Ooh!')
+  await select(1.9, 0.22, -1)
+  await select(0, 0.84, -0.18)
   await response('Cherry!')
   await shot('vr')
-  await tapBoard(1100, 728)
+  await select(-0.319, 0.127, 1.42)
+  await response('Pick a cutter!')
+  await move(2.22, 0.182, 0.83)
+  await trigger(1)
+  await response('Press here!')
+  await move(0, 0.31, 0)
+  await trigger(0)
+  await response('Flower!')
+  await page.waitForTimeout(420)
+  await select(0, 0.31, 0)
+  await response('Cherry!')
+  await shot('vr-biscuit')
+  await select(1.916, 0.127, 1.42)
   await response('Yummy!')
-  await tapBoard(130, 725)
+  await select(-2.025, 0.127, 1.42)
   await page.waitForSelector('#tool-roomTurn')
   await page.evaluate(() => session.end())
   assert.deepEqual(errors, [])
   console.log(
-    'Help sign, cupcake drawing, toppings, Send, biscuit, phone resizing, undo, VR pointer and Back passed',
+    '3D bakery, icing, toppings, sending, touch tools, drag and tap cutters, Quest drawing and cutting passed',
   )
 } finally {
   await server.close()
