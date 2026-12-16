@@ -9,3 +9,13 @@
   padding: .5em 1em;
   border-width: 2px;
 }
+#open-panel {
+  width: 100%;
+  margin-top: 7px;
+  font-size: clamp(15px, 2.6cqw, 20px);
+  height: auto;
+  padding: .55em;
+  border-radius: 15px;
+  background: #ddd5ff;
+  color: #392375;
+}

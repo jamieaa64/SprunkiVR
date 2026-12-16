@@ -560,3 +560,7 @@
     bottom: calc(max(2.4vh, env(safe-area-inset-bottom), 12px) + clamp(39px, 6vw, 57px) * 3 + 2.7em);
   }
 }
+
+.says-details b { color: #241e4f; font-weight: 700; }
+#says .command-word { font-style: normal; color: #6335ab; font-weight: 600; }
+.says-details a { color: #52359e; text-underline-offset: .14em; }

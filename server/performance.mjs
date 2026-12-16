@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
-import { releases } from '../scripts/release.mjs'
+import { releases } from '../scripts/release-history.mjs'
 
 const folder = join(releases, 'performance')
 const run = promisify(execFile)

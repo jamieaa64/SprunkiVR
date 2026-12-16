@@ -12,27 +12,40 @@
     <div class="row">
       <b class="logo">Sprunki<span>VR</span></b><span class="divider">Dev tools</span>
       <span class="badge" id="access">Local</span>
+      <a class="button" href="/#cheats" target="_blank" rel="noopener">Cheat tools ↗</a>
       <a class="button" href="/" target="_blank" rel="noopener">Open game ↗</a>
     </div>
     <nav aria-label="Workspace">
-      <a href="#builds">Builds</a><a href="#performance">Performance</a><a href="#animations">Animations</a><a href="#packages">Packages</a><a href="#docs">Docs</a>
+      <a href="#games">Games</a><a href="#builds">Builds</a><a href="#performance">Performance</a><a href="#animations">Animations</a><a href="#characters">Character packs</a><a href="#packages">Packages</a><a href="#docs">Docs</a>
     </nav>
   </header>
   <main>
     <p id="error" role="alert" hidden></p>
-    <section id="builds">
-      <div class="row"><h1>Build a release</h1><code id="source"></code></div>
+    <section id="games">
+      <div class="row"><h1>Game library</h1><code id="revision"></code></div>
+      <p>Choose a game to see how it works, browse its characters and check recent builds.</p>
+      <div id="shelf"></div>
+    </section>
+    <section id="game" hidden></section>
+    <section id="builds" hidden>
+      <div class="row"><h1>Prepare a release</h1><code id="source"></code></div>
       <form id="release">
         <fieldset id="targets"><legend>Choose a game</legend></fieldset>
         <div class="row options">
           <label>Version <input id="version" required maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,39}"></label>
           <small>HTML5 · Single player · itch.io</small>
-          <button class="primary" id="build">Build ZIP ↓</button>
+          <button class="primary" id="copy-command" disabled>Copy command</button>
+        </div>
+        <div id="terminal" hidden>
+          <p>Run this command in Terminal on this Mac. It checks the game and saves a ZIP locally.</p>
+          <pre id="command" tabindex="0"></pre>
+          <small>Output folder</small>
+          <code id="output-folder"></code>
         </div>
         <p id="status" role="status"></p>
       </form>
       <div class="row"><h2>Release history</h2><button id="refresh">Refresh</button></div>
-      <p>Upload the ZIP on your itch.io game page. After saving, mark it uploaded here to record the date.</p>
+      <p>Completed ZIPs appear here automatically. Upload your chosen ZIP on itch.io, then mark it uploaded to record the date.</p>
       <div id="history"></div>
     </section>
     <section id="performance" hidden>
@@ -62,7 +75,7 @@
       </div>
     </section>
     <section id="animations" hidden>
-      <h1>Animation browser</h1>
+      <div class="row"><h1>Animations</h1><a href="#docs/animations.md">Animation guide ↗</a></div>
       <div class="split">
         <article>
           <input type="search" id="search" placeholder="Search actions or aliases" aria-label="Search animations">
@@ -72,16 +85,40 @@
         </article>
         <article>
           <div class="row"><h2 id="clip"></h2><select id="actor" aria-label="Performer"><option value="oren">Oren</option><option value="pinki">Pinki</option><option value="simon">Simon</option></select></div>
+          <small id="clip-summary"></small>
           <div id="stage"></div>
           <div class="row"><button id="pause">Pause</button><input id="time" type="range" min="0" step=".01" value="0" aria-label="Animation position"><output id="duration"></output></div>
-          <p id="description"></p>
+          <div id="usage"></div>
+          <div id="description"></div>
+          <div id="example"></div>
+        </article>
+      </div>
+    </section>
+    <section id="characters" hidden>
+      <div class="row"><h1>Character packs</h1><a href="#docs/character-packs.md">Character guide ↗</a></div>
+      <div id="banks" class="row"></div>
+      <div class="split">
+        <article>
+          <input type="search" id="find-character" placeholder="Search the cast" aria-label="Search characters">
+          <div class="list" id="cast"></div>
+        </article>
+        <article id="profile">
+          <div class="row"><h2 id="character-name"></h2><div id="phases"></div></div>
+          <p id="part"></p>
+          <div id="portraits">
+            <div id="model" tabindex="0" aria-label="Drag or use arrow keys to rotate the model"></div>
+            <div id="artwork"></div>
+          </div>
+          <div class="row" id="pose"><small>Drag to rotate</small><button id="reset-pose">Reset view</button><button id="freeze">Pause</button></div>
+          <p id="changes"></p>
+          <div id="audition" class="row"></div>
+          <h3>In-game card</h3><p id="story"></p>
+          <h3>Developer notes</h3><div id="notes"></div>
         </article>
       </div>
     </section>
     <section id="packages" hidden>
       <h1>Packages</h1>
-      <h2>Character packs</h2>
-      <div id="packs"></div>
       <h2>Game and shared modules</h2>
       <div id="modules"></div>
       <h2>npm dependencies</h2>

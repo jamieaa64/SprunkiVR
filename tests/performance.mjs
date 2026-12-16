@@ -19,8 +19,7 @@ try {
   await page.click('#run-tests')
   await page.waitForSelector('#test-status.running')
   const headers = { origin: new URL(url).origin, 'x-sprunki': 'dashboard' }
-  for (const path of ['performance', 'build?target=all&version=1'])
-    assert.equal((await fetch(url + path, { method: 'POST', headers })).status, 409)
+  assert.equal((await fetch(url + 'performance', { method: 'POST', headers })).status, 409)
   await page.reload()
   await page.waitForSelector('#test-status.running')
   await page.waitForSelector('#test-status.running', { state: 'detached', timeout: 250000 })
@@ -57,7 +56,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
   console.log(
-    'Ten rounds, resource budgets, exclusive build access and saved performance history passed',
+    'Ten rounds, resource budgets, exclusive test access and saved performance history passed',
   )
 } finally {
   await browser.close()

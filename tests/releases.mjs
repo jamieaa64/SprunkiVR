@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import { targets } from '../src/targets.mjs'
-import { packageGame, history, markUploaded, validTarget } from '../scripts/release.mjs'
+import { packageGame, validTarget } from '../scripts/release.mjs'
+import { history, markUploaded } from '../scripts/release-history.mjs'
 
 assert.ok(!validTarget('constructor', '1.0'))
 assert.ok(!validTarget('all', '../1'))

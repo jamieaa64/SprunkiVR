@@ -85,11 +85,9 @@ small { color: #66617c; font-size: 14px }
 summary { font-weight: 600; cursor: pointer }
 pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 14px/1.6 ui-monospace, monospace }
 #contents { max-height: 63vh; overflow-y: auto }
-#packs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
-#packs img { max-width: 100%; margin-top: 10px }
 @media(max-width:720px) {
   fieldset { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
-  .split, #packs { grid-template-columns: minmax(0, 1fr) }
+  .split { grid-template-columns: minmax(0, 1fr) }
   .list { max-height: 24vh }
   .row { gap: 10px }
   .divider { display: none }
@@ -126,3 +124,112 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 14px/1.6 ui-monospac
   nav { gap: 0; justify-content: space-between; font-size: clamp(11px,3.2vw,14px) }
   #run-tests { margin: 0 }
 }
+
+/* Workspace navigation and game directory */
+nav { gap: 8px clamp(12px,3vw,34px) }
+header .badge { margin-right: 8px }
+#shelf { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px }
+#shelf a { display: grid; grid-template-columns: 1fr auto; color: inherit; align-items: center;
+  border-radius: 16px; background: white; overflow: hidden; box-shadow: 0 2px 5px #1e20390b;
+  border: 1px solid var(--line); transition: transform .15s }
+#shelf a:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-3px) }
+#shelf b { font-size: 17px; padding: 15px 0 16px 16px }
+#shelf a>span:last-child { color: var(--accent); font-size: 20px; padding-right: 15px }
+#shelf .art { grid-column: span 2; height: auto; aspect-ratio: 1.4; margin: 0 }
+.art { min-width: 0; overflow: hidden }
+.art.vanilla { background: linear-gradient(125deg,#e5d6ff,#ffc1df) }
+.art.vanilla i { flex-shrink: 0 }
+.art.vanilla i:nth-child(2) { transform: translateY(-12%) }
+.game-intro,.game-info { display: grid; grid-template-columns: 1fr 2fr; gap: 26px; margin: 18px 0 24px; align-items: center }
+.game-intro .art { height: auto; aspect-ratio: 1.2; margin: 0; border-radius: 11px }
+.game-intro small { display: block; color: var(--accent); margin-bottom: 8px; font-weight: 600 }
+.game-info { align-items: stretch; grid-template-columns: 1fr 1fr }
+.game-info h2, #game>h2 { margin-bottom: 14px }
+.game-info a, #usage a { display: inline-block; margin: 4px 8px 4px 0; padding: 5px 11px; border-radius: 8px; background: #f2efff; font-weight: 600 }
+.game-info code { display: block; margin: 12px 0 }
+#animations .row:first-child { margin-bottom: 20px }
+#description p { margin: .65em 0 }
+#description b, #example b, #notes b { color: #211d41 }
+#description .command-word { color: #6737bb; font-style: normal; font-weight: 600 }
+#example { margin-top: 14px; padding: 12px 15px; background: #f6f4fd; border-radius: 10px }
+#example code { display: block; font-size: 15px; margin-top: 3px }
+#usage { margin-top: 18px; font-weight: 600 }
+#usage a { font-size: 14px; margin-left: 5px }
+
+/* Character inspector */
+#banks { margin-top: 20px; gap: 6px }
+#banks a,#phases a { display: inline-block; padding: 7px 13px; background: white; border-radius: 9px; font-weight: 600; color: #51487a; border: 1px solid var(--line) }
+#banks a[aria-current],#phases a[aria-current] { background: var(--accent); color: white; border-color: var(--accent) }
+#phases { display: flex; gap: 6px; font-size: 14px }
+#find-character { width: 100% }
+#cast { position: relative; margin-top: 12px; max-height: 68vh; scroll-padding-block: 14px }
+#cast a { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; color: #393451; padding: 7px 12px; border-radius: 11px; margin-bottom: 3px }
+#cast a[aria-current], #cast a:hover { background: #f0ebff; color: var(--accent); text-decoration: none }
+.portrait { display: grid; place-items: center; font-style: normal; width: 45px; aspect-ratio: 1; flex-shrink: 0; border-radius: 50%; background: #f5f5fb center/cover no-repeat }
+#part { margin: 5px 0 15px }
+#portraits { display: grid; grid-template-columns: 2.4fr 1fr; gap: 12px }
+#model { background: radial-gradient(ellipse at 50% 85%,#cdc1f0 0%,#e4dcfa 25%,#f0eeff 100%); height: clamp(255px,28vw,350px); cursor: grab; touch-action: none; border-radius: 14px; overflow: hidden }
+#model.night { background: radial-gradient(ellipse at 50% 85%, #ad87bb, #71578b 48%, #332945) }
+#model:active { cursor: grabbing }
+#model canvas { display: block; width: 100%; height: 100% }
+#artwork { display: grid; grid-template-rows: repeat(2,minmax(0,1fr)); gap: 10px; min-height: 0; height: clamp(255px,28vw,350px) }
+#artwork figure { margin: 0; padding: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f7f6fb; border-radius: 14px; text-align: center }
+#artwork img, #artwork .portrait, .dino-tile { min-height: 0; max-height: 76%; width: auto; max-width: 100%; object-fit: contain }
+#artwork .portrait, .dino-tile { height: 76%; aspect-ratio: 1; border-radius: 10px }
+#artwork figcaption { margin-top: 6px; font-weight: 600; color: #51487a; font-size: 13px }
+#artwork figure:last-child img { border-radius: 10px }
+.dino-tile { display: grid; place-items: center }
+#artwork .dino-tile .portrait { height: 90%; max-height: none; background-color: #fffdf6c9; border-radius: 50% }
+#pose { margin-top: 8px; gap: 10px }
+#pose button, #audition button { padding: 5px 12px }
+#pose small { margin-right: auto }
+#audition { background: #f3f1fd; border-radius: 12px; padding: 13px 15px; gap: 10px }
+#audition b { margin-right: auto }
+#profile h3 { margin: 16px 0 3px; font-size: 17px }
+#profile p { margin: 6px 0 14px }
+@media(max-width:900px) {
+  #shelf { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  header .row { padding: 12px 0 }
+  nav { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 20px }
+  #cast { max-height: 36vh }
+}
+@media(max-width:720px) {
+  .game-intro,.game-info { grid-template-columns: 1fr }
+  .game-intro .art { max-height: 185px; width: 100% }
+  #shelf { gap: 9px }
+  #shelf b { padding: 10px 0 10px 9px; font-size: 14px }
+  #shelf a>span:last-child { padding-right: 7px }
+  #banks a,#phases a { font-size: 13px; padding: 6px 8px }
+  #cast { max-height: 145px }
+  #cast a { padding: 4px 10px }
+  #portraits { grid-template-columns: 2fr 1fr; gap: 7px }
+  #artwork figure { padding: 5px }
+  #artwork figcaption { font-size: 11px }
+  #pose { gap: 5px }
+  #pose button { font-size: 12px; padding: 6px }
+  #pose small { font-size: 12px }
+  header .badge { margin-right: 0 }
+  header .button { font-size: 13px }
+}
+
+#artwork figure:last-child img { height: 70%; aspect-ratio: 1 }
+@media(max-width:720px) {
+  header .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center }
+  header .logo { justify-self: start }
+  header .badge { justify-self: end }
+  header .button { white-space: nowrap }
+  nav { white-space: nowrap; flex-wrap: wrap; justify-content: flex-start; gap: 0 18px; padding-bottom: 5px }
+  nav a { padding: 5px 0 }
+  main { padding-top: 22px }
+}
+#command { color: #f2f0ff; background: #262141; padding: 15px 18px; border-radius: 10px; user-select: all; margin: 10px 0 16px }
+#terminal p { margin: 16px 0 0 }
+#output-folder { margin-left: 8px }
+.record div { min-width: 0 }
+
+#description button.command-word { font-size: inherit; padding: 0; background: none; border: 0; border-radius: 3px }
+#description button.command-word:hover, #description button[aria-pressed=true] {
+  background: #eae3ff; text-decoration: underline; text-underline-offset: 3px;
+}
+#example { color: #5a5771; font-size: 14px }
+#example code { margin: 5px 0; color: #322457 }

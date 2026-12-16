@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
-import { revision } from './release.mjs'
+import { revision } from './release-history.mjs'
 
 // Instrument a disposable production build only. Neither the website nor the
 // ZIP builder imports this plugin. Keep minification and lazy chunks enabled.
@@ -32,7 +32,13 @@ let server, browser
 try {
   emit({ progress: 'Building a private test copy' })
   const outDir = join(root, 'site')
-  await build({ plugins: [instrument], build: { outDir, emptyOutDir: false }, logLevel: 'error' })
+  await build({
+    configFile: false,
+    plugins: [instrument],
+    define: { __GAME__: JSON.stringify('all'), __ITCH__: false, __LOCAL_DEV__: false },
+    build: { outDir, emptyOutDir: false, target: 'es2022' },
+    logLevel: 'error',
+  })
   server = await preview({
     configFile: false,
     root,

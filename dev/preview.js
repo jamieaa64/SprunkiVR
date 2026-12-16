@@ -1,3 +1,5 @@
+import { commandDetails } from '../src/arcade/command-details'
+import { greetings } from '../src/characters/actions/social.mjs'
 import * as T from 'three'
 import { createPerformer } from '../src/characters/actions'
 import { commands, groups } from '../src/characters/actions/clips.mjs'
@@ -36,7 +38,44 @@ function play(next) {
   playing = true
   byId('pause').textContent = 'Pause'
   byId('clip').textContent = clip.name
-  byId('description').textContent = clip.group + ' · ' + clip.action
+  byId('clip-summary').textContent = clip.group + ' · ' + clip.description
+  commandDetails(byId('description'), clip)
+  const usage = byId('usage')
+  function game(id, label) {
+    const link = document.createElement('a')
+    link.href = '#game/' + id
+    link.textContent = label
+    usage.append(link)
+  }
+  usage.replaceChildren('Used in ')
+  game('simon', 'Simon Says')
+  if (greetings.includes(clip.name)) {
+    game('vanilla', 'Vanilla meadow')
+    game('city', 'Sprunki City')
+  }
+  const example = byId('example')
+  const label = document.createElement('b')
+  label.textContent = 'Try in Simon Says'
+  const input = document.createElement('code')
+  const selectPhrase = (word) => {
+    input.textContent = word + ' then ' + (clip.name === 'wave' ? 'dance' : 'wave')
+    for (const term of byId('description').querySelectorAll('button'))
+      term.setAttribute('aria-pressed', String(term.textContent === word))
+  }
+  for (const term of byId('description').querySelectorAll('em')) {
+    const button = document.createElement('button')
+    button.className = term.className
+    button.textContent = term.textContent
+    button.onclick = () => selectPhrase(button.textContent)
+    term.replaceWith(button)
+  }
+  selectPhrase(clip.aliases[0] || clip.name)
+  example.replaceChildren(
+    label,
+    input,
+    document.createTextNode('Choose a synonym above to change the example.'),
+  )
+
   for (const b of byId('clips').children) b.setAttribute('aria-pressed', b.value === clip.name)
 }
 byId('actor').onchange = () => play(clip)
@@ -55,7 +94,10 @@ function filter() {
   const results = commands.filter(
     (c) =>
       (!group || c.group === group) &&
-      [c.name, c.description, ...c.aliases].join(' ').toLowerCase().includes(term),
+      [c.name, c.description, c.purpose, c.action, ...c.aliases, ...c.related]
+        .join(' ')
+        .toLowerCase()
+        .includes(term),
   )
   byId('count').textContent = results.length + ' of ' + commands.length + ' actions'
   byId('clips').replaceChildren(
@@ -64,15 +106,26 @@ function filter() {
       button.value = c.name
       button.textContent = c.name + ' · ' + c.duration + ' s'
       button.setAttribute('aria-pressed', c === clip)
-      button.onclick = () => play(c)
+      button.onclick = () => {
+        play(c)
+        history.replaceState(null, '', '#animations/' + encodeURIComponent(c.name))
+      }
       return button
     }),
   )
 }
 byId('search').oninput = filter
 byId('group').onchange = filter
-filter()
-play(commands[0])
+export function show(path) {
+  const next = commands.find((c) => encodeURIComponent(c.name) === path)
+  if (next) {
+    byId('search').value = ''
+    byId('group').value = ''
+  }
+  filter()
+  play(next || clip || commands[0])
+}
+
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)

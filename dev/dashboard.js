@@ -1,7 +1,7 @@
 import { performanceTab } from './performance.js'
 import '@fontsource/fredoka/latin-700.css'
 import { targets } from '../src/targets.mjs'
-import { packs, packNames } from '../src/characters/packs.mjs'
+import { gamePage } from './games.js'
 
 const byId = (id) => document.getElementById(id)
 const element = (tag, text = '', style = '') => {
@@ -31,7 +31,7 @@ const date = (iso) =>
   new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 const form = byId('release')
 let writable = false
-let ready = false
+let checkout
 for (const [id, game] of Object.entries(targets)) {
   const label = element('label')
   const input = element('input')
@@ -47,11 +47,21 @@ for (const [id, game] of Object.entries(targets)) {
     img.alt = ''
     art.append(img)
   }
+  const card = element('a')
+  card.href = '#game/' + id
+  card.append(
+    art.cloneNode(true),
+    element('b', id === 'all' ? 'Full launcher' : game.name),
+    element('span', '↗'),
+  )
+  byId('shelf').append(card)
   label.append(input, art, id === 'all' ? 'All games' : game.name)
   byId('targets').append(label)
 }
 
+let builds = []
 function history(rows) {
+  builds = rows
   const list = byId('history')
   list.replaceChildren()
   if (!rows.length) list.append(element('article', 'Your first ZIP will appear here.'))
@@ -66,11 +76,15 @@ function history(rows) {
     )
     entry.append(info)
     if (row.uploaded) entry.append(element('small', 'Uploaded ' + date(row.uploaded), 'uploaded'))
-    if (writable) {
+    if (checkout) {
+      info.append(element('code', row.file))
       const zip = element('a', 'Download ZIP ↓')
       zip.href = '/__dev/zip?id=' + row.id
       zip.title = row.file + ' · SHA-256 ' + row.sha256
+      zip.download = row.file
       entry.append(zip)
+    }
+    if (writable) {
       if (!row.uploaded) {
         const mark = element('button', 'Mark uploaded')
         mark.onclick = async () => {
@@ -93,23 +107,49 @@ function history(rows) {
   }
 }
 
-form.onsubmit = async (event) => {
-  event.preventDefault()
-  if (!writable || byId('build').disabled) return
+function command() {
   const target = new FormData(form).get('target')
   const version = byId('version').value
-  byId('status').textContent = 'Checking and packaging ' + targets[target].name + '…'
-  byId('build').disabled = true
+  const valid =
+    checkout && Object.hasOwn(targets, target) && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/.test(version)
+  byId('copy-command').disabled = !valid
+  byId('command').textContent = valid
+    ? "cd -- '" +
+      checkout.replaceAll("'", "'\\''") +
+      "' && npm run zip -- " +
+      target +
+      ' ' +
+      version
+    : ''
+  byId('status').textContent = !checkout
+    ? 'Open Dev tools at 127.0.0.1 on the Mac for ZIP commands and downloads.'
+    : valid
+      ? ''
+      : 'Use 1–40 letters, numbers, dots, underscores or hyphens. Start with a letter or number.'
+}
+form.oninput = command
+form.onsubmit = async (event) => {
+  event.preventDefault()
+  command()
+  if (byId('copy-command').disabled) return
   try {
-    history(await api('build', { target, version }))
-    byId('status').textContent = 'ZIP ready. Download it from Release history below.'
-  } catch (error) {
-    byId('status').textContent = 'Build failed'
-    fail(error)
-  } finally {
-    byId('build').disabled = false
+    await navigator.clipboard.writeText(byId('command').textContent)
+    byId('status').textContent = 'Copied. Paste into Terminal to generate the ZIP.'
+  } catch {
+    window.getSelection().selectAllChildren(byId('command'))
+    byId('status').textContent = 'Command selected. Press ⌘C to copy.'
   }
 }
+
+async function syncHistory() {
+  if (document.hidden || byId('builds').hidden) return
+  const response = await fetch('/__dev/history')
+  if (!response.ok) throw Error('Cannot refresh local release history')
+  const data = await response.json()
+  if (JSON.stringify(data) !== JSON.stringify(builds)) history(data)
+}
+setInterval(() => syncHistory().catch(fail), 4000)
+window.addEventListener('focus', () => syncHistory().catch(fail))
 
 function details(id, title, description) {
   const panel = element('details')
@@ -117,16 +157,6 @@ function details(id, title, description) {
   byId(id).append(panel)
 }
 function packages(state) {
-  for (const [id, entries] of Object.entries(packs)) {
-    const image = new Image()
-    image.loading = 'lazy'
-    image.src = id === 'dino' ? '/dinosaurs.webp' : '/sprunkis.webp'
-    image.alt = ''
-    const panel = element('article')
-    panel.append(element('b', packNames[id] + ' · ' + entries.length), image)
-    for (const card of entries) panel.append(element('div', card.name + ' · ' + card.part))
-    byId('packs').append(panel)
-  }
   const groups = new Map()
   for (const path of Object.keys(import.meta.glob('../src/**/*.{ts,mjs,css,json}')).sort()) {
     const file = path.slice(7)
@@ -154,7 +184,10 @@ function packages(state) {
 function documents(names) {
   for (const file of names) {
     const button = element('button', file.replace(/^docs\//, ''))
+    button.dataset.doc = file
     button.onclick = async () => {
+      if (location.hash !== '#docs' || file !== 'README.md')
+        location.hash = 'docs/' + file.replace(/^docs\//, '')
       byId('file').textContent = file
       for (const b of byId('documents').children) b.setAttribute('aria-pressed', b === button)
       try {
@@ -171,27 +204,25 @@ function documents(names) {
     }
     byId('documents').append(button)
   }
-  byId('documents').firstChild.click()
 }
 
 async function refresh(first = false) {
   const state = await api('state')
   writable = state.mac
-  ready = true
-  if (first && location.hash === '#performance') tests()
+  byId('revision').textContent = sourceLabel(state.source)
   byId('access').textContent = writable ? 'Local Mac' : 'Wi-Fi · View only'
   byId('source').textContent = sourceLabel(state.source)
-  byId('build').disabled = !writable || state.building
-  if (!writable)
-    byId('status').textContent = 'Open Dev tools on the Mac to build or download a ZIP.'
-  if (writable && !state.building) byId('status').textContent = ''
-  if (state.building) byId('status').textContent = 'Building… Refresh to see the latest ZIP.'
+  checkout = state.checkout
+  byId('terminal').hidden = !checkout
+  byId('output-folder').textContent = state.releases || ''
   history(state.builds)
   if (first) {
     byId('version').value = state.version
     packages(state)
     documents(state.docs)
+    route()
   }
+  command()
 }
 byId('refresh').onclick = () => refresh().catch(fail)
 const tests = performanceTab({
@@ -205,15 +236,28 @@ const tests = performanceTab({
   writable: () => writable,
 })
 function route() {
-  const sections = [...document.querySelectorAll('main section')]
-  const tab = sections.find((node) => '#' + node.id === location.hash) || sections[0]
-  for (const node of sections) node.hidden = node !== tab
+  const [id, ...rest] = location.hash.slice(1).split('/')
+  const path = rest.join('/')
+  const tabs = [...document.querySelectorAll('main > section')]
+  const validGame = id !== 'game' || Object.hasOwn(targets, path)
+  const tab = (validGame && tabs.find((node) => node.id === id)) || byId('games')
+  for (const node of tabs) node.hidden = node !== tab
   for (const link of document.querySelectorAll('nav a'))
-    link.toggleAttribute('aria-current', link.hash === '#' + tab.id)
-  if (ready && tab.id === 'performance') tests()
-  if (tab.id === 'animations') import('./preview.js').catch(fail)
+    link.toggleAttribute('aria-current', link.hash === '#' + (tab.id === 'game' ? 'games' : tab.id))
+  if (tab.id === 'game') gamePage(tab, path, { builds, date, element, size })
+  if (tab.id === 'builds') syncHistory().catch(fail)
+  if (tab.id === 'performance') tests()
+  if (tab.id === 'animations')
+    import('./preview.js').then((module) => module.show(path)).catch(fail)
+  if (tab.id === 'characters')
+    import('./characters.js').then((module) => module.show(rest)).catch(fail)
+  if (tab.id === 'docs') {
+    const list = byId('documents')
+    const button =
+      [...list.children].find((b) => b.dataset.doc === 'docs/' + path) || list.firstChild
+    if (button && button.getAttribute('aria-pressed') !== 'true') button.click()
+  }
   window.scrollTo(0, 0)
 }
 window.onhashchange = route
-route()
 refresh(true).catch(fail)

@@ -1,13 +1,10 @@
 import { benchmark } from './performance.mjs'
-import { execFile } from 'node:child_process'
 import { createReadStream } from 'node:fs'
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile, readdir, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { localAddress } from '../src/social/transport.mjs'
-import { history, markUploaded, releases, revision, validTarget } from '../scripts/release.mjs'
+import { history, markUploaded, releases, revision } from '../scripts/release-history.mjs'
 
-const run = promisify(execFile)
 const normalize = (ip) => ip?.replace(/^::ffff:/, '').replace(/^::1$/, '127.0.0.1')
 async function documents() {
   return [
@@ -20,18 +17,18 @@ async function documents() {
 }
 
 // Only installed by Vite's development server. A private Wi-Fi client may
-// browse. Starting builds and writing history require the Mac itself.
+// browse. Only the loopback dashboard can download archives created in Terminal.
 export const dashboard = {
   name: 'local-dashboard',
   apply: 'serve',
   configureServer(server) {
-    let building = false
     const perf = benchmark()
     server.middlewares.use('/__dev', async (req, res) => {
       const { localAddress: ip, localPort: port, remoteAddress } = req.socket
       const host = normalize(ip)
       const peer = normalize(remoteAddress)
       const mac = peer === host
+      const loopback = mac && host === '127.0.0.1'
       const send = (status, body, type = 'text/plain') => {
         res.writeHead(status, { 'Content-Type': type + '; charset=utf-8' })
         res.end(body)
@@ -55,25 +52,9 @@ export const dashboard = {
           if (!mac || req.headers.origin !== origin || req.headers['x-sprunki'] !== 'dashboard')
             return send(403, 'Open the dashboard on the Mac to make changes')
           if (pathname === '/performance') {
-            if (building || perf.running) return send(409, 'A build or performance test is running')
+            if (perf.running) return send(409, 'A performance test is running')
             void perf.start()
             return json(await perf.status())
-          }
-          if (pathname === '/build') {
-            const target = searchParams.get('target')
-            const version = searchParams.get('version')
-            if (!validTarget(target, version)) return send(400, 'Select a game and a valid version')
-            if (building || perf.running) return send(409, 'A build or performance test is running')
-            building = true
-            try {
-              await run(process.execPath, ['scripts/release.mjs', target, version], {
-                timeout: 180000,
-                env: { ...process.env, NODE_ENV: 'production' },
-              })
-            } finally {
-              building = false
-            }
-            return json(await history())
           }
           if (pathname === '/uploaded') {
             await markUploaded(searchParams.get('id'))
@@ -85,11 +66,13 @@ export const dashboard = {
             return send(200, await server.transformIndexHtml('/__dev/', html), 'text/html')
           }
           if (pathname === '/performance') return json(await perf.status())
+          if (pathname === '/history') return json(await history())
           if (pathname === '/state') {
             const pkg = JSON.parse(await readFile('package.json', 'utf8'))
             return json({
               mac,
-              building,
+              checkout: loopback ? process.cwd() : undefined,
+              releases: loopback ? releases : undefined,
               source: await revision(),
               builds: await history(),
               docs: await documents(),
@@ -102,12 +85,18 @@ export const dashboard = {
             const file = searchParams.get('file')
             if ((await documents()).includes(file)) return send(200, await readFile(file))
           }
-          if (pathname === '/zip' && mac) {
+          if (pathname === '/zip') {
+            if (!loopback || req.headers['sec-fetch-site'] !== 'same-origin')
+              return send(403, 'Download from the local dashboard on this Mac')
             const row = (await history()).find((item) => item.id === searchParams.get('id'))
             if (row) {
+              const path = join(releases, row.file)
+              const info = await lstat(path).catch(() => null)
+              if (!info?.isFile() || info.size !== row.bytes)
+                return send(404, 'Local ZIP unavailable')
               res.setHeader('Content-Type', 'application/zip')
               res.setHeader('Content-Disposition', 'attachment; filename="' + row.file + '"')
-              createReadStream(join(releases, row.file))
+              createReadStream(path)
                 .on('error', () => res.destroy())
                 .pipe(res)
               return

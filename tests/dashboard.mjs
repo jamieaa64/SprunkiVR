@@ -22,6 +22,8 @@ try {
     '__dev/performance',
     'dev/performance.js',
     'dev/dashboard.html',
+    'dev/originals/oren.svg',
+    'dev/characters.js',
     'dev/preview.js',
   ])
     assert.equal((await fetch(release + path)).status, 404)
@@ -35,12 +37,12 @@ try {
     assert.equal((await fetch(url + '__dev/build', { method: 'POST', headers })).status, 403)
   assert.equal(
     (
-      await fetch(url + '__dev/build?target=invalid&version=1', {
+      await fetch(url + '__dev/build?target=all&version=1', {
         method: 'POST',
         headers: { origin: new URL(url).origin, 'x-sprunki': 'dashboard' },
       })
     ).status,
-    400,
+    404,
   )
   assert.equal((await fetch(url + '__dev/doc?file=package.json')).status, 404)
   const page = await browser.newPage()
@@ -54,13 +56,36 @@ try {
   await page.click('#dashboard')
   const tools = await opened
   tools.on('pageerror', (error) => errors.push(error.message))
+  await tools.waitForSelector('#revision:not(:empty)')
+  assert.equal(await tools.locator('#shelf a').count(), 8)
+  await tools.click('a[href="#game/simon"]')
+  await tools.waitForSelector('#game h1')
+  assert.equal(await tools.innerText('#game h1'), 'Simon Says')
+  await tools.click('#game .primary')
   await tools.waitForSelector('#source:not(:empty)')
+  assert.equal(await tools.isChecked('input[value="simon"]'), true)
   assert.equal(await tools.locator('#targets input').count(), 8)
-  assert.equal(await tools.isEnabled('#build'), true)
+  assert.equal(await tools.locator('#build').count(), 0)
+  await tools.fill('#version', 'bad; echo 1')
+  assert.equal(await tools.isEnabled('#copy-command'), false)
+  assert.equal(await tools.innerText('#command'), '')
   await tools.check('input[value="bakery"]')
   await tools.fill('#version', '1.0-test')
-  await tools.click('#build')
+  assert.equal(
+    await tools.innerText('#command'),
+    "cd -- '" + process.cwd().replaceAll("'", "'\\''") + "' && npm run zip -- bakery 1.0-test",
+  )
+  assert.equal(await tools.innerText('#output-folder'), folder)
+  await tools.click('#copy-command')
+  assert.deepEqual(readdirSync(folder), [])
+  // Run the known arguments directly. The test never executes text from the page.
+  execFileSync('npm', ['run', 'zip', '--', 'bakery', '1.0-test'], {
+    env: { ...process.env, NODE_ENV: 'production' },
+  })
+  await tools.bringToFront()
   await tools.waitForSelector('#history a', { timeout: 30000 })
+  const href = await tools.getAttribute('#history a', 'href')
+  assert.equal((await fetch(new URL(href, url))).status, 403)
   const download = tools.waitForEvent('download')
   await tools.click('#history a')
   const path = await (await download).path()
@@ -79,13 +104,53 @@ try {
   assert.equal(await tools.locator('#clips button').count(), commands.length)
   await tools.fill('#search', 'sprint')
   await tools.click('#clips button[value="run"]')
+  assert.equal(await tools.innerText('#description button:first-of-type'), 'sprint')
+  assert.match(await tools.innerText('#description'), /Travel quickly/)
+  assert.match(await tools.innerText('#example'), /sprint then wave/)
+  await tools.click('#description button:text-is("go fast")')
+  assert.match(await tools.innerText('#example'), /go fast then wave/)
+  assert.match(await tools.innerText('#clip-summary'), /A fast dash/)
+  await tools.fill('#search', 'wave')
+  await tools.click('#clips button[value="wave"]')
+  assert.equal(await tools.locator('#usage a').count(), 3)
   await tools.selectOption('#actor', 'pinki')
   await tools.click('#pause')
   assert.equal(await tools.innerText('#pause'), 'Play')
   await tools.click('a[href="#packages"]')
-  assert.equal(await tools.locator('#packs article').count(), 2)
+  assert.ok((await tools.locator('#modules details').count()) > 2)
+  await tools.click('nav a[href="#characters"]')
+  await tools.waitForSelector('#model canvas')
+  await tools.waitForSelector('#notes p')
+  assert.equal(await tools.locator('#cast a').count(), 20)
+  assert.match(await tools.innerText('#story'), /headphones/)
+  assert.match(await tools.innerText('#notes'), /Easygoing/)
+  await tools.click('#freeze')
+  assert.equal(await tools.innerText('#freeze'), 'Play')
+  const frame = await tools.locator('#model canvas').boundingBox()
+  await tools.mouse.move(frame.x + 65, frame.y + 100)
+  await tools.mouse.down()
+  await tools.mouse.move(frame.x + 150, frame.y + 100, { steps: 5 })
+  await tools.mouse.up()
+  await tools.click('#reset-pose')
+  await tools.click('#phases a:last-child')
+  await tools.waitForSelector('img[src="/phase2/0-0.svg"]')
+  await tools.click('#audition button:first-of-type')
+  await tools.waitForSelector('#audition button:has-text("Stop")')
+  await tools.click('#banks a[href="#characters/dino"]')
+  await tools.waitForSelector('#audition button:has-text("Blend")')
+  await tools.click('#audition button:has-text("Calls")')
+  await tools.waitForSelector('#audition button:has-text("Stop")')
+  await tools.click('#banks a[href="#characters/visitors"]')
+  await tools.waitForSelector('#audition small')
+  assert.equal(await tools.locator('#cast a').count(), 3)
+  await tools.click('a[href="#docs/character-packs.md"]')
+  await tools.waitForFunction(() =>
+    document.querySelector('#contents').textContent.includes('resources('),
+  )
   await tools.click('a[href="#docs"]')
-  await tools.waitForSelector('#contents:not(:empty)')
+  await tools.waitForFunction(() =>
+    document.querySelector('#contents').textContent.startsWith('# SprunkiVR'),
+  )
   assert.match(await tools.innerText('#contents'), /SprunkiVR/)
   await tools.close()
   await page.click('#vr')

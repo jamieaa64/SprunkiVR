@@ -1,3 +1,4 @@
+import { commandDetails, phrases } from './command-details'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { commands, groups, matchRoutine } from './commands.mjs'
@@ -52,7 +53,7 @@ export function showControls(
       </div>
       <div class="says-catalogue" tabindex="0" aria-label="All Simon Says commands and synonyms"></div>
       <strong></strong>
-      <div class="says-details" tabindex="0"><p></p><p></p><p></p></div>
+      <div class="says-details" tabindex="0"></div>
       <div class="says-transport"></div>
       <section class="says-history" hidden>
         <div class="says-tabs">
@@ -157,7 +158,7 @@ export function showControls(
   const aliases = find('#says-aliases')
   for (const cmd of commands) {
     const terms = document.createElement('span')
-    terms.textContent = cmd.aliases.join(', ')
+    phrases(terms, cmd.aliases)
     buttons[cmd.id].after(terms)
   }
   aliases.onclick = () => {
@@ -226,10 +227,15 @@ export function showControls(
     pressed(repeat, loop)
     find('strong').textContent = names[star] + '  •  ' + cmd.name + '  ·  ' + cmd.duration + 's'
     const details = find('.says-details')
-    const [synonyms, action, nearby] = details.querySelectorAll('p')
-    synonyms.textContent = 'Synonyms · ' + cmd.aliases.join(', ')
-    action.textContent = cmd.purpose + '. ' + cmd.action
-    nearby.textContent = 'Close matches only · ' + cmd.related.join(', ')
+    commandDetails(details, cmd)
+    if (__LOCAL_DEV__ && document.getElementById('dashboard')) {
+      const link = document.createElement('a')
+      link.href = '/__dev/#animations/' + encodeURIComponent(cmd.name)
+      link.textContent = 'Open in Dev tools ↗'
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      details.append(link)
+    }
     details.scrollTop = 0
     preview(id, star)
     paint()
@@ -255,12 +261,13 @@ export function showControls(
     h: number,
     bg: string,
     click?: (() => void) | 'move',
+    color = ink,
   ) {
     ctx.fillStyle = bg
     ctx.beginPath()
     ctx.roundRect(x, y, w, h, Math.min(29, h / 3))
     ctx.fill()
-    ctx.fillStyle = ink
+    ctx.fillStyle = color
     ctx.font = '700 52px Fredoka,sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -331,7 +338,7 @@ export function showControls(
         )
     } else if (dev && synonymPage >= 0) {
       const cmd = commands[current]
-      const pages = Math.ceil(cmd.aliases.length / 8)
+      const pages = Math.ceil(cmd.aliases.length / 6)
       const turn = (delta: number) => {
         synonymPage = (synonymPage + pages + delta) % pages
         paint()
@@ -340,10 +347,21 @@ export function showControls(
       pill(cmd.name + ' · Synonyms ' + (synonymPage + 1) + ' / ' + pages, 180, 20, 1080, 100, mint)
       pill('›', 1276, 20, 144, 100, white, () => turn(1))
       cmd.aliases
-        .slice(synonymPage * 8, synonymPage * 8 + 8)
+        .slice(synonymPage * 6, synonymPage * 6 + 6)
         .forEach((word, i) =>
-          pill(word, 20 + (i % 2) * 708, 134 + Math.floor(i / 2) * 89, 692, 78, white),
+          pill(
+            word,
+            20 + (i % 2) * 708,
+            134 + Math.floor(i / 2) * 89,
+            692,
+            78,
+            white,
+            undefined,
+            '#6335ab',
+          ),
         )
+      pill('Description', 20, 403, 355, 83, mint)
+      pill(cmd.purpose, 389, 403, 1031, 83, white)
       pill('Animations', 20, 500, 1400, 104, yellow, () => {
         synonymPage = -1
         paint()
@@ -378,7 +396,14 @@ export function showControls(
       const feedback = !input.value && message.textContent
       const recording = session.recording || session.recordingMisses
       const field = 1040 - (recording ? 324 : 0) - (unlocked ? 190 : 0)
-      pill(feedback || names[star] + '  •  ' + input.value.slice(-24) + '_', 20, 18, field, 92, mint)
+      pill(
+        feedback || names[star] + '  •  ' + input.value.slice(-24) + '_',
+        20,
+        18,
+        field,
+        92,
+        mint,
+      )
       if (recording) pill('● Stop rec', field + 34, 18, 310, 92, '#ffc3e8', stopRecording)
       if (unlocked) pill('Cheats', 884, 18, 176, 92, yellow, () => setGallery(true))
       pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')

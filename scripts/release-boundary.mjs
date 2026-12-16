@@ -1,0 +1,40 @@
+import { readFile, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+
+// Check public/ copies as well as emitted chunks. Fail before an uploadable
+// build can succeed, even when a local component has been renamed or minified.
+export async function checkOutput(directory) {
+  for (const name of await readdir(directory, { recursive: true })) {
+    const file = name.replaceAll('\\', '/')
+    if (file.toLowerCase().endsWith('.zip')) throw Error('Archive in release: ' + name)
+    if (/(^|\/)(__dev|dev|originals|dashboard|emulator)(?:[./-]|$)/i.test(file))
+      throw Error('Local file in release: ' + name)
+    if (!/\.(?:js|mjs|html|css|map)$/i.test(file)) continue
+    const text = await readFile(join(directory, name), 'utf8')
+    if (
+      /__dev\/|__performanceProbe|installRuntime|XRDevice|Run performance tests|npm run zip --|Build ZIP ↓|#dashboard\b/.test(
+        text,
+      )
+    )
+      throw Error('Local tooling in release: ' + name)
+  }
+}
+
+export const releaseBoundary = {
+  name: 'exclude-dev-tools',
+  apply: 'build',
+  async writeBundle({ dir }, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== 'chunk') continue
+      for (const id of chunk.moduleIds) {
+        if (
+          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance)\.mjs)/.test(
+            id.replaceAll('\\', '/').replace(process.cwd(), ''),
+          )
+        )
+          throw Error('Local module bundled: ' + id)
+      }
+    }
+    await checkOutput(dir)
+  },
+}

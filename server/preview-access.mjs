@@ -54,6 +54,7 @@ function equal(a, b) {
 
 export async function previewAccess(request, env, ip, allowAttempt) {
   const url = new URL(request.url)
+  if (/^\/(?:__dev|dev)(?:\/|$)/i.test(url.pathname)) return new Response(null, { status: 404 })
   const password = env.SPRUNKI_PREVIEW_PASSWORD
   const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
   if (url.hostname === 'local.sprunkivr.org') return

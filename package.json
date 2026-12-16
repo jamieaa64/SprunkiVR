@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "local": "node scripts/quest.mjs --dev",
+    "zip": "node scripts/release.mjs",
+    "test:hosted-build": "node tests/hosted-build.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "prequest": "npm run build",

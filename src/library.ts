@@ -101,12 +101,24 @@ export function library(
   const code = konami()
   const version = byId('version')
   if (__LOCAL_DEV__ && localDev) {
-    void import('../dev/game.css')
+    const css = document.createElement('link')
+    css.rel = 'stylesheet'
+    css.href = '/dev/game.css'
+    document.head.append(css)
     const tools = document.createElement('button')
     tools.id = 'dashboard'
     tools.textContent = 'Dev tools ↗'
     tools.onclick = () => window.open('/__dev/', '_blank', 'noopener,noreferrer')
     version.after(tools)
+    const shortcut = document.createElement('button')
+    shortcut.id = 'open-panel'
+    shortcut.textContent = 'Dev dashboard ↗'
+    shortcut.onclick = tools.onclick
+    byId('dev-drawer').append(shortcut)
+    if (location.hash === '#cheats')
+      requestAnimationFrame(() => {
+        if (atShelf()) showTools(true)
+      })
   }
   const pad = byId('secret-pad')
   const drawer = byId('dev-drawer')

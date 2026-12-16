@@ -1,0 +1,11 @@
+# Local workbench sources and generated output never belong in a deployment.
+dev/
+server/dashboard.mjs
+server/performance.mjs
+scripts/performance.mjs
+.releases/
+dist/
+scripts/release.mjs
+scripts/release-history.mjs
+*.zip
+**/*.zip

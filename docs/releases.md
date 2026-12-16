@@ -3,11 +3,14 @@
 Use the checkout containing the code you want to build. In that directory run `npm ci` once, then `npm run dev`. To keep two versions open, run `npm run dev -- --port 5188` in the second checkout.
 
 1. Open the printed address on the Mac, choose **Dev tools ↗** and check the branch and short commit. A build includes uncommitted edits if present. Commit the desired source first for a reproducible revision.
-2. Choose **All games** or one title. Enter a version such as `0.2.0-rc1` and click **Build ZIP**. The version labels the archive and release record. It leaves the repository version unchanged.
-3. Choose **Download ZIP**. On itch.io, create or edit your HTML game and upload that ZIP. Select the browser-playable file and preview the game in the embed. Keep the previous ZIP until you are happy with the replacement. See the [itch.io HTML5 guide](https://itch.io/docs/creators/html5).
-4. After saving the upload, click **Mark uploaded** for that file. This records a manual confirmation on your Mac. No itch.io credentials or access tokens are used. A new version creates another row, even for a repeated version label.
+2. Open **Builds** and choose **All games** or one title. Enter a version such as `0.2.0-rc1` and choose **Copy command**. The version labels the archive and release record. It leaves the repository version unchanged.
+3. Paste the command into Terminal on the Mac. It changes to the selected checkout, type-checks the project, prepares a production build, verifies the ZIP and prints its full path. From this checkout you can also run `npm run zip -- bakery 0.2.0-rc1` directly. Replace bakery with all, vanilla, dino, simon, blaster, hop or city as needed.
+4. Open **Builds** at the 127.0.0.1 address printed by the dev server. History refreshes every few seconds while the page is visible. Choose **Download ZIP** on the completed entry, or use the original file from the displayed folder. On itch.io, create or edit your HTML game and upload that ZIP. Select the browser-playable file and preview the game in the embed. Keep the previous ZIP until you are happy with the replacement. See the [itch.io HTML5 guide](https://itch.io/docs/creators/html5).
+5. After saving the upload, click **Mark uploaded** for that file. This records a manual confirmation on your Mac. No itch.io credentials or access tokens are used. A new version creates another row, even for a repeated version label.
 
 The ZIPs and JSON records live together in `~/Library/Application Support/SprunkiVR/releases/` on macOS. They survive a rebase or worktree removal. Each JSON file has the full commit, branch, uncommitted flag, target, version, timestamp, compressed and expanded sizes, file count, SHA-256 and optional upload confirmation time. Back up this folder if you move Macs. Tests use disposable directories.
+
+The dashboard has no ZIP creation endpoint. Copying a command does not run it. Downloads require a same-origin browser request to the loopback server on the Mac. The server looks up an existing archive by release ID and checks that the file is present, has the recorded size and is not a symbolic link. Trusted Wi-Fi clients can read the history but cannot retrieve archives. Keep releases outside this checkout. ZIPs are ignored by Git and the hosting upload filter, and a ZIP in the generated website fails the build.
 
 ## What each build includes
 
@@ -17,9 +20,19 @@ The ZIPs and JSON records live together in `~/Library/Application Support/Sprunk
 - City loads the decorating counter on demand. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
 - Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
 
+## Keeping the dashboard local
+
+Only a Vite development server loads the dashboard plugin. Local preview and build commands disable the dashboard link and emulator at compile time. The local server checks the socket, Host and Origin and restricts writes to the serving Mac. Use trusted Wi-Fi only for LAN development.
+
+The repository config selects `dist` for hosted output and excludes the dashboard sources through `.vercelignore`. Hosted middleware returns 404 for `/dev` and `/__dev` paths, even on staging. Vite rejects starting the development server when hosted environment flags are present. The normal build also works with those flags absent.
+
+The release guard in `scripts/release-boundary.mjs` checks the bundle module list and generated files for local tools. A match fails the web build or ZIP packaging. Tests include deliberately contaminated temporary output. In-game Cheat tools remain separate. The private performance test instruments a disposable build on loopback and deletes it on completion.
+
+Run `npm test`, `npm run build`, `npm run test:dashboard` and `npm run test:hosts` to check these boundaries locally. They do not log in or publish a deployment.
+
 ## Local performance checks
 
-On the Mac, open **Dev tools → Performance → Run performance tests**. Keep this checkout unchanged while the test runs. It builds a disposable copy and launches local Chrome with a fresh profile, separate from your own saves. The Mac can run one test or ZIP build at a time per server. Wi-Fi viewers can read reports. The twenty most recent results appear in the selector, with the preceding run shown for comparison. The full JSON records stay under `performance/` in the releases folder.
+On the Mac, open **Dev tools → Performance → Run performance tests**. Keep this checkout unchanged while the test runs. It builds a disposable copy and launches local Chrome with a fresh profile, separate from your own saves. One performance run can be active per server. Avoid running CLI packaging at the same time when comparing timings. Wi-Fi viewers can read reports. The twenty most recent results appear in the selector, with the preceding run shown for comparison. The full JSON records stay under `performance/` in the releases folder.
 
 The first sample measures navigation to two frames after the picker appears. Each of ten rounds visits Simon Says, City, its Bakery, Blaster, Meadow Hop, Vanilla and Dinosaur Jam, returning to the picker between games. Bakery timing includes the trip into the shop. The other launch times include character selection where relevant. The return column shows the median of rounds 2–10. Page timing entries give request counts and encoded body bytes between samples, including scripted actions. Worker-internal requests and HTTP headers are outside that total.
 
@@ -27,7 +40,7 @@ The test samples frame intervals and Three.js counters over seven frames at 1280
 
 ## Maintenance
 
-The game list and public asset rules are in `src/targets.mjs`. Keep the literal import guards in `src/arcade/index.ts` and `src/main.ts` aligned with it. The release builder uses Vite with a relative base, copies only allowed assets and archives the contents with `index.html` at the root. It requires `zip` and `unzip`. The dashboard runs the type checker first. All targets share the project's TypeScript check.
+The game list and public asset rules are in `src/targets.mjs`. Keep the literal import guards in `src/arcade/index.ts` and `src/main.ts` aligned with it. The release builder uses Vite with a relative base, copies only allowed assets and archives the contents with `index.html` at the root. It requires `zip` and `unzip`. The CLI runs the type checker first. All targets share the project's TypeScript check.
 
 Run these checks from the same checkout. Run the build first and keep its output unchanged during browser tests.
 
@@ -39,8 +52,9 @@ npm run test:dashboard
 npm run test:performance
 npm run test:releases
 npm run test:hosts
+npm run test:hosted-build
 ```
 
-The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and WAV requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test creates and downloads a disposable ZIP and checks the local upload log. None contacts itch.io.
+The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and WAV requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test runs the CLI in an isolated release folder, downloads its ZIP and checks the local upload log. The hosted build test builds a temporary copy with the dashboard and ZIP scripts physically absent. None contacts itch.io.
 
 Before integration, commit local work and rebase the isolated feature branch onto the latest agreed City commit. Rerun the checks plus the game and multiplayer tests touched by upstream changes. Keep the existing domain and PIN settings until the staging switch is authorised.
