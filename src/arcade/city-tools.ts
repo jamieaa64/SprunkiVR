@@ -144,6 +144,14 @@ export function stamp(id: string) {
         )
       path('M17 4H21L15 45H9ZM27 4H31L39 45H33Z', sky, 2)
       break
+    case 'station':
+      path('M9 17H14V41H9ZM34 17H39V41H34Z', gold)
+      path('M3 18L10 7H38L45 18V22H3Z', mint)
+      path('M5 39H43V44H5Z', sky)
+      path('M17 32H31V36H17ZM19 36V39M29 36V39', red, 2)
+      dot(24, 15, 11, paper)
+      path('M24 8V15L29 18', '', 2.9)
+      break
     case 'train':
     case 'rideTrain':
       path('M15 32L7 45M33 32L41 45M11 41H37', '', 3.3)

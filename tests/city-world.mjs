@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4188, strictPort: true } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 4188, strictPort: false } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
@@ -86,6 +86,7 @@ try {
   for (const [x, y, place] of [
     [590, 306, 'bakery'],
     [803, 390, 'office'],
+    [479, 390, 'pizzeria'],
   ]) {
     await p.waitForTimeout(140)
     await p.mouse.click(x, y)

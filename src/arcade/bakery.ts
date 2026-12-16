@@ -137,7 +137,7 @@ export function bakery(
         react('Add icing!', 395)
         return
       }
-      if (cake.shape < 0) stock(cake.recipe())
+      stock(cake.recipe())
       meal.start(cake.root)
       sent = servingTime
       done++

@@ -65,7 +65,9 @@ export function looseCupcakes(
       const surface = copy.getObjectByName('Piped icing')
       if (surface instanceof T.Mesh) surface.geometry = surface.geometry.clone()
       copy.position.set(0, 0, 0)
+      copy.rotation.set(0, 0, 0)
       copy.visible = true
+      item.root.userData.shape = cake.userData.shape
       item.root.add(copy)
     }
     item.root.visible = true

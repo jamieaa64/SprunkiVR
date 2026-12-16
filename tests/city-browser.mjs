@@ -35,15 +35,16 @@ try {
   await tool('buy')
   assert.equal((await town()).land, 0)
   await tool('build')
+  // The third starting workplace lets the town grow past six residents.
   await p.waitForFunction(() =>
-    document.querySelector('#city-ledger').textContent.includes('6 Sprunkis'),
+    /[6-9] Sprunkis/.test(document.querySelector('#city-ledger').textContent),
   )
   await p.waitForFunction(
     () => Number(document.querySelector('#city-ledger span').textContent.slice(1)) >= 100,
   )
   const grown = await town()
   assert.equal(grown.plots[index(5, 6)].progress, 1)
-  assert.equal(grown.people, 6)
+  assert.ok(grown.people >= 6 && grown.people <= 9)
   assert.match(await p.textContent('#city-ledger'), /9 beds/)
   await tool('land')
   await shot('city-land')
@@ -63,7 +64,7 @@ try {
       await p.mouse.move(x, y)
       await p.mouse.down()
       await p.evaluate(() => new Promise(requestAnimationFrame))
-      if ((await p.textContent('#score')).includes('Release to drop')) {
+      if ((await p.textContent('#score')).includes(' · Likes ')) {
         grabbed = true
         break search
       }
@@ -76,7 +77,7 @@ try {
   await p.mouse.move(890, 270, { steps: 3 })
   await p.mouse.up()
   await p.waitForFunction(
-    () => !document.querySelector('#score').textContent.includes('Release to drop'),
+    () => !document.querySelector('#score').textContent.includes(' · Likes '),
   )
   await p.reload()
   await p.click('#other')
@@ -90,6 +91,12 @@ try {
   assert.match(await p.textContent('#score'), /12 Sprunkis/)
   await tool('build')
   await shot('city-grown')
+  await tool('travel')
+  await tool('station')
+  assert.equal(await p.getAttribute('#tool-station', 'aria-pressed'), 'true')
+  assert.match(await p.textContent('#score'), /beside a rail/)
+  await shot('city-station')
+  await tool('build')
   for (const [width, height] of [
     [1024, 768],
     [768, 1024],
