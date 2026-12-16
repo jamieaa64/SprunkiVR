@@ -323,10 +323,12 @@ export function rescueParty(
   function nearby(listener: T.Vector3) {
     levels.fill(-1)
     for (const m of mobs) {
-      if (!m.root.visible || (m.boss && m.owner >= 0)) continue
+      if (!m.root.visible || m.owner >= 0) continue
       const distance = m.root.position.distanceTo(listener)
-      const gain = 1 - T.MathUtils.smoothstep(distance, 0.65, 12)
-      levels[m.index + (m.owner < 0 ? 20 : 0)] = gain
+      // Even from the rear co-op spawn the first patrol can be 10.7 m away.
+      // Let it introduce its part clearly, then fade out just past that island.
+      const approach = 1 - 0.42 * T.MathUtils.smoothstep(distance, 0.65, 10.7)
+      levels[m.index + 20] = approach * (1 - T.MathUtils.smoothstep(distance, 10.7, 11.6))
     }
     return levels
   }

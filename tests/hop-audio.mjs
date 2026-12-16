@@ -37,12 +37,12 @@ try {
     const silent = band.ctx.createGain()
     silent.gain.value = 0
     band.master.connect(silent).connect(band.ctx.destination)
-    const ready = async () => {
+    const ready = async (count = 7) => {
       for (let i = 0; i < 250; i++) {
-        if (band.voices.size === 7 && [...band.voices.values()].every((v) => v.node?.loop)) return
+        if (band.voices.size === count && [...band.voices.values()].every((v) => v.node?.loop)) return
         await wait(40)
       }
-      throw Error('expected seven looping sources, found ' + band.voices.size)
+      throw Error('expected ' + count + ' looping sources, found ' + band.voices.size)
     }
     const results = []
     for (const role of ['host', 'guest']) {
@@ -54,6 +54,12 @@ try {
       const frame = game.pack()
       const id = course(frame[110], frame[111]).patrols.get(1)
       const listener = role === 'host' ? 6 : 15
+      game.music()
+      await ready()
+      await wait(350)
+      const first = band.voices.get(20 + id)
+      const opening = first.gain.gain.value / first.trim
+      check(opening > 0.55, 'inaudible at spawn ' + opening)
       frame[0] = 2.4
       const move = (distance) => {
         frame[listener] = frame[55] + distance
@@ -61,8 +67,8 @@ try {
         game.apply(frame)
         game.music()
       }
-      move(14)
-      await ready()
+      move(11.7)
+      await wait(350)
       const start = band.clock.epoch
       const voice = band.voices.get(20 + id)
       const volume = () => voice.gain.gain.value / voice.trim
@@ -73,17 +79,17 @@ try {
       move(0)
       await wait(350)
       const near = volume()
-      results.push({ role, far, mid, near })
+      results.push({ role, opening, far, mid, near })
       check(
-        far < 0.01 && mid > 0.48 && mid < 0.62 && near > 0.97,
+        far < 0.01 && mid > 0.73 && mid < 0.82 && near > 0.97,
         'distance gain ' + JSON.stringify(results),
       )
       check(voice === band.voices.get(20 + id), 'approach restarted the voice')
       frame[53] = 0
       move(0)
-      await ready()
+      await ready(6)
       check(
-        !band.voices.has(id + 20) && band.voices.has(id) && start === band.clock.epoch,
+        !band.voices.has(id + 20) && !band.voices.has(id) && start === band.clock.epoch,
         'rescue lost the beat',
       )
       for (const v of band.voices.values())
@@ -96,7 +102,8 @@ try {
       check(!band.voices.size, 'pause')
       game.action('pause')
       game.music()
-      await ready()
+      await ready(6)
+      check(!band.voices.has(id) && !band.voices.has(id + 20), 'follower audible after resume')
       check(Math.abs(band.ctx.currentTime - band.clock.epoch - frame[0]) < 0.35, 'resume offset')
       game.music(true)
       band.leaveArcade()

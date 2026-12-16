@@ -363,7 +363,7 @@ export class Band {
     if (this.clock.epoch === null) this.starting = undefined
     else if (aligned) {
       // Anchor the first sample to simulation time, including on resume or
-      // a guest's first frame. A rescue changes timbre on the same beat.
+      // a guest's first frame. A rescue leaves the other parts on the same beat.
       if (empty) this.clock.epoch = now - hostSeconds
       this.clock.cues = this.clock.cues.map((cue) => (cue === null ? null : Math.min(cue, now)))
     } else if (empty && hostSeconds > 0) {
