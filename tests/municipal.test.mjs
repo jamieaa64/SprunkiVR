@@ -8,6 +8,20 @@ import { moving } from '../src/physics.mjs'
 function play(city, seconds) {
   for (let i = 0; i < seconds * 60; i++) city.step(1 / 60)
 }
+test('player tidy-ups reward city cash with a 5% bonus and respect the save ceiling', () => {
+  const city = town()
+  const start = city.money
+  assert.deepEqual(
+    [0, 0.04999, 0.05, 0.44999, 0.45, 0.99999].map((roll) => city.tidyReward(roll)),
+    [3, 3, 2, 2, 1, 1],
+  )
+  assert.equal(town(unpackTown(packTown(city.save()))).money, start + 12)
+  const full = town({ ...city.save(), money: 999998 })
+  assert.equal(full.tidyReward(0), 1)
+  assert.equal(full.tidyReward(0.7), 0)
+  assert.equal(full.money, 999999)
+})
+
 test('jobs, local fun and beds limit growth and employed residents pay taxes', () => {
   const city = town()
   const start = city.money

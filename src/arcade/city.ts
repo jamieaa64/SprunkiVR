@@ -107,7 +107,11 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     scene = new T.Group(),
     world = group(scene),
     land = group(world)
-  const interior = house(scene, sound, leaveBuilding)
+  const interior = house(scene, sound, leaveBuilding, () => {
+    const reward = model.tidyReward()
+    if (reward) save()
+    return reward
+  })
   function leaveBuilding() {
     interior.room.visible = false
     world.visible = true
@@ -580,7 +584,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     ]
   }
   function status() {
-    if (interior.room.visible) return interior.status()
+    if (interior.room.visible) return interior.status() + ' · $' + model.money
     if (onboard) return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
     if (held !== undefined) {
       if (typeof held !== 'number') return held.name + ' · Release to drop'
@@ -683,7 +687,7 @@ export function city({ pack, sound, book }: Parts, zoom: ReturnType<typeof cityZ
     },
     get help() {
       return residentsName(
-        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Drag items to their glowing outlines to tidy up.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
+        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
       )
     },
     controls,

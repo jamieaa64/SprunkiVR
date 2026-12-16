@@ -8,7 +8,7 @@ import { furnishWork, workFloor } from './city-work-decor'
 import { decorate } from './city-keepsakes'
 
 const limits = { left: -3.55, right: 3.55, front: 3.55, back: -3.55 }
-function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
+function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void, reward: () => number) {
   const room = new T.Group()
   room.name = kind
   const layout =
@@ -33,6 +33,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
     aspect = 1,
     xr = false,
     joy = 0,
+    prize = 0,
     aiming = false,
     snapped = false
   let turns = 0,
@@ -66,7 +67,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
       s.left = 0
       s.effect.visible = false
     }
-    effects.update(0, 0, undefined, false, eye)
+    effects.update(0, 0, false)
   }
   function putBack(t: Item) {
     t.root.position.copy(t.origin)
@@ -80,14 +81,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
     if (!held) return ''
     if (snapped) return 'Release to tidy!'
     if (held === shaker) return shaken ? 'What a mess! Match the outlines' : 'Shake back and forth!'
-    if (effects.ghost.visible && !xr) {
-      target.copy(held.origin).add(held.center).sub(eye)
-      const depth = target.dot(face()) * Math.tan(T.MathUtils.degToRad(38))
-      if (Math.abs(target.dot(right)) > depth * aspect)
-        return 'Release to throw · ' + held.root.name + (target.dot(right) > 0 ? ' →' : ' ←')
-      if (Math.abs(target.dot(up)) > depth)
-        return 'Release to throw · ' + held.root.name + (target.dot(up) > 0 ? ' ↑' : ' ↓')
-    }
+    if (effects.ghost.visible) return held.root.name + ' · Match the outline'
     return 'Release to throw · Match the outline'
   }
   function say(text: string) {
@@ -217,8 +211,10 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
     if (snapped) {
       putBack(held)
       joy = 1
-      effects.celebrate(held.origin)
+      prize = reward()
+      effects.celebrate(held.origin, prize)
       sound(740, 1480, 0.28)
+      if (prize === 3) sound(370, 740, 0.34)
     } else {
       const v = sample.velocity(performance.now() / 1000)
       const p = held.root.position
@@ -289,6 +285,10 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
     joy = Math.max(0, joy - dt * 0.87)
     left -= dt
     if (oldJoy > 0.82 && joy <= 0.82) sound(1175, 1760, 0.18)
+    if (prize === 3) {
+      if (oldJoy > 0.69 && joy <= 0.69) sound(1480, 1976, 0.23)
+      if (oldJoy > 0.55 && joy <= 0.55) sound(1760, 2349, 0.42)
+    }
     const step = (dt * 2.6) / Math.max(1, Math.hypot(input.x, input.z))
     const x = eye.x + step * (input.x * Math.cos(yaw) - input.z * Math.sin(yaw))
     const z = eye.z + step * (input.z * Math.cos(yaw) + input.x * Math.sin(yaw))
@@ -312,7 +312,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
       t.shade.visible = p.y < 1.64
     }
     people.update(dt, time, eye, joy, putBack, switches)
-    effects.update(time, joy, held, snapped, eye)
+    effects.update(time, joy, snapped)
   }
   return {
     room,
@@ -334,7 +334,9 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
       held
         ? heldMessage()
         : joy
-          ? 'Thank you! ★'
+          ? prize
+            ? '+$' + prize + (prize === 3 ? ' ★★★' : ' ★') + ' Thank you!'
+            : 'Thank you! ★'
           : left > 0
             ? message
             : people.task()
@@ -348,7 +350,7 @@ function interior(sound: Parts['sound'], kind: RoomKind, leave: () => void) {
   }
 }
 
-export function house(world: T.Group, sound: Parts['sound'], leave: () => void) {
+export function house(world: T.Group, sound: Parts['sound'], leave: () => void, reward: () => number) {
   const room = group(world)
   room.visible = false
   // Lazily build each room type once. Only the active interior is attached,
@@ -360,7 +362,7 @@ export function house(world: T.Group, sound: Parts['sound'], leave: () => void) 
     start(figures: T.Group[], beds = 2, kind: RoomKind = 'home') {
       scene = layouts.get(kind)
       if (!scene) {
-        scene = interior(sound, kind, leave)
+        scene = interior(sound, kind, leave, reward)
         layouts.set(kind, scene)
       }
       room.clear()

@@ -1,5 +1,5 @@
 import type { Group } from 'three'
-import { bake, box, disk, ball, group, cone, vec } from './common'
+import { bake, box, disk, ball, group, cone } from './common'
 import { roomBuilder, flower, type RoomKind } from './city-house-decor'
 
 export type Workplace = Exclude<RoomKind, 'home'>
@@ -327,11 +327,7 @@ function office({ g, item, fixture }: Builder) {
 
 export function furnishWork(room: Group, kind: Workplace) {
   const shop = kind === 'shop'
-  const builder = roomBuilder(
-    room,
-    vec(-1.07, 0.065, 1.14),
-    shop ? ['#ffc2a5', '#ffd77c'] : ['#a5daee', '#5f92b8'],
-  )
+  const builder = roomBuilder(room, shop ? ['#ffc2a5', '#ffd77c'] : ['#a5daee', '#5f92b8'])
   const { g, item, items, switches, shaker } = builder
   g.name = 'Workplace'
   const tint = shop ? cherry : blue,

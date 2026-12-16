@@ -162,7 +162,7 @@ export function flower(g: T.Group) {
     ball(g, '#7eba46', s * 0.082, 0.348, 0, 0.106, 0.041, 0.058).rotation.z = 0.54 * s
 }
 
-export function roomBuilder(room: T.Group, at = vec(-1.07, 0.065, 1.14), walls: string[] = []) {
+export function roomBuilder(room: T.Group, walls: string[] = []) {
   shell(room, walls)
   const g = group(room)
   const items: Item[] = [],
@@ -188,7 +188,16 @@ export function roomBuilder(room: T.Group, at = vec(-1.07, 0.065, 1.14), walls: 
     switches.push({ name, effect, bounds, seconds, left: 0 })
     return effect
   }
-  const shaker = item('Star rattle', at.x, at.y, at.z, rattle)
+  // Keep the rattle just beyond the play mat and clear of the residents' paths.
+  const x = 2.48,
+    z = 0.72
+  const shaker = item('Star rattle', x, 0.09, z, (parent) => {
+    const toy = group(parent)
+    toy.scale.setScalar(0.85)
+    rattle(toy)
+  })
+  disk(g, plum, x, 0.043, z, 0.3, 0.085)
+  disk(g, honey, x, 0.077, z, 0.245, 0.026)
   fixture('Door', 0, 1.16, 3.74, 1.35, 2.31, 0.16, 0)
   return { g, item, fixture, items, switches, shaker }
 }

@@ -153,6 +153,11 @@ export function town(saved) {
   function awards() {
     return (goals ??= cityGoals({ stats, people, land }, earned))
   }
+  function tidyReward(roll = Math.random()) {
+    const reward = Math.min(999999 - money, roll < 0.05 ? 3 : roll < 0.45 ? 2 : 1)
+    money += reward
+    return reward
+  }
   function claim(id) {
     const all = awards()
     const i = all.findIndex((g) => g.id === id)
@@ -542,6 +547,7 @@ export function town(saved) {
     expand,
     awards,
     claim,
+    tidyReward,
     pick,
     hold,
     drop,

@@ -13,6 +13,10 @@ try {
   const { shots, summary } = await page.evaluate(async (preview) => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { house } = await import('/src/arcade/city-house.ts')
+    const { town } = await import('/src/arcade/town.mjs')
+    const model = town()
+    const startingMoney = model.money
+    const rolls = [0.01, 0.6, 0.25]
     const { resources } = await import('/src/characters/resources.ts')
     const scene = new T.Scene()
     const sun = new T.DirectionalLight('#fff7dc', 2.03)
@@ -29,6 +33,7 @@ try {
       () => {
         left = true
       },
+      () => model.tidyReward(rolls.shift()),
     )
     const start = (n = 2, kind = 'home') =>
       home.start(
@@ -53,12 +58,12 @@ try {
       home.point(new T.Ray(origin, at.clone().sub(origin).normalize()), down)
     const vec = (x, y, z) => new T.Vector3(x, y, z)
     function shot(id, eye, look) {
-      if (!preview) return
       const view = home.camera(16 / 9, false)
       const camera = new T.PerspectiveCamera(view.fov, 16 / 9, 0.03, 80)
       camera.position.copy(eye || view.eye)
       camera.lookAt(look || view.look)
       renderer.render(scene, camera)
+      if (!preview) return
       shots[id] = renderer.domElement.toDataURL('image/png').split(',')[1]
     }
     start()
@@ -66,6 +71,7 @@ try {
     tick()
     if (preview) await new Promise((r) => setTimeout(r, 360))
     check(get('Family portrait'), 'home portrait')
+    check(!get('Shake me!') && get('Star rattle').position.x > 2, 'clear play mat')
     const belongings = () =>
       get('home')
         .children.filter((g) => g.visible)
@@ -89,6 +95,7 @@ try {
     home.release()
     tick(560)
     check(ball.position.distanceTo(homePos) < 0.001, 'residents should put a thrown toy back')
+    check(model.money === startingMoney, 'automatic clean-up should not pay')
     const books = get('home').children.filter((g) => g.name === 'Book')
     check(books.length === 12, 'book count')
     start(3)
@@ -112,13 +119,29 @@ try {
         ' shelf ' +
         shelf.toArray(),
     )
+    const arrow = get('Tidy arrow')
+    const sight = vec(0, 1.55, 0)
+    shot('arrow', sight, vec(0, 1.55, -1))
+    check(
+      arrow.material.opacity === 1 && Math.cos(arrow.material.rotation) > 0.95,
+      'point right to shelf',
+    )
+    shot('behind', sight, vec(-1, 1.55, 0))
+    check(
+      arrow.material.opacity === 1 && Math.abs(Math.cos(arrow.material.rotation)) > 0.99,
+      'turn around',
+    )
     shot('outline', vec(0.66, 1.68, 0.1), vec(3.6, 1.46, 0.1))
+    check(arrow.material.opacity === 0, 'hide guide when the outline is in view')
     aim(shelf.clone().add(vec(0, 0.23, 0)), false, from)
     check(book.position.distanceTo(shelf) < 0.001, 'book snapped to shelf')
+    const notesBefore = sounds.length
+    home.release()
     home.release()
     tick(14)
+    check(model.money === startingMoney + 3 && home.status().includes('+$3'), 'one bonus on release')
     check(
-      !get('Shake me!').visible && !ghost.visible && get('Tidy stars').visible && sounds.length > 0,
+      !arrow.visible && !ghost.visible && get('Tidy stars').visible && sounds.length > 0,
       'tidy celebration',
     )
     const family = [0, 1, 2].map((i) => get('House resident ' + i))
@@ -128,6 +151,7 @@ try {
     )
     shot('thanks', vec(-0.14, 1.52, 2.53), vec(1.1, 1.21, -0.56))
     tick(100)
+    check(sounds.length - notesBefore === 5, 'bonus fanfare')
     start(3)
     const people = family.map((g) => g.position.clone())
     tick(318)
@@ -185,8 +209,12 @@ try {
       aim(vec(-1, 1.12, 1.9), false, from)
       check(get('Tidy outline').visible && object.position.distanceTo(origin) > 0.3, kind + ' pickup')
       aim(center, false, from)
+      const beforePayment = model.money
+      const beforeNotes = sounds.length
       home.release()
       tick(14)
+      check(model.money === beforePayment + (kind === 'shop' ? 1 : 2), 'workplace payout')
+      check(sounds.length - beforeNotes === 2, 'regular chime')
       check(object.position.distanceTo(origin) < 0.001 && get('Tidy stars').visible, kind + ' tidy')
       tick(80)
       const at = get('Star rattle').position.clone()
@@ -202,6 +230,7 @@ try {
     aim(vec(0, 1.33, 3.72))
     home.release()
     check(left, 'tap the front door to leave')
+    check(town(model.save()).money === startingMoney + 6, 'saved all three earnings')
     check(get('home') === houseRoom && !get('office') && !get('shop'), 'reused home')
     return {
       shots,

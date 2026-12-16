@@ -26,14 +26,78 @@ export function bubble(text: string, fill: string) {
   map.colorSpace = T.SRGBColorSpace
   return new T.SpriteMaterial({ map, depthWrite: false })
 }
+// Draw at a fixed viewing distance. Use the actual render camera after the room
+// transform and head tracking have both been applied. Share one pose across eyes.
+function tidyPointer(ghost: T.Group) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const c = canvas.getContext('2d')!
+  const path = new Path2D('M 12 45 H 60 V 15 L 116 64 L 60 113 V 83 H 12 Z')
+  c.lineJoin = 'round'
+  c.strokeStyle = '#fffef3'
+  c.lineWidth = 19
+  c.stroke(path)
+  c.strokeStyle = '#241b46'
+  c.lineWidth = 11
+  c.stroke(path)
+  c.fillStyle = '#4cf7ea'
+  c.fill(path)
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const material = new T.SpriteMaterial({ map, depthWrite: false, depthTest: false, fog: false })
+  const arrow = new T.Sprite(material)
+  arrow.name = 'Tidy arrow'
+  arrow.renderOrder = 52
+  arrow.frustumCulled = false
+  arrow.matrixWorldAutoUpdate = false
+  ghost.add(arrow)
+  const center = new T.Vector3(),
+    view = new T.Vector3()
+  arrow.onBeforeRender = (renderer, _scene, camera) => {
+    const xr = renderer.xr.isPresenting
+    const eye = xr ? renderer.xr.getCamera() : camera
+    view.copy(center).applyMatrix4(ghost.matrixWorld).applyMatrix4(eye.matrixWorldInverse)
+    const proj = eye.projectionMatrix.elements
+    const depth = -view.z
+    let x = view.x * proj[0],
+      y = view.y * proj[5]
+    // The outline is depth-independent. Only guide while its centre is outside
+    // the viewport, leaving a little clearance at the edge for small objects.
+    const limit = xr ? 0.81 : 0.96
+    if (depth > 0.03 && Math.abs(x) < depth * limit && Math.abs(y) < depth * limit) {
+      material.opacity = 0
+      return
+    }
+    if (depth <= 0.03) {
+      // A target behind the player calls for a turn, never an inverted arrow.
+      x = Math.sign(view.x || 1)
+      y = 0
+    }
+    material.opacity = 1
+    material.rotation = Math.atan2(y / proj[5], x / proj[0])
+    const edge = Math.max(Math.abs(x) / (xr ? 0.59 : 0.86), Math.abs(y) / (xr ? 0.56 : 0.68))
+    const distance = 1.55
+    view
+      .set(x / edge / proj[0], y / edge / proj[5], -1)
+      .multiplyScalar(distance)
+      .applyMatrix4(eye.matrixWorld)
+    const size = (distance * (xr ? 0.17 : 0.21)) / Math.max(proj[0], proj[5])
+    arrow.matrixWorld.makeScale(size, size, 1).setPosition(view)
+  }
+  return { arrow, center }
+}
+
 export function houseEffects(room: T.Group, shaker: Item) {
   const thanks = bubble('Thank you!', '#fffbea')
-  const hint = new T.Sprite(bubble('Shake me!', '#ffe578'))
-  hint.name = 'Shake me!'
-  hint.scale.set(0.84, 0.28, 1)
-  room.add(hint)
   const burst = group(room)
   burst.name = 'Tidy stars'
+  const amounts = [1, 2, 3].map((n) => bubble('+$' + n, n === 3 ? '#ffdb47' : '#abffbf'))
+  const payment = new T.Sprite(amounts[0])
+  payment.name = 'Tidy reward'
+  // The upper shelf must not cut across the reward for the book below.
+  for (const material of amounts) material.depthTest = false
+  payment.renderOrder = 54
+  burst.add(payment)
   const stars = Array.from({ length: 9 }, () => star(burst, 0, 0, 0, 0.1))
 
   // Show the actual shape above the target, including the spine of a book,
@@ -58,23 +122,26 @@ export function houseEffects(room: T.Group, shaker: Item) {
   shape.renderOrder = 50
   outline.renderOrder = 51
   ghost.add(shape, outline)
+  const { arrow, center } = tidyPointer(ghost)
   function show(item: Item) {
     if (shape.geometry !== item.geometry) {
       shape.geometry = item.geometry
       outline.geometry.dispose()
       outline.geometry = new T.EdgesGeometry(item.geometry, 34)
     }
+    center.copy(item.center)
+    arrow.visible = true
     ghost.position.copy(item.origin)
     ghost.visible = true
   }
-  function celebrate(at: T.Vector3) {
+  function celebrate(at: T.Vector3, prize: number) {
+    payment.visible = prize > 0
+    if (prize > 0) payment.material = amounts[prize - 1]
     burst.position.copy(at)
     burst.visible = true
   }
-  function update(time: number, joy: number, held: Item | undefined, snapped: boolean, eye: T.Vector3) {
-    hint.visible =
-      shaker.tidy && !held && !joy && eye.distanceTo(shaker.origin) > 2.18 && eye.z > shaker.origin.z
-    if (hint.visible) hint.position.copy(shaker.origin).y += 1.15 + 0.042 * Math.sin(time * 4)
+  function update(time: number, joy: number, snapped: boolean) {
+    arrow.visible = ghost.visible && !snapped
     if (ghost.visible) {
       fill.color.set(snapped ? '#a7ff56' : '#4afafa')
       fill.opacity = snapped ? 0.47 : 0.246 + 0.102 * Math.sin(time * 7)
@@ -83,6 +150,9 @@ export function houseEffects(room: T.Group, shaker: Item) {
     burst.visible = joy > 0
     if (!burst.visible) return
     const t = 1 - joy
+    const width = (payment.material === amounts[2] ? 1.18 : 0.92) * Math.min(1, joy * 5)
+    payment.scale.set(width, width / 3, 1)
+    payment.position.y = 0.65 + t * 0.53
     for (let i = 0; i < stars.length; i++) {
       const a = (i * Math.PI * 2) / stars.length
       const r = (0.11 + 0.63 * Math.sqrt(t)) * (i % 2 ? 0.85 : 1)
