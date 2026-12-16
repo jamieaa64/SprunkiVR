@@ -83,6 +83,27 @@ export async function invite(store, q, now = Date.now(), relay = false) {
   return { status: 'done' }
 }
 
+// Reject malformed operations before allocating a Redis connection or doing
+// any file I/O. The hosted and local transports have different wire formats.
+const credential = (value) => typeof value === 'string' && /^[a-f0-9]{48}$/.test(value)
+function validRequest(q, relay) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) return false
+  if (relay ? q.relay !== true : 'relay' in q) return false
+  const has = (...fields) =>
+    Object.keys(q).every((key) => key === 'op' || key === 'relay' || fields.includes(key))
+  if (q.op === 'create') return letter(q.name) && has('name')
+  if (typeof q.code !== 'string' || !/^[A-Z]{8}$/.test(q.code)) return false
+  if (q.op === 'join')
+    return (
+      letter(q.name) && (relay ? has('code', 'name') : has('code', 'name', 'offer') && dataOnly(q.offer))
+    )
+  if (!credential(q.token)) return false
+  if (['poll', 'check', 'close', 'withdraw'].includes(q.op)) return has('code', 'token')
+  if (!credential(q.request)) return false
+  if (q.op === 'reject' || (q.op === 'accept' && relay)) return has('code', 'token', 'request')
+  return q.op === 'accept' && has('code', 'token', 'request', 'answer') && dataOnly(q.answer)
+}
+
 const attempts = new Map()
 export function endpoint(store, relay = false) {
   return async (req, res) => {
@@ -95,22 +116,24 @@ export function endpoint(store, relay = false) {
     if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0] !== 'application/json')
       return send(405, unavailable)
     try {
-      if (
-        !req.headers.origin ||
-        new URL(req.headers.origin).host !== (req.headers.host ?? req.headers[':authority'])
-      )
+      const host = req.headers.host ?? req.headers[':authority']
+      const secure = process.env.VERCEL || req.socket?.encrypted
+      if (!host || req.headers.origin !== (secure ? 'https://' : 'http://') + host)
         return send(403, unavailable)
       if (Number(req.headers['content-length']) > 16000) return send(413, unavailable)
       let body = req.body
       if (body === undefined) {
-        let raw = ''
+        const chunks = []
+        let bytes = 0
         for await (const chunk of req) {
-          raw += chunk
-          if (raw.length > 16000) return send(413, unavailable)
+          bytes += Buffer.byteLength(chunk)
+          if (bytes > 16000) return send(413, unavailable)
+          chunks.push(Buffer.from(chunk))
         }
-        body = JSON.parse(raw)
+        body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       }
-      if (JSON.stringify(body).length > 16000) return send(413, unavailable)
+      if (Buffer.byteLength(JSON.stringify(body)) > 16000) return send(413, unavailable)
+      if (!validRequest(body, relay)) return send(400, unavailable)
       if (body?.op === 'create' || body?.op === 'join') {
         const addr =
           (process.env.VERCEL ? req.headers['x-vercel-forwarded-for'] : undefined) ??

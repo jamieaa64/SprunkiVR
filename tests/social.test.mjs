@@ -222,7 +222,10 @@ test('the room service refuses reads, cross-origin requests and oversized posts'
       },
       end() {},
     }
-    await service({ method: 'POST', headers, body: { op: 'list' }, ...options }, res)
+    await service(
+      { method: 'POST', headers, socket: { encrypted: true }, body: { op: 'list' }, ...options },
+      res,
+    )
     assert.equal(res.headers['Cache-Control'], 'private, no-store')
     return res.statusCode
   }
@@ -246,4 +249,45 @@ test('approval arriving during a guest poll cannot be mistaken for expiry', asyn
   }
   const decision = await invite(concurrent, { op: 'poll', code, token: guest.token })
   assert.equal(decision.status, 'accepted')
+})
+
+test('hosted room validates transport, operation and byte budget before accessing Redis', async () => {
+  let transactions = 0
+  const service = endpoint(
+    {
+      transact: async () => {
+        transactions++
+        return {}
+      },
+    },
+    true,
+  )
+  const send = async (body, origin = 'https://game.test') => {
+    const res = { setHeader() {}, end() {} }
+    await service(
+      {
+        method: 'POST',
+        headers: { host: 'game.test', origin, 'content-type': 'application/json' },
+        socket: { encrypted: true, remoteAddress: '127.0.0.1' },
+        body,
+      },
+      res,
+    )
+    return res.statusCode
+  }
+  const create = { op: 'create', name: 'E', relay: true }
+  assert.equal(await send(create, 'http://game.test'), 403)
+  assert.equal(await send({ ...create, name: '😀'.repeat(4100) }), 413)
+  for (const invalid of [
+    { ...create, name: 'AA' },
+    { ...create, offer: 'x' },
+    { ...create, relay: false },
+    { op: 'unknown', relay: true },
+    { op: 'check', code: 'ABCDEFGH', relay: true, token: 'bad' },
+    { op: 'join', code: 'ABCDEFGH', relay: true, name: 'E', text: 'hi' },
+  ])
+    assert.equal(await send(invalid), 400)
+  assert.equal(transactions, 0)
+  assert.equal(await send(create), 200)
+  assert.equal(transactions, 1)
 })
