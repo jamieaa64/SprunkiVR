@@ -229,6 +229,9 @@ try {
     document.querySelector('#contents').textContent.startsWith('# SprunkiVR'),
   )
   assert.match(await tools.innerText('#contents'), /SprunkiVR/)
+  assert.equal(await tools.locator('#documents [data-doc$="AGENTS.md"]').count(), 0)
+  for (const name of ['development', 'dashboard', 'adding-a-game', 'hosting'])
+    assert.equal(await tools.locator(`#documents [data-doc="docs/${name}.md"]`).count(), 1)
   await tools.close()
   await page.click('#settings-back')
   await page.click('#vr')

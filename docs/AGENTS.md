@@ -1,0 +1,6 @@
+# Writing for players and developers
+
+- Write the root [README](../README.md) for a first visit to GitHub. Lead with what to play and how to start. Keep branch history, private setup, real names and instructions for agents out of it. Refer to visitors by their public initials only when needed in guides.
+- Put player actions in [playing.md](playing.md), device setup in [quest.md](quest.md) and contributor tasks in [development.md](development.md). Link to one detailed recipe for each task. Use the same menu labels, spelling and command names as the current build.
+- Explain how to try a change and what success looks like. Keep the [dashboard](dashboard.md), the game's Cheat tools and the hosted PIN distinct. Separate [website deployment](hosting.md) from [ZIP packaging](releases.md). Keep legal wording and attribution in [CREDITS.md](../CREDITS.md).
+- Check relative links, heading fragments, CLI examples and `package.json`. Keep profile headings stable under [characters](characters/AGENTS.md). The dashboard reads the README and Markdown under this folder, excluding agent files. After renaming a page or changing discovery, run `npm run test:dashboard` and `node --test tests/release-access.test.mjs`. Keep links to guides usable in a plain checkout.
