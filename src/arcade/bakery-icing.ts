@@ -19,6 +19,8 @@ type Layer = {
 }
 export type Brush = { colour: number; radius: number; topping: number }
 
+// All counters and displays sample the same four immutable silhouettes.
+const edgeMasks = new Map<number, Float32Array>()
 function mask(shape: number) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = n
@@ -51,7 +53,6 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
   root.name = 'My treat'
   tray.name = 'Toppings'
   const cases = new Map<number, T.Group>()
-  const edgeMasks = new Map<number, Float32Array>()
   const geom = new T.PlaneGeometry(step * (n - 1), step * (n - 1), n - 1, n - 1).rotateX(
     -Math.PI / 2,
   )

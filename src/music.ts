@@ -33,8 +33,8 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean) {
   const duration = night ? nightPhrase : phrase
   const url = (take: number) => {
     const path = soundURL(band[index].id, take, night)
-    if (!__ITCH__) return path
-    const asset = __ITCH_AUDIO__[path]
+    if (typeof __AUDIO_FILES__ === 'undefined') return path
+    const asset = __AUDIO_FILES__[path]
     if (!asset) throw Error('Unpackaged track ' + path)
     return asset
   }

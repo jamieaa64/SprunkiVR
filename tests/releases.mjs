@@ -82,10 +82,9 @@ try {
         .digest('hex')
       if (!unique.has(hash)) unique.set(hash, source)
     }
-    const compressed = audio.some((f) => f.endsWith('.mp3'))
-    const expected = [...unique.values()].map((f) => (compressed ? f.replace(/\.wav$/, '.mp3') : f))
+    const expected = [...unique.values()].map((f) => f.replace(/\.wav$/, '.mp3'))
     assert.deepEqual(audio.sort(), expected.sort(), id + ' packaged recordings')
-    if (compressed) assert.ok(row.bytes < 12_000_000, id + ' compressed ZIP budget')
+    assert.ok(row.bytes < 12_000_000, id + ' compressed ZIP budget')
     const scripts = files.filter((f) => f.endsWith('.js'))
     for (const f of scripts) {
       const source = await readFile(join(path, f), 'utf8')
@@ -151,7 +150,7 @@ try {
     if (game === 'hop') assert.ok(music.every((url) => url.includes('/phase2/')))
     await page.click('#games')
     await page.waitForSelector('#' + game)
-    if (id === 'all' && compressed) await checkAudio(page, audio)
+    if (id === 'all') await checkAudio(page, audio)
     assert.deepEqual(errors, [])
     await page.close()
     console.log(

@@ -1,3 +1,4 @@
+import { gameAssets } from './scripts/game-assets.mjs'
 import { defineConfig } from 'vite'
 import { pathToFileURL } from 'node:url'
 import { releaseBoundary } from './scripts/release-boundary.mjs'
@@ -24,7 +25,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       __LOCAL_DEV__: local,
     },
     appType: 'mpa',
-    plugins: [roomPlugin, tools, releaseBoundary],
+    plugins: [roomPlugin, tools, gameAssets(), releaseBoundary],
     server: {
       host: '127.0.0.1',
       port: 5173,

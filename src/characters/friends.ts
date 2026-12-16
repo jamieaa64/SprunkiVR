@@ -310,6 +310,40 @@ function hairstyle(p: Piece, e: boolean) {
   }
 }
 
+// The same two outfits and hairstyles appear on stage, in City and in
+// arcade rounds. Reuse their mesh data while each rig owns its pose and face.
+function costumePart(build: (p: Piece, e: boolean) => void) {
+  const models = new Map<boolean, T.Mesh>()
+  return (parent: T.Group, e: boolean) => {
+    const model = models.get(e)
+    if (model) {
+      parent.add(model.clone())
+      return
+    }
+    const p = new Piece()
+    build(p, e)
+    models.set(e, p.finish(parent).clone())
+  }
+}
+
+const hair = costumePart((p, e) => {
+  for (const s of sides) {
+    p.oval('#ffb57b', s * 144, -54, 59, 27, 31, 22, s * -0.39, s * 0.43)
+    p.oval('#e57953', s * 151, -53, 75, 14, 17, 8, s * -0.39, s * 0.53)
+    p.oval('#ffa16c', s * 148, -60, 78, 10, 10, 7)
+  }
+  hairstyle(p, e)
+  if (e) hood(p)
+})
+const outfit = costumePart((p, e) => {
+  p.form('#fda470', [
+    [334, 42, 39],
+    [423, 49, 47],
+  ])
+  if (e) jacket(p)
+  else hoodie(p)
+})
+
 function face(head: T.Group, e: boolean) {
   const express = portrait(
     head,
@@ -326,15 +360,7 @@ function face(head: T.Group, e: boolean) {
     ],
     expressions(e),
   )
-  const p = new Piece()
-  for (const s of sides) {
-    p.oval('#ffb57b', s * 144, -54, 59, 27, 31, 22, s * -0.39, s * 0.43)
-    p.oval('#e57953', s * 151, -53, 75, 14, 17, 8, s * -0.39, s * 0.53)
-    p.oval('#ffa16c', s * 148, -60, 78, 10, 10, 7)
-  }
-  hairstyle(p, e)
-  if (e) hood(p)
-  p.finish(head)
+  hair(head, e)
   return (blink: boolean, speaking: boolean, worried: boolean) =>
     express(blink, speaking, worried ? expressions(e, true) : undefined)
 }
@@ -679,14 +705,7 @@ export function visitor(root: T.Group, e: boolean, lightSticks = true) {
   body.scale.setScalar(0.001)
   const head = joint(body, 0, e ? 536 : 554, 8)
   const express = face(head, e)
-  const p = new Piece()
-  p.form('#fda470', [
-    [334, 42, 39],
-    [423, 49, 47],
-  ])
-  if (e) jacket(p)
-  else hoodie(p)
-  p.finish(body)
+  outfit(body, e)
   const train = e ? tail(body, 215, -68, 1) : null
   const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e, lightSticks) }))
   let greeting = 0,

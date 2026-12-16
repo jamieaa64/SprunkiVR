@@ -53,7 +53,7 @@ try {
   const icons = new Set()
   const tracks = new Set()
   page.on('response', (response) => {
-    if (response.ok() && response.url().includes('/band/') && response.url().endsWith('.wav'))
+    if (response.ok() && response.url().includes('/band/') && response.url().endsWith('.mp3'))
       tracks.add(response.url())
     if (
       response.ok() &&
@@ -86,7 +86,7 @@ try {
   const total = local ? 19 : 3
   assert.equal(await page.locator('.name').count(), total)
   assert.equal(icons.size, local ? 57 : 0)
-  for (const file of ['19-a.svg', '19-0.wav', 'project.json']) {
+  for (const file of ['19-a.svg', '19-0.mp3', '0-0.wav', 'project.json']) {
     assert.equal((await page.request.get(new URL('/band/' + file, page.url()).href)).status(), 404)
   }
   await page.click('#fullscreen')
@@ -208,7 +208,7 @@ try {
     await page.click('#clear')
   }
   assert.deepEqual(failedTracks, [])
-  assert.equal(tracks.size, local ? 38 : 0)
+  assert.equal(tracks.size, local ? 31 : 0)
   const sounds = await page.evaluate(() => starts)
   assert.ok(sounds.every(([, d, audible]) => d === 9.6 && audible))
   await page.click('#mix')

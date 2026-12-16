@@ -2,7 +2,7 @@
 // authentication, deployment, account or hosted project is involved.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { checkOutput } from '../scripts/release-boundary.mjs'
@@ -25,6 +25,8 @@ try {
   for (const name of [
     'src',
     'public',
+    'audio',
+    'scripts/game-assets.mjs',
     'server',
     'scripts/release-boundary.mjs',
     'package.json',
@@ -45,6 +47,9 @@ try {
     env: { ...process.env, VERCEL: '1', VERCEL_ENV: 'production' },
   })
   await checkOutput(join(cwd, 'dist'))
+  const files = await readdir(join(cwd, 'dist'), { recursive: true })
+  assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65)
+  assert.ok(!files.some((path) => path.endsWith('.wav')))
   console.log('Local production build passed without any dashboard sources')
 } finally {
   await rm(cwd, { recursive: true, force: true })

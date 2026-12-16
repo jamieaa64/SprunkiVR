@@ -20,13 +20,19 @@ The dashboard has no ZIP creation endpoint. Copying a command does not run it. D
 - City loads the decorating counter on demand. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
 - Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
 
-## Audio in ZIPs
+## Production audio
 
-The local ZIP builder uses FFmpeg with `libmp3lame` when available. It converts each distinct recording once to variable bitrate MP3 at quality 2. The original WAVs remain in the repository and website. Without that encoder, the CLI prints a warning and packages the selected WAVs instead. If encoding fails, the build stops.
+The website, Quest preview, performance tests and itch.io ZIPs use the same MP3 recordings. The Vite development server plays the original WAVs in `public/band` and `public/phase2`. Both paths use the same phrase lengths. The launcher waits for a game to request its first voice before downloading music.
 
-The `music` entry in [each target](../src/targets.mjs) selects day, night and boss recordings. The builder generates paths for both takes of each selected character, checks for identical files by SHA-256 and embeds the relative URLs in the game. A missing source file fails the build. The music player uses the same phrase lengths for both formats.
+The `music` entry in [each target](../src/targets.mjs) selects day, night and boss recordings. The [asset builder](../scripts/game-assets.mjs) hashes each source WAV and looks up its MP3 in `audio/`. Identical takes share one file. Only the selected recordings and artwork are copied into the build. A missing source or encoded take fails the build.
 
-After changing the cast or audio, run `npm run test:releases`. It checks the audio files in each archive, opens the games from a subdirectory and checks for missing recordings or unexpected synthesiser fallback.
+### Updating recordings
+
+1. Replace the source WAVs. For a new character, update the catalogue and its tests.
+2. Run `npm run audio:encode` with FFmpeg and `libmp3lame` installed. This writes only missing copies at variable bitrate quality 2. Commit new MP3s alongside the source change. Remove an older MP3 only when no source still uses that hash.
+3. Run `npm run build`, `npm run test:hosted-build` and `npm run test:releases`. Chrome decodes every distinct compressed take and checks channels, duration and waveform alignment against the original. Run `npm run test:browser` and `npm run test:arcade` to check playback in both phases.
+
+Ordinary builds require no encoder or external download.
 
 ## Keeping the dashboard local
 
@@ -75,6 +81,6 @@ npm run test:hosts
 npm run test:hosted-build
 ```
 
-The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and WAV requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test runs the CLI in an isolated release folder, downloads its ZIP and checks the local upload log. The hosted build test builds a temporary copy with the dashboard and ZIP scripts physically absent. None contacts itch.io.
+The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and audio requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test runs the CLI in an isolated release folder, downloads its ZIP and checks the local upload log. The hosted build test builds a temporary copy with the dashboard and ZIP scripts physically absent. None contacts itch.io.
 
 After integrating upstream changes, rerun the release checks and the relevant game and multiplayer tests.

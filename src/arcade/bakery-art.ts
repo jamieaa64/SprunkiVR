@@ -62,7 +62,19 @@ function mould(g: T.Group, shape: T.Shape, colour: string, h: number, r: number)
   g.add(m)
   return m
 }
-export function cutter(i: number) {
+// Only share immutable shapes. Each counter owns its transforms, paint and recipes.
+// Clones still release their GPU resources on exit through releaseGraphics.
+function template(build: (i: number) => T.Group) {
+  const models = new Map<number, T.Group>()
+  return (i: number) => {
+    if (!models.has(i)) models.set(i, build(i))
+    return models.get(i)!.clone()
+  }
+}
+export const cutter = template(buildCutter)
+export const candy = template(buildCandy)
+
+function buildCutter(i: number) {
   const g = new T.Group()
   const points = outlines[i].getPoints(14)
   const ring = new T.Shape(points)
@@ -118,7 +130,7 @@ export function base(shape: number) {
 }
 
 // Shared, baked miniatures for the ingredient dishes and the finished treat.
-export function candy(i: number) {
+function buildCandy(i: number) {
   const g = new T.Group()
   if (i === 0) {
     for (let n = 0; n < 10; n++) {

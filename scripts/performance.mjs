@@ -1,3 +1,4 @@
+import { gameAssets } from './game-assets.mjs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,7 +35,7 @@ try {
   const outDir = join(root, 'site')
   await build({
     configFile: false,
-    plugins: [instrument],
+    plugins: [instrument, gameAssets()],
     define: { __GAME__: JSON.stringify('all'), __ITCH__: false, __LOCAL_DEV__: false },
     build: { outDir, emptyOutDir: false, target: 'es2022' },
     logLevel: 'error',

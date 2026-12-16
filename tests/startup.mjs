@@ -43,7 +43,7 @@ try {
       assert.equal(sprites, 0)
       assert.ok(bytes < 950000)
       assert.ok(gzip < 315000)
-      assert.ok(!paths.some((p) => p.endsWith('.wav')))
+      assert.ok(!paths.some((p) => /\.(wav|mp3)$/.test(p)))
       await page.click('#other')
       await page.click('#city')
       await page.waitForSelector('#city-ledger')

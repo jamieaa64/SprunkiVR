@@ -225,16 +225,18 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   // object in the scene graph and an individual construction spring.
   const plots = new Map<number, { root: T.Group; settling: ReturnType<typeof spring> }>()
   const vehicles = new Map<(typeof model.units)[number], T.Group>()
+  const hardHat = new T.Group()
+  disk(hardHat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
+  ball(hardHat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
+  bake(hardHat)
   const residents = model.workers.map((w, i) => {
     const body = residentPack(i).figure(i)
     const root = group(world)
     body.scale.setScalar(0.79)
     root.add(body)
     const shade = shadow(world, 0, 0.018, 0, 0.38, 0.3)
-    const hat = group(root)
-    disk(hat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
-    ball(hat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
-    bake(hat)
+    const hat = hardHat.clone()
+    root.add(hat)
     let gesture: ReturnType<typeof crowdGestures> | undefined
     const emotion = group(root, 0, 0.96, 0)
     return { root, body, w, hat, shade, gesture, emotion, mood: '' }
@@ -269,23 +271,30 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   box(land, '#4fccea', 0, -0.68, 0, 114, 0.41, 114)
   // The beach follows the bought land. Opening a district removes the
   // shared shoreline so roads and rails can cross the seam.
+  // All nine districts have the same four coastlines. Clone the transforms
+  // for independent visibility while sharing one geometry per orientation.
+  const coast = [0, 1, 2, 3].map((side) => {
+    const length = side % 2 ? rows : cols,
+      edge = (side % 2 ? cols : rows) / 2
+    const trim = new T.Group()
+    box(trim, '#ffdf95', 0, -0.29, edge + 0.23, length + 0.44, 0.32, 0.48)
+    box(trim, '#95f3ec', 0, -0.432, edge + 0.63, length + 0.94, 0.064, 0.43)
+    for (let i = 0; i < length; i++) {
+      const u = i - (length - 1) / 2
+      if ((i + side) % 4 === 0) pine(trim, u, -0.14, edge + 0.16, 0.44 + (i % 3) * 0.08)
+      else if ((i + side) % 3 === 0) ball(trim, '#49aa75', u, -0.043, edge + 0.12, 0.2, 0.15, 0.17)
+      if (i % 3 === 1) box(trim, '#b5f9ef', u, -0.46, edge + 1.12 + (i % 4) * 0.28, 0.49, 0.028, 0.066)
+    }
+    bake(trim)
+    trim.rotation.y = (side * Math.PI) / 2
+    return trim
+  })
   const shores = districts.map(([x, z]) =>
-    [0, 1, 2, 3].map((side) => {
-      const g = group(land, x * cols, 0, z * rows)
-      g.rotation.y = (side * Math.PI) / 2
-      const length = side % 2 ? rows : cols,
-        edge = (side % 2 ? cols : rows) / 2
-      const trim = group(g)
-      box(trim, '#ffdf95', 0, -0.29, edge + 0.23, length + 0.44, 0.32, 0.48)
-      box(trim, '#95f3ec', 0, -0.432, edge + 0.63, length + 0.94, 0.064, 0.43)
-      for (let i = 0; i < length; i++) {
-        const u = i - (length - 1) / 2
-        if ((i + side) % 4 === 0) pine(trim, u, -0.14, edge + 0.16, 0.44 + (i % 3) * 0.08)
-        else if ((i + side) % 3 === 0) ball(trim, '#49aa75', u, -0.043, edge + 0.12, 0.2, 0.15, 0.17)
-        if (i % 3 === 1) box(trim, '#b5f9ef', u, -0.46, edge + 1.12 + (i % 4) * 0.28, 0.49, 0.028, 0.066)
-      }
-      bake(trim)
-      return g
+    coast.map((side) => {
+      const edge = side.clone()
+      edge.position.set(x * cols, 0, z * rows)
+      land.add(edge)
+      return edge
     }),
   )
   const hills = group(world)

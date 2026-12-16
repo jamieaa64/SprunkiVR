@@ -26,6 +26,7 @@ export function bakery(
   const hands = [mitten(baker, '#fe5777', -1), mitten(baker, '#fe5777', 1)]
   const sparks = Array.from({ length: 12 }, () => star(root, 0, 0, 0, 1))
   const brush: Brush = { colour: 4, radius: 0.134, topping: -1 }
+  let firstVisit = true
   let worker: ReturnType<Parts['pack']['performer']> | undefined,
     workerKey = ''
   let time = 0,
@@ -106,7 +107,9 @@ export function bakery(
     time = sent = done = focusX = focusZ = 0
     scooping = icingCursor.visible = drawing = false
     putAway()
-    cake.reset(-1)
+    // pastry() has already prepared a blank cupcake on the first visit.
+    if (!firstVisit) cake.reset(-1)
+    firstVisit = false
     Object.assign(brush, { colour: 4, radius: 0.134, topping: -1 })
     tools.layout(compact)
     highlight()

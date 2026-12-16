@@ -9,3 +9,4 @@ scripts/release.mjs
 scripts/release-history.mjs
 *.zip
 **/*.zip
+scripts/encode-audio.mjs

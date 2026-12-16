@@ -11,3 +11,4 @@ dist/
 !public/phase2/*.wav
 *.zip
 .releases/
+audio/*.tmp

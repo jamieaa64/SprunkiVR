@@ -103,7 +103,7 @@ try {
     await click('clear')
   }
   assert.ok(await page.evaluate(() => starts.slice(1).every((n) => Math.abs(n - 1920 / 140) < 0.002)))
-  assert.equal([...tracks].filter((t) => t.endsWith('.wav')).length, 40)
+  assert.equal([...tracks].filter((t) => t.endsWith('.mp3')).length, 34)
   // Mr Black's three tile states and the idle CRT screen are the only
   // allowed SVG downloads. A voice that starts immediately skips idle.
   assert.deepEqual(

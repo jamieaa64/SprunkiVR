@@ -56,7 +56,7 @@ The dashboard lists games, character packs, visitors, animations, packages, docu
 
 The website build serves solo play from static files. Hosted multiplayer also requires the room service, relay and Redis. The [development reference](docs/development.md) describes the server configuration.
 
-The ZIP builder requires `zip` and `unzip`. Install FFmpeg with `libmp3lame` for [smaller music downloads](docs/releases.md#audio-in-zips). Without it, ZIPs include the selected WAV recordings. Run a command from the repository root to package the launcher or a single game.
+The ZIP builder requires `zip` and `unzip`. Website and ZIP builds use the same [compressed recordings](docs/releases.md#production-audio). Only maintainers changing the music need FFmpeg. Run a command from the repository root to package the launcher or a single game.
 
 ```sh
 npm run zip -- all 0.2.0

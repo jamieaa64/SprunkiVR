@@ -128,8 +128,8 @@ function table(parent: T.Group, compact: boolean) {
   return bake(g)
 }
 export function counter(root: T.Group) {
-  const wide = table(root, false),
-    tall = table(root, true)
+  // Only build the second countertop if this session changes orientation.
+  let wide: T.Group | undefined, tall: T.Group | undefined
   const plate = group(root)
   disk(plate, '#15778a', 0, 0.046, 0, 1.148, 0.085)
   disk(plate, mint, 0, 0.085, 0, 1.157, 0.049)
@@ -224,8 +224,10 @@ export function counter(root: T.Group) {
   const hand = group(root)
   hand.name = 'Held cutter'
   function layout(compact: boolean) {
-    wide.visible = !compact
-    tall.visible = compact
+    if (compact) tall ??= table(root, true)
+    else wide ??= table(root, false)
+    if (wide) wide.visible = !compact
+    if (tall) tall.visible = compact
     pots.forEach((g, i) =>
       g.position.set(
         compact ? ((i % 6) - 2.5) * 0.436 : -1.9 + ((i % 3) - 1) * 0.442,
