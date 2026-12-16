@@ -33,7 +33,7 @@ Each ZIP has a JSON record with the commit, branch, uncommitted flag, target, ve
 - The website uses `npm run build`. The launcher uses the deployed middleware for preview access and a room server for multiplayer.
 - Every itch.io target runs solo and includes the profile picker, parental controls, sound and WebXR. Each game and profile has its own saves. A browser that blocks storage in embedded pages can prevent saves.
 - Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster uses day and night recordings for the 19 regular performers. Meadow Hop uses only night recordings, including the boss. Both games can also use synthesised dinosaur sounds.
-- City loads the decorating counter on demand. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
+- City loads the bakery and pizzeria counters on demand. The pizzeria is part of City. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
 - Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
 
 ## Production audio

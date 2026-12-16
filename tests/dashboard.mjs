@@ -240,6 +240,20 @@ try {
   await page.getByRole('button', { name: 'Use hands' }).click()
   await page.getByText('Exit VR').click()
   await page.waitForSelector('#settings')
+  // Exercise the actual development emulator with a mouse. The headset
+  // tests position the controllers directly and bypass mouse aiming.
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await page.goto(url + '?quest=controllers')
+  for (const id of ['other', 'simon', 'hero-oren', 'vr']) await page.click('#' + id)
+  await page.waitForSelector('#simulation')
+  await page.waitForTimeout(600)
+  for (const [x, y] of [[767, 547], [740, 506], [791, 590], [877, 505]]) {
+    await page.mouse.click(x, y, { delay: 180 })
+    await page.waitForTimeout(180)
+  }
+  assert.equal(await page.inputValue('#says-input'), 'jump')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#simulation', { state: 'hidden' })
   await page.goto(release + '?quest=hands')
   await page.waitForSelector('#vanilla')
   await page.click('#settings')

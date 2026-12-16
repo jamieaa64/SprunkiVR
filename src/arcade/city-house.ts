@@ -56,6 +56,8 @@ function interior(
   const shop = counter ?? pizzeria
   let held: Item | undefined, pressed: Switch | undefined
   let sample = releaseMotion()
+  const pickup = vec()
+  let reach = 0, handScale = 1
   let yaw = 0,
     pitch = -0.25,
     aspect = 1,
@@ -105,6 +107,7 @@ function interior(
   }
   function putBack(t: Item) {
     if (counter?.discard(t)) return
+    t.root.scale.setScalar(1)
     t.root.position.copy(t.origin)
     t.root.rotation.set(0, 0, 0)
     t.shade.visible = false
@@ -163,7 +166,7 @@ function interior(
   function shake(now: number) {
     // Count actual direction reversals, never just a fast throw or hand jitter.
     stroke.subVectors(target, shakeAt)
-    if (stroke.length() < 0.17) return
+    if (stroke.length() < (xr ? 0.079 : 0.17)) return
     if (now - lastTurn > 0.48) turns = 0
     if (stroke.dot(previous) < 0) {
       turns++
@@ -178,9 +181,9 @@ function interior(
     shakeAt.copy(target)
     if (turns >= 3) scatter()
   }
-  function grab(ray: T.Ray) {
+  function hit(ray: T.Ray) {
     let nearest = plan.range(ray)
-    pressed = held = undefined
+    let choice: Item | Switch | undefined
     for (const obj of items) {
       if (!obj.root.visible) continue
       localRay.copy(ray)
@@ -192,22 +195,34 @@ function interior(
       const d = center.distanceTo(localRay.origin)
       if (d < nearest) {
         nearest = d
-        held = obj
+        choice = obj
       }
     }
-    if (!held) {
+    if (!choice) {
       for (const sw of switches) {
         if (!ray.intersectBox(sw.bounds, center)) continue
         const d = center.distanceTo(ray.origin)
         if (d < nearest) {
           nearest = d
-          pressed = sw
+          choice = sw
         }
       }
+    }
+    return choice
+  }
+  function grab(ray: T.Ray) {
+    const choice = hit(ray)
+    if (!choice || !('root' in choice)) {
+      pressed = choice
       aiming = true
       return
     }
+    held = choice
+    pressed = undefined
     people.cancel(held)
+    pickup.copy(held.root.position)
+    reach = xr ? 0 : 1
+    handScale = xr ? Math.min(1, 0.125 / held.bounds.getSize(center).length()) : 1
     held.root.rotation.y = 0
     sample = releaseMotion()
     previous.set(0, 0, 0)
@@ -219,27 +234,39 @@ function interior(
     if (!held) return
     const ray = pointer
     const barrier = plan.range(ray)
-    ray.at(Math.max(0, Math.min(2.05, barrier - 0.31)), target).sub(held.center)
+    const distance = Math.max(0, Math.min(xr ? 0.105 : 2.05, barrier - 0.31))
+    ray.at(distance, target).addScaledVector(held.center, -handScale)
     target.x = clamp(target.x, limits.left, limits.right)
     target.z = clamp(target.z, limits.back, limits.front)
-    target.y = clamp(target.y, Math.max(0.12, base(target) + 0.08), 3.38 - held.bounds.max.y)
+    if (!xr) target.y = clamp(target.y, Math.max(0.12, base(target) + 0.08), 3.38 - held.bounds.max.y)
     const now = performance.now() / 1000
     if (first) shakeAt.copy(target)
     if (manual && held === shaker && !shaken) shake(now)
-    if (held.tidy && firstDirection.angleTo(ray.direction) > 0.11) {
+    center.copy(held.origin).add(held.center)
+    if (held.tidy && (firstDirection.angleTo(ray.direction) > 0.11 ||
+        (xr && !first && ray.distanceToPoint(center) > 0.45))) {
       held.tidy = false
       effects.show(held)
     }
-    center.copy(held.origin).add(held.center)
-    // A cursor or controller can line up a distant shelf without having to
-    // match depth. Reaching the target itself works at arm's length too.
-    const radius = clamp(ray.origin.distanceTo(center) * 0.055, 0.19, 0.39)
+    // Catch the whole blueprint, including the ends of wide items. A wider
+    // release margin keeps a little controller wobble from losing the snap.
+    localRay.copy(ray).origin.sub(held.origin)
+    const radius = clamp(ray.origin.distanceTo(center) * 0.06, 0.2, 0.42) * (snapped ? 1.55 : 1)
     snapped =
       !held.tidy &&
       ray.origin.distanceTo(center) < barrier &&
-      (ray.distanceToPoint(center) < radius || held.origin.distanceTo(target) < 0.26)
-    held.root.position.copy(snapped ? held.origin : target)
+      (localRay.intersectsBox(held.bounds) ||
+        ray.distanceToPoint(center) < radius ||
+        held.origin.distanceTo(target) < 0.26)
+    carry()
     if (manual) sample.sample(target.x, target.y, target.z, now)
+  }
+  function carry() {
+    if (!held) return
+    const t = 1 - (1 - reach) ** 3
+    held.root.scale.setScalar(snapped ? 1 : T.MathUtils.lerp(1, handScale, t))
+    if (snapped) held.root.position.copy(held.origin)
+    else held.root.position.lerpVectors(pickup, target, t)
   }
   function point(ray: T.Ray, down: boolean) {
     // Mouse moves and the Quest controller's idle ray both arrive here.
@@ -275,7 +302,12 @@ function interior(
       if (prize === 3) sound(370, 740, 0.34)
     } else {
       const v = sample.velocity(performance.now() / 1000)
+      held.root.scale.setScalar(1)
       const p = held.root.position
+      if (xr) {
+        p.copy(target).addScaledVector(held.center, handScale - 1)
+        p.y = clamp(p.y, base(p), 3.38 - held.bounds.max.y)
+      }
       launch(held.body, p.y - base(p), v ? { vx: v.vx * 2, vy: v.vy + 2, vz: v.vz * 2 } : undefined)
       held.tidy = false
       held.delay = shaken ? 9 : 2.3
@@ -414,6 +446,10 @@ function interior(
       eye.x = clamp(x, limits.left + 0.16, limits.right - 0.26)
     if (!plan.solid(eye.x, z, 0.19) && ground(eye.x, z, 0.19) < 0.1)
       eye.z = clamp(z, limits.back + 0.16, limits.front - 0.16)
+    if (held && xr) {
+      reach = Math.min(1, reach + dt / 0.24)
+      carry()
+    }
     moveHeld(dt)
     for (const sw of switches)
       if (sw.left > 0) {
@@ -444,6 +480,14 @@ function interior(
   return {
     room,
     start,
+    viewer: (pose?: T.Matrix4) => shop?.viewer(pose),
+    target(ray: T.Ray) {
+      if (held || shop?.active) return
+      const snack = shop?.target(ray)
+      if (snack) return snack
+      const choice = hit(ray)
+      return choice && ('root' in choice ? choice.root : choice.bounds)
+    },
     point,
     release,
     update,
@@ -453,9 +497,9 @@ function interior(
       yaw += dx * 3
       pitch = clamp(pitch - dy * 2.14, -1.24, 0.89)
     },
-    turn() {
+    turn(angle = Math.PI / 4) {
       pressed = undefined
-      yaw += Math.PI / 4
+      yaw += angle
     },
     stock: counter?.display,
     serve: pizzeria?.serve,
@@ -519,7 +563,9 @@ export function house(
     release: () => scene?.release(),
     update: (dt: number, input: Input, time: number) => scene?.update(dt, input, time),
     pan: (dx: number, dy = 0) => scene?.pan(dx, dy),
-    turn: () => scene?.turn(),
+    turn: (angle?: number) => scene?.turn(angle),
+    viewer: (pose?: T.Matrix4) => scene?.viewer(pose),
+    target: (ray: T.Ray) => scene?.target(ray),
     status: () => scene!.status(),
     camera: (aspect = 1, xr = false) => scene!.camera(aspect, xr),
   }

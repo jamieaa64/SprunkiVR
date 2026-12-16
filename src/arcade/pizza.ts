@@ -371,6 +371,12 @@ export function pizza(
     get status() {
       return reply
     },
+    target(r: T.Ray) {
+      const t = position(r)
+      const button = board.pick(ray)
+      if (button) return button.node
+      if (t && pie.visible && Math.hypot(target.x, target.z) <= 0.966) return pie
+    },
     distance(r: T.Ray) {
       const t = position(r)
       const pick = board.pick(ray)

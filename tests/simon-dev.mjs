@@ -110,6 +110,12 @@ try {
   await tap('says-go')
   assert.equal(await page.textContent('#says output'), 'run  →  jump')
   for (const [width, height] of [
+    [320, 480],
+    [320, 568],
+    [390, 844],
+    [480, 320],
+    [650, 580],
+    [720, 720],
     [768, 1024],
     [1024, 768],
     [568, 320],
@@ -122,6 +128,18 @@ try {
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
     const [form, left, right] = rects
     assert.ok(left.bottom <= height && right.right <= width)
+    assert.ok(left.right < right.left && left.left >= 0 && form.top >= 0)
+    assert.equal(await page.getAttribute('#says-input', 'inputmode'), 'none')
+    assert.equal(await page.locator('.says-thumbs button:visible').count(), 28)
+    const centres = await page.locator('.says-thumbs button').evaluateAll((keys) =>
+      Object.fromEntries(keys.map((key) => {
+        const { x, width } = key.getBoundingClientRect()
+        return [key.textContent, x + width / 2]
+      })),
+    )
+    for (const [lower, a, b] of ['AQW', 'ZAS', 'HYU', 'NHJ']) {
+      assert.ok(Math.abs(centres[lower] - (centres[a] + centres[b]) / 2) < 1, lower)
+    }
     assert.ok(
       form.bottom <= left.top || (form.left >= left.right && form.right <= right.left),
       JSON.stringify(rects),

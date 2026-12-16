@@ -24,7 +24,7 @@ export function cupcakeShop(
   const people = staff.family
   const stall = group(room)
   stall.name = 'Cupcake stall'
-  const { stock, display, counter } = displayCase(stall, till.slot)
+  const { stock, display } = displayCase(stall, till.slot)
   const drawer = register(stall, staff, sound)
   const loose = looseCupcakes(stall, staff, floor, bounce, sound)
   const shoppers = customers(stall, stock, () => {
@@ -40,16 +40,16 @@ export function cupcakeShop(
     start = vec(),
     pickup = vec(),
     source = vec()
-  const lastPose = new T.Matrix4()
-  let tracked = false
-  // Get the actual headset position in room coordinates for physical pull-to-mouth.
-  counter.onBeforeRender = (renderer) => {
-    tracked = renderer.xr.isPresenting
-    if (tracked) {
-      lastPose.copy(room.matrixWorld).invert().multiply(renderer.xr.getCamera().matrixWorld)
-      head.setFromMatrixPosition(lastPose)
-      facing.set(0, 0, -1).transformDirection(lastPose)
-    }
+  const mouth = vec(), hand = vec(), plate = vec()
+  let tracked = false, armed = false, reach = 0
+  // The viewer pose is already in room coordinates. Keep tracking even
+  // when the counter is behind us or outside the headset's field of view.
+  function viewer(pose?: T.Matrix4) {
+    tracked = !!pose
+    if (!pose) return
+    head.setFromMatrixPosition(pose)
+    facing.set(0, 0, -1).transformDirection(pose)
+    mouth.set(0, -0.12, -0.16).applyMatrix4(pose)
   }
   let guests: Person[] = []
   let selected: T.Group | undefined,
@@ -71,7 +71,7 @@ export function cupcakeShop(
     elapsed = -1
     meal.update(servingTime)
   }
-  function select(ray: T.Ray) {
+  function targetAt(ray: T.Ray) {
     const dropped = loose.available()
     let best = Infinity
     let item: T.Group | undefined
@@ -84,13 +84,17 @@ export function cupcakeShop(
         item = cake
       }
     }
-    if (!item) {
-      if (!ray.intersectsBox(drawer.bounds)) return false
+    return item ?? (ray.intersectsBox(drawer.bounds) ? drawer.bounds : undefined)
+  }
+  function select(ray: T.Ray) {
+    const item = targetAt(ray)
+    if (!item) return false
+    if (item instanceof T.Box3) {
       drawer.ring()
       say('Ding!')
       return true
     }
-    const picked = dropped.find((t) => t.root === item)
+    const picked = loose.available().find((t) => t.root === item)
     if (!picked && (loose.full() || !till.buy())) {
       sound(230, 112, 0.22)
       say(loose.full() ? 'Wait for the cleanup!' : 'Need $' + cupcakePrice)
@@ -110,6 +114,9 @@ export function cupcakeShop(
     meal.root.position.copy(item.position)
     meal.root.scale.setScalar(0.245)
     meal.root.rotation.set(0, 0, 0)
+    reach = 0
+    armed = false
+    plate.copy(item.position)
     pickup.copy(ray.direction)
     source.copy(ray.origin)
     sample = releaseMotion()
@@ -125,13 +132,9 @@ export function cupcakeShop(
     if (down) dragging = true
     if (!dragging) return true
     const forward = ray.direction.dot(facing)
-    const fromHand = source.distanceTo(head) - ray.origin.distanceTo(head)
-    moved ||=
-      pickup.angleTo(ray.direction) > 0.055 ||
-      fromHand > 0.09 ||
-      source.distanceTo(ray.origin) > 0.11
-    self =
-      moved && (ray.direction.y < -0.73 || ray.direction.y < facing.y - 0.44 || fromHand > 0.145)
+    const distance = ray.origin.distanceTo(mouth)
+    moved ||= pickup.angleTo(ray.direction) > 0.055 || source.distanceTo(ray.origin) > 0.07
+    self = !tracked && moved && (ray.direction.y < -0.73 || ray.direction.y < facing.y - 0.44)
     recipient = undefined
     let best = Infinity
     for (const worker of people) {
@@ -140,13 +143,27 @@ export function cupcakeShop(
       center.y += 0.74
       const dist = ray.distanceToPoint(center)
       const limit = clamp(center.distanceTo(ray.origin) * 0.107, 0.35, 0.54)
-      if (moved && fromHand <= 0.145 && dist < limit && dist < best) {
+      if (moved && dist < limit && dist < best) {
         recipient = worker
         best = dist
         self = false
       }
     }
-    if (forward > -0.1 || tracked) {
+    if (tracked) {
+      ray.at(0.092, hand)
+      hand.y -= 0.038
+      sample.sample(hand.x, hand.y, hand.z, performance.now() / 1000)
+      // Require an approach. A controller already beside the face at
+      // pickup, or a downward ray from across the room, is not a bite.
+      if (distance > 0.15) armed = true
+      if (armed && distance < 0.105 && source.distanceTo(ray.origin) > 0.055) {
+        self = true
+        recipient = undefined
+        release()
+      }
+      return true
+    }
+    if (forward > -0.1) {
       const p = meal.root.position
       ray.at(self ? 0.72 : 2.05, p)
       p.x = clamp(p.x, -3.55, 3.55)
@@ -163,8 +180,14 @@ export function cupcakeShop(
     if (elapsed < 0 && (self || recipient)) {
       elapsed = 0
       start.copy(meal.root.position)
-    } else if (elapsed < 0 && moved) {
-      loose.drop(selected, meal.root.position, sample.velocity(performance.now() / 1000))
+    } else if (elapsed < 0 && (moved || tracked)) {
+      const p = tracked ? hand : meal.root.position
+      if (tracked) {
+        p.x = clamp(p.x, -3.55, 3.55)
+        p.z = clamp(p.z, -3.55, 3.55)
+        p.y = clamp(p.y - 0.13, floor(p), 2.93)
+      }
+      loose.drop(selected, p, sample.velocity(performance.now() / 1000))
       finish()
     }
     return true
@@ -189,7 +212,12 @@ export function cupcakeShop(
       ),
     )
     if (elapsed < 0) {
-      if (!dragging) {
+      if (tracked && dragging) {
+        reach = Math.min(1, reach + dt / 0.24)
+        const t = 1 - (1 - reach) ** 3
+        meal.root.position.lerpVectors(plate, hand, t)
+        meal.root.scale.setScalar(T.MathUtils.lerp(0.245, 0.052, t))
+      } else if (!dragging) {
         target.copy(head).addScaledVector(facing, 1.06)
         target.y -= 0.42
         meal.root.position.lerp(target, 1 - Math.exp(-10 * dt))
@@ -210,14 +238,18 @@ export function cupcakeShop(
       const d = 0.63 - chomp * 0.126
       target.set(p.x + d * Math.sin(a), p.y + 0.405 + chomp * 0.091, p.z + d * Math.cos(a))
       meal.root.rotation.y = a
+    } else if (tracked) {
+      target.copy(mouth).addScaledVector(facing, 0.07 - 0.04 * chomp)
+      target.y -= 0.045
     } else {
       target.copy(head).addScaledVector(facing, 0.759 - 0.128 * chomp)
       target.y -= 0.237 + chomp * 0.076
     }
     const f = T.MathUtils.smoothstep(elapsed, 0, 0.72)
     meal.root.position.lerpVectors(start, target, f)
-    meal.root.position.y += 0.2 * Math.sin(f * Math.PI)
-    meal.root.scale.setScalar(T.MathUtils.lerp(0.235, recipient ? 0.244 : 0.168, f))
+    if (!tracked || recipient) meal.root.position.y += 0.2 * Math.sin(f * Math.PI)
+    const size = tracked ? 0.052 : 0.235
+    meal.root.scale.setScalar(T.MathUtils.lerp(size, recipient ? 0.244 : tracked ? size : 0.168, f))
     meal.root.rotation.x = (recipient ? 0.16 : 0.33) + 0.11 * chomp
   }
   function status() {
@@ -225,15 +257,19 @@ export function cupcakeShop(
     if (elapsed >= 0) return 'Munch!'
     if (self) return 'Release to eat!'
     if (recipient) return 'Release to share!'
+    if (tracked) return 'Bring your hand to your mouth · Release over a friend to share'
     return 'Drag down to eat · Share with a Sprunki · Flick to throw'
   }
   return {
     display,
+    viewer,
+    target: targetAt,
     point,
     update,
     release,
     discard: loose.discard,
     reset() {
+      viewer(undefined)
       finish()
       loose.reset()
       shoppers.reset()

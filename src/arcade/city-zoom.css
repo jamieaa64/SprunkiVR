@@ -1,3 +1,7 @@
+body[data-game='city'] #scene canvas {
+  -webkit-touch-callout: none;
+}
+
 #city-zoom {
   display: none;
 }

@@ -279,13 +279,13 @@ export function counter(root: T.Group) {
         Math.abs(point.x - node.position.x) < width / 2 &&
         Math.abs(point.z - node.position.z) < depth / 2
       )
-        return { id, t }
+        return { id, t, node }
     }
     // A tap on the actual oven works in addition to the green arrow.
     if (prep.visible) {
       mouth.set(0, 0.53, 0.54).multiplyScalar(oven.scale.x).add(oven.position)
       if (ray.distanceSqToPoint(mouth) < (0.606 * oven.scale.x) ** 2)
-        return { id: 'oven', t: ray.origin.distanceTo(mouth) }
+        return { id: 'oven', node: oven, t: ray.origin.distanceTo(mouth) }
     }
   }
   let hover = ''

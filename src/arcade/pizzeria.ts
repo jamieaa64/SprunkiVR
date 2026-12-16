@@ -187,24 +187,26 @@ export function pizzaTable(
     }
     if (slices.length) tray.add(...slices)
   }
+  function targetAt(ray: T.Ray) {
+    if (!ray.intersectPlane(plane, hit) || hit.sub(plate).length() > radius + 0.065) return
+    // Eaten slices still occupy their sectors, so aiming at a gap selects nothing.
+    let best = Infinity
+    let nearest: T.Group | undefined
+    for (const slice of slices) {
+      const distance = slice.position.distanceToSquared(hit)
+      if (distance < best) {
+        best = distance
+        nearest = slice
+      }
+    }
+    return nearest?.visible ? nearest : undefined
+  }
   function point(ray: T.Ray, down: boolean) {
     if (elapsed >= 0) return true
     if (!selected) {
-      if (!down || !ray.intersectPlane(plane, hit) || hit.sub(plate).length() > radius + 0.065)
-        return false
-      // Test every sector, including the gaps left by eaten pieces.
-      let best = Infinity
-      for (const slice of slices) {
-        const distance = slice.position.distanceToSquared(hit)
-        if (distance < best) {
-          best = distance
-          selected = slice
-        }
-      }
-      if (!selected?.visible) {
-        selected = undefined
-        return false
-      }
+      if (!down) return false
+      selected = targetAt(ray)
+      if (!selected) return false
       direction.copy(ray.direction)
       sound(520, 910, 0.115)
     }
@@ -235,9 +237,19 @@ export function pizzaTable(
     }
     return true
   }
+  let tracked = false
+  function viewer(pose?: T.Matrix4) {
+    tracked = !!pose
+    if (pose) {
+      eye.setFromMatrixPosition(pose)
+      face.set(0, 0, -1).transformDirection(pose)
+    }
+  }
   function update(dt: number, head: T.Vector3, facing: T.Vector3) {
-    eye.copy(head)
-    face.copy(facing)
+    if (!tracked) {
+      eye.copy(head)
+      face.copy(facing)
+    }
     if (!selected || elapsed < 0) return
     elapsed += dt
     const t = Math.min(1, elapsed / 0.43)
@@ -270,6 +282,8 @@ export function pizzaTable(
   return {
     open,
     serve,
+    viewer,
+    target: targetAt,
     point,
     release,
     update,

@@ -92,12 +92,12 @@ try {
       for (const { guide } of Object.values(targets))
         assert.ok(!source.includes(guide.intro), 'Game guide in ' + f)
     }
-    for (const mode of ['hop', 'blaster', 'city', 'simon', 'bakery', 'nightscape', 'moonlight']) {
+    for (const mode of ['hop', 'blaster', 'city', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
       assert.equal(
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
         id === 'all' ||
           id === mode ||
-          (id === 'city' && mode === 'bakery') ||
+          (id === 'city' && (mode === 'bakery' || mode === 'pizza')) ||
           (id === 'vanilla' && mode === 'nightscape') ||
           (id === 'dino' && mode === 'moonlight'),
         mode + ' in ' + id,

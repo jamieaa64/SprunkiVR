@@ -176,8 +176,13 @@ try {
   await page.click('#other')
   await page.click('#city')
   await page.waitForSelector('#tool-auto')
-  await page.mouse.dblclick(590, 306)
-  await page.waitForSelector('#tool-roomTurn')
+  const enterShop = async () => {
+    await page.mouse.move(590, 306)
+    await page.mouse.down()
+    await page.waitForSelector('#tool-roomTurn')
+    await page.mouse.up()
+  }
+  await enterShop()
   await shot('sign')
   await page.mouse.click(640, 198)
   await shot('start')
@@ -348,8 +353,7 @@ try {
   await page.click('#other')
   await page.click('#city')
   await page.waitForSelector('#tool-auto')
-  await page.mouse.dblclick(590, 306)
-  await page.waitForSelector('#tool-roomTurn')
+  await enterShop()
   assert.equal(await cash(), startCash - 4)
   await shot('restocked')
   await page.click('#vr')
@@ -397,13 +401,31 @@ try {
   await page.waitForSelector('#tool-roomTurn')
   await page.evaluate(() => quest.quaternion.set(0, 0, 0, 1))
   const shopTarget = (x, y, z) => [x * 1.55, 2.83 + (y - 1.48) * 1.55, 0.53 + (z - 3.15) * 1.55]
+  // Pull a cake with A and verify that pointing down alone cannot eat it.
+  const button = (value) =>
+    page.evaluate((v) => quest.controllers.right.updateButtonValue('a-button', v), value)
   await aim(...shopTarget(1.25, 0.89, -0.66))
-  await trigger(1)
-  await waitForStatus('Drag down')
-  await aim(...shopTarget(0, 0.26, 2.65))
-  await waitForStatus('Release to eat')
-  await trigger(0)
+  await page.evaluate(() => {
+    const hand = quest.controllers.right
+    hand.position.z -= 0.48
+    hand.position.y -= 0.074
+    hand.position.x += 0.157
+  })
+  await button(1)
+  await waitForStatus('Bring your hand')
+  await page.evaluate(() => {
+    quest.controllers.right.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2)
+  })
+  await page.waitForTimeout(300)
+  assert.match(await page.innerText('#score'), /Bring your hand/)
+  await page.evaluate(() => {
+    const hand = quest.controllers.right
+    hand.position.copy(quest.position)
+    hand.position.y -= 0.12
+    hand.position.z -= 0.18
+  })
   await waitForStatus('Munch!')
+  await button(0)
   await page.waitForTimeout(1060)
   await shot('vr-eat')
   await waitForStatus('Yum!')

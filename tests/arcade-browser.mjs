@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-const server = await preview({ preview: { host: '127.0.0.1', port: 4181 } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true })
   const errors = [],
