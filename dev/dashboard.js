@@ -1,4 +1,5 @@
 import { performanceTab } from './performance.js'
+import { animationRequests } from './animation-requests.js'
 import '@fontsource/fredoka/latin-700.css'
 import { targets } from '../src/targets.mjs'
 import { games, gamePage, recentBuilds } from './games.js'
@@ -241,6 +242,7 @@ async function refresh(first = false) {
   command()
 }
 byId('refresh').onclick = () => refresh().catch(fail)
+const requests = animationRequests({ byId, element, writable: () => writable, refresh })
 const tests = performanceTab({
   api,
   fail,
@@ -263,7 +265,8 @@ function route() {
   const validGame = id !== 'game' || Object.hasOwn(targets, path)
   const view = id === 'visitors' ? 'characters' : id
   const tab = (validGame && tabs.find((node) => node.id === view)) || byId('games')
-  const active = id === 'visitors' ? 'visitors' : tab.id === 'game' ? 'games' : tab.id
+  const active = id === 'visitors' ? 'visitors' : tab.id === 'game' ? 'games' :
+    tab.id === 'new-animations' ? 'animations' : tab.id
   for (const node of tabs) node.hidden = node !== tab
   for (const link of document.querySelectorAll('nav a'))
     link.toggleAttribute('aria-current', link.hash === '#' + active)
@@ -284,6 +287,7 @@ function route() {
   }
   if (tab.id === 'builds' || tab.id === 'game') syncHistory().catch(fail)
   if (tab.id === 'performance') tests()
+  if (tab.id === 'new-animations') requests()
   if (tab.id === 'animations')
     import('./preview.js').then((module) => module.show(path)).catch(fail)
   if (tab.id === 'characters')

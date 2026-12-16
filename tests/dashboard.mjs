@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -11,6 +11,10 @@ import { commands } from '../src/characters/actions/clips.mjs'
 
 const folder = mkdtempSync(join(tmpdir(), 'sprunki-dashboard-test-'))
 process.env.SPRUNKI_RELEASE_DIR = folder
+const requestFolder = mkdtempSync(join(tmpdir(), 'sprunki-requests-test-'))
+const requests = join(requestFolder, 'pending.json')
+process.env.SPRUNKI_ANIMATION_REQUEST_DIR = requestFolder
+writeFileSync(requests, '[]\n')
 const dev = await createServer({ server: { host: '127.0.0.1', port: 5292 } })
 await dev.listen()
 const built = await preview({ preview: { host: '127.0.0.1', port: 4292 } })
@@ -21,6 +25,8 @@ try {
   for (const path of [
     '__dev/',
     '__dev/state',
+    '__dev/animation-requests',
+    'dev/animation-requests/pending.json',
     '__dev/performance',
     'dev/performance.js',
     'dev/dashboard.html',
@@ -181,6 +187,52 @@ try {
   await tools.selectOption('#actor', 'pinki')
   await tools.click('#pause')
   assert.equal(await tools.innerText('#pause'), 'Play')
+  await tools.click('a[href="#new-animations"]')
+  await tools.click('#new-request')
+  const title = 'Moonwalk  & Glide!'
+  await tools.getByLabel('Animation title', { exact: true }).fill(title)
+  await tools.locator('#request-form [name=synonyms]').fill('backwards,  sliding,')
+  await tools.locator('#request-form [name=group]').fill('Space moves')
+  await tools.locator('#request-form [name=description]').fill('Float over a crater.\nWave at Earth.')
+  await tools.click('#add-request')
+  await tools.click('#new-request')
+  await tools.fill('#request-form [name=title]', title.toLowerCase())
+  await tools.click('#add-request')
+  assert.ok(await tools.isVisible('#request-editor'))
+  await tools.fill('#request-form [name=title]', 'Zip')
+  await tools.click('#add-request')
+  await tools.locator('#request-list button:text-is("Edit")').last().click()
+  await tools.fill('#request-form [name=title]', 'Zip <zoom>')
+  await tools.click('#add-request')
+  assert.deepEqual(JSON.parse(readFileSync(requests)), [])
+  await tools.click('#save-requests')
+  await tools.getByText('List saved', { exact: true }).waitFor()
+  const expected = [
+    { title, synonyms: ['backwards', 'sliding'], group: 'Space moves', description: 'Float over a crater.\nWave at Earth.' },
+    { title: 'Zip <zoom>', synonyms: [], group: '', description: '' },
+  ]
+  assert.deepEqual(JSON.parse(readFileSync(requests)), expected)
+  await tools.reload()
+  await tools.waitForSelector('#request-list b')
+  assert.deepEqual(await tools.locator('#request-list b').allTextContents(), expected.map((r) => r.title))
+  // A completed request removed by an agent must not come back on a stale save.
+  writeFileSync(requests, JSON.stringify(expected.slice(1)))
+  await tools.click('#new-request')
+  await tools.fill('#request-form [name=title]', 'Surf')
+  await tools.click('#add-request')
+  await tools.click('#save-requests')
+  await tools.waitForSelector('#request-status.problem')
+  assert.deepEqual(JSON.parse(readFileSync(requests)), expected.slice(1))
+  tools.once('dialog', (dialog) => dialog.accept())
+  await tools.click('#reload-requests')
+  await tools.getByText('Pending (1)', { exact: true }).waitFor()
+  tools.once('dialog', (dialog) => dialog.accept())
+  await tools.click('#request-list button:text-is("Remove")')
+  await tools.click('#save-requests')
+  await tools.getByText('List saved', { exact: true }).waitFor()
+  assert.deepEqual(JSON.parse(readFileSync(requests)), [])
+  await tools.click('#back-to-clips')
+  await tools.waitForSelector('#stage canvas')
   await tools.click('a[href="#packages"]')
   assert.ok((await tools.locator('#modules details').count()) > 2)
   await tools.click('nav a[href="#characters"]')
@@ -251,4 +303,5 @@ try {
   await dev.close()
   await built.close()
   rmSync(folder, { recursive: true, force: true })
+  rmSync(requestFolder, { recursive: true, force: true })
 }

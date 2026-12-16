@@ -1,5 +1,13 @@
 # SprunkiVR
 
+## New animation requests
+
+When asked to work on pending animations, read [the saved list](dev/animation-requests/pending.json) in this checkout and follow [the animation guide](docs/animations.md).
+
+- Preserve each requested title exactly, including its case, spacing and punctuation. Keep the title as the animation name. If the command parser needs a simpler spelling, add a matching alias and test it.
+- Treat synonyms, group and description as suggestions. Fill in missing details and freely rewrite or expand these fields to fit the animation and the existing catalogue.
+- Implement and test the animation before removing its request. Re-read the file before editing it, remove only the completed entry and include that change in the same commit as the implementation. Keep unfinished requests and any new edits. Leave `[]` when the list is empty.
+
 ## Branches and environments
 
 Start each new feature on a fresh `codex/<feature>` branch from the latest `main`. Continue related changes on that feature branch. There is no permanent `dev` branch.

@@ -1,4 +1,5 @@
 import { benchmark } from './performance.mjs'
+import { animationRequests } from './animation-requests.mjs'
 import { createReadStream } from 'node:fs'
 import { readFile, readdir, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -39,6 +40,7 @@ export const dashboard = {
   apply: 'serve',
   configureServer(server) {
     const perf = benchmark()
+    const requests = animationRequests(process.env.SPRUNKI_ANIMATION_REQUEST_DIR)
     server.middlewares.use('/dev', (req, res, next) => {
       if (dashboardClient(req)) return next()
       res.writeHead(403, { 'Cache-Control': 'no-store' })
@@ -61,6 +63,7 @@ export const dashboard = {
         if (req.method === 'POST') {
           if (!mac || req.headers.origin !== origin || req.headers['x-sprunki'] !== 'dashboard')
             return send(403, 'Open the dashboard on the Mac to make changes')
+          if (pathname === '/animation-requests') return await requests.save(req, send, json)
           if (pathname === '/performance') {
             if (perf.running) return send(409, 'A performance test is running')
             void perf.start()
@@ -71,6 +74,7 @@ export const dashboard = {
             return json(await history())
           }
         } else if (req.method === 'GET') {
+          if (pathname === '/animation-requests') return json(await requests.load())
           if (pathname === '/') {
             const html = await readFile('dev/dashboard.html', 'utf8')
             return send(200, await server.transformIndexHtml('/__dev/', html), 'text/html')

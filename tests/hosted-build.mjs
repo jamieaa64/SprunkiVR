@@ -13,6 +13,7 @@ try {
   for (const name of [
     'dev/',
     'server/dashboard.mjs',
+    'server/animation-requests.mjs',
     'server/performance.mjs',
     'scripts/performance.mjs',
     'scripts/release.mjs',

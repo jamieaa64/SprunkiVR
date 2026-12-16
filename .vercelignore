@@ -1,6 +1,7 @@
 # Local workbench sources and generated output never belong in a deployment.
 dev/
 server/dashboard.mjs
+server/animation-requests.mjs
 server/performance.mjs
 scripts/performance.mjs
 .releases/

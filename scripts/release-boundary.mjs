@@ -28,7 +28,7 @@ export const releaseBoundary = {
       if (chunk.type !== 'chunk') continue
       for (const id of chunk.moduleIds) {
         if (
-          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance)\.mjs)/.test(
+          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance|animation-requests)\.mjs)/.test(
             id.replaceAll('\\', '/').replace(process.cwd(), ''),
           )
         )

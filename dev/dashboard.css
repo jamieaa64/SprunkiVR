@@ -177,6 +177,33 @@ main:has(#game-menu:not([hidden])) {
 .game-info a, #usage a { display: inline-block; margin: 4px 8px 4px 0; padding: 5px 11px; border-radius: 8px; background: #f2efff; font-weight: 600 }
 .game-info code { display: block; margin: 12px 0 }
 #animations .row:first-child { margin-bottom: 20px }
+#new-animations > .row { margin-top: 14px }
+#save-requests { margin-left: 0 }
+.request-toolbar { border-top: 1px solid var(--line); padding: 18px 0 12px }
+#request-status { font-size: 14px; color: var(--accent); overflow-wrap: anywhere }
+#request-status.problem { color: #9d2039 }
+#request-list { margin-bottom: 16px }
+#request-list .record { align-items: start; gap: 10px }
+.request-info { flex: 1 1 340px; overflow-wrap: anywhere }
+.request-info b { font-size: 18px; white-space: pre-wrap }
+.request-info p { margin: 6px 0 0; white-space: pre-wrap }
+.request-info span { display: inline-block; font-size: 13px; color: #5632c4; background: #ede8ff;
+  margin-left: 12px; padding: 3px 9px; border-radius: 7px; vertical-align: 2px }
+#request-list .empty { padding: 40px 16px; text-align: center; border-style: dashed }
+#request-list .empty p { margin-bottom: 0 }
+#request-editor { width: min(500px, 94%); padding: 0; color: inherit; border: 0; border-radius: 16px }
+#request-editor::backdrop { background: #211d4166 }
+#request-form { margin: 0; display: grid; gap: 16px; border: none }
+#request-form label { display: grid; gap: 5px; font-weight: 600; min-width: 0 }
+#request-form input, #request-form textarea { font: inherit; font-weight: 400; width: 100%; min-width: 0 }
+#request-form textarea { color: inherit; padding: 9px 14px; border: 1px solid #cdcbe1;
+  border-radius: 9px; resize: vertical }
+#request-form :is(input, textarea):focus { outline: 2px solid var(--accent) }
+@media(max-width:560px) {
+  #new-animations h1 { width: 100% }
+  #save-requests { margin-left: auto }
+  #request-status { order: 3; width: 100% }
+}
 #description p { margin: .65em 0 }
 #description b, #example b, #notes b { color: #211d41 }
 #description .command-word { color: #6737bb; font-style: normal; font-weight: 600 }

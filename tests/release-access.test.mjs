@@ -70,6 +70,8 @@ test('the private dashboard allows Wi-Fi reading and keeps build controls on the
   assert.equal(await request('POST', '/build', tablet), 403)
   assert.equal(await request('POST', '/performance', tablet), 403)
   assert.equal(await request('POST', '/uploaded', tablet), 403)
+  assert.equal(await request('GET', '/animation-requests', tablet), 200)
+  assert.equal(await request('POST', '/animation-requests', tablet), 403)
   assert.equal(await request('POST', '/build?target=all&version=1', localAddress), 404)
   assert.equal(await request('GET', '/zip?id=test', tablet), 403)
   assert.equal(await request('GET', '/zip?id=test', localAddress), 403)

@@ -81,7 +81,11 @@
       </div>
     </section>
     <section id="animations" hidden>
-      <div class="row"><h1>Animations</h1><a href="#docs/animations.md">Animation guide ↗</a></div>
+      <div class="row">
+        <h1>Animations</h1>
+        <a class="button" href="#new-animations">New Animations</a>
+        <a href="#docs/animations.md">Animation guide ↗</a>
+      </div>
       <div class="split">
         <article>
           <input type="search" id="search" placeholder="Search actions or aliases" aria-label="Search animations">
@@ -99,6 +103,45 @@
           <div id="example"></div>
         </article>
       </div>
+    </section>
+    <section id="new-animations" hidden>
+      <a href="#animations" id="back-to-clips">← Animations</a>
+      <div class="row">
+        <h1>New Animations</h1>
+        <button id="new-request" disabled>New</button>
+        <button class="primary" id="save-requests" disabled>Save list</button>
+      </div>
+      <p>Add ideas for the next round of animations. AI keeps your title exactly as written and can expand or rewrite everything else.</p>
+      <div class="row request-toolbar">
+        <h2 id="pending-count">Pending</h2>
+        <span id="request-status" role="status"></span>
+        <button id="reload-requests">Reload list</button>
+      </div>
+      <div id="request-list"></div>
+      <small>Save list writes to <code>dev/animation-requests/pending.json</code> in this checkout. You can commit the file in Git.</small>
+      <dialog id="request-editor" aria-labelledby="editor-title">
+        <form id="request-form">
+          <h2 id="editor-title">New animation</h2>
+          <label>Animation title
+            <input name="title" required autofocus autocomplete="off" placeholder="e.g. Moonwalk">
+          </label>
+          <label>Synonyms
+            <input name="synonyms" placeholder="Separate phrases with commas">
+          </label>
+          <label>Group
+            <input name="group" list="request-groups" placeholder="Choose a group or type a new one">
+          </label>
+          <datalist id="request-groups"></datalist>
+          <label>Description
+            <textarea name="description" rows="4" placeholder="What happens in the animation?"></textarea>
+          </label>
+          <small>Only the title is required. You can save several ideas together.</small>
+          <div class="row">
+            <button type="button" id="cancel-request">Cancel</button>
+            <button type="submit" class="primary" id="add-request">Add to list</button>
+          </div>
+        </form>
+      </dialog>
     </section>
     <section id="characters" hidden>
       <div class="row"><h1 id="cast-heading">Character packs</h1><a href="#docs/character-packs.md">Character guide ↗</a></div>
