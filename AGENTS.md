@@ -2,7 +2,7 @@
 
 ## Branches and environments
 
-Start each new feature on a fresh `codex/<feature>` branch from the latest `main`. Continue related changes on that feature branch. There is no permanent `dev` branch.
+Follow [the branch workflow](docs/hosting.md#branch-workflow). Keep finished work on `main`, the production branch. Use a fresh `codex/<feature>` branch from the latest `main` only while developing and testing that feature. Point `dev.sprunkivr.org` at the feature currently under test. There is no permanent `dev` branch. Once the feature is approved, merge it promptly, verify production and retire the branch.
 
 | Address | What it runs |
 | --- | --- |
@@ -53,4 +53,6 @@ Keep the working preview until a replacement is ready. Follow [the hosting check
 
 Only release when requested. If `main` advanced, merge it into the shared branch and retest. Avoid rewriting published history. Merge the tested revision into `main` in its checkout, fast-forwarding when possible. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
 
-Keep the preview until its replacement is ready. Before retiring a branch, check both domain assignments and active worktrees. If necessary move `local` to a deployment with [the redirect](vercel.json) and verify its destination. Delete branches and worktrees only on request.
+Use the [cleanup checklist](docs/hosting.md#clean-up-a-finished-branch). Move `dev` to the next feature or a verified, PIN-protected deployment of `main` between features. Keep the existing preview until the replacement works. If needed, move `local` to a deployment with [the redirect](vercel.json) and verify its destination.
+
+Check local and GitHub ancestry, open pull requests, branch assignments, running servers and every affected worktree, including untracked files. Never discard another chat’s changes. Retire completed branches and unused worktrees when requested. Use safe deletion and give the user the exact authenticated commands. Report what remains and why.

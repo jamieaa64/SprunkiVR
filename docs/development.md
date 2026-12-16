@@ -2,6 +2,8 @@
 
 SprunkiVR has one launcher and a set of games that can also run on their own. The web build loads arcade games when a player chooses them. A standalone build includes the selected game, the shared code it uses and its assets. Both builds come from this checkout.
 
+Before starting a feature, read [the branch workflow](hosting.md#branch-workflow). It covers shared testing, merging into `main` and retiring finished branches.
+
 ## Start a development server
 
 Install Node.js 22.12 or later and npm. From the repository root, run

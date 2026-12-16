@@ -4,6 +4,15 @@ For a solo site, run `npm ci` and `npm run build` and serve `dist/` over HTTPS. 
 
 The full site uses the repository root, Vercel’s Vite preset, `npm run build` and `dist`. Deploy the repository to include [middleware](../middleware.js), the room service and the relay. The [developer dashboard](dashboard.md) runs only on a local development server.
 
+## Branch workflow
+
+`main` holds the finished games. The public site runs the last successful production deployment from GitHub’s `main`. A local merge reaches players only after the push and deployment succeed.
+
+1. **Start from main.** Compare the local and GitHub commits first. Check for unpublished work and coordinate with anyone using that checkout. Create one short-lived `codex/<feature>` branch for the work in progress. Keep unrelated features in separate worktrees.
+2. **Test one feature at a time on the shared site.** Assign `dev.sprunkivr.org` to the branch under test using [the preview checklist](#switch-the-shared-preview). The address moves between branches. There is no permanent `dev` branch.
+3. **Merge promptly when the feature is ready.** Bring in newer changes from `main`, settle conflicts and retest the combined build. Follow [the release steps](#release-to-production) and check the deployed commit before retiring the branch.
+4. **Retire the branch.** Move `dev` to the next feature or a verified, PIN-protected deployment of `main` between features. Confirm the local headset bookmark still redirects. Then [clean up the finished branch](#clean-up-a-finished-branch) and start the next feature from the updated `main`.
+
 ## Choose the right address
 
 | Address | Purpose |
@@ -37,7 +46,13 @@ Both PIN forms share ten attempts per minute per address. The game keypad unlock
 
 Bring any newer `main` changes into the feature branch and repeat the affected tests. Merge the tested revision into `main`, fast-forwarding when possible. Push `main` and verify the production commit, picker, audio and room approval on the public URL. Keep the last working deployment available for rollback. If a release breaks play, restore that deployment and reconcile `main` before the next push.
 
-Before retiring a branch, check both custom domain assignments. Move the local shortcut to a build with the same redirect if needed. Keep the shared preview available until another feature takes its place.
+## Clean up a finished branch
+
+Check `git worktree list`, `git status -sb` in each affected checkout and `git branch --merged main`. Verify the branch tip is also in GitHub’s `main`. A branch can show as merged while its checkout still has unsaved files, new work or a running server. Leave active work alone.
+
+Check the Git branch assigned to each domain in Vercel. If `dev` still uses the finished branch, test its replacement signed out before switching. A production deployment used for `dev` must have the preview credentials and signing key in its own environment. Confirm the public address still opens without a PIN. If `local` uses the branch, verify the replacement sends the same redirect to the Quest server. Keep the old branch if either address still depends on it.
+
+Once the feature is merged and both addresses are clear, close the unused clean worktree, delete the local branch with `git branch -d codex/<feature>` and remove the matching GitHub branch with `git push origin --delete codex/<feature>`. Replace the example name with the actual branch. If Git refuses a safe deletion, check which commits or files remain before proceeding.
 
 ## Multiplayer
 
