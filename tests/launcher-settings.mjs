@@ -44,6 +44,16 @@ try {
   await solve()
   await photo('required')
   assert.match(await page.textContent('#allow-phase2.required-setting small'), /Required/)
+  const permissions = async () => {
+    const cookies = await page.context().cookies()
+    const controls = cookies.find((cookie) => cookie.name === 'sprunkivr_controls')
+    return JSON.parse(decodeURIComponent(controls.value))
+  }
+  assert.equal(await page.textContent('#parent-done'), 'Close')
+  await tap('allow-phase2')
+  assert.deepEqual(await permissions(), { phase: true, multiplayer: false })
+  await tap('allow-phase2')
+  assert.deepEqual(await permissions(), { phase: false, multiplayer: false })
   await tap('allow-phase2')
   await tap('parent-done')
   await page.waitForSelector('#hero-J')
@@ -54,7 +64,9 @@ try {
   await solve()
   assert.equal(await pressed('allow-phase2'), 'true')
   await tap('allow-multiplayer')
-  await tap('parent-done')
+  assert.deepEqual(await permissions(), { phase: true, multiplayer: true })
+  assert.equal(await page.textContent('#parent-done'), 'Close')
+  // Leaving without pressing Close must keep both choices.
   await page.reload()
   await tap('other')
   assert.equal(await page.locator('.phase-locked').count(), 0)

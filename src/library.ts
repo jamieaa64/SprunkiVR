@@ -78,8 +78,6 @@ export function library(
     multiplayer = permissions.multiplayer,
     editing = false,
     fromPlayers = false,
-    draftPhase = false,
-    draftMulti = false,
     challenge = false,
     answer = '',
     error = false,
@@ -290,14 +288,18 @@ export function library(
     reset()
     category(previous !== 'vanilla' && previous !== 'dino')
   }
-  function saveControls() {
+  function toggleControl(setting: 'phase' | 'multi') {
+    if (!editing) return
+    if (setting === 'phase') allowed = !allowed
+    else multiplayer = !multiplayer
+    saveWarning = !book.savePermissions(allowed, multiplayer)
+    if (setting === 'phase') return enable(allowed)
+    if (!multiplayer && room.state !== 'idle') return room.leave()
+    reflect()
+  }
+  function closeControls() {
     if (!editing) return
     editing = false
-    allowed = draftPhase
-    multiplayer = draftMulti
-    saveWarning = !book.savePermissions(allowed, multiplayer)
-    enable(allowed)
-    if (!multiplayer && room.state !== 'idle') return room.leave()
     if (invitation) {
       if (!allowed) return showPeople()
       return play(invitation.mode, invitation.hero, invitation.pack)
@@ -389,8 +391,6 @@ export function library(
       if (Number(answer) === x + y) {
         challenge = false
         editing = true
-        draftPhase = allowed
-        draftMulti = multiplayer
       } else {
         answer = ''
         error = true
@@ -549,32 +549,17 @@ export function library(
       return [
         {
           id: 'allow-phase2',
-          label: 'Phase 2 gore  •  ' + (draftPhase ? 'On' : 'Off'),
-          lit: draftPhase,
-          action() {
-            draftPhase = !draftPhase
-            reflect()
-          },
+          label: 'Phase 2 gore  •  ' + (allowed ? 'On' : 'Off'),
+          lit: allowed,
+          action: () => toggleControl('phase'),
         },
         {
           id: 'allow-multiplayer',
-          label: 'Multiplayer  •  ' + (draftMulti ? 'On' : 'Off'),
-          lit: draftMulti,
-          action() {
-            draftMulti = !draftMulti
-            reflect()
-          },
+          label: 'Multiplayer  •  ' + (multiplayer ? 'On' : 'Off'),
+          lit: multiplayer,
+          action: () => toggleControl('multi'),
         },
-        {
-          id: 'parent-done',
-          label:
-            room.live && !draftMulti
-              ? 'Save & leave server'
-              : (choose || invitation) && draftPhase
-                ? 'Save & continue'
-                : 'Save & close',
-          action: saveControls,
-        },
+        { id: 'parent-done', label: 'Close', action: closeControls },
       ]
     if (choose === 'simon')
       return (['oren', 'pinki'] as const).map((hero) => ({
@@ -645,14 +630,15 @@ export function library(
       ]
     }
     if (editing) {
+      if (saveWarning) return ['Cookies are blocked. Changes only apply until you reload.']
       if (choose || invitation)
         return [
-          draftPhase
-            ? 'Phase 2 is on. Save to continue.'
-            : 'This game requires Phase 2. Turn it on below, then save.',
+          allowed
+            ? 'Phase 2 is on. Tap Close to continue.'
+            : 'This game requires Phase 2. Turn it on below.',
         ]
       if (focusSetting === 'multi')
-        return ['Change Multiplayer below, then save for all three players.']
+        return ['Multiplayer changes apply immediately to all three players.']
       return [
         'Phase 2 includes gore, scary images and sounds. Changes apply to all players on this browser.',
       ]

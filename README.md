@@ -38,7 +38,7 @@ The browser stores these as first-party cookies with a one-year lifetime. Cleari
 
 ### Play together
 
-1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then **Save & close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
+1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
 2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
@@ -87,15 +87,15 @@ Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dino
 
 ### Parental Controls
 
-**Phase 2 gore** and **Multiplayer** start off. The top-right **Settings** cog shows both switches. Saving remembers both choices for all three players in a browser cookie for up to one year. Anyone who can solve the addition can change them.
+**Phase 2 gore** and **Multiplayer** start off. The top-right **Settings** cog shows both switches. Each switch saves immediately for all three players in a browser cookie for up to one year. Turning off multiplayer disconnects an active session. Anyone who can solve the addition can change them.
 
 **Settings → Clear all game cookies** asks for confirmation before deleting all three profiles, saved progress, local towns, bakery designs, missed words and permissions on this site. It also signs out of the preview when used there. To keep your progress, turn the individual switches off instead.
 
-1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Save & close** to allow scary images and sounds.
+1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Close** to allow scary images and sounds.
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
-3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and save. Clearing the stage alone keeps the current phase.
+3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and choose **Close**. Clearing the stage alone keeps the current phase.
 
-Sprunki Blaster and Meadow Hop show a **Phase 2 required** lock while the setting is off. Choose a locked game to see a warning and the sum. Turn on the highlighted switch and choose **Save & continue**. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album on this site. Each player in a room needs permission on their own device. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop show a **Phase 2 required** lock while the setting is off. Choose a locked game to see a warning and the sum. Turn on the highlighted switch and choose **Close** to continue. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album on this site. Each player in a room needs permission on their own device. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ### Other Sprunki Games
 
