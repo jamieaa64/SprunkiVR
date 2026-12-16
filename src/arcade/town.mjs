@@ -549,6 +549,11 @@ export function town(saved) {
     awards,
     claim,
     tidyReward,
+    sellCupcake() {
+      const amount = Math.min(cupcakePrice, 999999 - money)
+      money += amount
+      return amount
+    },
     buyCupcake() {
       if (money < cupcakePrice) return false
       money -= cupcakePrice

@@ -139,15 +139,30 @@ export function toy(g: T.Group, i: number) {
   }
 }
 function rattle(g: T.Group) {
-  disk(g, '#ab48e4', 0, 0.2, 0, 0.066, 0.4)
-  for (const y of [0.06, 0.17, 0.28]) disk(g, cream, 0, y, 0, 0.071, 0.041)
+  disk(g, '#ab48e4', 0, 0.24, 0, 0.066, 0.48)
+  for (const y of [0.06, 0.17, 0.33]) disk(g, cream, 0, y, 0, 0.071, 0.041)
   ball(g, coral, 0, 0.063, 0, 0.102, 0.068, 0.102)
-  star(g, 0, 0.54, 0, 0.36)
+  // An enamel badge on the handle shows which way to shake the toy.
+  const badge = group(g, 0, 0.185, 0.087)
+  badge.rotation.x = -0.26
+  badge.scale.setScalar(0.9)
   for (const s of [-1, 1]) {
-    ball(g, plum, s * 0.082, 0.556, 0.094, 0.027, 0.04, 0.022)
-    ball(g, coral, s * 0.124, 0.503, 0.096, 0.036, 0.019, 0.014)
+    disk(badge, cream, s * 0.12, 0, 0, 0.108, 0.05).rotation.x = Math.PI / 2
+    disk(badge, plum, s * 0.12, 0, 0.027, 0.09, 0.02).rotation.x = Math.PI / 2
+    for (const x of [0.1, 0.157])
+      for (const y of [-1, 1])
+        box(badge, cream, s * x, y * 0.021, 0.047, 0.024, 0.068, 0.015).rotation.z = s * y * 0.73
   }
-  for (let j = -2; j <= 2; j++) ball(g, plum, j * 0.019, 0.46 + j * j * 0.007, 0.094, 0.014)
+  box(badge, cream, 0, 0, 0, 0.24, 0.216, 0.049)
+  box(badge, plum, 0, 0, 0.026, 0.24, 0.18, 0.02)
+  star(badge, 0, 0, 0.043, 0.073)
+  const face = group(g, 0, 0.62, 0)
+  star(face, 0, 0, 0, 0.36)
+  for (const s of [-1, 1]) {
+    ball(face, plum, s * 0.082, 0.016, 0.094, 0.027, 0.04, 0.022)
+    ball(face, coral, s * 0.124, -0.037, 0.096, 0.036, 0.019, 0.014)
+  }
+  for (let j = -2; j <= 2; j++) ball(face, plum, j * 0.019, -0.08 + j * j * 0.007, 0.094, 0.014)
 }
 export function flower(g: T.Group) {
   disk(g, '#e55f40', 0, 0.11, 0, 0.17, 0.22)
@@ -162,7 +177,7 @@ export function flower(g: T.Group) {
     ball(g, '#7eba46', s * 0.082, 0.348, 0, 0.106, 0.041, 0.058).rotation.z = 0.54 * s
 }
 
-export function roomBuilder(room: T.Group, walls: string[] = []) {
+export function roomBuilder(room: T.Group, walls: string[] = [], rattleSide: -1 | 1 = 1) {
   shell(room, walls)
   const g = group(room)
   const items: Item[] = [],
@@ -189,11 +204,12 @@ export function roomBuilder(room: T.Group, walls: string[] = []) {
     return effect
   }
   // Keep the rattle just beyond the play mat and clear of the residents' paths.
-  const x = 2.48,
+  const x = rattleSide * 2.48,
     z = 0.72
   const shaker = item('Star rattle', x, 0.09, z, (parent) => {
     const toy = group(parent)
     toy.scale.setScalar(0.85)
+    toy.rotation.y = Math.atan2(-x, 3.15 - z)
     rattle(toy)
   })
   disk(g, plum, x, 0.043, z, 0.3, 0.085)

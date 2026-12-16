@@ -88,6 +88,18 @@ function tidyPointer(ghost: T.Group) {
 }
 
 export function houseEffects(room: T.Group, shaker: Item) {
+  // Rock only the baked model, keeping its grab target stable. One short
+  // demonstration per hover keeps a parked headset pointer from looping it.
+  const toy = shaker.root.children[0]
+  const axis = new T.Vector3(0, 0, 3.15).sub(shaker.origin).setY(0).normalize()
+  let hovering = false,
+    previewStart = 0
+  function previewShake(over: boolean) {
+    if (over === hovering) return
+    hovering = over
+    previewStart = 0
+    if (!over) toy.rotation.set(0, 0, 0)
+  }
   const thanks = bubble('Thank you!', '#fffbea')
   const burst = group(room)
   burst.name = 'Tidy stars'
@@ -141,6 +153,11 @@ export function houseEffects(room: T.Group, shaker: Item) {
     burst.visible = true
   }
   function update(time: number, joy: number, snapped: boolean) {
+    if (hovering) {
+      previewStart ||= time
+      const t = Math.min(1, (time - previewStart) / 1.1)
+      toy.quaternion.setFromAxisAngle(axis, 0.38 * Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 6))
+    }
     arrow.visible = ghost.visible && !snapped
     if (ghost.visible) {
       fill.color.set(snapped ? '#a7ff56' : '#4afafa')
@@ -166,5 +183,5 @@ export function houseEffects(room: T.Group, shaker: Item) {
       m.rotation.set(0, a + 4 * t, 5 * t)
     }
   }
-  return { ghost, thanks, show, celebrate, update }
+  return { ghost, thanks, show, celebrate, update, previewShake }
 }

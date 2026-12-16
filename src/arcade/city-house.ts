@@ -34,7 +34,7 @@ function interior(
     kind === 'home' ? floor(x, z, upgraded, margin) : workFloor(x, z, kind, margin)
   const base = (p: T.Vector3) => ground(p.x, p.z)
   const people = residents(room, ground, effects.thanks, kind)
-  const shop = kind === 'shop' && till ? cupcakeShop(room, people.family, till, sound, say) : undefined
+  const shop = kind === 'shop' && till ? cupcakeShop(room, people, till, sound, say, base, bounce) : undefined
   let held: Item | undefined, pressed: Switch | undefined
   let sample = releaseMotion()
   let yaw = 0,
@@ -77,9 +77,11 @@ function interior(
       s.left = 0
       s.effect.visible = false
     }
+    effects.previewShake(false)
     effects.update(0, 0, false)
   }
   function putBack(t: Item) {
+    if (shop?.discard(t)) return
     t.root.position.copy(t.origin)
     t.root.rotation.set(0, 0, 0)
     t.shade.visible = false
@@ -202,6 +204,9 @@ function interior(
     if (manual) sample.sample(target.x, target.y, target.z, now)
   }
   function point(ray: T.Ray, down: boolean) {
+    // Mouse moves and the Quest controller's idle ray both arrive here.
+    localRay.copy(ray).origin.sub(shaker.root.position)
+    effects.previewShake(!down && !held && !aiming && shaker.tidy && localRay.intersectsBox(shaker.bounds))
     if (shop?.point(ray, down)) return
     if (down) {
       firstDirection.copy(ray.direction)
@@ -270,7 +275,7 @@ function interior(
     )
   }
   function fieldOfView() {
-    return shop && !xr ? clamp(T.MathUtils.radToDeg(2 * Math.atan(0.628 / aspect)), 76, 111) : 76
+    return shop && !xr ? clamp(T.MathUtils.radToDeg(2 * Math.atan(0.754 / aspect)), 76, 119) : 76
   }
   function moveHeld(dt: number) {
     if (xr || !held) return

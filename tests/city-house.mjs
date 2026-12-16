@@ -36,6 +36,7 @@ try {
       },
       () => model.tidyReward(rolls.shift()),
       () => bakeryVisits++,
+      { slot: 0, buy: model.buyCupcake, sell: model.sellCupcake, crunch() {} },
     )
     const start = (n = 2, kind = 'home') =>
       home.start(
@@ -163,6 +164,26 @@ try {
     )
     start()
     const shaker = get('Star rattle')
+    const toy = shaker.children[0]
+    const handle = shaker.position.clone().add(vec(0, 0.17, 0))
+    const close = vec(1.49, 0.89, 1.71)
+    const center = shaker.position.clone().add(vec(0, 0.35, 0))
+    shot('rattle', close, center)
+    aim(handle, false)
+    tick(16)
+    const tilt = toy.rotation.z
+    shot('shake', close, center)
+    tick(11)
+    check(tilt * toy.rotation.z < 0 && books.every((b) => b.position.x > 3.67), 'safe shake preview')
+    aim(vec(0, 1, 0), false)
+    check(toy.rotation.z === 0 && !get('Tidy outline').visible, 'leaving rattle ends preview')
+    const controller = home.camera(1, true).eye.add(vec(0.22, -0.35, -0.37))
+    for (let i = 0; i < 82; i++) {
+      aim(handle, false, controller)
+      tick()
+      if (i === 14) check(Math.abs(toy.rotation.z) > 0.04, 'controller hover shakes rattle')
+    }
+    check(Math.abs(toy.rotation.z) < 0.001, 'parked pointer stops shaking')
     aim(shaker.position.clone().add(vec(0, 0.46, 0)))
     check(home.status().startsWith('Shake'), 'rattle picked')
     for (const x of [1, -1, 1, -1, 1]) aim(vec(x, 1, 1.1), false)
@@ -206,7 +227,7 @@ try {
         home.release()
         check(bakeryVisits === 1, 'tapping the bakery sign')
       }
-      const device = kind === 'shop' ? 'Till' : 'Computer'
+      const device = kind === 'shop' ? 'Oven' : 'Computer'
       tick(214)
       check(get(device).visible, 'staff using ' + device)
       shot(kind + '-at-work')
@@ -235,6 +256,59 @@ try {
       tick(30)
       shot(kind + '-mess')
     }
+    start(2, 'shop')
+    tick(2)
+    const beforeShop = model.money
+    const drawer = get('Cash drawer')
+    check(get('Shop cupcake 2') && !get('Shop cupcake 3'), 'three plates')
+    aim(vec(0.64, 0.95, -0.66))
+    home.release()
+    tick(24)
+    check(drawer.position.z > 0.37 && home.status() === 'Ding!', 'till rings and slides out')
+    shot('drawer')
+    tick(210)
+    check(drawer.position.z < 0.01 && model.money === beforeShop, 'worker closes drawer without charging')
+    // Give the release sampler a known flick, independent of renderer speed.
+    const clock = performance.now()
+    try {
+      performance.now = () => clock
+      aim(vec(1.25, 0.89, -0.66))
+      performance.now = () => clock + 7
+      aim(vec(-0.9, 1.52, 0.45), false)
+      home.release()
+    } finally {
+      delete performance.now
+    }
+    const cake = get('Loose cupcake')
+    check(cake.visible && model.money === beforeShop - 2, 'cupcake leaves the counter')
+    const { x, y: height } = cake.position
+    tick(8)
+    check(cake.position.x < x - 0.1 && cake.position.y > height, 'flick sends the cake through the air')
+    tick(100)
+    check(cake.position.y < height && cake.position.y < 0.1, 'cupcake bounces onto the floor')
+    shot('loose')
+    aim(cake.position.clone().add(vec(0, 0.18, 0)))
+    check(home.status().startsWith('Drag down'), 'grab the dropped cake')
+    aim(vec(-2, 1, 2), false)
+    home.release()
+    check(model.money === beforeShop - 2 && cake.children.length === 1, 'no double charge or duplicate')
+    let nearBin = false
+    for (let i = 0; i < 540 && cake.visible; i++) {
+      tick()
+      const p = cake.position
+      if (!nearBin && Math.hypot(p.x + 1.95, p.z + 1.5) < 0.35 && p.y > 0.72) {
+        nearBin = true
+        shot('bin')
+      }
+    }
+    check(nearBin && !cake.visible, 'worker picks up fallen cupcake and drops it into bin')
+    start(2, 'shop')
+    tick(60 * 15)
+    check(get('Bakery customer').visible && get('Customer cupcake').visible, 'visitor leaves with a cake')
+    check(model.money === beforeShop, 'one customer paid the cupcake price')
+    shot('customer')
+    tick(60 * 5)
+    check(!get('Bakery customer').visible && drawer.position.z < 0.01, 'customer exits and till closes')
     start()
     aim(vec(0, 1.33, 3.72))
     home.release()

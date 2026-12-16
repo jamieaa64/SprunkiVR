@@ -1,92 +1,37 @@
 import * as T from 'three'
-import { bake, ball, box, clamp, disk, group, vec, type Parts } from './common'
-import { base, candy, sweets } from './bakery-art'
-import { pastry } from './bakery-icing'
+import { releaseMotion } from '../physics.mjs'
+import { clamp, group, vec, type Parts } from './common'
+import { customers } from './bakery-customers'
+import { displayCase, register } from './bakery-display'
+import { looseCupcakes } from './bakery-drops'
 import { eating, servingTime } from './bakery-eating'
 import { cupcakePrice } from './town.mjs'
-import { plaque } from './bakery-board'
+import type { Item } from './city-house-decor'
 import type { residents } from './city-house-life'
 
-export type Till = { slot: number; buy: () => boolean; crunch: () => void }
+export type Till = { slot: number; buy: () => boolean; sell: () => number; crunch: () => void }
 type Person = ReturnType<typeof residents>['family'][number]
 
 export function cupcakeShop(
   room: T.Group,
-  people: Person[],
+  staff: ReturnType<typeof residents>,
   till: Till,
   sound: Parts['sound'],
   say: (s: string) => void,
+  floor: (p: T.Vector3) => number,
+  bounce: (item: Item, dt: number) => void,
 ) {
+  const people = staff.family
   const stall = group(room)
   stall.name = 'Cupcake stall'
-  const wood = group(stall)
-  box(wood, '#a9553e', 0, 0.33, 0.85, 2.33, 0.56, 0.57)
-  for (let i = -7; i <= 7; i++) {
-    box(wood, i % 2 ? '#f44868' : '#fff3d8', i * 0.153, 0.427, 1.15, 0.153, 0.374, 0.041)
-    ball(wood, i % 2 ? '#f44868' : '#fff3d8', i * 0.153, 0.244, 1.15, 0.077, 0.069, 0.024)
-  }
-  box(wood, '#6f3642', 0, 0.591, 0.85, 2.49, 0.084, 0.707)
-  box(wood, '#ffcf86', 0, 0.651, 0.85, 2.53, 0.075, 0.719)
-  const stock: T.Group[] = []
-  const candies = sweets.map((_, i) => candy(i))
-  const special = pastry(stall, candies)
-  const key = 'sprunkivr.bakery.1.' + till.slot
-  special.root.visible = false
-  try {
-    const data = localStorage.getItem(key)
-    if (data) special.root.visible = special.restore(data)
-  } catch {}
-  for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * 0.595
-    disk(wood, i === 3 ? '#ffc116' : '#25bdaa', x, 0.708, 0.85, 0.282, 0.048)
-    disk(wood, '#fff8e2', x, 0.731, 0.85, 0.241, 0.016)
-    const item = i === 3 ? special.root : group(stall)
-    if (i !== 3) {
-      item.add(base(-1))
-      const swirls = group(item)
-      for (let j = 0; j < 4; j++)
-        ball(
-          swirls,
-          ['#ff69a4', '#9b5038', '#95eac8'][i],
-          0,
-          0.78 + j * 0.129,
-          0,
-          0.872 - j * 0.165,
-          0.219,
-          0.872 - j * 0.165,
-        )
-      bake(swirls)
-      const fruit = candies[[1, 2, 4][i]].clone()
-      fruit.position.y = 1.29
-      fruit.scale.setScalar(1.74)
-      item.add(fruit)
-    }
-    item.name = i === 3 ? 'My cupcake' : 'Shop cupcake ' + i
-    item.position.set(x, 0.714, 0.85)
-    item.scale.setScalar(0.245)
-    stock.push(item)
-    const tag = plaque(0.398, 0.197, i === 3 ? '#ffe255' : '#fff5c9', '$' + cupcakePrice).mesh
-    tag.position.set(x, 0.481, 1.191)
-    tag.visible = item.visible
-    if (i === 3) tag.name = 'Special price'
-    stall.add(tag)
-  }
-  bake(wood)
-  const placeholder = plaque(0.46, 0.208, '#ffda61', 'Cupcake', true).mesh
-  placeholder.position.set(0.8925, 0.847, 0.85)
-  placeholder.visible = !special.root.visible
-  stall.add(placeholder)
-  function display(data: string) {
-    if (!special.restore(data)) return
-    placeholder.visible = false
-    special.root.visible = true
-    stall.getObjectByName('Special price')!.visible = true
-    try {
-      localStorage.setItem(key, data)
-    } catch {
-      /* This browser still has the display for this visit. */
-    }
-  }
+  const { stock, display, counter } = displayCase(stall, till.slot)
+  const drawer = register(stall, staff, sound)
+  const loose = looseCupcakes(stall, staff, floor, bounce, sound)
+  const shoppers = customers(stall, stock, () => {
+    drawer.ring()
+    const income = till.sell()
+    if (income) say('Cupcake sold! +$' + income)
+  })
   const meal = eating(stall, till.crunch)
   const head = vec(),
     facing = vec(),
@@ -98,7 +43,7 @@ export function cupcakeShop(
   const lastPose = new T.Matrix4()
   let tracked = false
   // Get the actual headset position in room coordinates for physical pull-to-mouth.
-  wood.children[0].onBeforeRender = (renderer) => {
+  counter.onBeforeRender = (renderer) => {
     tracked = renderer.xr.isPresenting
     if (tracked) {
       lastPose.copy(room.matrixWorld).invert().multiply(renderer.xr.getCamera().matrixWorld)
@@ -112,8 +57,14 @@ export function cupcakeShop(
     elapsed = -1,
     dragging = false,
     self = false
-  function reset() {
+  let sample = releaseMotion(),
+    moved = false
+  let pickedUp: Item | undefined
+  function finish() {
     if (selected) selected.visible = true
+    if (pickedUp && !pickedUp.root.visible) loose.remove(pickedUp)
+    pickedUp = undefined
+    moved = false
     recipient?.taste(head, 0, -1)
     recipient = selected = undefined
     self = dragging = false
@@ -121,33 +72,47 @@ export function cupcakeShop(
     meal.update(servingTime)
   }
   function select(ray: T.Ray) {
+    const dropped = loose.available()
     let best = Infinity
     let item: T.Group | undefined
-    for (const cake of stock) {
-      if (!cake.visible) continue
+    for (const cake of [...dropped.map((t) => t.root), ...stock]) {
       center.copy(cake.position)
       center.y += 0.18
       const d = ray.distanceSqToPoint(center)
-      if (d < 0.276 ** 2 && d < best) {
+      if (d < 0.274 ** 2 && d < best) {
         best = d
         item = cake
       }
     }
-    if (!item) return false
-    if (!till.buy()) {
+    if (!item) {
+      if (!ray.intersectsBox(drawer.bounds)) return false
+      drawer.ring()
+      say('Ding!')
+      return true
+    }
+    const picked = dropped.find((t) => t.root === item)
+    if (!picked && (loose.full() || !till.buy())) {
       sound(230, 112, 0.22)
-      say('Need $' + cupcakePrice)
+      say(loose.full() ? 'Wait for the cleanup!' : 'Need $' + cupcakePrice)
       return true
     }
     guests = people.filter((p) => p.root.visible)
-    selected = item
-    meal.start(item)
-    item.visible = false
+    selected = picked ? (picked.root.children[0] as T.Group) : item
+    meal.start(selected)
+    // The snack has its own copy of the mesh transforms. Retain the paid
+    // cake until it is eaten or thrown, then recycle the empty floor slot.
+    if (picked) {
+      pickedUp = picked
+      staff.cancel(picked)
+      picked.root.visible = picked.shade.visible = false
+    }
+    selected.visible = false
     meal.root.position.copy(item.position)
     meal.root.scale.setScalar(0.245)
     meal.root.rotation.set(0, 0, 0)
     pickup.copy(ray.direction)
     source.copy(ray.origin)
+    sample = releaseMotion()
     sound(660, 1070, 0.15)
     return true
   }
@@ -161,8 +126,12 @@ export function cupcakeShop(
     if (!dragging) return true
     const forward = ray.direction.dot(facing)
     const fromHand = source.distanceTo(head) - ray.origin.distanceTo(head)
-    const moved = pickup.angleTo(ray.direction) > 0.077 || fromHand > 0.09
-    self = moved && (ray.direction.y < -0.73 || ray.direction.y < facing.y - 0.44 || fromHand > 0.145)
+    moved ||=
+      pickup.angleTo(ray.direction) > 0.055 ||
+      fromHand > 0.09 ||
+      source.distanceTo(ray.origin) > 0.11
+    self =
+      moved && (ray.direction.y < -0.73 || ray.direction.y < facing.y - 0.44 || fromHand > 0.145)
     recipient = undefined
     let best = Infinity
     for (const worker of people) {
@@ -178,8 +147,12 @@ export function cupcakeShop(
       }
     }
     if (forward > -0.1 || tracked) {
-      ray.at(self ? 0.72 : 1.29, meal.root.position)
-      meal.root.position.y -= recipient ? 0.36 : 0.16
+      const p = meal.root.position
+      ray.at(self ? 0.72 : 2.05, p)
+      p.x = clamp(p.x, -3.55, 3.55)
+      p.z = clamp(p.z, -3.55, 3.55)
+      p.y = clamp(p.y - (recipient ? 0.36 : 0.16), floor(p) + 0.07, 2.93)
+      sample.sample(p.x, p.y, p.z, performance.now() / 1000)
     }
     meal.root.scale.setScalar(self ? 0.163 : 0.235)
     return true
@@ -190,6 +163,9 @@ export function cupcakeShop(
     if (elapsed < 0 && (self || recipient)) {
       elapsed = 0
       start.copy(meal.root.position)
+    } else if (elapsed < 0 && moved) {
+      loose.drop(selected, meal.root.position, sample.velocity(performance.now() / 1000))
+      finish()
     }
     return true
   }
@@ -198,9 +174,19 @@ export function cupcakeShop(
       head.copy(eye)
       facing.copy(face)
     }
-    if (!selected) return
+    drawer.update(dt)
+    loose.update(dt)
+    if (!selected) {
+      shoppers.update(dt)
+      return
+    }
     guests.forEach((person, i) =>
-      person.offer(head, dt, (i - (guests.length - 1) / 2) * 1.03, person === recipient && elapsed >= 0),
+      person.offer(
+        head,
+        dt,
+        (i - (guests.length - 1) / 2) * 1.03,
+        person === recipient && elapsed >= 0,
+      ),
     )
     if (elapsed < 0) {
       if (!dragging) {
@@ -213,7 +199,7 @@ export function cupcakeShop(
     elapsed += dt
     if (elapsed >= servingTime) {
       say(recipient ? 'Thank you!' : 'Yum!')
-      reset()
+      finish()
       return
     }
     const chomp = meal.update(elapsed)
@@ -239,14 +225,20 @@ export function cupcakeShop(
     if (elapsed >= 0) return 'Munch!'
     if (self) return 'Release to eat!'
     if (recipient) return 'Release to share!'
-    return 'Drag down to eat or over a Sprunki to share'
+    return 'Drag down to eat · Share with a Sprunki · Flick to throw'
   }
   return {
     display,
     point,
     update,
     release,
-    reset,
+    discard: loose.discard,
+    reset() {
+      finish()
+      loose.reset()
+      shoppers.reset()
+      drawer.reset()
+    },
     status,
     get active() {
       return !!selected

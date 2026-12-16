@@ -44,7 +44,7 @@ function mask(shape: number) {
   }
   return edge
 }
-export function pastry(parent: T.Group, candies: T.Group[]) {
+export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
   const root = group(parent),
     pieces = group(root),
     tray = group(root)
@@ -52,7 +52,9 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
   tray.name = 'Toppings'
   const cases = new Map<number, T.Group>()
   const edgeMasks = new Map<number, Float32Array>()
-  const geom = new T.PlaneGeometry(step * (n - 1), step * (n - 1), n - 1, n - 1).rotateX(-Math.PI / 2)
+  const geom = new T.PlaneGeometry(step * (n - 1), step * (n - 1), n - 1, n - 1).rotateX(
+    -Math.PI / 2,
+  )
   const pos = geom.attributes.position
   const rgb = new Uint8Array(count * 3)
   const colours = new T.BufferAttribute(rgb, 3, true)
@@ -102,12 +104,18 @@ export function pastry(parent: T.Group, candies: T.Group[]) {
       // Beneath the edge of the stamped biscuit, hide the unused grid.
       if (!edge[i]) heights[i] -= 0.018
     }
+    // Shop miniatures sample the same recipe at half resolution on each axis.
     const triangles = []
-    for (let i = 0; i < count - n - 1; i++) {
-      if (i % n === n - 1) continue
-      if (edge[i] || edge[i + n] || edge[i + 1]) triangles.push(i, i + n, i + 1)
-      if (edge[i + n] || edge[i + n + 1] || edge[i + 1]) triangles.push(i + n, i + n + 1, i + 1)
-    }
+    const stride = miniature ? 2 : 1
+    for (let row = 0; row < n - 1; row += stride)
+      for (let col = 0; col < n - 1; col += stride) {
+        const a = row * n + col,
+          b = a + n * stride,
+          c = a + stride,
+          d = b + stride
+        if (edge[a] || edge[b] || edge[c]) triangles.push(a, b, c)
+        if (edge[b] || edge[d] || edge[c]) triangles.push(b, d, c)
+      }
     indices.set(triangles)
     indices.needsUpdate = true
     geom.setDrawRange(0, triangles.length)

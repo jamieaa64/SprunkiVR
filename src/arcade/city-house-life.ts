@@ -1,3 +1,4 @@
+import { aisleCorner } from './bakery-layout'
 import * as T from 'three'
 import { group, vec, box, bake, ball } from './common'
 import { mitten, wave } from '../characters/actions/gestures'
@@ -18,9 +19,9 @@ const home: Activity[] = [
 const tasks: Record<RoomKind, Activity[]> = {
   home,
   shop: [
-    { name: 'ring', device: 'Till', x: -1.9, z: -2, yaw: Math.PI },
+    { name: 'stock', x: -1.9, z: -2, yaw: Math.PI },
     { name: 'bake', device: 'Oven', x: 1.9, z: -2, yaw: Math.PI },
-    { name: 'weigh', device: 'Scales', x: 2.55, z: 0, yaw: Math.PI / 2 },
+    { name: 'weigh', device: 'Scales', x: 2.55, z: 0.32, yaw: Math.PI / 2 },
     { name: 'stock', x: -2.55, z: 0, yaw: -Math.PI / 2 },
   ],
   office: [
@@ -122,7 +123,11 @@ function neighbour(
     figure.scale.setScalar(1.71)
     body.add(figure)
     if (rig) body.add(rig.root)
-    root.position.set([0, 1.23, -1.23][index], 0.08, -0.734)
+    root.position.set(
+      [0, 1.23, -1.23][index],
+      0.08,
+      kind === 'shop' && index === 1 ? -1.72 : -0.734,
+    )
     root.rotation.y = body.rotation.x = body.rotation.z = body.position.y = 0
     note.visible = book.visible = prop.visible = false
     routine = index
@@ -138,6 +143,7 @@ function neighbour(
     target: T.Vector3 | undefined,
     carrying: boolean,
     switches: Switch[],
+    serving = false,
   ) {
     if (!root.visible) return false
     const p = root.position
@@ -149,10 +155,11 @@ function neighbour(
     else if (resting || joy) goal.copy(p)
     else if (viaCenter) goal.set((index - 1) * 0.92, 0, 0.18)
     else goal.set(nap ? bed : activity.x, 0, activity.z)
+    const detour = kind === 'shop' && !joy && aisleCorner(p, goal)
     const dx = goal.x - p.x,
       dz = goal.z - p.z,
       d = Math.hypot(dx, dz)
-    const reached = d <= (target ? 0.46 : 0.068)
+    const reached = !detour && d <= (target && !serving ? 0.46 : 0.068)
     const walking = !reached && !joy
     const doing = !target && !resting && !joy && reached && !viaCenter
     if (doing && elapsed === 0 && activity.device) {
@@ -171,10 +178,13 @@ function neighbour(
         routine = (routine + 1) % routines.length
       }
     }
-    const watching = joy || resting
+    const watching = joy || (resting && !target)
     const angle =
-      (watching ? Math.atan2(eye.x - p.x, eye.z - p.z) : doing ? activity.yaw : Math.atan2(dx, dz)) -
-      root.rotation.y
+      (watching
+        ? Math.atan2(eye.x - p.x, eye.z - p.z)
+        : doing
+          ? activity.yaw
+          : Math.atan2(dx, dz)) - root.rotation.y
     root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-12 * dt))
     if (walking) {
       const step = Math.min(dt * (target ? 1.81 : 1.39), d) / d
@@ -203,7 +213,11 @@ function neighbour(
         ? 0.24 * Math.abs(Math.sin(time * 7))
         : 0
     body.position.y = dancing ? bounce : 0
-    body.rotation.z = walking ? 0.079 * Math.sin(time * 10) : dancing ? 0.22 * Math.sin(time * 6) : 0
+    body.rotation.z = walking
+      ? 0.079 * Math.sin(time * 10)
+      : dancing
+        ? 0.22 * Math.sin(time * 6)
+        : 0
     body.rotation.x = T.MathUtils.damp(body.rotation.x, asleep ? -1.36 : reading ? 0.193 : 0, 9, dt)
     book.visible = reading
     note.visible = !!joy || asleep
@@ -218,12 +232,8 @@ function neighbour(
         carrying || reading ? 0.46 : 0.14,
       )
       if (joy || dancing) hand.position.y += 0.42 + bounce * 0.41
-      else if (job === 'type' || job === 'ring')
-        hand.position.set(
-          (i ? 1 : -1) * 0.155,
-          0.91 + 0.063 * Math.sin(time * (job === 'type' ? 16 : 7) + i * 3),
-          0.56,
-        )
+      else if (job === 'type')
+        hand.position.set((i ? 1 : -1) * 0.155, 0.91 + 0.063 * Math.sin(time * 16 + i * 3), 0.56)
       else if (writing && i) hand.position.copy(prop.position)
       else if (tray) hand.position.set((i ? 1 : -1) * 0.26, height, 0.5 + 0.075 * reach)
       else if (cooking)
@@ -232,7 +242,11 @@ function neighbour(
     }
     return reached && !joy
   }
-  return { root, shade, start, move, taste, offer }
+  function reachTill() {
+    root.rotation.y = Math.PI
+    hands.forEach((hand, i) => hand.position.set((i ? 1 : -1) * 0.16, 0.77, 0.47))
+  }
+  return { root, shade, start, move, taste, offer, reachTill }
 }
 
 export function residents(
@@ -245,6 +259,7 @@ export function residents(
   const family = [0, 1, 2].map((i) => neighbour(room, thanks, sleep, i, kind))
   let task: Item | undefined,
     carrying = false
+  let service: { at: T.Vector3; done: () => void; time: number } | undefined
   let helper = family[0],
     count = 0
   function cancel(item?: Item) {
@@ -254,20 +269,26 @@ export function residents(
   }
   function start(figures: T.Group[]) {
     cancel()
+    service = undefined
     count = figures.length
     family.forEach((person, i) => person.start(figures[i]))
   }
-  function collect(t: Item) {
-    if (!count) return
-    task = t
+  function nearest(at: T.Vector3) {
     helper = family
       .slice(0, count)
       .reduce((best, p) =>
-        p.root.position.distanceToSquared(t.root.position) <
-        best.root.position.distanceToSquared(t.root.position)
-          ? p
-          : best,
+        p.root.position.distanceToSquared(at) < best.root.position.distanceToSquared(at) ? p : best,
       )
+  }
+  function collect(t: Item) {
+    if (!count || service || task) return
+    task = t
+    nearest(t.root.position)
+  }
+  function closeTill(at: T.Vector3, done: () => void) {
+    if (!count || service || task) return
+    service = { at, done, time: 0 }
+    nearest(at)
   }
   const carry = vec()
   function update(
@@ -282,19 +303,33 @@ export function residents(
       const p = person.root.position
       if (!person.root.visible) continue
       const todo = person === helper ? task : undefined
+      const counter = person === helper ? service : undefined
       const there = person.move(
         dt,
         time,
         eye,
         joy,
-        todo && (carrying ? todo.origin : todo.root.position),
+        counter?.at ?? (todo && (carrying ? todo.origin : todo.root.position)),
         !!todo && carrying,
         switches,
+        !!counter,
       )
       const floor = ground(p.x, p.z)
       const jump = joy ? 0.48 * Math.abs(Math.sin(joy * 2 * Math.PI)) : 0
-      p.y = T.MathUtils.damp(p.y, floor + 0.038 + jump + Math.abs(Math.sin(time * 6)) * 0.031, 24, dt)
+      p.y = T.MathUtils.damp(
+        p.y,
+        floor + 0.038 + jump + Math.abs(Math.sin(time * 6)) * 0.031,
+        24,
+        dt,
+      )
       person.shade.position.set(p.x, floor + 0.008, p.z)
+      if (counter && there) {
+        person.reachTill()
+        if ((counter.time += dt) >= 0.28) {
+          counter.done()
+          service = undefined
+        }
+      }
       if (!todo) continue
       if (carrying) {
         const angle = person.root.rotation.y
@@ -309,5 +344,5 @@ export function residents(
       }
     }
   }
-  return { start, collect, cancel, task: () => task, update, family }
+  return { start, collect, cancel, closeTill, task: () => task, update, family }
 }

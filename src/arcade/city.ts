@@ -133,6 +133,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     {
       slot: book.active,
       crunch: () => band.crunch(),
+      sell() {
+        const income = model.sellCupcake()
+        if (income) save()
+        return income
+      },
       buy() {
         if (!model.buyCupcake()) return false
         save()
@@ -731,7 +736,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. Your latest cupcake appears on the gold plate. Pick up any cupcake for $2. Drag it down towards you or onto a Sprunki and release. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
+        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
       )
     },
     controls,

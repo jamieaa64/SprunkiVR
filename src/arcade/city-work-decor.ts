@@ -1,3 +1,4 @@
+import { bakeryFloor } from './bakery-layout'
 import { helpWanted } from './bakery-board'
 import type { Group } from 'three'
 import { bake, box, disk, ball, group, cone } from './common'
@@ -22,8 +23,7 @@ export function workFloor(x: number, z: number, kind: Workplace, margin = 0) {
   if (z < -2.62 + margin && Math.abs(x) < 3.71 + margin) return top
   if (Math.abs(x) > 3.02 - margin && Math.abs(z) < 1.7 + margin) return top
   if (Math.abs(x) > 1.45 - margin && Math.abs(x) < 3.55 + margin && z > 3.02 - margin) return top
-  if (kind === 'shop' && Math.abs(x) < 1.26 + margin && Math.abs(z - 0.85) < 0.36 + margin) return 0.68
-  if (kind === 'shop') return Math.hypot(x, z) < 1.98 ? 0.065 : 0.027
+  if (kind === 'shop') return bakeryFloor(x, z, margin)
   return Math.abs(x) < 2.15 && Math.abs(z) < 1.7 ? 0.065 : 0
 }
 
@@ -126,18 +126,9 @@ function bakery(builder: Builder) {
   }
   for (const side of [-1, 1]) skyline(g, side * 2.355, 2.438)
   fixture('Help wanted', 0, 2.04, -2.89, 2.29, 1.05, 0.1, 0)
-  // Cash register and its sliding coin tray.
-  box(g, mint, -1.9, 1.131, -3.209, 0.936, 0.445, 0.702)
-  box(g, ink, -1.9, 1.081, -2.85, 0.795, 0.161, 0.05)
-  box(g, cream, -1.9, 1.421, -3.283, 0.914, 0.346, 0.334)
-  box(g, ink, -1.9, 1.439, -3.093, 0.701, 0.192, 0.068)
-  for (let i = 0; i < 5; i++) box(g, rainbow[i], -2.218 + i * 0.159, 1.372, -2.976, 0.123, 0.063, 0.119)
-  const drawer = fixture('Till', -1.9, 1.224, -3.201, 1.025, 0.723, 0.832, 4)
-  box(drawer, ink, 0, -0.164, 0.549, 0.786, 0.13, 0.432)
-  for (let i = -1; i <= 1; i++) {
-    disk(drawer, gold, i * 0.226, -0.094, 0.57, 0.091, 0.027)
-    box(drawer, '#56fc9a', i * 0.139, 0.206, 0.152, 0.092, 0.087, 0.037)
-  }
+  // Cooling rack behind the baker. Checkout is on the cupcake counter.
+  box(g, wood, -1.88, top + 0.024, -3.19, 1.35, 0.048, 0.69)
+  for (const x of [-2.22, -1.56]) item('Warm loaf', x, top + 0.048, -3.19, loaf)
   oven(builder)
   item('Loaf', -2.983, top, -3.056, loaf)
   item('Croissant bag', -0.891, top, -3.29, (b) => {
@@ -323,7 +314,11 @@ function office({ g, item, fixture }: Builder) {
 
 export function furnishWork(room: Group, kind: Workplace) {
   const shop = kind === 'shop'
-  const builder = roomBuilder(room, shop ? ['#ffc2a5', '#ffd77c'] : ['#a5daee', '#5f92b8'])
+  const builder = roomBuilder(
+    room,
+    shop ? ['#ffc2a5', '#ffd77c'] : ['#a5daee', '#5f92b8'],
+    shop ? -1 : 1,
+  )
   const { g, item, items, switches, shaker } = builder
   g.name = 'Workplace'
   const tint = shop ? cherry : blue,

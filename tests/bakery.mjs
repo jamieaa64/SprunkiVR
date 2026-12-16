@@ -28,7 +28,11 @@ try {
     const { toyVoice } = await import('/src/characters/actions/greeting.ts')
     const ctx = new OfflineAudioContext(1, 44100, 22050)
     const voice = toyVoice(ctx, 'helloOnly', 1)
-    if (voice.duration > 1.1 || voice.duration < 1 || !voice.getChannelData(0).some((v) => v > 0.05))
+    if (
+      voice.duration > 1.1 ||
+      voice.duration < 1 ||
+      !voice.getChannelData(0).some((v) => v > 0.05)
+    )
       throw Error('Single hello greeting')
     const { pastry } = await import('/src/arcade/bakery-icing.ts')
     const { candy, sweets } = await import('/src/arcade/bakery-art.ts')
@@ -65,7 +69,10 @@ try {
       cake.paint(0, 0.31, { ...red, colour: 7 })
       cake.stop()
       cake.flush()
-      check(position.getY(mid) > first && color.getZ(mid) > color.getX(mid), 'second colour sits on top')
+      check(
+        position.getY(mid) > first && color.getZ(mid) > color.getX(mid),
+        'second colour sits on top',
+      )
       const down = new T.Ray(new T.Vector3(0, 2, 0), new T.Vector3(0, -1, 0))
       check(Math.abs(cake.hit(down).y - position.getY(mid)) < 0.002, 'ray hits raised icing')
       cake.paint(0, 0, { ...red, topping: 1 })
@@ -130,6 +137,33 @@ try {
     cake.stop()
     cake.reshape(1)
     check(!cake.decorated, 'a cut that removes all icing leaves a plain biscuit')
+
+    const { displayCase } = await import('/src/arcade/bakery-display.ts')
+    const recipes = [1, 2, 3, 4, 5].map((topping) => {
+      cake.reset(-1)
+      cake.paint(0, 0, { ...red, colour: topping })
+      cake.stop()
+      cake.paint(0, 0, { ...red, topping })
+      return cake.recipe()
+    })
+    const lineup = (shelf) =>
+      shelf.stock
+        .map((item) => item.getObjectByName('Toppings')?.children[0].userData.sweet ?? 0)
+        .join(',')
+    localStorage.setItem('sprunkivr.bakery.1.1', recipes[0])
+    const shelf = displayCase(new T.Group(), 1)
+    check(lineup(shelf) === '1,0,0', 'previous special carries forward with two house flavours')
+    shelf.display(recipes[1])
+    check(lineup(shelf) === '2,1,0', 'fill the counter newest first')
+    for (const data of recipes.slice(2)) shelf.display(data)
+    shelf.display('invalid')
+    check(lineup(shelf) === '5,4,3', 'fourth cupcake replaces just the oldest')
+    check(
+      localStorage.getItem('sprunkivr.bakery.2.1') === JSON.stringify(recipes.slice(-3).reverse()),
+      'exact recipes persist',
+    )
+    check(lineup(displayCase(new T.Group(), 1)) === '5,4,3', 'reload in the same order')
+    check(lineup(displayCase(new T.Group(), 2)) === '0,0,0', 'separate shelf per profile')
   })
   await page.click('#other')
   await page.click('#city')
@@ -142,7 +176,10 @@ try {
   await page.waitForSelector('#tool-roomTurn', { state: 'detached' })
   const response = async (expected) => {
     try {
-      await page.waitForFunction((msg) => document.querySelector('#score').textContent === msg, expected)
+      await page.waitForFunction(
+        (msg) => document.querySelector('#score').textContent === msg,
+        expected,
+      )
     } catch (e) {
       console.log('Expected', expected, 'got', await page.locator('#score').textContent())
       await shot('fail')
@@ -183,7 +220,9 @@ try {
   await tap(-2.342, 0.24, -1.028)
   await tap(-2.21, 0.2, 0.888)
   await stroke(
-    Array.from({ length: 60 }, (_, n) => top(-0.74 + n * 0.025, 0.18 + 0.115 * Math.cos(n * 0.272))),
+    Array.from({ length: 60 }, (_, n) =>
+      top(-0.74 + n * 0.025, 0.18 + 0.115 * Math.cos(n * 0.272)),
+    ),
   )
   await tap(1.9, 0.22, -1)
   await tap(0, 0.96, 0.01)
@@ -193,7 +232,10 @@ try {
   await tap(0.455, 0.852, -0.23)
   await page.mouse.move(60, 111)
   await shot('cupcake')
-  await stroke([[2.22, 0.182, 0.236], [0, 0.84, 0]])
+  await stroke([
+    [2.22, 0.182, 0.236],
+    [0, 0.84, 0],
+  ])
   await response('Heart!')
   await page.waitForTimeout(420)
   await shot('cut-cupcake')
@@ -267,9 +309,9 @@ try {
   }
   const cash = async () => Number((await page.locator('#score').textContent()).split('$').at(-1))
   const startCash = await cash()
-  const saved = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.1.0'))
-  assert.ok(saved?.length > 100000)
-  await page.mouse.move(815, 364)
+  const saved = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.2.0'))
+  assert.ok(saved?.length > 100000 && JSON.parse(saved).length === 1)
+  await page.mouse.move(790, 315)
   await page.mouse.down()
   await waitForStatus('Drag down')
   assert.equal(await cash(), startCash - 2)
@@ -282,7 +324,7 @@ try {
   await shot('share')
   await waitForStatus('Thank you!')
   assert.equal(await cash(), startCash - 2)
-  await page.mouse.move(466, 353)
+  await page.mouse.move(864, 315)
   await page.mouse.down()
   await page.mouse.move(631, 675, { steps: 6 })
   await waitForStatus('Release to eat')
@@ -343,7 +385,7 @@ try {
   await page.waitForSelector('#tool-roomTurn')
   await page.evaluate(() => quest.quaternion.set(0, 0, 0, 1))
   const shopTarget = (x, y, z) => [x * 1.55, 2.83 + (y - 1.48) * 1.55, 0.53 + (z - 3.15) * 1.55]
-  await aim(...shopTarget(0.8925, 0.89, 0.85))
+  await aim(...shopTarget(1.25, 0.89, -0.66))
   await trigger(1)
   await waitForStatus('Drag down')
   await aim(...shopTarget(0, 0.26, 2.65))
@@ -358,7 +400,7 @@ try {
   await page.waitForTimeout(420)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(250)
-  await page.touchscreen.tap(310, 427)
+  await page.touchscreen.tap(280, 397)
   await waitForStatus('Drag down')
   await page.touchscreen.tap(195, 682)
   await waitForStatus('Munch!')
