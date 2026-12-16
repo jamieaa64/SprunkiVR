@@ -1,8 +1,12 @@
 import * as T from 'three'
 import { bake, ball, box, disk, group, pine } from './common'
 
+import { homeStyle } from './city-house-plan'
+
 const paint: Record<string, string> = {
   home: '#55d3ed',
+  pizza: '#e9473c',
+  station: '#427bd1',
   shop: '#ff9a5b',
   park: '#51c981',
   fountain: '#658de4',
@@ -70,6 +74,50 @@ export function wild(variant: number) {
 
 export function cottage(variant: number, upgraded: boolean) {
   return design('cottage' + variant + upgraded, (g) => {
+    const plan = homeStyle(variant, upgraded)
+    g.name = plan
+    // Weathered starter studios have a small footprint, patched roofs and a
+    // wonky picket fence. The whole plot stays the usual one-square size.
+    if (plan === 'studio') {
+      box(g, '#a6cc63', 0, 0.028, 0, 0.97, 0.056, 0.97)
+      const siding = ['#e4ac6d', '#8ab5bb', '#b986ac'][variant % 3]
+      const roof = ['#a55344', '#487d7d', '#704868'][variant % 3]
+      box(g, siding, 0, 0.255, -0.054, 0.55, 0.404, 0.49)
+      for (const s of [-1, 1]) {
+        box(g, wood, s * 0.14, 0.469, -0.054, 0.339, 0.069, 0.62).rotation.z = -s * 0.26
+        box(g, roof, s * 0.148, 0.507, -0.054, 0.338, 0.046, 0.605).rotation.z = -s * 0.26
+        box(g, cream, s * 0.248, 0.243, 0.208, 0.042, 0.375, 0.026)
+        box(g, cream, s * 0.279, 0.27, -0.082, 0.024, 0.175, 0.172)
+        box(g, '#598094', s * 0.294, 0.27, -0.082, 0.018, 0.124, 0.13)
+        box(g, wood, s * 0.346, 0.152, 0.399, 0.215, 0.052, 0.028)
+        for (const k of [-1, 1])
+          box(g, wood, s * 0.346 + k * 0.074, 0.13, 0.416, 0.05, 0.18, 0.03).rotation.z =
+            0.22 * s * k
+        ball(g, '#5c9c47', s * 0.341, 0.104, 0.1, 0.1, 0.109, 0.103)
+        ball(g, '#78ae48', s * 0.33, 0.073, 0.2, 0.112, 0.074, 0.09)
+      }
+      for (let i = 0; i < 3; i++) {
+        box(g, cream, -0.092, 0.063, 0.26 + i * 0.086, 0.189, 0.018, 0.066).rotation.y =
+          i % 2 ? 0.13 : -0.14
+        box(
+          g,
+          i === 1 ? wood : '#d69e73',
+          0.167,
+          0.501,
+          0.02 + i * 0.056,
+          0.166,
+          0.016,
+          0.048,
+        ).rotation.z = -0.26
+      }
+      box(g, wood, 0, 0.559, -0.061, 0.054, 0.04, 0.634)
+      box(g, '#623750', -0.092, 0.208, 0.214, 0.169, 0.292, 0.026)
+      ball(g, gold, -0.038, 0.216, 0.239, 0.023)
+      box(g, cream, 0.117, 0.264, 0.212, 0.18, 0.167, 0.028)
+      box(g, '#477496', 0.117, 0.264, 0.23, 0.139, 0.119, 0.024)
+      box(g, wood, 0.118, 0.21, 0.248, 0.189, 0.048, 0.014).rotation.z = 0.2
+      return
+    }
     const style = variant % 3
     const walls = ['#37c4da', '#ff879e', '#aa82ed', '#f7c053', '#73c987', '#ff9663'][variant]
     const roof = ['#e94855', '#713eb0', '#217f9b', '#315978', '#345557', '#a33359'][variant]
@@ -95,7 +143,8 @@ export function cottage(variant: number, upgraded: boolean) {
         for (const k of [-1, 0, 1])
           ball(g, k === 0 ? '#ff5483' : gold, s * 0.207 + 0.065 * k, 0.6, 0.349, 0.042)
         box(g, cream, s * 0.34, 0.122, 0.423, 0.237, 0.058, 0.04)
-        for (let k = -1; k <= 1; k++) box(g, cream, s * 0.34 + k * 0.092, 0.13, 0.43, 0.042, 0.17, 0.045)
+        for (let k = -1; k <= 1; k++)
+          box(g, cream, s * 0.34 + k * 0.092, 0.13, 0.43, 0.042, 0.17, 0.045)
       }
       ball(g, '#339967', s * 0.278, 0.114, 0.337, 0.113, 0.113, 0.084)
     }
@@ -132,6 +181,14 @@ export function cottage(variant: number, upgraded: boolean) {
       box(g, '#274572', 0, h + 0.265, 0.26, 0.133, 0.132, 0.02)
       box(g, gold, 0, h + 0.377, 0.155, 0.265, 0.05, 0.24)
       box(g, cream, 0, h - 0.03, 0, 0.739, 0.086, 0.64)
+      // A wraparound porch and contrasting sun shades distinguish the
+      // extended family home from its original two-bed cottage.
+      box(g, cream, 0, 0.092, 0.366, 0.421, 0.074, 0.21)
+      for (const side of [-1, 1]) {
+        box(g, cream, side * 0.122, 0.274, 0.397, 0.036, 0.35, 0.036)
+        box(g, roof, side * 0.352, 0.401, -0.046, 0.164, 0.042, 0.35).rotation.z = -side * 0.19
+      }
+      box(g, roof, 0, 0.458, 0.364, 0.317, 0.06, 0.24).rotation.x = 0.21
     }
   })
 }

@@ -681,6 +681,7 @@ async function start() {
     if (drag?.id === e.pointerId) cancel()
   }
   canvas.onpointerleave = () => {
+    games.clearHover()
     hovered = home
   }
   window.addEventListener('blur', () => {
@@ -709,14 +710,14 @@ async function start() {
       if (drag) cancel()
     },
     lost(source) {
-      if (games.active) games.up(source)
+      if (games.active) games.up(source, true)
       if (drag?.id === source) cancel()
     },
     update(dt, frame, space) {
       hovered = home
       view.step(dt, frame, space, games.active || menu.open)
       if (menu.open) menu.controllers(frame)
-      else if (games.active) games.controllers(frame, space)
+      else if (games.active) games.controllers(frame, space, dt)
     },
     get directTouch() {
       return games.active && !menu.open && (games.mode === 'simon' || games.mode === 'studio')

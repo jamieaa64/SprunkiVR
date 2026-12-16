@@ -1,6 +1,7 @@
+import type { FloorPlan } from './city-house-plan'
 import { aisleCorner } from './bakery-layout'
 import * as T from 'three'
-import { group, vec, box, bake, ball } from './common'
+import { group, vec, box, bake, ball, disk } from './common'
 import { mitten, wave } from '../characters/actions/gestures'
 import { shadow } from '../meadow'
 import type { Item, Switch, RoomKind } from './city-house-decor'
@@ -16,13 +17,19 @@ const home: Activity[] = [
   { name: 'dance', x: 1.1, z: 0.41, yaw: 0 },
 ]
 
-const tasks: Record<RoomKind, Activity[]> = {
+type Workplace = RoomKind | 'pizza'
+const tasks: Record<Workplace, Activity[]> = {
   home,
   shop: [
     { name: 'stock', x: -1.9, z: -2, yaw: Math.PI },
     { name: 'bake', device: 'Oven', x: 1.9, z: -2, yaw: Math.PI },
     { name: 'weigh', device: 'Scales', x: 2.55, z: 0.32, yaw: Math.PI / 2 },
     { name: 'stock', x: -2.55, z: 0, yaw: -Math.PI / 2 },
+  ],
+  pizza: [
+    { name: 'bake', device: 'Pizza oven', x: 2.32, z: -2, yaw: Math.PI },
+    { name: 'stock', x: -1.76, z: -2, yaw: Math.PI },
+    { name: 'serve', x: -1.58, z: -1.3, yaw: -Math.PI / 2 },
   ],
   office: [
     { name: 'type', device: 'Computer', x: -1.9, z: -2, yaw: Math.PI },
@@ -37,7 +44,8 @@ function neighbour(
   thanks: T.SpriteMaterial,
   sleep: T.SpriteMaterial,
   index: number,
-  kind: RoomKind,
+  kind: Workplace,
+  plan: FloorPlan,
 ) {
   const routines = tasks[kind]
   const root = group(room),
@@ -59,7 +67,12 @@ function neighbour(
   }
   bake(book)
   const prop = group(root)
-  if (kind === 'shop') {
+  if (kind === 'pizza') {
+    disk(prop, '#b55824', 0, 0, 0, 0.293, 0.065)
+    disk(prop, '#ffd473', 0, 0.035, 0, 0.253, 0.023)
+    for (const x of [-0.11, 0.11])
+      for (const z of [-0.1, 0.1]) disk(prop, '#dc4028', x, 0.051, z, 0.054, 0.015)
+  } else if (kind === 'shop') {
     box(prop, '#a55243', 0, 0, 0, 0.51, 0.047, 0.32)
     for (const x of [-0.14, 0, 0.14]) ball(prop, '#ffb248', x, 0.073, 0, 0.079, 0.076, 0.12)
   } else if (kind === 'office') {
@@ -153,9 +166,13 @@ function neighbour(
     const nap = activity.name === 'sleep'
     if (target) goal.copy(target)
     else if (resting || joy) goal.copy(p)
-    else if (viaCenter) goal.set((index - 1) * 0.92, 0, 0.18)
+    else if (viaCenter) goal.set(kind === 'pizza' ? 0 : (index - 1) * 0.92, 0, 0.18)
     else goal.set(nap ? bed : activity.x, 0, activity.z)
-    const detour = kind === 'shop' && !joy && aisleCorner(p, goal)
+    if (!target && !resting && !joy && !viaCenter) {
+      if (nap) goal.z -= plan.rear
+      if (activity.name === 'cook') goal.x -= plan.extension
+    }
+    const detour = plan.steer(p, goal) || (kind === 'shop' && !joy && aisleCorner(p, goal))
     const dx = goal.x - p.x,
       dz = goal.z - p.z,
       d = Math.hypot(dx, dz)
@@ -194,7 +211,7 @@ function neighbour(
     const job = doing ? activity.name : ''
     const reading = job === 'read' || job === 'print'
     const writing = job === 'sketch' || job === 'draw'
-    const tray = job === 'bake' || job === 'stock' || job === 'weigh'
+    const tray = job === 'serve' || job === 'bake' || job === 'stock' || job === 'weigh'
     prop.visible = tray || writing
     const reach = Math.sin(time * 4 + index)
     const height = job === 'draw' || job === 'stock' ? 1.14 + 0.18 * reach : 0.89
@@ -253,10 +270,11 @@ export function residents(
   room: T.Group,
   ground: (x: number, z: number) => number,
   thanks: T.SpriteMaterial,
-  kind: RoomKind,
+  kind: Workplace,
+  plan: FloorPlan,
 ) {
   const sleep = bubble('Z z z…', '#cceaff')
-  const family = [0, 1, 2].map((i) => neighbour(room, thanks, sleep, i, kind))
+  const family = [0, 1, 2].map((i) => neighbour(room, thanks, sleep, i, kind, plan))
   let task: Item | undefined,
     carrying = false
   let service: { at: T.Vector3; done: () => void; time: number } | undefined

@@ -140,7 +140,7 @@ export function bakery(
         react('Add icing!', 395)
         return
       }
-      if (cake.shape < 0) stock(cake.recipe())
+      stock(cake.recipe())
       meal.start(cake.root)
       sent = servingTime
       done++
@@ -362,6 +362,12 @@ export function bakery(
     },
     get active() {
       return root.visible
+    },
+    target(r: T.Ray) {
+      local(r)
+      const button = tools.pick(ray)
+      if (button) return button.node
+      if (!sent && !press && cake.hit(ray)) return cake.root
     },
     distance(r: T.Ray) {
       local(r)

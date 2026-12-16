@@ -2,7 +2,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
-const server = await createServer({ server: { host: '127.0.0.1', port: 5297 } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 5297, hmr: false } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -82,13 +82,18 @@ try {
         topping.children[0].isMesh && Math.abs(topping.position.y - position.getY(mid)) < 0.001,
         'topping sits on surface',
       )
-      if (shape === -1) {
+      {
         const special = pastry(
           new T.Group(),
           sweets.map((_, i) => candy(i)),
         )
         const saved = cake.recipe()
-        check(special.restore(saved) && special.recipe() === saved, 'round trip decorated cupcake')
+        check(special.restore(saved) && special.recipe() === saved, 'round trip decorated treat')
+        check(special.shape === shape, 'restore the original cutter shape')
+        for (const invalid of [null, -2, 2.5, 4]) {
+          check(!special.restore(JSON.stringify([JSON.parse(saved)[0], [], invalid])), 'bad shape')
+          check(special.recipe() === saved, 'invalid recipe leaves previous design intact')
+        }
         check(!special.restore('invalid') && !special.restore('[null,[]]'), 'invalid local recipe')
         check(
           !special.restore(JSON.stringify([JSON.parse(saved)[0], [[99, 0, 0, 0]]])),
@@ -140,7 +145,7 @@ try {
 
     const { displayCase } = await import('/src/arcade/bakery-display.ts')
     const recipes = [1, 2, 3, 4, 5].map((topping) => {
-      cake.reset(-1)
+      cake.reset(topping === 3 ? 1 : topping === 5 ? 2 : -1)
       cake.paint(0, 0, { ...red, colour: topping })
       cake.stop()
       cake.paint(0, 0, { ...red, topping })
@@ -157,19 +162,27 @@ try {
     check(lineup(shelf) === '2,1,0', 'fill the counter newest first')
     for (const data of recipes.slice(2)) shelf.display(data)
     shelf.display('invalid')
-    check(lineup(shelf) === '5,4,3', 'fourth cupcake replaces just the oldest')
+    check(lineup(shelf) === '5,4,3', 'newest treat replaces just the oldest')
+    const shapes = (shelf) => shelf.stock.map((item) => item.userData.shape).join(',')
+    check(shapes(shelf) === '2,-1,1', 'star biscuit, cupcake and heart biscuit')
     check(
       localStorage.getItem('sprunkivr.bakery.2.1') === JSON.stringify(recipes.slice(-3).reverse()),
       'exact recipes persist',
     )
-    check(lineup(displayCase(new T.Group(), 1)) === '5,4,3', 'reload in the same order')
+    const reloaded = displayCase(new T.Group(), 1)
+    check(lineup(reloaded) === '5,4,3' && shapes(reloaded) === '2,-1,1', 'reload in the same order')
     check(lineup(displayCase(new T.Group(), 2)) === '0,0,0', 'separate shelf per profile')
   })
   await page.click('#other')
   await page.click('#city')
   await page.waitForSelector('#tool-auto')
-  await page.mouse.dblclick(590, 306)
-  await page.waitForSelector('#tool-roomTurn')
+  const enterShop = async () => {
+    await page.mouse.move(590, 306)
+    await page.mouse.down()
+    await page.waitForSelector('#tool-roomTurn')
+    await page.mouse.up()
+  }
+  await enterShop()
   await shot('sign')
   await page.mouse.click(640, 198)
   await shot('start')
@@ -310,13 +323,15 @@ try {
   const cash = async () => Number((await page.locator('#score').textContent()).split('$').at(-1))
   const startCash = await cash()
   const saved = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.2.0'))
-  assert.ok(saved?.length > 100000 && JSON.parse(saved).length === 1)
+  assert.ok(saved?.length > 200000)
+  assert.deepEqual(JSON.parse(saved).map((recipe) => JSON.parse(recipe)[2] ?? -1), [2, -1])
   await page.mouse.move(790, 315)
   await page.mouse.down()
   await waitForStatus('Drag down')
   assert.equal(await cash(), startCash - 2)
   await page.waitForTimeout(510)
-  await page.mouse.move(565, 299, { steps: 6 })
+  // The initial bakery has one assigned worker, who comes to the centre.
+  await page.mouse.move(640, 307, { steps: 6 })
   await waitForStatus('Release to share')
   await page.mouse.up()
   await waitForStatus('Munch!')
@@ -338,8 +353,7 @@ try {
   await page.click('#other')
   await page.click('#city')
   await page.waitForSelector('#tool-auto')
-  await page.mouse.dblclick(590, 306)
-  await page.waitForSelector('#tool-roomTurn')
+  await enterShop()
   assert.equal(await cash(), startCash - 4)
   await shot('restocked')
   await page.click('#vr')
@@ -381,17 +395,37 @@ try {
   await shot('vr-biscuit')
   await select(1.916, 0.127, 1.42)
   await response('Yummy!')
+  const vrShelf = await page.evaluate(() => localStorage.getItem('sprunkivr.bakery.2.0'))
+  assert.deepEqual(JSON.parse(vrShelf).map((recipe) => JSON.parse(recipe)[2] ?? -1), [3, 2, -1])
   await select(-2.025, 0.127, 1.42)
   await page.waitForSelector('#tool-roomTurn')
   await page.evaluate(() => quest.quaternion.set(0, 0, 0, 1))
   const shopTarget = (x, y, z) => [x * 1.55, 2.83 + (y - 1.48) * 1.55, 0.53 + (z - 3.15) * 1.55]
+  // Pull a cake with A and verify that pointing down alone cannot eat it.
+  const button = (value) =>
+    page.evaluate((v) => quest.controllers.right.updateButtonValue('a-button', v), value)
   await aim(...shopTarget(1.25, 0.89, -0.66))
-  await trigger(1)
-  await waitForStatus('Drag down')
-  await aim(...shopTarget(0, 0.26, 2.65))
-  await waitForStatus('Release to eat')
-  await trigger(0)
+  await page.evaluate(() => {
+    const hand = quest.controllers.right
+    hand.position.z -= 0.48
+    hand.position.y -= 0.074
+    hand.position.x += 0.157
+  })
+  await button(1)
+  await waitForStatus('Bring your hand')
+  await page.evaluate(() => {
+    quest.controllers.right.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2)
+  })
+  await page.waitForTimeout(300)
+  assert.match(await page.innerText('#score'), /Bring your hand/)
+  await page.evaluate(() => {
+    const hand = quest.controllers.right
+    hand.position.copy(quest.position)
+    hand.position.y -= 0.12
+    hand.position.z -= 0.18
+  })
   await waitForStatus('Munch!')
+  await button(0)
   await page.waitForTimeout(1060)
   await shot('vr-eat')
   await waitForStatus('Yum!')

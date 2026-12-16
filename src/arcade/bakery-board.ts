@@ -285,7 +285,7 @@ export function counter(root: T.Group) {
     cherryCenter.copy(servings[1].position)
     cherryCenter.y += 0.225
     if (ray.distanceSqToPoint(cherryCenter) < 0.13 ** 2)
-      return { id: 'sweet1', t: ray.origin.distanceTo(cherryCenter) }
+      return { id: 'sweet1', node: servings[1], t: ray.origin.distanceTo(cherryCenter) }
     for (const item of controls) {
       const { node, w, h, d } = item
       const t = (node.position.y + h - ray.origin.y) / ray.direction.y
@@ -295,7 +295,7 @@ export function counter(root: T.Group) {
         Math.abs(point.x - node.position.x) <= w * 0.5 &&
         Math.abs(point.z - node.position.z) <= d * 0.5
       )
-        return { id: item.id, t }
+        return { id: item.id, node, t }
     }
   }
   function hold(i: number) {

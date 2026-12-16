@@ -94,8 +94,11 @@ export function cityZoom(
   toggle.setAttribute('aria-controls', pad.id)
   panel.append(toggle)
   toggleCamera(false)
+  function travel(x: number, z: number) {
+    pan(vec(x, 0, z).applyAxisAngle(axis, yaw).multiplyScalar(1 / zoom))
+  }
   function nudge(x: number, z: number) {
-    pan(vec(x, 0, z).applyAxisAngle(axis, yaw).multiplyScalar(1.3 / zoom))
+    travel(x * 1.3, z * 1.3)
   }
   button('left', 'Turn left', '↶', () => rotate(-Math.PI / 8))
   button('north', 'Pan up', '↑', () => nudge(0, -1))
@@ -125,6 +128,7 @@ export function cityZoom(
   const touches = new Map<number, T.Vector2>()
   const startRay = new T.Ray()
   let drag: number | undefined,
+    moved = false,
     multiple = false
   let hold: number | undefined
   const ray = new T.Raycaster()
@@ -139,11 +143,15 @@ export function cityZoom(
     span = 0,
     initialZoom = 1,
     tapUntil = 0,
-    orbiting = false
+    gesture: 'pinch' | 'turn' | 'swipe' | 'tilt' | undefined
+  const first = new T.Vector2(), second = new T.Vector2()
+  let pending = 0
 
   // Measure every event from the original pair. Only changing finger spacing
   // moves the zoom centre. Parallel swipes orbit the plot already in view.
-  function pinch(start: boolean) {
+  function pinch(start: boolean, flush = false) {
+    cancelAnimationFrame(pending)
+    pending = 0
     if (touches.size !== 2) {
       tapUntil = 0
       return
@@ -161,7 +169,9 @@ export function cityZoom(
       initialZoom = zoom
       startX = x
       startY = y
-      orbiting = false
+      gesture = undefined
+      first.copy(a)
+      second.copy(b)
       origin.copy(center)
       midpoint.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight)
       ray.setFromCamera(midpoint, camera)
@@ -170,21 +180,35 @@ export function cityZoom(
     }
     const dx = x - startX,
       dy = y - startY
-    const twist = Math.atan2(Math.sin(startAngle - angle), Math.cos(startAngle - angle))
-    if (
-      !orbiting &&
-      Math.max(Math.hypot(dx, dy), Math.abs(distance - span), (Math.abs(twist) * span) / 2) < tolerance
-    )
-      return
-    orbiting = true
-    tapUntil = 0
-    yaw = initialYaw + twist - (dx * Math.PI) / innerWidth
-    tilt = clamp(initialTilt + (dy * 1.6) / innerHeight, -0.47, 0.51)
-    const next = clamp((initialZoom * distance) / span, minimum, maxZoom)
-    center.copy(origin).lerp(anchor, 1 - initialZoom / next)
-    setZoom(next)
+    const twist = Math.atan2(Math.sin(angle - startAngle), Math.cos(angle - startAngle))
+    if (!gesture) {
+      // Pointer moves for the two fingers arrive separately. Wait for the
+      // second sample before mistaking a parallel swipe for a pinch.
+      const spread = Math.abs(distance - span) / 2
+      const turn = Math.abs(twist) * span / 2
+      const slide = Math.max(Math.abs(dx), Math.abs(dy))
+      if (Math.max(slide, spread, turn) < tolerance) return
+      tapUntil = 0
+      if (!flush && (first.equals(a) || second.equals(b))) {
+        pending = requestAnimationFrame(() => pinch(false, true))
+        return
+      }
+      if (slide > 1.25 * Math.max(spread, turn))
+        gesture = Math.abs(dy) > Math.abs(dx) ? 'tilt' : 'swipe'
+      else gesture = spread > turn ? 'pinch' : 'turn'
+    }
+    if (gesture === 'turn') yaw = initialYaw + twist
+    else if (gesture === 'swipe') yaw = initialYaw - (dx * Math.PI) / innerWidth
+    else if (gesture === 'tilt') tilt = clamp(initialTilt + (dy * 1.6) / innerHeight, -0.47, 0.51)
+    else {
+      const next = clamp((initialZoom * distance) / span, minimum, maxZoom)
+      center.copy(origin).lerp(anchor, 1 - initialZoom / next)
+      setZoom(next)
+    }
   }
   function cancel() {
+    cancelAnimationFrame(pending)
+    pending = tapUntil = 0
     clearTimeout(hold)
     if (drag !== undefined) up(drag)
     drag = undefined
@@ -192,20 +216,21 @@ export function cityZoom(
     touches.clear()
   }
   window.addEventListener('resize', cancel)
-  function touch(e: PointerEvent, r: T.Ray, grab: boolean) {
+  function touch(e: PointerEvent, r: T.Ray, allowHold: boolean) {
     if (panel.hidden || e.pointerType !== 'touch') return false
     const id = e.pointerId
     if (e.type === 'pointerdown') {
       touches.set(id, new T.Vector2(e.clientX, e.clientY))
       if (touches.size === 1) {
+        moved = false
         startRay.copy(r)
-        // A stationary hold can lift a resident with Grab. Never place or
+        // A hold can lift a resident or start building entry. Never place or
         // erase on a timer while the second finger might still be arriving.
-        if (grab)
+        if (allowHold)
           hold = window.setTimeout(() => {
             drag = id
             point(id, startRay, true)
-          }, 200)
+          }, 120)
       } else {
         clearTimeout(hold)
         tapUntil = touches.size === 2 && drag === undefined ? performance.now() + 280 : 0
@@ -223,8 +248,13 @@ export function cityZoom(
         pos.set(e.clientX, e.clientY)
         pinch(false)
       } else {
-        if (drag === undefined) {
+        // Keep the initial target through small finger shifts even after
+        // the hold timer starts. A deliberate drag still pans normally.
+        if (!moved) {
           if (Math.hypot(e.clientX - pos.x, e.clientY - pos.y) < tolerance) return true
+          moved = true
+        }
+        if (drag === undefined) {
           clearTimeout(hold)
           drag = id
           point(id, startRay, true)
@@ -233,6 +263,7 @@ export function cityZoom(
       }
     } else {
       clearTimeout(hold)
+      if (pending && e.type === 'pointerup') pinch(false, true)
       if (multiple && touches.size === 2 && e.type === 'pointerup' && performance.now() < tapUntil)
         rotate(Math.PI / 4)
       tapUntil = 0
@@ -271,6 +302,13 @@ export function cityZoom(
     show,
     frame,
     pan,
+    travel,
+    magnify(factor: number) {
+      setZoom(zoom * factor)
+    },
+    incline(delta: number) {
+      tilt = clamp(tilt + delta, -0.47, 0.51)
+    },
     dragTo,
     reset,
     rotate,
@@ -280,6 +318,9 @@ export function cityZoom(
       yaw = tilt = 0
       minimum = 1 / 3
       setZoom(minimum)
+    },
+    get touching() {
+      return touches.size > 0
     },
     touch,
     cancel,

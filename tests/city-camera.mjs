@@ -57,8 +57,22 @@ try {
     pair('pointermove', 75)
     const horizontal = frame()
     pair('pointermove', 75, 100)
-    const vertical = frame()
+    const locked = frame()
     pair('pointerup', 75, 100)
+    pair('pointerdown')
+    pair('pointermove', 4, 100)
+    const vertical = frame()
+    pair('pointerup', 4, 100)
+    view.reset()
+    pair('pointerdown')
+    for (const i of [1, 2]) {
+      view.touch(new PointerEvent('pointermove', {
+        pointerId: i, pointerType: 'touch', clientX: i === 1 ? 110 : 190,
+        clientY: i === 1 ? 311 : 371,
+      }), ray, false)
+    }
+    const twist = frame()
+    pair('pointerup')
     view.reset()
     const after = frame()
     pair('pointerdown')
@@ -77,13 +91,17 @@ try {
     const angled = frame()
     button('fit')
     const fit = frame()
-    return { before, horizontal, vertical, after, tapped, scrolled, east, angled, fit, paints }
+    return { before, horizontal, locked, twist, vertical, after, tapped, scrolled, east, angled, fit, paints }
   })
   const { before, horizontal, vertical, after, tapped, paints } = result
   assert.ok(Math.abs(horizontal.yaw - before.yaw) > 0.45)
+  assert.deepEqual(result.locked, horizontal, 'turn ignores subsequent vertical movement')
+  assert.equal(vertical.yaw, horizontal.yaw, 'tilt ignores horizontal drift')
+  assert.ok(Math.abs(result.twist.yaw - Math.atan2(60,80)) < 1e-6)
+  assert.ok(Math.abs(result.twist.pitch - before.pitch) < 1e-6)
   assert.ok(Math.abs(vertical.pitch - horizontal.pitch) > 0.15)
   assert.ok(Math.abs(tapped.yaw - Math.PI / 4) < 1e-6)
-  for (const move of [horizontal, vertical, tapped]) {
+  for (const move of [horizontal, vertical, tapped, result.twist]) {
     assert.deepEqual(move.center, before.center)
     assert.ok(Math.abs(move.distance - before.distance) < 1e-6)
   }

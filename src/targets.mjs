@@ -36,7 +36,7 @@ export const targets = /** @type {const} */ ({
       intro:
         'Arrange up to seven performers on the pads to make a mix. Drop others on the meadow to see them meet.',
       detail:
-        'Enable Phase 2 in parent controls and place Mr Black to switch to the night arrangement. Returning to Games saves your mix.',
+        'Enable Phase 2 in Parental Controls and place Mr Black to switch to the night arrangement. Returning to Games saves your mix.',
       source: 'performer.ts',
       test: 'browser',
     },
@@ -97,7 +97,7 @@ export const targets = /** @type {const} */ ({
     guide: describe && {
       kind: 'Platformer',
       intro:
-        'Choose a hero, rescue performers and reach the portal. Each rescued musician joins the moving soundtrack.',
+        'Listen for nearby performers and jump on their heads to rescue them. They follow you quietly to the portal.',
       detail:
         'Requires Phase 2 permission. In a room both runners must finish. Solo runs keep the best distance on your profile.',
       source: 'arcade/hop.ts',
@@ -115,7 +115,7 @@ export const targets = /** @type {const} */ ({
       animations: Object.values(cityGestures),
       intro: 'Plan a town, place homes and jobs, meet residents and visit their rooms.',
       detail:
-        'Open a bakery and tap Help wanted to load decorating. The City save includes land, money, building progress and home choices.',
+        'Tap Help wanted in a bakery or pizzeria to make a treat or cook a pizza. The City save includes land, money, building progress and home choices.',
       source: 'arcade/city.ts',
       test: 'city',
     },
@@ -130,7 +130,7 @@ export const targets = /** @type {const} */ ({
       parent: 'city',
       intro: 'Cut shapes, draw icing and add toppings. Send the finished pastry to the baker.',
       detail:
-        'Inside City the shop remembers three cupcake designs and serves customers. The standalone counter skips the town economy and returns to its own title screen.',
+        'Inside City the shop remembers three cupcake or biscuit designs and serves customers. The standalone counter skips the town economy and returns to its own title screen.',
       source: 'arcade/bakery-game.ts',
       test: 'bakery',
     },

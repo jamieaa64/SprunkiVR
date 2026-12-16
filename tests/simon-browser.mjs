@@ -243,7 +243,16 @@ try {
   assert.equal(await page.textContent('#says output'), 'dance')
   await wait(635)
   await shot('phone')
-  assert.deepEqual(await page.locator('#says button:visible').allTextContents(), ['Clear', 'Go!'])
+  assert.deepEqual(await page.locator('#says form button:visible').allTextContents(), ['Clear', 'Go!'])
+  assert.equal(await page.locator('.says-thumbs button:visible').count(), 28)
+  assert.equal(await page.getAttribute('#says-input', 'inputmode'), 'none')
+  await page.tap('#says-input')
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#says-input')), false)
+  const thumb = (key) => page.locator('.says-thumbs').getByRole('button', { name: key, exact: true }).tap()
+  for (const letter of ['J', 'U', 'M', 'O', 'Delete', 'P']) await thumb(letter)
+  assert.equal(await page.inputValue('#says-input'), 'jump')
+  await page.tap('#says-go')
+  await hear('Pinki jump')
   await click('games')
   await click('regular')
   assert.deepEqual(sent, [])
@@ -337,11 +346,24 @@ try {
   })
   await wait(590)
   await shot('xr')
+  // Coordinates in the compact board's local frame, relative to the viewer.
+  const metres = 0.44 / 1440
+  function keyPosition(x, y, gap = 0) {
+    const delta = (312 - y) * metres
+    return [
+      (x - 720) * metres,
+      -0.33 + delta * Math.cos(0.72) + gap * Math.sin(0.72),
+      -0.32 - delta * Math.sin(0.72) + gap * Math.cos(0.72),
+    ]
+  }
   const tap = (x, y) => {
-    const delta = ((312 - y) * 0.56) / 1440
-    return press(((x - 720) * 0.56) / 1440, 2.43 + delta * Math.cos(0.72), 0.15 - delta * Math.sin(0.72))
+    const [dx, dy, dz] = keyPosition(x, y)
+    return press(dx, 2.83 + dy, 0.53 + dz)
   }
   await tap(355, 174) // E
+  await tap(156, 297) // A between Q and W
+  await tap(226, 416) // Z between A and S
+  assert.equal(await page.inputValue('#says-input'), 'eaz')
   await tap(130, 540) // Clear
   assert.equal(await page.inputValue('#says-input'), '')
   assert.equal(await page.textContent('#says output'), '')
@@ -359,7 +381,6 @@ try {
   await page.evaluate(() => (quest.primaryInputMode = 'hand'))
   await wait(400)
   async function fingertip(side, x, y, gap) {
-    const delta = ((312 - y) * 0.56) / 1440
     await page.evaluate(
       ([side, x, y, z]) =>
         new Promise((resolve, reject) => {
@@ -377,12 +398,7 @@ try {
             resolve()
           })
         }),
-      [
-        side,
-        ((x - 720) * 0.56) / 1440,
-        -0.4 + delta * Math.cos(0.72) + gap * Math.sin(0.72),
-        -0.38 - delta * Math.sin(0.72) + gap * Math.cos(0.72),
-      ],
+      [side, ...keyPosition(x, y, gap)],
     )
     await wait(150)
   }
@@ -391,7 +407,8 @@ try {
   await fingertip('left', 496, 174, 0.004)
   assert.equal(await page.inputValue('#says-input'), 'e', 'Holding and sliding should not repeat a tap')
   await fingertip('right', 1353, 174, 0.04)
-  await fingertip('right', 1353, 174, 0.004)
+  // Cross the entire face in one frame, as with a fast physical tap.
+  await fingertip('right', 1353, 174, -0.052)
   await fingertip('left', 355, 174, 0.04)
   await fingertip('left', 355, 174, 0.004)
   assert.equal(await page.inputValue('#says-input'), 'epe')
@@ -414,6 +431,18 @@ try {
   await wait(400)
   await tap(130 + 282, 540)
   assert.equal(await page.inputValue('#says-input'), '')
+  // A grip on a letter moves the board without typing. Move it back to centre.
+  const [dx, dy, dz] = keyPosition(355 + 282, 174)
+  await questControls(page).aim(dx, 2.83 + dy, 0.53 + dz)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('squeeze', 1))
+  await wait(240)
+  await page.evaluate((shift) => { quest.controllers.right.position.x -= shift }, 282 * metres)
+  await wait(240)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('squeeze', 0))
+  await wait(240)
+  assert.equal(await page.inputValue('#says-input'), '')
+  await tap(355, 174)
+  assert.equal(await page.inputValue('#says-input'), 'e', 'grip moves the keys with the controller')
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   assert.deepEqual(errors, [])

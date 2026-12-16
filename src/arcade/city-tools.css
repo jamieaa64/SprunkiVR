@@ -87,6 +87,9 @@ body[data-game='city'] #tool-mixed {
 body[data-game='city'] #tool-ride {
   background: #b6e8ff;
 }
+body[data-game='city'] #tool-station {
+  background: #a4f6e5;
+}
 body[data-game='city'] #tool-track,
 body[data-game='city'] #tool-train {
   background: #ffd4aa;

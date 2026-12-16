@@ -1,6 +1,6 @@
 # Working with character packs
 
-Open **Dev tools → Character packs**. Choose Sprunkis Vanilla or Dinosaurs. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla or Dinosaurs. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
 
 ## Where the data lives
 
@@ -29,19 +29,30 @@ world.add(rig.root)
 rig.animate(seconds, energy, inVR)
 ```
 
-Keep the rig while the game is active and call animate once per frame. For crowds use `pack.figure(i)` for regular slots. Return the world to the arcade on exit, including any detached roots through `Game.close`. The graphics cleanup protects resources shared with the live scene.
+Create the rig once and call `rig.animate` each frame. To compare the night model, change the second argument of `pack.performer` to `true`. For crowds use `pack.figure(i)` for regular slots. Return the world to the arcade on exit, including any detached roots through `Game.close`. The graphics cleanup protects resources shared with the live scene.
 
 ## Art, sound and phase changes
 
-- The 19 daytime references in `dev/originals/<id>.svg` are the original idle costumes supplied with the Scratch project. Match the catalogue target to its idle costume in the extracted project.json. Copy only that SVG, keep its stable ID and inspect the source before adding it. These references belong exclusively to local Dev tools.
-- `scripts/import-band.mjs` imports the ready, held and used tile icons, both recorded takes, and night artwork from the extracted source. It overwrites the checked-in files in public/band and public/phase2. Check the diff after an intentional reimport. The game uses the ready icon before dragging in either phase. Mr Black uses his night bank and has a separate daytime disguise in Meadow Hop.
+- The 19 daytime references in `dev/originals/<id>.svg` are the original idle costumes supplied with the Scratch project. Match the catalogue target to its idle costume in the extracted `project.json`. Copy only that SVG, keep its stable ID and inspect the source before adding it. These references belong exclusively to local Dev tools.
+- `scripts/import-band.mjs` imports the ready, held and used tile icons, both recorded takes, and night artwork from the extracted source. It overwrites the checked-in files in `public/band` and `public/phase2`. Check the diff after an intentional reimport. The game uses the ready icon before dragging in either phase. Mr Black uses his night bank and has a separate daytime disguise in Meadow Hop.
 - Dinosaur models originate in 3D. The ready tile uses the daytime portrait sheet. Phase 2 changes the model and generated sound. See `src/dino-audio.mjs` for call and music stems. Meteor keeps the same shape. Run `node scripts/dino-portraits.mjs` after intentional art changes and inspect the resulting sheets and cover.
-- The in-game card reads story and fact from the pack. Keep acting notes in [the character profiles](characters/README.md) and [dinosaur performance notes](characters/dinosaurs.md). The dashboard reads these Markdown files. Future authors and AI tools should distinguish established relationships from suggestions for a new mode. The game does not read the notes.
+- The in-game card reads story and fact from the pack. Keep acting notes in [the character profiles](characters/README.md) and [dinosaur performance notes](characters/dinosaurs.md). The dashboard reads these Markdown files. For example, Oren and Pinki are partners in the catalogue. A suggestion for how they might greet each other in a new game belongs in the profile. Changing that paragraph leaves the game untouched.
 
 ## Adding content
 
-1. Choose a permanent ID and add the catalogue entry, model and card data. Keep both phases addressable. For a visitor, follow the independent visitor factory and profile pattern instead of allocating an album bit.
-2. Add a profile under `docs/characters` with Personality, History and relationships, Idea for another mode and Sources. Update the index. For dinosaurs add a heading matching the stable ID in dinosaurs.md. Use the stable ID as a heading in [the phase notes](characters/phases.md) to describe model changes.
-3. For a new pack, add its key, display name, card order, model factory, icons and audio routing. Check pack selection, portrait generation, the allowed asset list in `src/targets.mjs`, saved profiles and multiplayer validation. Games with `pack: 'equipped'` automatically list every pack. For a fixed cast, set the pack key on the game in `src/targets.mjs`. The picker, game page and build tools share that file.
-4. An extra slot requires a migration. Review 20-bit album masks, 5 × 4 portrait sheets, stage arrays, phase offsets in the audio worker, boss checks, wire validation and old profile fixtures before changing the count. Preserve the old index to ID mapping.
-5. Check both phases, audio, tray selection, saves and the game’s return to the library. Run `npm test`, `npm run build`, `npm run test:dashboard`, `npm run test:packs`, `npm run test:dino` and `npm run test:releases` from this checkout.
+1. Choose a permanent ID and add the catalogue entry, model and card data. Check the [asset credits](../CREDITS.md) before importing artwork or sound. Keep both phases addressable. Visitors use their own factory and profile. They have no album slot.
+2. Add a profile under `docs/characters` with Personality, History and relationships, Idea for another mode and Sources. Update the index. For dinosaurs add a heading matching the stable ID in [dinosaurs.md](characters/dinosaurs.md). Use the stable ID as a heading in [the phase notes](characters/phases.md) to describe model changes.
+3. Check the model in the dashboard and in play. Compare both phases, listen to each take and try picking the character up from the tray.
+
+### Add a whole pack
+
+There are two places where a new pack can look right in the dashboard but still fail in a game. The model factory treats every key except `dino` as a Sprunki, and the profile loader only recognises two pack choices.
+
+1. Pick a permanent key. Add the pack name, card order, facts and sources to [packs.mjs](../src/characters/packs.mjs). Add an explicit model and crowd figure choice in [resources.ts](../src/characters/resources.ts). Connect the icons, recordings or synthesiser and portrait sheets.
+2. Add the pack to [the album selector](../src/album.ts). Review `packId`, profile validation and the card and foil masks in `packs.mjs`. Equip the new pack, reload, then switch profiles and back. Check which pack is selected and which cards are unlocked.
+3. Check [the target list](../src/targets.mjs). Use `equipped` for games that follow the player's selection and a specific key for a fixed cast. Check the allowed release assets and test multiplayer with both clients. Validate pack choices and slot numbers before using them.
+4. Run `npm test`, `npm run build`, `npm run test:dashboard`, `npm run test:packs`, `npm run test:dino` and `npm run test:releases`. Return to the picker between games and check that the selected pack still appears.
+
+### Change the slot count
+
+A twenty-first slot needs a save migration. Check the 20-bit album masks, 5 × 4 portrait sheets, stage arrays, audio worker offsets, boss checks and multiplayer messages. Load a profile from before the change and confirm every saved index still points to the same character.

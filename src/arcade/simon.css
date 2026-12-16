@@ -479,7 +479,7 @@
   bottom: 12px;
 }
 
-/* Two five-column pads leave the centre of the stage clear. */
+/* Half-key columns let the home row sit between the keys above it. */
 .says-thumbs {
   position: absolute;
   inset-inline: max(1vw, env(safe-area-inset-left)) max(1vw, env(safe-area-inset-right));
@@ -489,10 +489,11 @@
 }
 .says-thumbs > div {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: 0.36em 0.2em;
   font-size: clamp(16px, 2vw, 24px);
-  width: min(30vw, 308px);
+  /* Leave the centre field clear of both pads, even beside a phone notch. */
+  width: min(30vw, 308px, calc(31vw - max(env(safe-area-inset-left), env(safe-area-inset-right))));
   background: var(--ink);
   border-radius: 0.92em;
   padding: 0.32em 0.32em 0.46em;
@@ -500,6 +501,8 @@
   touch-action: none;
 }
 #says .says-thumbs button {
+  grid-column: span 2;
+  min-width: 0;
   background: #fffdf5;
   height: clamp(39px, 6vw, 57px);
   border: 0;
@@ -509,8 +512,15 @@
   font-weight: 600;
   touch-action: none;
 }
+#says .says-thumbs button:nth-child(6) {
+  grid-column: 2 / span 2;
+}
+/* Z starts under W. The remaining letters continue with B under Y. */
+#says .says-thumbs > div:first-child button:nth-child(11) {
+  grid-column: 3 / span 2;
+}
 #says .says-thumbs .says-space {
-  grid-column: span 3;
+  grid-column: span 5;
   background: var(--mint);
 }
 #says .says-thumbs [aria-label='Delete'] {
@@ -551,13 +561,62 @@
     height: 36px;
   }
 }
-@media (orientation: portrait), (max-aspect-ratio: 5/4) {
+@media (max-width: 530px) and (orientation: landscape) {
+  #says.split-keys .says-line {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 1.15em;
+  }
+  #says.split-keys input {
+    flex-basis: 100%;
+    padding-inline: 0.45em;
+  }
+}
+@media (max-aspect-ratio: 9/10), (max-width: 599px) and (orientation: portrait) {
   .says-thumbs > div {
-    width: min(45vw, 305px);
+    width: min(47vw, 305px);
   }
   #says.split-keys form {
     width: min(92vw, 580px);
     bottom: calc(max(2.4vh, env(safe-area-inset-bottom), 12px) + clamp(39px, 6vw, 57px) * 3 + 2.7em);
+  }
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  #says.split-keys {
+    --key-height: clamp(38px, 5.7dvh, 52px);
+  }
+  .says-thumbs {
+    inset-inline: 1.5vw;
+  }
+  .says-thumbs > div {
+    gap: 6px 3px;
+    padding: 5px 4px 8px;
+    font-size: clamp(16px, 4.7vw, 21px);
+  }
+  #says .says-thumbs button {
+    height: var(--key-height);
+    border-radius: 0.52em;
+  }
+  #says.split-keys form {
+    width: 97vw;
+    bottom: calc(max(2.4vh, env(safe-area-inset-bottom), 12px) + 3 * var(--key-height) + 36px);
+  }
+  #says.split-keys output {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 559px) {
+  #says.split-keys .says-dev-bar {
+    left: auto;
+    right: 3vw;
+    flex-direction: column;
+    align-items: flex-end;
   }
 }
 

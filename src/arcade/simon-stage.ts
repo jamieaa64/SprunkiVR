@@ -171,8 +171,9 @@ export function showStage(audio: ActionAudio) {
     rear.visible = xr
     const split = dev && !xr && aspect > 1.12
     const w = pair ? 7.18 : 5.45
-    // The virtual keyboard can cover half a phone without resizing WebGL.
-    const viewport = !xr && !dev ? window.visualViewport : null
+    // The thumb pads overlay the stage. A phone's changing visual viewport
+    // must not zoom the camera while a player is spelling.
+    const viewport = !xr && !dev && !splitKeys ? window.visualViewport : null
     const visible = viewport ? Math.min(1, viewport.height / innerHeight) : 1
     const offset = viewport ? (viewport.offsetTop + viewport.height / 2) / innerHeight - 0.5 : 0
     // Leave room for the halo and the balloon below the top controls, and
@@ -182,7 +183,13 @@ export function showStage(audio: ActionAudio) {
       xr ? 5.15 : dev && !split ? 8.9 : framing / visible,
       w / (aspect * (split ? 0.635 : 0.94)),
     )
-    const lift = splitKeys ? (aspect <= 1.25 ? 0.113 : aspect < 1.65 ? 0.057 : 0.018) : 0
+    // In portrait the spelling line sits above the pads. Keep the name
+    // plates clear of the line even on short screens.
+    let lift = 0
+    if (splitKeys) {
+      lift = aspect <= 1.25 ? 0.113 : aspect < 1.65 ? 0.057 : 0.018
+      if (aspect <= 1 && innerHeight < 560) lift = 0.19
+    }
     const look = vec(
       split ? height * aspect * 0.164 : 0,
       dev && !split && !xr

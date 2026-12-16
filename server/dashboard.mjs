@@ -2,7 +2,7 @@ import { benchmark } from './performance.mjs'
 import { animationRequests } from './animation-requests.mjs'
 import { createReadStream } from 'node:fs'
 import { readFile, readdir, lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { dashboardAddress } from '../src/social/transport.mjs'
 import { history, markUploaded, releases, revision } from '../scripts/release-history.mjs'
 
@@ -11,7 +11,7 @@ async function documents() {
   return [
     'README.md',
     ...(await readdir('docs', { recursive: true }))
-      .filter((name) => name.endsWith('.md'))
+      .filter((name) => name.endsWith('.md') && basename(name) !== 'AGENTS.md')
       .sort()
       .map((name) => 'docs/' + name),
   ]

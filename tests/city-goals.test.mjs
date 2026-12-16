@@ -54,7 +54,7 @@ test('all six goals pay once and survive the compact save', () => {
 })
 test('erasing active construction releases workers and never brings back a cancelled site', () => {
   const city = town()
-  const id = index(3, 6)
+  const id = index(2, 6)
   assert.ok(city.paint(id, 'carousel'))
   city.step(1 / 60)
   assert.ok(city.paint(id, 'erase'))
