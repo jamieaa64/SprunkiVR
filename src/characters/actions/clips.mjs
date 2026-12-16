@@ -19,3 +19,6 @@ export const lapTimes = [0.46, 1.95, 3.17, 4.16]
 export const heartbeats = [0.74, 1.9, 2.94, 4]
 export const roarAt = 3.75
 export const roarLength = 1.15
+
+// Alternating mallets and matching pitches on the six xylophone bars.
+export const melody = [0, 3, 1, 4, 2, 5, 1, 3].map((bar, i) => ({ bar, at: 0.16 + i * 0.09 }))

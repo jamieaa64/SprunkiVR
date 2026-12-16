@@ -96,6 +96,20 @@ try {
       const bare = meshes()
       if (bare.size !== idle.size || [...idle].some((mesh) => !bare.has(mesh)))
         throw Error(id + ' kept the heart after the command was cancelled')
+      // Scrub the action verbs backwards and interrupt each one. Every scene
+      // should reuse its own props, then put them all away on cancellation.
+      for (const { name, duration } of commands.slice(101, 133)) {
+        actor.sample(name, duration * 0.55)
+        const parts = props()
+        if (!parts.length) throw Error(id + ' missing props for ' + name)
+        actor.sample(name, duration * 0.22)
+        actor.stop()
+        if (props().length) throw Error(id + ' kept props after ' + name)
+        actor.sample(name, duration * 0.55)
+        const replay = meshes()
+        if (parts.some((part) => !replay.has(part))) throw Error(id + ' rebuilt ' + name)
+        actor.stop()
+      }
       for (const { name, duration } of commands) {
         for (let tick = 0; tick <= 20; tick++) {
           const p = tick / 20

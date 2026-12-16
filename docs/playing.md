@@ -127,7 +127,9 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - Spell **T-rex**, **T rex** or **trex** to put on a dinosaur costume. E’s little T-rex comes over, jumps at the roar and scampers away. **Dinosaur** and **dino** work too. **Roar** still plays the short solo roar.
 - **Energetic** sends the performer racing around the stage three times before a dizzy tumble. Try **run around in circles** or **zoomies**.
 - **Love** or **heart** makes a big red cartoon heart spring out of the performer's chest with each heartbeat. **Kiss** still blows a kiss.
-- The game recognises 101 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- All 50 [Clever Little Brains action verbs](https://cleverlittlebrains.com/50-essential-action-verbs-for-children/) have their own moves. Try **draw then catch**, **ask then answer**, **open then close** or **cry then grow**. **Hop** lands on a lily pad. **Hop twice** repeats it twice.
+- Try **look**, **see** and **watch** in turn for binoculars, a butterfly and a bouncing ball. **Watch a video** still uses the tablet. **Hug** cuddles a cloud and **hug a teddy** brings out the bear.
+- The game recognises 133 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 

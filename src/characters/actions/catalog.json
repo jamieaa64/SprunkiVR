@@ -6,7 +6,7 @@
     "duration": 2.1,
     "description": "A fast dash",
     "purpose": "Travel quickly",
-    "action": "Leans into quick strides and slows to a halt.",
+    "action": "Sprints through puffs of stardust and slows to a halt.",
     "synonyms": [
       "sprint",
       "race",
@@ -28,7 +28,7 @@
     "duration": 2.5,
     "description": "A gentle stroll",
     "purpose": "Move at an easy pace",
-    "action": "Steps from side to side with a gentle bob.",
+    "action": "Strolls along as a trail of flowers pops up with each step.",
     "synonyms": [
       "march",
       "stroll",
@@ -51,7 +51,6 @@
     "action": "Crouches, springs up and lands three times, highest last.",
     "synonyms": [
       "leap",
-      "hop",
       "jumping",
       "jump up",
       "high jump"
@@ -85,9 +84,9 @@
     "name": "skip",
     "group": "Move",
     "duration": 2.3,
-    "description": "A skipping step",
+    "description": "A musical skip",
     "purpose": "Move playfully",
-    "action": "Alternates light hops with swinging steps.",
+    "action": "Skips as colourful notes spring out from under each shoe.",
     "synonyms": [
       "skipping",
       "prance",
@@ -186,7 +185,6 @@
     "synonyms": [
       "crouch",
       "squat",
-      "hide",
       "squish",
       "squash",
       "bend down"
@@ -379,7 +377,7 @@
     "duration": 3.2,
     "description": "A tearful sob",
     "purpose": "Show distress",
-    "action": "Sobs as tears fall from the eyes.",
+    "action": "Sobs until the falling tears water two flowers into bloom.",
     "synonyms": [
       "crying",
       "sob",
@@ -441,7 +439,6 @@
     "purpose": "Send affection",
     "action": "Puckers up and sends a kiss towards the audience.",
     "synonyms": [
-      "hug",
       "blow a kiss",
       "kisses",
       "kissing"
@@ -499,7 +496,7 @@
     "duration": 2.7,
     "description": "A soaring flight",
     "purpose": "Take to the air",
-    "action": "Lifts off and swoops with arms spread before landing.",
+    "action": "Spreads feathery wings and swoops through the air before landing.",
     "synonyms": [
       "flying",
       "soar",
@@ -539,7 +536,7 @@
     "duration": 3.35,
     "description": "A giant transformation",
     "purpose": "Become very large",
-    "action": "Expands taller and wider before returning to normal.",
+    "action": "Grows tall with a pair of flowers, then shrinks back to normal.",
     "synonyms": [
       "big",
       "huge",
@@ -597,7 +594,7 @@
     "duration": 2.4,
     "description": "Swimming strokes",
     "purpose": "Pretend to move through water",
-    "action": "Tilts forward and paddles with alternating strokes.",
+    "action": "Paddles through splashes as three bright fish swim past.",
     "synonyms": [
       "swimming",
       "dive",
@@ -686,7 +683,7 @@
     "duration": 0.5,
     "description": "A quick reset",
     "purpose": "Cancel the current action",
-    "action": "Returns to a neutral standing pose.",
+    "action": "Flashes a red signal and stands still.",
     "synonyms": [
       "cancel",
       "reset",
@@ -712,11 +709,10 @@
     "synonyms": [
       "sit down",
       "sitting",
-      "take a seat"
-    ],
-    "related": [
+      "take a seat",
       "take a break"
-    ]
+    ],
+    "related": []
   },
   {
     "id": 37,
@@ -1304,7 +1300,8 @@
     "synonyms": [
       "peek a boo",
       "hide and seek",
-      "play peekaboo"
+      "play peekaboo",
+      "play hide and seek"
     ],
     "related": [
       "peek"
@@ -1319,7 +1316,6 @@
     "purpose": "Play a ball sport",
     "action": "Winds up and kicks a ball away.",
     "synonyms": [
-      "kick",
       "kick the ball",
       "kick a ball",
       "soccer",
@@ -1423,8 +1419,6 @@
       "look at",
       "looks",
       "looking",
-      "see",
-      "watch",
       "look about",
       "search",
       "look at me"
@@ -1547,15 +1541,11 @@
     "purpose": "Talk to the audience",
     "action": "Gestures and moves the mouth to say hello.",
     "synonyms": [
-      "talk",
       "say",
-      "talking",
       "speaking",
       "say hello",
       "say hi",
       "speak to me",
-      "talk to me",
-      "chat",
       "say something"
     ],
     "related": [
@@ -1572,7 +1562,6 @@
     "action": "Crouches, takes off once and settles on landing.",
     "synonyms": [
       "one jump",
-      "hop once",
       "jump one time",
       "jump 1 time"
     ],
@@ -1727,7 +1716,6 @@
     "purpose": "Show joy",
     "action": "Grins and springs upwards with arms raised.",
     "synonyms": [
-      "smile",
       "glad",
       "happiness",
       "joy",
@@ -1926,12 +1914,11 @@
       "toss a ball",
       "toss the ball",
       "toss ball",
-      "catch",
       "throw and catch",
       "throw and catch a ball"
     ],
     "related": [
-      "catching"
+      "fling"
     ]
   },
   {
@@ -2104,6 +2091,566 @@
     "related": [
       "valentine",
       "adore"
+    ]
+  },
+  {
+    "id": 101,
+    "name": "hop",
+    "group": "On the move",
+    "duration": 2.2,
+    "description": "A springy lily pad",
+    "purpose": "Balance on one foot",
+    "action": "Hops on one foot and makes a water lily bloom on landing.",
+    "synonyms": [
+      "hopping",
+      "hop on one foot",
+      "lily pad",
+      "hop once"
+    ],
+    "related": [
+      "one leg"
+    ]
+  },
+  {
+    "id": 102,
+    "name": "climb",
+    "group": "On the move",
+    "duration": 4.6,
+    "description": "A rainbow ladder",
+    "purpose": "Reach the clouds",
+    "action": "Climbs coloured rungs, grabs a cloud and floats back down.",
+    "synonyms": [
+      "climbing",
+      "climb up",
+      "climb a ladder",
+      "climb the ladder"
+    ],
+    "related": [
+      "scale a ladder"
+    ]
+  },
+  {
+    "id": 103,
+    "name": "kick",
+    "group": "On the move",
+    "duration": 3.5,
+    "description": "A comet kick",
+    "purpose": "Send a ball into orbit",
+    "action": "Kicks a ball so hard it grows a trail of stars and loops overhead.",
+    "synonyms": [
+      "kicking",
+      "kick it",
+      "comet kick"
+    ],
+    "related": [
+      "boot it"
+    ]
+  },
+  {
+    "id": 104,
+    "name": "ride",
+    "group": "On the move",
+    "duration": 4.4,
+    "description": "A flying carpet",
+    "purpose": "Balance on a moving rug",
+    "action": "Leaps onto a tasseled carpet and banks through two swoops.",
+    "synonyms": [
+      "riding",
+      "ride a carpet",
+      "magic carpet",
+      "flying carpet"
+    ],
+    "related": [
+      "saddle up"
+    ]
+  },
+  {
+    "id": 105,
+    "name": "catch",
+    "group": "On the move",
+    "duration": 3.6,
+    "description": "A falling star",
+    "purpose": "Catch something from above",
+    "action": "Follows a falling star, cushions it in both hands and shows its smile.",
+    "synonyms": [
+      "catching",
+      "catch it",
+      "catch a star",
+      "catch a falling star"
+    ],
+    "related": [
+      "grab"
+    ]
+  },
+  {
+    "id": 106,
+    "name": "start",
+    "group": "On the move",
+    "duration": 3.8,
+    "description": "A wind-up race",
+    "purpose": "Set a toy in motion",
+    "action": "Presses a green button and jumps as a wind-up racer whizzes underfoot.",
+    "synonyms": [
+      "starting",
+      "start the race",
+      "start a race"
+    ],
+    "related": [
+      "begin"
+    ]
+  },
+  {
+    "id": 107,
+    "name": "draw",
+    "group": "Art room",
+    "duration": 4.8,
+    "description": "A doodle comes alive",
+    "purpose": "Trace a shape",
+    "action": "Draws a star point by point, then watches it leap off the board.",
+    "synonyms": [
+      "drawing",
+      "draw a star",
+      "draw a picture",
+      "doodle"
+    ],
+    "related": [
+      "sketch"
+    ]
+  },
+  {
+    "id": 108,
+    "name": "paint",
+    "group": "Art room",
+    "duration": 4.6,
+    "description": "A rainbow brush",
+    "purpose": "Paint with colour",
+    "action": "Sweeps a brush in an arc and leaves a rainbow between two clouds.",
+    "synonyms": [
+      "painting",
+      "paint a rainbow",
+      "paint a picture"
+    ],
+    "related": [
+      "watercolour"
+    ]
+  },
+  {
+    "id": 109,
+    "name": "read",
+    "group": "Art room",
+    "duration": 4.5,
+    "description": "A pop-up book",
+    "purpose": "Follow a story",
+    "action": "Reads across an open book, turns a page and meets a tiny castle.",
+    "synonyms": [
+      "reading",
+      "read a book",
+      "read a story"
+    ],
+    "related": [
+      "storybook"
+    ]
+  },
+  {
+    "id": 110,
+    "name": "write",
+    "group": "Art room",
+    "duration": 4.4,
+    "description": "An airborne hello",
+    "purpose": "Write a greeting",
+    "action": "Writes HI with a pencil and sends the letters flying up together.",
+    "synonyms": [
+      "writing",
+      "write hi",
+      "write a word",
+      "write a letter"
+    ],
+    "related": [
+      "handwriting"
+    ]
+  },
+  {
+    "id": 111,
+    "name": "build",
+    "group": "Art room",
+    "duration": 4.8,
+    "description": "A tower with a face",
+    "purpose": "Stack blocks",
+    "action": "Stacks bright blocks until the tower blinks and tips its roof like a hat.",
+    "synonyms": [
+      "building",
+      "build a tower",
+      "stack blocks",
+      "build a house"
+    ],
+    "related": [
+      "construction"
+    ]
+  },
+  {
+    "id": 112,
+    "name": "make",
+    "group": "Art room",
+    "duration": 4.6,
+    "description": "A bowl of magic",
+    "purpose": "Mix something new",
+    "action": "Stirs a bowl and ducks as a giant cupcake springs out.",
+    "synonyms": [
+      "making",
+      "make a cake",
+      "make a cupcake",
+      "mix a cake"
+    ],
+    "related": [
+      "bake"
+    ]
+  },
+  {
+    "id": 113,
+    "name": "hug",
+    "group": "Little friends",
+    "duration": 3.8,
+    "description": "A cloud cuddle",
+    "purpose": "Comfort a friend",
+    "action": "Pulls a little cloud close and squeezes out a shower of hearts.",
+    "synonyms": [
+      "hugging",
+      "hug me",
+      "give a hug"
+    ],
+    "related": [
+      "embrace"
+    ]
+  },
+  {
+    "id": 114,
+    "name": "help",
+    "group": "Little friends",
+    "duration": 4.2,
+    "description": "A wobbly rescue",
+    "purpose": "Help a friend up",
+    "action": "Lifts a toppled star back onto its feet and shares a victory bounce.",
+    "synonyms": [
+      "helping",
+      "help out",
+      "help a friend",
+      "help me"
+    ],
+    "related": [
+      "lend a hand"
+    ]
+  },
+  {
+    "id": 115,
+    "name": "share",
+    "group": "Little friends",
+    "duration": 4.2,
+    "description": "A biscuit for two",
+    "purpose": "Divide a snack fairly",
+    "action": "Breaks a giant biscuit in half and hands one piece to a hungry cloud.",
+    "synonyms": [
+      "sharing",
+      "share a cookie",
+      "share a biscuit"
+    ],
+    "related": [
+      "split in half"
+    ]
+  },
+  {
+    "id": 116,
+    "name": "take",
+    "group": "Little friends",
+    "duration": 3.8,
+    "description": "A borrowed star",
+    "purpose": "Collect a special prize",
+    "action": "Plucks a star from a cloud and pins it to the chest like a medal.",
+    "synonyms": [
+      "taking",
+      "take it",
+      "take a star"
+    ],
+    "related": [
+      "collect"
+    ]
+  },
+  {
+    "id": 117,
+    "name": "smile",
+    "group": "Little friends",
+    "duration": 3.4,
+    "description": "A contagious grin",
+    "purpose": "Pass on a smile",
+    "action": "Grins at a gloomy cloud until it beams and sunshine peeks out.",
+    "synonyms": [
+      "smiling",
+      "smile at me",
+      "big smile",
+      "grin"
+    ],
+    "related": [
+      "beaming"
+    ]
+  },
+  {
+    "id": 118,
+    "name": "frown",
+    "group": "Little friends",
+    "duration": 3.4,
+    "description": "A grumpy forecast",
+    "purpose": "Show displeasure",
+    "action": "Folds both hands, frowns and gets a tiny storm cloud with a lightning bolt.",
+    "synonyms": [
+      "frowning",
+      "grumpy face"
+    ],
+    "related": [
+      "scowl"
+    ]
+  },
+  {
+    "id": 119,
+    "name": "talk",
+    "group": "Sound & speech",
+    "duration": 4,
+    "description": "A bubbly conversation",
+    "purpose": "Take turns speaking",
+    "action": "Chats with a cloud as speech bubbles pop up in turn.",
+    "synonyms": [
+      "talking",
+      "talk to me",
+      "chat",
+      "have a chat"
+    ],
+    "related": [
+      "chatter"
+    ]
+  },
+  {
+    "id": 120,
+    "name": "listen",
+    "group": "Sound & speech",
+    "duration": 4,
+    "description": "A secret tune",
+    "purpose": "Pay attention to a sound",
+    "action": "Cups a hand to the ear and nods to notes coming out of a seashell.",
+    "synonyms": [
+      "listening",
+      "listen closely",
+      "listen to music"
+    ],
+    "related": [
+      "hear"
+    ]
+  },
+  {
+    "id": 121,
+    "name": "ask",
+    "group": "Sound & speech",
+    "duration": 3.6,
+    "description": "A bouncing question",
+    "purpose": "Ask a question",
+    "action": "Shrugs at a little star as a question mark pops up and bobs overhead.",
+    "synonyms": [
+      "asking",
+      "ask a question",
+      "question"
+    ],
+    "related": [
+      "wonder"
+    ]
+  },
+  {
+    "id": 122,
+    "name": "answer",
+    "group": "Sound & speech",
+    "duration": 3.6,
+    "description": "A bright idea",
+    "purpose": "Solve a puzzle",
+    "action": "Ponders a question, raises one hand and lights a giant bulb.",
+    "synonyms": [
+      "answering",
+      "answer a question",
+      "answer me"
+    ],
+    "related": [
+      "reply"
+    ]
+  },
+  {
+    "id": 123,
+    "name": "play",
+    "group": "Sound & speech",
+    "duration": 4.2,
+    "description": "A rainbow xylophone",
+    "purpose": "Play a little song",
+    "action": "Bounces two mallets over coloured bars that spring up with each note.",
+    "synonyms": [
+      "playing",
+      "play music",
+      "play the xylophone",
+      "xylophone"
+    ],
+    "related": [
+      "jam session"
+    ]
+  },
+  {
+    "id": 124,
+    "name": "see",
+    "group": "Detectives",
+    "duration": 3.8,
+    "description": "A butterfly surprise",
+    "purpose": "Notice a tiny visitor",
+    "action": "Spots a speck, leans closer and sees a bright butterfly unfold its wings.",
+    "synonyms": [
+      "seeing",
+      "see a butterfly",
+      "spot a butterfly"
+    ],
+    "related": [
+      "notice"
+    ]
+  },
+  {
+    "id": 125,
+    "name": "watch",
+    "group": "Detectives",
+    "duration": 4,
+    "description": "A ball in motion",
+    "purpose": "Follow a moving object",
+    "action": "Tracks a striped ball as it bounces between two springy drums.",
+    "synonyms": [
+      "watching",
+      "watch the ball",
+      "watch it"
+    ],
+    "related": [
+      "keep an eye out"
+    ]
+  },
+  {
+    "id": 126,
+    "name": "find",
+    "group": "Detectives",
+    "duration": 4.3,
+    "description": "A star under a hat",
+    "purpose": "Discover a hidden prize",
+    "action": "Checks two magician hats and lifts the second to reveal a star.",
+    "synonyms": [
+      "finding",
+      "find a star",
+      "find it"
+    ],
+    "related": [
+      "discover"
+    ]
+  },
+  {
+    "id": 127,
+    "name": "hide",
+    "group": "Detectives",
+    "duration": 4,
+    "description": "A sneaky disguise",
+    "purpose": "Stay out of sight",
+    "action": "Shrinks behind a leafy bush, peeks out on one side and pops back up.",
+    "synonyms": [
+      "hiding",
+      "hide away",
+      "go hide"
+    ],
+    "related": [
+      "conceal"
+    ]
+  },
+  {
+    "id": 128,
+    "name": "seek",
+    "group": "Detectives",
+    "duration": 4.4,
+    "description": "A magnifying glass",
+    "purpose": "Search for a friend",
+    "action": "Scans the bushes with a lens while a cheeky star sneaks behind.",
+    "synonyms": [
+      "seeking",
+      "seek a star",
+      "look for clues"
+    ],
+    "related": [
+      "investigate"
+    ]
+  },
+  {
+    "id": 129,
+    "name": "push",
+    "group": "Magic box",
+    "duration": 3.6,
+    "description": "A stubborn parcel",
+    "purpose": "Move an object away",
+    "action": "Braces both hands against a box that springs away after a big shove.",
+    "synonyms": [
+      "pushing",
+      "push a box",
+      "push the box",
+      "push it"
+    ],
+    "related": [
+      "shove"
+    ]
+  },
+  {
+    "id": 130,
+    "name": "pull",
+    "group": "Magic box",
+    "duration": 3.9,
+    "description": "A stretchy rope",
+    "purpose": "Bring something closer",
+    "action": "Tugs twice on a rope and tumbles back when the parcel rolls over.",
+    "synonyms": [
+      "pulling",
+      "pull a rope",
+      "pull the rope",
+      "pull it"
+    ],
+    "related": [
+      "tug"
+    ]
+  },
+  {
+    "id": 131,
+    "name": "open",
+    "group": "Magic box",
+    "duration": 3.8,
+    "description": "A surprise chest",
+    "purpose": "Lift a lid",
+    "action": "Opens a hinged lid and releases a smiling star in a spray of sparks.",
+    "synonyms": [
+      "opening",
+      "open it",
+      "open a box",
+      "open the box"
+    ],
+    "related": [
+      "unbox"
+    ]
+  },
+  {
+    "id": 132,
+    "name": "close",
+    "group": "Magic box",
+    "duration": 3.8,
+    "description": "A bouncy lid",
+    "purpose": "Shut a box",
+    "action": "Squashes a springy star back into its box and holds the lid shut.",
+    "synonyms": [
+      "closing",
+      "close it",
+      "close a box",
+      "close the box",
+      "shut"
+    ],
+    "related": [
+      "seal"
     ]
   }
 ]

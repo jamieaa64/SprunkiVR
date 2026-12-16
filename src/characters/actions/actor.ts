@@ -1194,6 +1194,28 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       case 'bounce ball':
         break
     }
+    const motion = play(cmd, p, e)
+    if (motion) {
+      ;({
+        x = 0,
+        y = 0,
+        sx = 1,
+        sy = 1,
+        rz = 0,
+        hx = 0,
+        hy = 0,
+        hz = 0,
+        step = 0,
+        stride = 0,
+        spread = 0,
+        lift = 0,
+        roll = 0,
+      } = motion)
+      ry = look * (1 - e) + (motion.ry ?? 0)
+      face.mouth = motion.mouth ?? 'smile'
+      face.mood = motion.mood
+      face.eyesClosed = motion.eyesClosed ?? face.eyesClosed
+    }
     scatter(part, cmd === 'vanish')
     objects(cmd, p, e)
     // Bend at the waist independently of the shoes and shorts.
@@ -1205,7 +1227,6 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     pivot.scale.set(sx, sy, sx)
     pivot.position.set(x, y + 0.4 * (part > 0 && part < 1 ? Math.max(1, sy) : sy), z)
     pivot.rotation.set(rx, ry, rz)
-    play(cmd, p, e)
     shade.position.x = x
     shade.position.z = z
     shade.scale.set((0.55 * sx) / (1 + y), (0.28 * sx) / (1 + y), 1)
@@ -1219,7 +1240,9 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         0.057 + depth - swing * stride,
       )
       // Convert the prop contact point into the moving character's local space.
-      const grip = grips[cmd]?.(waveOffset, p, s) ?? 0
+      const target = s < 0 ? motion?.left : motion?.right
+      if (target) waveOffset.copy(target)
+      const grip = target ? e : (grips[cmd]?.(waveOffset, p, s) ?? 0)
       if (grip > 0) {
         waveOffset
           .sub(pivot.position)

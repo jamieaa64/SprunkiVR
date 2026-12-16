@@ -71,6 +71,9 @@ try {
   await shot('pop')
   await hear('')
   await shot('back')
+  assert.equal(await enter('Ask then answer'), 'ask  →  answer')
+  await hear('Oren ask')
+  await hear('Oren answer')
   assert.equal(await enter('Fight'), 'fight')
   await hear('Oren fight')
   if (process.env.ARCADE_PREVIEW) {
@@ -176,7 +179,7 @@ try {
   await enter('test@example.com')
   await enter('Simon says SKATEBOARD!')
   await enter('skateboard')
-  await enter('play guitar')
+  await enter('strum guitar')
   assert.match(await enter('loook'), /Try again/)
   await page.tap('#says-clear')
   assert.equal(await page.inputValue('#says-input'), '')
@@ -261,14 +264,15 @@ try {
   await enter('test@example.com')
   await enter('Simon says SKATEBOARD!')
   await enter('skateboard')
-  await enter('play guitar')
+  await enter('strum guitar')
+  assert.equal(await enter('play music'), 'play')
   await enter('look')
   await click('says-dev')
   await click('says-missed')
   assert.equal(await missed.first().textContent(), 'skateboard×2')
-  assert.ok((await missed.allTextContents()).includes('play guitar×1'))
+  assert.ok((await missed.allTextContents()).includes('strum guitar×1'))
   assert.ok(
-    !(await missed.allTextContents()).some((text) => text.startsWith('look×') || text.includes('@')),
+    !(await missed.allTextContents()).some((text) => text.startsWith('look×') || text.startsWith('play×') || text.includes('@')),
   )
   await shot('missed-phone')
   await click('says-erase')

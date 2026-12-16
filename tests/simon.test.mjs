@@ -19,6 +19,36 @@ test('every gallery entry and alias selects exactly one move', () => {
     for (const phrase of [cmd.name, ...cmd.aliases]) assert.deepEqual(routine(phrase), [cmd.id], phrase)
   }
 })
+test('all 50 action verbs select distinct clips on both seats without close matching', () => {
+  // https://cleverlittlebrains.com/50-essential-action-verbs-for-children/
+  const words = [
+    'jump run walk skip hop swim climb dance sing draw',
+    'paint read write listen talk eat drink sleep build throw',
+    'catch kick push pull hug laugh cry smile frown help',
+    'share give take open close play look see watch make',
+    'find hide seek ask answer start stop ride fly grow',
+  ]
+    .join(' ')
+    .split(' ')
+  assert.equal(new Set(words).size, 50)
+  for (const word of words) {
+    const input = 'Simon says ' + word + '!'
+    assert.deepEqual(names(input), [word])
+    for (const sender of ['host', 'guest'])
+      assert.ok(validMessage({ type: 'says', moves: routine(input) }, sender))
+  }
+  for (const group of groups)
+    assert.ok(commands.filter((c) => c.group === group).length <= 6, group)
+  assert.deepEqual(names('hop once then jump twice'), ['hop', 'jump once', 'jump once'])
+  assert.deepEqual(names('look see watch then watch a video'), [
+    'look',
+    'see',
+    'watch',
+    'subscribe',
+  ])
+  assert.deepEqual(names('take a break then play hide and seek'), ['sit', 'peekaboo'])
+  assert.deepEqual(names('hug a teddy then hug'), ['teddy', 'hug'])
+})
 test('Simon understands sequences, punctuation, repeats and the longest matching phrase', () => {
   assert.deepEqual(names('SIMON says: Oren, please jump twice, then pop!'), [
     'jump once',
@@ -32,7 +62,7 @@ test('Simon understands sequences, punctuation, repeats and the longest matching
     'clap',
   ])
   assert.deepEqual(names('bounce a ball, then bounce'), ['bounce ball', 'bounce'])
-  assert.deepEqual(names('hop 3 times then explode'), ['jump once', 'jump once', 'jump once', 'pop'])
+  assert.deepEqual(names('hop 3 times then explode'), ['hop', 'hop', 'hop', 'pop'])
   assert.deepEqual(names('run 999999999 times'), Array(maxMoves).fill('run'))
   assert.deepEqual(routine('poppy overrun constructor __proto__'), [])
   assert.deepEqual(routine('x'.repeat(150) + ' jump'), [])

@@ -1,4 +1,12 @@
 import * as T from 'three'
+import type { Motion } from './story'
+import { flourishes } from './flourishes'
+import { trail } from './trail'
+import { workshop } from './workshop'
+import { friends } from './friends'
+import { soundStage } from './sound-stage'
+import { detectives } from './detectives'
+import { parcels } from './parcels'
 import { shorts, tongue } from './teasing'
 import { raceEffects, spiralEyes } from './energetic'
 import { heartSpring, lovestruck } from './love'
@@ -22,7 +30,7 @@ const ink = '#292342',
   mint = '#32e3bb',
   tan = '#d98842'
 const sides = [-1, 1]
-type Animate = (p: number, e: number) => void
+type Animate = (p: number, e: number) => void | Motion
 type Build = (root: T.Group) => Animate | void
 
 function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: number, width: number) {
@@ -256,7 +264,15 @@ function bear(g: T.Group) {
   disk(g, red, 0, 0.031, 0, 0.083, 0.027)
 }
 
+const { fly, ...stageEffects } = flourishes
 const toys: Record<string, Build> = {
+  ...stageEffects,
+  ...trail,
+  ...workshop,
+  ...friends,
+  ...soundStage,
+  ...detectives,
+  ...parcels,
   energetic: raceEffects,
   throw: tossBall,
   give: givePresent,
@@ -338,6 +354,7 @@ const toys: Record<string, Build> = {
 
 // These props move with the body. The stage props above move independently.
 const outfits: Record<string, Build> = {
+  fly,
   love: heartSpring,
   butt: shorts,
   train: (g) => vehicle(g, true),
@@ -407,10 +424,13 @@ export function playthings(stage: T.Group, hips: T.Group, head: T.Group) {
       }
       last = cmd
     }
+    let motion: Motion | undefined
     for (const item of active) {
       item.root.visible = e > 0
       item.root.scale.setScalar(e)
-      item.animate?.(p, e)
+      const pose = item.animate?.(p, e)
+      if (pose) motion = pose
     }
+    return motion
   }
 }
