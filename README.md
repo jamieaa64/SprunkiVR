@@ -4,6 +4,10 @@ SprunkiVR is a browser game collection built with Three.js, Web Audio and WebXR.
 
 [Play guide](docs/playing.md) · [Quest setup](docs/quest.md) · [Developer reference](docs/development.md) · [Releases](docs/releases.md) · [Credits](CREDITS.md)
 
+## Branches and environments
+
+Production follows `main`. The shared preview at `dev.sprunkivr.org` follows the feature branch selected for testing. The `local.sprunkivr.org` shortcut redirects to a development machine on the local network. The [branch and release workflow](AGENTS.md) covers preview protection, switching branches and rollback.
+
 ## Local development
 
 The project requires Node.js 22.12 or later and npm. From the repository root, run
@@ -77,7 +81,7 @@ Browser tests use Playwright with Google Chrome. The [test reference](docs/devel
 
 The music banks in `public/band/` and `public/phase2/` use zero-based character slots. Phase 1 alternates two 16-beat phrases at 200 BPM. Phase 2 uses 16-beat phrases at 140 BPM. Web Audio schedules each voice and synchronises the performers. Dinosaur Jam synthesises its calls and instruments.
 
-To rebuild the banks from an extracted source project, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The importer replaces the generated icons and recordings. [Character assets](docs/character-packs.md#art-sound-and-phase-changes) describes the source art, rigs and portrait sheets.
+To rebuild the banks from an extracted source project, set `SCRATCH_DIR` to the directory containing `project.json` and run `node scripts/import-band.mjs`. The importer replaces the generated icons and recordings. The [character asset guide](docs/character-packs.md#art-sound-and-phase-changes) describes the source art, rigs and portrait sheets.
 
 ## Credits and licences
 

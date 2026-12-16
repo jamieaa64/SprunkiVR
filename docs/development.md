@@ -54,6 +54,8 @@ Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` 
 
 The middleware recognises `staging.sprunkivr.org` and the earlier `dev.sprunkivr.org` hostname. DNS and hosting aliases are configured separately. The preview gate uses the server variables `SPRUNKI_PREVIEW_PASSWORD` and `SPRUNKI_PREVIEW_SIGNING_KEY`. Keep both out of client code and Git. The preview form accepts the configured four- or five-digit length. The in-game Cheat tools keypad uses five digits. Neither screen grants access to the development dashboard.
 
+Configure the five-digit PIN for production and the selected preview branch. The preview also requires its own signing key of at least 32 characters. Preview sessions last seven days. The two PIN forms share a limit of ten attempts per minute per address. A preview of `codex/separate-build` without its required credentials returns HTTP 503. Check the [preview workflow](../AGENTS.md) before switching the shared domain.
+
 The `local.sprunkivr.org` redirect in [vercel.json](../vercel.json) points at a private HTTPS address on port 4443. It only works on a network with the game server at that address. For other networks, use the address printed by the local server.
 
 Deploy the repository root with the Vite preset, `npm run build` and output directory `dist`. The checkout includes all the icons and sounds, which are accessible to site visitors. Open the site's HTTPS address directly in Quest Browser for VR. Uploading `dist` alone supports solo games only.
