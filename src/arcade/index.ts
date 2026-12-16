@@ -82,7 +82,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   map.colorSpace = T.SRGBColorSpace
   const ui = new T.Mesh(
     new T.PlaneGeometry(2.46, 0.328),
-    new T.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false }),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
   )
   ui.renderOrder = 920
   ui.visible = false
@@ -268,7 +274,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       document.body.classList.contains('picking')
     )
       return
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
+      e.preventDefault()
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -301,7 +308,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const parts = { ...base, pack }
     const { book, room } = parts
     const id = book.active + m + (m === 'city' ? '' : who + pack.key)
-    if (m === 'blaster' || m === 'hop') base.band.arcadeMode(pack.key === 'dino', book.current.sound)
+    if (m === 'blaster' || m === 'hop')
+      base.band.arcadeMode(pack.key === 'dino', book.current.sound)
     const build = m === 'hop' ? platform?.hop : shooter?.blaster
     if (room.live && build) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
@@ -314,8 +322,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (!games.has(id))
         games.set(
           id,
-          m === 'city' ? town!.city(parts, zoom!) :
-            m === 'bakery' ? counter!.bakeryGame(parts) : build!(parts, who),
+          m === 'city'
+            ? town!.city(parts, zoom!)
+            : m === 'bakery'
+              ? counter!.bakeryGame(parts)
+              : build!(parts, who),
         )
       game = games.get(id)!
       if (game.result?.()) game.action('again')

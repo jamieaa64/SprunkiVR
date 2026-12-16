@@ -6,7 +6,13 @@ import type { Game, Parts } from './common'
 // It has no city inventory or till. Back returns to its own title screen.
 export function bakeryGame({ sound, band, pack }: Parts): Game {
   const world = new Group()
-  const counter = bakery(world, sound, () => band.say('helloOnly', 1), () => band.crunch(), () => {})
+  const counter = bakery(
+    world,
+    sound,
+    () => band.say('helloOnly', 1),
+    () => band.crunch(),
+    () => {},
+  )
   const start = () => counter.start(pack, 0, world)
   start()
   return {

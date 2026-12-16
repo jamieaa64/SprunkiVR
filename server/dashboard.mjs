@@ -7,10 +7,15 @@ import { localAddress } from '../src/social/transport.mjs'
 import { history, markUploaded, releases, revision, validTarget } from '../scripts/release.mjs'
 
 const run = promisify(execFile)
-const normalize = ip => ip?.replace(/^::ffff:/, '').replace(/^::1$/, '127.0.0.1')
+const normalize = (ip) => ip?.replace(/^::ffff:/, '').replace(/^::1$/, '127.0.0.1')
 async function documents() {
-  return ['README.md', ...(await readdir('docs', { recursive: true }))
-    .filter(name => name.endsWith('.md')).sort().map(name => 'docs/' + name)]
+  return [
+    'README.md',
+    ...(await readdir('docs', { recursive: true }))
+      .filter((name) => name.endsWith('.md'))
+      .sort()
+      .map((name) => 'docs/' + name),
+  ]
 }
 
 // Only installed by Vite's development server. A private Wi-Fi client may
@@ -29,15 +34,18 @@ export const dashboard = {
         res.writeHead(status, { 'Content-Type': type + '; charset=utf-8' })
         res.end(body)
       }
-      const json = data => send(200, JSON.stringify(data), 'application/json')
+      const json = (data) => send(200, JSON.stringify(data), 'application/json')
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('X-Frame-Options', 'DENY')
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
       const allowed = [host, ...(host === '127.0.0.1' ? ['localhost'] : ['local.sprunkivr.org'])]
       const origin = (req.socket.encrypted ? 'https://' : 'http://') + req.headers.host
-      if (!localAddress(host) || !localAddress(peer) ||
-          !allowed.some(h => req.headers.host === h + ':' + port) ||
-          (req.headers.origin && req.headers.origin !== origin))
+      if (
+        !localAddress(host) ||
+        !localAddress(peer) ||
+        !allowed.some((h) => req.headers.host === h + ':' + port) ||
+        (req.headers.origin && req.headers.origin !== origin)
+      )
         return send(403, 'Local access only')
       try {
         const { pathname, searchParams } = new URL(req.url, origin)
@@ -51,7 +59,10 @@ export const dashboard = {
             if (building) return send(409, 'A build is already running')
             building = true
             try {
-              await run(process.execPath, ['scripts/release.mjs', target, version], { timeout: 180000 })
+              await run(process.execPath, ['scripts/release.mjs', target, version], {
+                timeout: 180000,
+                env: { ...process.env, NODE_ENV: 'production' },
+              })
             } finally {
               building = false
             }
@@ -68,20 +79,29 @@ export const dashboard = {
           }
           if (pathname === '/state') {
             const pkg = JSON.parse(await readFile('package.json', 'utf8'))
-            return json({ mac, building, source: await revision(), builds: await history(),
-              docs: await documents(), version: pkg.version, dependencies: pkg.dependencies,
-              devDependencies: pkg.devDependencies })
+            return json({
+              mac,
+              building,
+              source: await revision(),
+              builds: await history(),
+              docs: await documents(),
+              version: pkg.version,
+              dependencies: pkg.dependencies,
+              devDependencies: pkg.devDependencies,
+            })
           }
           if (pathname === '/doc') {
             const file = searchParams.get('file')
             if ((await documents()).includes(file)) return send(200, await readFile(file))
           }
           if (pathname === '/zip' && mac) {
-            const row = (await history()).find(item => item.id === searchParams.get('id'))
+            const row = (await history()).find((item) => item.id === searchParams.get('id'))
             if (row) {
               res.setHeader('Content-Type', 'application/zip')
               res.setHeader('Content-Disposition', 'attachment; filename="' + row.file + '"')
-              createReadStream(join(releases, row.file)).on('error', () => res.destroy()).pipe(res)
+              createReadStream(join(releases, row.file))
+                .on('error', () => res.destroy())
+                .pipe(res)
               return
             }
           }

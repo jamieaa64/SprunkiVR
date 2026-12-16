@@ -8,13 +8,15 @@ import vercel from './vercel.json'
 const headers = Object.fromEntries(vercel.headers[0].headers.map(({ key, value }) => [key, value]))
 const allowedHosts = ['local.sprunkivr.org']
 
-export default defineConfig({
-  define: { __GAME__: JSON.stringify('all'), __ITCH__: false },
+export default defineConfig(({ command, isPreview }) => ({
+  define: {
+    __GAME__: JSON.stringify('all'),
+    __ITCH__: false,
+    __LOCAL_DEV__: command === 'serve' && !isPreview,
+  },
   appType: 'mpa',
-  plugins: [roomPlugin, dashboard],
+  plugins: [roomPlugin, command === 'serve' && !isPreview && dashboard],
   server: {
-    watch: { ignored: ['**/.releases/**'] },
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.releases/**'] },
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
@@ -23,4 +25,4 @@ export default defineConfig({
   },
   preview: { headers, allowedHosts },
   build: { target: 'es2022' },
-})
+}))

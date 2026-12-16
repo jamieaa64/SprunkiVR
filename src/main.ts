@@ -9,7 +9,7 @@ import { Band } from './music'
 import { audioOutput } from './audio-output'
 import { meadow, stage } from './meadow'
 import { visitorLight } from './cel'
-import { nightscape } from './nightscape'
+import type { nightscape } from './nightscape'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { tray } from './tray'
 import { performer } from './performer'
@@ -18,7 +18,7 @@ import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { spot, packId } from './characters/packs.mjs'
 import { resources, type Pack } from './characters/resources'
-import { moonlight } from './moonlight'
+import type { moonlight } from './moonlight'
 import { dinosaurGarden } from './characters/dinosaur'
 import { soundModes } from './characters/dinosaurs.mjs'
 import { synthCast } from './characters/catalog.mjs'
@@ -41,7 +41,7 @@ function show(title: string, text: string) {
 async function start() {
   const mode = new URLSearchParams(location.search).get('quest')
   const simulator =
-    import.meta.env.DEV && (mode === 'hands' || mode === 'controllers')
+    __LOCAL_DEV__ && (mode === 'hands' || mode === 'controllers')
       ? (await import('./emulator')).emulate(mode)
       : null
   fullscreen(element('fullscreen'))
@@ -70,13 +70,15 @@ async function start() {
   if (full) players[blackIndex].label.remove()
   element('names').classList.toggle('full', full)
   const walkers = visitors(stageScene, players)
+  let vanillaStage: typeof import('./nightscape') | undefined
+  let dinosaurStage: typeof import('./moonlight') | undefined
   let dusk: ReturnType<typeof nightscape> | undefined
   let moon: ReturnType<typeof moonlight> | undefined
   function switchPhase(on: boolean) {
     if (on === night || (on && !blackAvailable())) return
     night = on
-    if (on && dino) moon ??= moonlight(stageScene, row, walkers.bank)
-    if (on && !dino) dusk ??= nightscape(stageScene, row, walkers.bank)
+    if (on && dino) moon ??= dinosaurStage!.moonlight(stageScene, row, walkers.bank)
+    if (on && !dino) dusk ??= vanillaStage!.nightscape(stageScene, row, walkers.bank)
     moon?.(on && dino)
     dusk?.show(on && !dino)
     if (garden) garden.visible = dino && !on
@@ -129,7 +131,16 @@ async function start() {
       cancel()
       view.reset()
     },
-    games.prepare,
+    async (mode) => {
+      // Daytime play uses the shared stage immediately. Only load the
+      // selected night scenery when the parent has allowed Phase 2.
+      if (!enabled && (mode === 'vanilla' || mode === 'dino')) return
+      if ((__GAME__ === 'all' || __GAME__ === 'vanilla') && mode === 'vanilla')
+        vanillaStage ??= await import('./nightscape')
+      else if ((__GAME__ === 'all' || __GAME__ === 'dino') && mode === 'dino')
+        dinosaurStage ??= await import('./moonlight')
+      else await games.prepare(mode)
+    },
     begin,
     phaseSetting,
     book,
@@ -754,7 +765,7 @@ async function start() {
       element('info').append(document.createElement('br'), document.createElement('br'), link)
       return
     }
-    if (import.meta.env.DEV && !supported && !simulator) {
+    if (__LOCAL_DEV__ && !supported && !simulator) {
       show('Try the Quest 3 emulator?', 'Aim with the mouse and drag to pinch or pull the trigger. Switch inputs at the top. Press Escape to exit.')
       for (const input of ['controllers', 'hands']) {
         const button = document.createElement('button')

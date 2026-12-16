@@ -55,7 +55,8 @@ export function displayCase(stall: T.Group, slot: number) {
     return item
   })
   bake(wood)
-  const key = 'sprunkivr.bakery.2.' + slot
+  const prefix = __ITCH__ ? 'sprunkivr.itch.' + __GAME__ + '.' : ''
+  const key = prefix + 'sprunkivr.bakery.2.' + slot
   const recipes: string[] = []
   // Rotate the three models on their plates. Only the oldest needs rebuilding.
   const specials: ReturnType<typeof pastry>[] = []
@@ -82,7 +83,7 @@ export function displayCase(stall: T.Group, slot: number) {
           if (typeof recipe === 'string') insert(recipe)
     }
     if (!recipes.length) {
-      const legacy = localStorage.getItem('sprunkivr.bakery.1.' + slot)
+      const legacy = localStorage.getItem(prefix + 'sprunkivr.bakery.1.' + slot)
       if (legacy) insert(legacy)
     }
   } catch {
@@ -92,7 +93,7 @@ export function displayCase(stall: T.Group, slot: number) {
     if (!insert(data)) return
     try {
       localStorage.setItem(key, JSON.stringify(recipes))
-      localStorage.removeItem('sprunkivr.bakery.1.' + slot)
+      localStorage.removeItem(prefix + 'sprunkivr.bakery.1.' + slot)
     } catch {
       /* The new recipes are still available for this visit. */
     }

@@ -36,7 +36,11 @@ function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Ca
   indexes.forEach((i, j) => {
     const offset = j - (indexes.length - 1) / 2
     const body = createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
-    body.position.set(offset * 0.436, -0.027 - 0.03 * Math.abs(offset), -Math.abs(offset) * 0.19 + 0.26)
+    body.position.set(
+      offset * 0.436,
+      -0.027 - 0.03 * Math.abs(offset),
+      -Math.abs(offset) * 0.19 + 0.26,
+    )
     body.rotation.set(0, -0.135 * offset, offset * -0.085)
     body.scale.setScalar(1.16 - 0.061 * Math.abs(offset))
     scene.add(body)
@@ -70,9 +74,14 @@ export function library(
   const section = byId('library')
   const shelf = byId('choices')
   const full = players.length > 3
-  const localDev = import.meta.env.DEV && localAddress(location.hostname, location.port)
-  const devSite = full && !__ITCH__ &&
-    (localDev || ['staging.sprunkivr.org', 'dev.sprunkivr.org', 'local.sprunkivr.org'].includes(location.hostname) ||
+  const localDev = __LOCAL_DEV__ && localAddress(location.hostname, location.port)
+  const devSite =
+    full &&
+    !__ITCH__ &&
+    (localDev ||
+      ['staging.sprunkivr.org', 'dev.sprunkivr.org', 'local.sprunkivr.org'].includes(
+        location.hostname,
+      ) ||
       (location.hostname === '192.168.0.250' && location.port === '4443'))
   let open = single || new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
@@ -91,7 +100,7 @@ export function library(
   let selected: Mode = 'vanilla'
   const code = konami()
   const version = byId('version')
-  if (import.meta.env.DEV && localDev) {
+  if (__LOCAL_DEV__ && localDev) {
     void import('../dev/game.css')
     const tools = document.createElement('button')
     tools.id = 'dashboard'
@@ -196,7 +205,16 @@ export function library(
   }
   let hits: { x: number; y: number; w: number; h: number; action: () => void }[] = []
   const ink = '#24314e'
-  function pill(x: number, y: number, w: number, h: number, bg: string, text = '', size = 44, fg = ink) {
+  function pill(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    bg: string,
+    text = '',
+    size = 44,
+    fg = ink,
+  ) {
     ctx.beginPath()
     ctx.roundRect(x, y, w, h, Math.min(50, h * 0.4))
     ctx.fillStyle = bg
@@ -223,7 +241,7 @@ export function library(
       if (ticket !== request) return
       if (room.live) room.send({ type: 'menu' })
       console.error(error)
-      byId('prompt').textContent = 'Could not load game. Choose it again to retry.'
+      byId('prompt').textContent = 'Could not load game. Check your connection and reload.'
       byId('prompt').hidden = false
       return
     } finally {
@@ -285,7 +303,7 @@ export function library(
     if (notify && room.live) room.send({ type: 'menu' })
     open = true
     reset()
-    category(previous !== 'vanilla' && previous !== 'dino')
+    category(!single && previous !== 'vanilla' && previous !== 'dino')
   }
   function saveControls() {
     if (!editing) return
@@ -341,7 +359,7 @@ export function library(
     void play('studio', 'oren')
   }
   function secret(key: string) {
-    if (atShelf() && code(key)) studio()
+    if (!section.hasAttribute('aria-busy') && atShelf() && code(key)) studio()
   }
   version.onclick = () => {
     if (!atShelf() || __ITCH__) return
@@ -443,15 +461,19 @@ export function library(
             reflect()
           },
         },
-        ...(__ITCH__ ? [] : [{
-          id: 'allow-multiplayer',
-          label: 'Multiplayer  •  ' + (draftMulti ? 'On' : 'Off'),
-          lit: draftMulti,
-          action() {
-            draftMulti = !draftMulti
-            reflect()
-          },
-        }]),
+        ...(__ITCH__
+          ? []
+          : [
+              {
+                id: 'allow-multiplayer',
+                label: 'Multiplayer  •  ' + (draftMulti ? 'On' : 'Off'),
+                lit: draftMulti,
+                action() {
+                  draftMulti = !draftMulti
+                  reflect()
+                },
+              },
+            ]),
         {
           id: 'parent-done',
           label: room.live && !draftMulti ? 'Save & leave server' : 'Save & close',
@@ -682,7 +704,7 @@ export function library(
   }
   function reflect() {
     version.hidden = __ITCH__ || (!atShelf() && full)
-    if (import.meta.env.DEV && localDev) byId('dashboard').hidden = !atShelf()
+    if (__LOCAL_DEV__ && localDev) byId('dashboard').hidden = !atShelf()
     if (devSite && !drawer.hidden) showTools(false)
     if (!atShelf()) {
       code('')
@@ -727,7 +749,10 @@ export function library(
             : 'regular'
     shelf.classList.toggle('single', single && !choose && !challenge && !editing)
     shelf.classList.toggle('paired', room.live)
-    shelf.classList.toggle('with-simon', !single && full && other && !choose && !challenge && !editing)
+    shelf.classList.toggle(
+      'with-simon',
+      !single && full && other && !choose && !challenge && !editing,
+    )
     shelf.classList.toggle('duet', !single && full && !other && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()

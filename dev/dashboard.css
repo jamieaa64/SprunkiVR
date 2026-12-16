@@ -52,14 +52,14 @@ legend { position: absolute; clip-path: inset(50%) }
 #targets label:hover { border-color: #a992ee }
 #targets label:focus-within { outline: 2px solid #bca9ff; outline-offset: 2px }
 #targets input { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; accent-color: var(--accent) }
-.art { display: flex; align-items: center; justify-content: center; height: clamp(84px,10vw,130px); margin-bottom: 9px; background: #eedcff; overflow: hidden }
+.art { display: flex; align-items: center; justify-content: center; height: clamp(88px,12vw,155px); margin-bottom: 9px; background: #eedcff; overflow: hidden }
 .art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35% }
 .art i { width: 31%; aspect-ratio: 1; background: url('/sprunkis.webp') 0 0 / 500% 400% }
 .art i:first-child { background-position: 25% 100% }
 .art i:last-child { background-position: 75% 0 }
 .art strong { font: 700 clamp(21px,3vw,36px) Fredoka; transform: rotate(-6deg); color: white; text-shadow: 0 3px 0 #42257c }
 .art.all { background: linear-gradient(130deg,#967dff,#6341ce) }
-.art.bakery { background: #ffe0db; font-size: 60px }
+.art.bakery { background: #ffe0db; font-size: clamp(60px,8vw,98px) }
 .options { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px }
 .options label { font-weight: 600 }
 .options input { width: 136px; margin-left: 8px }

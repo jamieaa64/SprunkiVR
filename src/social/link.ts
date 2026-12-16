@@ -34,12 +34,15 @@ async function post(body: { op: string; [key: string]: unknown }, current?: () =
     })
     if (!r.headers.get('content-type')?.includes('application/json'))
       throw Error(
-        relay ? 'Multiplayer relay unavailable' : 'Room service unavailable. Restart the local server.',
+        relay
+          ? 'Multiplayer relay unavailable'
+          : 'Room service unavailable. Restart the local server.',
       )
     const data: Invitation = await r.json()
     if (!r.ok) throw Error(data.error || 'Server unavailable')
     if (!data.error) return data
-    const missing = data.error === 'Code expired or unavailable' || data.error === 'Request withdrawn'
+    const missing =
+      data.error === 'Code expired or unavailable' || data.error === 'Request withdrawn'
     if (!missing || !current || body.op === 'create' || attempt >= retryDelays.length)
       throw Error(data.error)
     await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]))
@@ -66,6 +69,23 @@ export function link(events: {
   ended: () => void
   receive: (m: Message) => void
 }) {
+  // A static package has no invitation API or relay. Keep the same local
+  // profile UI and let Rollup discard the entire networking implementation.
+  if (__ITCH__)
+    return {
+      live: false,
+      relay: false,
+      state: 'idle' as const,
+      role: 'host' as const,
+      code: '',
+      error: '',
+      peer: '',
+      pending: undefined,
+      open() {},
+      decide() {},
+      leave() {},
+      send() {},
+    }
   let code = '',
     token = '',
     peer = '',
@@ -81,7 +101,11 @@ export function link(events: {
   const submit = (body: Parameters<typeof post>[0], v: number) =>
     post(body, () => version === v && state !== 'connected')
   const send = (m: Message) => {
-    if (state !== 'connected' || !channel || (channel.readyState !== 'open' && channel.readyState !== 1))
+    if (
+      state !== 'connected' ||
+      !channel ||
+      (channel.readyState !== 'open' && channel.readyState !== 1)
+    )
       return
     // Skip stale poses under load, but always deliver placements and releases.
     if (
@@ -206,7 +230,9 @@ export function link(events: {
     clearTimeout(timer)
     timer = window.setTimeout(
       () =>
-        leave(relay ? 'Relay connection lost. Try again.' : 'Could not connect. Try the same Wi-Fi.'),
+        leave(
+          relay ? 'Relay connection lost. Try again.' : 'Could not connect. Try the same Wi-Fi.',
+        ),
       16000,
     )
   }

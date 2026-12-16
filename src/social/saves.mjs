@@ -33,7 +33,9 @@ export function packTown(save) {
     save.people,
     save.plots
       .slice(0, (save.land + 1) * area)
-      .map(({ type, progress }) => pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)))
+      .map(({ type, progress }) =>
+        pair((types.indexOf(type) + 1) * 101 + Math.round(progress * 100)),
+      )
       .join(''),
     save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
@@ -88,7 +90,9 @@ function readCity(save) {
   }
   const homes = Array.from({ length: cast.length }, (_, i) => {
     const id = Array.isArray(save.homes) ? save.homes[i] : -1
-    return integer(id, 0, owned - 1) && plots[id].type === 'home' && plots[id].progress === 1 ? id : -1
+    return integer(id, 0, owned - 1) && plots[id].type === 'home' && plots[id].progress === 1
+      ? id
+      : -1
   })
   return {
     version: 3,
@@ -161,7 +165,11 @@ export function profiles(doc = document, target = '') {
   const prefix = target ? 'sprunkivr.itch.' + target + '.' : ''
   function read(name) {
     if (target) {
-      try { return JSON.parse(doc.defaultView.localStorage.getItem(prefix + name)) } catch { return }
+      try {
+        return JSON.parse(doc.defaultView.localStorage.getItem(prefix + name))
+      } catch {
+        return
+      }
     }
     try {
       const entry = doc.cookie.split('; ').find((c) => c.startsWith(name + '='))
@@ -206,7 +214,9 @@ export function profiles(doc = document, target = '') {
       hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= campaignDistance ? raw.hop : 0,
       kit: readKit(raw?.kit),
       blaster:
-        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags ? raw.blaster : 0,
+        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags
+          ? raw.blaster
+          : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,
       cityNames: raw?.cityNames === true,

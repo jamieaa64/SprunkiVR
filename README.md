@@ -18,13 +18,22 @@ Use Node 22.12 or later and npm. In the project directory, run `npm ci` once. Th
 
 On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If another interface is in use, replace the tablet host argument with its private IPv4 address or use `npm run local -- <address>` or `npm run quest -- <address>`. Keep devices on the same trusted Wi-Fi, avoid guest isolation, and keep the Mac awake. Anyone who can reach the development server can access source files. Keep it off public networks and do not forward these ports on your router.
 
+### Dev tools on the Mac
+
+Choose **Dev tools ↗** on the game picker to open [the local dashboard](http://127.0.0.1:5173/__dev/) in a new tab. If you use a different port, open `/__dev/` on that server. With `npm run local`, the dashboard can also be viewed on trusted Wi-Fi. Only a browser on the serving Mac can create, download or mark ZIPs uploaded. Anyone on that network can read the project docs, source and release history. The dashboard is absent from preview, staging, production and static releases.
+
+- **Builds** packages the full launcher or a single game and lists previous releases. See [Building for itch.io](docs/releases.md).
+- **Animations** searches actions and aliases. Choose Oren, Pinki or Simon, pause playback or scrub through the pose.
+- **Packages** shows the character packs, source modules and npm version ranges. **Docs** displays this README and Markdown files in `docs/`.
+- **Enter VR** on the local game offers **Use controllers** or **Use hands** if the browser has no immersive headset. Aim with the mouse, press and drag, then use **Exit VR** or Escape. Reload to restore native WebXR after using the emulator.
+
 ### Domain names
 
 - **sprunkivr.org** opens the regular game picker. **www** redirects there.
-- **dev.sprunkivr.org** follows the `codex/city-world` branch. Enter the four-digit PIN to open the game picker. The fourth digit submits it automatically. Choose **Dev tools → Simon Says** to open the command gallery, or tap **Dev** while playing Simon Says solo. On Quest, open **Other Sprunki Games → Simon Says · Dev tools**. Recording, multiplayer and Phase 2 stay off by default. The server checks the PIN on this hostname and the branch’s generated preview URLs. A signed cookie remembers each browser for seven days. Set `SPRUNKI_PREVIEW_PASSWORD` (four digits) and a random `SPRUNKI_PREVIEW_SIGNING_KEY` (at least 32 characters) as sensitive Preview variables for `codex/city-world` and redeploy to change them. Redis limits PIN submissions to ten per minute per address. Vercel deployment protection, if enabled, runs first. The game sends a noindex header to search engines.
-- **local.sprunkivr.org** uses the same Vercel branch to send a temporary redirect to [the Mac on home Wi-Fi](https://192.168.0.250:4443/). Reserve that address on the router. The shortcut needs internet access and reveals the private address. It does not expose the Mac to the public internet. Run `npm run local` on the Mac. The IP address also works directly. The local HTTPS server and localhost on port 5173 start at the game picker with Dev tools collapsed. Use `?game=vanilla` to start directly in the mixer.
+- **staging.sprunkivr.org** is the intended private preview name. The existing **dev.sprunkivr.org** alias remains supported. Hosting and DNS must be configured separately when ready to switch. Enter the four-digit PIN to open the game picker. The fourth digit submits it automatically. Choose **Cheat tools → Simon Says** to open the command gallery, or tap **Cheats** while playing Simon Says solo. On Quest, open **Other Sprunki Games → Simon Says · Cheat tools**. Recording, multiplayer and Phase 2 stay off by default. The server checks the PIN on both hostnames and generated preview URLs for `codex/city-world` and `codex/separate-build`. A signed cookie remembers each browser for seven days. Set `SPRUNKI_PREVIEW_PASSWORD` (four digits) and a random `SPRUNKI_PREVIEW_SIGNING_KEY` (at least 32 characters) as sensitive Preview variables for the selected branch and redeploy to change them. Redis limits PIN submissions to ten per minute per address. Vercel deployment protection, if enabled, runs first. The game sends a noindex header to search engines.
+- **local.sprunkivr.org** uses the same Vercel branch to send a temporary redirect to [the Mac on home Wi-Fi](https://192.168.0.250:4443/). Reserve that address on the router. The shortcut needs internet access and reveals the private address. It does not expose the Mac to the public internet. Run `npm run local` on the Mac. The IP address also works directly. The local HTTPS server and localhost on port 5173 start at the game picker with Cheat tools collapsed. Use `?game=vanilla` to start directly in the mixer.
 
-Each hostname has separate browser saves and missed words. On the public site the existing Dev codes continue to work.
+Each hostname has separate browser saves and missed words. On the public site the existing cheat codes continue to work.
 
 ## Play
 
@@ -151,9 +160,9 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an a
 - In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
 - Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
 
-#### Simon Says Dev mode
+#### Simon Says cheat tools
 
-Outside a room, choose **Players → Change name**. Spell **sprunkidev** with the letter buttons or a physical keyboard. The last letter opens Dev mode immediately. Your saved initial stays the same. Use **Games** to leave. On the public site, unlock again after reloading. The code is a shortcut anyone using the device can enter. It leaves parental controls unchanged.
+Outside a room, choose **Players → Change name**. Spell **sprunkidev** with the letter buttons or a physical keyboard. The last letter opens Cheat tools immediately. Your saved initial stays the same. Use **Games** to leave. On the public site, unlock again after reloading. The code is a shortcut anyone using the device can enter. It leaves parental controls unchanged.
 
 The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
 

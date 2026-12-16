@@ -2,13 +2,13 @@ import * as T from 'three'
 import { createPerformer } from '../src/characters/actions'
 import { commands, groups } from '../src/characters/actions/clips.mjs'
 
-const byId = id => document.getElementById(id)
+const byId = (id) => document.getElementById(id)
 const stage = byId('stage')
 const scene = new T.Scene()
 scene.background = new T.Color('#e6e3fc')
 const camera = new T.PerspectiveCamera(35, 1.56, 0.01, 50)
-camera.position.set(0, 1.16, 3.6)
-camera.lookAt(0, .72, 0)
+camera.position.set(0, 1.05, 2.95)
+camera.lookAt(0, 0.6, 0)
 const sun = new T.DirectionalLight('#fff7dc', 2)
 sun.position.set(-4, 9, 5)
 scene.add(sun, new T.HemisphereLight('#fff', '#fee1ee', 2))
@@ -20,7 +20,9 @@ new ResizeObserver(() => {
 
 const actors = new Map()
 const time = byId('time')
-let clip, performer, playing = true
+let clip,
+  performer,
+  playing = true
 function play(next) {
   clip = next
   performer?.stop()
@@ -50,17 +52,22 @@ for (const group of groups) byId('group').add(new Option(group, group))
 function filter() {
   const term = byId('search').value.toLowerCase().trim()
   const group = byId('group').value
-  const results = commands.filter(c => (!group || c.group === group) &&
-    [c.name, c.description, ...c.aliases].join(' ').toLowerCase().includes(term))
+  const results = commands.filter(
+    (c) =>
+      (!group || c.group === group) &&
+      [c.name, c.description, ...c.aliases].join(' ').toLowerCase().includes(term),
+  )
   byId('count').textContent = results.length + ' of ' + commands.length + ' actions'
-  byId('clips').replaceChildren(...results.map(c => {
-    const button = document.createElement('button')
-    button.value = c.name
-    button.textContent = c.name + ' · ' + c.duration + ' s'
-    button.setAttribute('aria-pressed', c === clip)
-    button.onclick = () => play(c)
-    return button
-  }))
+  byId('clips').replaceChildren(
+    ...results.map((c) => {
+      const button = document.createElement('button')
+      button.value = c.name
+      button.textContent = c.name + ' · ' + c.duration + ' s'
+      button.setAttribute('aria-pressed', c === clip)
+      button.onclick = () => play(c)
+      return button
+    }),
+  )
 }
 byId('search').oninput = filter
 byId('group').onchange = filter
@@ -69,7 +76,7 @@ play(commands[0])
 let last = 0
 function frame(now) {
   requestAnimationFrame(frame)
-  const dt = Math.min(.06, (now - last) / 1000)
+  const dt = Math.min(0.06, (now - last) / 1000)
   last = now
   if (byId('animations').hidden || document.hidden) return
   if (playing) time.value = (Number(time.value) + dt) % clip.duration
