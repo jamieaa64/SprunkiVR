@@ -29,6 +29,26 @@ try {
   await p.goto(server.resolvedUrls.local[0])
   await enter()
   assert.equal(await p.getAttribute('#tool-auto', 'aria-pressed'), 'true')
+  const toolbar = () => p.locator('#tools button').evaluateAll((buttons) =>
+    buttons.map((b) => b.id.slice('tool-'.length)),
+  )
+  const main = ['auto', 'zones', 'luxury', 'travel', 'land', 'erase', 'settings']
+  assert.deepEqual(await toolbar(), main)
+  assert.equal(await p.textContent('#tool-auto span'), 'Click')
+  await tool('zones')
+  assert.deepEqual(await toolbar(), ['home', 'shop', 'park', 'build'])
+  assert.deepEqual(await p.locator('#tools small').allTextContents(), ['$12', '$16', '$10'])
+  await tool('home')
+  await p.mouse.click(589, 402, { button: 'right' })
+  assert.deepEqual(await toolbar(), main)
+  assert.equal(await p.getAttribute('#tool-auto', 'aria-pressed'), 'true')
+  assert.equal(await p.textContent('#city-ledger span:first-child'), '$135')
+  await p.dblclick('#tool-auto')
+  assert.deepEqual(await toolbar(), ['move', 'grab', 'use', 'ride', 'build'])
+  await tool('move')
+  await p.mouse.dblclick(538, 306)
+  assert.equal(await p.getAttribute('#tool-move', 'aria-pressed'), 'true', 'Move ignores homes')
+  await p.mouse.click(538, 306, { button: 'right' })
   await p.mouse.dblclick(538, 306)
   await p.waitForSelector('#tool-roomTurn')
   await shot('inside')
@@ -61,18 +81,22 @@ try {
   await p.keyboard.up('w')
   await tool('roomTurn')
   await tool('exit')
+  await p.dblclick('#tool-auto')
+  await tool('use')
   for (const [x, y, place] of [
     [590, 306, 'bakery'],
     [803, 390, 'office'],
   ]) {
     await p.waitForTimeout(140)
-    await p.mouse.dblclick(x, y)
+    await p.mouse.click(x, y)
     await p.waitForSelector('#tool-roomTurn')
     assert.equal(await p.innerText('#tool-exit'), 'Leave ' + place)
     await p.waitForTimeout(350)
     await shot('inside-' + place)
     await tool('exit')
   }
+  await tool('build')
+  await tool('settings')
   await tool('mixed')
   await tool('info')
   await tool('info')
@@ -85,13 +109,15 @@ try {
   await tool('reset')
   await p.reload()
   await enter()
-  assert.equal(await p.getAttribute('#tool-mixed', 'aria-pressed'), 'true')
-  assert.match(await p.textContent('#tool-info'), /On/)
   // The front carriage starts on the southern straight.
-  await p.mouse.dblclick(412, 523)
+  await p.mouse.click(412, 523)
   await p.waitForSelector('#tool-exit')
   assert.match(await p.textContent('#score'), /Train ride/)
   await tool('exit')
+  await tool('settings')
+  assert.equal(await p.getAttribute('#tool-mixed', 'aria-pressed'), 'true')
+  assert.match(await p.textContent('#tool-info'), /On/)
+  await tool('build')
   await tool('luxury')
   await tool('goals')
   await tool('award-pond')
@@ -141,7 +167,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Contextual house, bakery, office and train entry, toy throw and cleanup, mixed neighbours, info, pan, spin and reset passed',
+    'Compact dock, zones, right-click, Move, Use, one-click train ride, toy cleanup and settings passed',
   )
 } finally {
   await browser.close()

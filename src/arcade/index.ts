@@ -28,6 +28,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     score = document.getElementById('score')!
   const stick = thumbstick(strip, () => base.band.unlock())
   const zoom = cityZoom(strip, camera, point, up)
+  // A secondary click anywhere on the City board or its dock cancels the
+  // current tool. Keep the browser menu everywhere else, including other games.
+  window.addEventListener('contextmenu', (event) => {
+    if (mode !== 'city' || !game || game.station || buttons.has('exit') ||
+        document.body.classList.contains('picking') || document.querySelector('dialog[open]') ||
+        !(event.target instanceof Element) ||
+        !event.target.closest('canvas, #tools, #city-zoom')) return
+    event.preventDefault()
+    game.action('build')
+    pointer = undefined
+    zoom.cancel()
+    draw()
+  })
   const bar = document.getElementById('game-bar')!
   const end = roundEnd(scene, base.sound, (choice) => {
     if (!end.active) return
@@ -110,7 +123,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           if (pickingGear) return
           button.setPointerCapture(e.pointerId)
           if (id === 'pause' || id === 'start') stick.reset()
-          game?.action(id)
+          const options = id === 'auto' && mode === 'city' && e.target instanceof Element &&
+            e.target.matches('.city-more')
+          game?.action(options ? 'actions' : id)
           draw()
         }
         button.onlostpointercapture = () => {
@@ -118,7 +133,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         }
         button.onclick = (e) => {
           if (pickingGear || e.detail === 0) {
-            game?.action(id)
+            game?.action(mode === 'city' && id === 'auto' && button.getAttribute('aria-pressed') === 'true' ? 'actions' : id)
             draw()
           }
         }

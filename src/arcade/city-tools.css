@@ -311,3 +311,39 @@ body[data-game='city'] #city-ledger {
 body[data-game='city'] #score {
   white-space: normal;
 }
+
+/* Seven top-level tools stay in a single row, even on narrow phones. */
+body[data-game='city'].arcade:not(.picking) #tools:has(#tool-zones) {
+  --slot: min(12.7vw, 92px);
+}
+body[data-game='city'] #tool-zones { background: #a4f0d3; }
+body[data-game='city'] #tool-settings { background: #e4e1ff; }
+body[data-game='city'] #tool-auto .city-more {
+  display: grid;
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  width: clamp(19px, 3vw, 27px);
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fffdf3;
+  place-items: center;
+}
+body[data-game='city'] .city-more::before {
+  content: '';
+  width: 32%;
+  aspect-ratio: 1;
+  border: solid var(--ink);
+  border-width: 2.5px 2.5px 0 0;
+  transform: translateY(20%) rotate(-45deg);
+}
+@media (max-width: 390px) {
+  body[data-game='city'] #tool-settings span { font-size: 2.35vw; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-game='city'] #tool-settings:is(:hover, :focus-visible) canvas {
+    transform-origin: center;
+    animation: rock-tool 0.6s ease-in-out infinite alternate;
+  }
+}

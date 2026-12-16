@@ -67,7 +67,17 @@ try {
     const canvas = document.body.appendChild(document.createElement('canvas'))
     canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 90 }))
     const scrolled = frame()
-    return { before, horizontal, vertical, after, tapped, scrolled, paints }
+    const button = (id) => document.getElementById('city-zoom-' + id).click()
+    button('toggle')
+    button('east')
+    const east = frame()
+    button('west')
+    button('higher')
+    button('left')
+    const angled = frame()
+    button('fit')
+    const fit = frame()
+    return { before, horizontal, vertical, after, tapped, scrolled, east, angled, fit, paints }
   })
   const { before, horizontal, vertical, after, tapped, paints } = result
   assert.ok(Math.abs(horizontal.yaw - before.yaw) > 0.45)
@@ -79,9 +89,15 @@ try {
   }
   assert.ok(result.scrolled.pitch > before.pitch && Math.abs(result.scrolled.yaw - tapped.yaw) < 1e-6)
   assert.deepEqual(result.scrolled.center, before.center)
+  // The right arrow pans relative to the rotated view, along both world axes.
+  const [x, , z] = result.east.center
+  assert.ok(x > 0 && Math.abs(x + z) < 1e-6)
+  assert.deepEqual(result.angled.center, before.center)
+  assert.ok(result.angled.pitch > result.scrolled.pitch && result.angled.yaw < result.scrolled.yaw)
+  assert.deepEqual(result.fit, before)
   assert.equal(paints, 0)
   assert.deepEqual(before, after)
-  console.log('Two-finger turn, tilt, tap, fixed orbit centre and reset passed')
+  console.log('Two-finger turn, tilt, tap, view-relative camera pad, fixed orbit centre and reset passed')
 } finally {
   await browser.close()
   await server.close()

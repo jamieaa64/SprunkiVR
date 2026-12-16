@@ -155,7 +155,7 @@ try {
   await shot('hop')
   await click('games')
   await click('city')
-  await page.waitForSelector('#tool-home')
+  await click('tool-zones')
   await click('tool-home')
   await page.mouse.move(531, 284)
   await page.mouse.down()
@@ -163,6 +163,7 @@ try {
   await page.mouse.up()
   const saved = await readTown()
   assert.ok(saved.plots.filter((c) => c.type === 'home').length >= 6)
+  await click('tool-build')
   await click('tool-travel')
   await click('tool-track')
   await page.mouse.move(537, 467)
@@ -175,6 +176,7 @@ try {
   await click('tool-build')
   await shot('city')
   for (const ride of ['Train', 'Car']) {
+    await page.dblclick('#tool-auto')
     await click('tool-ride')
     await click('tool-ride' + ride)
     await page.waitForSelector('#tool-exit')
@@ -210,17 +212,29 @@ try {
     const tools = await page.locator('#tools button').evaluateAll((nodes) => nodes.map((n) => n.id))
     const i = tools.indexOf('tool-' + id)
     assert.ok(i >= 0, id)
-    await press(((i - (tools.length - 1) / 2) * 2.46) / tools.length, 1.405, -1.16)
+    const pitch = (2.46 * Math.min(350, 1800 / tools.length)) / 1800
+    const x = (i - (tools.length - 1) / 2) * pitch
+    if (id !== 'auto') return press(x, 1.405, -1.16)
+    // Two quick trigger presses on Click expose the specialist tools in VR.
+    await aim(x, 1.405, -1.16)
+    await page.evaluate(async () => {
+      for (const value of [1, 0, 1, 0]) {
+        quest.controllers.right.updateButtonValue('trigger', value)
+        await new Promise((resolve) => session.requestAnimationFrame(resolve))
+      }
+    })
   }
+  await buildTool('zones')
   await buildTool('home')
   // Build a new home one row beyond the road on the right.
   const site = 4 * 13 + 10
   assert.equal((await readTown()).plots[site].type, '')
   await press(0.77, 2, -2.85)
   assert.equal((await readTown()).plots[site].type, 'home')
+  await buildTool('build')
   await buildTool('land')
   assert.ok(await page.locator('#tool-buy').count())
-  await press(0.239, 1.405, -1.16)
+  await buildTool('build')
   await buildTool('luxury')
   assert.ok(await page.locator('#tool-wheel').count())
   await buildTool('pond')
@@ -230,14 +244,17 @@ try {
   assert.match(await score(), /Finish an observatory/)
   await buildTool('luxury')
   await buildTool('build')
-  await buildTool('grab')
+  await buildTool('settings')
   await buildTool('names')
   assert.equal(await page.getAttribute('#tool-names', 'aria-pressed'), 'true')
+  await buildTool('build')
+  await buildTool('auto')
+  await buildTool('grab')
   assert.equal(await page.getAttribute('#tool-grab', 'aria-pressed'), 'true')
   await shot('city-xr')
   await buildTool('ride')
   assert.ok(await page.locator('#tool-rideTrain').count())
-  await press(-0.478, 1.405, -1.16)
+  await buildTool('rideTrain')
   assert.match(await score(), /Train ride/)
   await press(0, 2.12, -1.42)
   await press(-0.92, 3.04, -2.67)

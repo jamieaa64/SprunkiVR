@@ -34,38 +34,55 @@ import { residentNames } from './city-names'
 const halfX = (cols - 1) / 2,
   halfZ = (rows - 1) / 2
 const feelings: Record<string, string> = { talk: '💬', angry: '😡', happy: '😄', sad: '😢' }
-const tools: Button[] = [
-  ['auto', 'Move'],
-  ['home', 'Homes'],
-  ['shop', 'Jobs'],
-  ['park', 'Park'],
-  ['luxury', 'Fun +'],
-  ['travel', 'Transit'],
-  ['land', 'Land'],
-  ['grab', 'Grab'],
-  ['ride', 'Ride'],
-  ['erase', 'Erase'],
-]
-const transport: Button[] = [
-  ['road', 'Road'],
-  ['track', 'Rail'],
-  ['car', 'Car'],
-  ['train', 'Train'],
-  ['ride', 'Ride'],
-  ['build', 'Back'],
-]
-const leisure: Button[] = [
-  ['park', 'Park'],
-  ['fountain', 'Fountain'],
-  ['wheel', 'Big wheel'],
-  ['pond', 'Duck pond'],
-  ['carousel', 'Carousel'],
-  ['observatory', 'Observatory'],
-  ['goals', 'Goals'],
-  ['build', 'Back'],
-]
+const menus: Record<string, Button[]> = {
+  build: [
+    ['auto', 'Click'],
+    ['zones', 'Zones'],
+    ['luxury', 'Fun'],
+    ['travel', 'Transit'],
+    ['land', 'Land'],
+    ['erase', 'Erase'],
+    ['settings', 'Settings'],
+  ],
+  actions: [
+    ['move', 'Move'],
+    ['grab', 'Grab'],
+    ['use', 'Use'],
+    ['ride', 'Ride'],
+    ['build', 'Back'],
+  ],
+  zones: [
+    ['home', 'Homes'],
+    ['shop', 'Jobs'],
+    ['park', 'Park'],
+    ['build', 'Back'],
+  ],
+  travel: [
+    ['road', 'Road'],
+    ['track', 'Rail'],
+    ['car', 'Car'],
+    ['train', 'Train'],
+    ['build', 'Back'],
+  ],
+  luxury: [
+    ['fountain', 'Fountain'],
+    ['wheel', 'Big wheel'],
+    ['pond', 'Duck pond'],
+    ['carousel', 'Carousel'],
+    ['observatory', 'Observatory'],
+    ['goals', 'Goals'],
+    ['build', 'Back'],
+  ],
+}
 const hints: Record<string, string> = {
-  auto: 'Drag to pan or move a friend · Double tap a home, workplace or vehicle',
+  auto: 'Drag to pan or grab · Tap a ride · Double tap a building',
+  actions: 'Choose a specific action or go back to Click',
+  move: 'Drag anywhere to pan the map',
+  use: 'Tap a home, workplace or vehicle to go inside',
+  zones: 'Choose a zone, then drag across empty land',
+  travel: 'Choose a road, railway or vehicle',
+  luxury: 'Choose an attraction or check your goals',
+  settings: 'Show names, building details or dinosaurs',
   home: '2 beds per house',
   shop: '3 jobs per bakery or office',
   goals: 'Tap a goal for a clue or collect its prize',
@@ -520,6 +537,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   }
   let dropHome = -1,
     dropVehicle: typeof onboard,
+    lastClickTool = -Infinity,
+    pendingRide: typeof onboard,
     lastTap = 0,
     tapped: unknown,
     anchor: T.Vector3 | undefined
@@ -648,8 +667,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         : 'You own the whole island'
     }
     return (
-      residentsName(hints[tool] ?? 'Select a tool') +
-      (page === 'build' && tool !== 'auto' && tool !== 'grab' && tool !== 'erase'
+      residentsName(hints[tool === 'auto' && page !== 'build' ? page : tool] ?? 'Select a tool') +
+      (page === 'zones' && tool !== 'auto'
         ? ' · ' + growth()
         : '')
     )
@@ -686,7 +705,15 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
             ['build', 'Back'],
           ]
         : [['build', 'Back']]
-    const list = page === 'travel' ? transport : page === 'luxury' ? leisure : tools
+    if (page === 'settings')
+      return [
+        ['names', 'Names', book.current.cityNames],
+        ['info', 'Info\n' + model.options.info, model.options.info !== 'Off'],
+        ['mixed', 'Dinos', model.options.mixed],
+        ['reset', 'Reset view'],
+        ['build', 'Back'],
+      ]
+    const list = menus[page]
     const buttons: Button[] = list.map(([id, name]) => [
       id,
       name + (cost[id] ? '\n$' + cost[id] : ''),
@@ -696,13 +723,6 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       const n = model.awards().filter((g) => g.ready).length
       if (n) buttons.find((b) => b[0] === 'goals')![1] += '\n' + n + ' ready'
     }
-    if (page === 'build') buttons.push(['names', 'Names', book.current.cityNames])
-    if (page === 'build')
-      buttons.push(
-        ['info', 'Info\n' + model.options.info, model.options.info !== 'Off'],
-        ['mixed', 'Dinos +', model.options.mixed],
-        ['reset', 'Reset'],
-      )
     return buttons
   }
   function changeCast() {
@@ -736,7 +756,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Move lets you drag the map, a neighbour, E or J. Drop a friend on a home with a free bed or on a vehicle. Double tap a house, bakery, office or vehicle to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Reset returns to the centre. Tap a selected building tool to return to Move.\n\nBuild homes, jobs and parks to attract residents. Taxes arrive every 8 seconds. Open Fun + to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Dinos + mixes the two casts.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Double tap a house, bakery or office to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
       )
     },
     controls,
@@ -744,7 +764,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     status,
     action(k) {
       anchor = undefined
-      tapped = undefined
+      pendingRide = tapped = undefined
+      const now = performance.now()
+      const more = k === 'auto' && now - lastClickTool < 520
+      lastClickTool = k === 'auto' && !more ? now : -Infinity
+      if (more) k = 'actions'
       if (k === 'roomTurn') {
         interior.turn()
         return
@@ -826,20 +850,19 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         else info(k === 'rideTrain' ? 'Add a train first' : 'Add a car first')
         return
       }
-      if (k === 'exit' || k === 'build') {
+      if (k === 'exit' || k === 'build' || k === 'auto' || k === tool) {
         onboard = undefined
         cab.visible = false
         page = 'build'
         tool = 'auto'
-      } else if (k === 'land' || k === 'travel' || k === 'luxury') {
+      } else if (k === 'land' || Object.hasOwn(menus, k) || k === 'settings') {
         page = k
         tool = k === 'land' ? 'land' : 'auto'
-      } else tool = k === tool ? 'auto' : k
+      } else tool = k
       marker.children.forEach((m) => {
         ;(m as T.Mesh).material = highlight(colors[tool] ?? '#fffcdc')
       })
-      notice = 0
-      drag = -1
+      if (k === 'auto') info('Double tap Click for Move, Grab, Use or Ride')
     },
     point(ray, down) {
       if (station?.active) return station.point(ray, down)
@@ -850,24 +873,37 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       const building = buildingAt(ray)
       hover = building
       if (hover < 0 && ground) hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
-      if (tool === 'auto') {
+      if (tool === 'use') {
         marker.visible = false
         if (down) {
           const vehicle = vehicleAt(ray)
-          const target = vehicle ?? building,
-            now = performance.now()
-          if (target !== -1 && target === tapped && now - lastTap < 520) {
-            tapped = undefined
-            if (vehicle) return ride(vehicle)
-            enter(building)
-            return
+          if (vehicle) ride(vehicle)
+          else if (building >= 0) enter(building)
+          else info(hints.use)
+        }
+        return
+      }
+      if (tool === 'auto' || tool === 'move') {
+        marker.visible = false
+        if (down) {
+          lastClickTool = -Infinity
+          if (tool === 'auto') {
+            pendingRide = vehicleAt(ray)
+            const now = performance.now()
+            if (!pendingRide && building >= 0 && building === tapped && now - lastTap < 520) {
+              tapped = undefined
+              enter(building)
+              return
+            }
+            tapped = pendingRide ? undefined : building
+            lastTap = now
+            if (!pendingRide && pick(ray)) return
           }
-          tapped = target
-          lastTap = now
-          if (pick(ray)) return
           anchor = ground?.clone()
         } else if (anchor && ground) {
-          if (anchor.distanceTo(ground) > 0.15) tapped = undefined
+          // Delay boarding until release so dragging a vehicle still pans.
+          if ((pendingRide || tapped !== undefined) && anchor.distanceTo(ground) < 0.15) return
+          pendingRide = tapped = undefined
           zoom.dragTo(anchor.clone().sub(ground))
         }
         return
@@ -922,6 +958,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       anchor = undefined
       if (station?.active) return station.release()
       interior.release()
+      if (pendingRide) {
+        ride(pendingRide)
+        pendingRide = undefined
+      }
       letGo()
       drag = -1
     },

@@ -268,6 +268,10 @@ try {
     shot('drawer')
     tick(210)
     check(drawer.position.z < 0.01 && model.money === beforeShop, 'worker closes drawer without charging')
+    // Start a fresh visit so the drawer test's elapsed time cannot bring a
+    // randomly timed customer sale into the floor cleanup balance checks.
+    start(2, 'shop')
+    tick(2)
     // Give the release sampler a known flick, independent of renderer speed.
     const clock = performance.now()
     try {
