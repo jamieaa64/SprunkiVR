@@ -37,6 +37,14 @@ test('preview guards the game and APIs, leaves production and local redirect alo
     assert.equal((await get(dev + asset)).status, 401)
   assert.equal((await get('https://branch.vercel.app/api/room')).status, 401)
 })
+test('the first pizza preview stays closed before Vercel can attach branch secrets', async () => {
+  const branch = { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/pizza-and-houses' }
+  const url = 'https://pizza-preview.vercel.app/'
+  assert.equal((await get(url, '', branch)).status, 503)
+  assert.equal((await get(url, '', { ...env, ...branch })).headers.get('location'), path)
+  assert.equal(await get(url, '', { ...branch, VERCEL_ENV: 'production' }), undefined)
+})
+
 test('rejects wrong password, foreign origin, excess tries and oversized requests', async () => {
   assert.equal((await post('invalid')).status, 401)
   assert.equal((await post(env.SPRUNKI_PREVIEW_PASSWORD, 'https://example.org')).status, 403)
