@@ -49,10 +49,13 @@ try {
   await shot('city-land')
   await tool('buy')
   assert.equal((await town()).land, 1)
-  await tool('grab')
+  await tool('settings')
   await tool('names')
-  assert.equal(await p.getAttribute('#tool-grab', 'aria-pressed'), 'true')
   assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
+  await tool('build')
+  await p.dblclick('#tool-auto')
+  await tool('grab')
+  assert.equal(await p.getAttribute('#tool-grab', 'aria-pressed'), 'true')
   let grabbed = false
   // Look for any of the moving neighbours in the central streets.
   search: for (const y of [365, 404, 316, 383, 344, 300, 430]) {
@@ -79,14 +82,18 @@ try {
   await p.click('#games')
   await p.click('#city')
   await ready()
+  await tool('settings')
   assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
+  await tool('build')
   assert.match(await p.textContent('#city-ledger'), /9 beds/)
   assert.equal((await town()).land, 1)
   await p.reload()
   await p.click('#other')
   await p.click('#city')
   await ready()
+  await tool('settings')
   assert.equal(await p.getAttribute('#tool-names', 'aria-pressed'), 'true')
+  await tool('build')
   assert.match(await p.textContent('#city-ledger'), /9 beds/)
   await tool('land')
   assert.match(await p.textContent('#score'), /12 Sprunkis/)
@@ -104,10 +111,12 @@ try {
       const a = document.querySelector('#game-bar').getBoundingClientRect()
       const b = document.querySelector('#games').getBoundingClientRect()
       const tools = document.querySelector('#tools').getBoundingClientRect()
-      return { hud: a.right, nav: b.left, top: tools.top, bottom: a.bottom }
+      const buttons = Array.from(document.querySelectorAll('#tools button'), (el) => el.getBoundingClientRect())
+      const row = Math.max(...buttons.map((r) => r.top)) - Math.min(...buttons.map((r) => r.top))
+      return { hud: a.right, nav: b.left, top: tools.top, bottom: a.bottom, row }
     })
     assert.ok(
-      bounds.hud <= bounds.nav && bounds.bottom < bounds.top,
+      bounds.hud <= bounds.nav && bounds.bottom < bounds.top && bounds.row < 10,
       JSON.stringify({ width, height, bounds }),
     )
     if (width === 390) await shot('city-mobile')

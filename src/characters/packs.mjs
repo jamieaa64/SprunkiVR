@@ -103,7 +103,7 @@ const stories = [
   [
     'A mysterious visitor with a pale face. Put him on a pad to bring night to the meadow.',
     'Play the singers together to layer their loops.',
-    'Incredibox',
+    'Loop_(music)',
   ],
 ]
 const landmarks = [

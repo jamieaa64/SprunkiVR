@@ -1,8 +1,11 @@
+import { randomInt } from 'node:crypto'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { commands } from '../src/arcade/commands.mjs'
 
+const testPin = String(randomInt(10000, 100000))
+process.env.SPRUNKI_PREVIEW_PASSWORD = testPin
 const server = await preview({ preview: { host: '127.0.0.1', port: 4198 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -15,6 +18,10 @@ try {
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/dev-tools') {
+      assert.deepEqual(r.postDataJSON(), { pin: testPin })
+      return
+    }
     if (r.method() !== 'GET' || /skateboard|jummp|sprunkidev/i.test(r.url())) errors.push(r.url())
   })
   const tap = (id) => page.tap('#' + id)
@@ -30,6 +37,7 @@ try {
   }
   const unlock = async () => {
     for (const key of 'sprunkidev') await tap('letter-' + (key.charCodeAt(0) - 97))
+    await page.keyboard.type(testPin)
     await page.waitForSelector('#says aside')
   }
   const play = async () => {

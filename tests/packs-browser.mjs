@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
-const server = await preview({ preview: { host: '127.0.0.1', port: 4195 } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 4195, strictPort: false } })
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await b.newPage({ viewport: { width: 1360, height: 824 }, hasTouch: true })
@@ -28,7 +28,11 @@ try {
    return play.call(this,when,offset)
  }`,
   })
-  const click = (id) => page.locator('#' + id).click()
+  const click = async (id) => {
+    await page.locator('#' + id).click()
+    // A new game may still be loading its module after the click.
+    await page.locator('#library[aria-busy]').waitFor({state: 'detached'})
+  }
   const wait = (ms) => page.waitForTimeout(ms)
   const shot = async (id) => {
     if (process.env.ARCADE_PREVIEW)
@@ -48,6 +52,30 @@ try {
         ).album,
     )
   await page.goto(server.resolvedUrls.local[0])
+  const credits = page.locator('#credits')
+  const panel = page.locator('#credits-panel')
+  assert.match(await credits.innerText(), /Based on Sprunki by NyankoBfLol/)
+  assert.doesNotMatch(await credits.innerText(), /So Far So Good/)
+  await click('credits')
+  assert.ok(await panel.isVisible())
+  assert.match(await panel.innerText(), /So Far So Good created the music game that inspired Sprunki/)
+  assert.match(await panel.innerText(), /independent fan game based on Sprunki by NyankoBfLol/)
+  assert.equal(await panel.locator('a[href*="github.com"]').count(), 0)
+  assert.match(await panel.innerText(), /CC BY-SA 2.0/)
+  assert.match(await panel.innerText(), /GPL v2 or later/)
+  for (const [label, notice] of [
+    ['GPL v2 or later', 'GNU GENERAL PUBLIC LICENSE'],
+    ['Three.js · MIT', 'three.js authors'],
+    ['Fredoka · SIL OFL 1.1', 'SIL OPEN FONT LICENSE'],
+  ]) {
+    const url = await panel.getByRole('link', { name: label }).evaluate((link) => link.href)
+    assert.equal(new URL(url).origin, new URL(page.url()).origin)
+    const response = await page.request.get(url)
+    assert.ok(response.ok() && (await response.text()).includes(notice), label)
+  }
+  await page.keyboard.press('Escape')
+  assert.ok(await panel.isHidden())
+  assert.ok(await credits.evaluate((button) => button === document.activeElement))
   await click('cards')
   await wait(650)
   assert.equal(await page.locator('#card-19').count(), 0)
@@ -190,7 +218,7 @@ try {
   await page.reload()
   await click('cards')
   assert.equal((await saved()).xp, earned.xp)
-  assert.equal(await page.locator('#card-19').count(), 0)
+  assert.equal(await page.locator('#card-19').count(), 1)
   await click('album-back')
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)

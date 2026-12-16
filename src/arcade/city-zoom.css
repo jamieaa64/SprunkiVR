@@ -3,39 +3,69 @@
 }
 
 @media screen {
-  #city-zoom {
+  #city-zoom:not([hidden]) {
+    --key: clamp(38px, 6.5dvh, 47px);
     position: fixed;
     right: max(2.5vw, env(safe-area-inset-right), 10px);
-    top: calc(50dvh - 80px);
+    top: 50%;
+    transform: translateY(-50%);
     display: grid;
-    gap: 2px;
-    padding: 3px;
-    background: var(--ink);
-    border-radius: 26px;
-    box-shadow:
-      0 4px var(--ink),
-      0 8px #24314e40;
+    z-index: 2;
     touch-action: none;
+    pointer-events: auto;
+  }
+  #city-camera-pad:not([hidden]) {
+    position: absolute;
+    top: 50%;
+    right: -4px;
+    transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: repeat(4, var(--key));
+    gap: 4px;
+    background: var(--ink);
+    padding: 4px;
+    border-radius: 24px;
+    box-shadow: 0 4px #24314e40;
   }
   #city-zoom button {
+    cursor: pointer;
     padding: 0;
-    width: 46px;
-    height: 46px;
-    border: 0;
+    width: var(--key);
+    min-width: 0;
+    min-height: 0;
+    height: var(--key);
+    border: none;
     border-radius: 50%;
+    background: #fffaf0;
+    color: var(--ink);
     box-shadow: none;
-    font:
-      700 34px/1 Fredoka,
-      sans-serif;
+    font: 700 26px/1 system-ui, sans-serif;
     transform: none;
     touch-action: none;
   }
-  #city-zoom #city-zoom-in:enabled {
+  #city-zoom #city-zoom-toggle {
+    position: relative;
+    border: 3px solid var(--ink);
+    box-shadow: 0 3px var(--ink), 0 6px #24314e40;
+  }
+  #city-zoom #city-zoom-toggle[aria-expanded='true'] {
+    background: #ffda47;
+    border: 0;
+    box-shadow: none;
+  }
+  #city-zoom-toggle canvas {
+    width: 77%;
+    height: 77%;
+  }
+  #city-zoom #city-zoom-higher { grid-column: 1; }
+  #city-zoom :is(#city-zoom-right, #city-zoom-left, #city-zoom-higher, #city-zoom-lower) {
+    background: #bbebff;
+  }
+  #city-zoom :is(#city-zoom-out, #city-zoom-in):enabled {
     background: #ffe264;
   }
   #city-zoom #city-zoom-fit {
-    font-size: 16px;
-    height: 42px;
+    font: 700 15px/1 Fredoka, sans-serif;
     color: white;
     background: transparent;
   }
@@ -44,13 +74,8 @@
     color: #72778b;
     background: #e3e2ef;
   }
-  #city-zoom button:enabled:active {
-    transform: scale(0.91);
-  }
+  #city-zoom button:enabled:active { transform: scale(0.91); }
 }
-
 @media (orientation: portrait) {
-  #city-zoom {
-    top: max(12dvh, calc(70px + env(safe-area-inset-top)));
-  }
+  #city-zoom:not([hidden]) { top: max(22dvh, 160px); }
 }

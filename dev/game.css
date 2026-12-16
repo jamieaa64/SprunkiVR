@@ -1,21 +1,11 @@
-#dashboard {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  color: white;
+#choices.settings-page #dashboard {
   background: #5840aa;
-  height: auto;
-  font-size: clamp(12px, 2.4cqw, 19px);
-  padding: .5em 1em;
-  border-width: 2px;
+  color: white;
 }
-#open-panel {
-  width: 100%;
-  margin-top: 7px;
-  font-size: clamp(15px, 2.6cqw, 20px);
-  height: auto;
-  padding: .55em;
-  border-radius: 15px;
-  background: #ddd5ff;
-  color: #392375;
+#choices.settings-page:has(#dashboard) {
+  gap: 1.6cqw;
+}
+@media (orientation: landscape) {
+  .picking:has(#dashboard) h1 { display: none }
+  .shelf:has(#dashboard) { margin-top: 8vh; width: min(84dvh, 80vw, 790px) }
 }

@@ -1,0 +1,179 @@
+# Playing SprunkiVR
+
+The launcher supports mouse, keyboard, touch and WebXR. The standalone itch.io builds run in single-player mode and store progress separately for each game.
+
+## Players and local saves
+
+Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
+
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
+
+The web launcher stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles. City can also recover the first slot from local storage when that storage remains available.
+
+## Play together
+
+1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Use the same hosted site, or use any two of the Mac servers above on the same trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
+2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
+3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
+4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
+5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
+
+In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
+
+In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
+
+## Headphones and speakers
+
+Use the speaker button to mute or unmute. To change devices, open **Settings → Audio output** on the game menu before entering VR. Tap **Choose device** if your browser offers it, or select an available output from the list. **Test sound** plays a short chime and respects Mute. The selection applies to all games in the tab until you reload or choose **System default**. The game never saves or shares device names or IDs.
+
+Use HTTPS or localhost for the [browser’s output picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/selectAudioOutput). Desktop Firefox supports it. The game keeps microphone access blocked, so Chrome may only show **System default**. On Mac, choose your headphones in [System Settings → Sound → Output](https://support.apple.com/en-gb/guide/mac-help/mchlp2256/mac).
+
+## Vanilla Phase 1
+
+Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button opens the picker again. In VR, use **Shuffle**, **Games**, **Clear** and **Mute** beside the timer. Returning to the game preserves your mix. Use `?game=vanilla` to skip the picker.
+
+- Tap **Names** to show or hide the labels under the tiles in Vanilla and Dinosaur Jam. In VR, point at a character to see its name on the timer. This setting starts on and is saved per profile.
+- Drag a coloured icon onto a plus sign, or tap the icon or its name. A grey tile means the performer is on stage or visiting the meadow. Tap the performer to return it.
+- The first voice begins as soon as its sound is ready. A later voice waits for the next 4.8-second phrase. Watch the 16 ticks and countdown above the stage. A clock on the grey tile and a pulsing ring mark a queued voice. Remove a queued performer to cancel.
+- Drag between occupied spots to swap. Drop a fresh icon on an occupied spot to replace it. A full stage holds seven voices. Shuffle selects up to seven, the curved arrow clears the row and the speaker toggles mute. Muting preserves timing. Emptying the stage resets the clock.
+- Drop an icon or stage performer on the grass behind the stage to let them roam silently. A yellow circle previews the drop. Drag them back to a stage pad to play or tap them to return them to the tray. Shuffle leaves the meadow alone. Clear brings all icons home.
+- Visitors chat with J and E and occasionally with each other. Drop **Oren and Simon** onto the grass together. The best friends meet near the front, jump for a high five and make a gold star appear between them. Oren and Pinki sometimes share a kiss. Other Sprunkis wave, clap, dance or cheer during chats. Dragging either participant interrupts the meeting.
+- Drag J, E or the little T-rex along the far bank. Lift and flick to toss, or pause before letting go for a gentle landing. A throw can bounce off an edge or nudge another walker. Sprunkis can also slide and bounce when dropped onto the meadow. The dinosaur follows E. Their behaviour runs locally, stays silent and never occupies a music slot.
+- On a tablet, try landscape and tap the four corners for full screen. Tap again to exit. Browsers without page full screen get a compact layout and may retain their toolbars.
+
+## Dinosaur Jam
+
+Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](dinosaur-jam.pdf) to tick off all 19. The [spotting guide](dinosaur-reference.md) has museum links and pairs to compare. To play with zombie dinosaurs, enable **Phase 2 gore** in Parental Controls, then drag **Meteor** onto a **+**. The sun sets, the dinosaurs shamble to a lower tune and the meadow fills with fossils. Watch for broken teeth, stitched skin and ribs poking through. Take Meteor off the stage or clear the mix to bring back daylight. Shuffle never adds Meteor.
+
+Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. The big green Tyrannosaurus growls in key between stomps. Look for the smaller orange Velociraptor with swept feathers on shaker. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
+
+The cast and musical parts are in [dinosaurs.mjs](../src/characters/dinosaurs.mjs). The audio renders on demand in a worker.
+
+## My cards and resource packs
+
+Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dinosaurs in other games** or **Use Sprunkis in other games**. Either pack is playable from the start. The choice changes the cast of Blaster, Meadow Hop and City, keeping your town and upgrades. In two-player games the host picks the pack for the round. Each player keeps their own album.
+
+- Put a performer on a music pad, meet a new resident in City or hit an opponent in Blaster to earn their numbered card.
+- Rescue a zombie in Meadow Hop or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.
+- [Print all 40 cards](sprunkivr-cards.pdf) on five landscape A4 sheets. Cut them out or tick the boxes as you play. Each Sprunki card pairs a [community story](characters/README.md) with a Wikipedia fact about its sound. The dinosaur cards use [museum references](dinosaur-reference.md). In the PDF, tap a card for its source. Meteor is fictional.
+
+[Pack data](../src/characters/packs.mjs) keeps the card text, sources and saved slots together. [The model factory](../src/characters/resources.ts) supplies animated performers and lightweight crowd figures. Keep existing slots in order so saves still match. After changing the rigs, run `node scripts/dino-portraits.mjs` with Chrome installed to regenerate both packs’ day and night WebP sheets and the Dinosaur Jam cover.
+
+## Parental Controls
+
+**Phase 2 gore** and **Multiplayer** start off. The top-right **Settings** cog shows both switches. Each switch saves immediately for all three players in a browser cookie for up to one year. Turning off multiplayer disconnects an active session. Anyone who can solve the addition can change them.
+
+**Settings → Clear all game cookies** asks for confirmation before deleting all three profiles, saved progress, local towns, bakery designs, missed words and permissions on this site. It also signs out of the preview when used there. To keep your progress, turn the individual switches off instead.
+
+1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Close** to allow scary images and sounds.
+2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
+3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and choose **Close**. Clearing the stage alone keeps the current phase.
+
+Sprunki Blaster and Meadow Hop show a **Phase 2 required** lock while the setting is off. Choose a locked game to see a warning and the sum. Turn on the highlighted switch and choose **Close** to continue. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album on this site. Each player in a room needs permission on their own device. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+
+## Other Sprunki Games
+
+Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Meadow Hop. On Quest, point at the buttons and use the trigger or pinch.
+
+Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](../src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
+
+Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or **Right** with your left thumb. Tap **Jump** or **Pause** with your right thumb. In **Blaster**, steer in any direction and tap or hold on the arena to aim. On a **City** train or car ride, move the stick sideways to look around. Let go to centre the stick.
+
+- **Sprunki Blaster** has five waves of 6, 8, 10, 12 and 14 attackers. Move around the record arena with WASD, the left stick or **Move here**. Yellow pointers guide you to distant attackers. Choose **Auto fire** for automatic targeting or **Start wave** to aim with a tap or trigger. Space also targets the nearest attacker. Pause and choose **New run** to return to solo setup.
+  - **Everything open** lends you all four weapons. Toggle portraits to choose the attackers, or **Clear all** and pick a single favourite. In co-op, all characters attack and either player can pick the shared weapon. No profile purchases are available in a room.
+  - **Progression** starts with Plasma and one free friend (Fun Bot for Sprunkis). Only locked characters attack. Tap a portrait twice to spend gold and make a permanent friend. Each pack has a separate friend list. Once everyone is a friend, use Everything open to keep playing.
+  - **Plasma** plays single notes, **Spread** plays a fan of three, **Rapid** plays faster half-strength notes and **Chopper** sweeps through a group at close range. Bigger enemies have more health, move more slowly and show a health bar.
+  - The first group sings immediately. Watch the timer for new arrivals and transformed voices to join on the next 4.8-second loop. A character hit before its cue still gets a phrase while the round continues.
+  - Pick up a blue (10 XP), green (25 XP) or purple (100 XP) orb and a gold coin from each cleared opponent. Move closer to collect early. Distant orbs fly to the nearest hero. The first level costs 100 XP, the next 150, then 225. Surplus XP rolls over.
+  - Each level earns a skill point (SP) in Progression. Before picking a boost, tap a weapon twice to unlock and equip it. Spread and Rapid cost 1 SP each and Chopper costs 2. Unspent points reset each run. Weapons stay unlocked across packs and heroes on that profile.
+  - At each level-up, choose one of two illustrated boosts. **Chord** adds a note or widens the sweep, **Tempo** speeds up attacks, **Jet boots** add 20% movement speed and **Heart** restores a life. Either player can pick for the team. Boosts reset on a new run.
+  - Gold stays on each profile. Before a solo run or while paused, buy one extra heart per run for 10 gold. Multiplayer never spends gold.
+  - Card rank is permanent across heroes and packs. Clearing Phase 1 earns 1 rank XP. An opponent has a 35% chance of returning as a faster zombie with full health. Clearing it earns 2 more rank XP and a foil. Earn faster notes at 5 rank XP, quicker movement at 15, an extra heart at 30 and a second bounce at 50. The host’s rank sets the team bonuses.
+- **Meadow Hop** has four 43 m levels, Meadow, Eclipse, Crystal Caverns and Sunset Skies. Every run shuffles the full cast before any repeat. Gaps, heights, platform widths, note patterns, rest areas and patrol rhythms vary with the seed. The first patrol is audible from the starting ledge. Each enemy plays a synchronised loop that gets louder as your runner approaches and fades to silence at 11.6 m. Rescued friends follow silently. The host shares a seed so two players get the same route. Both start with ten shared lives. Jump on six roaming Phase 2 characters in each level to bring them back to Phase 1. They run after their rescuer and jump the gaps. E’s little T-rex follows her footsteps and jumps, including when you play together.
+  - Use A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+  - A side hit makes the runner flinch. Each new blue flag restores one life up to ten, once per team. A fall or a hit returns you to your own last flag with your friends.
+  - At the last island, your friends charge the top-hatted Mr Black. If nobody was rescued, three helpers join in. Once his mask and red markers appear, bounce on his head three times to open the portal. In the dinosaur pack, bounce on Meteor three times.
+  - Both runners must reach the open portal. The friends fly through and the team carries its lives, rescues and notes forward. The fourth portal ends the 172 m run. **Play again** generates a fresh first level.
+
+When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
+
+## Simon Says
+
+Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. **Clear** erases the current entry and retry prompt on every device.
+
+- With a physical keyboard, start typing anywhere on the play screen. The first letter goes straight into the spelling box.
+- Tablets and landscape phones have a split keyboard in the two bottom corners. Portrait phones use their normal keyboard.
+- On Quest, tap keys with either index finger. Lift your finger between letters. Pinch **Move** and drag the board to a comfortable position, then let go. With controllers, you can also aim and pull the trigger, or hold the trigger on **Move** to drag. Reopening the game resets the keyboard position.
+
+- Try **jump** for three jumps that get higher each time, or spell **jump once** or **jump twice** for an exact count. In **pop**, the performer swells up three times before bursting into coloured pieces and bouncing back together.
+- Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.
+- Try **puppy**, **elephant**, **peekaboo**, **birthday**, **blow bubbles**, **football** or **hug a teddy**.
+- Try **look** to scan the scene with binoculars, or **look left**, **look right**, **look up**, **look down** and **look behind**. Spell **speak** to get a “Hi! Hello!” in a toy voice. The greeting is synthesised on this device from a fixed set of sounds.
+- Try **balloon then bubble** to pump up and release a balloon, then blow soap bubbles through a wand.
+- Spell **die** for a cartoon tumble with X eyes and a tongue poking out. The performer grows wings and a halo, flies into the clouds and comes back.
+- Spell **decorate** to put baubles and a star on a Christmas tree. Try **wrap presents** or **wrap gifts** to fold the paper and tie two bows.
+- **Boo** makes the performer jump, cower and hide behind a starry blanket. **Peekaboo** still plays the hand game.
+- Spell **angry**, **sad**, **happy** or **scared** for a different expression and movement. Try **scared then happy**.
+- Spell **fight** to shadowbox with big red gloves, duck and celebrate. Try **pick nose** or **pick your nose** for a sneaky nose pick, a tissue and a good hand wash.
+- **Punch** winds up one oversized glove for a single punch. Try **punch twice** for two. **Headbutt** or **head butt** bounces a beach ball off the performer’s forehead.
+- **Butt** spins the performer round for a wiggle in starry shorts. **Tongue** makes a silly face with a three-beat “Nurr nurr nurrr!” in the toy voice. Try **wiggle your bum then stick your tongue out**.
+- **Throw** tosses a striped ball from one hand to the other. **Give** offers you a present. Try **wrap presents then give me a present**.
+- **Subscribe** plays a pretend video on a toy tablet. The performer taps the button and gives a thumbs-up in a shower of stars. Everything happens inside the game, with no account or real subscription.
+- **Star** takes the performer for a ride on a smiling shooting star and brings them back to the stage.
+- Spell **T-rex**, **T rex** or **trex** to put on a dinosaur costume. E’s little T-rex comes over, jumps at the roar and scampers away. **Dinosaur** and **dino** work too. **Roar** still plays the short solo roar.
+- **Energetic** sends the performer racing around the stage three times before a dizzy tumble. Try **run around in circles** or **zoomies**.
+- **Love** or **heart** makes a big red cartoon heart spring out of the performer's chest with each heartbeat. **Kiss** still blows a kiss.
+- The game recognises 101 actions and their aliases. It reads up to 120 characters and plays up to eight moves in order. A new routine replaces the old one. If no word matches, the text stays in the box for another try.
+- In multiplayer both characters share the stage. Each player directs their own performer. The game parses text locally and sends only the recognised move numbers to the other player. There is no free-text chat or external language service.
+- Playing earns Simon’s card, then each performer’s card when they take a command. The show always uses the original trio, whatever pack is selected for the other games.
+
+### Simon Says Cheat tools
+
+Outside a room, open **Settings → Cheat tools**. If the tools are locked, the server checks the five-digit code. Return to the game picker and open **Cheat tools → Simon Says**. Turning Cheat tools off stops recording and clears the in-memory session. The public site starts with Cheat tools off on each reload. This switch leaves parental controls unchanged.
+
+Spelling **sprunkidev** in **Players → Change name** opens the same PIN check, or the gallery if already enabled. Your saved initial stays the same. The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
+
+- The gallery lists every command. Choose **Show synonyms** for all accepted wording or **Jump to…** for a group. Pick Oren or Pinki, search for an animation or synonym and use **Loop** or **Replay**. Scroll the details to see longer lists. On Quest, use the arrows to change groups and **Synonyms** to page through every phrase.
+- Choose **Record misses** and press **Play** to record unanswered commands only. The switch starts off on each reload. Words that triggered an animation, including close matches, are excluded. On Quest, open **Logs & session** to switch on missed-word recording.
+- For all commands, open **Session → Start recording**, then return to Simon Says via **Play**. On Quest use **Logs & session → Session**. Recording starts off. It captures only submitted local commands and their outcomes. A recording indicator in the game lets you stop at any time. The latest 200 eligible submissions stay in memory in this tab until cleared or reloaded. Stopping leaves them available to review.
+- **Session → Close matches** turns on optional help for this tab until reload. The regular parser always runs first. If it finds nothing, the game checks related phrases such as *doze off* for *sleep* and unambiguous single edits or swapped letters such as *jupm* for *jump*. It skips short guesses and ties. A close match shows the action used and appears with ≈ in the recording. You can test a spelling in the gallery search without turning on help in play.
+- **Misses → By word** shows counts for the latest 100 distinct recorded misses. **Failed attempts** shows the last 500 eligible misses, newest first, including repeats. Past recordings remain available after you stop or reload.
+- **Clear list** asks before erasing either the session recording or both missed lists. The logs exclude common contact formats, markup and the unlock code. The missed lists store short phrases of up to five words and 48 characters, normalised to lower case. Avoid entering personal details.
+
+Simon Says words stay on this device. The Cheat tools keypad sends the PIN to this site for verification. Missed lists are shared across profiles in this browser for this site. The HTTP tablet address, HTTPS headset address and hosted site each have separate lists. If browser storage is blocked, the missed lists last until reload.
+
+## Sprunki City
+
+A new city starts with three Sprunkis, $135, a car and a train. The top bar shows the budget, the next tax payment and what the town needs. Each new arrival needs a bed, a job and somewhere to have fun near home. Try **Fun → Fountain** just to the right of the lower left house. Watch for yellow rings around the homes it will reach. That spot can attract a sixth resident and open the first land sale.
+
+- **Click** is the default. Drag the ground to pan or drag a neighbour, E or J. Flick to toss them. Tap a vehicle to ride. Double-tap a finished house, bakery or office to enter. Right-click the map or tap a selected building tool again to return to Click.
+- Double-click **Click** or tap its arrow for **Move** (pan only), **Grab**, **Use** (enter with one tap) or **Ride**. In VR, press the trigger twice on Click.
+- Open **Zones** for homes, jobs and parks. **Fun** and **Transit** have their own menus. Open the City settings cog for Names, Info, Dinos and Reset view.
+- In a **house**, walk with WASD, the arrows or the stick. Drag the scene to look up, down or around, or choose **Turn**. Try the cooker, lights, TV, taps and bathroom fixtures. Pick up individual books, pillows, toys and kitchen items, then flick to throw. Find the smiling star on the little stand to the right of the rug. Shake it to scatter loose items. Grab an item and follow the arrow until its glowing outline comes into view. Release when it snaps into place. Each item you tidy earns the city $1 or $2, with a 5% chance of $3 and a longer fanfare. Residents also help but only your own tidy-ups pay. Residents cook, read, dance, watch TV, sleep and help tidy up. Tap the front door or choose **Leave house** to return to town.
+- **Help wanted** at the back of the bakery brings you to the decorating counter. Pick a cupcake or biscuit. Drag a round, heart, star or flower cutter onto the treat and release, or tap the cutter and then the treat. The biscuit keeps the icing inside the outline and any toppings whose centres land inside. The curved arrow undoes the cut and brings back the scraps.
+- Pick one of 12 icing pots and a piping width, then drag across the treat. Each stroke builds on the last. Choose a topping and tap to place it. In VR, look down at the counter and use the controller trigger to select, pipe or move a cutter. The curved arrow undoes a gesture, the bin clears the current shape and the X returns to the shop. The green arrow sends the treat jumping to the baker for a taste.
+- **Cupcake shop** starts with three house flavours. Each cupcake you send goes on the gold plate, moving older designs along. Your profile remembers the last three on this device. Biscuits leave the display alone. Tap the register to ring it and watch a worker close the drawer. Visiting customers spend $2 each, which goes into the city budget.
+- **Pick up a cupcake** for $2. Drag down towards yourself or pull your VR controller closer to eat. Release over a worker to share. Flick it across the room or leave it on a counter. You can grab it again for free. Leave it on the floor and a worker will put it in the bin. Hover over the star handle to see how to shake it.
+- **Jobs** plots with a loaf on the roof are bakeries. Staff use the till, bake, weigh ingredients and restock shelves. The blue office with a pencil on its roof has designers who type, sketch, print and draw. Try the equipment and tidy scattered objects just as you would at home. Portraits feature the household or staff assigned to that address. Décor takes its colours from their cards. Look for personal belongings on the play mat, including Oren’s stereo, Raddy’s trophy and Clukr’s wind-up robot. An unoccupied building has a visiting helper.
+- Scroll to tilt, scroll sideways or hold Shift while scrolling to turn, and use Ctrl with the wheel to zoom. Swipe two fingers sideways to rotate around the centre or vertically to tilt. A two-finger tap turns 45°. Pinch to zoom and twist to rotate. Hold both Quest grip buttons and move or twist the controllers together. Open the camera button on the right for pan, turn, tilt and zoom buttons. Choose **Reset view** in City settings or tap the zoom number to face the original district at 1×.
+- **Info** cycles through Hover, Off and On. Houses show a person for each assigned bed and a bed for each vacancy. Shops and attractions show how many places are taken. **Names** labels residents. **Dinos** mixes Sprunkis and dinosaurs in the same 19 resident slots. Turn it off to use your selected card pack again.
+- **Homes** cost $12 for two beds. **Jobs** builds a $16 bakery or office with three jobs. The plot decides which one. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
+- **Fun** shows five attractions. The basic park is under **Zones**. The duck pond has swimming ducks, the carousel has little dinosaurs, and the observatory turns its telescope. Every attraction except the basic park gives nearby homes a third bed. Use **Erase** to clear a tile. Removing the last qualifying attraction in range also removes the upgrade.
+
+| Attraction | Cost | Places | Range in tiles |
+| --- | ---: | ---: | ---: |
+| Park | $10 | 5 | 4 |
+| Duck pond | $28 | 4 | 3 |
+| Fountain | $54 | 5 | 4 |
+| Carousel | $72 | 7 | 5 |
+| Big wheel | $95 | 9 | 5 |
+| Observatory | $135 | 12 | 6 |
+
+- **Fun → Goals** has six one-time prizes worth $530 in total. Tap an unfinished goal for a clue or a yellow goal to collect its prize. Try building a duck pond next to the lower left house for the $20 Duck club prize. Completed buildings count toward goals. Each profile remembers which prizes you have collected.
+- E and J visit town with E’s little T-rex. Residents run, chat, jump and show their moods between trips to work, parks and home. Picking one up interrupts the gesture.
+- **Taxes** arrive every eight seconds. Each worker with a home pays $2, plus $1 for a local leisure spot and $1 for an upgraded home. If all income stops and you cannot afford the missing house or shop, the city gets a small grant to rebuild.
+- **Land** highlights the next 13 × 11 district. Choose **Buy land** at six residents for $100 and again at twelve for $240. Further sales unlock at 14 through 19 residents. Eight purchases complete a 3 × 3 map with 1,287 plots. Build roads and tracks across the boundaries.
+- Use **Click** or **Grab** to pick up a neighbour and drop them on a house with a free bed to move them in. Drop them on an empty car or train to drive for 12 seconds. Release gently elsewhere to put them down or flick to throw. On Quest, hold the trigger or pinch, then let go.
+- **Transit** has roads, rails, cars and trains. Drag to lay a route and put a vehicle on a matching tile. A train pulls two coaches as it travels. Tap a vehicle in **Click** or choose **Ride** to pick a car or train. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
+
+Each profile saves edits, home choices, view preferences, money, land, construction progress and the tax timer. The town also saves every five seconds during play. Older towns keep the centre district and receive a full district for each previous land purchase. Slot 1 imports the original local storage town and keeps that copy up to date.

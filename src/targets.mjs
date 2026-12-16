@@ -145,6 +145,8 @@ export function includesAsset(id, file) {
   if (/^(band|phase2)\/\d+-[01]\.wav$/.test(file)) return !!target.music
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
+    file === 'licences/three.txt' ||
+    file === 'licences/fredoka.txt' ||
     file === 'band/available' ||
     file === 'phase2/15-0.svg' ||
     /^(dinosaurs|sprunkis)(-night)?\.webp$/.test(file)

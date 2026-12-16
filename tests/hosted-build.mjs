@@ -29,6 +29,7 @@ try {
     'scripts/release-boundary.mjs',
     'package.json',
     'index.html',
+    'LICENSE.txt',
     'tsconfig.json',
     'vite.config.mjs',
     'vercel.json',

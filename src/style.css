@@ -478,7 +478,7 @@ h2 {
 .picking nav {
   width: 100%;
 }
-.picking #output {
+.picking #sound {
   margin-right: auto;
 }
 .picking h1 {
@@ -701,7 +701,40 @@ h2 {
 }
 .version {
   font-size: clamp(12px, 2.2cqw, 18px);
-  margin-top: 3cqw;
+  margin-top: 1.6cqw;
+}
+#credits:not([hidden]) {
+  margin: 2.4cqw auto 0;
+  padding: 0;
+  height: auto;
+  min-height: 32px;
+  gap: 0.2em 0.8em;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: clamp(12px, 2.2cqw, 16px);
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+#credits span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+#credits-panel {
+  width: min(490px, 92vw);
+  max-width: 92vw;
+  max-height: 88dvh;
+  padding: clamp(16px, 4vw, 28px);
+  font-size: clamp(15px, 2.2vh, 18px);
+  line-height: 1.4;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#credits-panel a {
+  color: #5132a6;
+}
+#credits-panel p:last-child {
+  margin-bottom: 0;
 }
 .shelf {
   width: min(94vw, 83vh, 840px);
@@ -802,13 +835,12 @@ h2 {
   .picking h1 {
     top: 10vh;
   }
-  .picking nav button:not(#vr):not(#output) {
+  .picking nav button:not(#vr):not(#sound):not(#settings) {
     display: none;
   }
 }
 @media (max-width: 640px), (max-height: 470px) {
   .arcade:not(.picking) #help,
-  .arcade:not(.picking) #output,
   .arcade:not(.picking) #sound,
   #game-title {
     display: none;
@@ -834,9 +866,24 @@ h2 {
     top: 4vh;
   }
 }
+/* Keep the logo above the picker when the credits wrap on small screens. */
+@media (max-width: 990px) {
+  .picking:has(#credits:not([hidden])) h1 {
+    top: 3vh;
+    font-size: min(8.2vh, 10vw);
+  }
+}
 @media (max-width: 640px) and (orientation: portrait) {
   .picking h1 {
     top: 19vh;
+  }
+  .picking:has(#credits:not([hidden])) h1 {
+    top: clamp(9vh, 36vh - 51vw, 19vh);
+    font-size: min(7vh, 12.5vw);
+  }
+  .shelf:has(#credits:not([hidden])) {
+    width: min(94vw, 53dvh);
+    margin-top: 12vh;
   }
   #choices.collection {
     grid-template-columns: 1fr;
@@ -906,7 +953,12 @@ h2 {
   display: none;
 }
 @media (max-width: 580px) and (orientation: portrait) {
-  .categories button {
+  .categories {
+    gap: 1.9%;
+  }
+  .categories button,
+  .categories #players {
+    flex: 1 1 auto;
     font-size: 3.35cqw;
     line-height: 1.04;
   }
@@ -1298,3 +1350,76 @@ body[data-game='dino'] #names.full .name {
   height: 10cqw;
 }
 #info button { margin-top: 1rem }
+
+/* The same shelf hosts the game picker, adult check and settings. */
+#settings[aria-pressed='true'] { background: #ffe266; }
+#explain:not([hidden]) {
+  display: grid;
+  gap: 0.35em;
+  font-size: clamp(14px, 3.1cqw, 24px);
+  line-height: 1.16;
+  background: #fff6da;
+  border: 0.48cqw solid var(--ink);
+  border-radius: 3cqw;
+  padding: 1.55cqw 2.3cqw;
+  margin-bottom: 2.4cqw;
+}
+#explain strong { color: #5434a2; }
+#choices.collection .phase-locked small {
+  background: #ffe2a3;
+  color: #59320e;
+  border-radius: 2em;
+  padding: .36em .62em;
+  line-height: 1;
+  font-size: 2.25cqw;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 0.45em;
+}
+.phase-locked small::before {
+  content: '';
+  width: 0.8em;
+  height: 1em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 20' xmlns='http://www.w3.org/2000/svg'%3E%3Crect y='8' width='16' height='12' rx='3'/%3E%3Cpath d='M3 9V6a5 5 0 0110 0v3' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#choices.parents .required-setting {
+  position: relative;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.04;
+  height: 12cqw;
+}
+.required-setting small { font-size: .67em; }
+.required-setting[aria-pressed='false'] { background: #ffdc64; }
+.required-setting[aria-pressed='false']::before {
+  content: '➜';
+  position: absolute;
+  left: 5%;
+  font-size: 1.5em;
+}
+#choices.settings-page:has(#output) { gap: 2.2cqw; }
+@media (max-width: 990px) {
+  body.picking:has(#choices.settings-page) h1 { display: none; }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  #choices.settings-page:has(#output) button { min-height: 44px; }
+}
+#choices.settings-page #output { display: flex; align-items: center; gap: 0.45em; }
+#output svg { width: 1.1em; height: 1.1em; }
+#choices.settings-page button { height: 8.4cqw; font-size: 3.5cqw; }
+#choices.settings-page #settings-clear { background: #ffded4; }
+#choices.settings-page #settings-confirm { background: #ffb2a6; }
+#choices.settings-page :is(#settings-cancel, #settings-back) { background: #ffe266; }
+@media (orientation: portrait) {
+  #choices.collection .phase-locked small { font-size: 3.45cqw; }
+  #choices.parents button, #choices.parents .required-setting { min-height: 51px; }
+  #choices.parents button { font-size: 4.5cqw; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body.picking:has(#explain:not([hidden])) h1 { display: none; }
+  .shelf:has(#explain:not([hidden])) { margin-top: 3vh; width: min(85dvh, 75vw); }
+  #explain:not([hidden]) { font-size: 3.5cqw; }
+}

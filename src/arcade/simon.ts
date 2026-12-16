@@ -107,6 +107,10 @@ export function simon(scene: T.Scene, base: Omit<Parts, 'pack'>) {
   // Keep the spelling log for this tab, independent of the lifetime of the stage.
   const misses = missedWords()
   const session = sessionLog()
+  document.addEventListener('sprunkivr:dev-off', () => {
+    session.recording = session.recordingMisses = session.assist = false
+    session.clear()
+  })
   return (who: Star, studio: boolean) => createShow(scene, base, misses, session, who, studio)
 }
 

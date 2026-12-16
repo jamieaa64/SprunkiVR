@@ -29,6 +29,8 @@ try {
     execFileSync('unzip', ['-q', zip, '-d', path])
     const files = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n')
     assert.ok(files.includes('index.html'))
+    for (const licence of ['three', 'fredoka'])
+      assert.ok(files.includes('licences/' + licence + '.txt'))
     assert.ok(!files.some((f) => /emulator|dashboard|__dev|\.map$/.test(f)))
     const scripts = files.filter((f) => f.endsWith('.js'))
     for (const f of scripts) {
@@ -63,7 +65,10 @@ try {
     const game = id === 'all' ? 'vanilla' : id
     await page.waitForSelector('#' + game)
     if (id !== 'all') assert.equal(await page.isVisible('#other'), false)
-    assert.equal(await page.isVisible('#dashboard'), false)
+    await page.click('#settings')
+    await page.waitForSelector('#settings-phase')
+    assert.equal(await page.locator('#dashboard,#settings-dev,#settings-multi').count(), 0)
+    await page.click('#settings-back')
     await page.click('#' + game)
     if (['hop', 'blaster'].includes(game)) {
       const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)

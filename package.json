@@ -1,6 +1,7 @@
 {
   "name": "sprunki-vr",
   "private": true,
+  "license": "GPL-2.0-or-later",
   "version": "0.2.0",
   "type": "module",
   "scripts": {
@@ -22,6 +23,7 @@
     "test:dashboard": "node tests/dashboard.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:hosts": "node tests/preview-pin.mjs && node tests/hostnames.mjs",
+    "test:settings": "node tests/launcher-settings.mjs",
     "test:audio": "node tests/audio-output.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
     "test:blaster": "node tests/blaster.mjs",

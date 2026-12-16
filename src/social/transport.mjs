@@ -9,3 +9,9 @@ export function localAddress(host, port = '') {
   const [a, b] = parts.map(Number)
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
 }
+
+// The dashboard has a narrower address list than multiplayer. Match only
+// literal IPv4 addresses, never a domain that happens to start with one.
+export function dashboardAddress(host) {
+  return host === '127.0.0.1' || /^192\.168\.0\.(?:0|[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])$/.test(host)
+}

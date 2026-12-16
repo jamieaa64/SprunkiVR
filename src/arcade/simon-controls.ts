@@ -1,3 +1,4 @@
+import { dashboardAddress } from '../social/transport.mjs'
 import { commandDetails, phrases } from './command-details'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
@@ -228,7 +229,7 @@ export function showControls(
     find('strong').textContent = names[star] + '  •  ' + cmd.name + '  ·  ' + cmd.duration + 's'
     const details = find('.says-details')
     commandDetails(details, cmd)
-    if (__LOCAL_DEV__ && document.getElementById('dashboard')) {
+    if (__LOCAL_DEV__ && dashboardAddress(location.hostname)) {
       const link = document.createElement('a')
       link.href = '/__dev/#animations/' + encodeURIComponent(cmd.name)
       link.textContent = 'Open in Dev tools ↗'

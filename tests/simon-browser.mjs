@@ -1,9 +1,12 @@
+import { randomInt } from 'node:crypto'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { commands, groups, sequence } from '../src/arcade/commands.mjs'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
+const testPin = String(randomInt(10000, 100000))
+process.env.SPRUNKI_PREVIEW_PASSWORD = testPin
 const server = await preview({ preview: { host: '127.0.0.1', port: 4196 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -11,6 +14,10 @@ try {
   const errors = []
   const sent = []
   page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/dev-tools') {
+      assert.deepEqual(r.postDataJSON(), { pin: testPin })
+      return
+    }
     if (r.method() !== 'GET' || r.url().includes('skateboard')) sent.push(r.url())
   })
   page.setDefaultTimeout(9000)
@@ -240,6 +247,8 @@ try {
   for (const key of [...sequence.slice(0, -1), 'x']) await page.keyboard.press(key)
   assert.ok(await page.locator('#vanilla').isVisible())
   for (const key of sequence) await page.keyboard.press(key)
+  await page.keyboard.type(testPin)
+  await page.waitForSelector('#says aside')
   assert.equal(await game(), 'studio')
   await wait(353)
   await shot('studio-phone')
@@ -288,7 +297,7 @@ try {
   await click('games')
   await click('regular')
   await click('version')
-  assert.ok(await page.locator('#secret-pad').isVisible())
+  assert.ok(await page.locator('#dev-gallery').isVisible())
   assert.equal(await page.locator('#says aside').isVisible(), false)
   await page.reload()
   await click('other')
@@ -300,6 +309,8 @@ try {
   await click('regular')
   await click('version')
   for (const key of sequence) await page.locator('#secret-pad [aria-label="' + key + '"]').tap()
+  await page.keyboard.type(testPin)
+  await page.waitForSelector('#says aside')
   assert.equal(await game(), 'studio')
   await click('says-missed')
   assert.equal(await missed.first().textContent(), 'skateboard×2')

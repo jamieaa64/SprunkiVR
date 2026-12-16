@@ -230,6 +230,52 @@ export function profiles(doc = document, target = '') {
   }
   return {
     list,
+    get permissions() {
+      const value = read('sprunkivr_controls')
+      return { phase: value?.phase === true, multiplayer: value?.multiplayer === true }
+    },
+    savePermissions(phase, multiplayer) {
+      return write('sprunkivr_controls', {
+        phase: phase === true,
+        multiplayer: multiplayer === true,
+      })
+    },
+    clearGameData() {
+      let ok = true
+      if (!target) {
+        try {
+          for (const name of [
+            'sprunkivr_controls',
+            'sprunkivr_slot',
+            ...list.map((_, i) => key(i)),
+          ]) {
+            doc.cookie =
+              name +
+              '=; Max-Age=0; Path=/; SameSite=Strict' +
+              (doc.location.protocol === 'https:' ? '; Secure' : '')
+            if (doc.cookie.split('; ').some((c) => c.startsWith(name + '='))) ok = false
+          }
+        } catch {
+          ok = false
+        }
+      }
+      try {
+        const storage = doc.defaultView?.localStorage
+        if (storage)
+          for (let i = storage.length - 1; i >= 0; i--) {
+            const k = storage.key(i)
+            if (
+              target
+                ? k?.startsWith(prefix)
+                : k?.startsWith('sprunkivr.') && !k.startsWith('sprunkivr.itch.')
+            )
+              storage.removeItem(k)
+          }
+      } catch {
+        ok = false
+      }
+      return ok
+    },
     get active() {
       return active
     },

@@ -105,6 +105,7 @@ try {
     if (id !== 'city') await click('hero-E')
     await enter(id)
     if (id === 'city') {
+      await page.dblclick('#tool-auto')
       await click('tool-ride')
       await click('tool-rideTrain')
       await enter('Train ride')

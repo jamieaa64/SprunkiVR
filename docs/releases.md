@@ -2,7 +2,7 @@
 
 Use the checkout containing the code you want to build. In that directory run `npm ci` once, then `npm run dev`. To keep two versions open, run `npm run dev -- --port 5188` in the second checkout.
 
-1. Open the printed address on the Mac, choose **Dev tools ↗** and check the branch and short commit. A build includes uncommitted edits if present. Commit the desired source first for a reproducible revision.
+1. Open the printed address on the Mac, choose **Settings → Dev tools ↗** and check the branch and short commit. A build includes uncommitted edits if present. Commit the desired source first for a reproducible revision.
 2. Open **Builds** and choose **All games** or one title. Enter a version such as `0.2.0-rc1` and choose **Copy command**. The version labels the archive and release record. It leaves the repository version unchanged.
 3. Paste the command into Terminal on the Mac. It changes to the selected checkout, type-checks the project, prepares a production build, verifies the ZIP and prints its full path. From this checkout you can also run `npm run zip -- bakery 0.2.0-rc1` directly. Replace bakery with all, vanilla, dino, simon, blaster, hop or city as needed.
 4. Open **Builds** at the 127.0.0.1 address printed by the dev server. History refreshes every few seconds while the page is visible. Choose **Download ZIP** on the completed entry, or use the original file from the displayed folder. On itch.io, create or edit your HTML game and upload that ZIP. Select the browser-playable file and preview the game in the embed. Keep the previous ZIP until you are happy with the replacement. See the [itch.io HTML5 guide](https://itch.io/docs/creators/html5).
@@ -22,7 +22,7 @@ The dashboard has no ZIP creation endpoint. Copying a command does not run it. D
 
 ## Keeping the dashboard local
 
-Only a Vite development server loads the dashboard plugin. Local preview and build commands disable the dashboard link and emulator at compile time. The local server checks the socket, Host and Origin and restricts writes to the serving Mac. Use trusted Wi-Fi only for LAN development.
+Only a Vite development server loads the dashboard plugin. Local preview and build commands disable the dashboard link and emulator at compile time. The link requires a literal address of `127.0.0.1` or `192.168.0.*`. The dashboard checks the server and client addresses, Host and Origin. Only the serving Mac can make changes. ZIP commands and downloads require `127.0.0.1`. Use trusted Wi-Fi only for LAN development.
 
 The repository config selects `dist` for hosted output and excludes the dashboard sources through `.vercelignore`. Hosted middleware returns 404 for `/dev` and `/__dev` paths, even on staging. Vite rejects starting the development server when hosted environment flags are present. The normal build also works with those flags absent.
 
@@ -69,4 +69,4 @@ npm run test:hosted-build
 
 The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and WAV requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test runs the CLI in an isolated release folder, downloads its ZIP and checks the local upload log. The hosted build test builds a temporary copy with the dashboard and ZIP scripts physically absent. None contacts itch.io.
 
-Before integration, commit local work and rebase the isolated feature branch onto the latest agreed City commit. Rerun the checks plus the game and multiplayer tests touched by upstream changes. Keep the existing domain and PIN settings until the staging switch is authorised.
+After integrating upstream changes, rerun the release checks and the relevant game and multiplayer tests.

@@ -11,7 +11,7 @@ const blue = '#478be9',
 
 // Each stamp is drawn once when its button is created. Reuse those pixels on
 // the XR panel so the same symbols work without DOM overlays or system emoji.
-function stamp(id: string) {
+export function stamp(id: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 144
   canvas.setAttribute('aria-hidden', 'true')
@@ -41,6 +41,31 @@ function stamp(id: string) {
     }
   }
   switch (id) {
+    case 'zones':
+      c.drawImage(stamp('shop'), 15, 1, 28, 28)
+      c.drawImage(stamp('home'), 0, 12, 33, 33)
+      c.drawImage(stamp('park'), 24, 20, 24, 26)
+      break
+    case 'settings':
+      for (let i = 0; i < 8; i++) {
+        c.save()
+        c.translate(24, 24)
+        c.rotate(i * Math.PI / 4)
+        path('M-4 -13L-4 -21H4L4 -13Z', blue)
+        c.restore()
+      }
+      dot(24, 24, 16, sky)
+      dot(24, 24, 8, paper)
+      break
+    case 'move':
+      path('M24 2L33 12H27V21H36V15L46 24L36 33V27H27V36H33L24 46L15 36H21V27H12V33L2 24L12 15V21H21V12H15Z', sky)
+      break
+    case 'use':
+      path('M7 43V6H38V43Z', paper)
+      path('M7 6L26 11V46L7 43Z', gold)
+      dot(20, 29, 2, paper, 1.8)
+      path('M46 19H38V14L29 23L38 32V27H46Z', mint, 2)
+      break
     case 'auto':
       path('M8 4L40 22L27 25L36 39L28 44L19 29L10 39Z', paper, 3.3)
       path('M14 14L15 26L19 22L25 21Z', sky, 0)
@@ -228,6 +253,14 @@ export function cityButton(el: HTMLButtonElement, id: string, label: string, val
   el.title = el.dataset.caption!.replace('\n', ' · ')
   el.setAttribute('aria-label', el.title)
   el.replaceChildren(stamp(id.replace(/^award-/, '')), name)
+  if (id === 'auto') {
+    el.title = 'Click · Double-tap for Move, Grab, Use and Ride'
+    el.setAttribute('aria-description', el.title)
+    const more = document.createElement('b')
+    more.className = 'city-more'
+    more.setAttribute('aria-hidden', 'true')
+    el.append(more)
+  }
   if (value) {
     const badge = document.createElement('small')
     badge.textContent = value

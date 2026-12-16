@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, floor, vec } from './common'
 import { cols, rows } from './town.mjs'
+import { stamp } from './city-tools'
 import './city-zoom.css'
 
 const stops = [1 / 3, 0.5, 0.75, 1, 1.5, 2, 3, 4]
@@ -66,6 +67,16 @@ export function cityZoom(
     },
     { passive: false },
   )
+  // Keep the camera launcher stationary while the controls open to its left.
+  const pad = document.createElement('div')
+  pad.id = 'city-camera-pad'
+  panel.append(pad)
+  function toggleCamera(open: boolean) {
+    pad.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.title = open ? 'Hide camera controls' : 'Show camera controls'
+    toggle.setAttribute('aria-label', toggle.title)
+  }
   function button(id: string, label: string, text: string, action: () => void) {
     const el = document.createElement('button')
     el.id = 'city-zoom-' + id
@@ -75,11 +86,27 @@ export function cityZoom(
     el.onclick = () => {
       if (!touches.size) action()
     }
-    panel.append(el)
+    pad.append(el)
     return el
   }
+  const toggle = button('toggle', 'Camera controls', '', () => toggleCamera(pad.hidden))
+  toggle.append(stamp('reset'))
+  toggle.setAttribute('aria-controls', pad.id)
+  panel.append(toggle)
+  toggleCamera(false)
+  function nudge(x: number, z: number) {
+    pan(vec(x, 0, z).applyAxisAngle(axis, yaw).multiplyScalar(1.3 / zoom))
+  }
+  button('left', 'Turn left', '↶', () => rotate(-Math.PI / 8))
+  button('north', 'Pan up', '↑', () => nudge(0, -1))
+  button('right', 'Turn right', '↷', () => rotate(Math.PI / 8))
   const more = button('in', 'Zoom in', '+', () => setZoom(stops.find((v) => v > zoom) ?? maxZoom))
+  button('west', 'Pan left', '←', () => nudge(-1, 0))
   const fit = button('fit', 'Reset camera', '', reset)
+  button('east', 'Pan right', '→', () => nudge(1, 0))
+  button('higher', 'Higher angle', '⇈', () => { tilt = Math.min(0.51, tilt + 0.12) })
+  button('south', 'Pan down', '↓', () => nudge(0, 1))
+  button('lower', 'Lower angle', '⇊', () => { tilt = Math.max(-0.47, tilt - 0.12) })
   const less = button('out', 'Zoom out', '−', () =>
     setZoom(stops[stops.findIndex((v) => v >= zoom) - 1] ?? 1),
   )
@@ -224,7 +251,10 @@ export function cityZoom(
 
   function show(on: boolean) {
     if (panel.hidden === !on) return
-    if (!on) cancel()
+    if (!on) {
+      cancel()
+      toggleCamera(false)
+    }
     panel.hidden = !on
   }
   function frame(eye: T.Vector3, look: T.Vector3) {

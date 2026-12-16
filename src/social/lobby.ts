@@ -197,7 +197,7 @@ export function lobby(
               ? room.relay
                 ? 'Private relay  •  two players'
                 : 'Direct Wi-Fi  •  play with people you trust'
-              : 'Multiplayer is off'),
+              : 'Multiplayer is off · Enable in Settings'),
         20,
         443,
         1160,
@@ -207,7 +207,7 @@ export function lobby(
         39,
       )
       if (!multiplayer()) {
-        card('player-controls', 'Parental Controls', 20, 565, 1160, 132, sunny, controls)
+        card('player-controls', 'Multiplayer settings', 20, 565, 1160, 132, sunny, controls)
         return items
       }
       card('create', 'Create Server', 20, 565, 566, 132, sunny, () => {

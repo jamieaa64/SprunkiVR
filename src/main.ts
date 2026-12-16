@@ -1,5 +1,6 @@
 import { releaseGraphics } from './release-graphics'
 import './style.css'
+import codeLicence from '../LICENSE.txt?url'
 import { fullscreen } from './fullscreen'
 import * as T from 'three'
 import { runtime, stageNear } from './runtime'
@@ -32,6 +33,7 @@ import { tracking } from './tracking'
 import { makeTimer } from './timer'
 
 const element = (id: string) => document.getElementById(id)!
+element('code-licence').setAttribute('href', codeLicence)
 const hint = element('hint')
 const dialog = document.querySelector('dialog')!
 function show(title: string, text: string) {
@@ -519,6 +521,12 @@ async function start() {
       }
     | undefined
   restore()
+  if (menu.phaseAllowed) {
+    // A direct Vanilla URL skips the picker's prepare step on reload.
+    if (__GAME__ === 'all' && !menu.open) vanillaStage = await import('./nightscape')
+    enabled = true
+    blackTile()
+  }
   layout()
   function grab(id: Control, ray: T.Ray) {
     if (drag) return
@@ -819,7 +827,7 @@ async function start() {
           (dino
             ? 'Dinosaur Jam uses invented calls. With Phase 2 allowed, put Meteor on stage for zombie dinosaurs. Take it off for daylight. Tap the green sound button to switch between Calls, Music and Blend. Each dinosaur has its own instrument.'
             : band.original
-              ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage. Sprunki by NyankoBfLol.'
+              ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage. SprunkiVR is based on Sprunki by NyankoBfLol.'
               : 'Built-in synths'),
     )
   const audioMode = element('dino-sound')
