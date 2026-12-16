@@ -479,7 +479,7 @@
   bottom: 12px;
 }
 
-/* Two five-column pads leave the centre of the stage clear. */
+/* Half-key columns let the home row sit between the keys above it. */
 .says-thumbs {
   position: absolute;
   inset-inline: max(1vw, env(safe-area-inset-left)) max(1vw, env(safe-area-inset-right));
@@ -489,7 +489,7 @@
 }
 .says-thumbs > div {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: 0.36em 0.2em;
   font-size: clamp(16px, 2vw, 24px);
   /* Leave the centre field clear of both pads, even beside a phone notch. */
@@ -501,6 +501,8 @@
   touch-action: none;
 }
 #says .says-thumbs button {
+  grid-column: span 2;
+  min-width: 0;
   background: #fffdf5;
   height: clamp(39px, 6vw, 57px);
   border: 0;
@@ -510,8 +512,15 @@
   font-weight: 600;
   touch-action: none;
 }
+#says .says-thumbs button:nth-child(6) {
+  grid-column: 2 / span 2;
+}
+/* Z starts under W. The remaining letters continue with B under Y. */
+#says .says-thumbs > div:first-child button:nth-child(11) {
+  grid-column: 3 / span 2;
+}
 #says .says-thumbs .says-space {
-  grid-column: span 3;
+  grid-column: span 5;
   background: var(--mint);
 }
 #says .says-thumbs [aria-label='Delete'] {
@@ -587,7 +596,6 @@
   }
   #says .says-thumbs button {
     height: var(--key-height);
-    min-width: 0;
     border-radius: 0.52em;
   }
   #says.split-keys form {

@@ -415,7 +415,8 @@ export function showControls(
       if (unlocked) pill('Cheats', 884, 18, 176, 92, yellow, () => setGallery(true))
       pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')
       ;['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
-        const offset = 20 + (10 - row.length) * 70.5
+        // Each row starts half a key farther right, matching the touch pads.
+        const offset = 20 + j * 70.5
         for (const [i, k] of [...row].entries())
           pill(k, offset + 141 * i, 124 + j * 119, 130, 108, white, () => type(k.toLowerCase()))
       })

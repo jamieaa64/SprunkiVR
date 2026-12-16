@@ -131,6 +131,15 @@ try {
     assert.ok(left.right < right.left && left.left >= 0 && form.top >= 0)
     assert.equal(await page.getAttribute('#says-input', 'inputmode'), 'none')
     assert.equal(await page.locator('.says-thumbs button:visible').count(), 28)
+    const centres = await page.locator('.says-thumbs button').evaluateAll((keys) =>
+      Object.fromEntries(keys.map((key) => {
+        const { x, width } = key.getBoundingClientRect()
+        return [key.textContent, x + width / 2]
+      })),
+    )
+    for (const [lower, a, b] of ['AQW', 'ZAS', 'HYU', 'NHJ']) {
+      assert.ok(Math.abs(centres[lower] - (centres[a] + centres[b]) / 2) < 1, lower)
+    }
     assert.ok(
       form.bottom <= left.top || (form.left >= left.right && form.right <= right.left),
       JSON.stringify(rects),

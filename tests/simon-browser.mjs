@@ -357,6 +357,9 @@ try {
     return press(dx, 2.83 + dy, 0.53 + dz)
   }
   await tap(355, 174) // E
+  await tap(156, 297) // A between Q and W
+  await tap(226, 416) // Z between A and S
+  assert.equal(await page.inputValue('#says-input'), 'eaz')
   await tap(130, 540) // Clear
   assert.equal(await page.inputValue('#says-input'), '')
   assert.equal(await page.textContent('#says output'), '')

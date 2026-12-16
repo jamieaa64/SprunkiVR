@@ -50,8 +50,8 @@ export function spelling(
     edited()
   }
   for (const rows of [
-    ['QWERT', 'ASDFG', 'ZXCVB'],
-    ['YUIOP', 'HJKL⌫', 'NM '],
+    ['QWERT', 'ASDFG', 'ZXCV'],
+    ['YUIOP', 'HJKL⌫', 'BNM '],
   ]) {
     const pad = document.createElement('div')
     pads.append(pad)
