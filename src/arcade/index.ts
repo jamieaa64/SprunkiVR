@@ -24,6 +24,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   const stick = thumbstick(strip, () => base.band.unlock())
   let town: typeof import('./city') | undefined
   let zoom: ReturnType<typeof import('./city').cityZoom> | undefined
+  let motion: ReturnType<typeof import('./city').cityMotion> | undefined
+  let feedback: ReturnType<typeof import('./city').cityFeedback> | undefined
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
   let counter: typeof import('./bakery-game') | undefined
@@ -38,6 +40,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     } else if ((__GAME__ === 'all' || __GAME__ === 'city') && m === 'city') {
       town ??= await import('./city')
       zoom ??= town.cityZoom(strip, camera, point, up)
+      motion ??= town.cityMotion(zoom)
+      feedback ??= town.cityFeedback(table)
     } else if ((__GAME__ === 'all' || __GAME__ === 'blaster') && m === 'blaster') {
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
@@ -46,6 +50,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
+  const faceButtons = new Set<XRInputSource>()
+  const viewer = new T.Matrix4()
+  let gripping = false
   // A secondary click anywhere on the City board or its dock cancels the
   // current tool. Keep the browser menu everywhere else, including other games.
   window.addEventListener('contextmenu', (event) => {
@@ -270,15 +277,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function resetInput() {
     keys.clear()
+    feedback?.clear()
+    motion?.reset()
+    gripping = false
+    faceButtons.clear()
     game?.panel?.release()
     zoom?.cancel()
     stick.reset()
     release()
+    game?.cityInput?.viewer(undefined)
     pointer = undefined
     padX = padZ = 0
   }
   function stop() {
-    lastGrip = undefined
     zoom?.stop()
     end.clear()
     bar.hidden = false
@@ -368,40 +379,51 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     return game.sky
   }
   const pad = (v = 0) => (Math.abs(v) < 0.16 ? 0 : v)
-  let lastGrip: T.Vector3 | undefined,
-    lastAngle = 0
-  function controllers(frame: XRFrame, space: XRReferenceSpace) {
+  function controllers(frame: XRFrame, space: XRReferenceSpace, dt: number) {
     padX = padZ = 0
     trigger = false
     if (end.active) return
     const sources = Array.from(frame.session.inputSources)
-    if (mode === 'city' && !game?.station && !buttons.has('exit')) {
-      const grips = sources.filter((src) => src.gamepad?.buttons[1]?.pressed && src.gripSpace)
-      const [a, b] = grips.map((s) => frame.getPose(s.gripSpace!, space)?.transform.position)
-      if (a && b) {
-        const mid = vec((a.x + b.x) / 2, 0, (a.z + b.z) / 2)
-        const angle = Math.atan2(b.z - a.z, b.x - a.x)
-        if (lastGrip) {
-          const delta = angle - lastAngle
-          zoom?.rotate(T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.05, 0.05))
-          zoom?.pan(
-            lastGrip
-              .sub(mid)
-              .multiplyScalar(1 / table.scale.x)
-              .applyAxisAngle(vec(0, 1, 0), -table.rotation.y),
-          )
-        }
-        lastGrip = mid
-        lastAngle = angle
-      } else lastGrip = undefined
-    } else lastGrip = undefined
     for (const src of sources) {
       if (src.handedness === 'left') {
         padX = pad(src.gamepad?.axes[2])
         padZ = pad(src.gamepad?.axes[3])
       }
-      if (src.gamepad?.buttons[4]?.pressed) trigger = true
+      if (mode !== 'city' && src.gamepad?.buttons[4]?.pressed) trigger = true
     }
+    const city = game?.cityInput
+    if (!city || !motion) return
+    const inside = buttons.has('roomTurn')
+    const tabletop = !game?.station && !buttons.has('exit')
+    const pose = frame.getViewerPose(space)
+    if (!pose || (!tabletop && !inside)) {
+      motion.reset()
+      gripping = false
+      return
+    }
+    viewer.fromArray(pose.transform.matrix).premultiply(camera.parent!.matrixWorld)
+    const walk = motion.walk(padX, padZ, viewer)
+    padX = walk.x
+    padZ = walk.z
+    if (inside) city.viewer(viewer.premultiply(inverse.copy(table.matrixWorld).invert()))
+    // A grip can only take the table when no pointer is painting or carrying.
+    const grips = tabletop && pointer === undefined
+      ? sources.filter((s) => !s.hand && s.gripSpace && s.gamepad?.buttons[1]?.pressed)
+      : []
+    const [a, b] = grips
+    const p = a && frame.getPose(a.gripSpace!, space)?.transform.position
+    const q = b && frame.getPose(b.gripSpace!, space)?.transform.position
+    gripping = !!p
+    if (p) {
+      padX = padZ = 0
+      feedback?.clear()
+      motion.grip.move(table, a, p, q ? b : undefined, q)
+      return
+    }
+    motion.grip.reset()
+    const right = sources.find((s) => s.handedness === 'right' && !s.hand)?.gamepad
+    const turn = motion.steer(pad(right?.axes[2]), pad(right?.axes[3]), dt, inside)
+    if (turn) city.turn(turn)
   }
   const ray = new T.Ray(),
     inverse = new T.Matrix4(),
@@ -422,7 +444,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
-    if (!game) return
+    if (!game || gripping) return
+    if (game.cityInput && typeof id !== 'number' && !id.hand) {
+      // A/X and trigger share one press. Letting go of just one of the
+      // two buttons must not drop an object or start a second purchase.
+      if (down && faceButtons.has(id)) return
+      const pressed = !!id.gamepad?.buttons[4]?.pressed
+      if (!down && pressed && !faceButtons.has(id)) {
+        faceButtons.add(id)
+        if (!id.gamepad?.buttons[0]?.pressed) {
+          base.band.unlock()
+          down = true
+        }
+      } else if (!pressed && faceButtons.delete(id) && !id.gamepad?.buttons[0]?.pressed) up(id)
+    }
     if (end.active) {
       if (down) end.press(r)
       return
@@ -432,7 +467,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       return
     }
     const key = hit(r)
-    if (key) {
+    if (game.cityInput && pointer !== undefined && pointer !== id) return
+    if (game.cityInput) {
+      if (down) feedback?.clear()
+      else if (pointer === undefined) {
+        ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
+        feedback?.show(id, key ? undefined : game.cityInput.target(ray))
+      }
+    }
+    if (key && !(game.cityInput && pointer === id && !down)) {
       if (down && key !== '-') {
         if (key === 'left' || key === 'right') {
           if (pointer !== undefined && pointer !== id) return
@@ -455,7 +498,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     game.point?.(ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert()), down)
     if (down && mode === 'city') draw()
   }
-  function up(id: number | XRInputSource) {
+  function up(id: number | XRInputSource, lost = false) {
+    if (typeof id !== 'number') {
+      if (lost) {
+        faceButtons.delete(id)
+        feedback?.show(id)
+      } else if (faceButtons.has(id)) return
+    }
     if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
@@ -545,6 +594,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.updateMatrixWorld()
     }
     table.updateMatrixWorld()
+    if (game.cityInput) feedback?.update()
     if (!game.panel) draw()
   }
   function distance(r: T.Ray) {
@@ -574,8 +624,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     },
     cityTouch(e: PointerEvent, ray: T.Ray) {
       if (mode !== 'city' || e.pointerType !== 'touch') return false
-      const grab = e.type === 'pointerdown' && actions.some(([id, , on]) => id === 'grab' && on)
-      const handled = zoom?.touch(e, ray, grab)
+      const hold = e.type === 'pointerdown' && !bar.hidden &&
+        (actions.some(([id, , on]) => id === 'grab' && on) || !!game?.cityInput?.canEnter(ray))
+      const handled = zoom?.touch(e, ray, hold)
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
     },
@@ -583,6 +634,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (pointer === id) game?.pan?.(dx, dy)
     },
     up,
+    clearHover: () => feedback?.clear(),
     stop,
     resetInput,
     controllers,

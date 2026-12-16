@@ -363,6 +363,12 @@ export function bakery(
     get active() {
       return root.visible
     },
+    target(r: T.Ray) {
+      local(r)
+      const button = tools.pick(ray)
+      if (button) return button.node
+      if (!sent && !press && cake.hit(ray)) return cake.root
+    },
     distance(r: T.Ray) {
       local(r)
       const button = tools.pick(ray)

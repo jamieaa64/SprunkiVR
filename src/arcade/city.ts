@@ -1,7 +1,10 @@
+import { entryRing } from './city-feedback'
 import { tile, vehicle, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
 import type { bakery } from './bakery'
+export { cityMotion } from './city-xr'
+export { cityFeedback } from './city-feedback'
 export { cityZoom } from './city-zoom'
 export { cityButton, paintCityButton } from './city-tools'
 import { house } from './city-house'
@@ -77,7 +80,7 @@ const menus: Record<string, Button[]> = {
   ],
 }
 const hints: Record<string, string> = {
-  auto: 'Drag to pan or grab · Tap a ride · Double tap a building',
+  auto: 'Drag to pan or grab · Tap a ride · Hold a building to enter',
   actions: 'Choose a specific action or go back to Click',
   move: 'Drag anywhere to pan the map',
   use: 'Tap a home, workplace or vehicle to go inside',
@@ -524,8 +527,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   const center = vec(),
     lift = new T.Plane(vec(0, 1, 0), -1.18),
     point = vec()
-  function vehicleAt(ray: T.Ray, range = 0.47) {
-    let which: typeof onboard
+  function vehicleHit(ray: T.Ray, range = 0.47) {
+    let which: { unit: (typeof model.units)[number]; mesh: T.Group } | undefined
     for (const [v, body] of vehicles) {
       for (const m of [body, ...(coaches.get(body) ?? [])]) {
         if (!m.visible) continue
@@ -533,12 +536,15 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         center.y += 0.31
         const d = ray.distanceToPoint(center)
         if (d < range) {
-          which = v
+          which = { unit: v, mesh: m }
           range = d
         }
       }
     }
     return which
+  }
+  function vehicleAt(ray: T.Ray, range?: number) {
+    return vehicleHit(ray, range)?.unit
   }
   function buildingAt(ray: T.Ray, homesOnly = false) {
     let choice = -1,
@@ -560,10 +566,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     dropVehicle: typeof onboard,
     lastClickTool = -Infinity,
     pendingRide: typeof onboard,
-    lastTap = 0,
-    tapped: unknown,
     anchor: T.Vector3 | undefined
-  function pick(ray: T.Ray) {
+  const entry = entryRing(world)
+  function residentAt(ray: T.Ray) {
     let best = tool === 'grab' ? 0.53 : 0.255,
       choice: Selection | undefined
     for (let i = 0; i < model.people; i++) {
@@ -584,6 +589,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         choice = visitor
       }
     }
+    return choice
+  }
+  function pick(ray: T.Ray) {
+    const choice = residentAt(ray)
     if (choice === undefined) return false
     if (typeof choice === 'number') {
       if (!model.pick(choice)) return false
@@ -678,6 +687,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         ' · Release to drop'
       )
     }
+    if (entry.plot >= 0) return 'Hold to enter · Release to cancel'
     if (notice > 0) return message
     if (page === 'land') {
       const sale = model.sale
@@ -766,6 +776,28 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     sky: '#77d9ff',
     title: 'Sprunki City',
+    cityInput: {
+      viewer: interior.viewer,
+      turn: interior.turn,
+      canEnter: (ray) => tool === 'auto' && buildingAt(ray) >= 0,
+      target(ray) {
+        if (station?.active) return station.target(ray)
+        if (onboard) return
+        if (interior.room.visible) return interior.target(ray)
+        if (page === 'land' || page === 'goals') return
+        if (tool === 'auto' || tool === 'use' || tool === 'ride') {
+          const vehicle = vehicleHit(ray, tool === 'ride' ? 0.82 : 0.47)
+          if (vehicle) return vehicle.mesh
+        }
+        if (tool === 'auto' || tool === 'grab') {
+          const choice = residentAt(ray)
+          if (choice !== undefined) return typeof choice === 'number' ? residents[choice].root : choice.root
+        }
+        if (tool === 'auto' || tool === 'use') return plots.get(buildingAt(ray))?.root
+        if (tool === 'erase' && ray.intersectPlane(floor, point))
+          return plots.get(index(Math.round(point.x) + halfX, Math.round(point.z) + halfZ))?.root
+      },
+    },
     get bakeryOpen() {
       return inside === 'shop' && interior.room.visible
     },
@@ -782,7 +814,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Double tap a house, bakery or office to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Hold a house, bakery or office until the circle fills to go inside. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom or twist to turn. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. On Quest, hold A, X or the trigger to grab. Bring a cupcake near your mouth to eat. The left stick follows your gaze. The right stick turns or zooms the map and turns in rooms. Hold one grip to drag the map. With both grips, spread to zoom, twist to turn or lift to tilt. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
       )
     },
     controls,
@@ -790,7 +822,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     status,
     action(k) {
       anchor = undefined
-      pendingRide = tapped = undefined
+      pendingRide = undefined
+      entry.cancel()
       const now = performance.now()
       const more = k === 'auto' && now - lastClickTool < 520
       lastClickTool = k === 'auto' && !more ? now : -Infinity
@@ -915,23 +948,19 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
           lastClickTool = -Infinity
           if (tool === 'auto') {
             pendingRide = vehicleAt(ray)
-            const now = performance.now()
-            if (!pendingRide && building >= 0 && building === tapped && now - lastTap < 520) {
-              tapped = undefined
-              enter(building)
-              return
-            }
-            tapped = pendingRide ? undefined : building
-            lastTap = now
             if (!pendingRide && pick(ray)) return
+            if (!pendingRide && building >= 0) entry.start(building, plots.get(building)!.root.position)
           }
           anchor = ground?.clone()
-        } else if (anchor && ground) {
-          // Delay boarding until release so dragging a vehicle still pans.
-          if ((pendingRide || tapped !== undefined) && anchor.distanceTo(ground) < 0.15) return
-          pendingRide = tapped = undefined
-          zoom.dragTo(anchor.clone().sub(ground))
-        }
+        } else if (anchor) {
+          // Allow a little hand tremor, but never enter while panning.
+          if (entry.plot >= 0 && building === entry.plot && ground && anchor.distanceTo(ground) < 0.45)
+            return
+          if (pendingRide && ground && anchor.distanceTo(ground) < 0.15) return
+          pendingRide = undefined
+          entry.cancel()
+          if (ground) zoom.dragTo(anchor.clone().sub(ground))
+        } else if (entry.plot >= 0 && building !== entry.plot) entry.cancel()
         return
       }
       if (down && tool === 'grab' && pick(ray)) return
@@ -981,6 +1010,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {
+      entry.cancel()
       anchor = undefined
       if (station?.active) return station.release()
       interior.release()
@@ -998,6 +1028,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       if (!onboard) {
         const view = board(aspect, 7.27, 7.14, 0.935, 34)
         zoom.frame(view.eye, view.look)
+        if (entry.ring.visible) {
+          const size = view.eye.distanceTo(entry.ring.position) * (xr ? 0.066 : 32 / innerHeight)
+          entry.ring.scale.setScalar(size)
+        }
         if (names.layer.visible) names.arrange(cards, view, xr)
         return view
       }
@@ -1015,8 +1049,16 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         interior.update(dt, input, time)
         return
       }
-      if (!onboard && page !== 'land' && (input.x || input.z))
-        zoom.pan(vec(input.x * dt * 5, 0, input.z * dt * 5))
+      if (!onboard && page !== 'land' && (input.x || input.z)) {
+        entry.cancel()
+        zoom.travel(input.x * dt * 5, input.z * dt * 5)
+      }
+      const opening = entry.update()
+      if (opening !== undefined) {
+        anchor = undefined
+        enter(opening)
+        return
+      }
       visitors.update(dt, time)
       nextSave -= dt
       const before = model.people

@@ -98,7 +98,7 @@ export function displayCase(stall: T.Group, slot: number) {
       /* The new recipes are still available for this visit. */
     }
   }
-  return { stock, display, counter: wood.children[0] }
+  return { stock, display }
 }
 
 export function register(

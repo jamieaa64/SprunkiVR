@@ -28,6 +28,11 @@ try {
   }
   await p.goto(server.resolvedUrls.local[0])
   await enter()
+  // The front carriage starts on the southern straight.
+  await p.mouse.click(412, 523)
+  await p.waitForSelector('#tool-exit')
+  assert.match(await p.textContent('#score'), /Train ride/)
+  await tool('exit')
   assert.equal(await p.getAttribute('#tool-auto', 'aria-pressed'), 'true')
   const toolbar = () => p.locator('#tools button').evaluateAll((buttons) =>
     buttons.map((b) => b.id.slice('tool-'.length)),
@@ -49,8 +54,18 @@ try {
   await p.mouse.dblclick(538, 306)
   assert.equal(await p.getAttribute('#tool-move', 'aria-pressed'), 'true', 'Move ignores homes')
   await p.mouse.click(538, 306, { button: 'right' })
-  await p.mouse.dblclick(538, 306)
+  await p.mouse.move(538, 306)
+  await shot('hover')
+  await p.mouse.down()
+  await p.waitForFunction(() => document.querySelector('#score').textContent.includes('Hold to enter'))
+  await p.waitForTimeout(175)
+  await shot('entering')
+  await p.mouse.up()
+  await p.waitForTimeout(620)
+  assert.equal(await p.locator('#tool-roomTurn').count(), 0, 'short click cancels entry')
+  await p.mouse.down()
   await p.waitForSelector('#tool-roomTurn')
+  await p.mouse.up()
   await shot('inside')
   const cash = async () => Number((await p.innerText('#score')).match(/\$(\d+)$/)[1])
   const startCash = await cash()
@@ -109,11 +124,6 @@ try {
   await tool('reset')
   await p.reload()
   await enter()
-  // The front carriage starts on the southern straight.
-  await p.mouse.click(412, 523)
-  await p.waitForSelector('#tool-exit')
-  assert.match(await p.textContent('#score'), /Train ride/)
-  await tool('exit')
   await tool('settings')
   assert.equal(await p.getAttribute('#tool-mixed', 'aria-pressed'), 'true')
   assert.match(await p.textContent('#tool-info'), /On/)

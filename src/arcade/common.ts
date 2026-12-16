@@ -21,6 +21,12 @@ export interface Game {
   sky: string
   title: string
   help: string
+  readonly cityInput?: {
+    target: (ray: T.Ray) => T.Object3D | T.Box3 | undefined
+    viewer: (pose: T.Matrix4 | undefined) => void
+    turn: (angle: number) => void
+    canEnter: (ray: T.Ray) => boolean
+  }
   readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
