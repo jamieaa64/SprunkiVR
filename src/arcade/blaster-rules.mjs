@@ -1,4 +1,4 @@
-// A bit per non-boss character keeps both collections in the existing profile cookie.
+// A bit per non-boss character keeps both collections in the Blaster save.
 export const fullRoster = (1 << 19) - 1
 export const starter = 1 << 3
 export const radius = 24

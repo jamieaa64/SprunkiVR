@@ -112,6 +112,8 @@ try {
   const [x, y] = (await page.textContent('#prompt')).match(/\d+/g).map(Number)
   for (const d of String(x + y)) await tap('key-' + d)
   for (const id of ['allow-phase2', 'parent-done', 'other', 'blaster', 'hero-J']) await tap(id)
+  // The launcher loads Blaster asynchronously after hero selection.
+  await page.waitForSelector('#tool-voice0')
   assert.equal(await page.locator('[id^=tool-voice]').count(), 19)
   assert.equal(await page.getAttribute('#tool-voice0', 'aria-pressed'), 'true')
   const shot = async (id) => {

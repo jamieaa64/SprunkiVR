@@ -40,17 +40,13 @@ try {
   }
   const names = page.locator('.name')
   const saved = () =>
-    page.evaluate(
-      () =>
-        JSON.parse(
-          decodeURIComponent(
-            document.cookie
-              .split('; ')
-              .find((e) => e.startsWith('sprunkivr_p0='))
-              .split('=')[1],
-          ),
-        ).album,
-    )
+    page.evaluate(() => {
+      const read = (name) => {
+        const entry = document.cookie.split('; ').find((e) => e.startsWith(name + '='))
+        return entry && JSON.parse(decodeURIComponent(entry.split('=')[1]))
+      }
+      return { ...read('sprunkivr_p0').album, xp: read('sprunkivr_p0_blaster')?.xp ?? 0 }
+    })
   await page.goto(server.resolvedUrls.local[0])
   const credits = page.locator('#credits')
   const panel = page.locator('#credits-panel')

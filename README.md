@@ -34,7 +34,7 @@ The HTTPS commands use OpenSSL and a temporary certificate. Both default to the 
 
 The gear on the game picker opens **Settings**. Audio output, Phase 2 and multiplayer are managed there. Phase 2 contains gore. Phase 2 and multiplayer start disabled and require an adult check. Changes apply immediately to all three profiles in the browser.
 
-The web launcher uses first-party cookies for profiles and permissions, with additional browser storage for game data. Standalone builds keep saves separate by game. **Clear all game cookies** asks for confirmation before removing local progress. There is no account or cloud sync.
+The web launcher keeps game saves separate for each player. Shared cards and preferences stay in the profile. Large towns and Bakery designs use local storage. [Save formats and migration](docs/development.md#game-saves) describes how older profiles upgrade. Standalone builds keep saves separate by game. **Clear all game cookies** asks for confirmation before removing local progress. There is no account or cloud sync.
 
 **Cheat tools** opens the in-game Simon Says gallery and recording controls. The [play guide](docs/playing.md#simon-says-cheat-tools) covers access, recording and local history.
 

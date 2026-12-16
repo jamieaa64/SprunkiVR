@@ -2,6 +2,8 @@ import { randomInt } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
+import { town } from '../src/arcade/town.mjs'
+import { packTown } from '../src/social/saves.mjs'
 
 const pin = String(randomInt(10000, 100000))
 process.env.SPRUNKI_PREVIEW_PASSWORD = pin
@@ -22,6 +24,15 @@ try {
     for (const digit of String(a + b)) await tap('key-' + digit)
   }
   const pressed = (id) => page.getAttribute('#' + id, 'aria-pressed')
+  // An existing web player with a pre-split save should upgrade on first visit.
+  const city = packTown({ ...town().save(), land: 8, money: 321 })
+  await page.context().addCookies([
+    {
+      url: server.resolvedUrls.local[0],
+      name: 'sprunkivr_p1',
+      value: encodeURIComponent(JSON.stringify({ name: 'B', hop: 89, gold: 12, city })),
+    },
+  ])
   await page.goto(server.resolvedUrls.local[0])
   await tap('other')
   assert.equal(await page.locator('.phase-locked').count(), 2)
@@ -59,6 +70,14 @@ try {
   await page.waitForSelector('#hero-J')
   await tap('players')
   await tap('profile-1')
+  const progress = async (name) => {
+    const cookie = (await page.context().cookies()).find((entry) => entry.name === name)
+    return JSON.parse(decodeURIComponent(cookie.value))
+  }
+  assert.equal((await progress('sprunkivr_p1_hop')).hop, 89)
+  assert.equal((await progress('sprunkivr_p1_blaster')).gold, 12)
+  assert.equal((await progress('sprunkivr_p1')).hop, undefined)
+  assert.equal((await progress('sprunkivr_p1_city')).city, 'local')
   await tap('settings')
   await tap('settings-multi')
   await solve()
@@ -69,6 +88,11 @@ try {
   // Leaving without pressing Close must keep both choices.
   await page.reload()
   await page.waitForSelector('#vanilla')
+  assert.equal((await progress('sprunkivr_p1_hop')).hop, 89)
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('sprunkivr.save.city.1'))),
+    city,
+  )
   await page.goto(server.resolvedUrls.local[0] + '?game=vanilla')
   await page.locator('.name:text-is("Mr Black")').click()
   await page.waitForFunction(() => document.body.dataset.phase === '2')
@@ -95,7 +119,7 @@ try {
   await tap('settings-cancel')
   assert.equal(await pressed('settings-multi'), 'true')
   await page.evaluate(() => {
-    localStorage.setItem('sprunkivr.example', 'old')
+    localStorage.setItem('sprunkivr.itch.hop.sprunkivr_p1_hop', 'keep')
     localStorage.setItem('other', 'untouched')
     document.cookie = 'other=untouched; Path=/'
   })
@@ -106,12 +130,14 @@ try {
     assert.equal(await pressed(item), 'false')
   assert.deepEqual(
     await page.evaluate(() => [
-      localStorage.getItem('sprunkivr.example'),
+      localStorage.getItem('sprunkivr.save.city.1'),
+      localStorage.getItem('sprunkivr.itch.hop.sprunkivr_p1_hop'),
+      document.cookie.includes('sprunkivr_p1'),
       localStorage.getItem('other'),
       document.cookie.includes('other=untouched'),
       document.cookie.includes('sprunkivr_controls='),
     ]),
-    [null, 'untouched', true, false],
+    [null, 'keep', false, 'untouched', true, false],
   )
   assert.deepEqual(errors, [])
   console.log('Launcher locks, adult check, saved permissions, Dev code and scoped reset passed')

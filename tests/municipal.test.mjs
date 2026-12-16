@@ -291,15 +291,16 @@ test('cars and trains carry one driver, who can be grabbed again or leave automa
   }
 })
 
-test('a full city and album with twelve vehicles fit in one profile cookie', () => {
-  let written = ''
+test('a full city with twelve vehicles fits in its own cookie when local storage is blocked', () => {
+  const jar = new Map()
   const doc = {
     location: { protocol: 'https:' },
     get cookie() {
-      return written.split(';')[0]
+      return [...jar.values()].join('; ')
     },
     set cookie(value) {
-      written = value
+      assert.ok(value.length < 4096, 'Cookie uses ' + value.length + ' bytes including attributes')
+      jar.set(value.split('=')[0], value.split(';')[0])
     },
   }
   const book = profiles(doc)
@@ -313,17 +314,31 @@ test('a full city and album with twelve vehicles fit in one profile cookie', () 
   })
   Object.assign(book.current, { hop: 86, blaster: 30, gold: 999999 })
   const save = town().save()
-  Object.assign(save, { people: 19, money: 999999, land: 8, clock: 7.999, arrival: 4.999, mixed: true })
+  Object.assign(save, {
+    people: 19,
+    money: 999999,
+    land: 8,
+    clock: 7.999,
+    arrival: 4.999,
+    mixed: true,
+  })
   save.plots = save.plots.map(() => ({ type: 'track', progress: 0 }))
-  save.units = Array.from({ length: 12 }, (_, i) => ({ kind: 'track', at: save.plots.length - i - 1 }))
+  save.units = Array.from({ length: 12 }, (_, i) => ({
+    kind: 'track',
+    at: save.plots.length - i - 1,
+  }))
   save.homes = save.homes.map((_, i) => {
     const home = 1200 + i
     save.plots[home] = { type: 'home', progress: 1 }
     return home
   })
+  book.rename('T')
+  book.playProgression(true)
+  book.best('hop', 87)
   assert.ok(book.city().save(save))
-  assert.ok(written.length < 4096, 'Full cookie uses ' + written.length + ' bytes including attributes')
+  assert.ok(jar.has('sprunkivr_p0_city'))
+  assert.ok(jar.get('sprunkivr_p0').length < 300)
   const copy = profiles(doc)
   assert.deepEqual(copy.city().load(), save)
-  assert.deepEqual(copy.current.album, book.current.album)
+  assert.deepEqual(copy.current, book.current)
 })

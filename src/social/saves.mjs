@@ -160,10 +160,40 @@ export function unpackTown(data) {
   })
 }
 
+// Only the shared album and launcher preferences belong in the profile.
+// The in-memory API still exposes Blaster XP through the album for the rank card.
+const sections = {
+  profile: ({ name, muted, trayNames, album: { xp, ...album } }) => ({
+    v: 2,
+    name,
+    muted,
+    trayNames,
+    album,
+  }),
+  vanilla: ({ mix }) => ({ mix }),
+  dino: ({ dinoMix, sound }) => ({ dinoMix, sound }),
+  hop: ({ hop }) => ({ hop }),
+  blaster: ({ blaster, gold, kit, album }) => ({ blaster, gold, kit, xp: album.xp }),
+  city: ({ town, cityNames }) => ({ city: town && packTown(town), cityNames }),
+}
+const key = (i, section) => 'sprunkivr_p' + i + (section === 'profile' ? '' : '_' + section)
+const cityKey = (i) => 'sprunkivr.save.city.' + i
+// Cookies travel on asset requests too. Keep a small starter town inline,
+// then move the packed map to origin-local storage when the town expands.
+const inlineCityLimit = 560
+
 export function profiles(doc = document, target = '') {
-  const key = (i) => 'sprunkivr_p' + i
   const prefix = target ? 'sprunkivr.itch.' + target + '.' : ''
-  function read(name) {
+  // Read the cookie jar once for all three slots. Permissions can change later.
+  function cookies() {
+    try {
+      return doc.cookie.split('; ')
+    } catch {
+      return []
+    }
+  }
+  const snapshot = target ? [] : cookies()
+  function read(name, entries = snapshot) {
     if (target) {
       try {
         return JSON.parse(doc.defaultView.localStorage.getItem(prefix + name))
@@ -172,21 +202,26 @@ export function profiles(doc = document, target = '') {
       }
     }
     try {
-      const entry = doc.cookie.split('; ').find((c) => c.startsWith(name + '='))
+      const entry = entries.find((c) => c.startsWith(name + '='))
       if (entry) return JSON.parse(decodeURIComponent(entry.substring(name.length + 1)))
     } catch {}
   }
   let available = true,
     checkedMirror = false
+  function storeLocal(name, raw) {
+    try {
+      const store = doc.defaultView.localStorage
+      store.setItem(name, raw)
+      return store.getItem(name) === raw
+    } catch {
+      return false
+    }
+  }
   function write(name, value) {
     if (target) {
-      try {
-        doc.defaultView.localStorage.setItem(prefix + name, JSON.stringify(value))
-        return true
-      } catch {
-        available = false
-        return false
-      }
+      const saved = storeLocal(prefix + name, JSON.stringify(value))
+      if (!saved) available = false
+      return saved
     }
     const raw = encodeURIComponent(JSON.stringify(value))
     try {
@@ -201,37 +236,97 @@ export function profiles(doc = document, target = '') {
     available = false
     return false
   }
-  const list = [0, 1, 2].map((i) => {
-    const raw = read(key(i))
+  const unavailableTowns = new Set()
+  function readTown(i, data) {
+    if (target || data !== 'local') return unpackTown(data)
+    try {
+      const raw = doc.defaultView.localStorage.getItem(cityKey(i))
+      const town = raw && raw.length <= mirrorLimit && unpackTown(JSON.parse(raw))
+      if (town) return town
+    } catch {}
+    // Another port can see this cookie without access to the saved map.
+    // Never let a fresh town's autosave replace the reference in that case.
+    unavailableTowns.add(i)
+  }
+  function saveSection(i, section) {
+    if (section === 'city' && unavailableTowns.has(i)) return false
+    const data = sections[section](list[i])
+    if (!target && section === 'city' && data.city) {
+      const packed = JSON.stringify(data.city)
+      // If local storage is blocked or full, try the complete City cookie.
+      if (packed.length > inlineCityLimit && storeLocal(cityKey(i), packed)) data.city = 'local'
+    }
+    return write(key(i, section), data)
+  }
+
+  function loadProfile(i, raw, game) {
+    const vanilla = game('vanilla')
+    const dino = game('dino')
+    const hop = game('hop')
+    const blaster = game('blaster')
+    const city = game('city')
     return {
-      album: readAlbum(raw?.album),
-      gold: Number.isInteger(raw?.gold) && raw.gold >= 0 && raw.gold <= 999999 ? raw.gold : 0,
+      album: readAlbum({ ...raw?.album, xp: blaster.xp }),
+      gold: integer(blaster.gold, 0, 999999) ? blaster.gold : 0,
       name: initial(raw?.name) || 'ABC'[i],
-      mix: validMix(raw?.mix) ? raw.mix : cast.map(() => home),
-      dinoMix: validMix(raw?.dinoMix) ? raw.dinoMix : cast.map(() => home),
-      sound: soundModes.includes(raw?.sound) ? raw.sound : soundModes[0],
-      town: unpackTown(raw?.city),
-      hop: Number.isInteger(raw?.hop) && raw.hop >= 0 && raw.hop <= campaignDistance ? raw.hop : 0,
-      kit: readKit(raw?.kit),
-      blaster:
-        Number.isInteger(raw?.blaster) && raw.blaster >= 0 && raw.blaster <= totalTags
-          ? raw.blaster
-          : 0,
+      mix: validMix(vanilla.mix) ? vanilla.mix : cast.map(() => home),
+      dinoMix: validMix(dino.dinoMix) ? dino.dinoMix : cast.map(() => home),
+      sound: soundModes.includes(dino.sound) ? dino.sound : soundModes[0],
+      town: readTown(i, city.city),
+      hop: integer(hop.hop, 0, campaignDistance) ? hop.hop : 0,
+      kit: readKit(blaster.kit),
+      blaster: integer(blaster.blaster, 0, totalTags) ? blaster.blaster : 0,
       muted: raw?.muted === true,
       trayNames: raw?.trayNames !== false,
-      cityNames: raw?.cityNames === true,
+      cityNames: city.cityNames === true,
     }
+  }
+
+  // Keep the old record intact until all its game data has been saved.
+  // On an interrupted migration, prefer any games already saved separately.
+  const pending = new Map()
+  const list = [0, 1, 2].map((i) => {
+    const raw = read(key(i, 'profile'))
+    const old = raw && raw.v === undefined ? { ...raw, xp: raw.album?.xp } : undefined
+    if (old) pending.set(i, new Set())
+    function game(section) {
+      const saved = read(key(i, section))
+      if (saved != null) return saved
+      if (old) pending.get(i).add(section)
+      return old ?? {}
+    }
+    return loadProfile(i, raw, game)
   })
   let active = read('sprunkivr_slot')
   if (![0, 1, 2].includes(active)) active = 0
-  function persist() {
-    const { town, ...data } = list[active]
-    return write(key(active), { ...data, city: town ? packTown(town) : undefined })
+  function persist(section = 'profile', i = active) {
+    const missing = pending.get(i)
+    if (missing && section === 'profile') {
+      for (const game of missing) {
+        if (!saveSection(i, game)) return false
+        missing.delete(game)
+      }
+      pending.delete(i)
+    }
+    if (!saveSection(i, section)) return false
+    missing?.delete(section)
+    return true
+  }
+  if (pending.size) {
+    // Old profiles included every game's defaults, even on unused slots.
+    const empty = loadProfile(0, {}, () => ({}))
+    for (const [i, missing] of pending) {
+      for (const game of missing) {
+        const encode = sections[game]
+        if (JSON.stringify(encode(list[i])) === JSON.stringify(encode(empty))) missing.delete(game)
+      }
+      persist('profile', i)
+    }
   }
   return {
     list,
     get permissions() {
-      const value = read('sprunkivr_controls')
+      const value = read('sprunkivr_controls', target ? [] : cookies())
       return { phase: value?.phase === true, multiplayer: value?.multiplayer === true }
     },
     savePermissions(phase, multiplayer) {
@@ -247,7 +342,7 @@ export function profiles(doc = document, target = '') {
           for (const name of [
             'sprunkivr_controls',
             'sprunkivr_slot',
-            ...list.map((_, i) => key(i)),
+            ...list.flatMap((_, i) => Object.keys(sections).map((section) => key(i, section))),
           ]) {
             doc.cookie =
               name +
@@ -289,7 +384,6 @@ export function profiles(doc = document, target = '') {
       if (![0, 1, 2].includes(i)) return
       active = i
       write('sprunkivr_slot', active)
-      persist()
     },
     rename(letter) {
       if (!initial(letter)) return false
@@ -307,19 +401,23 @@ export function profiles(doc = document, target = '') {
       const album = list[active].album
       const mask = 1 << index
       const rare = pack + 'Foil'
-      if (!xp && album[pack] & mask && (!foil || album[rare] & mask)) return
-      album[pack] |= mask
-      if (foil) album[rare] |= mask
-      if (xp === 1 || xp === 2) album.xp = Math.min(999999, album.xp + xp)
-      persist()
+      if (!(album[pack] & mask) || (foil && !(album[rare] & mask))) {
+        album[pack] |= mask
+        if (foil) album[rare] |= mask
+        persist()
+      }
+      if (xp === 1 || xp === 2) {
+        album.xp = Math.min(999999, album.xp + xp)
+        persist('blaster')
+      }
     },
     earnGold() {
       list[active].gold = Math.min(999999, list[active].gold + 1)
-      persist()
+      persist('blaster')
     },
     playProgression(value) {
       list[active].kit.progression = value === true
-      persist()
+      persist('blaster')
     },
     befriend(pack, index) {
       const profile = list[active]
@@ -334,7 +432,7 @@ export function profiles(doc = document, target = '') {
         return false
       profile.kit[pack] |= 1 << index
       profile.gold -= price(index)
-      persist()
+      persist('blaster')
       return true
     },
     unlockGear(index, points) {
@@ -347,37 +445,37 @@ export function profiles(doc = document, target = '') {
       )
         return false
       list[active].kit.gear |= 1 << index
-      persist()
+      persist('blaster')
       return true
     },
     buyHeart() {
       if (list[active].gold < heartPrice) return false
       list[active].gold -= heartPrice
-      persist()
+      persist('blaster')
       return true
     },
     sound(mode) {
       if (!soundModes.includes(mode)) return
       list[active].sound = mode
-      persist()
+      persist('dino')
     },
     mix(positions, dino = false) {
       const key = dino ? 'dinoMix' : 'mix'
       const next = positions.slice(0, cast.length)
       if (!validMix(next) || next.every((p, i) => list[active][key][i] === p)) return
       list[active][key] = next
-      persist()
+      persist(dino ? 'dino' : 'vanilla')
     },
     best(mode, n) {
       if ((mode === 'hop' || mode === 'blaster') && n > list[active][mode]) {
         list[active][mode] = n
-        persist()
+        persist(mode)
       }
     },
     toggleNames(view) {
       if (view !== 'cityNames' && view !== 'trayNames') return
       list[active][view] = !list[active][view]
-      persist()
+      persist(view === 'cityNames' ? 'city' : 'profile')
     },
     mute(value) {
       list[active].muted = value
@@ -396,8 +494,9 @@ export function profiles(doc = document, target = '') {
             if (!list[slot].town || stored?.pendingCookie === true) {
               const city = readCity(stored)
               if (city) {
+                unavailableTowns.delete(slot)
                 list[slot].town = city
-                persist()
+                if (persist('city') && stored.pendingCookie) storeLocal(legacy, JSON.stringify(city))
               }
             }
           }
@@ -406,19 +505,14 @@ export function profiles(doc = document, target = '') {
       return {
         load: () => list[slot].town,
         save(value) {
-          if (slot !== active) return false
+          if (slot !== active || unavailableTowns.has(slot)) return false
           list[slot].town = value
-          const saved = persist()
+          const saved = persist('city')
           // Maintain the original town for existing installations.
-          if (slot === 0)
-            try {
-              const store = doc.defaultView?.localStorage
-              if (store) {
-                const raw = JSON.stringify(saved ? value : { ...value, pendingCookie: true })
-                store.setItem(legacy, raw)
-                return saved || store.getItem(legacy) === raw
-              }
-            } catch {}
+          if (slot === 0) {
+            const raw = JSON.stringify(saved ? value : { ...value, pendingCookie: true })
+            return storeLocal(legacy, raw) || saved
+          }
           return saved
         },
       }

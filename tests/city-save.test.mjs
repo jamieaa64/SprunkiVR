@@ -111,7 +111,8 @@ test('slot one can recover a full city when profile cookies stop accepting write
   assert.equal(restored.city().save(full), false)
   doc.blocked = false
   assert.deepEqual(profiles(doc).city().load(), full)
-  doc.mirror.clear()
+  // Drop just the original uncompressed mirror. The primary map is now separate.
+  doc.mirror.delete(legacy)
   assert.deepEqual(profiles(doc).city().load(), unpackTown(packTown(full)))
 })
 

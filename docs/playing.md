@@ -8,7 +8,11 @@ Open **Players** between the two game tabs. Pick one of three slots, then choose
 
 Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
 
-The web launcher stores these as first-party cookies with a one-year lifetime. Clearing site data removes the saves. Use the same browser and address to come back to them. There is no account or cloud sync. Browsers send cookies with normal requests to that host. The invitation request omits cookies. If cookies are blocked, the game can still run with temporary profiles. City can also recover the first slot from local storage when that storage remains available.
+Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Meadow Hop, Blaster and City each have a separate cookie per player. The card album and selected pack stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
+
+Return using the same browser and full address, including the port. Large City maps and Bakery designs live in local storage at that address. If a map is unavailable, City blocks autosaving over it. There is no account or cloud sync.
+
+The launcher sets first-party cookies for up to a year. Browsers send them with ordinary requests to the host. The invitation request omits cookies. With cookies blocked, profiles may be temporary. City can also recover the first slot from local storage. Clearing site data removes local saves.
 
 ## Play together
 

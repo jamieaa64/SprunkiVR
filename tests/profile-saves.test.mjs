@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cast } from '../src/characters/catalog.mjs'
+import { town } from '../src/arcade/town.mjs'
+import { packTown, profiles } from '../src/social/saves.mjs'
+
+function browser() {
+  const jar = new Map()
+  const writes = []
+  const local = new Map()
+  return {
+    jar,
+    writes,
+    local,
+    blocked: '',
+    location: { protocol: 'https:' },
+    get cookie() {
+      return [...jar].map(([name, value]) => name + '=' + value).join('; ')
+    },
+    set cookie(value) {
+      const [name, data] = value.split(';')[0].split('=')
+      writes.push(name)
+      if (name === this.blocked || value.length > 4096) return
+      if (value.includes('Max-Age=0')) jar.delete(name)
+      else jar.set(name, data)
+    },
+    defaultView: {
+      localStorage: {
+        get length() {
+          return local.size
+        },
+        key: (i) => [...local.keys()][i],
+        getItem: (key) => local.get(key) ?? null,
+        setItem: (key, value) => local.set(key, value),
+        removeItem: (key) => local.delete(key),
+      },
+    },
+  }
+}
+
+function legacy(i) {
+  const city = town().save()
+  Object.assign(city, {
+    people: 19,
+    money: 999999 - i,
+    land: 8,
+    clock: 7.999,
+    arrival: 4.999,
+    mixed: true,
+  })
+  city.plots = city.plots.map(() => ({ type: 'track', progress: 0 }))
+  city.units = Array.from({ length: 12 }, (_, n) => ({
+    kind: 'track',
+    at: city.plots.length - n - 1,
+  }))
+  const mask = (1 << 20) - 1
+  return {
+    album: {
+      pack: 'dino',
+      xp: 999999,
+      sprunki: mask,
+      dino: mask,
+      sprunkiFoil: mask,
+      dinoFoil: mask,
+    },
+    gold: 999999,
+    name: 'XYZ'[i],
+    mix: cast.map((_, n) => (n === 2 ? i : -1)),
+    dinoMix: cast.map((_, n) => (n === 8 ? i : -1)),
+    sound: 'Blend',
+    hop: 86,
+    kit: { sprunki: 9, dino: 8, gear: 3, progression: true },
+    blaster: 30,
+    muted: true,
+    trayNames: false,
+    cityNames: true,
+    city: packTown(city),
+  }
+}
+const encode = (data) => encodeURIComponent(JSON.stringify(data))
+const read = (doc, key) => JSON.parse(decodeURIComponent(doc.jar.get(key)))
+
+test('migrating three full web profiles keeps the whole save header small and reloads every game', (t) => {
+  const doc = browser()
+  for (let i = 0; i < 3; i++) doc.jar.set('sprunkivr_p' + i, encode(legacy(i)))
+  doc.jar.set('sprunkivr_slot', '2')
+  const before = doc.cookie.length
+  const first = profiles(doc)
+  assert.ok(first.available)
+  assert.equal(first.active, 2)
+  t.diagnostic(
+    'Three full profiles, Cookie header value in bytes, ' + before + ' → ' + doc.cookie.length,
+  )
+  assert.ok(doc.cookie.length < 4096)
+  doc.writes.length = 0
+  const next = profiles(doc)
+  assert.deepEqual(doc.writes, [])
+  for (const [i, { town, ...profile }] of next.list.entries()) {
+    const key = 'sprunkivr_p' + i
+    assert.deepEqual({ ...profile, city: packTown(town) }, legacy(i))
+    assert.deepEqual(Object.keys(read(doc, key)).sort(), [
+      'album',
+      'muted',
+      'name',
+      'trayNames',
+      'v',
+    ])
+    assert.equal(read(doc, key).album.xp, undefined)
+    assert.equal(read(doc, key + '_city').city, 'local')
+    for (const game of ['vanilla', 'dino', 'hop', 'blaster', 'city'])
+      assert.ok(doc.jar.has(key + '_' + game))
+  }
+  doc.jar.set('sprunkivr_p2_hop', '%QQ')
+  assert.deepEqual(profiles(doc).current, { ...next.current, hop: 0 })
+  doc.local.set('sprunkivr.itch.city.example', 'keep')
+  doc.jar.set('unrelated', 'keep')
+  assert.ok(next.clearGameData())
+  assert.deepEqual([...doc.jar], [['unrelated', 'keep']])
+  assert.deepEqual([...doc.local], [['sprunkivr.itch.city.example', 'keep']])
+})
+
+test('an interrupted upgrade keeps the original and retries without rolling back newer scores', () => {
+  for (const blocked of ['sprunkivr_p0_city', 'sprunkivr_p0']) {
+    const doc = browser()
+    const original = encode(legacy(0))
+    doc.jar.set('sprunkivr_p0', original)
+    doc.blocked = blocked
+    const book = profiles(doc)
+    assert.equal(book.available, false)
+    book.best('hop', 123)
+    book.mute(false)
+    assert.equal(doc.jar.get('sprunkivr_p0'), original)
+    doc.blocked = ''
+    const recovered = profiles(doc)
+    assert.equal(recovered.current.hop, 123)
+    assert.deepEqual(packTown(recovered.current.town), legacy(0).city)
+    assert.equal(read(doc, 'sprunkivr_p0').v, 2)
+    assert.ok(doc.cookie.length < original.length)
+  }
+})
+
+test('saving a game only touches its own cookie and a stale tab cannot undo another game', () => {
+  const doc = browser()
+  const a = profiles(doc)
+  const b = profiles(doc)
+  a.best('hop', 50)
+  b.earnGold()
+  b.mix(legacy(1).mix)
+  a.sound('Blend')
+  b.mute(true)
+  assert.deepEqual(doc.writes, [
+    'sprunkivr_p0_hop',
+    'sprunkivr_p0_blaster',
+    'sprunkivr_p0_vanilla',
+    'sprunkivr_p0_dino',
+    'sprunkivr_p0',
+  ])
+  const saved = profiles(doc).current
+  assert.equal(saved.hop, 50)
+  assert.equal(saved.gold, 1)
+  assert.equal(saved.muted, true)
+  assert.equal(saved.sound, 'Blend')
+  assert.deepEqual(saved.mix, legacy(1).mix)
+})
+
+test('a legacy itch library migrates entirely inside its own storage namespace', () => {
+  const doc = browser()
+  doc.local.set('sprunkivr.itch.all.sprunkivr_p0', JSON.stringify(legacy(0)))
+  profiles(doc, 'all').best('hop', 100)
+  const profile = profiles(doc, 'all').current
+  assert.equal(profile.hop, 100)
+  assert.equal(profile.album.xp, 999999)
+  assert.deepEqual(packTown(profile.town), legacy(0).city)
+  assert.equal(profiles(doc, 'hop').current.hop, 0)
+  assert.equal(doc.cookie, '')
+  assert.ok([...doc.local.keys()].every((key) => key.startsWith('sprunkivr.itch.all.')))
+})
+
+test('a tab without the stored map cannot replace another port’s large town with a fresh autosave', () => {
+  const doc = browser()
+  doc.jar.set('sprunkivr_p1', encode(legacy(1)))
+  profiles(doc).select(1)
+  const other = browser()
+  for (const [key, data] of doc.jar) other.jar.set(key, data)
+  const book = profiles(other)
+  assert.equal(book.city().save(town().save()), false)
+  book.toggleNames('cityNames')
+  book.best('hop', 100)
+  assert.deepEqual(other.writes, ['sprunkivr_p1_hop'])
+  assert.deepEqual(packTown(profiles(doc).city().load()), legacy(1).city)
+})
+
+test('an empty legacy profile upgrades without allocating five unused game cookies', () => {
+  const doc = browser()
+  const { town, ...defaults } = profiles(doc).current
+  doc.jar.set('sprunkivr_p0', encode(defaults))
+  const before = doc.cookie.length
+  const book = profiles(doc)
+  assert.deepEqual(doc.writes, ['sprunkivr_p0'])
+  assert.ok(doc.cookie.length < before / 2)
+  book.best('hop', 12)
+  assert.deepEqual([...doc.jar.keys()], ['sprunkivr_p0', 'sprunkivr_p0_hop'])
+  assert.equal(profiles(doc).current.hop, 12)
+})

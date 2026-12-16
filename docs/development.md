@@ -1,5 +1,27 @@
 # Development reference
 
+## Game saves
+
+[Profile storage](../src/social/saves.mjs) exposes one in-memory player to the games. Each setter writes only the section it changes. For example, completing a Hop run updates the distance without rewriting either music mix or the town.
+
+| Web storage key for the first player | Contents |
+| --- | --- |
+| `sprunkivr_p0` | Format version, initial, mute, tray names, selected pack and card collection |
+| `sprunkivr_p0_vanilla` | Stage and meadow placements |
+| `sprunkivr_p0_dino` | Dinosaur placements and sound mode |
+| `sprunkivr_p0_hop` | Best distance |
+| `sprunkivr_p0_blaster` | Best score, XP, gold, friends, equipment and progression mode |
+| `sprunkivr_p0_city` | Name display and a packed town or a reference to `sprunkivr.save.city.0` in local storage |
+| `sprunkivr.bakery.2.0` | Up to three Bakery designs in local storage |
+
+Slots use indices 0 to 2. The active slot and parental controls have separate cookies. Simon Says keeps optional missed words on the device, outside player progress. itch.io builds use local storage under `sprunkivr.itch.<target>.`.
+
+The loader validates old combined profiles and writes game sections before replacing the original cookie with version 2. If a write fails, the next load retries missing sections and preserves newer independent saves. Large maps move to local storage after a verified write. If storage is full or blocked, the loader tries a complete City cookie. The first player also retains the original town backup.
+
+Use a separate browser profile to compare old and new branches on the same host. Cookies span ports, while local storage belongs to one origin. Older builds cannot read the split game records.
+
+When adding progress, define a section, validate it on load and call `persist` with its key. The reset routine enumerates the same sections. Run `node --test tests/profile-saves.test.mjs` to check migration and the combined cookie size. Run `npm run build` followed by `npm run test:settings` to check the upgrade and reset in Chrome.
+
 ## Reusing the cast
 
 The [character guide](characters/README.md) links to 23 profiles with personalities, relationships, source links and ideas for future games. [The catalogue](../src/characters/catalog.mjs) supplies stable IDs, names, musical parts, relationships and file lookups. Import it directly in Node tests and build scripts. Games can import the same data and the model factories from [src/characters/index.ts](../src/characters/index.ts).
