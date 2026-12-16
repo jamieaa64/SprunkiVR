@@ -8,7 +8,7 @@ import vercel from '../vercel.json' with { type: 'json' }
 const dev = 'dev.sprunkivr.org'
 const publicSites = ['sprunkivr.org', 'dev.sprunkivr.org.example']
 const server = await preview({
-  preview: { host: '127.0.0.1', port: 4193, allowedHosts: [dev, ...publicSites] },
+  preview: { host: '127.0.0.1', port: 4193, allowedHosts: [dev, ...publicSites, "local.sprunkivr.org.example"] },
 })
 const port = new URL(server.resolvedUrls.local[0]).port
 const browser = await chromium.launch({
@@ -35,12 +35,18 @@ try {
     const response = await page.goto('http://' + host + ':' + port + path)
     assert.equal(response.status(), 200)
   }
-  for (const host of [...publicSites, 'local.sprunkivr.org']) {
+  for (const host of [...publicSites, 'local.sprunkivr.org.example']) {
     await visit(host, '/?dev=1&host=' + dev)
     await page.waitForSelector('#vanilla')
     assert.equal(await page.isVisible('#says aside'), false)
     assert.equal(await page.isVisible('.studio-link'), false)
   }
+  assert.deepEqual(vercel.redirects, [{
+    source:'/:path*',has:[{type:'host',value:'local.sprunkivr.org'}],
+    destination:'https://192.168.0.250:4443/:path*',permanent:false
+  }])
+  await visit('local.sprunkivr.org')
+  await page.waitForSelector('#says aside')
   await visit(dev)
   await page.waitForSelector('#says aside')
   await page.tap('#says-session')

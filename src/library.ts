@@ -61,7 +61,9 @@ export function library(
   const section = byId('library')
   const shelf = byId('choices')
   const full = players.length > 3
-  const devSite = full && location.hostname === 'dev.sprunkivr.org'
+  const devSite = full && (['dev.sprunkivr.org','local.sprunkivr.org'].includes(location.hostname) ||
+    (location.hostname === '192.168.0.250' && location.port === '4443') ||
+    (['localhost','127.0.0.1','[::1]'].includes(location.hostname) && location.port==='5173'))
   let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
     allowed = false,

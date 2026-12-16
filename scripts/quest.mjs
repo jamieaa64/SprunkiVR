@@ -51,5 +51,5 @@ const server = dev
   ? await (await createServer({ server: network })).listen()
   : await preview({ preview: network })
 server.printUrls()
-console.log(`With local DNS pointing at ${host}, open https://local.sprunkivr.org:4443/`)
+if (host === '192.168.0.250') console.log('Shortcut via Vercel: https://local.sprunkivr.org/')
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)

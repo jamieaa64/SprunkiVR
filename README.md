@@ -10,7 +10,7 @@ Use Node 22.12 or later and npm. In the project directory, run `npm ci` once. Th
 | --- | --- | --- |
 | Mac | `npm run dev` | [Local game](http://127.0.0.1:5173/) |
 | Mac with simulated Quest hands | `npm run dev` | [Hand tracking](http://127.0.0.1:5173/?quest=hands) or [controllers](http://127.0.0.1:5173/?quest=controllers) |
-| Live editing on trusted Wi-Fi | `npm run local` | [Local HTTPS](https://local.sprunkivr.org:4443/) or the printed IP address |
+| Live editing on trusted Wi-Fi | `npm run local` | [Local HTTPS](https://local.sprunkivr.org/) or the printed IP address |
 | Tablet on Wi-Fi | `npm run tablet -- --host "$(ipconfig getifaddr en0)"` | The printed HTTP address on port 4173 |
 | Quest on Wi-Fi | `npm run quest` | The printed HTTPS address on port 4443 |
 
@@ -21,8 +21,8 @@ On this Mac, `ipconfig getifaddr en0` prints the current Wi-Fi address. If anoth
 ### Domain names
 
 - **sprunkivr.org** opens the regular game picker. **www** redirects there.
-- **dev.sprunkivr.org** opens the Simon Says gallery on the same Vercel project. After leaving via **Games**, use **Open Dev mode** to return. In VR this is on the **Other Sprunki Games** tab. The existing `?game=vanilla` shortcut still opens the mixer. The exact hostname is checked in the browser. Recording, multiplayer and Phase 2 stay off by default. Vercel sends `X-Robots-Tag: noindex, nofollow` only for this host. Anyone with the address can visit. To follow a branch later, edit the domain in the Vercel project, select Preview and set the Git branch.
-- **local.sprunkivr.org** is for the Mac. Reserve its private IPv4 address in the router, then add a local DNS entry mapping this name to that address. The port goes in the bookmark, e.g. [https://local.sprunkivr.org:4443/](https://local.sprunkivr.org:4443/). Use [http://local.sprunkivr.org:4173/](http://local.sprunkivr.org:4173/) for the tablet preview. The printed IP address also works without a DNS entry.
+- **dev.sprunkivr.org** follows the `codex/city-world` branch. Open **Games** from the Simon Says gallery, then **Open Dev mode** to return. In VR this is on the **Other Sprunki Games** tab. Recording, multiplayer and Phase 2 stay off by default. Anyone with the address can visit. Vercel sends a noindex header to search engines.
+- **local.sprunkivr.org** uses the same Vercel branch to send a temporary redirect to [the Mac on home Wi-Fi](https://192.168.0.250:4443/). Reserve that address on the router. The shortcut needs internet access and reveals the private address. It does not expose the Mac to the public internet. Run `npm run local` on the Mac. The IP address also works directly. The local HTTPS server and localhost on port 5173 open Dev mode too. Use `?game=vanilla` to start directly in the mixer.
 
 Each hostname has separate browser saves and missed words. On the public site the existing Dev codes continue to work.
 
