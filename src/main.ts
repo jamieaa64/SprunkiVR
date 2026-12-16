@@ -57,9 +57,11 @@ async function start() {
   const canvas = renderer.domElement
   const stageScene = new T.Scene()
   scene.add(stageScene)
-  const daylight = meadow(stageScene)
-  scene.background = stageScene.background
-  scene.fog = stageScene.fog
+  // The library shares the meadow, but none of the stage props or visitors.
+  const daylight = meadow(scene)
+  const stageBackground = scene.background
+  const meadowFog = scene.fog!
+  const stageFog = meadowFog.clone()
   const { row, pods, setNight } = stage(stageScene)
   const full = band.original
   const roster = full ? [...cast, black] : synthCast
@@ -88,9 +90,9 @@ async function start() {
     if (garden) garden.visible = dino && !on
     document.body.dataset.phase = on ? '2' : '1'
     visitorLight(on)
-    walkers.lawn.visible = daylight.visible = !on
+    walkers.lawn.visible = !on
     setNight(on)
-    stageScene.fog!.color.set(on ? (dino ? '#372550' : '#640d2c') : '#d5f7ff')
+    stageFog.color.set(on ? (dino ? '#372550' : '#640d2c') : '#d5f7ff')
     band.switchPhase(on)
   }
   const view = viewpoint(world.player, camera)
@@ -131,9 +133,9 @@ async function start() {
       games.stop()
       band.releaseTracks()
       releaseGraphics(scene, ...players.flatMap((player) => player.releaseModels()))
-      stageScene.visible = true
+      scene.background = stageBackground
       visitorLight(night)
-      scene.fog = stageScene.fog
+      scene.fog = meadowFog
       cancel()
       view.reset()
     },
@@ -164,10 +166,9 @@ async function start() {
     const castPack = selection === 'equipped' ? pack : selection
     if (mode === 'vanilla' || mode === 'dino') setCast(castPack === 'dino')
     const sky = games.select(mode, who, resources(castPack))
-    stageScene.visible = !games.active
     visitorLight(night && !games.active)
-    scene.background = sky ? new T.Color(sky) : stageScene.background
-    scene.fog = sky ? null : stageScene.fog
+    scene.background = sky ? new T.Color(sky) : stageBackground
+    scene.fog = sky ? null : stageFog
     view.reset()
     layout()
   }
@@ -896,7 +897,11 @@ async function start() {
     cancel()
   }
   world.run((dt, time, xrFrame) => {
-    if (xrFrame && !xrInput(xrFrame, dt)) return
+    const trackingPaused = xrFrame && !xrInput(xrFrame, dt)
+    // The renderer still draws when tracking pauses or the picker skips animation.
+    stageScene.visible = !menu.open && !games.active
+    daylight.visible = menu.open || (stageScene.visible && !night)
+    if (trackingPaused) return
     const frame = {
       dt,
       seconds: band.seconds,
@@ -911,8 +916,8 @@ async function start() {
     if (!frame.xr && view.step(dt, undefined, undefined, menu.open)) labels()
     updateTimer(frame.xr)
     if (!drag) status()
-    if (night && !dino) dusk?.step(time, frame.xr)
     if (menu.open) return
+    if (night && !dino) dusk?.step(time, frame.xr)
     shared.frame(dt)
     walkers.update(dt, time, hovered, night, shared.guest() && !menu.open)
     players.forEach(
