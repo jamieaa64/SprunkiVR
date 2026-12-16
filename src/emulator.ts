@@ -20,8 +20,12 @@ export function emulate(mode: string) {
   const inputs = () => (quest.primaryInputMode === 'hand' ? quest.hands : quest.controllers)
   function position() {
     const { left, right } = inputs()
-    left!.position.set(-0.31, 1.22, -0.4)
-    right!.position.set(0.31, 1.22, -0.4)
+    // Keep the simulated trigger rays on the viewer's side of the
+    // close-up Simon Says keyboard. Hands still use their original reach.
+    const reach = quest.primaryInputMode === 'hand' ? 0.4 : 0.24
+    const height = quest.primaryInputMode === 'hand' ? 1.22 : quest.position.y - 0.24
+    left!.position.set(-0.31, height, -reach)
+    right!.position.set(0.31, height, -reach)
     left!.quaternion.set(-0.04, -0.07, 0, 0.997).normalize()
     right!.quaternion.set(-0.04, 0.07, 0, 0.997).normalize()
     swap.textContent = quest.primaryInputMode === 'hand' ? 'Use controllers' : 'Use hands'
@@ -57,7 +61,13 @@ export function emulate(mode: string) {
       const target = ray.at((depth(ray) - ray.origin.z) / ray.direction.z, new T.Vector3())
       player.worldToLocal(target)
       const input = inputs().right!
-      const origin = new T.Vector3(input.position.x, input.position.y, input.position.z)
+      // WebXR's local space starts at the headset. IWER stores the
+      // controller and hand origins relative to the simulated floor.
+      const origin = new T.Vector3(
+        input.position.x - quest.position.x,
+        input.position.y - quest.position.y,
+        input.position.z - quest.position.z,
+      )
       const rotation = new T.Quaternion().setFromUnitVectors(forward, target.sub(origin).normalize())
       input.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w)
     }
