@@ -1199,6 +1199,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
       ;({
         x = 0,
         y = 0,
+        z = 0,
         sx = 1,
         sy = 1,
         rz = 0,
@@ -1231,6 +1232,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     shade.position.z = z
     shade.scale.set((0.55 * sx) / (1 + y), (0.28 * sx) / (1 + y), 1)
     for (const { s, hand, shoe, wear } of limbs) {
+      hand.visible = shoe.visible = !motion?.coveredLimbs
       const swing = s * step
       shoe.position.set(s * 0.071, 0.037 + Math.max(0, swing) * stride, 0.023 + swing * stride + forward)
       shoe.rotation.x = -swing * 0.43

@@ -1,7 +1,7 @@
 import { dinosaurCall, sampleRate } from '../../dino-audio.mjs'
 import { roarLength } from './clips.mjs'
 
-// A tiny toy voice for two fixed lines made from pulses, breath and three
+// A tiny toy voice for fixed lines made from pulses, breath and three
 // vowel resonances. There is no text input or external speech service.
 // Time, pitch, three formants, voicing, breath.
 const hello = [
@@ -50,7 +50,18 @@ function teasingVoice(pitch: number) {
 
 // The second phrase in the Simon Says recording is the standalone "hello".
 const helloOnly = hello.slice(6).map(([t, ...rest]) => [t - hello[6][0], ...rest])
-export type VoiceLine = 'helloOnly' | 'hello' | 'nurr' | 'roar'
+// A breathy open vowel that falls in pitch as the performer exhales.
+function satisfied(pitch: number) {
+  return [
+    [0, 268 * pitch, 786, 1210, 2750, 0, 0],
+    [0.08, 281 * pitch, 815, 1260, 2800, 0.56, 0.91],
+    [0.19, 248 * pitch, 830, 1290, 2870, 0.93, 0.45],
+    [0.49, 207 * pitch, 784, 1220, 2810, 0.69, 0.51],
+    [0.69, 177 * pitch, 708, 1190, 2720, 0.21, 0.61],
+    [0.85, 167 * pitch, 685, 1120, 2640, 0, 0],
+  ]
+}
+export type VoiceLine = 'helloOnly' | 'hello' | 'nurr' | 'roar' | 'aaah'
 const voices = new Map<string, AudioBuffer>()
 export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
   // Tune the pulses instead of playing the taunt faster on Pinki.
@@ -67,7 +78,13 @@ export function toyVoice(ctx: AudioContext, line: VoiceLine, pitch: number) {
     return voice
   }
   const syllables =
-    line === 'helloOnly' ? helloOnly : line === 'hello' ? hello : teasingVoice(high ? 1.09 : 1)
+    line === 'helloOnly'
+      ? helloOnly
+      : line === 'hello'
+        ? hello
+        : line === 'aaah'
+          ? satisfied(high ? 1.18 : 1)
+          : teasingVoice(high ? 1.09 : 1)
   const rate = 22050
   const duration = syllables[syllables.length - 1][0]
   const voice = ctx.createBuffer(1, Math.ceil(rate * duration), rate)

@@ -1213,12 +1213,10 @@
     "synonyms": [
       "sip",
       "water",
-      "milk",
       "juice",
       "thirsty",
       "drink water",
       "drink some water",
-      "drink milk",
       "drink juice"
     ],
     "related": [
@@ -2651,6 +2649,308 @@
     ],
     "related": [
       "seal"
+    ]
+  },
+  {
+    "id": 133,
+    "name": "Ramen",
+    "group": "Food & drink",
+    "duration": 5.6,
+    "description": "A chopstick slurp",
+    "purpose": "Eat a bowl of noodles",
+    "action": "Lifts a tangle of noodles with chopsticks, slurps it up and leans back with a long aaah.",
+    "synonyms": [
+      "noodles",
+      "ramen noodles",
+      "eat ramen",
+      "eat noodles",
+      "eat ramen noodles",
+      "eat some ramen",
+      "slurp noodles",
+      "eat a bowl of ramen"
+    ],
+    "related": [
+      "noodle soup"
+    ]
+  },
+  {
+    "id": 134,
+    "name": "Porridge",
+    "group": "Food & drink",
+    "duration": 6.3,
+    "description": "A honey breakfast",
+    "purpose": "Eat a warm bowl of oats",
+    "action": "Pours honey over the oats, takes two spoonfuls and rubs a full tummy.",
+    "synonyms": [
+      "oatmeal",
+      "oats",
+      "eat porridge",
+      "eat some porridge",
+      "eat oatmeal",
+      "eat a bowl of porridge"
+    ],
+    "related": [
+      "breakfast"
+    ]
+  },
+  {
+    "id": 135,
+    "name": "Candy floss",
+    "group": "Food & drink",
+    "duration": 4.9,
+    "description": "A two-colour sugar cloud",
+    "purpose": "Eat fluffy spun sugar",
+    "action": "Takes alternating bites from pink and blue clouds of candy floss until only the sticks remain.",
+    "synonyms": [
+      "candyfloss",
+      "cotton candy",
+      "fairy floss",
+      "eat candy floss",
+      "eat candyfloss",
+      "eat cotton candy",
+      "eat some candy floss"
+    ],
+    "related": [
+      "spun sugar"
+    ]
+  },
+  {
+    "id": 136,
+    "name": "Bottle",
+    "group": "Food & drink",
+    "duration": 3.9,
+    "description": "A cool bottle of water",
+    "purpose": "Drink from a water bottle",
+    "action": "Unscrews the cap, tips the bottle up for a glug and screws the cap back on.",
+    "synonyms": [
+      "water bottle",
+      "bottle of water",
+      "drink water bottle",
+      "drink from a bottle",
+      "drink from a water bottle",
+      "drink from the bottle",
+      "drink a bottle of water",
+      "drink a bottle",
+      "drink from the water bottle",
+      "drink bottle",
+      "drink water from a bottle"
+    ],
+    "related": [
+      "flask"
+    ]
+  },
+  {
+    "id": 137,
+    "name": "Milk",
+    "group": "Food & drink",
+    "duration": 4.4,
+    "description": "A milk moustache",
+    "purpose": "Drink a glass of milk",
+    "action": "Raises a glass of milk, takes a long drink and shows off a foamy white moustache.",
+    "synonyms": [
+      "drink milk",
+      "drink some milk",
+      "glass of milk",
+      "drink a glass of milk",
+      "drink the milk"
+    ],
+    "related": [
+      "milky"
+    ]
+  },
+  {
+    "id": 138,
+    "name": "Gummy Bear",
+    "group": "Food & drink",
+    "duration": 7.4,
+    "description": "A bag of dancing sweets",
+    "purpose": "Eat sweets and become a gummy bear",
+    "action": "Tosses three colourful bears from a bag into the mouth, turns into a shiny gummy bear and dances.",
+    "synonyms": [
+      "gummy bears",
+      "gummybear",
+      "gummybears",
+      "gummi bear",
+      "eat gummy bears",
+      "eat some gummy bears",
+      "eat gummy bear",
+      "eat a gummy bear",
+      "eat a bag of gummy bears",
+      "be a gummy bear",
+      "gummy bear dance"
+    ],
+    "related": [
+      "jelly bears"
+    ]
+  },
+  {
+    "id": 139,
+    "name": "Burgers",
+    "group": "Food & drink",
+    "duration": 5.4,
+    "description": "A tumbling cheeseburger",
+    "purpose": "Catch and eat a burger",
+    "action": "Catches a bun, patty, cheese, lettuce and tomato in a stack, squashes the tall burger and takes two bites.",
+    "synonyms": [
+      "burger",
+      "hamburger",
+      "hamburgers",
+      "cheeseburger",
+      "eat burgers",
+      "eat burger",
+      "eat a burger",
+      "eat a hamburger",
+      "eat a cheeseburger"
+    ],
+    "related": [
+      "beefburger"
+    ]
+  },
+  {
+    "id": 140,
+    "name": "Tube",
+    "group": "Travel & flight",
+    "duration": 6.7,
+    "description": "A London Underground ride",
+    "purpose": "Board the Tube in London",
+    "action": "Steps through sliding red doors, waves through the carriage window and rides past a London Underground sign.",
+    "synonyms": [
+      "underground",
+      "tube or underground",
+      "london underground",
+      "london tube",
+      "the tube",
+      "subway",
+      "tube train",
+      "underground train",
+      "ride the tube",
+      "ride the underground",
+      "take the tube",
+      "take the underground",
+      "take the london underground",
+      "get on the underground",
+      "ride the tube train",
+      "get on the tube",
+      "ride the london underground"
+    ],
+    "related": [
+      "metro"
+    ]
+  },
+  {
+    "id": 141,
+    "name": "Penguin",
+    "group": "Animals",
+    "duration": 4.6,
+    "description": "An icy waddle",
+    "purpose": "Be a penguin",
+    "action": "Waddles on the ice, flaps two flippers and glides sideways with a little fish.",
+    "synonyms": [
+      "be a penguin",
+      "waddle",
+      "waddle like a penguin",
+      "penguins"
+    ],
+    "related": [
+      "flippers"
+    ]
+  },
+  {
+    "id": 142,
+    "name": "Frog",
+    "group": "Animals",
+    "duration": 4.7,
+    "description": "A lily pad lunch",
+    "purpose": "Be a frog",
+    "action": "Crouches, leaps from a lily pad and flicks a long pink tongue out to catch a fly.",
+    "synonyms": [
+      "be a frog",
+      "ribbit",
+      "hop like a frog",
+      "frogs"
+    ],
+    "related": [
+      "toad"
+    ]
+  },
+  {
+    "id": 143,
+    "name": "Butterfly",
+    "group": "Animals",
+    "duration": 4.8,
+    "description": "A flutter over flowers",
+    "purpose": "Be a butterfly",
+    "action": "Unfolds patterned wings and flutters in a figure of eight over two bright flowers.",
+    "synonyms": [
+      "be a butterfly",
+      "fly like a butterfly",
+      "flutter",
+      "butterflies"
+    ],
+    "related": [
+      "moth"
+    ]
+  },
+  {
+    "id": 144,
+    "name": "Chef",
+    "group": "Professions",
+    "duration": 5.3,
+    "description": "A pancake flip",
+    "purpose": "Be a chef",
+    "action": "Puts on a tall chef hat, flips a pancake in a frying pan and catches it with a flourish.",
+    "synonyms": [
+      "be a chef",
+      "cook",
+      "be a cook",
+      "cook a pancake",
+      "flip a pancake",
+      "pancake",
+      "cooking"
+    ],
+    "related": [
+      "baker"
+    ]
+  },
+  {
+    "id": 145,
+    "name": "Doctor",
+    "group": "Professions",
+    "duration": 5.1,
+    "description": "A teddy check-up",
+    "purpose": "Be a doctor",
+    "action": "Listens to a teddy with a stethoscope and watches a red heart pulse above the patient.",
+    "synonyms": [
+      "be a doctor",
+      "play doctor",
+      "doctor check up",
+      "check up",
+      "become a doctor",
+      "doctors"
+    ],
+    "related": [
+      "medic"
+    ]
+  },
+  {
+    "id": 146,
+    "name": "Astronaut",
+    "group": "Professions",
+    "duration": 5.5,
+    "description": "A moonwalk",
+    "purpose": "Be an astronaut",
+    "action": "Floats over a cratered moon in a space helmet, plants a star flag and salutes.",
+    "synonyms": [
+      "be an astronaut",
+      "be a spaceman",
+      "spaceman",
+      "spacewalk",
+      "moonwalk",
+      "walk on the moon",
+      "astronauts"
+    ],
+    "related": [
+      "space explorer"
     ]
   }
 ]

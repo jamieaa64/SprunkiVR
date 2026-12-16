@@ -18,7 +18,7 @@ import {
   violet,
 } from './story'
 
-function flower(parent: Group, tint: string) {
+export function flower(parent: Group, tint: string) {
   const plant = group(parent)
   box(plant, '#269956', 0, 0.108, 0, 0.022, 0.216, 0.02)
   for (const s of [-1, 1])

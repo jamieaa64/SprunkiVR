@@ -215,6 +215,13 @@ try {
     await p.waitForFunction(
       () => document.querySelector('#says-live')?.textContent === 'Oren close • Pinki open',
     )
+  await host.fill('#says-input', 'eat gummy bears')
+  await guest.fill('#says-input', 'take the underground')
+  await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])
+  for (const p of [host, guest])
+    await p.waitForFunction(
+      () => document.querySelector('#says-live')?.textContent === 'Oren Tube • Pinki Gummy Bear',
+    )
   await host.fill('#says-input', 'wee')
   await guest.fill('#says-input', 'poo')
   await Promise.all([host.press('#says-input', 'Enter'), guest.press('#says-input', 'Enter')])

@@ -23,6 +23,8 @@ export const pulse = (p: number, a: number, b: number) => sin(PI * travel(p, a, 
 export type Motion = {
   x?: number
   y?: number
+  z?: number
+  coveredLimbs?: boolean
   sx?: number
   sy?: number
   ry?: number

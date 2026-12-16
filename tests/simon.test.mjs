@@ -43,6 +43,15 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
     assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
 })
+test('food, costumes and Tube rides keep compound commands together', () => {
+  assert.deepEqual(names('eat ramen then drink milk then drink water'), ['Ramen', 'Milk', 'drink'])
+  assert.deepEqual(names('eat a bag of gummy bears then hug a teddy bear'), ['Gummy Bear', 'teddy'])
+  assert.deepEqual(names('eat candy floss then drink from a water bottle'), ['Candy floss', 'Bottle'])
+  assert.deepEqual(names('take the tube then ride the underground then train'), ['Tube', 'Tube', 'train'])
+  assert.deepEqual(names('be a chef then eat a burger then eat porridge'), ['Chef', 'Burgers', 'Porridge'])
+  assert.deepEqual(names('see a butterfly then be a butterfly'), ['see', 'Butterfly'])
+  assert.deepEqual(names('hop like a frog then be an astronaut'), ['Frog', 'Astronaut'])
+})
 test('all 50 action verbs select distinct clips on both seats without close matching', () => {
   // https://cleverlittlebrains.com/50-essential-action-verbs-for-children/
   const words = [

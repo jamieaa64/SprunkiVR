@@ -64,6 +64,21 @@ try {
   assert.match(await page.textContent('#says output'), /run.*jump.*jump/)
   await wait(510)
   await shot('run')
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    window.sighs = 0
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.sampleRate === 22050 && Math.abs(this.buffer.duration - 0.85) < 0.001)
+        window.sighs++
+      return start.apply(this, args)
+    }
+  })
+  assert.equal(await enter('eat ramen then drink milk'), 'Ramen  →  Milk')
+  await hear('Oren Ramen')
+  await hear('Oren Milk')
+  assert.equal(await page.evaluate(() => window.sighs), 1)
+  assert.equal(await enter('take the underground'), 'Tube')
+  await hear('Oren Tube')
   assert.match(await enter('pop'), /^pop$/)
   await wait(2770)
   await shot('swell')

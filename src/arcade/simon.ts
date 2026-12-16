@@ -3,7 +3,7 @@ import * as T from 'three'
 import { missedWords, sessionLog } from './missed.mjs'
 import { commands, matchRoutine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
-import { heartbeats, lapTimes, roarAt, roarLength } from '../characters/actions/clips.mjs'
+import { clips, heartbeats, lapTimes, roarAt, roarLength, sighAt } from '../characters/actions/clips.mjs'
 import { bathroomLine } from '../characters/actions/bathroom'
 import { type Star } from '../characters/actions'
 import { showStage } from './simon-stage'
@@ -14,6 +14,12 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'Ramen') {
+    const p = time / clips.get(action)!.duration
+    return p < 0.36 ? 'Ramen!' : p < sighAt ? 'Slurrrp!' : 'Aaah!'
+  }
+  if (action === 'Tube') return time < 1.53 ? 'Mind the gap!' : 'All aboard!'
+  if (action === 'Gummy Bear') return time < 3.64 ? 'Gummy bears!' : 'Jelly dance!'
   if (action === 'decorate') {
     if (time < 1.3) return 'Decorate!'
     if (time < 4.9) return 'Baubles!'
@@ -128,6 +134,7 @@ function createShow(
     greet: (pitch) => band.say('hello', pitch),
     tease: (pitch) => band.say('nurr', pitch),
     roar: (pitch) => band.say('roar', pitch),
+    sigh: (pitch) => band.say('aaah', pitch),
   })
   const pair = !studio && room.live
   let me = who,

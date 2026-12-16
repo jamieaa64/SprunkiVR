@@ -1,6 +1,6 @@
 import type { Group } from 'three'
 import { puppet, type Star } from './actor'
-import { clips, roarAt } from './clips.mjs'
+import { clips, roarAt, sighAt } from './clips.mjs'
 import { bell, tunes } from './cues'
 import { nurrs } from './greeting'
 import { flushTime, tapTime } from './bathroom'
@@ -13,6 +13,7 @@ export type ActionAudio = {
   greet?: (pitch: number) => (() => void) | undefined
   tease?: (pitch: number) => (() => void) | undefined
   roar?: (pitch: number) => (() => void) | undefined
+  sigh?: (pitch: number) => (() => void) | undefined
 }
 
 // A game owns the clock and the world transform. Each actor owns its props,
@@ -48,6 +49,7 @@ export function createPerformer(parent: Group, id: Star | 'simon', audio?: Actio
       if (name === 'speak' && crosses(0.62)) silence = audio.greet?.(pitch)
       if (name === 'tongue' && crosses(nurrs[0].at)) silence = audio.tease?.(pitch)
       if (name === 't-rex' && crosses(roarAt)) silence = audio.roar?.(pitch)
+      if (name === 'Ramen' && crosses(sighAt * clip.duration)) silence = audio.sigh?.(pitch)
       const notes = tunes[name] ?? bell
       while (cue < notes.length && elapsed >= notes[cue][0]) {
         const [time, from, to, duration] = notes[cue++]

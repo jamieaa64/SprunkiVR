@@ -7,6 +7,12 @@ import { friends } from './friends'
 import { soundStage } from './sound-stage'
 import { detectives } from './detectives'
 import { parcels } from './parcels'
+import { breakfast } from './breakfast'
+import { snacks } from './snacks'
+import { sweets } from './gummy'
+import { underground } from './underground'
+import { animalMasks, animals, wings } from './animals'
+import { checkup, hats, professions, suits } from './professions'
 import { shorts, tongue } from './teasing'
 import { raceEffects, spiralEyes } from './energetic'
 import { heartSpring, lovestruck } from './love'
@@ -45,6 +51,8 @@ function hoop(g: T.Group, colour: string, x: number, y: number, z: number, r: nu
 
 // These pieces ride on the head so they follow the tilt of each animal.
 const costumes: Record<string, Build> = {
+  ...animalMasks,
+  ...hats,
   energetic: spiralEyes,
   love: lovestruck,
   tongue,
@@ -266,6 +274,13 @@ function bear(g: T.Group) {
 
 const { fly, ...stageEffects } = flourishes
 const toys: Record<string, Build> = {
+  ...breakfast,
+  ...snacks,
+  ...sweets,
+  ...underground,
+  ...animals,
+  ...professions,
+  Doctor: checkup(bear),
   ...stageEffects,
   ...trail,
   ...workshop,
@@ -354,6 +369,8 @@ const toys: Record<string, Build> = {
 
 // These props move with the body. The stage props above move independently.
 const outfits: Record<string, Build> = {
+  ...wings,
+  ...suits,
   fly,
   love: heartSpring,
   butt: shorts,

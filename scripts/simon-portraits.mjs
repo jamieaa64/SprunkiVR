@@ -53,11 +53,21 @@ try {
     visitor.sample('fight', 0)
     visitor.stop()
     if (washes !== 1 || tapsOff !== 1) throw Error('Interrupted hand wash must run and stop once')
-    for (const id of ['oren', 'pinki']) {
+    const { toyVoice } = await import('/src/characters/actions/greeting.ts')
+    const context = new OfflineAudioContext(1, 22050, 22050)
+    for (const id of ['oren', 'pinki', 'simon']) {
       let roars = 0,
+        sighs = 0,
         silenced = 0
       const actor = createPerformer(new T.Group(), id, {
         sound() {},
+        sigh(pitch) {
+          const samples = toyVoice(context, 'aaah', pitch).getChannelData(0)
+          if (samples.some((n) => !Number.isFinite(n)) || !samples.some((n) => Math.abs(n) > 0.1))
+            throw Error(id + ' invalid ramen voice')
+          sighs++
+          return () => silenced++
+        },
         roar() {
           roars++
           return () => silenced++
@@ -86,6 +96,11 @@ try {
       const builtIn = new Set()
       actor.anchor.traverse((node) => builtIn.add(node))
       const props = () => [...meshes()].filter((part) => !builtIn.has(part))
+      for (const t of [0, 1.9, 3.71]) actor.sample('Ramen', t)
+      if (sighs) throw Error(id + ' sighed before finishing the noodles')
+      for (const t of [3.83, 3.83, 4.2]) actor.sample('Ramen', t)
+      actor.stop()
+      if (sighs !== 1 || silenced !== 2) throw Error(id + ' failed to stop the ramen voice')
       actor.sample('energetic', 5)
       const dizzy = props()
       actor.sample('love', 4.57)
@@ -98,7 +113,7 @@ try {
         throw Error(id + ' kept the heart after the command was cancelled')
       // Scrub the action verbs backwards and interrupt each one. Every scene
       // should reuse its own props, then put them all away on cancellation.
-      for (const { name, duration } of commands.slice(101, 133)) {
+      for (const { name, duration } of commands.slice(101)) {
         actor.sample(name, duration * 0.55)
         const parts = props()
         if (!parts.length) throw Error(id + ' missing props for ' + name)
@@ -192,7 +207,7 @@ try {
     renderer.dispose()
     return result
   })
-  console.log('Both performers stayed on stage and reassembled after every command')
+  console.log('All three performers stayed on stage and reassembled after every command')
   if (!process.argv.includes('--check'))
     for (const [id, data] of Object.entries(images))
       await writeFile('public/covers/' + id + '.webp', Buffer.from(data, 'base64'))

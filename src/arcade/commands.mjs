@@ -16,7 +16,7 @@ export const galleryPages = groups.flatMap((group) => {
 const oneJump = commands.find((c) => c.name === 'jump once').id
 const words = new Map()
 for (const { id, name, aliases } of commands)
-  for (const phrase of [name, ...aliases]) words.set(phrase, id)
+  for (const phrase of [name, ...aliases]) words.set(phrase.toLowerCase(), id)
 const longest = Math.max(...Array.from(words.keys(), (phrase) => phrase.split(' ').length))
 export const maxMoves = 8
 export function validMoves(moves) {
