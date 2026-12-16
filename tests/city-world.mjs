@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4188, strictPort: true } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
