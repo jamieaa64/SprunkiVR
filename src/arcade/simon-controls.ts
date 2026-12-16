@@ -79,6 +79,11 @@ export function showControls(
   function fitKeyboard() {
     const viewport = window.visualViewport
     if (!viewport) return
+    if (panel.classList.contains('split-keys') && !form.hidden) {
+      panel.style.bottom = ''
+      panel.classList.remove('typing')
+      return
+    }
     const gap = innerHeight - viewport.height - viewport.offsetTop
     panel.style.bottom = Math.max(0, gap) + 'px'
     panel.classList.toggle('typing', viewport.height < innerHeight * 0.8)
@@ -127,7 +132,7 @@ export function showControls(
   function clear() {
     input.value = ''
     edited()
-    if (!immersive) input.focus({ preventScroll: true })
+    if (!immersive && input.inputMode !== 'none') input.focus({ preventScroll: true })
   }
   const typing = spelling(panel, input, edited, go, () => immersive, signal)
   const openDev = find('#says-dev')
@@ -404,6 +409,7 @@ export function showControls(
         field,
         92,
         mint,
+        'move',
       )
       if (recording) pill('● Stop rec', field + 34, 18, 310, 92, '#ffc3e8', stopRecording)
       if (unlocked) pill('Cheats', 884, 18, 176, 92, yellow, () => setGallery(true))
@@ -441,6 +447,7 @@ export function showControls(
     stop.hidden = dev || !(session.recording || session.recordingMisses)
     stop.textContent = (session.recording ? '● Recording' : '● Misses') + ' · Stop'
     typing.layout()
+    fitKeyboard()
     if (dev) {
       search.value = ''
       filter()
@@ -464,7 +471,6 @@ export function showControls(
       unlocked = available || studio
       loop = true
       current = 0
-      fitKeyboard()
       panel.hidden = false
       input.value = ''
       setGallery(studio)

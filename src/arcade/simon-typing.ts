@@ -1,5 +1,5 @@
-// Keep the real text field as the single source of truth for selection,
-// editing, hardware keyboards and the native portrait phone keyboard.
+// The spelling field holds the same selection and text for both thumb pads,
+// physical keyboards and VR.
 export function spelling(
   panel: HTMLElement,
   input: HTMLInputElement,
@@ -12,10 +12,9 @@ export function spelling(
   pads.className = 'says-thumbs'
   pads.setAttribute('aria-label', 'Split keyboard')
   panel.append(pads)
-  const wide = matchMedia('(min-width: 600px), (orientation: landscape)')
+  const touch = matchMedia('(any-pointer: coarse)')
   function layout() {
-    const split =
-      wide.matches && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches)
+    const split = navigator.maxTouchPoints > 0 || touch.matches
     const mode = split ? 'none' : 'text'
     if (input.inputMode !== mode && document.activeElement === input) input.blur()
     input.inputMode = mode
@@ -23,7 +22,23 @@ export function spelling(
     panel.classList.toggle('split-keys', split)
     pads.hidden = !split || input.form!.hidden
   }
-  wide.addEventListener('change', layout, { signal })
+  touch.addEventListener('change', layout, { signal })
+
+  // Some phone browsers still show their keyboard when a label or field
+  // focuses by touch. Leave keyboard navigation and mouse selection intact.
+  input.setAttribute('virtualkeyboardpolicy', 'manual')
+  input.form!.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (
+        event.pointerType === 'touch' &&
+        event.target instanceof Element &&
+        event.target.closest('label, input')
+      )
+        event.preventDefault()
+    },
+    { signal },
+  )
 
   function insert(key: string) {
     const end = input.selectionEnd ?? input.value.length

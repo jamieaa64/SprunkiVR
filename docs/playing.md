@@ -106,8 +106,8 @@ When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appe
 Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. **Clear** erases the current entry and retry prompt on every device.
 
 - With a physical keyboard, start typing anywhere on the play screen. The first letter goes straight into the spelling box.
-- Tablets and landscape phones have a split keyboard in the two bottom corners. Portrait phones use their normal keyboard.
-- On Quest, tap keys with either index finger. Lift your finger between letters. Pinch **Move** and drag the board to a comfortable position, then let go. With controllers, you can also aim and pull the trigger, or hold the trigger on **Move** to drag. Reopening the game resets the keyboard position.
+- On phones and tablets, type with the two thumb pads in the bottom corners. They stay visible in portrait and landscape. Use **Space** between words, **⌫** to delete a letter and **Go!** to play the command.
+- On Quest, look down and tap keys with either index finger. Lift between letters. Pinch **Move** or the spelling field and drag the board to a comfortable position. With controllers, aim at the keyboard and hold either grip to move it. Use the trigger to type or drag **Move**. Reopening the game resets the keyboard position.
 
 - Try **jump** for three jumps that get higher each time, or spell **jump once** or **jump twice** for an exact count. In **pop**, the performer swells up three times before bursting into coloured pieces and bouncing back together.
 - Spell **poo** or **wee** for a private trip to the loo. The cubicle door closes before the flush, then the performer washes their hands. You can also spell **wash hands** or **brush teeth** on their own.

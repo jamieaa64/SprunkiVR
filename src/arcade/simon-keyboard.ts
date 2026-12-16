@@ -3,9 +3,10 @@ import * as T from 'three'
 export type Key = { x: number; y: number; w: number; h: number; click: (() => void) | 'move' }
 
 // Metres in the recentered stage, with the viewer at (0, 2.83, 0.53).
-// A key is about 5 cm wide. Held in place in the world, not on the head.
-const metres = 0.56 / 1440
-const home = new T.Vector3(0, 2.43, 0.15)
+// The 44 cm board keeps 4 cm letter keys within reach of either hand.
+// Position once in world space so leaning in does not push the keys away.
+const metres = 0.44 / 1440
+const home = new T.Vector3(0, 2.5, 0.21)
 const lower = new T.Vector3(-0.43, 2.12, -0.18)
 const upper = new T.Vector3(0.43, 2.68, 0.27)
 export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key[]) {
@@ -43,24 +44,32 @@ export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key
   const target = new T.Vector3()
   let held: XRInputSource | undefined
   let distance = 0
-  function grab(id: XRInputSource, at: T.Vector3) {
+  let gripDrag = false
+  function grab(id: XRInputSource, at: T.Vector3, byGrip = false) {
     held = id
+    gripDrag = byGrip
+    for (const tip of Object.values(tips)) {
+      tip.armed = false
+      tip.light.visible = false
+    }
     delta.subVectors(board.position, at)
   }
   // Controller rays remain available when the board is out of reach.
   function point(id: XRInputSource, r: T.Ray, down: boolean) {
     if (!board.visible || id.hand) return
+    const grip = !!id.gamepad?.buttons[1]?.pressed
     if (held === id) {
-      place(r.at(distance, target).add(delta))
+      if (gripDrag && !grip) release(id)
+      else place(r.at(distance, target).add(delta))
       return
     }
-    if (!down || held) return
+    if ((!down && !grip) || held) return
     const d = hit(r)
     if (d === undefined) return
     const key = keyAt()
-    if (key?.click === 'move') {
+    if (grip || key?.click === 'move') {
       distance = d
-      grab(id, r.at(d, target))
+      grab(id, r.at(d, target), grip)
     } else key?.click()
   }
 
@@ -73,11 +82,14 @@ export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key
     light.renderOrder = 931
     light.visible = false
     board.add(light)
-    return { light, armed: false }
+    return { light, armed: false, previous: new T.Vector3() }
   }
   const tips = { left: finger(), right: finger() }
   function release(id?: XRInputSource) {
-    if (!id || held === id) held = undefined
+    if (!id || held === id) {
+      held = undefined
+      gripDrag = false
+    }
     for (const side of ['left', 'right'] as const)
       if (!id || id.handedness === side) {
         tips[side].armed = false
@@ -100,15 +112,23 @@ export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key
     local.copy(index).applyMatrix4(inverse)
     const gap = local.z
     // A curled controller finger should not also tap as the trigger fires.
-    if (!id.hand && id.gamepad?.buttons[0]?.pressed) {
+    if (!id.hand && (id.gamepad?.buttons[0]?.pressed || id.gamepad?.buttons[1]?.pressed)) {
       tip.armed = false
       return
     }
-    // Must approach from the front, then withdraw before another keystroke.
+    const pinch = !!id.hand && index.distanceTo(thumb) < 0.026
+    // Cross the key once, then lift before the next press. Intersect the
+    // fingertip path with the key face so fast taps survive a skipped frame.
+    const contact = 0.009
     if (gap > 0.026) tip.armed = true
-    const press = tip.armed && gap <= 0.009
-    if (press) tip.armed = false
-    if (gap > 0.068 || gap < -0.035) return
+    const press = tip.armed && gap <= contact
+    if (press) {
+      tip.armed = false
+      const previous = tip.previous
+      if (gap < 0 && previous.z > contact && previous.distanceTo(local) < 0.16)
+        local.lerp(previous, (contact - gap) / (previous.z - gap))
+    } else if (tip.armed) tip.previous.copy(local)
+    if (gap > 0.068 || local.z < -0.035) return
     const key = keyAt()
     if (!key) return
     light.position.set((key.x + key.w / 2 - 720) * metres, (312 - key.y - key.h / 2) * metres, 0.001)
@@ -117,8 +137,8 @@ export function floatingKeyboard(scene: T.Scene, map: T.CanvasTexture, keys: Key
     light.material.opacity = tip.armed ? 0.38 : 0.63
     light.visible = true
     if (key.click === 'move') {
-      if (id.hand && index.distanceTo(thumb) < 0.026) grab(id, index)
-    } else if (press) key.click()
+      if (pinch) grab(id, index)
+    } else if (press && !pinch) key.click()
   }
   return {
     board,
