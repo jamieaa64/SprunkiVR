@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 5220 } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -101,9 +101,31 @@ try {
   await page.waitForTimeout(690)
   assert.equal(await page.locator('#tool-roomTurn').count(), 0, 'second finger cancels entry')
   await finger('touchStart', house)
+  await page.waitForFunction(() => document.querySelector('#score').textContent.includes('Hold to enter'))
+  // Some phones report a long press as a context menu without a pointer type.
+  await page.locator('#scene canvas').evaluate((canvas) => {
+    canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+  })
   await page.waitForSelector('#tool-roomTurn')
   await finger('touchEnd')
   await page.click('#tool-exit')
+  // Start near the edge of the house on a narrow screen and drift towards
+  // the adjacent bakery while the browser generates a long-press event.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(250)
+  await finger('touchStart', { id: 1, x: 154, y: 395 })
+  await page.waitForFunction(() => document.querySelector('#score').textContent.includes('Hold to enter'))
+  await finger('touchMove', { id: 1, x: 161, y: 395 })
+  await page.locator('#scene canvas').evaluate((canvas) => {
+    canvas.dispatchEvent(new PointerEvent('contextmenu', {
+      bubbles: true, cancelable: true, pointerType: 'touch', button: 2,
+    }))
+  })
+  await page.waitForSelector('#tool-roomTurn')
+  await finger('touchEnd')
+  assert.match(await page.textContent('#tool-exit'), /Leave house/)
+  await page.click('#tool-exit')
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.click('#vr')
   await page.waitForFunction(() => window.session)
   const { aim } = questControls(page)

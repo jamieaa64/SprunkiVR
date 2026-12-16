@@ -68,6 +68,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     )
       return
     event.preventDefault()
+    // Mobile browsers can send a context menu halfway through a hold.
+    // Some report it as a MouseEvent, so also check the active fingers.
+    if (event.pointerType === 'touch' || zoom?.touching) return
     game.action('build')
     pointer = undefined
     zoom?.cancel()

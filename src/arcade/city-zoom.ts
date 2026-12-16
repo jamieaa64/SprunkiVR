@@ -128,6 +128,7 @@ export function cityZoom(
   const touches = new Map<number, T.Vector2>()
   const startRay = new T.Ray()
   let drag: number | undefined,
+    moved = false,
     multiple = false
   let hold: number | undefined
   const ray = new T.Raycaster()
@@ -221,6 +222,7 @@ export function cityZoom(
     if (e.type === 'pointerdown') {
       touches.set(id, new T.Vector2(e.clientX, e.clientY))
       if (touches.size === 1) {
+        moved = false
         startRay.copy(r)
         // A hold can lift a resident or start building entry. Never place or
         // erase on a timer while the second finger might still be arriving.
@@ -246,8 +248,13 @@ export function cityZoom(
         pos.set(e.clientX, e.clientY)
         pinch(false)
       } else {
-        if (drag === undefined) {
+        // Keep the initial target through small finger shifts even after
+        // the hold timer starts. A deliberate drag still pans normally.
+        if (!moved) {
           if (Math.hypot(e.clientX - pos.x, e.clientY - pos.y) < tolerance) return true
+          moved = true
+        }
+        if (drag === undefined) {
           clearTimeout(hold)
           drag = id
           point(id, startRay, true)
@@ -311,6 +318,9 @@ export function cityZoom(
       yaw = tilt = 0
       minimum = 1 / 3
       setZoom(minimum)
+    },
+    get touching() {
+      return touches.size > 0
     },
     touch,
     cancel,
