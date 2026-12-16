@@ -9,7 +9,7 @@
   ],
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!preview-unlock$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

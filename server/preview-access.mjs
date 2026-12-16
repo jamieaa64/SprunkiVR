@@ -1,0 +1,109 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+
+const cookie = '__Host-sprunki_preview'
+const lifetime = 7 * 86400
+const path = '/preview-unlock'
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'Content-Type': 'text/html; charset=utf-8',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy':
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+}
+
+function prompt(status = 200, message = '') {
+  return new Response(
+    `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SprunkiVR · Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#533882,#161430 75%);color:#241d4a;font:600 1rem system-ui}
+form{width:min(90vw,23rem);padding:2rem;background:#fffaf1;border-radius:2rem;box-shadow:0 .5rem #b3a2df;text-align:center}
+strong{letter-spacing:.18em;color:#6541b4;font-size:.8rem}h1{margin:.4rem 0 1.4rem;font-size:2.3rem;letter-spacing:-.04em}
+input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{margin:.5rem 0 1rem;border:2px solid #afa3d3}
+button{background:#ffca48;color:inherit;border:0;box-shadow:0 .25rem #df8632;cursor:pointer}p{color:#9d2346}
+</style>
+<form method="post" action="${path}"><strong>♫ &nbsp; DEV PREVIEW</strong><h1>SprunkiVR</h1>
+<label>Shared password<input autofocus type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+${message ? '<p role="alert">' + message + '</p>' : ''}
+<button>Play SprunkiVR</button></form></html>`,
+    { status, headers },
+  )
+}
+
+function equal(a, b) {
+  const digest = (value) => createHash('sha256').update(value).digest()
+  return timingSafeEqual(digest(a), digest(b))
+}
+
+export async function previewAccess(request, env, ip, allowAttempt) {
+  const url = new URL(request.url)
+  const password = env.SPRUNKI_PREVIEW_PASSWORD
+  const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
+  if (url.hostname === 'local.sprunkivr.org') return
+  if (
+    url.hostname !== 'dev.sprunkivr.org' &&
+    !(
+      env.VERCEL_ENV === 'preview' &&
+      (env.VERCEL_GIT_COMMIT_REF === 'codex/city-world' || key || password)
+    )
+  )
+    return
+  if (!password || !key || key.length < 32)
+    return new Response('Preview unavailable', { status: 503, headers })
+
+  const sign = (value) => createHmac('sha256', key).update(value).digest('base64url')
+  const session = (expiry) => expiry + '.' + sign(JSON.stringify([url.host, expiry, password]))
+  const now = Math.floor(Date.now() / 1000)
+  const token = request.headers
+    .get('cookie')
+    ?.split(';')
+    .map((x) => x.trim())
+    .find((x) => x.startsWith(cookie + '='))
+    ?.slice(cookie.length + 1)
+  const expiry = Number(token?.split('.')[0])
+  const unlocked = expiry > now && expiry <= now + lifetime && equal(session(expiry), token)
+  const redirect = (location, extra = {}) =>
+    new Response(null, { status: 303, headers: { ...headers, location, ...extra } })
+  if (unlocked) return url.pathname === path ? redirect('/') : undefined
+  if (url.pathname !== path) {
+    if (
+      request.method === 'GET' &&
+      (url.pathname === '/' || request.headers.get('accept')?.includes('text/html'))
+    )
+      return redirect(path)
+    return new Response(null, { status: 401, headers })
+  }
+  if (request.method === 'GET' || request.method === 'HEAD') return prompt()
+  if (
+    request.method !== 'POST' ||
+    request.headers.get('origin') !== url.origin ||
+    request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
+  )
+    return new Response(null, { status: 403, headers })
+
+  // Bound the body even for a chunked request. Never log credentials or store raw addresses.
+  let body = ''
+  const decoder = new TextDecoder()
+  for await (const chunk of request.body ?? []) {
+    if (chunk.length + body.length > 1024) return new Response(null, { status: 413, headers })
+    body += decoder.decode(chunk, { stream: true })
+  }
+  try {
+    if (!(await allowAttempt(sign('ip:' + (ip || 'unknown')))))
+      return prompt(429, 'Too many tries. Wait a minute and try again.')
+  } catch {
+    return prompt(503, 'Preview temporarily unavailable. Try again shortly.')
+  }
+  const value = new URLSearchParams(body + decoder.decode()).get('password') ?? ''
+  if (!equal(value, password)) return prompt(401, 'That password didn’t match. Try again.')
+  return redirect('/', {
+    'Set-Cookie':
+      cookie +
+      '=' +
+      session(now + lifetime) +
+      '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' +
+      lifetime,
+  })
+}

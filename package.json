@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.2.0",
+    "@vercel/functions": "^4.0.1",
     "redis": "^5.12.5",
     "three": "npm:super-three@0.185.0",
     "ws": "^8.23.2"
