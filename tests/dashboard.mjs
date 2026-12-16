@@ -58,7 +58,25 @@ try {
   tools.on('pageerror', (error) => errors.push(error.message))
   await tools.waitForSelector('#revision:not(:empty)')
   assert.equal(await tools.locator('#shelf a').count(), 8)
-  await tools.click('a[href="#game/simon"]')
+  for (const id of ['all', 'vanilla', 'dino', 'city', 'bakery', 'hop', 'blaster', 'simon']) {
+    await tools.click('#shelf a[href="#game/' + id + '"]')
+    await tools.waitForSelector('#game h1')
+    const expected =
+      id === 'dino'
+        ? ['Dinosaurs']
+        : ['vanilla', 'simon'].includes(id)
+          ? ['Sprunkis Vanilla']
+          : ['Sprunkis Vanilla', 'Dinosaurs']
+    const links = tools
+      .locator('.game-info article')
+      .filter({ has: tools.getByRole('heading', { name: 'Character packs' }) })
+      .locator('a')
+    assert.deepEqual(
+      await links.allTextContents(),
+      expected.map((label) => label + ' →'),
+    )
+    if (id !== 'simon') await tools.click('#game a[href="#games"]')
+  }
   await tools.waitForSelector('#game h1')
   assert.equal(await tools.innerText('#game h1'), 'Simon Says')
   await tools.click('#game .primary')
@@ -121,6 +139,10 @@ try {
   await tools.click('nav a[href="#characters"]')
   await tools.waitForSelector('#model canvas')
   await tools.waitForSelector('#notes p')
+  assert.deepEqual(await tools.locator('#banks a').allTextContents(), [
+    'Sprunkis Vanilla · 20',
+    'Dinosaurs · 20',
+  ])
   assert.equal(await tools.locator('#cast a').count(), 20)
   assert.match(await tools.innerText('#story'), /headphones/)
   assert.match(await tools.innerText('#notes'), /Easygoing/)
@@ -140,9 +162,15 @@ try {
   await tools.waitForSelector('#audition button:has-text("Blend")')
   await tools.click('#audition button:has-text("Calls")')
   await tools.waitForSelector('#audition button:has-text("Stop")')
-  await tools.click('#banks a[href="#characters/visitors"]')
+  await tools.click('nav a[href="#visitors"]')
   await tools.waitForSelector('#audition small')
   assert.equal(await tools.locator('#cast a').count(), 3)
+  assert.equal(await tools.isVisible('#banks'), false)
+  assert.equal(await tools.innerText('#cast-heading'), 'Visitors')
+  await tools.click('#cast a[href="#visitors/e"]')
+  await tools.waitForSelector('#character-name:text-is("E")')
+  await tools.click('#phases a:last-child')
+  await tools.waitForURL('**/#visitors/e/2')
   await tools.click('a[href="#docs/character-packs.md"]')
   await tools.waitForFunction(() =>
     document.querySelector('#contents').textContent.includes('resources('),

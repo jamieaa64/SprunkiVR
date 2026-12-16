@@ -237,20 +237,27 @@ const tests = performanceTab({
 })
 function route() {
   const [id, ...rest] = location.hash.slice(1).split('/')
+  // Keep links saved before Visitors moved to its own page working.
+  if (id === 'characters' && rest[0] === 'visitors') {
+    window.history.replaceState(null, '', '#' + rest.join('/'))
+    return route()
+  }
   const path = rest.join('/')
   const tabs = [...document.querySelectorAll('main > section')]
   const validGame = id !== 'game' || Object.hasOwn(targets, path)
-  const tab = (validGame && tabs.find((node) => node.id === id)) || byId('games')
+  const view = id === 'visitors' ? 'characters' : id
+  const tab = (validGame && tabs.find((node) => node.id === view)) || byId('games')
+  const active = id === 'visitors' ? 'visitors' : tab.id === 'game' ? 'games' : tab.id
   for (const node of tabs) node.hidden = node !== tab
   for (const link of document.querySelectorAll('nav a'))
-    link.toggleAttribute('aria-current', link.hash === '#' + (tab.id === 'game' ? 'games' : tab.id))
+    link.toggleAttribute('aria-current', link.hash === '#' + active)
   if (tab.id === 'game') gamePage(tab, path, { builds, date, element, size })
   if (tab.id === 'builds') syncHistory().catch(fail)
   if (tab.id === 'performance') tests()
   if (tab.id === 'animations')
     import('./preview.js').then((module) => module.show(path)).catch(fail)
   if (tab.id === 'characters')
-    import('./characters.js').then((module) => module.show(rest)).catch(fail)
+    import('./characters.js').then((module) => module.show(rest, id === 'visitors')).catch(fail)
   if (tab.id === 'docs') {
     const list = byId('documents')
     const button =

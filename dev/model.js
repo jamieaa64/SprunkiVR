@@ -69,7 +69,7 @@ host.onkeydown = (e) => {
 
 export function model(pack, card, night) {
   if (rig) releaseGraphics(scene, rig.root)
-  if (pack === 'visitors') {
+  if (!pack) {
     rig = card.id === 'little-rex' ? createCompanion() : createHero(card.name)
     animate = (t) => rig.animate(t, 0.3 * Math.sin(t * 6), false, false, night)
   } else {

@@ -26,7 +26,8 @@ Choose **Dev tools ↗** on the game picker to open [the local dashboard](http:/
 - **Builds** gives you a command to copy into Terminal for the launcher or one game, then lists completed releases. See [Building for itch.io](docs/releases.md).
 - **Performance** runs ten rounds of game switching on the Mac. Compare first and repeat visits, rendering work, and resources retained at the picker across recent commits. [How measurements work](docs/releases.md#local-performance-checks).
 - **Animations** shows synonyms, close matches, example phrases and where each move appears. Choose Oren, Pinki or Simon, pause playback or scrub through the pose. See [Working with animations](docs/animations.md).
-- **Character packs** shows both phases, draggable 3D previews, original art where available, tray icons, sounds, card text and developer notes. See [Working with character packs](docs/character-packs.md).
+- **Character packs** contains Sprunkis Vanilla and Dinosaurs. Each pack shows both phases, draggable 3D previews, original art where available, tray icons, sounds, card text and developer notes. See [Working with character packs](docs/character-packs.md).
+- **Visitors** has separate profiles for J, E and T-rex.
 - **Packages** shows the source modules and npm version ranges. **Docs** displays this README and Markdown files in `docs/`.
 - **Enter VR** on the local game offers **Use controllers** or **Use hands** if the browser has no immersive headset. Aim with the mouse, press and drag, then use **Exit VR** or Escape. Reload to restore native WebXR after using the emulator.
 

@@ -1,6 +1,6 @@
 # Working with character packs
 
-Open **Dev tools → Character packs**. Choose a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Dev tools → Character packs**. Choose Sprunkis Vanilla or Dinosaurs. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
 
 ## Where the data lives
 

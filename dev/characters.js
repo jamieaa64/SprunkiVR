@@ -1,4 +1,5 @@
-import { packs, packNames } from '../src/characters/packs.mjs'
+import { packLabels } from './games.js'
+import { packs } from '../src/characters/packs.mjs'
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { model } from './model.js'
@@ -9,13 +10,12 @@ const profiles = import.meta.glob('../docs/characters/*.md', {
   eager: true,
 })
 const notes = (id) => profiles['../docs/characters/' + id + '.md']
-const banks = { ...packs, visitors }
 const byId = (id) => document.getElementById(id)
 const make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text })
 const search = byId('find-character')
 const cast = byId('cast')
 const path = (pack, card, night = false) =>
-  '#characters/' + pack + '/' + card.id + (night ? '/2' : '')
+  (pack ? '#characters/' + pack : '#visitors') + '/' + card.id + (night ? '/2' : '')
 let current, ctx, active, playing
 
 function stop() {
@@ -32,10 +32,8 @@ window.addEventListener('pagehide', stop)
 function audio(pack, card, night) {
   const row = byId('audition')
   row.replaceChildren(make('b', 'Audio'))
-  if (pack === 'visitors' || (!night && card.index === 19)) {
-    row.append(
-      make('small', pack === 'visitors' ? 'Silent visitor' : 'Placing this tile starts Phase 2.'),
-    )
+  if (!pack || (!night && card.index === 19)) {
+    row.append(make('small', !pack ? 'Silent visitor' : 'Placing this tile starts Phase 2.'))
     return
   }
   const dino = pack === 'dino'
@@ -82,7 +80,7 @@ function audio(pack, card, night) {
 function portrait(pack, card, night = false) {
   const pic = make('i')
   pic.className = 'portrait'
-  if (pack === 'visitors') {
+  if (!pack) {
     if (card.id === 'little-rex') pic.textContent = 'T'
     else pic.style.backgroundImage = 'url(/covers/' + card.name + '.webp)'
   } else {
@@ -102,7 +100,7 @@ function art(pack, card, night) {
     fig.append(child, make('figcaption', label))
     artwork.append(fig)
   }
-  if (pack === 'visitors') {
+  if (!pack) {
     figure('Original 3D design', make('small', 'No source sprite'))
     figure('Meadow visitor', make('small', 'No tray icon'))
   } else if (pack === 'dino') {
@@ -171,7 +169,7 @@ const phaseNotes = {
   jevin: 'The hood darkens and the eyelids sit low.',
 }
 function changes(pack, card, night) {
-  if (pack === 'visitors')
+  if (!pack)
     return card.id === 'little-rex'
       ? 'The companion keeps the same rig in both phases.'
       : 'Phase 2 gives the same visitor a worried expression and smaller gestures.'
@@ -188,7 +186,7 @@ function changes(pack, card, night) {
 function filter() {
   const term = search.value.toLowerCase().trim()
   cast.replaceChildren()
-  for (const card of banks[current.pack]) {
+  for (const card of current.entries) {
     if (![card.name, card.id, card.part].join(' ').toLowerCase().includes(term)) continue
     const link = make('a')
     link.href = path(current.pack, card, current.night)
@@ -200,17 +198,21 @@ function filter() {
 }
 search.oninput = filter
 
-export function show([key, id, phase]) {
+export function show(parts, viewingVisitors = false) {
   if (byId('characters').hidden) return
-  const pack = Object.hasOwn(banks, key) ? key : 'sprunki'
-  const card = banks[pack].find((c) => c.id === id) || banks[pack][0]
+  const [key, id, phase] = viewingVisitors ? [null, ...parts] : parts
+  const pack = viewingVisitors ? null : Object.hasOwn(packs, key) ? key : 'sprunki'
+  const entries = pack ? packs[pack] : visitors
+  const card = entries.find((c) => c.id === id) || entries[0]
   const night = phase === '2'
   if (current?.pack !== pack) search.value = ''
-  current = { pack, card, night }
+  current = { pack, entries, card, night }
   stop()
+  byId('cast-heading').textContent = viewingVisitors ? 'Visitors' : 'Character packs'
+  byId('banks').hidden = viewingVisitors
   byId('banks').replaceChildren(
-    ...Object.entries(banks).map(([name, cards]) => {
-      const link = make('a', (packNames[name] || 'Visitors') + ' · ' + cards.length)
+    ...Object.entries(packLabels).map(([name, label]) => {
+      const link = make('a', label + ' · ' + packs[name].length)
       link.href = '#characters/' + name
       link.toggleAttribute('aria-current', name === pack)
       return link
@@ -237,9 +239,12 @@ export function show([key, id, phase]) {
   art(pack, card, night)
   byId('changes').textContent = changes(pack, card, night)
   audio(pack, card, night)
-  byId('story').textContent = card.story
+  byId('story-heading').textContent = viewingVisitors ? 'Role' : 'In-game card'
+  byId('story').textContent = pack
     ? card.story + ' ' + card.fact
-    : 'This visitor has no collectible card.'
+    : card.id === 'little-rex'
+      ? 'A small companion who follows E.'
+      : 'Meadow and City visitor. Playable in Blaster and Meadow Hop.'
   biography(pack, card)
 }
 
