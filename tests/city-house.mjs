@@ -7,7 +7,11 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 try {
   const page = await browser.newPage()
   await page.route('**/room.html', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
+    // Vite normally injects this client (including target flags) into index.html.
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><script type="module" src="/@vite/client"></script><body></body>',
+    }),
   )
   await page.goto(server.resolvedUrls.local[0] + 'room.html')
   const { shots, summary } = await page.evaluate(async (preview) => {
