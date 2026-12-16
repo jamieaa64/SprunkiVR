@@ -1,7 +1,9 @@
 import { tile, vehicle, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
-import { bakery } from './bakery'
+import type { bakery } from './bakery'
+export { cityZoom } from './city-zoom'
+export { cityButton, paintCityButton } from './city-tools'
 import { house } from './city-house'
 import { sign, plaqueMaterial, occupancy, carriage } from './city-life'
 import { guests } from './city-visitors'
@@ -110,15 +112,24 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     land = group(world)
   let station: ReturnType<typeof bakery> | undefined,
     baker = 0
-  function decorate() {
-    station ??= bakery(
-      scene,
-      sound,
-      () => band.say('helloOnly', 1),
-      () => band.crunch(),
-      interior.stock,
-    )
-    station.start(residentPack(baker), baker, interior.room)
+  let visit = 0
+  async function decorate() {
+    const ticket = ++visit
+    try {
+      const { bakery } = await import('./bakery')
+      if (ticket !== visit || !interior.room.visible || !scene.parent?.visible) return
+      station ??= bakery(
+        scene,
+        sound,
+        () => band.say('helloOnly', 1),
+        () => band.crunch(),
+        interior.stock,
+      )
+      station.start(residentPack(baker), baker, interior.room)
+    } catch (error) {
+      console.error(error)
+      if (ticket === visit) window.alert('Could not open the counter. Tap Help wanted to retry.')
+    }
   }
   const interior = house(
     scene,
@@ -146,6 +157,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
   )
   function leaveBuilding() {
+    visit++
     interior.room.visible = false
     world.visible = true
   }

@@ -33,12 +33,12 @@ export function showControls(
       <output aria-live="polite"></output>
     </form>
     <div class="says-dev-bar">
-      <button id="says-dev" aria-expanded="false" aria-controls="says-gallery" hidden>Dev ▸</button>
+      <button id="says-dev" aria-expanded="false" aria-controls="says-gallery" hidden>Cheats ▸</button>
       <button id="says-stop" hidden></button>
     </div>
     <span id="says-live" role="status"></span>
     <aside id="says-gallery" aria-label="Animation gallery">
-      <h2><span class="says-heading"></span><button id="says-play" aria-label="Close Dev menu and play Simon Says">Play ▸</button></h2>
+      <h2><span class="says-heading"></span><button id="says-play" aria-label="Close Cheat tools and play Simon Says">Play ▸</button></h2>
       <div class="says-logs">
         <button id="says-record-misses" title="Save only unanswered words on this device until cleared"></button>
         <button id="says-missed">Misses</button>
@@ -377,7 +377,7 @@ export function showControls(
       const field = 1040 - (recording ? 324 : 0) - (unlocked ? 190 : 0)
       pill(feedback || names[star] + '  •  ' + input.value.slice(-24) + '_', 20, 18, field, 92, mint)
       if (recording) pill('● Stop rec', field + 34, 18, 310, 92, '#ffc3e8', stopRecording)
-      if (unlocked) pill('Dev', 884, 18, 176, 92, yellow, () => setGallery(true))
+      if (unlocked) pill('Cheats', 884, 18, 176, 92, yellow, () => setGallery(true))
       pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')
       ;['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
         const offset = 20 + (10 - row.length) * 70.5

@@ -39,7 +39,7 @@ strong{letter-spacing:.18em;color:#6541b4;font-size:.8rem}h1{margin:.4rem 0 1.4r
 input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{margin:.8rem 0 0;border:2px solid #afa3d3;text-align:center;font-size:2rem;letter-spacing:.45em;text-indent:.45em}input:focus{outline:3px solid #7856ce;outline-offset:2px}
 button{background:#ffca48;color:inherit;border:0;box-shadow:0 .25rem #df8632;cursor:pointer}p{color:#9d2346}
 </style>
-<form method="post" action="${path}"><strong>♫ &nbsp; DEV PREVIEW</strong><h1>SprunkiVR</h1>
+<form method="post" action="${path}"><strong>♫ &nbsp; STAGING</strong><h1>SprunkiVR</h1>
 <label>Enter the 4-digit PIN<input autofocus type="password" inputmode="numeric" pattern="[0-9]{4}" name="password" autocomplete="off" required maxlength="4"></label>
 ${message ? '<p role="alert">' + message + '</p>' : ''}
 <noscript><button>Play SprunkiVR</button></noscript></form><script>${submitPin}</script></html>`,
@@ -58,10 +58,10 @@ export async function previewAccess(request, env, ip, allowAttempt) {
   const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
   if (url.hostname === 'local.sprunkivr.org') return
   if (
-    url.hostname !== 'dev.sprunkivr.org' &&
+    !['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(url.hostname) &&
     !(
       env.VERCEL_ENV === 'preview' &&
-      (env.VERCEL_GIT_COMMIT_REF === 'codex/city-world' || key || password)
+      (['codex/city-world', 'codex/separate-build'].includes(env.VERCEL_GIT_COMMIT_REF) || key || password)
     )
   )
     return

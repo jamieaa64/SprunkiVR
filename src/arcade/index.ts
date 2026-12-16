@@ -1,14 +1,9 @@
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
 import { roundEnd } from './round-end'
-import { simon } from './simon'
-import { blaster } from './blaster'
-import { blasterBoard, blasterButton } from './blaster-menu'
-import { hop } from './hop'
+import type { simon } from './simon'
+import type { blasterBoard } from './blaster-menu'
 import { duo } from './duo'
-import { city } from './city'
-import { cityZoom } from './city-zoom'
-import { cityButton, paintCityButton } from './city-tools'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
@@ -27,7 +22,30 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
   const stick = thumbstick(strip, () => base.band.unlock())
-  const zoom = cityZoom(strip, camera, point, up)
+  let town: typeof import('./city') | undefined
+  let zoom: ReturnType<typeof import('./city').cityZoom> | undefined
+  let shooter: typeof import('./blaster') | undefined
+  let platform: typeof import('./hop') | undefined
+  let counter: typeof import('./bakery-game') | undefined
+
+  // Literal build flags let Rollup remove every unselected import from a ZIP.
+  // Load before changing scenes so a failed request leaves the picker usable.
+  async function prepare(m: Mode) {
+    if ((__GAME__ === 'all' || __GAME__ === 'simon') && (m === 'simon' || m === 'studio')) {
+      if (show) return
+      const { simon } = await import('./simon')
+      show ??= simon(scene, base)
+    } else if ((__GAME__ === 'all' || __GAME__ === 'city') && m === 'city') {
+      town ??= await import('./city')
+      zoom ??= town.cityZoom(strip, camera, point, up)
+    } else if ((__GAME__ === 'all' || __GAME__ === 'blaster') && m === 'blaster') {
+      shooter ??= await import('./blaster')
+    } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
+      platform ??= await import('./hop')
+    } else if (__GAME__ === 'bakery' && m === 'bakery') {
+      counter ??= await import('./bakery-game')
+    } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
+  }
   const bar = document.getElementById('game-bar')!
   const end = roundEnd(scene, base.sound, (choice) => {
     if (!end.active) return
@@ -90,7 +108,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (game.xpProgress) xp.value = game.xpProgress()
     pickingGear = mode === 'blaster' && actions.some(([id]) => id === 'plasma')
     if (pickingGear) {
-      loadout ??= blasterBoard(scene)
+      loadout ??= shooter!.blasterBoard(scene)
       strip.dataset.kit = actions.some(([id]) => id === 'open')
         ? 'solo'
         : actions.some(([id]) => id === 'start')
@@ -193,7 +211,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (el.dataset.caption !== title) {
         el.dataset.caption = title
         const [label, price] = title.split('\n')
-        if (mode === 'city') cityButton(el, id, label, price)
+        if (mode === 'city') town!.cityButton(el, id, label, price)
         else {
           el.textContent = label
           if (price) {
@@ -201,12 +219,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
             small.textContent = price
             el.append(small)
           }
-          if (pickingGear) blasterButton(el, id, data[5] === 'Dino')
+          if (pickingGear) shooter!.blasterButton(el, id, data[5] === 'Dino')
         }
       }
       el.setAttribute('aria-pressed', String(!!selected))
       const x = 900 + (i - actions.length / 2) * w + 7
-      if (mode === 'city') paintCityButton(c, el, x, w - 14, title, selected)
+      if (mode === 'city') town!.paintCityButton(c, el, x, w - 14, title, selected)
       else pill(x, 126, w - 14, title, selected)
     })
     map.needsUpdate = true
@@ -218,7 +236,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   function resetInput() {
     keys.clear()
     game?.panel?.release()
-    zoom.cancel()
+    zoom?.cancel()
     stick.reset()
     release()
     pointer = undefined
@@ -226,7 +244,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   }
   function stop() {
     lastGrip = undefined
-    zoom.stop()
+    zoom?.stop()
     end.clear()
     bar.hidden = false
     stick.show()
@@ -270,8 +288,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (!active) return
     if (m === 'simon' || m === 'studio') {
       if (who !== 'oren' && who !== 'pinki') throw Error('Missing performer')
-      show ??= simon(scene, base)
-      game = show(who, m === 'studio')
+      game = show!(who, m === 'studio')
       table.add(game.world)
       strip.replaceChildren()
       title.textContent = game.title
@@ -285,8 +302,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const { book, room } = parts
     const id = book.active + m + (m === 'city' ? '' : who + pack.key)
     if (m === 'blaster' || m === 'hop') base.band.arcadeMode(pack.key === 'dino', book.current.sound)
-    if (room.live) {
-      const build = m === 'hop' ? hop : blaster
+    const build = m === 'hop' ? platform?.hop : shooter?.blaster
+    if (room.live && build) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       const key = 'pair' + book.active + m + first + room.role + pack.key
       if (!games.has(key)) games.set(key, build(parts, first))
@@ -297,7 +314,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (!games.has(id))
         games.set(
           id,
-          m === 'city' ? city(parts, zoom) : m === 'hop' ? hop(parts, who) : blaster(parts, who),
+          m === 'city' ? town!.city(parts, zoom!) :
+            m === 'bakery' ? counter!.bakeryGame(parts) : build!(parts, who),
         )
       game = games.get(id)!
       if (game.result?.()) game.action('again')
@@ -327,8 +345,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         const angle = Math.atan2(b.z - a.z, b.x - a.x)
         if (lastGrip) {
           const delta = angle - lastAngle
-          zoom.rotate(T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.05, 0.05))
-          zoom.pan(
+          zoom?.rotate(T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.05, 0.05))
+          zoom?.pan(
             lastGrip
               .sub(mid)
               .multiplyScalar(1 / table.scale.x)
@@ -447,7 +465,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    zoom.show(mode === 'city' && !xr && !ride)
+    zoom?.show(mode === 'city' && !xr && !ride)
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
     if (xr) {
@@ -506,6 +524,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     return 2.4
   }
   return {
+    prepare,
     select,
     receive(m: import('../social/link').Message) {
       game?.receive?.(m)
@@ -518,7 +537,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     cityTouch(e: PointerEvent, ray: T.Ray) {
       if (mode !== 'city' || e.pointerType !== 'touch') return false
       const grab = e.type === 'pointerdown' && actions.some(([id, , on]) => id === 'grab' && on)
-      const handled = zoom.touch(e, ray, grab)
+      const handled = zoom?.touch(e, ray, grab)
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
     },

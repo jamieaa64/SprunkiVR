@@ -5,7 +5,7 @@ import { questControls, questRuntime } from './quest-controls.mjs'
 import vercel from '../vercel.json' with { type: 'json' }
 
 // Exercise the built game under the real hostnames without contacting public DNS.
-const dev = 'dev.sprunkivr.org'
+const dev = 'staging.sprunkivr.org'
 const publicSites = ['sprunkivr.org', 'dev.sprunkivr.org.example']
 const server = await preview({
   preview: {
@@ -28,7 +28,8 @@ try {
   const robots = vercel.headers.filter((rule) =>
     rule.headers.some((h) => h.key === 'X-Robots-Tag' && h.value.includes('noindex')),
   )
-  assert.equal(robots.length, 1)
+  assert.equal(robots.length, 2)
+  assert.equal(robots[1].has[0].value, 'dev.sprunkivr.org')
   assert.deepEqual(robots[0].has, [{ type: 'host', value: dev }])
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const errors = []
@@ -91,7 +92,7 @@ try {
   assert.equal(await page.getAttribute('body', 'data-game'), 'studio')
   assert.deepEqual(errors, [])
   console.log(
-    'Dev hostname, code-free phone and Quest re-entry, recording defaults and regular hosts passed',
+    'Staging hostname, code-free phone and Quest re-entry, recording defaults and regular hosts passed',
   )
 } finally {
   await browser.close()

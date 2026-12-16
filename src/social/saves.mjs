@@ -156,9 +156,13 @@ export function unpackTown(data) {
   })
 }
 
-export function profiles(doc = document) {
+export function profiles(doc = document, target = '') {
   const key = (i) => 'sprunkivr_p' + i
+  const prefix = target ? 'sprunkivr.itch.' + target + '.' : ''
   function read(name) {
+    if (target) {
+      try { return JSON.parse(doc.defaultView.localStorage.getItem(prefix + name)) } catch { return }
+    }
     try {
       const entry = doc.cookie.split('; ').find((c) => c.startsWith(name + '='))
       if (entry) return JSON.parse(decodeURIComponent(entry.substring(name.length + 1)))
@@ -167,6 +171,15 @@ export function profiles(doc = document) {
   let available = true,
     checkedMirror = false
   function write(name, value) {
+    if (target) {
+      try {
+        doc.defaultView.localStorage.setItem(prefix + name, JSON.stringify(value))
+        return true
+      } catch {
+        available = false
+        return false
+      }
+    }
     const raw = encodeURIComponent(JSON.stringify(value))
     try {
       doc.cookie =
@@ -316,7 +329,7 @@ export function profiles(doc = document) {
     },
     city() {
       const slot = active
-      const legacy = 'sprunkivr.city.1'
+      const legacy = prefix + 'sprunkivr.city.1'
       if (!checkedMirror && slot === 0) {
         checkedMirror = true
         try {

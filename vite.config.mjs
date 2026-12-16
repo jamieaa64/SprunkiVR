@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { dashboard } from './server/dashboard.mjs'
 import { roomPlugin } from './server/local.mjs'
 import vercel from './vercel.json'
 
@@ -8,9 +9,12 @@ const headers = Object.fromEntries(vercel.headers[0].headers.map(({ key, value }
 const allowedHosts = ['local.sprunkivr.org']
 
 export default defineConfig({
+  define: { __GAME__: JSON.stringify('all'), __ITCH__: false },
   appType: 'mpa',
-  plugins: [roomPlugin],
+  plugins: [roomPlugin, dashboard],
   server: {
+    watch: { ignored: ['**/.releases/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.releases/**'] },
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,

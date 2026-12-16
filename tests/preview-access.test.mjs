@@ -29,6 +29,11 @@ test('preview guards the game and APIs, leaves production and local redirect alo
   assert.equal(await get('https://sprunkivr.org/', '', { VERCEL_ENV: 'production' }), undefined)
   assert.equal(await get('https://local.sprunkivr.org/'), undefined)
   assert.equal((await get(dev + '/', '', {})).status, 503)
+  assert.equal((await get('https://staging.sprunkivr.org/', '', {})).status, 503)
+  assert.equal((await get('https://staging.sprunkivr.org/api/room')).status, 401)
+  assert.equal((await get('https://branch.vercel.app/', '', {
+    VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/separate-build',
+  })).status, 503)
   assert.equal((await get(dev + '/')).headers.get('location'), path)
   const prompt = await get(dev + path)
   assert.match(await prompt.text(), /type="password"/)

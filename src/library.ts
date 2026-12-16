@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { targets } from './targets.mjs'
+import { localAddress } from './social/transport.mjs'
 import { shape } from './shape'
 import { createPortrait } from './characters'
 import type { Mode, Player } from './arcade/common'
@@ -48,6 +50,7 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
+  prepare: (mode: Mode) => Promise<void>,
   start: (mode: Mode, hero: Player, pack: Pack) => void,
   enable: (on: boolean) => void,
   book: ReturnType<typeof profiles>,
@@ -57,16 +60,21 @@ export function library(
 ) {
   const byId = (id: string) => document.getElementById(id)!
   const thumbnail = byId('thumbnail') as HTMLCanvasElement
-  cover(thumbnail, renderer, players)
+  const single = __GAME__ !== 'all'
+  if (single) {
+    document.title = targets[__GAME__].name
+    byId('regular').textContent = 'Home'
+    byId('other').hidden = true
+  }
+  if (!single || __GAME__ === 'vanilla') cover(thumbnail, renderer, players)
   const section = byId('library')
   const shelf = byId('choices')
   const full = players.length > 3
-  const devSite =
-    full &&
-    (['dev.sprunkivr.org', 'local.sprunkivr.org'].includes(location.hostname) ||
-      (location.hostname === '192.168.0.250' && location.port === '4443') ||
-      (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && location.port === '5173'))
-  let open = new URLSearchParams(location.search).get('game') !== 'vanilla'
+  const localDev = import.meta.env.DEV && localAddress(location.hostname, location.port)
+  const devSite = full && !__ITCH__ &&
+    (localDev || ['staging.sprunkivr.org', 'dev.sprunkivr.org', 'local.sprunkivr.org'].includes(location.hostname) ||
+      (location.hostname === '192.168.0.250' && location.port === '4443'))
+  let open = single || new URLSearchParams(location.search).get('game') !== 'vanilla'
   let other = false,
     allowed = false,
     multiplayer = false,
@@ -83,12 +91,20 @@ export function library(
   let selected: Mode = 'vanilla'
   const code = konami()
   const version = byId('version')
+  if (import.meta.env.DEV && localDev) {
+    void import('../dev/game.css')
+    const tools = document.createElement('button')
+    tools.id = 'dashboard'
+    tools.textContent = 'Dev tools ↗'
+    tools.onclick = () => window.open('/__dev/', '_blank', 'noopener,noreferrer')
+    version.after(tools)
+  }
   const pad = byId('secret-pad')
   const drawer = byId('dev-drawer')
   document.body.classList.toggle('dev-unlocked', devSite)
   function showTools(expand: boolean) {
     drawer.hidden = !expand
-    version.textContent = expand ? 'Dev tools ▾' : 'Dev tools ▴'
+    version.textContent = expand ? 'Cheat tools ▾' : 'Cheat tools ▴'
     version.setAttribute('aria-expanded', String(expand))
   }
   if (devSite) {
@@ -132,6 +148,7 @@ export function library(
     reflect()
   }
   function roomChanged() {
+    cancelLoad()
     invitation = pending = undefined
     if (!open) {
       open = true
@@ -193,9 +210,26 @@ export function library(
     ctx.fillStyle = fg
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
-  function play(mode: Mode, hero: Player = 'E', pack = equipped()) {
+  let request = 0
+  async function play(mode: Mode, hero: Player = 'E', pack = equipped()) {
     if ((mode === 'hop' || mode === 'blaster') && !allowed) return
     if (room.live && (mode === 'city' || mode === 'studio')) return
+    unlock()
+    const ticket = ++request
+    section.setAttribute('aria-busy', 'true')
+    try {
+      await prepare(mode)
+    } catch (error) {
+      if (ticket !== request) return
+      if (room.live) room.send({ type: 'menu' })
+      console.error(error)
+      byId('prompt').textContent = 'Could not load game. Choose it again to retry.'
+      byId('prompt').hidden = false
+      return
+    } finally {
+      if (ticket === request) section.removeAttribute('aria-busy')
+    }
+    if (ticket !== request) return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
       pending = { mode, hero }
@@ -239,7 +273,12 @@ export function library(
     challenge = editing = false
     reflect()
   }
+  function cancelLoad() {
+    request++
+    section.removeAttribute('aria-busy')
+  }
   function games(notify = true) {
+    cancelLoad()
     // A declined invitation returns the host to the shelf they chose it from.
     const previous = pending?.mode ?? selected
     pending = invitation = undefined
@@ -295,17 +334,17 @@ export function library(
   const atShelf = () =>
     open && full && !social && !cards && !choose && !challenge && !editing && room.state === 'idle'
   function studio() {
-    if (room.state !== 'idle') return
+    if (__ITCH__ || room.state !== 'idle') return
     document.body.classList.add('dev-unlocked')
     people.close()
     pad.hidden = true
-    launch('studio', 'oren')
+    void play('studio', 'oren')
   }
   function secret(key: string) {
     if (atShelf() && code(key)) studio()
   }
   version.onclick = () => {
-    if (!atShelf()) return
+    if (!atShelf() || __ITCH__) return
     if (devSite) showTools(drawer.hidden)
     else pad.hidden = !pad.hidden
   }
@@ -404,7 +443,7 @@ export function library(
             reflect()
           },
         },
-        {
+        ...(__ITCH__ ? [] : [{
           id: 'allow-multiplayer',
           label: 'Multiplayer  •  ' + (draftMulti ? 'On' : 'Off'),
           lit: draftMulti,
@@ -412,7 +451,7 @@ export function library(
             draftMulti = !draftMulti
             reflect()
           },
-        },
+        }]),
         {
           id: 'parent-done',
           label: room.live && !draftMulti ? 'Save & leave server' : 'Save & close',
@@ -433,6 +472,19 @@ export function library(
         picture: hero,
         action: () => play(choose!, hero),
       }))
+    if (__GAME__ !== 'all') {
+      const item = entry(__GAME__, targets[__GAME__].name, '')
+      if (__GAME__ === 'bakery') {
+        item.picture = undefined
+        item.label = 'Play Bakery'
+        item.action = () => play('bakery')
+      }
+      return [
+        item,
+        { id: 'phase', label: 'Parental Controls', lit: allowed, action: () => gate() },
+        { id: 'cards', label: '★  My cards', action: showCards },
+      ]
+    }
     if (other)
       return [
         entry('blaster', 'Sprunki Blaster', 'Phase 2 • 5 waves'),
@@ -472,7 +524,7 @@ export function library(
       panel.position.set(0, 2.1, -1.48)
       panel.rotation.x = -0.32
       panel.scale.set(2.13, 1.598, 1)
-      for (const alt of [false, true]) {
+      for (const alt of single ? [false] : [false, true]) {
         const x = alt ? 745 : 13
         pill(
           x,
@@ -536,6 +588,14 @@ export function library(
             y = 282
             w = 570
             h = 591
+          } else if (single) {
+            if (i === 0) h = 560
+            else {
+              y = 738
+              x += (i - 1) * 594
+              w = 570
+              h = 130
+            }
           } else if (id === 'cards') {
             y = 764
             h = 112
@@ -544,7 +604,7 @@ export function library(
               w = 495
             } else if (devSite && atShelf()) {
               w = 570
-              pill(612, y, w, h, '#85edc1', 'Simon Says · Dev tools', 42)
+              pill(612, y, w, h, '#85edc1', 'Simon Says · Cheat tools', 42)
               hits.push({ x: 612, y, w, h, action: studio })
             }
           } else if (other) {
@@ -621,7 +681,8 @@ export function library(
     panel.updateMatrixWorld()
   }
   function reflect() {
-    version.hidden = !atShelf() && full
+    version.hidden = __ITCH__ || (!atShelf() && full)
+    if (import.meta.env.DEV && localDev) byId('dashboard').hidden = !atShelf()
     if (devSite && !drawer.hidden) showTools(false)
     if (!atShelf()) {
       code('')
@@ -664,9 +725,10 @@ export function library(
           : other
             ? 'collection'
             : 'regular'
+    shelf.classList.toggle('single', single && !choose && !challenge && !editing)
     shelf.classList.toggle('paired', room.live)
-    shelf.classList.toggle('with-simon', full && other && !choose && !challenge && !editing)
-    shelf.classList.toggle('duet', full && !other && !choose && !challenge && !editing)
+    shelf.classList.toggle('with-simon', !single && full && other && !choose && !challenge && !editing)
+    shelf.classList.toggle('duet', !single && full && !other && !choose && !challenge && !editing)
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     for (const item of social || cards ? [] : items()) {
@@ -728,6 +790,7 @@ export function library(
     return hits.find(({ x, y, w, h }) => u >= x && u < x + w && v >= y && v < y + h)
   }
   function select(r: T.Ray) {
+    if (section.hasAttribute('aria-busy')) return true
     if (!hit(r)) return open
     buttonAtPoint()?.action()
     return true

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dev tools · SprunkiVR</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/dev/dashboard.css">
+</head>
+<body>
+  <header>
+    <div class="row">
+      <b class="logo">Sprunki<span>VR</span></b><span class="divider">Dev tools</span>
+      <span class="badge" id="access">Local</span>
+      <a class="button" href="/" target="_blank" rel="noopener">Open game ↗</a>
+    </div>
+    <nav aria-label="Workspace">
+      <a href="#builds">Builds</a><a href="#animations">Animations</a><a href="#packages">Packages</a><a href="#docs">Docs</a>
+    </nav>
+  </header>
+  <main>
+    <p id="error" role="alert" hidden></p>
+    <section id="builds">
+      <div class="row"><h1>Build a release</h1><code id="source"></code></div>
+      <form id="release">
+        <fieldset id="targets"><legend>Choose a game</legend></fieldset>
+        <div class="row options">
+          <label>Version <input id="version" required maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,39}"></label>
+          <small>HTML5 · Single player · itch.io</small>
+          <button class="primary" id="build">Build ZIP ↓</button>
+        </div>
+        <p id="status" role="status"></p>
+      </form>
+      <div class="row"><h2>Release history</h2><button id="refresh">Refresh</button></div>
+      <p>Upload the ZIP on your itch.io game page. After saving, mark it uploaded here to record the date.</p>
+      <div id="history"></div>
+    </section>
+    <section id="animations" hidden>
+      <h1>Animation browser</h1>
+      <div class="split">
+        <article>
+          <input type="search" id="search" placeholder="Search actions or aliases" aria-label="Search animations">
+          <select id="group" aria-label="Action group"><option value="">All groups</option></select>
+          <p id="count"></p>
+          <div id="clips" class="list"></div>
+        </article>
+        <article>
+          <div class="row"><h2 id="clip"></h2><select id="actor" aria-label="Performer"><option value="oren">Oren</option><option value="pinki">Pinki</option><option value="simon">Simon</option></select></div>
+          <div id="stage"></div>
+          <div class="row"><button id="pause">Pause</button><input id="time" type="range" min="0" step=".01" value="0" aria-label="Animation position"><output id="duration"></output></div>
+          <p id="description"></p>
+        </article>
+      </div>
+    </section>
+    <section id="packages" hidden>
+      <h1>Packages</h1>
+      <h2>Character packs</h2>
+      <div id="packs"></div>
+      <h2>Game and shared modules</h2>
+      <div id="modules"></div>
+      <h2>npm dependencies</h2>
+      <div id="deps"></div>
+    </section>
+    <section id="docs" hidden>
+      <h1>Project docs</h1>
+      <div class="split">
+        <div id="documents" class="list"></div>
+        <article><h2 id="file"></h2><pre id="contents"></pre></article>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/dev/dashboard.js"></script>
+</body>
+</html>

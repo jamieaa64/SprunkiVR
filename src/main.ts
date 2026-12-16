@@ -89,7 +89,7 @@ async function start() {
   }
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(scene)
-  const book = profiles()
+  const book = profiles(document, __ITCH__ ? __GAME__ : '')
   const room = link({
     change: () => menu.roomChanged(),
     connected() {
@@ -129,6 +129,7 @@ async function start() {
       cancel()
       view.reset()
     },
+    games.prepare,
     begin,
     phaseSetting,
     book,
@@ -724,7 +725,7 @@ async function start() {
       dot.material.color.set(hit === home && !overMenu ? '#fff' : '#fff332')
     },
   })
-  simulator?.(renderer, world.player, (ray) => {
+  function simulatedDepth(ray: T.Ray) {
     if (menu.open || menu.hit(ray)) return menu.depth
     if (games.active) return ray.at(games.distance(ray), temp).z
     const i = hitPlayer(ray)
@@ -732,7 +733,8 @@ async function start() {
     if (i !== home && !drag) return targetRoot(i).position.z
     if (drag && hitSlot(ray) === home && walkers.spot(ray)) return -4.65
     return -2.45
-  })
+  }
+  simulator?.(renderer, world.player, simulatedDepth)
   let supported = false
   try {
     supported = (await navigator.xr?.isSessionSupported('immersive-vr')) ?? false
@@ -750,6 +752,27 @@ async function start() {
       link.href = secure.href
       link.textContent = 'Open ' + secure.href
       element('info').append(document.createElement('br'), document.createElement('br'), link)
+      return
+    }
+    if (import.meta.env.DEV && !supported && !simulator) {
+      show('Try the Quest 3 emulator?', 'Aim with the mouse and drag to pinch or pull the trigger. Switch inputs at the top. Press Escape to exit.')
+      for (const input of ['controllers', 'hands']) {
+        const button = document.createElement('button')
+        button.textContent = 'Use ' + input
+        button.onclick = async () => {
+          dialog.close()
+          band.unlock()
+          try {
+            const { emulate } = await import('./emulator')
+            emulate(input)(renderer, world.player, simulatedDepth)
+            supported = true
+            await world.enter()
+          } catch {
+            show('Emulator unavailable', 'Reload the local game and try again.')
+          }
+        }
+        element('info').append(button)
+      }
       return
     }
     if (!supported)
@@ -864,7 +887,8 @@ async function start() {
     updateTimer(frame.xr)
     if (!drag) status()
     if (night && !dino) dusk?.step(time, frame.xr)
-    if (!menu.open) shared.frame(dt)
+    if (menu.open) return
+    shared.frame(dt)
     walkers.update(dt, time, hovered, night, shared.guest() && !menu.open)
     players.forEach(
       (p, i) =>

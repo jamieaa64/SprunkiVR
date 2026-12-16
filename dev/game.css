@@ -1,0 +1,11 @@
+#dashboard {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: white;
+  background: #5840aa;
+  height: auto;
+  font-size: clamp(12px, 2.4cqw, 19px);
+  padding: .5em 1em;
+  border-width: 2px;
+}

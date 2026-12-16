@@ -9,3 +9,5 @@ dist/
 !public/band/*.wav
 .vercel/
 !public/phase2/*.wav
+
+.releases/

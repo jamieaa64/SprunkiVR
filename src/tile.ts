@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { band, black, iconURL } from './characters/catalog.mjs'
+import { band, iconURL } from './characters/catalog.mjs'
 import { shape } from './shape'
 
 // A thick, bevelled tile with rounded corners that can be viewed from any angle.
@@ -63,8 +63,7 @@ function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: st
       texture.needsUpdate = true
     }
     const load = () => (image.src = iconURL(band[index].id, variant))
-    if (band[index] === black) texture.userData.load = load
-    else load()
+    texture.userData.load = load
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }

@@ -192,7 +192,7 @@ export function lobby(
         'room-hint',
         room.error ||
           (!book.available
-            ? 'Cookies unavailable • progress is temporary'
+            ? 'Storage unavailable • progress is temporary'
             : multiplayer()
               ? room.relay
                 ? 'Private relay  •  two players'
