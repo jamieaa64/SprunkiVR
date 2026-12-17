@@ -14,7 +14,13 @@ const light = new T.DirectionalLight('#fff6e9', 1.9)
 light.position.set(-3, 6, 4)
 scene.add(light, new T.HemisphereLight('#ffffff', '#ffe8f5', 1.85))
 const center = new T.Vector3()
-let yaw, pitch, initial, radius, rig, animate, time, dragging, paused
+let yaw, pitch, initial, radius, rig, animate, time, dragging, paused, audition
+
+// The selected take starts on its own phrase. Comparing a costume or
+// pausing the model still holds the picture while the audio plays.
+export function followTake(sample) {
+  audition = sample
+}
 const freeze = document.getElementById('freeze')
 const compare = document.getElementById('compare-costume')
 function comparing() {
@@ -31,7 +37,7 @@ function playback() {
   freeze.textContent = paused ? 'Play' : 'Pause'
   if (paused) {
     time = 0
-    animate(time)
+    animate(time, 0, true)
     view()
   }
 }
@@ -96,18 +102,14 @@ export function model(pack, card, night) {
       pack === 'oc-deluxe'
         ? deluxeFigure(card, night)
         : resources(pack).performer(card.index, night)
-    animate = (t) =>
-      rig.animate(
-        t,
-        pack === 'oc-deluxe'
-          ? Math.max(0, 0.58 * Math.sin(t * 5 - 1.4))
-          : 0.38 + 0.24 * Math.sin(t * 5),
-        true,
-      )
+    animate = pack === 'oc-deluxe'
+      ? (t, level = 0.48 + 0.36 * Math.sin(t * 5), idle = false) =>
+          rig.animate(idle ? -1 : t, level, true)
+      : (t) => rig.animate(t, 0.38 + 0.24 * Math.sin(t * 5), true)
   }
   scene.add(rig.root)
-  time = 0.26
-  animate(time)
+  time = pack === 'oc-deluxe' ? 0 : 0.26
+  animate(time, 0, true)
   const bounds = new T.Box3().setFromObject(rig.root, true)
   bounds.getCenter(center)
   const size = bounds.getSize(new T.Vector3())
@@ -123,8 +125,14 @@ function frame(now) {
   const dt = Math.min(0.06, (now - last) / 1000)
   last = now
   if (!rig || paused || document.hidden || !host.clientWidth) return
-  time += dt
-  animate(time)
+  if (audition) {
+    const sample = audition()
+    time = sample.time
+    animate(time, sample.level)
+  } else {
+    time += dt
+    animate(time)
+  }
   view()
 }
 requestAnimationFrame(frame)

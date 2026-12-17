@@ -90,7 +90,7 @@ export function scissorCut(body: T.Group) {
   shape(body, '#ae0613', 0, 0, 0, 1, 1, 1, band)
 }
 
-export function scissorBlades(head: T.Group, night: boolean) {
+export function scissorBlades(head: T.Group, night: boolean, joints: Record<string, T.Object3D>) {
   const silver = '#f0f0ed'
   const blade = new T.Shape()
   blade.moveTo(174, 67)
@@ -103,7 +103,16 @@ export function scissorBlades(head: T.Group, night: boolean) {
   lower.bezierCurveTo(408, -65, 289, -22, 194, 30)
   lower.closePath()
   for (const s of [-1, 1]) {
-    relief(head, silver, blade, -15, 30, s)
+    const hinge = new T.Group()
+    hinge.position.set(206 * s, 56, 0)
+    joints[s < 0 ? 'left' : 'right'] = hinge
+    head.add(hinge)
+    // Bake the mirror here so the moving blade and frozen crowd version
+    // share the same winding, even after the statue meshes are merged.
+    const moving = relief(hinge, silver, blade, -15, 30, s)
+    moving.geometry.scale(s, 1, 1)
+    moving.scale.x = 1
+    moving.position.sub(hinge.position)
     relief(head, silver, lower, 12, 17, s)
     if (night) {
       const point = new T.Shape()
@@ -208,7 +217,8 @@ export function semiLocks(head: T.Group, night: boolean) {
   lower.closePath()
   for (const s of [-1, 1]) {
     for (const lock of [upper, middle, lower]) {
-      const mesh = relief(head, '#704ebb', lock, -64, 62)
+      // The spinning daytime locks sweep in front of the tapered neck.
+      const mesh = relief(head, '#704ebb', lock, night ? -64 : 30, 62)
       if (night && s < 0) {
         mesh.rotation.z = Math.PI
         mesh.position.y = 42

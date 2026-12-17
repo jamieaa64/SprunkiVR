@@ -51,7 +51,9 @@ export function resources(key: CastPack, selection?: ReturnType<typeof card>[], 
     if (pack === 'sprunki') return createFigure(id)
     if (!statues.has(id)) {
       const rig = performer(i, false)
-      rig.animate(0.3, 0.3, true)
+      // Mark static OC visitors so they don't freeze mid-spin.
+      const visitor = pack === 'oc-deluxe' ? { talking: false, kiss: 0 } : undefined
+      rig.animate(0.3, 0.3, true, visitor)
       const body = freeze(rig.root)
       const h = new T.Box3().setFromObject(body).max.y
       body.scale.setScalar(Math.min(1.17, 0.65 / h))

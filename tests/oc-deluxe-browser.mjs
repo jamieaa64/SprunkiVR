@@ -168,6 +168,99 @@ try {
   await page.waitForSelector('#banks a[aria-current][href="#characters/oc-deluxe"]')
   assert.equal(await page.locator('#cast a').count(), 45)
   assert.equal(await page.innerText('#character-name'), 'moch')
+  // Sample the actual rig through both phrases. Ignore the mouth toggle:
+  // every performer should have another way to express their part.
+  const performances = await page.evaluate(async () => {
+    const { resources } = await import('/src/characters/resources.ts')
+    const { phrase, nightPhrase } = await import('/src/mix.mjs')
+    const bank = resources('oc-deluxe')
+    let count = 0
+    for (const night of [false, true]) {
+      const duration = night ? nightPhrase : phrase
+      for (const card of bank.cards) {
+        if (card.index === bank.bossIndex && !night) continue // shared meadow visitor
+        const { root, animate } = bank.performer(card.index, night)
+        const label = card.name + (night ? ' night' : ' day')
+        const sample = (time, energy = 0.8) => {
+          animate(time, energy, true)
+          root.updateMatrixWorld(true)
+          const values = []
+          root.traverse((obj) => {
+            if (obj.isGroup) values.push(...obj.matrix.elements)
+            if (obj.isMesh) values.push(obj.material.color.getHex(), obj.material.emissive?.getHex() ?? 0)
+          })
+          if (!values.every(Number.isFinite)) throw Error('Invalid pose: ' + label)
+          return values.map((v) => Math.round(v * 1e6)).join(',')
+        }
+        const idle = sample(-1, 0)
+        const first = sample(0.24)
+        for (const start of [0, duration]) {
+          const poses = new Set()
+          for (let i = 0; i < 32; i++) poses.add(sample(start + duration * (i + 0.37) / 32))
+          if (poses.size < 2) throw Error('No movement: ' + label)
+        }
+        if (sample(0.24) !== first) throw Error('Seek changed pose: ' + label)
+        if (sample(-1, 0) !== idle) throw Error('Did not reset: ' + label)
+        if (card.id === 'oc-27' && !night) {
+          const trim = (t) => {
+            animate(t, 1, true)
+            const colours = []
+            root.traverse((obj) => {
+              if (obj.isMesh && obj.material.vertexColors) colours.push(obj.material.color.getHex())
+            })
+            return colours.join(',')
+          }
+          if (trim(1.93) === trim(phrase + 1.93)) throw Error('Neon repeated the first take')
+          if (trim(0.25) !== trim(phrase + 0.25)) throw Error('Neon missed the yellow cue')
+        }
+        if (card.id === 'oc-16') {
+          animate(duration / 10, 1, true)
+          const [kiki, bodua] = root.children.map((child) => child.getObjectByName('oc-16-head'))
+          if (Math.abs(kiki.position.y - bodua.position.y) < 15) throw Error('Lost duet response')
+        }
+        count++
+      }
+    }
+    return count
+  })
+  assert.equal(performances, 89)
+  // Semi Hemi turns as a single unit around the face, even between notes.
+  await page.evaluate(async () => {
+    const { resources } = await import('/src/characters/resources.ts')
+    const bank = resources('oc-deluxe')
+    const slot = bank.cards.findIndex((card) => card.name === 'semi hemi')
+    const rig = bank.performer(slot, false)
+    const head = rig.root.getObjectByName('oc-31-head')
+    const near = (value, expected, context) => {
+      if (!(Math.abs(value - expected) < 1e-6)) throw Error(context + ': ' + value)
+    }
+    for (const xr of [false, true]) {
+      rig.animate(-1, 0, xr)
+      const y = head.position.y
+      const pitch = head.rotation.x
+      for (const beat of [0, 1, 2, 3, 4, 17, 32, 1]) {
+        rig.animate(beat * 0.3, beat % 2, xr)
+        near(Math.sin(head.rotation.z), -Math.sin(beat * Math.PI / 2), 'spin direction')
+        near(Math.cos(head.rotation.z), Math.cos(beat * Math.PI / 2), 'spin phase')
+        near(head.position.y, y, 'steady centre')
+        near(head.rotation.x, pitch, 'steady pitch')
+        near(head.parent.rotation.z, 0, 'upright body')
+      }
+      rig.animate(-1, 0, xr)
+      near(head.rotation.z, 0, 'waiting')
+      rig.animate(0.3, 0, xr, { talking: true, kiss: 0 })
+      near(head.rotation.z, 0, 'visitor')
+    }
+    // A side-on freeze would leave the six locks pointing up and down.
+    const { Box3 } = await import('/node_modules/three/build/three.module.js')
+    const bounds = new Box3().setFromObject(bank.figure(slot), true)
+    if (bounds.max.x - bounds.min.x < 0.8 * (bounds.max.y - bounds.min.y))
+      throw Error('Static Semi Hemi froze mid-turn')
+    const night = bank.performer(slot, true)
+    night.animate(0.6, 1, true)
+    if (Math.abs(night.root.getObjectByName('oc-31-head').rotation.z) > 0.1)
+      throw Error('Phase 2 should not spin')
+  })
   assert.match(await page.innerText('#story'), /Mard and Sky/)
   assert.equal(
     await page.getAttribute('#story a', 'href'),
@@ -202,12 +295,16 @@ try {
     assert.ok(await page.locator('#compare-costume').isHidden())
     assert.equal(await page.locator('#artwork .portrait-tile').count(), 1)
   }
+  await page.evaluate(() => (window.started = []))
   await page.locator('#audition button').first().click()
   await page.waitForSelector('#audition button:has-text("Stop")')
+  await page.waitForFunction(() => window.started.length === 1)
   await page.click('#phases a:last-child')
   await page.waitForSelector('#changes:has-text("140 BPM")')
+  await page.evaluate(() => (window.started = []))
   await page.locator('#audition button').first().click()
   await page.waitForSelector('#audition button:has-text("Stop")')
+  await page.waitForFunction(() => window.started.length === 1)
   await page.locator('#find-character').fill('leafen')
   assert.equal(await page.locator('#cast a').count(), 1)
   await page.locator('#find-character').fill('')
@@ -332,7 +429,7 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     validated,
-    'production files decoded. Dashboard, both phases, roster, audio, layouts, mix isolation and simulated Quest selection passed.',
+    'production files decoded. All 89 OC performances, dashboard, both phases, roster, audio, layouts, mix isolation and simulated Quest selection passed.',
   )
 } finally {
   await browser.close()

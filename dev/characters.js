@@ -4,7 +4,9 @@ import { deluxe } from '../src/characters/deluxe'
 import { packs as standardPacks, packLabels as standardLabels } from '../src/characters/packs.mjs'
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
-import { model } from './model.js'
+import { followTake, model } from './model.js'
+import { envelope } from '../src/music'
+import { phrase, nightPhrase } from '../src/mix.mjs'
 
 const costumeURL = (file) => '/.local-packs/oc-deluxe/' + file
 const packs = { ...standardPacks }
@@ -31,14 +33,18 @@ const search = byId('find-character')
 const cast = byId('cast')
 const path = (pack, card, night = false) =>
   (pack ? '#characters/' + pack : '#visitors') + '/' + card.id + (night ? '/2' : '')
-let current, ctx, active, playing
+let current, ctx, active, playing, pending
 
 function stop() {
+  pending?.abort()
+  pending = undefined
+  followTake(undefined)
+  if (playing) playing.textContent = playing.dataset.label
+  playing = undefined
   if (active) {
     active.onended = null
     if (active instanceof Audio) active.pause()
     else active.stop()
-    playing.textContent = playing.dataset.label
     active = undefined
   }
 }
@@ -64,13 +70,37 @@ function audio(pack, card, night) {
     const button = make('button', label)
     button.dataset.label = label
     button.onclick = async () => {
-      const cancel = active && playing === button
+      const cancel = playing === button
       stop()
       if (cancel) return
       playing = button
       button.textContent = 'Stop · ' + label
+      const request = new AbortController()
+      pending = request
       try {
-        if (dino) {
+        if (files) {
+          ctx ??= new AudioContext()
+          await ctx.resume()
+          const response = await fetch(files[i], { signal: request.signal })
+          if (!response.ok) throw Error('Audio unavailable')
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+          if (request.signal.aborted) return
+          const levels = envelope(buffer)
+          const volume = ctx.createGain()
+          volume.gain.value = 0.4
+          volume.connect(ctx.destination)
+          active = ctx.createBufferSource()
+          active.buffer = buffer
+          active.connect(volume)
+          active.onended = stop
+          const start = ctx.currentTime
+          const offset = i * (night ? nightPhrase : phrase)
+          active.start(start)
+          followTake(() => {
+            const elapsed = ctx.currentTime - start
+            return { time: elapsed + offset, level: levels[Math.floor(elapsed * 50)] ?? 0 }
+          })
+        } else if (dino) {
           ctx ??= new AudioContext()
           const ready = ctx.resume()
           const [calls, music] = renderDinosaur(card.index, night)
@@ -85,15 +115,13 @@ function audio(pack, card, night) {
           active.onended = stop
           await ready
         } else {
-          active = new Audio(
-            files ? files[i] : new URL(soundURL(card.id, i, night), location.origin + '/'),
-          )
+          active = new Audio(new URL(soundURL(card.id, i, night), location.origin + '/'))
           active.volume = 0.4
           active.onended = stop
           await active.play()
         }
       } catch (err) {
-        if (button !== playing || err.name === 'AbortError') return
+        if (request.signal.aborted || err.name === 'AbortError') return
         stop()
         button.textContent = 'Retry ' + label
       }
