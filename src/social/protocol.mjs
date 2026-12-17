@@ -1,4 +1,4 @@
-import { levelCount, levelDistance, maxSeed } from '../arcade/hop-course.mjs'
+import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, rescueLimit } from '../arcade/hop-course.mjs'
 import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
 import { meadowMoves } from '../characters/actions/social.mjs'
@@ -72,22 +72,24 @@ function walkers(actors) {
 // and transforms before a guest uses them in the renderer or a local record.
 function hopFrame(a) {
   if (
-    a.length !== 117 ||
+    a.length !== 118 ||
+    !validBoosts(a[109]) ||
     !int(a[1], 0, 10) ||
-    !int(a[111], 1, levelCount) ||
-    !int(a[2], 0, 27 * a[111]) ||
+    !int(a[112], 1, levelCount) ||
+    !int(a[2], 0, 27 * a[112]) ||
     !bit(a[3]) ||
     !int(a[4], -1, 1) ||
-    !int(a[5], 0, levelDistance * a[111]) ||
-    (a[109] !== -1 && !num(a[109], 0, a[0])) ||
-    !int(a[110], 1, maxSeed) ||
-    !int(a[112], 0, (a[111] - 1) * 7)
+    !int(a[5], 0, levelDistance * a[112]) ||
+    (a[110] !== -1 && !num(a[110], 0, a[0])) ||
+    !int(a[111], 1, maxSeed) ||
+    !int(a[113], 0, rescueLimit(a[112] - 1)) ||
+    (a[112] % 2 === 0 && a[101] !== -1)
   )
     return false
   for (let i = 6; i < 24; i += 9) {
     if (
       !num(a[i], -3, 44) ||
-      !num(a[i + 1], -4, 7) ||
+      !num(a[i + 1], -4, 8) ||
       !num(a[i + 2], -86400, 2) ||
       !bit(a[i + 3]) ||
       !num(a[i + 4], -1, 1) ||
@@ -99,9 +101,9 @@ function hopFrame(a) {
       return false
   }
   for (let i = 24; i < 51; i++) if (!bit(a[i])) return false
-  if (!int(a[51], 0, 3) || !num(a[52], -1, a[0])) return false
-  // Seven followers, charge time, course seed, level, previous rescues, then reactions.
-  for (let i = 113; i < 117; i += 2) {
+  if (!int(a[51], 0, bossHearts(a[112])) || !num(a[52], -1, a[0])) return false
+  // Seven followers, boosts, charge time, course seed, level, previous rescues, then reactions.
+  for (let i = 114; i < 118; i += 2) {
     if (!int(a[i], 0, 5) || !num(a[i + 1], 0, a[0])) return false
   }
   for (let i = 53; i < 109; i += 8) {

@@ -202,3 +202,50 @@ test('an empty legacy profile upgrades without allocating five unused game cooki
   assert.deepEqual([...doc.jar.keys()], ['sprunkivr_p0', 'sprunkivr_p0_hop'])
   assert.equal(profiles(doc).current.hop, 12)
 })
+
+test('Hop checkpoints survive best scores, full profiles and reload in web and standalone saves', () => {
+  for (const target of ['', 'hop']) {
+    const doc = browser()
+    if (!target) for (let i = 0; i < 3; i++) doc.jar.set('sprunkivr_p' + i, encode(legacy(i)))
+    const book = profiles(doc, target)
+    const run = (i) => [1, 999999 - i, 10, 3, 10, 270, 59, 2 ** 27 - 1, 127, 7]
+    for (let i = 0; i < 3; i++) {
+      book.select(i)
+      assert.ok(book.saveHop(run(i)))
+      book.best('hop', 429)
+    }
+    assert.ok(doc.cookie.length < 4096)
+    const loaded = profiles(doc, target)
+    for (const [i, profile] of loaded.list.entries()) {
+      assert.deepEqual(profile.run, run(i))
+      assert.equal(profile.hop, 429)
+    }
+    assert.ok(loaded.saveHop(null))
+    assert.equal(profiles(doc, target).current.run, undefined)
+    assert.deepEqual(profiles(doc, target).list[1].run, run(1))
+    assert.ok(loaded.clearGameData())
+    assert.ok(profiles(doc, target).list.every((profile) => !profile.run))
+  }
+})
+
+test('Hop rejects invalid checkpoints independently of the record and reports denied writes', () => {
+  const doc = browser()
+  const run = [1, 7, 5, 1, 6, 22, 17, 3, 3, 1]
+  for (const bad of [
+    {},
+    [],
+    run.slice(1),
+    ...[2, 0, 11, 4, -1, 1, 29, 2 ** 27, 64, 4].map((value, i) => run.with(i, value)),
+  ]) {
+    doc.jar.set('sprunkivr_p0_hop', encode({ hop: 172, run: bad }))
+    const book = profiles(doc)
+    assert.equal(book.current.hop, 172)
+    assert.equal(book.current.run, undefined)
+    assert.equal(book.saveHop(bad), false)
+  }
+  doc.blocked = 'sprunkivr_p0_hop'
+  const temporary = profiles(doc)
+  assert.equal(temporary.saveHop(run), false)
+  assert.deepEqual(temporary.current.run, run)
+  assert.equal(profiles(doc).current.run, undefined)
+})

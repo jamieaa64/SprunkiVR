@@ -8,6 +8,26 @@ const change = 2.14
 // still gets help and can finish, without being credited with extra rescues.
 export function bossAttack(world: T.Group, pack: Parts['pack']) {
   const black = dayFigure('black')
+  // The shield splits into separate curved panels as the friends arrive.
+  const shell = group(world)
+  shell.name = 'Rescue shield'
+  const glass = new T.MeshBasicMaterial({
+    color: '#68eaff',
+    transparent: true,
+    opacity: 0.29,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+  const seams = new T.MeshBasicMaterial({ color: '#c6ffff' })
+  const panels = Array.from({ length: 10 }, (_, i) => {
+    const angle = (i * Math.PI) / 5
+    const part = group(shell)
+    const panel = new T.SphereGeometry(1.02, 4, 12, angle, Math.PI / 5 - 0.025)
+    part.add(new T.Mesh(panel, glass))
+    const line = new T.SphereGeometry(1.025, 2, 12, angle, 0.018)
+    part.add(new T.Mesh(line, seams))
+    return { part, angle: angle + Math.PI / 10 }
+  })
   const stars = group(world)
   const visitors = [0, 13, 17].map((i) => {
     const helper = pack.figure(i)
@@ -35,38 +55,48 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
   return {
     black: black.root,
     dive,
-    pose(age: number, count: number, x: number) {
+    pose(age: number, count: number, x: number, main: boolean, health: number) {
       const active = age >= 0 && age < chargeTime
-      const opening = age < change
-      black.root.visible = opening
+      // The masked rig belongs to the Sprunki Phase 2 bank. Keep the
+      // top-hatted disguise when only other packs have permission.
+      black.root.visible = main && pack.key !== 'sprunki'
+      shell.visible = health > 0 && age < change + 0.58
+      if (shell.visible) {
+        const t = Math.max(0, age)
+        shell.position.set(x, 2.48, 0)
+        glass.color.set(main ? '#d665ff' : '#48ecff')
+        seams.color.set(main ? '#ffcbff' : '#d6ffff')
+        shell.rotation.y = t * 0.64
+        const impact = T.MathUtils.smoothstep(t, 0.9, 1.9)
+        shell.scale.setScalar(1 + impact * 0.048 * Math.sin(t * 31))
+        panels.forEach(({ part, angle }, i) => {
+          const start = 1.68 + (i % 4) * 0.12
+          const split = T.MathUtils.smoothstep(t, start, start + 0.58)
+          part.position.set(
+            -Math.cos(angle) * split * 1.7,
+            split * ((i % 3) - 1),
+            Math.sin(angle) * split,
+          )
+          part.rotation.z = split * (i % 2 ? 1 : -1)
+          part.scale.setScalar(1 - split)
+        })
+      }
       stars.visible = age > 1 && age < 2.71
       visitors.forEach((helper, i) => {
         helper.visible = active && !count
         if (!helper.visible) return
         helper.scale.setScalar(
-          0.72 * T.MathUtils.smoothstep(age, 0, 0.23) * (1 - T.MathUtils.smoothstep(age, 2.85, 3.25)),
+          0.72 *
+            T.MathUtils.smoothstep(age, 0, 0.23) *
+            (1 - T.MathUtils.smoothstep(age, 2.85, 3.25)),
         )
         dive(helper, from, age, i, visitors.length, x)
       })
-      if (!active) {
-        black.head.rotation.set(0, 0, 0)
-        return
-      }
+      if (!active) return
       const burst = Math.sin(Math.PI * T.MathUtils.smoothstep(age, 1.86, 2.71))
       stars.position.set(x, 2.53, 0.22)
       stars.scale.setScalar(0.85 + 0.21 * Math.sin(age * 22) + burst * 0.9)
       stars.rotation.z = age * 2
-      black.head.rotation.x = -0.12
-      black.head.rotation.z = age < 1 ? 0 : Math.sin(age * 23) * 0.23
-    },
-    scale(age: number) {
-      if (age < 0 || age >= chargeTime) return 1
-      if (age < change) return 1 - 0.82 * T.MathUtils.smoothstep(age, 1.78, change)
-      return (
-        0.18 +
-        0.82 * T.MathUtils.smoothstep(age, change, 2.63) +
-        0.31 * Math.sin(Math.PI * T.MathUtils.smoothstep(age, change, 2.93))
-      )
     },
   }
 }

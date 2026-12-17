@@ -1,14 +1,15 @@
 import * as T from 'three'
 import { bossAttack, chargeTime } from './hop-attack'
+import { bossHearts, bossMotion, patrolMotion, type course } from './hop-course.mjs'
+import { crest } from './hop-guardians'
 import { shadow } from '../meadow'
-import { ball, bake, clamp, group, note, vec, type Parts } from './common'
+import { ball, bake, clamp, group, vec, type Parts } from './common'
 
 export const finishX = 42.7
 const portalY = 2.81
 const flightTime = 1.12
 const gather = 0.8
 const spacing = 0.53
-const bossHealth = 3
 
 function gateway(world: T.Group) {
   const gate = group(world, 43, portalY, -0.56)
@@ -27,7 +28,10 @@ function gateway(world: T.Group) {
     ball(frame, '#fff6bf', 1.11 * Math.cos(a), 1.11 * Math.sin(a), 0.24, 0.052)
   }
   bake(frame)
-  const glow = new T.Mesh(new T.CircleGeometry(0.97, 48), new T.MeshBasicMaterial({ color: '#47608a' }))
+  const glow = new T.Mesh(
+    new T.CircleGeometry(0.97, 48),
+    new T.MeshBasicMaterial({ color: '#47608a' }),
+  )
   gate.add(glow)
   const lock = group(gate, 0, 0, 0.24)
   lock.add(ring(0.28, 0.075, '#ffcb62', 0))
@@ -39,7 +43,14 @@ function gateway(world: T.Group) {
     for (let i = 0; i < 14; i++) {
       const a = (j * 2 * Math.PI) / 3 + i * 0.129
       const r = 0.12 + i * 0.058
-      ball(spiral, i % 3 ? '#99ffee' : '#fffab9', Math.cos(a) * r, Math.sin(a) * r, 0, 0.023 + 0.005 * i)
+      ball(
+        spiral,
+        i % 3 ? '#99ffee' : '#fffab9',
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        0,
+        0.023 + 0.005 * i,
+      )
     }
   }
   bake(spiral)
@@ -59,57 +70,72 @@ export function rescueParty(
   world: T.Group,
   { pack, sound, book }: Pick<Parts, 'pack' | 'sound' | 'book'>,
 ) {
-  let islands: number[][] = [],
-    tempos: number[][] = []
-  const attack = pack.key === 'sprunki' ? bossAttack(world, pack) : null
-  let charge = -1
-  const charging = (time: number) => !!attack && charge >= 0 && time - charge < chargeTime
+  let route: ReturnType<typeof course>
+  let islands: number[][] = []
+  const attack = bossAttack(world, pack)
+  const crests = new Map<number, T.Group>()
+  let charge = -1,
+    trophy = false
+  const charging = (time: number) => charge >= 0 && time - charge < chargeTime
   function startAttack(time: number) {
-    if (!attack || charge >= 0) return
+    if (!health || charge >= 0) return
     charge = time
     sound(285, 720, 0.33)
   }
   function cues(time: number, previous: number) {
-    if (!attack || charge < 0) return
+    if (charge < 0) return
     for (const beat of [1, 1.37, 1.85, 2.14, 2.82]) {
       if (previous < charge + beat && time >= charge + beat)
-        sound(beat < 2 ? 660 : 190, beat < 2 ? 280 : beat === 2.14 ? 85 : 690, beat < 2 ? 0.12 : 0.38)
+        sound(
+          beat < 2 ? 660 : 190,
+          beat < 2 ? 280 : beat === 2.14 ? 85 : 690,
+          beat < 2 ? 0.12 : 0.38,
+        )
     }
   }
   const portal = gateway(world)
   const gems = group(world)
   const lights = [-1, 0, 1].map((s) => {
-    ball(gems, '#3a2145', s * 0.27, 0, 0, 0.128)
-    return ball(gems, '#ff606b', s * 0.27, 0, 0.056, 0.1)
+    const socket = group(gems, s * 0.27)
+    ball(socket, '#3a2145', 0, 0, 0, 0.128)
+    const light = ball(socket, '#ff606b', 0, 0, 0.056, 0.1)
+    return { socket, light }
   })
   const mobs: ReturnType<typeof makeMob>[] = []
   // Keep at most one rig per character, even after many new routes.
   const cache = new Map<number, ReturnType<typeof makeMob>>()
-  function arrange(terrain: number[][], patrols: Map<number, number>, speeds: number[][]) {
-    tempos = speeds
-    islands = terrain
+  function arrange(next: ReturnType<typeof course>, rescued = 0) {
+    route = next
+    const { patrols, biome, act } = route
+    islands = route.islands
+    for (const art of crests.values()) art.visible = false
     for (const m of mobs) m.root.visible = m.shade.visible = false
     mobs.length = 0
     islands.forEach(([a, b, y], home) => {
       const boss = home === islands.length - 1
-      const index = boss ? pack.bossIndex : patrols.get(home)
+      const index = boss ? (act === 2 ? pack.bossIndex : route.guardian) : patrols.get(home)
       if (index === undefined) return
       const lo = boss ? 39.78 : a + 0.63,
         hi = boss ? 41.45 : b - 0.56
       const m = cache.get(index) ?? makeMob(index, home, lo, hi, y)
       cache.set(index, m)
-      Object.assign(m, { home, lo, hi, y })
+      Object.assign(m, { home, lo, hi, y, boss })
+      if (boss) {
+        // Bake outside the rig. A previous portal exit can leave it at zero scale.
+        if (!crests.has(biome)) crests.set(biome, crest(world, biome))
+        m.root.add(crests.get(biome)!)
+      }
       mobs.push(m)
     })
-    reset()
+    reset(rescued)
   }
   function makeMob(index: number, home: number, lo: number, hi: number, y: number) {
     const boss = index === pack.bossIndex
     const rig = pack.performer(index, true)
     const root = group(world, (lo + hi) / 2, y, 0)
     root.add(rig.root)
-    if (boss && attack) root.add(attack.black)
-    const freed = boss ? note(world, '#ffdb48', 0, 0, 0, 1) : pack.figure(index)
+    if (boss) root.add(attack.black)
+    const freed = boss ? new T.Group() : pack.figure(index)
     root.add(freed)
     const shade = shadow(world, 0, y + 0.015, 0, boss ? 1.28 : 0.84, 0.48)
     const mob = {
@@ -135,14 +161,19 @@ export function rescueParty(
     }
     return mob
   }
-  let health = bossHealth,
+  let health = 0,
     escape = -1
   const count = () => mobs.reduce((n, m) => n + Number(m.owner >= 0), 0)
-  function reset() {
-    health = bossHealth
+  function reset(rescued: number) {
+    trophy = !!(rescued & 64)
+    health = rescued & 64 ? 0 : bossHearts(route.level)
     escape = charge = -1
-    for (const m of mobs) {
-      m.owner = -1
+    for (const [i, m] of mobs.entries()) {
+      m.owner = m.index !== pack.bossIndex && rescued & (1 << i) ? 0 : -1
+      if (m.owner >= 0) {
+        m.trail.set((m.lo + m.hi) / 2, m.y, 0)
+        m.freed.visible = true
+      }
       m.vx = m.vy = m.flight = 0
       m.island = m.home
       m.start.set(0, 0, 0)
@@ -154,27 +185,32 @@ export function rescueParty(
   }
   function patrol(time: number) {
     mobs.forEach((m, i) => {
-      if (m.owner >= 0 || time - m.hit < 0.81) return
-      if (m.boss && attack && (charge < 0 || charging(time))) {
+      const stun = route.act === 1 ? 0.55 : 0.44
+      if (m.owner >= 0 || time - m.hit < stun) return
+      if (m.boss && (!health || charge < 0 || charging(time))) {
         m.trail.set((m.lo + m.hi) / 2, m.y, 0)
         return
       }
-      const walking = m.boss
-        ? time - (attack ? charge + chargeTime : 0) - (bossHealth - health) * 0.81
-        : time
-      const a = m.boss ? walking * 1.06 + i * 2.7 : walking * tempos[i][0] + tempos[i][1]
-      m.trail.set(T.MathUtils.lerp(m.lo, m.hi, 0.5 + 0.5 * Math.sin(a)), m.y, 0)
+      if (m.boss) {
+        const walking = time - (charge + chargeTime) - (bossHearts(route.level) - health) * stun
+        const [lane, lift] = bossMotion(route.biome, route.act, walking)
+        m.trail.set(T.MathUtils.lerp(m.lo, m.hi, 0.5 + lane * 0.5), m.y + lift, 0)
+      } else {
+        const [speed, phase] = route.tempos[i]
+        const [lane, lift] = patrolMotion(route.kinds[i], time * speed + phase)
+        m.trail.set(T.MathUtils.lerp(m.lo, m.hi, lane), m.y + lift, 0)
+      }
     })
   }
   function collide(p: Runner, seat: number, last: number, time: number) {
     for (const m of mobs) {
       if (m.owner >= 0 || time - m.hit < 0.43) continue
-      if (m.boss && attack && (charge < 0 || charging(time))) continue
-      const top = m.y + (m.boss ? 1.32 : 0.84)
+      if (m.boss && (!health || charge < 0 || charging(time))) continue
+      const top = m.trail.y + (m.boss ? 1.32 : 0.84)
       if (
         Math.abs(m.trail.x - p.pos.x) > (m.boss ? 0.61 : 0.46) ||
         p.pos.y > top ||
-        p.pos.y < m.y - 0.48
+        p.pos.y < m.trail.y - 0.48
       )
         continue
       if (p.vy < 0 && last >= top - 0.2) {
@@ -182,6 +218,11 @@ export function rescueParty(
         p.pos.y = top
         p.vy = m.boss ? 7.5 : 6.8
         if (!m.boss || --health === 0) {
+          if (m.index === pack.bossIndex) {
+            // Defeat Mr Black without assigning a rescuer or spawning a follower.
+            sound(330, 57, 0.52)
+            return 'bounce'
+          }
           m.owner = seat
           m.flight = 0.38
           m.landing = m.trail.x
@@ -256,16 +297,37 @@ export function rescueParty(
     const ageOfCharge = charge < 0 ? -1 : time - charge
     const bossX = mobs[mobs.length - 1].trail.x
     const savedCount = count()
-    attack?.pose(ageOfCharge, savedCount, bossX)
+    attack.pose(ageOfCharge, savedCount, bossX, route.act === 2, health)
     portal(time, health === 0)
     for (const [i, m] of mobs.entries()) {
       const { root, rig, boss, freed, shade } = m
       const saved = m.owner >= 0
       const age = time - m.hit
+      const defeated = m.index === pack.bossIndex && !health
+      if (defeated) {
+        if (!trophy) {
+          trophy = true
+          book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
+        }
+        gems.visible = shade.visible = false
+        crests.get(route.biome)!.visible = false
+        root.visible = age < 0.55
+        if (root.visible) {
+          const t = age / 0.55
+          root.position.copy(m.trail)
+          root.position.y += t * 1.8
+          root.rotation.z = t * Math.PI * 2
+          root.scale.setScalar(2.16 * (1 - t))
+        }
+        continue
+      }
       const u =
-        saved && escape >= 0 ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1) : 0
+        saved && escape >= 0
+          ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1)
+          : 0
       if (saved) {
-        if (rig.root.visible) book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
+        if (!m.freed.visible)
+          book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
         order++
       }
       root.visible = u < 1
@@ -276,9 +338,16 @@ export function rescueParty(
         shade.scale.set(saved ? 0.45 : boss ? 1.28 : 0.84, saved ? 0.26 : 0.48, 1)
       }
       if (boss) {
-        gems.visible = !saved && (!attack || ageOfCharge >= chargeTime)
-        gems.position.set(m.trail.x, m.y + 1.82, 0)
-        lights.forEach((g, k) => (g.visible = k < health))
+        gems.visible = !saved && ageOfCharge >= chargeTime
+        const art = crests.get(route.biome)!
+        art.visible = !saved && ageOfCharge >= chargeTime
+        art.rotation.z = time * (health === 1 ? 1.9 : 0.82)
+        gems.position.set(m.trail.x, m.trail.y + 1.94, 0)
+        lights.forEach(({ socket, light }, k) => {
+          light.visible = k < health
+          socket.visible = k < bossHearts(route.level)
+        })
+        if (route.act === 1) gems.position.x += 0.135
       }
       if (!root.visible) continue
       const beat = Math.sin(time * 8 + i)
@@ -288,10 +357,10 @@ export function rescueParty(
       root.position.copy(m.trail)
       if (!saved) {
         root.rotation.y =
-          boss && attack?.black.visible ? -0.33 + 0.08 * beat : 0.43 * Math.cos(time * 1.2 + i)
+          boss && attack.black.visible ? -0.33 + 0.08 * beat : 0.43 * Math.cos(time * 1.2 + i)
         if (age < 0.36) size *= 1 - 0.25 * Math.sin((age * Math.PI) / 0.36)
       } else {
-        root.position.y += boss ? 0.35 + 0.11 * beat : 0.058 * Math.abs(Math.sin(14 * time + i))
+        root.position.y += 0.058 * Math.abs(Math.sin(14 * time + i))
         root.rotation.y = 0.31 * Math.sin(i + time * 3)
         if (escape >= 0) {
           // Settle into a queue even if the last followers are still in midair.
@@ -305,13 +374,11 @@ export function rescueParty(
           size = (0.74 + 0.38 * Math.sin(Math.PI * u)) * (1 - T.MathUtils.smoothstep(u, 0.78, 1))
         }
       }
-      // Both bosses leave as a golden note.
-      rig.root.visible = !saved && !(boss && attack?.black.visible)
+      rig.root.visible = !saved && !(boss && attack.black.visible)
       freed.visible = saved
-      if (boss && attack) size *= attack.scale(ageOfCharge)
       root.scale.setScalar(size)
       root.rotation.z = 0.096 * beat + u * 0.24
-      if (saved && attack && charging(time))
+      if (saved && charging(time))
         attack.dive(root, m.trail, ageOfCharge, order - 1, savedCount, bossX)
       if (rig.root.visible) rig.animate(time, 0.39 + 0.24 * beat, false, undefined, -0.14)
     }
@@ -323,7 +390,7 @@ export function rescueParty(
   function nearby(listener: T.Vector3) {
     levels.fill(-1)
     for (const m of mobs) {
-      if (!m.root.visible || m.owner >= 0) continue
+      if (!m.root.visible || m.owner >= 0 || (m.boss && !health)) continue
       const distance = m.root.position.distanceTo(listener)
       // Even from the rear co-op spawn the first patrol can be 10.7 m away.
       // Let it introduce its part clearly, then fade out just past that island.
@@ -337,7 +404,7 @@ export function rescueParty(
     arrange,
     charging,
     get waiting() {
-      return !!attack && charge < 0
+      return health > 0 && charge < 0
     },
     startAttack,
     cues,
@@ -355,17 +422,21 @@ export function rescueParty(
       return escape >= 0
     },
     get total() {
-      return mobs.length
+      return route.act === 1 ? 7 : 6
     },
-    pack: () => [
+    // The seventh bit records an open portal in either act.
+    checkpoint: () =>
+      mobs.reduce((bits, m, i) => (m.owner < 0 ? bits : bits | (1 << i)), health ? 0 : 64),
+    pack: (boosts: number) => [
       health,
       escape,
       ...mobs.flatMap((m) => [m.owner, m.hit, ...m.trail.toArray(), ...m.start.toArray()]),
+      boosts,
       charge,
     ],
     apply(data: number[], k: number, time: number, previous: number) {
       const wasFreeing = escape >= 0
-      health = clamp(data[k++], 0, bossHealth)
+      health = clamp(data[k++], 0, bossHearts(route.level))
       escape = data[k++]
       for (const m of mobs) {
         m.owner = data[k++]
@@ -379,12 +450,14 @@ export function rescueParty(
         m.start.fromArray(data, k + 3)
         k += 6
       }
+      const boosts = data[k++]
       charge = data[k]
       cues(time, previous)
       if (escape >= 0) {
         if (!wasFreeing) sound(520, 1700, 0.65)
         parade(time, time - previous)
       }
+      return boosts
     },
   }
 }

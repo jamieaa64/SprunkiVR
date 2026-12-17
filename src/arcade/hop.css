@@ -35,6 +35,17 @@
   [data-game='hop'] #tools button::before {
     content: none;
   }
+  [data-game='hop'] #tools:has(#tool-continue) {
+    justify-content: center;
+  }
+  [data-game='hop'] #tools :is(#tool-continue, #tool-fresh) {
+    width: calc(var(--pad) * 1.94);
+    height: calc(var(--pad) * 0.88);
+    border-radius: 60px;
+  }
+  [data-game='hop'] #tools #tool-continue {
+    background: #ffe266;
+  }
   [data-game='hop'] #tools #tool-pause {
     margin-left: auto;
     background: #dfccff;

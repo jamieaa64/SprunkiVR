@@ -89,7 +89,7 @@ export const targets = /** @type {const} */ ({
   },
   hop: {
     name: 'Meadow Hop',
-    subtitle: '4 levels • Rescue',
+    subtitle: '5 worlds • 10 acts',
     players: heroes,
     covers: ['hop', ...heroes],
     music: { night: true, boss: true },
@@ -99,7 +99,7 @@ export const targets = /** @type {const} */ ({
       intro:
         'Listen for nearby performers and jump on their heads to rescue them. They follow you quietly to the portal.',
       detail:
-        'Requires Phase 2 permission. In a room both runners must finish. Solo runs keep the best distance on your profile.',
+        'Requires Phase 2 permission. In a room both runners must finish. Solo runs save at blue flags. Take the high path for a shield.',
       source: 'arcade/hop.ts',
       test: 'rescue',
     },

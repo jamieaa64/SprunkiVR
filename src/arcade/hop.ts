@@ -5,67 +5,92 @@ import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
 import './hop.css'
 import * as T from 'three'
 import { group, hero, vec, clamp, type Game, type Hero, type Parts } from './common'
-import { course, newSeed, levelDistance, levelCount, campaignDistance } from './hop-course.mjs'
+import { pickups } from './hop-pickups'
+import {
+  course,
+  newSeed,
+  levelDistance,
+  levelCount,
+  campaignDistance,
+  magnet,
+  shield,
+  spent,
+  guardianSlots,
+  rescueLimit,
+  moonBridge,
+} from './hop-course.mjs'
 import { hopLand } from './hop-land'
 
 export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const world = new T.Group()
   const land = hopLand(world)
   const { notes } = land
+  const items = pickups(world)
+  const pair = room.live
+  const guardians = guardianSlots(pack.cards)
+  const slot = book.active
+  let boosts = 0,
+    saving = false,
+    savedAt = -10,
+    saveFailed = false
+  const protectedTeam = () => !!(boosts & shield) && !(boosts & spent)
   const rescue = rescueParty(world, { pack, sound, book })
   let seed = 0,
     level = 1,
     freed = 0
   let route: ReturnType<typeof course>
-  function build(next: number, stage: number) {
+  function build(next: number, stage: number, friends = 0) {
     seed = next
     level = stage
-    route = course(seed, level)
+    route = course(seed, level, guardians)
     land.build(route)
-    rescue.arrange(route.islands, route.patrols, route.tempos)
+    items.build(route)
+    rescue.arrange(route, friends)
   }
-  const pair = room.live
-  const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map((id, i) => {
-    const player = hero(world, id)
-    const rex = id === 'E' ? createCompanion() : undefined
-    if (rex) {
-      rex.root.name = "E's T-rex"
-      world.add(rex.root)
-      rex.root.scale.setScalar(1.55)
-    }
-    const trail: { time: number; x: number; y: number }[] = []
-    const shield = new T.Mesh(
-      new T.TorusGeometry(0.31, 0.028, 6, 28),
-      new T.MeshBasicMaterial({ color: '#fff6a2' }),
-    )
-    shield.rotation.x = -Math.PI / 2
-    shield.position.y = 0.08
-    shield.visible = false
-    player.root.add(shield)
-    return {
-      player,
-      rex,
-      trail,
-      feedback: lifeFeedback(world, player, sound),
-      shield,
-      seat: i,
-      facing: 1,
-      pos: player.root.position,
-      spawn: pair ? (i ? 0.52 : -0.52) : 0,
-      vx: 0,
-      vy: 0,
-      grace: 0,
-      grounded: true,
-      queued: 0,
-      safe: 0,
-      checkpoint: 0,
-      left: false,
-      right: false,
-      keyHeld: false,
-      landing: spring(),
-      stride: 0,
-    }
-  })
+  const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map(
+    (id, i) => {
+      const player = hero(world, id)
+      const rex = id === 'E' ? createCompanion() : undefined
+      if (rex) {
+        rex.root.name = "E's T-rex"
+        world.add(rex.root)
+        rex.root.scale.setScalar(1.55)
+      }
+      const trail: { time: number; x: number; y: number }[] = []
+      const shield = new T.Mesh(
+        new T.TorusGeometry(0.31, 0.028, 6, 28),
+        new T.MeshBasicMaterial({ color: '#fff6a2' }),
+      )
+      shield.rotation.x = -Math.PI / 2
+      shield.position.y = 0.08
+      shield.visible = false
+      player.root.add(shield)
+      return {
+        player,
+        rex,
+        trail,
+        feedback: lifeFeedback(world, player, sound),
+        shield,
+        seat: i,
+        facing: 1,
+        pos: player.root.position,
+        spawn: pair ? (i ? 0.52 : -0.52) : 0,
+        vx: 0,
+        vy: 0,
+        grace: 0,
+        grounded: true,
+        airUsed: false,
+        queued: 0,
+        safe: 0,
+        checkpoint: 0,
+        left: false,
+        right: false,
+        keyHeld: false,
+        landing: spring(),
+        stride: 0,
+      }
+    },
+  )
   type Runner = (typeof runners)[number]
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
   let lives = maxLives,
@@ -75,6 +100,18 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     ended = '',
     paused = false,
     record = 0
+  function save(clear = false) {
+    if (pair || book.active !== slot) return
+    const flag = route.flags.findIndex((f) => f.x === me.checkpoint) + 1
+    const collected = notes.reduce((bits, n, i) => (n.root.visible ? bits : bits | (1 << i)), 0)
+    saveFailed = !book.saveHop(
+      clear
+        ? null
+        : [1, seed, level, flag, lives, score, freed, collected, rescue.checkpoint(), boosts],
+    )
+    savedAt = time
+    saving = false
+  }
   function respawn(p: Runner) {
     p.pos.set(p.checkpoint || p.spawn, groundAt(p.checkpoint)?.[2] ?? 0, pair ? p.spawn * 0.32 : 0)
     p.vx = p.vy = p.grace = p.queued = p.stride = 0
@@ -84,9 +121,17 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     p.player.root.scale.setScalar(1.32)
     p.safe = 1.4
     p.grounded = true
+    p.airUsed = false
     if (p === me) cameraX = p.pos.x + 2
   }
   function lose(p: Runner, knockback = 0) {
+    if (protectedTeam()) {
+      boosts |= spent
+      if (knockback) p.safe = 1.4
+      else respawn(p)
+      sound(970, 320, 0.26)
+      return
+    }
     lives--
     if (knockback) {
       p.feedback.react(knockback < 0 ? Cue.KnockLeft : Cue.KnockRight, time)
@@ -105,41 +150,67 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     // Both runners have their own return point, but share one award per flag.
     const first = runners.every((other) => reached > other.checkpoint)
     p.checkpoint = reached
+    if (!pair) saving = true
     p.safe = Math.max(p.safe, 1.1)
     const heal = first && lives < maxLives
     if (heal) lives++
     p.feedback.react(heal ? Cue.Heal : Cue.Flag, time)
   }
-  function reset(nextLevel = false) {
+  function reset(nextLevel = false, run?: number[]) {
     ended = ''
+    saving = false
+    savedAt = -10
+    boosts = run?.[9] ?? 0
     if (nextLevel) {
       freed += rescue.count()
       record = levelDistance * level
     } else {
-      lives = maxLives
-      record = score = freed = 0
+      lives = run?.[4] ?? maxLives
+      score = run?.[5] ?? 0
+      freed = run?.[6] ?? 0
+      record = ((run?.[2] ?? 1) - 1) * levelDistance
     }
-    build(nextLevel ? seed : newSeed(), nextLevel ? level + 1 : 1)
+    build(
+      nextLevel ? seed : (run?.[1] ?? newSeed()),
+      nextLevel ? level + 1 : (run?.[2] ?? 1),
+      run?.[8],
+    )
+    if (run)
+      notes.forEach((n, i) => {
+        n.root.visible = !(run[7] & (1 << i))
+      })
     time = 0
-    paused = false
+    paused = !!run
     for (const p of runners) {
       p.feedback.react(Cue.None, 0)
-      p.checkpoint = 0
+      p.checkpoint = run?.[3] ? route.flags[run[3] - 1].x : 0
       p.left = p.right = p.keyHeld = false
       respawn(p)
-      p.safe = 0
+      if (!p.checkpoint) p.safe = 0
     }
+    if (nextLevel) save()
+    items.pose(time, boosts)
+    land.animate(route, time)
     land.scroll(cameraX)
     runners.forEach(pose)
   }
   function scenery() {
     rescue.pose(time)
+    items.pose(time, boosts)
+    land.animate(route, time)
     for (const item of notes) {
       item.root.position.y = item.y + 0.08 * Math.sin(time * 4 + item.x)
       item.root.rotation.y = 0.55 * Math.sin(time * 3 + item.x)
     }
   }
   const groundAt = (x: number) => route.islands.find(([a, b]) => x > a - 0.09 && x < b + 0.09)
+  function surface(x: number, feet: number) {
+    return (
+      route.high.find(([a, b, y]) => x >= a - 0.06 && x <= b + 0.06 && feet >= y - 0.002) ??
+      groundAt(x) ??
+      route.bridges.find(([a, b], i) => x >= a && x <= b && moonBridge(time, i, route.act))
+    )
+  }
   function pose(p: Runner) {
     // Replay E’s footsteps so her companion follows jumps on host and guest alike.
     if (p.rex) {
@@ -164,12 +235,13 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       rex.root.rotation.y = pos.x < target.x ? -1.03 : 1.03
       rex.animate(time, Math.abs(target.x - pos.x) > 0.08 ? Math.sin(time * 17) : 0)
     }
-    const ground = groundAt(p.pos.x)
+    const ground = surface(p.pos.x, p.pos.y)
     const { player } = p
     player.shade.visible = !!ground
     player.shade.position.y = (ground?.[2] ?? 0) + 0.02
     // Show checkpoint protection with a ring instead of flashing the player in VR.
-    p.shield.visible = p.safe > 0 && !ended && !rescue.freeing
+    p.shield.visible = (p.safe > 0 || protectedTeam()) && !ended && !rescue.freeing
+    p.shield.material.color.set(protectedTeam() ? '#46efff' : '#fff6a2')
     const finished = !!ended || rescue.freeing
     // Two close runners share a single readable counter. Prioritise the hit.
     const other = runners[1 - p.seat]
@@ -200,10 +272,23 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     p.grace = p.grounded ? 0.085 : p.grace - dt
     if (p.grace > 0 && p.queued > 0) {
       p.grace = p.queued = 0
-      p.vy = 8.55
+      const vent = route.vents.findIndex(
+        ([x, y]) => Math.abs(x - pos.x) < 0.54 && Math.abs(y - pos.y) < 0.1,
+      )
+      const launch = vent >= 0
+      if (launch) land.launch(vent, time)
+      p.vy = launch ? 12.3 : 8.55
       p.grounded = false
-      sound(350, 890, 0.19)
+      sound(350, launch ? 1560 : 890, launch ? 0.38 : 0.19)
+    } else if (!p.grounded && !p.airUsed && p.queued > 0 && route.biome >= 3 && pos.x < 38.2) {
+      p.queued = 0
+      p.airUsed = true
+      // Limit the second arc above the highest crystals so it stays in
+      // the shared camera and inside the validated co-op frame.
+      if (route.biome === 3) p.vy = Math.min(8.15, Math.sqrt(Math.max(0, 36 * (7.74 - pos.y))))
+      sound(680, 1320, 0.23)
     }
+    if (route.biome === 4 && p.airUsed) p.vy = Math.max(-1.66, p.vy)
     p.queued -= dt
     const step = clamp(input.x + Number(p.right) - Number(p.left), -1, 1)
     p.vx = T.MathUtils.damp(p.vx, step * 4.45, p.grounded ? 24 : 13, dt)
@@ -212,28 +297,35 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     const last = pos.y
     pos.y += (p.vy - 9 * dt) * dt
     p.vy -= 18 * dt
-    const ground = groundAt(pos.x)
+    const ground = surface(pos.x, last)
     p.grounded = false
     if (ground && p.vy <= 0 && last >= ground[2] - 0.002 && pos.y <= ground[2]) {
       if (p.vy < -1.2) landing.kick(Math.max(-6, p.vy * 0.67))
       p.vy = 0
       p.grounded = true
+      p.airUsed = false
       pos.y = ground[2]
       for (const flag of route.flags) if (pos.x >= flag.x - 0.25) checkpoint(p, flag.x)
     }
-    if (pos.y < -2.65) return lose(p)
+    if (pos.y < (route.biome === 2 ? -2.04 : -2.65)) return lose(p)
     const contact = rescue.collide(p, p.seat, last, time)
     if (contact && contact !== 'bounce') return lose(p, contact.knockback)
     if (contact === 'bounce') {
+      if (!pair && !rescue.health && me.checkpoint === route.flags[2].x) saving = true
+      p.airUsed = false
       landing.kick(-4)
       p.grace = 0
       p.grounded = false
     }
+    const next = items.collect(pos.x, pos.y, boosts)
+    if (next !== boosts) sound(560, 1490, 0.35)
+    boosts = next
+    const pull = boosts & magnet ? 1.1 : 0
     for (const item of notes) {
       if (
         item.root.visible &&
-        Math.abs(pos.x - item.x) < 0.38 &&
-        Math.abs(pos.y + 0.65 - item.y) < 0.59
+        Math.abs(pos.x - item.x) < 0.38 + pull &&
+        Math.abs(pos.y + 0.65 - item.y) < 0.59 + pull
       ) {
         item.root.visible = false
         sound(570 + (score % 4) * 89, 1190, 0.16)
@@ -242,11 +334,18 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     }
     record = Math.max(record, (level - 1) * levelDistance + Math.min(42, Math.floor(pos.x)))
     const stretch = landing.step(dt)
-    player.root.scale.set(1.32 * (1 - stretch * 0.5), 1.32 * (1 + stretch), 1.32 * (1 - stretch * 0.5))
+    player.root.scale.set(
+      1.32 * (1 - stretch * 0.5),
+      1.32 * (1 + stretch),
+      1.32 * (1 - stretch * 0.5),
+    )
     player.root.rotation.y = T.MathUtils.damp(player.root.rotation.y, p.vx * 0.21, 12, dt)
     p.stride = p.grounded ? Math.sin(time * 14) * Math.abs(step) : 0.83
   }
-  reset()
+  // Reopen a solo checkpoint paused so the player can read the location
+  // before moving. Room sessions always start fresh and never write it.
+  let choosing = !pair && !!book.current.run
+  reset(false, choosing ? book.current.run : undefined)
   return {
     world,
     get sky() {
@@ -256,18 +355,23 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     music(stop = false) {
       band.nearby(stop || paused || ended ? [] : rescue.nearby(me.pos), time)
     },
-    help: `Save the ${pack.mixed || pack.key === 'oc-deluxe' ? 'friends' : pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'} in four changing levels! Move closer to hear each part. Rescued friends follow you quietly. Jump on a Phase 2 head to rescue a friend. Each new blue flag restores one life up to ten. ${pack.key === 'sprunki' ? 'Your friends rush Mr Black and reveal his mask. ' : ''}Bounce on ${pack.boss} three times, then enter the portal. Both runners must reach it together. Cross the meadow, eclipse, crystal caves and sunset clouds. Use Left, Right and Jump, arrows or A/D and Space, or the Quest stick and trigger.`,
+    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet collects notes. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. Both runners must reach the portal.',
     controls: () =>
-      ended
-        ? [['again', 'Play again', true]]
-        : rescue.freeing
-          ? [['pause', paused ? 'Resume' : 'Pause']]
-          : [
-              ['left', '◀ Left', me.left],
-              ['right', 'Right ▶', me.right],
-              ['jump', 'Jump', true],
-              ['pause', paused ? 'Resume' : 'Pause'],
-            ],
+      choosing
+        ? [
+            ['continue', 'Continue', true],
+            ['fresh', 'New run'],
+          ]
+        : ended
+          ? [['again', 'Play again', true]]
+          : rescue.freeing
+            ? [['pause', paused ? 'Resume' : 'Pause']]
+            : [
+                ['left', '◀ Left', me.left],
+                ['right', 'Right ▶', me.right],
+                ['jump', 'Jump', true],
+                ['pause', paused ? 'Resume' : 'Pause'],
+              ],
     result() {
       if (!ended) return
       const won = ended === 'Finish!'
@@ -277,7 +381,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
           freed +
           rescue.count() +
           ' of ' +
-          rescue.total * level +
+          rescueLimit(level) +
           (won ? ' freed' : ' rescued') +
           '   •   ' +
           score +
@@ -286,29 +390,52 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     },
     status() {
       const saved = rescue.count()
+      const place = route.theme.name + ' · Act ' + route.act
+      if (choosing)
+        return (
+          place +
+          '  •  ' +
+          (me.checkpoint
+            ? 'Flag ' + (route.flags.findIndex((f) => f.x === me.checkpoint) + 1)
+            : 'Start') +
+          '  •  ♥ ' +
+          lives
+        )
+      if (saveFailed && paused) return 'Storage unavailable • Progress is in memory only'
       if (ended === 'Finish!')
         return (
-          (freed + saved === rescue.total * levelCount ? 'All ' : '') +
+          (freed + saved === rescueLimit(levelCount) ? 'All ' : '') +
           (freed + saved) +
           ' freed!  •  ♫ ' +
           score +
           ' / ' +
           notes.length * levelCount
         )
-      if (ended) return ended + '  •  Level ' + level + '  •  ' + (freed + saved) + ' rescued'
+      if (ended) return ended + '  •  ' + place + '  •  ' + (freed + saved) + ' rescued'
       if (rescue.freeing)
         return level < levelCount
-          ? 'Through the portal!  •  Level ' + (level + 1) + ' ahead'
+          ? 'Through the portal!  •  ' + (route.act === 1 ? 'Act 2 ahead' : 'Next world')
           : 'Through the portal!  •  ' + (freed + saved) + ' rescued'
-      if (rescue.charging(time)) return 'Level ' + level + '  •  Friends, charge!'
+      if (rescue.charging(time))
+        return place + (route.act === 1 ? '  •  Break the shield!' : '  •  Friends, charge!')
       const progress = pair
         ? runners
             .map(
               (p, i) =>
-                (i ? (who === 'E' ? 'J' : 'E') : who) + ' ' + Math.max(0, Math.floor(p.pos.x)) + 'm',
+                (i ? (who === 'E' ? 'J' : 'E') : who) +
+                ' ' +
+                Math.max(0, Math.floor(p.pos.x)) +
+                'm',
             )
             .join('  ')
         : Math.max(0, Math.floor(me.pos.x)) + ' / 43 m'
+      const hint = [
+        'Jump up for a shield',
+        'Cross lit bridges',
+        'Jump on blue geysers',
+        'Jump again in midair',
+        'Jump again to glide',
+      ][route.biome]
       const goal = !rescue.health
         ? pair && me.pos.x >= finishX
           ? 'Wait for friend'
@@ -317,14 +444,19 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
           ? rescue.waiting
             ? pair && me.pos.x >= 38.3
               ? 'Wait for friend'
-              : 'Reach Mr Black'
-            : pack.boss + ' × ' + rescue.health
-          : progress
+              : route.act === 1
+                ? 'Break the shield'
+                : 'Reach Mr Black'
+            : (route.act === 1 ? 'Free ' + pack.cards[route.guardian].name : 'Mr Black') +
+              ' × ' +
+              rescue.health
+          : !pair &&
+              ((route.biome && me.pos.x < 1.3) ||
+                Math.abs(me.pos.x - route.high[0][0] - 0.85) < 1.2)
+            ? hint
+            : progress
       return (
-        'Level ' +
-        level +
-        ' · ' +
-        route.theme.name +
+        place +
         '  •  ♥ ' +
         lives +
         '  •  ' +
@@ -333,15 +465,37 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         rescue.total +
         ' saved  •  ♫ ' +
         score +
+        (boosts & magnet ? ' · Magnet' : '') +
+        (protectedTeam() ? ' · Shield' : '') +
         '  •  ' +
-        goal
+        (time - savedAt < 1.1 && (saveFailed || me.pos.x < 36)
+          ? saveFailed
+            ? 'Save failed'
+            : 'Saved'
+          : goal)
       )
     },
     best: () => (ended === 'Finish!' ? campaignDistance : record),
     action(key, i = 0) {
       const p = runners[i]
-      if (key === 'again') reset()
-      if (key === 'pause') paused = !paused
+      if (choosing) {
+        if (key === 'continue') choosing = paused = false
+        if (key === 'fresh') {
+          choosing = false
+          reset()
+          save(true)
+          savedAt = -10
+        }
+        return
+      }
+      if (key === 'again') {
+        choosing = !pair && ended === 'Try again' && !!book.current.run
+        reset(false, choosing ? book.current.run : undefined)
+      }
+      if (key === 'pause') {
+        paused = !paused
+        if (paused) for (const runner of runners) runner.left = runner.right = false
+      }
       if (key === 'left') p.left = true
       if (key === 'right') p.right = true
       if (key === 'jump' && !p.feedback.knocked() && !paused) p.queued = 0.14
@@ -349,13 +503,26 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     release(i = 0) {
       runners[i].left = runners[i].right = false
     },
-    camera(aspect) {
+    camera(aspect, xr) {
       // Leave room for a backwards stumble and its heart badge on narrow phones.
-      const distance = Math.max(8.5, 6.9 / aspect)
+      // Frame both paths as a section. Keep the XR table at a fixed
+      // scale and avoid moving it up and down with individual jumps.
+      const [first] = route.high[0]
+      const last = route.high[route.high.length - 1][1]
+      const fork =
+        T.MathUtils.smoothstep(cameraX, first - 6, first + 1) *
+        (1 - T.MathUtils.smoothstep(cameraX, last + 2, last + 8))
+      const tall = route.biome === 2 || route.biome === 3
+      const approach = T.MathUtils.smoothstep(cameraX, 33, 40)
+      const framing = tall ? 11.8 + 1.2 * fork : 8.5 + 2.1 * fork
+      const distance = Math.max(
+        xr ? (tall ? 13 : 10.6) : T.MathUtils.lerp(framing, 8.5, approach),
+        6.9 / aspect,
+      )
       const lead = distance * aspect * Math.tan(T.MathUtils.degToRad(21)) - 1.65
       const x = clamp(cameraX, me.pos.x - lead, me.pos.x + lead)
       // Frame the higher jumps on the final island without tracking head bob.
-      const rise = 1.23 * T.MathUtils.smoothstep(cameraX, 32, 39)
+      const rise = T.MathUtils.lerp(tall ? 1.6 + 0.84 * fork : 1.5 * fork, 1.23, approach)
       return {
         eye: vec(x, rise + 2.5 + distance * 0.149, distance),
         look: vec(x, rise + 1.58, 0),
@@ -376,6 +543,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
             return
           }
           ended = 'Finish!'
+          save(true)
         }
       } else if (rescue.charging(time - dt)) {
         rescue.cues(time, time - dt)
@@ -404,6 +572,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
           for (const p of runners) p.stride = 0
         }
       }
+      if (saving && lives) save()
       scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, dt)
       land.scroll(cameraX)
@@ -428,7 +597,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         +p.right,
       ]),
       ...notes.map((n) => +n.root.visible),
-      ...rescue.pack(),
+      ...rescue.pack(boosts),
       seed,
       level,
       freed,
@@ -455,7 +624,13 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         p.pos.x = data[k++]
         p.pos.y = data[k++]
         p.safe = data[k++]
-        if (p === me && p.grounded && !data[k]) sound(350, 890, 0.19)
+        if (p.grounded && !data[k]) {
+          const vent = route.vents.findIndex(
+            ([x, y]) => Math.abs(x - p.pos.x) < 0.78 && Math.abs(y - p.pos.y) < 0.83,
+          )
+          if (vent >= 0) land.launch(vent, time)
+          if (p === me) sound(350, vent >= 0 ? 1560 : 890, 0.19)
+        }
         p.grounded = !!data[k++]
         p.stride = data[k++]
         p.player.root.rotation.y = data[k++]
@@ -465,7 +640,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         p.right = !!data[k++]
       }
       for (const item of notes) item.root.visible = !!data[k++]
-      rescue.apply(data, k, time, previousTime)
+      boosts = rescue.apply(data, k, time, previousTime)
       k = data.length - runners.length * 2
       for (const p of runners) p.feedback.react(data[k++], data[k++])
       runners.forEach(pose)

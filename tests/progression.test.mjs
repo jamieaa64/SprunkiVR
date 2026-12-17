@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { course } from '../src/arcade/hop-course.mjs'
+import { lineup } from '../src/characters/lineup.mjs'
+import {
+  course,
+  levelCount,
+  bossMotion,
+  patrolMotion,
+  guardianSlots,
+} from '../src/arcade/hop-course.mjs'
 import { rollOrb, runProgress, xpGoal } from '../src/arcade/blaster-xp.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
 
@@ -9,9 +16,24 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
   assert.notDeepEqual(course(17, 1).islands, course(18, 1).islands)
   for (let seed = 1; seed < 1000000; seed += 271) {
     const cast = new Set()
-    for (const level of [1, 2, 3, 4]) {
-      const { islands, patrols, flags, night } = course(seed, level)
-      assert.equal(night, level === 2)
+    for (let level = 1; level <= levelCount; level++) {
+      const { islands, patrols, flags, night, high, rest, kinds, act, guardian } = course(
+        seed,
+        level,
+      )
+      assert.equal(night, level === 3 || level === 4)
+      assert.equal(act, level % 2 ? 1 : 2)
+      if (act === 1) assert.ok(![...patrols.values()].includes(guardian))
+      assert.equal(new Set(kinds).size, 4)
+      assert.ok(!patrols.has(rest))
+      const riseLimit = level <= 4 || level >= 9 ? 2 : level <= 6 ? 4.2 : 3.8
+      assert.ok(high[0][2] - islands[rest][2] < riseLimit)
+      for (let i = 1; i < high.length; i++) {
+        const [a, b, h] = high[i]
+        const [, prev, top] = high[i - 1]
+        const flight = (8.55 + Math.sqrt(8.55 ** 2 - 36 * (h - top))) / 18
+        assert.ok(b > a && a > prev && a - prev + 0.8 < 4.45 * (level >= 9 ? 1.25 : flight))
+      }
       assert.equal(islands.length, 9)
       assert.equal(flags.length, 3)
       assert.equal(patrols.size, 6)
@@ -128,4 +150,30 @@ test('Blaster lineups respect friendship, kit caps and the last unlock', async (
     assert.equal(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'), false)
   for (const data of ['boots', ...gear.map((g) => g.id)])
     assert.ok(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'))
+})
+
+test('patrol types and both bosses in every world have distinct movement patterns', () => {
+  const signature = (fn) => JSON.stringify(Array.from({ length: 50 }, (_, i) => fn(i / 10)))
+  const patrols = ['walk', 'rush', 'float', 'spring']
+  assert.equal(new Set(patrols.map((k) => signature((t) => patrolMotion(k, t)))).size, 4)
+  const fights = new Set()
+  for (let biome = 0; biome < 5; biome++)
+    for (const act of [1, 2]) fights.add(signature((t) => bossMotion(biome, act, t)))
+  assert.equal(fights.size, 10)
+})
+
+test('guardians use equipped Phase 2 slots and prefer Triceratops in Fossil Falls', () => {
+  for (let mask = 1; mask <= 7; mask++)
+    for (let offset = 0; offset < 44; offset++) {
+      const cards = lineup(mask, offset)
+      const guardians = guardianSlots(cards)
+      assert.equal(new Set(guardians).size, 5)
+      assert.ok(guardians.every((i) => i >= 0 && i < 19))
+      const tri = cards.findIndex((c) => c.pack === 'dino' && c.index === 1)
+      if (tri >= 0) assert.equal(guardians[2], tri)
+      for (let level = 1; level < 11; level += 2) {
+        const route = course(200 + offset, level, guardians)
+        assert.ok(![...route.patrols.values()].includes(route.guardian))
+      }
+    }
 })

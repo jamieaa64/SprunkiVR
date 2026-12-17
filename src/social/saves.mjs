@@ -1,4 +1,4 @@
-import { campaignDistance } from '../arcade/hop-course.mjs'
+import { campaignDistance, validRun } from '../arcade/hop-course.mjs'
 import { gear, price, readKit, totalTags, isFriend, starter } from '../arcade/blaster-rules.mjs'
 import { heartPrice } from '../arcade/blaster-xp.mjs'
 import { readAlbum, isPack } from '../characters/packs.mjs'
@@ -184,7 +184,7 @@ const sections = {
   }),
   vanilla: ({ mix }) => ({ mix }),
   dino: ({ dinoMix, sound }) => ({ dinoMix, sound }),
-  hop: ({ hop }) => ({ hop }),
+  hop: ({ hop, run }) => ({ hop, run }),
   blaster: ({ blaster, gold, kit, album }) => ({ blaster, gold, kit, xp: album.xp }),
   city: ({ town, cityNames }) => ({ city: town && packTown(town), cityNames }),
 }
@@ -286,6 +286,7 @@ export function profiles(doc = document, target = '') {
       sound: soundModes.includes(dino.sound) ? dino.sound : soundModes[0],
       town: readTown(i, city.city),
       hop: integer(hop.hop, 0, campaignDistance) ? hop.hop : 0,
+      ...(validRun(hop.run) ? { run: hop.run } : {}),
       kit: readKit(blaster.kit),
       blaster: integer(blaster.blaster, 0, totalTags) ? blaster.blaster : 0,
       muted: raw?.muted === true,
@@ -503,6 +504,12 @@ export function profiles(doc = document, target = '') {
       if (!validMix(next) || next.every((p, i) => list[active][key][i] === p)) return
       list[active][key] = next
       persist(dino ? 'dino' : 'vanilla')
+    },
+    saveHop(run) {
+      if (run !== null && !validRun(run)) return false
+      if (run) list[active].run = run.slice()
+      else delete list[active].run
+      return persist('hop')
     },
     best(mode, n) {
       if ((mode === 'hop' || mode === 'blaster') && n > list[active][mode]) {

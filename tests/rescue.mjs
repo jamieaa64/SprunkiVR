@@ -20,7 +20,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'simulation.html')
   const { shots, result } = await page.evaluate(async (preview) => {
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course } = await import('/src/arcade/hop-course.mjs')
+    const { course, levelCount, campaignDistance } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
     const { validMessage } = await import('/src/social/protocol.mjs')
     const { resources } = await import('/src/characters/resources.ts')
@@ -50,14 +50,18 @@ try {
     scene.add(solo.world, sun, new T.HemisphereLight('#fff', '#fee1ee', 1.95))
     await Promise.all([...document.images].map((i) => i.decode()))
     await new Promise((r) => setTimeout(r, 350))
-    const shot = (name) => {
+    const shot = (name, game = solo) => {
       if (!preview || shots[name]) return
-      scene.background.set(solo.sky)
-      const { eye, look, fov } = solo.camera(16 / 9, false)
+      scene.remove(solo.world)
+      scene.add(game.world)
+      scene.background.set(game.sky)
+      const { eye, look, fov } = game.camera(16 / 9, false)
       const camera = new T.PerspectiveCamera(fov, 16 / 9, 0.35, 80)
       camera.position.copy(eye)
       camera.lookAt(look)
       renderer.render(scene, camera)
+      scene.remove(game.world)
+      scene.add(solo.world)
       shots[name] = renderer.domElement.toDataURL('image/png').split(',')[1]
     }
     const check = (ok, message) => {
@@ -68,7 +72,8 @@ try {
     for (const game of [solo, host, guest])
       check(game.world.getObjectByName("E's T-rex"), 'E has a companion')
     check(solo.status().includes('♥ 10'), 'initial lives')
-    for (let i = 0; i < 2000 && !solo.status().startsWith('Try again'); i++) solo.update(dt, control(1))
+    for (let i = 0; i < 2000 && !solo.status().startsWith('Try again'); i++)
+      solo.update(dt, control(1))
     check(solo.status().startsWith('Try again') && solo.pack()[1] === 0, 'ten falls end a round')
     check(solo.result()?.won === false && solo.result().summary.includes('rescued'), 'loss summary')
     solo.action('again')
@@ -86,12 +91,14 @@ try {
       const x = frame[j],
         grounded = !!frame[j + 3]
       const offset = 6 + (pair ? 18 : 9) + 27
-      const step = targets.findIndex(
-        (id, k) =>
-          x < islands[k + 1][0] - 0.08 ||
-          (id >= 0 && frame[offset + 2 + id * 8] === -1) ||
-          (launched[seat] === k && !grounded && x < islands[k + 1][0] + 0.35),
-      )
+      const step = !frame[offset]
+        ? -1
+        : targets.findIndex(
+            (id, k) =>
+              x < islands[k + 1][0] - 0.08 ||
+              (id >= 0 && frame[offset + 2 + id * 8] === -1) ||
+              (launched[seat] === k && !grounded && x < islands[k + 1][0] + 0.35),
+          )
       const goal = step < 0 ? 43.05 : edges[step] - 0.18
       const near = (target) => Math.max(-1, Math.min(1, (target - x) * 5))
       if (step < 0) return control(near(goal))
@@ -131,7 +138,10 @@ try {
       }
       const impact = game.pack()
       const pet = game.world.getObjectByName("E's T-rex").position
-      check(pet.x > 2 && pet.x < impact[6], 'the T-rex follows behind E ' + pet.x + ' / ' + impact[6])
+      check(
+        pet.x > 2 && pet.x < impact[6],
+        'the T-rex follows behind E ' + pet.x + ' / ' + impact[6],
+      )
       check(
         impact[1] === 9 && impact[6] > lip && impact[6] < terrain(impact, pair)[1][1],
         'side contact before respawn: ' + impact.slice(0, 10),
@@ -140,12 +150,15 @@ try {
         const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
-        bad[111] = 5
+        bad[112] = levelCount + 1
         check(!valid(bad), 'invalid campaign level')
-        bad[111] = impact[111]
-        bad[112] = 7
-        check(!valid(bad), 'future rescues')
         bad[112] = impact[112]
+        bad[113] = 7
+        check(!valid(bad), 'future rescues')
+        bad[113] = impact[113]
+        bad[109] = 4
+        check(!valid(bad), 'spent an uncollected shield')
+        bad[109] = impact[109]
         bad[bad.length - 4] = 40
         check(!valid(bad), 'unknown damage cue')
         bad[bad.length - 4] = impact.at(-4)
@@ -233,7 +246,7 @@ try {
       let pauseTest = false,
         jumped = false,
         landed = false
-      for (let i = 0; i < 21000; i++) {
+      for (let i = 0; i < 65000; i++) {
         const frame = game.pack()
         const level = frame.at(pair ? -6 : -4)
         const charge = frame.at(pair ? -8 : -6)
@@ -245,17 +258,27 @@ try {
           check(game.sky === route(frame, pair).theme.sky, 'level sky')
           current = level
           launched.fill(-1)
-          if (!pair) shot(['', '', 'rescue-night', 'crystals', 'sunset'][level])
+          if (!pair) shot('world-' + level)
         }
         if (charge >= 0 && frame[0] - charge < 3.45) {
+          const age = frame[0] - charge
+          if (age < 1 || age > 3)
+            check(
+              game.world.getObjectByName('Rescue shield').visible === age < 1,
+              'shield shatters',
+            )
           if (pair) check(frame[6] >= 38.3 && frame[15] >= 38.3, 'both players watch the attack')
           attacks.add(level)
-          check(frame[healthIndex] === 3, 'no early boss hits')
+          check(frame[healthIndex] === (level % 2 ? 2 : 3), 'no early boss hits')
           if (!pair && frame[0] - charge > 1.25) shot('rescue-charge')
         }
         const x = frame[6]
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
+        if (!stage) {
+          const owner = frame[healthIndex + 50]
+          check(level % 2 ? owner >= 0 : owner === -1, 'only Act 1 bosses follow')
+        }
         check(frame.length === size && frame.every(Number.isFinite), 'fixed network frame')
         check(frame[1] <= 10, 'life limit at every checkpoint')
         states.add(level * 10 + stage)
@@ -277,15 +300,25 @@ try {
         const [owner, , fx, fy] = frame.slice(healthIndex + 2)
         if (owner >= 0 && escape < 0) {
           const [left, right, top] = terrain(frame, pair)[2]
-          if (fx > terrain(frame, pair)[1][1] && fx < left && fy > top && frame[6 + owner * 9] > left)
+          if (
+            fx > terrain(frame, pair)[1][1] &&
+            fx < left &&
+            fy > top &&
+            frame[6 + owner * 9] > left
+          )
             jumped = true
           if (jumped && fx >= left && fx <= right && fy === top) landed = true
         }
         if (!pair) {
           if (x > 12.7 && x < 14.5) shot('rescue-trail')
-          if (level >= 3 && x > 16 && x < 17) shot('level-' + level)
+          if (level >= 1 && x > 16 && x < 17) shot('level-' + level)
           if (x >= 36 && x < 38.3) shot('rescue-before')
-          if (x >= 38.7 && stage === 3 && charge >= 0 && frame[0] - charge > 3.48) shot('rescue-boss')
+          if (level === 5 && charge >= 0 && frame[0] - charge > 0.97)
+            shot(game === solo ? 'rescue-shield' : 'dino-shield', game)
+          if (x >= 38.4 && escape < 0 && charge > 0 && frame[0] - charge >= 3.5)
+            shot((game === solo ? 'guardian-' : 'dino-') + level, game)
+          if (x >= 38.7 && stage === 3 && charge >= 0 && frame[0] - charge > 3.48)
+            shot('rescue-boss')
           if (escape > 0 && frame[0] - escape > 2.1) shot('rescue-portal')
         }
         if (escape > 0 && !pauseTest) {
@@ -297,38 +330,143 @@ try {
         }
         game.update(dt, guide(frame, 0, pair), pair ? guide(frame, 1, pair) : undefined)
       }
-      check(jumped && landed, 'a rescued friend jumps a gap independently and lands')
       check(
-        game.status().includes('All 28 freed!'),
+        jumped && landed,
+        'a rescued friend jumps a gap independently and lands ' + game.status() + ' ' + firstSeed,
+      )
+      check(
+        game.status().includes('All 65 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
-      check(attacks.size === (game.help.includes('Meteor') ? 0 : 4), 'all Mr Black transformations')
-      check(game.result()?.won && game.result().summary.includes('28 of 28 freed'), 'win summary')
+      check(attacks.size === levelCount, 'friends attack every shield')
+      check(game.result()?.won && game.result().summary.includes('65 of 65 freed'), 'win summary')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
-      check(game.best() === 172 && states.size === 16 && pauseTest, 'three stomps and parade required')
+      check(
+        game.best() === campaignDistance && states.size === 35 && pauseTest,
+        'three stomps and parade required',
+      )
       game.action('again')
       check(
-        game.status().includes('0 / 7 saved') && game.pack()[healthIndex] === 3,
+        game.status().includes('0 / 7 saved') && game.pack()[healthIndex] === 2,
         'reset followers and boss',
       )
       return true
     }
+    const resumed = make()
+    check(resumed.controls()[0][0] === 'continue', 'saved game offered')
+    resumed.action('continue')
+    check(resumed.pack()[6] === route(resumed.pack(), false).flags[0].x, 'respawn at saved flag')
+    resumed.action('again')
     const prehistoric = make(undefined, 'dino')
-    check(prehistoric.help.includes('Meteor'), 'dinosaur boss')
+    prehistoric.action('fresh')
+    check(prehistoric.help.includes('Mr Black'), 'Mr Black in dinosaur pack')
     const result = [play(solo, false), play(host, true), play(prehistoric, false)]
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()
       check(mask & (1 << 19), 'boss foil')
       check(mask.toString(2).split('1').length === 21, 'nineteen rescued foils plus the boss')
     }
+    check(!profiles().current.run, 'win clears checkpoint')
+    // A repeatable first flag on the quiet island, with two followers.
+    check(profiles().saveHop([1, 7, 5, 1, 6, 22, 17, 3, 3, 0]), 'save fork')
+    const fork = make()
+    check(
+      fork.pack()[1] === 6 &&
+        fork.pack()[2] === 22 &&
+        fork.pack()[15] === 0 &&
+        fork.pack()[44] === 0 &&
+        fork.pack()[52] === 0,
+      'restore lives, notes and followers',
+    )
+    fork.action('continue')
+    const high = course(7, 5).high
+    const walk = (target, jump = false) =>
+      fork.update(dt, control(Math.max(-1, Math.min(1, (target - fork.pack()[6]) * 6)), jump))
+    const centre = ([a, b]) => (a + b) / 2
+    for (let i = 0; i < 60; i++) walk(centre(high[0]))
+    check(fork.status().includes('Magnet'), 'magnet on low path')
+    for (const shelf of high) {
+      for (let i = 0; i < 75; i++) {
+        walk(centre(shelf), i === 0)
+        if (shelf === high[0] && i === 22) shot('geyser', fork)
+      }
+      check(
+        fork.pack()[9] && fork.pack()[7] === shelf[2],
+        'land on high route ' + shelf + ' ' + fork.pack().slice(6, 10),
+      )
+    }
+    check(fork.status().includes('Shield'), 'shield on high path')
+    shot('high-route', fork)
+    for (let i = 0; i < 330 && fork.status().includes('Shield'); i++) fork.update(dt, control(1))
+    check(!fork.status().includes('Shield') && fork.pack()[1] === 6, 'shield absorbs one loss')
+    // Jump from the same rest island using each world's inputs. The high
+    // cloud gap cannot be crossed from its centre with a normal jump.
+    for (const [seed, level] of [
+      [4, 3],
+      [1, 7],
+      [6, 9],
+    ]) {
+      check(profiles().saveHop([1, seed, level, 1, 6, 20, 10, 3, 3, 0]), 'save at quiet island')
+      const game = make()
+      game.action('continue')
+      const { high, bridges } = course(seed, level)
+      const steer = (target, jump = false) =>
+        game.update(dt, control(Math.max(-1, Math.min(1, (target - game.pack()[6]) * 6)), jump))
+      if (level === 3) {
+        // The bridge on the right is lit on arrival and disappears after 1.82 s.
+        const middle = centre(bridges[3])
+        for (let i = 0; i < 90; i++) steer(middle)
+        check(game.pack()[9] && Math.abs(game.pack()[6] - middle) < 0.09, 'walk onto moon bridge')
+        for (let i = 0; i < 30; i++) steer(middle)
+        check(!game.pack()[9], 'moon bridge fades')
+        continue
+      }
+      for (let i = 0; i < 60; i++) steer(centre(high[0]))
+      for (const [k, shelf] of high.entries()) {
+        for (let i = 0; i < 115; i++) {
+          const second = level === 7 ? k === 0 : k > 0
+          steer(centre(shelf), i === 0 || (second && i === 26))
+        }
+        check(
+          game.pack()[9] && game.pack()[7] === shelf[2],
+          'special jump ' + level + ' ' + k + ' ' + game.pack().slice(6, 10),
+        )
+      }
+      check(game.status().includes('Shield'), 'reached upper reward')
+    }
+    // A cleared Act 2 gate must not retrigger the charge on reload.
+    check(profiles().saveHop([1, 7, 6, 3, 6, 22, 17, 3, 127, 7]), 'save open portal')
     renderer.dispose()
     return { shots, result }
   }, !!process.env.ARCADE_PREVIEW)
   assert.deepEqual(result, [true, true, true])
+  await page.reload()
+  await page.evaluate(async () => {
+    const { hop } = await import('/src/arcade/hop.ts')
+    const { profiles } = await import('/src/social/saves.mjs')
+    const { resources } = await import('/src/characters/resources.ts')
+    const book = profiles()
+    const open = () =>
+      hop({ pack: resources('sprunki'), book, room: { live: false }, sound() {} }, 'J')
+    book.select(1)
+    if (open().controls()[0][0] === 'continue') throw Error('cross-profile save')
+    book.select(0)
+    const game = open()
+    if (!game.status().includes('Fossil Falls · Act 2')) throw Error('wrong act after reload')
+    game.action('continue')
+    if (!game.status().includes('Enter portal') || game.status().includes('Shield'))
+      throw Error('wrong boss or shield after reload')
+    for (let i = 0; i < 90; i++) game.update(1 / 60, { x: 1, jump: false })
+    if (!game.status().includes('Through the portal'))
+      throw Error('stuck after reload ' + game.status())
+    open().action('fresh')
+    if (profiles().current.run || profiles().current.hop !== book.current.hop)
+      throw Error('new run')
+  })
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, four generated levels, friend attacks, Meteor and foils passed',
+    'Meadow Hop hits, checkpoint healing, solo and shared rescues, ten generated acts, five guardians, Mr Black and foils passed',
   )
 } finally {
   await browser.close()
