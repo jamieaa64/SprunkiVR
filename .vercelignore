@@ -11,6 +11,9 @@ scripts/release-history.mjs
 *.zip
 **/*.zip
 scripts/encode-audio.mjs
+scripts/encode-oc-deluxe.mjs
+scripts/import-oc-deluxe.py
+scripts/encode-track.mjs
 .local-packs/
 .agent/
 .playwright-cli/

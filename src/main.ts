@@ -927,7 +927,7 @@ async function start() {
           'The first voice starts immediately. A clock marks voices waiting for the next loop. Lift J, E or the little T-rex, then flick and release to toss them. A gentle release sets them down. Try bouncing a visitor into a friend.' +
           '\n\n' +
           (oc
-            ? 'OC Deluxe · Local review pack. Characters from the supplied Scratch remix. The Scratch project credits @MarioSwitcherMan and playernameleafy2. Sprunki by NyankoBfLol. So Far So Good created the music game that inspired Sprunki. With Phase 2 allowed, drag Black? onto a pad for Phase 2 or into the meadow for Phase 1.'
+            ? 'OC Deluxe · Based on the Sprunki oc ultimate deluxe Scratch remix. The Scratch project credits @MarioSwitcherMan and playernameleafy2. Sprunki by NyankoBfLol. So Far So Good created the music game that inspired Sprunki. With Phase 2 allowed, drag Black? onto a pad for Phase 2 or into the meadow for Phase 1.'
             : dino
               ? 'Dinosaur Jam uses invented calls. With Phase 2 allowed, put Meteor on stage for zombie dinosaurs. Drag Meteor into the meadow for daylight. Tap the green sound button to switch between Calls, Music and Blend. Each dinosaur has its own instrument.'
               : band.original

@@ -12,6 +12,11 @@ export async function checkOutput(directory) {
       )
     )
       throw Error('Local review material in release: ' + name)
+    if (
+      file.startsWith('oc-deluxe/') &&
+      !/^oc-deluxe\/(?:[0-9a-f]{16}\.mp3|(?:[1-9]|1\d|2[1-9]|3\d|4[0-5])\.webp)$/.test(file)
+    )
+      throw Error('Unexpected OC asset: ' + name)
     if (file.toLowerCase().endsWith('.zip')) throw Error('Archive in release: ' + name)
     if (/(^|\/)(__dev|dev|originals|dashboard|emulator)(?:[./-]|$)/i.test(file))
       throw Error('Local file in release: ' + name)
@@ -34,7 +39,7 @@ export const releaseBoundary = {
       if (chunk.type !== 'chunk') continue
       for (const id of chunk.moduleIds) {
         if (
-          /\/(dev\/|src\/characters\/deluxe-(rig|details|devices)\.ts|src\/emulator\.ts|server\/(dashboard|performance|animation-requests)\.mjs)/.test(
+          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance|animation-requests)\.mjs)/.test(
             id.replaceAll('\\', '/').replace(process.cwd(), ''),
           )
         )

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { band, black, iconURL } from './characters/catalog.mjs'
-import { packURL, type DeluxeCard } from './characters/deluxe'
+import type { DeluxeCard } from './characters/deluxe'
 import { shape } from './shape'
 
 // A thick, bevelled tile with rounded corners that can be viewed from any angle.
@@ -71,7 +71,7 @@ function icon(
       texture.needsUpdate = true
     }
     const load = () =>
-      (image.src = card ? packURL(card.icon ?? card.poses[0]) : iconURL(band[index].id, variant))
+      (image.src = card?.icon ?? iconURL(band[index].id, variant))
     texture.userData.load = load
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })
@@ -161,8 +161,7 @@ export function makeTile(
     waiting: boolean,
     night: boolean,
   ) {
-    // Both packs put the phase switch in slot 20. Keep the eye and the
-    // Deluxe switch costume unloaded until the player actually starts night.
+    // All packs put the phase switch in slot 20. Load the eye only at night.
     const dayBlack = !dino && !night && band[index] === black
     if (dayBlack) daylight ??= portraits('./sprunkis.webp', color)
     const portrait = dino ? dinosaur : dayBlack ? daylight : undefined

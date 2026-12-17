@@ -1,4 +1,4 @@
-import { deluxe, packURL } from '../characters/deluxe'
+import { deluxe } from '../characters/deluxe'
 import type { Parts } from './common'
 
 type Card = Parts['pack']['cards'][number]
@@ -11,7 +11,7 @@ export function portrait(card: Card) {
   if (!image) {
     image = new Image()
     image.src = local
-      ? packURL(local.icon || local.poses[0])
+      ? local.icon ?? './sprunkis.webp'
       : pack === 'dino'
         ? './dinosaurs.webp'
         : './sprunkis.webp'

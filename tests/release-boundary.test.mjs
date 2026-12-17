@@ -52,13 +52,7 @@ test('release guard rejects a copied dashboard, a renamed module and a stray too
   t.after(() => rm(dir, { recursive: true, force: true }))
   await writeFile(join(dir, 'index.html'), '<main>SprunkiVR</main>')
   await checkOutput(dir)
-  for (const file of [
-    'dev/games.js',
-    'server/animation-requests.mjs',
-    'src/characters/deluxe-rig.ts',
-    'src/characters/deluxe-details.ts',
-    'src/characters/deluxe-devices.ts',
-  ]) {
+  for (const file of ['dev/games.js', 'server/animation-requests.mjs']) {
     await assert.rejects(
       releaseBoundary.writeBundle(
         { dir },
@@ -80,6 +74,12 @@ test('release guard rejects a copied dashboard, a renamed module and a stray too
   await writeFile(join(dir, 'index.html'), '<img src="/.local-packs/sample.svg">')
   await assert.rejects(checkOutput(dir), /Local tooling/)
   await writeFile(join(dir, 'index.html'), '')
+  await mkdir(join(dir, 'oc-deluxe'))
+  await writeFile(join(dir, 'oc-deluxe', '1.webp'), '')
+  await checkOutput(dir)
+  await writeFile(join(dir, 'oc-deluxe', 'costume.svg'), '')
+  await assert.rejects(checkOutput(dir), /Unexpected OC asset/)
+  await rm(join(dir, 'oc-deluxe', 'costume.svg'))
   await mkdir(join(dir, 'dev'))
   await writeFile(join(dir, 'dev', 'renamed.html'), '')
   await assert.rejects(checkOutput(dir), /Local file/)

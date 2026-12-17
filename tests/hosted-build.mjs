@@ -20,6 +20,8 @@ try {
     'server/animation-requests.mjs',
     'server/performance.mjs',
     'scripts/performance.mjs',
+    'scripts/encode-oc-deluxe.mjs',
+    'scripts/import-oc-deluxe.py',
     'scripts/release.mjs',
     'scripts/release-history.mjs',
   ])
@@ -58,7 +60,13 @@ try {
   })
   await checkOutput(join(cwd, 'dist'))
   const files = await readdir(join(cwd, 'dist'), { recursive: true })
-  assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65)
+  // Two OC takes are already in the built-in bank.
+  assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65 + 129)
+  const pack = files.filter((path) => path.startsWith('oc-deluxe/'))
+  assert.equal(pack.filter((path) => path.endsWith('.webp')).length, 44)
+  assert.equal(pack.filter((path) => path.endsWith('.mp3')).length, 129)
+  assert.equal(pack.length, 173)
+  assert.ok(!files.some((path) => path.includes('.local-packs') || path.endsWith('.sb3')))
   assert.ok(!files.some((path) => path.endsWith('.wav')))
   console.log('Local production build passed without any dashboard sources')
 } finally {

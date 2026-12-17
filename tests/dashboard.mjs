@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -289,7 +289,7 @@ try {
   await tools.waitForSelector('#notes p')
   assert.deepEqual(await tools.locator('#banks a').allTextContents(), [
     ...Object.entries(packs).map(([key, cards]) => packLabels[key] + ' · ' + cards.length),
-    ...(existsSync('.local-packs/oc-deluxe/pack.json') ? ['OC Deluxe · 45'] : []),
+    'OC Deluxe · 45',
   ])
   assert.equal(await tools.locator('#cast a').count(), 20)
   assert.match(await tools.innerText('#story'), /headphones/)
@@ -361,7 +361,7 @@ try {
   await page.waitForSelector('#simulation', { state: 'hidden' })
   await page.goto(release + '?quest=hands')
   await page.waitForSelector('#vanilla')
-  assert.equal(await page.locator('#oc-deluxe').count(), 0)
+  await page.waitForSelector('#oc-deluxe')
   await page.click('#settings')
   await page.waitForSelector('#settings-dev')
   assert.equal(await page.locator('#dashboard, #simulation').count(), 0)

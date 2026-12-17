@@ -3,7 +3,27 @@ import test from 'node:test'
 import { lineup, selectedPacks } from '../src/characters/lineup.mjs'
 import { readAlbum } from '../src/characters/packs.mjs'
 import { profiles } from '../src/social/saves.mjs'
+import { ocBank, musicBank } from '../scripts/game-assets.mjs'
+import { includesAsset } from '../src/targets.mjs'
 import { isFriend } from '../src/arcade/blaster-rules.mjs'
+
+test('web casts share recordings and expose only gameplay images and audio', async () => {
+  const { files } = await musicBank('all')
+  const cards = ocBank(files)
+  const audio = new Set(files.map((file) => './' + file.fileName))
+  assert.equal(audio.size, files.length)
+  assert.equal(cards.length, 45)
+  assert.equal(cards.filter((c) => c.icon).length, 44)
+  for (const card of cards) {
+    assert.ok(!('poses' in card) && !('takes' in card))
+    if (card.number === 20) assert.equal(card.icon, null)
+    else assert.ok(includesAsset('all', card.icon.slice(2)))
+    for (const file of card.tracks.flat()) assert.ok(audio.has(file))
+  }
+  assert.ok(!includesAsset('all', 'oc-deluxe/20.webp'))
+  assert.ok(!includesAsset('all', 'oc-deluxe/1.svg'))
+  assert.ok(!includesAsset('dino', 'oc-deluxe/1.webp'))
+})
 
 test('casts are balanced, unique and keep the gated character out of regular slots', () => {
   for (let mask = 1; mask <= 7; mask++) {

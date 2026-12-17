@@ -1,16 +1,18 @@
 import { fanIndex, profile } from './oc-profiles.js'
 import { games } from './games.js'
-import { deluxe, packURL } from '../src/characters/deluxe'
+import { deluxe } from '../src/characters/deluxe'
 import { packs as standardPacks, packLabels as standardLabels } from '../src/characters/packs.mjs'
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { model } from './model.js'
 
+const costumeURL = (file) => '/.local-packs/oc-deluxe/' + file
 const packs = { ...standardPacks }
 const packLabels = { ...standardLabels }
 if (deluxe) {
   packs['oc-deluxe'] = deluxe.map((card, index) => ({
     ...card,
+    ...__OC_DELUXE__?.[index],
     id: 'oc-' + card.number,
     index,
     info: profile(card.number),
@@ -53,7 +55,8 @@ function audio(pack, card, night) {
   const phase = Number(night && card.index !== 19)
   const files = card.tracks?.[phase]
   const labels = files
-    ? card.takes[phase].map(({ name, seconds }) => name + ' · ' + seconds.toFixed(2) + 's')
+    ? card.takes?.[phase].map(({ name, seconds }) => name + ' · ' + seconds.toFixed(2) + 's') ??
+      files.map((_, i) => 'Take ' + (i + 1))
     : dino
       ? ['Calls', 'Music', 'Blend']
       : ['Take 1', 'Take 2']
@@ -83,7 +86,7 @@ function audio(pack, card, night) {
           await ready
         } else {
           active = new Audio(
-            files ? packURL(files[i]) : new URL(soundURL(card.id, i, night), location.origin + '/'),
+            files ? files[i] : new URL(soundURL(card.id, i, night), location.origin + '/'),
           )
           active.volume = 0.4
           active.onended = stop
@@ -103,7 +106,8 @@ function portrait(pack, card, night = false) {
   const pic = make('i')
   pic.className = 'portrait'
   if (pack === 'oc-deluxe' && (card.number !== 20 || night)) {
-    pic.style.backgroundImage = 'url(' + packURL(card.poses[Number(night)]) + ')'
+    const url = card.poses ? costumeURL(card.poses[Number(night)]) : card.icon || new URL(iconURL('black'), location.origin + '/').href
+    pic.style.backgroundImage = 'url(' + url + ')'
     pic.style.backgroundSize = 'contain'
   } else if (!pack) {
     if (card.id === 'little-rex') pic.textContent = 'T'
@@ -133,17 +137,21 @@ function art(pack, card, night) {
     figure('Tray icon', tile)
   }
   if (pack === 'oc-deluxe') {
+    if (!card.poses) {
+      portraitTile()
+      return
+    }
     for (const [label, file] of [
-      ['Source costume', card.poses[Number(night)]],
+      ['Source costume', costumeURL(card.poses[Number(night)])],
       ['Tray icon', card.icon],
     ]) {
       if (!file) {
         if (card.number === 20 && !night) portraitTile()
-        else figure('Phase switch', make('small', 'Uses the source costume'))
+        else figure('Phase switch', make('small', 'Uses the Mr Black tile'))
         continue
       }
       const img = new Image()
-      img.src = packURL(file)
+      img.src = file
       img.alt = card.name + ' ' + label
       figure(label, img)
     }
@@ -302,7 +310,7 @@ export function show(parts, viewingVisitors = false) {
       return link
     }),
   )
-  byId('compare-costume').hidden = pack !== 'oc-deluxe'
+  byId('compare-costume').hidden = !card.poses
   model(pack, card, night)
   art(pack, card, night)
   byId('changes').textContent = changes(pack, card, night)

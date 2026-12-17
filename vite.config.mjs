@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, readFileSync } from 'node:fs'
-import { gameAssets } from './scripts/game-assets.mjs'
+import { gameAssets, ocBank } from './scripts/game-assets.mjs'
 import { defineConfig } from 'vite'
 import { pathToFileURL } from 'node:url'
 import { releaseBoundary } from './scripts/release-boundary.mjs'
@@ -20,7 +20,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
   // build without the dashboard server or its client files on disk.
   const pack = new URL('./.local-packs/oc-deluxe/pack.json', import.meta.url)
   const manifest = local && existsSync(pack) ? JSON.parse(readFileSync(pack, 'utf8')) : null
-  const files = new Set(manifest?.flatMap((c) => [c.icon, ...c.poses, ...c.tracks.flat()]))
+  const files = new Set(manifest?.flatMap((c) => c.poses))
   const assets = manifest && {
     name: 'review-pack-assets',
     configureServer(server) {
@@ -39,8 +39,8 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
           return
         }
         const file = req.url.slice(1)
-        if (!files.has(file) || !/^[0-9a-f]{32}\.(svg|png|mp3|wav)$/.test(file)) return next()
-        const type = { svg: 'image/svg+xml', png: 'image/png', mp3: 'audio/mpeg', wav: 'audio/wav' }
+        if (!files.has(file) || !/^[0-9a-f]{32}\.(svg|png)$/.test(file)) return next()
+        const type = { svg: 'image/svg+xml', png: 'image/png' }
         res.setHeader('Content-Type', type[file.split('.')[1]])
         res.setHeader(
           'Content-Security-Policy',
@@ -61,7 +61,10 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       __GAME__: JSON.stringify('all'),
       __ITCH__: false,
       __LOCAL_DEV__: local,
-      __OC_DELUXE__: JSON.stringify(manifest),
+      ...(local ? { __OC_BANK__: JSON.stringify(ocBank()) } : {}),
+      __OC_DELUXE__: JSON.stringify(
+        manifest?.map(({ poses, takes }) => ({ poses, takes })) ?? null,
+      ),
     },
     appType: 'mpa',
     plugins: [roomPlugin, assets, tools, gameAssets(), releaseBoundary].filter(Boolean),

@@ -243,7 +243,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
         lastPack
           ? 'Keep at least one pack on.'
           : shared
-            ? 'Co-op uses the host’s packs. Local packs stay offline.'
+            ? 'Co-op uses the host’s Sprunkis and dinosaurs.'
             : 'Only packs with Phase 2 on appear in Hop and Blaster.',
         825,
         502,
