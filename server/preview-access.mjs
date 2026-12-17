@@ -84,6 +84,7 @@ function isPreview(url, env) {
     (env.VERCEL_ENV === 'preview' &&
       // Protect these branches from their first preview, before scoped secrets exist.
       ([
+        'staging',
         'codex/city-world',
         'codex/separate-build',
         'codex/pizza-and-houses',

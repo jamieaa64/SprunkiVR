@@ -9,19 +9,19 @@ The full site uses the repository root, Vercel’s Vite preset, `npm run build` 
 `main` holds the finished games. The public site runs the last successful production deployment from GitHub’s `main`. A local merge reaches players only after the push and deployment succeed.
 
 1. **Start from main.** Compare the local and GitHub commits first. Check for unpublished work and coordinate with anyone using that checkout. Create one short-lived `codex/<feature>` branch for the work in progress. Keep unrelated features in separate worktrees.
-2. **Test one feature at a time on the shared site.** Assign `dev.sprunkivr.org` to the branch under test using [the preview checklist](#switch-the-shared-preview). The address moves between branches. There is no permanent `dev` branch.
+2. **Test one feature at a time on the shared site.** Publish a tested revision to the permanent `staging` branch using [the preview checklist](#switch-the-shared-preview). Feature pushes alone leave the shared site unchanged.
 3. **Merge promptly when the feature is ready.** Bring in newer changes from `main`, settle conflicts and retest the combined build. Follow [the release steps](#release-to-production) and check the deployed commit before retiring the branch.
-4. **Retire the branch.** Move `dev` to the next feature or a verified, PIN-protected deployment of `main` between features. Confirm the local headset bookmark still redirects. Then [clean up the finished branch](#clean-up-a-finished-branch) and start the next feature from the updated `main`.
+4. **Retire the branch.** Keep `staging` and its domain in place. Confirm the local headset bookmark still redirects. Then [clean up the finished branch](#clean-up-a-finished-branch) and start the next feature from the updated `main`.
 
 ## Choose the right address
 
 | Address | Purpose |
 | --- | --- |
 | [sprunkivr.org](https://sprunkivr.org/) | Production, built from `main` |
-| [dev.sprunkivr.org](https://dev.sprunkivr.org/) | Shared test site for one selected feature branch |
+| [dev.sprunkivr.org](https://dev.sprunkivr.org/) | PIN-protected test site built from `staging` |
 | [local.sprunkivr.org](https://local.sprunkivr.org/) | A [redirect](../vercel.json) to a specific private HTTPS server on port 4443. Elsewhere, use the address printed by `npm run quest`. |
 
-The shared preview follows a Git branch assignment in Vercel. Switching features needs no DNS change. Keep the current preview available until the replacement passes its checks.
+Vercel connects the dev domain to the Preview environment for `staging`. Switching features needs no DNS or Vercel settings changes.
 
 ## Configure the server
 
@@ -37,20 +37,41 @@ Both PIN forms share ten attempts per minute per address. The game keypad unlock
 
 ## Switch the shared preview
 
-1. Start a `codex/<feature>` branch from the latest published `main` and keep related changes on that branch. Run the [local checks](development.md#verify) and `npm run test:hosts`. Record the current branch assignments for `dev` and `local` so you can restore them.
-2. Check the environment scopes **before pushing**. [Preview access](../server/preview-access.mjs) always checks the `dev` and `staging` hostnames. On a generated Vercel preview URL, the check depends on the branch or the presence of a preview credential. A new branch without either credential can be public. A protected preview with missing credentials returns HTTP 503.
-3. Push the feature branch and match the deployed commit to GitHub. If the environment changed after the build, redeploy. Open the generated URL in a signed-out browser and confirm it asks for the PIN.
-4. Assign `dev.sprunkivr.org` to the tested branch. Check the PIN screen again, then sign in and open a game from the picker. Check that production still opens without the preview prompt. If a check fails, restore the previous assignment.
+### One-time setup
+
+Create `staging` from a tested commit that includes the [preview guard](../server/preview-access.mjs). Its generated URL returns HTTP 503 until both credentials exist. Scope the PIN and signing key to the `staging` branch in Preview and confirm `REDIS_URL` is available. Redeploy after setting variables. Check the generated URL asks for a PIN when signed out, then connect `dev.sprunkivr.org` to Preview → `staging`. Leave the production and local domains untouched.
+
+### Publish a tested revision
+
+Run the [local checks](development.md#verify) and `npm run test:hosts` from a clean feature checkout. Check the current GitHub staging commit and record its working Vercel deployment. Only publish trusted code because it receives the preview credentials. Other branches can have publicly accessible generated URLs.
+
+For a normal update, run these commands in the feature checkout. They leave its upstream unchanged.
+
+```sh
+git fetch origin staging
+git log -1 --oneline origin/staging
+git push origin HEAD:refs/heads/staging
+```
+
+If the push would discard history, check who last updated staging before replacing the shared build. For a deliberate switch to a different feature, publish a new commit with the exact tested files and the previous staging commit as its parent. This keeps earlier previews in Git without combining unrelated features. Keep the original feature commit on its own branch.
+
+```sh
+candidate=$(git rev-parse HEAD) &&
+snapshot=$(git commit-tree "${candidate}^{tree}" -p origin/staging -m "Stage tested revision $candidate") &&
+git push origin "${snapshot}:refs/heads/staging"
+```
+
+Check that Vercel’s ready deployment matches the pushed staging commit and owns the dev domain. Open dev signed out to confirm the PIN prompt, then sign in and launch the game. Confirm production still opens without a PIN and the headset bookmark redirects. To roll back, redeploy the recorded working staging deployment and verify the alias again.
 
 ## Release to production
 
-Bring any newer `main` changes into the feature branch and repeat the affected tests. Merge the tested revision into `main`, fast-forwarding when possible. Push `main` and verify the production commit, picker, audio and room approval on the public URL. Keep the last working deployment available for rollback. If a release breaks play, restore that deployment and reconcile `main` before the next push.
+Bring any newer `main` changes into the feature branch and repeat the affected tests. Merge the tested feature branch into `main`, fast-forwarding when possible. Keep staging snapshots out of production. Push `main` and verify the production commit, picker, audio and room approval on the public URL. Keep the last working deployment available for rollback. If a release breaks play, restore that deployment and reconcile `main` before the next push.
 
 ## Clean up a finished branch
 
 Check `git worktree list`, `git status -sb` in each affected checkout and `git branch --merged main`. Verify the branch tip is also in GitHub’s `main`. A branch can show as merged while its checkout still has unsaved files, new work or a running server. Leave active work alone.
 
-Check the Git branch assigned to each domain in Vercel. If `dev` still uses the finished branch, test its replacement signed out before switching. A production deployment used for `dev` must have the preview credentials and signing key in its own environment. Confirm the public address still opens without a PIN. If `local` uses the branch, verify the replacement sends the same redirect to the Quest server. Keep the old branch if either address still depends on it.
+Confirm `dev` follows `staging`, production still follows `main` and `local` redirects to the Quest server. Retain both permanent branches. Check no domain depends directly on the feature before retiring it.
 
 Once the feature is merged and both addresses are clear, close the unused clean worktree, delete the local branch with `git branch -d codex/<feature>` and remove the matching GitHub branch with `git push origin --delete codex/<feature>`. Replace the example name with the actual branch. If Git refuses a safe deletion, check which commits or files remain before proceeding.
 

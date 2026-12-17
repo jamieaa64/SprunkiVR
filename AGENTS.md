@@ -10,12 +10,12 @@ When asked to work on pending animations, read [the saved list](dev/animation-re
 
 ## Branches and environments
 
-Follow [the branch workflow](docs/hosting.md#branch-workflow). Keep finished work on `main`, the production branch. Use a fresh `codex/<feature>` branch from the latest `main` only while developing and testing that feature. Point `dev.sprunkivr.org` at the feature currently under test. There is no permanent `dev` branch. Once the feature is approved, merge it promptly, verify production and retire the branch.
+Follow [the branch workflow](docs/hosting.md#branch-workflow). Keep finished work on `main`, the production branch. Use a fresh `codex/<feature>` branch from the latest `main` only while developing and testing that feature. Keep the permanent `staging` branch connected to `dev.sprunkivr.org`. Publish the tested feature revision there only when requested. Release from the approved feature branch into `main`. Never merge `staging` into a feature or production.
 
 | Address | What it runs |
 | --- | --- |
 | [sprunkivr.org](https://sprunkivr.org) | Production from `main` |
-| [dev.sprunkivr.org](https://dev.sprunkivr.org) | One feature branch selected for shared testing on Quest, tablet and desktop |
+| [dev.sprunkivr.org](https://dev.sprunkivr.org) | PIN-protected preview from `staging` on Quest, tablet and desktop |
 | [local.sprunkivr.org](https://local.sprunkivr.org) | A redirect to the Mac on HTTPS port 4443 for either `npm run quest` or `npm run local` |
 
 Check `git status -sb`, `git worktree list` and the latest GitHub `main` commit before branching. Local `main` may contain unpublished changes. Leave other chats’ checkouts, uncommitted work and servers intact. If the active checkout is busy, create a separate worktree at the verified commit. Run commands from the intended repository root and check the branch before committing.
@@ -50,17 +50,16 @@ Prepare the selected checkout first. Identify the current listener on 4443 and i
 
 ## Switch the shared preview
 
-Keep the working preview until a replacement is ready. Follow [the hosting checklist](docs/hosting.md#switch-the-shared-preview).
+Follow [the hosting checklist](docs/hosting.md#switch-the-shared-preview). Keep the dev domain and Preview secrets assigned to `staging` when switching features. Leave DNS, production and the local headset redirect alone.
 
-1. Record the Vercel branch assignments for both `dev` and `local` for rollback. Leave Namecheap DNS and the production branch alone.
-2. Before a push can trigger a build, verify the selected trusted Preview branch has `SPRUNKI_PREVIEW_PASSWORD`, `SPRUNKI_PREVIEW_SIGNING_KEY` and `REDIS_URL`. Inspect scopes without revealing values. Check [the guard](server/preview-access.mjs) and [its tests](tests/preview-access.test.mjs). Generated URLs can be public if a new branch lacks preview settings.
-3. Have the user push. Match GitHub and Vercel to the intended commit. Redeploy if settings changed after the build. Verify the generated URL asks for the PIN when signed out, then assign `dev.sprunkivr.org` to the feature branch so later pushes follow it.
-4. Check the shared PIN prompt, let the user sign in and verify the launcher opens with tools collapsed. Check the public launcher is unchanged. Restore the previous assignment if the switch fails.
+1. Check the clean feature checkout, tested commit and current GitHub `staging` tip. Record the working deployment for rollback. Verify Preview variable scopes without printing values.
+2. Give the user the exact push command for the tested revision. Leave the feature branch’s upstream intact. If histories diverge, prepare a forward-only snapshot as described in the guide. Never force-push over another tester’s work.
+3. Match the GitHub `staging` commit, ready Vercel deployment and dev alias. Verify the PIN prompt signed out and let the user sign in. Confirm production still opens publicly and the local headset bookmark still redirects.
 
 ## Release and retire
 
-Only release when requested. If `main` advanced, merge it into the shared branch and retest. Avoid rewriting published history. Merge the tested revision into `main` in its checkout, fast-forwarding when possible. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
+Only release when requested. If `main` advanced, merge it into the feature branch and retest. Avoid rewriting published history. Merge the tested revision into `main` in its checkout, fast-forwarding when possible. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
 
-Use the [cleanup checklist](docs/hosting.md#clean-up-a-finished-branch). Move `dev` to the next feature or a verified, PIN-protected deployment of `main` between features. Keep the existing preview until the replacement works. If needed, move `local` to a deployment with [the redirect](vercel.json) and verify its destination.
+Use the [cleanup checklist](docs/hosting.md#clean-up-a-finished-branch). Retain `staging` and its domain when retiring a feature. Keep the previous working preview available for rollback.
 
 Check local and GitHub ancestry, open pull requests, branch assignments, running servers and every affected worktree, including untracked files. Never discard another chat’s changes. Retire completed branches and unused worktrees when requested. Use safe deletion and give the user the exact authenticated commands. Report what remains and why.

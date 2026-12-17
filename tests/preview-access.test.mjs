@@ -42,11 +42,13 @@ test('preview guards the game and APIs, leaves production and local redirect alo
     assert.equal((await get(dev + asset)).status, 401)
   assert.equal((await get('https://branch.vercel.app/api/room')).status, 401)
 })
-for (const ref of ['codex/pizza-and-houses', 'codex/meadow-hop-acts']) {
+for (const ref of ['staging', 'codex/pizza-and-houses', 'codex/meadow-hop-acts']) {
   test(`the first ${ref} preview stays closed until Vercel attaches branch secrets`, async () => {
     const branch = { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: ref }
     const url = 'https://branch-preview.vercel.app/'
     assert.equal((await get(url, '', branch)).status, 503)
+    assert.equal((await get(url + 'assets/game.js', '', branch)).status, 503)
+    assert.equal((await get(url + 'api/room', '', { ...env, ...branch })).status, 401)
     assert.equal((await get(url, '', { ...env, ...branch })).headers.get('location'), path)
     assert.equal(await get(url, '', { ...branch, VERCEL_ENV: 'production' }), undefined)
   })
