@@ -1,5 +1,8 @@
 import { entryRing } from './city-feedback'
-import { tile, vehicle, routeTiles } from './city-tiles'
+import { instruments, trainCar } from './city-trains'
+import { engine } from './railway.mjs'
+import { trainDriver, fleetButtons } from './city-driver'
+import { tile, carBody, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
 import type { pizza } from './pizza'
@@ -10,7 +13,7 @@ export { cityFeedback } from './city-feedback'
 export { cityZoom } from './city-zoom'
 export { cityButton, paintCityButton } from './city-tools'
 import { house } from './city-house'
-import { sign, plaqueMaterial, occupancy, carriage } from './city-life'
+import { sign, plaqueMaterial, occupancy } from './city-life'
 import { guests } from './city-visitors'
 import { resources } from '../characters/resources'
 import type { cityZoom } from './city-zoom'
@@ -76,6 +79,16 @@ const menus: Record<string, Button[]> = {
     ['station', 'Station'],
     ['car', 'Car'],
     ['train', 'Train'],
+    ['railWorks', 'Rail works'],
+    ['rideTrain', 'Ride train'],
+    ['build', 'Back'],
+  ],
+  railWorks: [
+    ['track', 'Rail'],
+    ['bridge', 'Bridge'],
+    ['tunnel', 'Tunnel'],
+    ['beam', 'Beam'],
+    ['travel', 'Transit'],
     ['build', 'Back'],
   ],
   luxury: [
@@ -112,7 +125,11 @@ const hints: Record<string, string> = {
     ]),
   ),
   road: 'Drag to lay roads',
-  track: 'Drag to lay rails',
+  railWorks: 'Drag across land or upgrade existing rails for $4 less',
+  bridge: 'Drag three or more tiles for a raised span over water',
+  tunnel: 'Drag along the line to build a covered tunnel',
+  beam: 'Lay a raised guideway for the monorail',
+  track: 'Drag to lay rails or flatten a special section for free',
   station: 'Build beside a rail · Neighbours queue and ride to the next stop',
   car: 'Choose an empty road',
   train: 'Choose an empty rail',
@@ -135,7 +152,7 @@ const colors: Record<string, string> = {
   road: '#dde5ec',
   erase: '#ff656e',
 }
-export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
+export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
   const cast = () => pack.custom ? pack.cards.map(c => c.id) : pack.key
   const model = town(saves.load(), cast()),
@@ -492,26 +509,42 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   model.cells.forEach((c, i) => {
     if (c.type) redraw(i)
   })
+  // Use the heights at the two wheelsets for the body pitch. The camera
+  // follows the centre of the line and never inherits pitch or banking.
+  function onRails(body: T.Group, { x, z, dx, dz }: ReturnType<typeof model.travel>) {
+    const front = model.heightAt(x + 0.26 * dx, z + 0.26 * dz)
+    const back = model.heightAt(x - 0.26 * dx, z - 0.26 * dz)
+    body.position.set(x - halfX, 0.105 + (front + back) * 0.5, z - halfZ)
+    body.rotation.order = 'YXZ'
+    body.rotation.x = Math.atan2(back - front, 0.52)
+  }
   const coaches = new Map<T.Group, T.Group[]>()
-  function sync() {
+  const rolling = new Map<T.Group, ReturnType<typeof trainCar>[]>()
+  const driver = trainDriver(world, band, xr)
+  let design = 'steam', frameTime = 0
+  function sync(replace?: (typeof model.units)[number]) {
+    const heading = replace ? vehicles.get(replace)?.rotation.y : undefined
     for (const [v, m] of vehicles)
-      if (!model.units.includes(v)) {
+      if (!model.units.includes(v) || v === replace) {
+        rolling.delete(m)
         world.remove(m, ...(coaches.get(m) ?? []))
         coaches.delete(m)
         vehicles.delete(v)
       }
     for (const v of model.units)
       if (!vehicles.has(v)) {
-        const m = vehicle(v.kind === 'track')
+        const parts = v.kind === 'track' ? [true, false, false].map((lead) => trainCar(v.style, lead)) : []
+        const m = parts[0]?.body ?? carBody()
         shadow(m, 0, 0.004, 0.027, 0.9, 1.2)
         vehicles.set(v, m)
         world.add(m)
         if (v.kind === 'track') {
-          const cars = [carriage(), carriage()]
+          rolling.set(m, parts)
+          const cars = parts.slice(1).map((part) => part.body)
           coaches.set(m, cars)
           world.add(...cars)
         }
-        m.rotation.y = Math.PI / 2
+        m.rotation.y = heading ?? Math.PI / 2
       }
   }
   sync()
@@ -525,8 +558,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   let onboard: (typeof model.units)[number] | undefined
   let lookAround = 0
   const cab = group(world)
-  const dashboard = ['#ffce27', '#2ac2d3'].map((color) => new T.MeshStandardMaterial({ color }))
-  const dash = box(cab, '#ffd036', 0, -0.287, 0.474, 1.13, 0.024, 0.112)
+  box(cab, '#ffd036', 0, -0.287, 0.474, 1.13, 0.024, 0.112)
   for (const s of [-1, 1]) {
     box(cab, '#37435e', s * 0.437, 0.11, 0.41, 0.026, 0.74, 0.051)
     box(cab, '#f9ca46', s * 0.16, -0.235, 0.396, 0.17, 0.023, 0.06)
@@ -535,13 +567,25 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   box(cab, '#d53e51', 0, -0.32, 0.487, 1.1, 0.12, 0.21)
   box(cab, '#273a5a', 0, 0.48, 0.38, 1.07, 0.093, 0.29)
   bake(cab)
+  const gauge = instruments(cab)
   cab.visible = false
+  // A pool of light on the track is cheaper than a shadow-casting spotlight.
+  const beam = new T.Mesh(new T.PlaneGeometry(0.84, 1.75), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 tex;
+      void main(){ tex=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `varying vec2 tex;
+      void main(){ float d=length((tex-0.5)*2.);
+        gl_FragColor=vec4(1.,0.95,0.53,0.56*(1.-smoothstep(0.1,1.,d))); }`,
+  }))
+  beam.visible = false
+  world.add(beam)
   function info(text: string) {
     notice = 2.5
     message = residentsName(text)
   }
   function edit(i: number) {
-    if (model.paint(i, tool)) {
+    if (model.paint(i, tool, design)) {
       showCatchment(-1)
       redraw(i)
       for (const j of neighbors(i)) {
@@ -557,11 +601,12 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   }
   function ride(v: (typeof model.units)[number]) {
     onboard = v
+    driver.reset()
+    if (v.kind === 'track' && xr?.isPresenting) v.slow = true
     marker.visible = false
     lookAround = 0
     drag = -1
     cab.visible = true
-    dash.material = dashboard[v.kind === 'road' ? 0 : 1]
     sound(240, 510, 0.37)
   }
   let held: Selection | undefined,
@@ -719,8 +764,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   function status() {
     if (station?.active) return station.status
     if (interior.room.visible) return interior.status() + ' · $' + model.money
-    if (onboard)
-      return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
+    if (onboard) return onboard.kind === 'track' ? driver.status(onboard) : 'Car ride   •   Look around'
+    if (tool === 'train' && notice <= 0) return engine(design)[1] + ' · $24 · Tap an empty rail'
     if (held !== undefined) {
       if (typeof held !== 'number') return held.name + ' · Release to drop'
       const w = model.workers[held]
@@ -764,7 +809,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         ['roomTurn', 'Turn'],
         ['exit', 'Leave ' + buildingNames[inside]],
       ]
-    if (onboard) return [['exit', 'Leave ride', true]]
+    if (onboard) return onboard.kind === 'track' ? driver.controls(onboard) : [['exit', 'Leave ride', true]]
+    if (tool === 'train') return [...fleetButtons(design), ['travel', 'Transit'], ['build', 'Back']]
     if (tool === 'ride')
       return [
         ['rideTrain', 'Ride train'],
@@ -826,6 +872,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     world: scene,
     close() {
       visit++
+      driver.reset()
       save()
       return interior.rooms()
     },
@@ -870,7 +917,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a train to drive. Points chooses the next fork. Chase, Side and Cab change the view. Controls opens lights, doors, trains, slow speed, VR comfort and FPS. Close the doors before starting. Transit → Rail works adds bridges, tunnels and monorail beams. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
       )
     },
     controls,
@@ -880,6 +927,22 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       anchor = undefined
       pendingRide = undefined
       entry.cancel()
+      if (k.startsWith('stock-')) {
+        design = engine(k.slice(6))[0]
+        if (onboard?.kind === 'track') {
+          onboard.style = design
+          sync(onboard)
+          save()
+        }
+        notice = 0
+        sound(380, 680, 0.12)
+        return
+      }
+      if (onboard?.kind === 'track' && !['exit', 'build', 'auto'].includes(k)) {
+        if (k === 'view') lookAround = 0
+        driver.action(onboard, k)
+        return
+      }
       const now = performance.now()
       const more = k === 'auto' && now - lastClickTool < 520
       lastClickTool = k === 'auto' && !more ? now : -Infinity
@@ -966,6 +1029,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         return
       }
       if (k === 'exit' || k === 'build' || k === 'auto' || k === tool) {
+        if (onboard?.kind === 'track') {
+          driver.reset()
+          beam.visible = false
+          // Give the train back to the automatic service.
+          onboard.stopped = onboard.doors = onboard.slow = false
+          onboard.signal = ''
+        }
         onboard = undefined
         cab.visible = false
         page = 'build'
@@ -1093,12 +1163,14 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         return view
       }
       const m = vehicles.get(onboard)!
+      if (onboard.kind === 'track') return driver.camera(m, lookAround, xr, frameTime)
       const eye = m.position.clone().add(vec(0, 0.52, 0))
       const yaw = m.rotation.y + lookAround
       const look = eye.clone().add(vec(Math.sin(yaw), -0.065, Math.cos(yaw)))
       return { eye, look, fov: 78, ride: true }
     },
     update(dt, input) {
+      frameTime = dt
       notice -= dt
       time += dt
       if (station?.active) return station.update(dt)
@@ -1160,12 +1232,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         if (w.ride) {
           const engine = vehicles.get(w.ride)!
           const m = coaches.get(engine)?.[w.seat - 1] ?? engine
-          const y = m.position.y + (w.seat ? 0.36 : 0.42) + 0.24 * Math.sin(Math.PI * w.boarding)
+          const train = coaches.has(engine)
+          const y = m.position.y + (train ? 0.2 : 0.42) + (train ? 0.06 : 0.24) * Math.sin(Math.PI * w.boarding)
           root.position.set(w.x - halfX, y, w.z - halfZ)
-          root.rotation.set(0, m.rotation.y, 0)
-          body.scale.setScalar(0.96)
+          root.rotation.set(0, m.rotation.y - (w.seat ? Math.PI / 2 : 0), 0)
+          body.scale.setScalar(train ? 0.34 : 0.96)
           shade.visible = hat.visible = false
-          root.visible = w.seat > 0 || w.ride !== onboard
+          root.visible = w.seat > 0 || w.ride !== onboard || driver.outside
           resident.gesture?.()
           return
         }
@@ -1203,28 +1276,44 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       })
       for (const v of model.units) {
         const m = vehicles.get(v)!
-        const { x, z, dx, dz } = model.travel(v)
-        m.position.set(x - halfX, v.kind === 'track' ? 0.105 : 0.044, z - halfZ)
+        const position = model.travel(v)
+        const { x, z, dx, dz } = position
+        if (v.kind === 'track') onRails(m, position)
+        else m.position.set(x - halfX, 0.044, z - halfZ)
         let turn = 0
         if (dx || dz) {
           const d = Math.atan2(dx, dz) - m.rotation.y
           turn = Math.atan2(Math.sin(d), Math.cos(d))
-          m.rotation.y += turn * (1 - Math.exp(-dt * 6.5))
+          const delta = turn * (1 - Math.exp(-dt * 6.5))
+          m.rotation.y += v === onboard && v.kind === 'track' && xr?.isPresenting
+            ? clamp(delta, -1.45 * dt, 1.45 * dt) : delta
         }
         // Bank the vehicle body only. Keep the rider's horizon level.
         m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
         coaches.get(m)?.forEach((car, n) => {
           const at = v.history[n],
             to = n ? v.history[n - 1] : v.at
-          car.visible = at !== undefined && v.at !== v.to && at !== v.to
+          car.visible = at !== undefined && at !== v.to
           if (!car.visible) return
           const sample = model.travel({ ...v, at, to })
-          car.position.set(sample.x - halfX, 0.105, sample.z - halfZ)
+          onRails(car, sample)
           car.rotation.y = Math.atan2(sample.dx, sample.dz)
         })
-        m.visible = v !== onboard
+        rolling.get(m)?.forEach((part) => part.update(v.doors || v.dwell > 0.3, v.lights, dt, time))
+        m.visible = v !== onboard || driver.outside
         if (onboard === v) {
           lookAround = clamp(lookAround - input.x * dt * 1.76, -2.5, 2.5)
+          cab.visible = !driver.outside
+          const speed = v.stopped || v.doors || v.dwell || v.at === v.to ? 0 : v.slow ? 0.47 : 1
+          gauge(v.kind === 'track' ? v.style : '', speed, v.lights, v.doors || v.dwell > 0.3, dt)
+          beam.visible = v.kind === 'track' && v.lights
+          if (beam.visible) {
+            beam.rotation.set(-Math.PI / 2, m.rotation.y, 0, 'YXZ')
+            beam.position.copy(m.position)
+            beam.position.x += 1.18 * Math.sin(m.rotation.y)
+            beam.position.z += 1.18 * Math.cos(m.rotation.y)
+            beam.position.y += 0.011
+          }
           cab.position.copy(m.position).y += 0.52
           cab.rotation.y = m.rotation.y
         }

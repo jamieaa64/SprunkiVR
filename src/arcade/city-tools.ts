@@ -1,4 +1,5 @@
 import './city-tools.css'
+import { engine } from './railway.mjs'
 
 const ink = '#233252',
   paper = '#fffcf0',
@@ -40,7 +41,97 @@ export function stamp(id: string) {
       c.stroke()
     }
   }
+  if (id.startsWith('stock-')) {
+    const [style, , color, stripe] = engine(id.slice(6))
+    path('M9 41H39M6 45H42M12 34L5 46M36 34L43 46')
+    if (style === 'steam' || style === 'wood') {
+      path('M8 36V12H40V36Z', color)
+      path('M5 12V7H43V12ZM19 17V7H16V3H32V7H29V17Z', stripe)
+      dot(24, 26, 13, ink)
+      dot(24, 26, 8, stripe)
+      dot(24, 26, 3, paper, 0)
+    } else {
+      const round = style === 'heritage' || style === 'tube'
+      path(round ? 'M8 36V20A16 16 0 0 1 40 20V36Z' : 'M7 35V12Q7 7 12 7H36Q41 7 41 12V35Z', color)
+      path('M8 25H40V34H8Z', stripe, 1.7)
+      path('M12 13H36V23H12ZM24 13V23', sky, 2)
+      dot(14, 30, 2.6, gold, 1.4)
+      dot(34, 30, 2.6, gold, 1.4)
+      if (style === 'brick') path('M12 7V3H19V7ZM29 7V3H36V7Z', stripe)
+      if (style === 'electric') path('M24 7L17 2H32')
+      if (style === 'mono') path('M19 36H29V46H19Z', stripe)
+    }
+    return canvas
+  }
   switch (id) {
+    case 'railWorks':
+    case 'bridge':
+      path('M3 36Q11 31 20 36T45 36V44H3Z', sky)
+      path('M9 38V6H14V38ZM34 38V6H39V38Z', red)
+      path('M3 26H45V31H3ZM12 9Q24 35 36 9', gold)
+      break
+    case 'beam':
+      path('M18 43V18H30V43Z', paper)
+      path('M4 10H44V22H4ZM14 39H34V45H14Z', sky)
+      break
+    case 'tunnel':
+      path('M3 41V24A21 21 0 0 1 45 24V41Z', '#a1afc1')
+      path('M11 41V24A13 13 0 0 1 37 24V41Z', ink)
+      path('M16 44L22 26M32 44L26 26', '', 3)
+      dot(24, 19, 4, gold)
+      break
+    case 'reverse':
+    case 'forward':
+    case 'straightRail':
+      if (id === 'reverse') { c.translate(48, 48); c.rotate(Math.PI) }
+      path('M24 3L44 23H33V44H15V23H4Z', id === 'reverse' ? sky : lime)
+      break
+    case 'brake':
+      path('M5 15L15 5H33L43 15V33L33 43H15L5 33Z', red)
+      path('M15 15H33V33H15Z', paper, 1.5)
+      break
+    case 'junction':
+    case 'rightRail':
+    case 'leftRail':
+      if (id === 'leftRail') { c.translate(48, 0); c.scale(-1, 1) }
+      path('M14 44V29Q14 12 30 12V4L45 17L30 31V23Q24 23 24 30V44Z', gold)
+      if (id === 'junction') path('M14 31L3 13L13 9L19 19', blue)
+      break
+    case 'horn':
+      path('M5 19H16L37 6V39L16 29H5Z', gold)
+      path('M42 15Q48 23 42 31M15 30L19 42H11L8 30')
+      break
+    case 'lights':
+      dot(24, 19, 15, gold)
+      path('M17 31H31V39H17ZM20 43H28M19 18L24 25L29 18', paper)
+      break
+    case 'doors':
+      path('M5 5H22V43H5ZM26 5H43V43H26Z', red)
+      path('M10 11H17V24H10ZM31 11H38V24H31Z', sky, 2)
+      break
+    case 'view':
+      path('M4 14H14L17 8H31L34 14H44V40H4Z', blue)
+      dot(24, 26, 10, sky)
+      dot(28, 22, 3, paper, 0)
+      break
+    case 'slow':
+    case 'fps':
+      path('M4 36V26A20 20 0 0 1 44 26V36Z', id === 'slow' ? mint : sky)
+      path(id === 'slow' ? 'M24 28L11 20' : 'M24 28L36 14', '', 4)
+      dot(24, 28, 5, gold)
+      break
+    case 'comfort':
+      path('M3 33V14Q3 10 10 10H38Q45 10 45 14V33Q45 38 36 38H31L24 30L17 38H10Q3 38 3 33Z', sky)
+      dot(14, 22, 6, paper)
+      dot(34, 22, 6, paper)
+      break
+    case 'cabTools':
+      return stamp('settings')
+    case 'automatic':
+    case 'drive':
+      return stamp('ride')
+    case 'fleet':
+      return stamp('train')
     case 'zones':
       c.drawImage(stamp('shop'), 15, 1, 28, 28)
       c.drawImage(stamp('home'), 0, 12, 33, 33)

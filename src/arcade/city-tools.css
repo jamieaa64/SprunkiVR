@@ -350,3 +350,25 @@ body[data-game='city'] .city-more::before {
     animation: rock-tool 0.6s ease-in-out infinite alternate;
   }
 }
+
+/* Keep every train control within thumb reach beside the look stick. */
+body[data-game='city'].arcade:not(.picking) #tools:has(#tool-railWorks, #tool-stock-steam, #tool-horn, #tool-fps, #tool-leftRail) {
+  --slot: min(9vw, 100px);
+}
+body[data-game='city'].arcade:not(.picking) #tools[data-stick]:has(#tool-exit):has(:nth-child(6)) {
+  --slot: min(8vw, 98px);
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  body[data-game='city'].arcade:not(.picking) #tools:has(#tool-railWorks, #tool-stock-steam) {
+    --slot: 17vw;
+    flex-wrap: wrap;
+  }
+  body[data-game='city'].arcade:not(.picking) #tools:has(#tool-exit):has(:nth-child(6)) {
+    --slot: min(15vw, 85px);
+    flex-wrap: wrap;
+  }
+  body[data-game='city'].arcade:not(.picking) #tools[data-stick]:has(#tool-exit):has(:nth-child(6)) {
+    --slot: min(14vw, 77px);
+  }
+}
