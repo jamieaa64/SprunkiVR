@@ -20,10 +20,8 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
   for (let seed = 1; seed < 1000000; seed += 271) {
     const cast = new Set()
     for (let level = 1; level <= levelCount; level++) {
-      const { islands, patrols, flags, night, high, rest, kinds, act, guardian } = course(
-        seed,
-        level,
-      )
+      const { islands, links, patrols, flags, night, high, rest, kinds, act, guardian, vents } =
+        course(seed, level)
       assert.equal(night, level === 3 || level === 4)
       assert.equal(act, level % 2 ? 1 : 2)
       if (act === 1) assert.ok(![...patrols.values()].includes(guardian))
@@ -51,11 +49,29 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
       for (let i = 1; i < islands.length; i++) {
         const [a, b, h] = islands[i]
         const [, prev, top] = islands[i - 1]
-        // Include the 0.84 m patrol so the player can clear it on descent.
-        const rise = h - top + (patrols.has(i) ? 0.84 : 0)
-        const flight = (8.55 + Math.sqrt(8.55 ** 2 - 36 * rise)) / 18
+        const { kind, base, x, end } = links[i - 1]
         assert.ok(b - a >= 2.09)
-        assert.ok(a > prev + 0.8 && a - prev + 1 < 4.45 * flight)
+        assert.equal(x, prev)
+        assert.equal(end, a)
+        if (level <= 2) assert.ok(['run', 'hill', 'down', 'block', 'retry'].includes(kind))
+        if (['run', 'hill', 'down'].includes(kind)) {
+          assert.ok(Math.abs(h - top) < (a - prev) * 1.1)
+          continue
+        }
+        if (kind === 'retry') {
+          assert.ok(top - base < 1.8 && h - base > 2.04 && base > -2.04)
+        }
+        if (kind === 'block') assert.ok(base > top && base - top < 1.4)
+        if (kind === 'jet') assert.ok(vents.some(([at, y]) => Math.abs(at - x) < 0.54 && y === top))
+        if (kind === 'climb') {
+          assert.ok(h - base < 3.65 && h - top > 2.04)
+          continue
+        }
+        // Leave room for the patrol on descent, including a glide or jet launch.
+        const rise = h - top + (patrols.has(i) ? 0.84 : 0)
+        const v = kind === 'jet' ? 12.3 : 8.55
+        const flight = kind === 'glide' ? 1.45 : (v + Math.sqrt(v * v - 36 * rise)) / 18
+        assert.ok(a - prev + 1 < 4.45 * flight, [level, kind, a - prev, rise])
       }
     }
     assert.equal(cast.size, 19)

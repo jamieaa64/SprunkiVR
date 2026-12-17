@@ -22,6 +22,7 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { course, levelCount, campaignDistance } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
+    const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
     const { resources } = await import('/src/characters/resources.ts')
     const { profiles } = await import('/src/social/saves.mjs')
@@ -73,18 +74,40 @@ try {
     for (const game of [solo, host, guest])
       check(game.world.getObjectByName("E's T-rex"), 'E has a companion')
     check(solo.status().includes('♥ 10'), 'initial lives')
-    for (let i = 0; i < 2000 && !solo.status().startsWith('Try again'); i++)
-      solo.update(dt, control(1))
-    check(solo.status().startsWith('Try again') && solo.pack()[1] === 0, 'ten falls end a round')
+    const runIntoPatrol = (game, pair) => {
+      const f = game.pack()
+      game.update(
+        dt,
+        control(
+          f[8] > 0.65 ? 0 : f[6] >= 5 && f[7] > 0 ? 0.42 : 1,
+          f[9] && f[6] >= 0.84 && f[6] < 1.5,
+        ),
+        pair ? control() : undefined,
+      )
+    }
+    for (let i = 0; i < 120; i++) solo.update(dt, control(1))
+    check(
+      solo.pack()[1] === 10 && Math.abs(solo.pack()[6] - 4 + halfWidth) < 0.001,
+      'blocked at first crate',
+    )
+    shot('training-block')
+    solo.action('again')
+    for (let i = 0; i < 3000 && !solo.status().startsWith('Try again'); i++)
+      runIntoPatrol(solo, false)
+    check(
+      solo.status().startsWith('Try again') && solo.pack()[1] === 0,
+      'ten hits end a round ' + solo.pack().slice(0, 14) + ' ' + solo.status(),
+    )
     check(solo.result()?.won === false && solo.result().summary.includes('rescued'), 'loss summary')
     solo.action('again')
     check(solo.pack()[1] === 10 && !solo.result(), 'restart')
     // Wait at the takeoff edge for the next patrol to enter jumping range.
     const route = (frame, pair) => course(frame.at(pair ? -7 : -5), frame.at(pair ? -6 : -4))
     const terrain = (frame, pair) => route(frame, pair).islands
-    const launched = [-1, -1]
+    const launched = [-1, -1],
+      takeoff = [-1, -1]
     function guide(frame, seat, pair) {
-      const { islands, patrols } = route(frame, pair)
+      const { islands, patrols, links } = route(frame, pair)
       let next = 0
       const targets = islands.slice(1).map((_, i) => (i === 7 || patrols.has(i + 1) ? next++ : -1))
       const edges = islands.map(([, right]) => right)
@@ -100,7 +123,13 @@ try {
               (id >= 0 && frame[offset + 2 + id * 8] === -1) ||
               (launched[seat] === k && !grounded && x < islands[k + 1][0] + 0.35),
           )
-      const goal = step < 0 ? 43.05 : edges[step] - 0.18
+      const link = links[step]
+      const goal =
+        step < 0
+          ? 43.05
+          : link.kind === 'hill' || link.kind === 'down' || link.kind === 'run'
+            ? link.end - 1.1
+            : edges[step] - 0.29
       const near = (target) => Math.max(-1, Math.min(1, (target - x) * 5))
       if (step < 0) return control(near(goal))
       const id = targets[step]
@@ -114,13 +143,30 @@ try {
             : frame[offset + 2 + mob * 8 + 2]
       if (mob === 6 && launched[seat] === 8) return control(near(tx), grounded)
       if (!grounded && launched[seat] !== step) return control(near(goal))
+      if (!grounded && launched[seat] === step && (link.kind === 'glide' || link.kind === 'climb'))
+        return control(near(tx), frame[0] - takeoff[seat] >= 0.41)
       if (grounded && x < goal - 0.14) return control(near(goal))
       if (grounded && x < goal + 0.22 && mob >= 0 && mob < 6) {
         // Choose takeoff as the patrol approaches the front of its island.
         const [speed, phase] = route(frame, pair).tempos[mob]
-        if (Math.sin((frame[0] + 0.7) * speed + phase) > -0.92) return control(near(goal))
+        if (
+          Math.sin(
+            (frame[0] +
+              (link.kind === 'glide'
+                ? 1.29
+                : link.kind === 'jet' || link.kind === 'climb'
+                  ? 0.97
+                  : 0.7)) *
+              speed +
+              phase,
+          ) > -0.92
+        )
+          return control(near(goal))
       }
-      if (grounded) launched[seat] = step
+      if (grounded) {
+        launched[seat] = step
+        takeoff[seat] = frame[0]
+      }
       return control(near(tx), grounded)
     }
     // Leave the first island early and run into the side of its patrol.
@@ -131,11 +177,11 @@ try {
       const lip = terrain(game.pack(), pair)[1][0] + 0.05
       let across = false
       for (let i = 0; i < 245 && game.pack()[1] === 10; i++) {
-        const jump = !jumped && game.pack()[6] > 2.3
+        const jump = !jumped && game.pack()[6] > 0.84
         jumped ||= jump
         const f = game.pack()
-        if (f[9] && f[6] > 4) across = true
-        step(control(across ? 1 : Math.min(1, (lip - f[6]) * 6), jump))
+        if (f[9] && f[6] > 4 && f[7] === 0) across = true
+        step(control(across ? 1 : f[6] >= 5 ? 0.42 : 1, jump))
       }
       const impact = game.pack()
       const pet = game.world.getObjectByName("E's T-rex").position
@@ -191,9 +237,8 @@ try {
     // checkpoint must grant just one shared life, even on a return visit.
     function checkHealing(game, pair) {
       launched.fill(-1)
-      for (let i = 0; i < 400 && game.pack()[1] > 8; i++)
-        game.update(dt, control(1), pair ? control() : undefined)
-      check(game.pack()[1] === 8, 'two falls')
+      for (let i = 0; i < 600 && game.pack()[1] > 8; i++) runIntoPatrol(game, pair)
+      check(game.pack()[1] === 8, 'two hits ' + game.pack().slice(0, 12))
       for (let i = 0; i < 120; i++) game.update(dt, control(), pair ? control() : undefined)
       const flag = route(game.pack(), pair).flags[0].x
       for (let i = 0; i < 1900; i++) {
@@ -214,11 +259,18 @@ try {
           if (!pair) shot('hop-heal')
           check(game.pack()[1] === 9, 'staying at a flag cannot farm lives')
           if (!pair) {
-            for (let k = 0; k < 180 && game.pack()[1] === 9; k++) game.update(dt, control(1))
+            const nearPatrol = terrain(f, false)[4][0] + 0.75
+            for (let k = 0; k < 640 && game.pack()[1] === 9; k++)
+              game.update(dt, control(Math.min(1, (nearPatrol - game.pack()[6]) * 5)))
             for (let k = 0; k < 60; k++) game.update(dt, control())
             check(
               game.pack()[1] === 8 && Math.abs(game.pack()[6] - flag) < 0.01,
-              'return to flag without a second bonus',
+              'return to flag without a second bonus ' +
+                game.pack().slice(0, 11) +
+                ' ' +
+                flag +
+                ' ' +
+                game.pack().at(-5),
             )
           }
           game.action('again')
@@ -357,6 +409,8 @@ try {
           if (jumped && fx >= left && fx <= right && fy === top) landed = true
         }
         if (!pair) {
+          if (level === 1 && x > 8.3) shot('training-hill')
+          if (level === 1 && x > 20.8) shot('training-retry')
           if (x > 12.7 && x < 14.5) shot('rescue-trail')
           if (level >= 1 && x > 16 && x < 17) shot('level-' + level)
           if (x >= 36 && x < 38.3) shot('rescue-before')
@@ -420,6 +474,50 @@ try {
       check(mask.toString(2).split('1').length === 21, 'nineteen rescued foils plus the boss')
     }
     check(!profiles().current.run, 'win clears checkpoint')
+    // Walk into the hollow, press against its far wall and climb back out
+    // on the left. No enemies can interrupt this terrain-only exercise.
+    check(profiles().saveHop([1, 42, 1, 1, 6, 0, 0, 0, 63, 0]), 'practice flag')
+    const practice = make()
+    practice.action('continue')
+    const training = course(42, 1)
+    const pit = training.links.find((l) => l.kind === 'retry')
+    const run = (direction, jump = false) => practice.update(dt, control(direction, jump))
+    const walkTo = (x) => run(Math.max(-1, Math.min(1, 6 * (x - practice.pack()[6]))))
+    const shelf = training.high[0]
+    for (let i = 0; i < 65; i++) walkTo((shelf[0] + shelf[1]) / 2)
+    let peak = -Infinity
+    for (let i = 0; i < 60; i++) {
+      run(0, i === 0)
+      peak = Math.max(peak, practice.pack()[7])
+    }
+    check(Math.abs(peak - (shelf[2] - 0.18 - heroHeight)) < 0.001, 'head stops at underside')
+    for (let i = 0; i < 240; i++) run(1)
+    check(
+      practice.pack()[9] &&
+        practice.pack()[7] === pit.base &&
+        Math.abs(practice.pack()[6] - pit.end + halfWidth) < 0.001,
+      'standing at far wall',
+    )
+    shot('training-hollow', practice)
+    for (let i = 0; i < 70; i++) run(1, i === 0)
+    check(
+      practice.pack()[7] === pit.base && practice.status().includes('Jump left'),
+      'cannot tunnel through far wall',
+    )
+    for (let i = 0; i < 60; i++) run(-1, i === 0)
+    check(practice.pack()[7] === pit.floor && practice.pack()[6] < pit.x, 'jump back left')
+    for (let i = 0; i < 60; i++) walkTo(pit.x - 0.39)
+    for (let i = 0; i < 60; i++) run(1, i === 0)
+    check(
+      practice.pack()[6] > pit.end && practice.pack()[7] === pit.y && practice.pack()[1] === 6,
+      'retry without losing a heart',
+    )
+    check(profiles().saveHop([1, 19, 2, 1, 6, 0, 7, 0, 63, 0]), 'second meadow flag')
+    const valley = make()
+    valley.action('continue')
+    for (let i = 0; i < 150; i++) valley.update(dt, control(1))
+    check(valley.status().includes('Jump left') && valley.pack()[1] === 6, 'second meadow hollow')
+    shot('training-valley', valley)
     // A repeatable first flag on the quiet island, with two followers.
     check(profiles().saveHop([1, 7, 5, 1, 6, 22, 17, 3, 3, 0]), 'save fork')
     const fork = make()
@@ -436,7 +534,7 @@ try {
     const walk = (target, jump = false) =>
       fork.update(dt, control(Math.max(-1, Math.min(1, (target - fork.pack()[6]) * 6)), jump))
     const centre = ([a, b]) => (a + b) / 2
-    for (let i = 0; i < 60; i++) walk(centre(high[0]))
+    for (let i = 0; i < 60; i++) walk(course(7, 5).launchX)
     check(fork.status().includes('Magnet'), 'magnet on low path')
     for (const shelf of high) {
       for (let i = 0; i < 75; i++) {
@@ -455,30 +553,37 @@ try {
     // Jump from the same rest island using each world's inputs. The high
     // cloud gap cannot be crossed from its centre with a normal jump.
     for (const [seed, level] of [
+      [42, 1],
       [4, 3],
       [1, 7],
       [6, 9],
     ]) {
-      check(profiles().saveHop([1, seed, level, 1, 6, 20, 10, 3, 3, 0]), 'save at quiet island')
+      check(
+        profiles().saveHop([1, seed, level, 1, 6, 2, level === 1 ? 0 : 10, 3, 3, 0]),
+        'save at quiet island',
+      )
       const game = make()
       game.action('continue')
-      const { high, bridges } = course(seed, level)
+      const { high, bridges, launchX } = course(seed, level)
       const steer = (target, jump = false) =>
         game.update(dt, control(Math.max(-1, Math.min(1, (target - game.pack()[6]) * 6)), jump))
       if (level === 3) {
-        // The bridge on the right is lit on arrival and disappears after 1.82 s.
-        const middle = centre(bridges[3])
-        for (let i = 0; i < 90; i++) steer(middle)
+        // The bridge on the right is lit on arrival and disappears after 2.94 s.
+        const middle = centre(bridges[1])
+        for (let i = 0; i < 150; i++) steer(middle)
         check(game.pack()[9] && Math.abs(game.pack()[6] - middle) < 0.09, 'walk onto moon bridge')
-        for (let i = 0; i < 30; i++) steer(middle)
+        for (let i = 0; i < 34; i++) steer(middle)
         check(!game.pack()[9], 'moon bridge fades')
         continue
       }
-      for (let i = 0; i < 60; i++) steer(centre(high[0]))
+      for (let i = 0; i < 60; i++) steer(launchX)
       for (const [k, shelf] of high.entries()) {
-        for (let i = 0; i < 115; i++) {
-          const second = level === 7 ? k === 0 : k > 0
-          steer(centre(shelf), i === 0 || (second && i === 26))
+        for (let i = 0; i < 165; i++) {
+          const second = level === 7 ? k === 0 : level === 9 && k > 1
+          steer(
+            k === 0 && level === 7 && i < 26 ? launchX : centre(shelf),
+            i === 0 || (second && i === 26),
+          )
         }
         check(
           game.pack()[9] && game.pack()[7] === shelf[2],

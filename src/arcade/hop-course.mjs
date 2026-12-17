@@ -1,13 +1,15 @@
+import { terrain, solidsFor } from './hop-terrain.mjs'
+
 // One seed describes the whole campaign. Keep the number of collectibles
 // and actors fixed so a guest can consume the same frame in every biome.
 export const maxSeed = 999999
 export const levelDistance = 43
 export const themes = [
-  { name: 'Meadow', sky: '#77d6ff', dusk: '#ffcf9e', gap: 1.04, roughness: 0.42 },
-  { name: 'Eclipse', sky: '#60265e', dusk: '#3d153c', gap: 1.2, roughness: 0.55 },
-  { name: 'Fossil Falls', sky: '#8ae4db', dusk: '#ffac77', gap: 1.28, roughness: 0.62 },
-  { name: 'Crystal Caverns', sky: '#18306a', dusk: '#301965', gap: 1.35, roughness: 0.72 },
-  { name: 'Sunset Skies', sky: '#ffad84', dusk: '#cf83ae', gap: 1.43, roughness: 0.77 },
+  { name: 'Meadow', sky: '#77d6ff', dusk: '#ffcf9e' },
+  { name: 'Eclipse', sky: '#60265e', dusk: '#3d153c' },
+  { name: 'Fossil Falls', sky: '#8ae4db', dusk: '#ffac77' },
+  { name: 'Crystal Caverns', sky: '#18306a', dusk: '#301965' },
+  { name: 'Sunset Skies', sky: '#ffad84', dusk: '#cf83ae' },
 ]
 export const levelCount = themes.length * 2
 export const bossHearts = (level) => (level % 2 ? 2 : 3)
@@ -131,14 +133,6 @@ export function guardianSlots(cards) {
   return selected
 }
 
-// All clients see the same moon phase from the shared simulation clock.
-export function moonTimeLeft(time, index, act) {
-  return (act === 1 ? 3.5 : 2.75) - ((time + index * 0.56) % 4.8)
-}
-export function moonBridge(time, index, act) {
-  return moonTimeLeft(time, index, act) > 0
-}
-
 export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
   let state = seed
   function roll() {
@@ -169,54 +163,7 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
   state ^= Math.imul(level, 0x53a87e21)
   const pick = (n) => Math.floor(roll() * n)
   const round = (n) => Math.round(n * 100) / 100
-  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
-
-  // Allocate the 33 metres between the opening ledge and boss approach.
-  // Reserve room for the remaining islands before dealing each width.
-  const rest = 2 + pick(3)
-  const gaps = Array.from({ length: 7 }, () =>
-    round(clamp(theme.gap + (act - 1) * 0.1 + (roll() - 0.5) * 0.8, 0.87, 1.8)),
-  )
-  // Mix rolling hills with staircases and valleys. Change direction and
-  // wavelength independently of gap and platform placement.
-  const phase = roll() * Math.PI * 2
-  const frequency = 0.72 + roll() * 1.85
-  const contour = pick(3)
-  let space = 33 - gaps.reduce((s, g) => s + g, 0)
-  const islands = [[-3, 4, 0]]
-  for (let i = 1; i <= 7; i++) {
-    const [, end, top] = islands[i - 1]
-    const left = round(end + gaps[i - 1])
-    const remaining = 7 - i
-    const mean = space / (remaining + 1)
-    const width = round(
-      clamp(
-        mean + (roll() - 0.5) * 2.2,
-        Math.max(2.35, space - remaining * 4.9),
-        Math.min(4.9, space - remaining * 2.35),
-      ),
-    )
-    space -= width
-    // A running jump clears both the lip and a 0.84 m patrol on descent.
-    const wave = Math.sin(phase + i * frequency)
-    const target =
-      contour === 0
-        ? 0.83 + wave * 0.8
-        : contour === 1
-          ? top + Math.sign(wave) * 0.58
-          : Math.abs(wave) * 1.63
-    const desired = target + (roll() - 0.5) * theme.roughness
-    const low = Math.max(i === 7 ? 0.88 : 0, i === rest ? top : top - 0.83)
-    // Leave room for the cloud run above the valley. A normal running
-    // jump on the low path must not catch a shelf above a patrol.
-    const roof =
-      i > rest && (biome === 0 || biome === 1 || biome === 4)
-        ? Math.min(1.69, islands[rest][2] + 0.56)
-        : 1.69
-    const h = round(clamp(desired, low, Math.max(low, Math.min(roof, top + theme.roughness))))
-    islands.push([left, i === 7 ? 37 : round(left + width), h])
-  }
-  islands.push([38.2, 44, 1.62])
+  const { islands, links, rest, bridges, vents } = terrain(level, roll)
   const flags = [3, 7, 8].map((i) => ({
     x: islands[i][0] + (i === 8 ? 0.4 : 0.55),
     y: islands[i][2],
@@ -229,33 +176,28 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
     patrols.set(tile, deck[((level - 1) * 6 + n) % deck.length])
     tempos.push([round(0.68 + 0.05 * level + roll() * 0.36), round(roll() * Math.PI * 2)])
   }
-  // The quiet island starts the upper route. The first ascent uses
-  // a geyser in Fossil Falls and a double jump in the caverns.
-  // Each thin shelf is one-way, so the main path is always available.
-  const [left, right, floor] = islands[rest]
-  let x = (left + right) / 2
-  const lift = biome === 2 ? 3.75 : biome === 3 ? 3.18 : 1.8
-  let y = floor + lift
-  const high = [[x - 0.85, x + 0.85, y]]
+  // A clear launch beside the first shelf lets runners jump around its
+  // solid edge. Subsequent shelves leave room to stomp patrols below.
+  const [left, , floor] = islands[rest]
+  const launchX = left + 0.68
+  if (biome === 2) vents.push([launchX, floor])
+  let x = left + 2.64
+  const lift = biome === 2 ? 3.75 : biome === 3 ? 3.28 : 1.77
+  let y = round(floor + lift)
+  const high = [[x - 0.78, x + 0.78, y]]
   const length = biome === 4 ? 3 : 3 + pick(2)
   for (let i = 1; i < length; i++) {
-    x += round((biome === 4 ? 4.14 : 2.8) + roll() * 0.65)
-    const rise = i === 1 ? 0.72 : 0.9 * roll() - 0.42
-    const clearance = Math.min(1.69, floor + 0.56) + 2.08
-    const low = Math.max(lift + 0.9, clearance)
-    y = round(biome === 4 ? floor + 2.65 : clamp(y + rise, low, Math.max(3.77, lift + 1.9)))
-    const half = round(0.72 + roll() * 0.4)
+    x += round((biome === 4 && i > 1 ? 4.52 : 2.73) + roll() * 0.26)
+    const half = round(0.69 + roll() * 0.17)
+    const below = islands.reduce(
+      (h, [a, b, top]) => (a < x + half + 0.4 && b > x - half - 0.4 ? Math.max(h, top) : h),
+      0,
+    )
+    const clearance = biome === 4 ? Math.max(floor, below) + 3.67 : below + 3.38
+    y = round(Math.min(y + 1.67, 5.52, Math.max(clearance, y + roll() * 0.55 - 0.17)))
     high.push([x - half, x + half, y])
   }
-  const bridges =
-    biome === 1 ? islands.slice(1, 8).map(([a], i) => [islands[i][1], a, islands[i][2]]) : []
-  const vents =
-    biome === 2
-      ? [0, rest, 6].map((i) => {
-          const [a, b, y] = islands[i]
-          return [i ? (a + b) / 2 : 1.7, y]
-        })
-      : []
+  const solids = solidsFor({ islands, links, bridges, high, biome })
   const moves = ['walk', 'spring', 'rush', 'float']
   const kinds = ['walk', ...moves, moves[pick(moves.length)]]
   for (let i = kinds.length - 1; i > 1; i--) {
@@ -265,6 +207,9 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
   const patterns = islands.map(() => pick(5))
   return {
     islands,
+    links,
+    solids,
+    launchX,
     flags,
     patrols,
     tempos,

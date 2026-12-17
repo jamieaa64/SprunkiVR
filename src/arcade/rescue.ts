@@ -115,7 +115,8 @@ export function rescueParty(
       const boss = home === islands.length - 1
       const index = boss ? (act === 2 ? pack.bossIndex : route.guardian) : patrols.get(home)
       if (index === undefined) return
-      const lo = boss ? 39.78 : a + 0.63,
+      const setback = ['block', 'jet', 'climb'].includes(route.links[home - 1].kind) ? 1.08 : 0.63
+      const lo = boss ? 39.78 : a + setback,
         hi = boss ? 41.45 : b - 0.56
       const m = cache.get(index) ?? makeMob(index, home, lo, hi, y)
       cache.set(index, m)
@@ -259,7 +260,10 @@ export function rescueParty(
       }
       const [left, right] = islands[m.island]
       const heroX = runner.pos.x
-      const direction = heroX > right + 0.36 ? 1 : heroX < left - 0.36 ? -1 : 0
+      const ahead = islands[m.island + 1]
+      const behind = islands[m.island - 1]
+      const direction =
+        ahead && heroX > ahead[0] - 0.1 ? 1 : behind && heroX < behind[1] + 0.1 ? -1 : 0
       const next = islands[m.island + direction]
       const edge = direction === 1 ? right - 0.18 : left + 0.18
       const wandering = Math.abs(runner.vx) < 0.35
@@ -272,7 +276,15 @@ export function rescueParty(
       pos.x = clamp(pos.x + m.vx * dt, left + 0.1, right - 0.1)
       if (direction && next && Math.abs(pos.x - edge) < 0.18) {
         m.island += direction
-        m.flight = 0.55 + (i % 4) * 0.045
+        const link = route.links[Math.min(m.island, m.island - direction)]
+        m.flight =
+          Math.max(
+            0.62,
+            (link.end - link.x + 0.8) / 5.3,
+            link.kind === 'block' ? 0.94 : 0,
+            Math.abs(link.y - link.floor) > 1.7 ? 0.96 : 0,
+          ) +
+          (i % 4) * 0.035
         m.landing = direction > 0 ? next[0] + 0.54 : next[1] - 0.54
         m.vx = (m.landing - pos.x) / m.flight
         m.vy = (next[2] - pos.y) / m.flight + 9 * m.flight

@@ -25,10 +25,10 @@ export function pickups(world: Group) {
     { root: bake(badge), bit: shield },
   ]
   return {
-    build({ high, rest, islands }: ReturnType<typeof course>) {
-      const [a, b, floor] = islands[rest]
+    build({ high, rest, islands, launchX }: ReturnType<typeof course>) {
+      const [, , floor] = islands[rest]
       const [left, right, y] = high[high.length - 1]
-      horseshoe.position.set((a + b) / 2, floor + 0.65, 0.3)
+      horseshoe.position.set(launchX, floor + 0.65, 0.3)
       badge.position.set((left + right) / 2, y + 0.65, 0.3)
     },
     pose(time: number, bits: number) {

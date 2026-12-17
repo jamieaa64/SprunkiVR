@@ -20,9 +20,9 @@ import {
   rescueHistory,
   meadowGuests,
   themes,
-  moonBridge,
 } from './hop-course.mjs'
 import { friendsMeadow, meadowCamera, meadowExit } from './hop-meadow'
+import { floorAt, moveRunner } from './hop-terrain.mjs'
 import { hopLand } from './hop-land'
 
 export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
@@ -31,7 +31,9 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   let garden: ReturnType<typeof friendsMeadow> | undefined
   let history = rescueHistory(undefined)
   let arrival = -1
-  const lawn = [0, 10, 0]
+  const lawn = {
+    solids: [{ a: 0, b: 10, y: 0, endY: 0, bottom: -6, left: true, right: true, bridge: -1 }],
+  }
   const land = hopLand(world)
   const { notes } = land
   const items = pickups(world)
@@ -136,7 +138,11 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     saving = false
   }
   function respawn(p: Runner) {
-    p.pos.set(p.checkpoint || p.spawn, groundAt(p.checkpoint)?.[2] ?? 0, pair ? p.spawn * 0.32 : 0)
+    p.pos.set(
+      p.checkpoint || p.spawn,
+      route.flags.find((f) => f.x === p.checkpoint)?.y ?? 0,
+      pair ? p.spawn * 0.32 : 0,
+    )
     p.vx = p.vy = p.grace = p.queued = p.stride = 0
     p.facing = 1
     p.landing.reset()
@@ -194,7 +200,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     record = levelDistance * level
     for (const p of runners) {
       respawn(p)
-      p.pos.x = 1.04 + p.seat * 0.56
+      p.pos.setX(1.04 + p.seat * 0.56).setY(0)
       p.left = p.right = p.keyHeld = false
       // Holding right through the parade must not skip the reunion.
       p.waitForRelease = held[p.seat]
@@ -253,16 +259,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       item.root.rotation.y = 0.55 * Math.sin(time * 3 + item.x)
     }
   }
-  const groundAt = (x: number) =>
-    arrival >= 0 ? lawn : route.islands.find(([a, b]) => x > a - 0.09 && x < b + 0.09)
-  function surface(x: number, feet: number) {
-    if (arrival >= 0) return lawn
-    return (
-      route.high.find(([a, b, y]) => x >= a - 0.06 && x <= b + 0.06 && feet >= y - 0.002) ??
-      groundAt(x) ??
-      route.bridges.find(([a, b], i) => x >= a && x <= b && moonBridge(time, i, route.act))
-    )
-  }
+  const groundAt = (x: number, feet: number) => floorAt(arrival >= 0 ? lawn : route, x, feet, time)
   function pose(p: Runner) {
     // Replay E’s footsteps so her companion follows jumps on host and guest alike.
     if (p.rex) {
@@ -278,19 +275,19 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         (Math.abs(target.x - pos.x) < 0.55
           ? (target.x > pos.x ? 1 : -1) * (0.55 - Math.abs(target.x - pos.x))
           : 0)
-      const ground = groundAt(x)
+      const ground = groundAt(x, target.y + 0.55)
       rex.root.position.set(
-        ground ? x : target.x,
-        Math.max(ground?.[2] ?? -5, target.y) + 0.02,
+        Number.isFinite(ground) ? x : target.x,
+        Math.max(ground, target.y) + 0.02,
         pos.z + 0.32,
       )
       rex.root.rotation.y = pos.x < target.x ? -1.03 : 1.03
       rex.animate(time, Math.abs(target.x - pos.x) > 0.08 ? Math.sin(time * 17) : 0)
     }
-    const ground = surface(p.pos.x, p.pos.y)
+    const ground = groundAt(p.pos.x, p.pos.y)
     const { player } = p
-    player.shade.visible = !!ground
-    player.shade.position.y = (ground?.[2] ?? 0) + 0.02
+    player.shade.visible = Number.isFinite(ground)
+    player.shade.position.y = player.shade.visible ? ground + 0.02 : 0
     if (arrival >= 0) {
       p.shield.visible = false
       player.pose(time, p.stride, time - arrival < 1.15)
@@ -355,28 +352,24 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       if (route.biome === 3) p.vy = Math.min(8.15, Math.sqrt(Math.max(0, 36 * (7.74 - pos.y))))
       sound(680, 1320, 0.23)
     }
-    if (route.biome === 4 && p.airUsed) p.vy = Math.max(-1.66, p.vy)
+    // Account for the half-step of gravity, keeping the glide speed the
+    // same on a slow phone and a headset.
+    if (route.biome === 4 && p.airUsed) p.vy = Math.max(-0.96 + 9 * dt, p.vy)
     p.queued -= dt
     if (input.x < 0.1) p.waitForRelease = false
     const step = clamp((p.waitForRelease ? 0 : input.x) + Number(p.right) - Number(p.left), -1, 1)
     p.vx = T.MathUtils.damp(p.vx, step * 4.45, p.grounded ? 24 : 13, dt)
     if (Math.abs(p.vx) > 0.28) p.facing = Math.sign(p.vx)
     const x = pos.x + p.vx * dt
-    pos.x =
+    const targetX =
       arrival >= 0
         ? clamp(x, 0.5, 9.58)
         : clamp(x, -2.8, rescue.waiting ? 39.27 : rescue.health ? 42.26 : 43.37)
     const last = pos.y
-    pos.y += (p.vy - 9 * dt) * dt
-    p.vy -= 18 * dt
-    const ground = surface(pos.x, last)
-    p.grounded = false
-    if (ground && p.vy <= 0 && last >= ground[2] - 0.002 && pos.y <= ground[2]) {
-      if (p.vy < -1.2) landing.kick(Math.max(-6, p.vy * 0.67))
-      p.vy = 0
-      p.grounded = true
+    const impact = moveRunner(arrival >= 0 ? lawn : route, p, targetX, dt, time)
+    if (p.grounded) {
+      if (impact < -1.2) landing.kick(Math.max(-6, impact * 0.67))
       p.airUsed = false
-      pos.y = ground[2]
       if (arrival < 0)
         for (const flag of route.flags) if (pos.x >= flag.x - 0.25) checkpoint(p, flag.x)
     }
@@ -430,7 +423,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     music(stop = false) {
       band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
     },
-    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet collects notes. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet collects notes. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
       choosing
         ? [
@@ -515,31 +508,34 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
             .join('  ')
         : Math.max(0, Math.floor(me.pos.x)) + ' / 43 m'
       const hint = [
-        'Jump up for a shield',
+        'Jump right onto gold',
         'Cross lit bridges',
         'Jump on blue geysers',
         'Jump again in midair',
         'Jump again to glide',
       ][route.biome]
-      const goal = !rescue.health
-        ? pair && me.pos.x >= finishX
-          ? 'Wait for friend'
-          : 'Enter portal'
-        : me.pos.x >= 36
-          ? rescue.waiting
-            ? pair && me.pos.x >= 38.3
-              ? 'Wait for friend'
-              : route.act === 1
-                ? 'Break the shield'
-                : 'Reach Mr Black'
-            : (route.act === 1 ? 'Free ' + pack.cards[route.guardian].name : 'Mr Black') +
-              ' × ' +
-              rescue.health
-          : !pair &&
-              ((route.biome && me.pos.x < 1.3) ||
-                Math.abs(me.pos.x - route.high[0][0] - 0.85) < 1.2)
-            ? hint
-            : progress
+      const hollow = route.links.find(
+        (l) => l.kind === 'retry' && me.pos.x > l.x && me.pos.x < l.end && me.pos.y < l.floor,
+      )
+      let goal = progress
+      if (hollow) goal = 'Jump left to retry'
+      else if (level === 1 && me.pos.x >= 3.3 && me.pos.x < 4 && me.grounded)
+        goal = 'Jump over the block'
+      else if (!rescue.health)
+        goal = pair && me.pos.x >= finishX ? 'Wait for friend' : 'Enter portal'
+      else if (me.pos.x >= 36) {
+        if (!rescue.waiting)
+          goal =
+            (route.act === 1 ? 'Free ' + pack.cards[route.guardian].name : 'Mr Black') +
+            ' × ' +
+            rescue.health
+        else if (pair && me.pos.x >= 38.3) goal = 'Wait for friend'
+        else goal = route.act === 1 ? 'Break the shield' : 'Reach Mr Black'
+      } else if (
+        !pair &&
+        ((route.biome && me.pos.x < 1.3) || Math.abs(me.pos.x - route.launchX) < 0.95)
+      )
+        goal = hint
       return (
         place +
         '  •  ♥ ' +
@@ -600,15 +596,34 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         (1 - T.MathUtils.smoothstep(cameraX, last + 2, last + 8))
       const tall = route.biome === 2 || route.biome === 3
       const approach = T.MathUtils.smoothstep(cameraX, 33, 40)
-      const framing = tall ? 11.8 + 1.2 * fork : 8.5 + 2.1 * fork
+      const framing = tall ? 12.4 + 1.4 * fork : 8.8 + 4.3 * fork
       const distance = Math.max(
-        xr ? (tall ? 13 : 10.6) : T.MathUtils.lerp(framing, 8.5, approach),
+        xr ? (tall ? 13.8 : 13.1) : T.MathUtils.lerp(framing, 8.5, approach),
         6.9 / aspect,
       )
       const lead = distance * aspect * Math.tan(T.MathUtils.degToRad(21)) - 1.65
-      const x = clamp(cameraX, me.pos.x - lead, me.pos.x + lead)
+      // Centre hollows so their front rim cannot hide a runner against a wall.
+      const hollow = route.links.find(
+        (l) => l.kind === 'retry' && me.pos.x > l.x && me.pos.x < l.end,
+      )
+      const centre = hollow
+        ? T.MathUtils.lerp(
+            cameraX,
+            me.pos.x,
+            T.MathUtils.smoothstep(hollow.floor - me.pos.y, 0, 1.45),
+          )
+        : cameraX
+      const x = clamp(centre, me.pos.x - lead, me.pos.x + lead)
       // Frame the higher jumps on the final island without tracking head bob.
-      const rise = T.MathUtils.lerp(tall ? 1.6 + 0.84 * fork : 1.5 * fork, 1.23, approach)
+      let rise = T.MathUtils.lerp(tall ? 1.8 + 0.82 * fork : 0.28 + 2.06 * fork, 1.23, approach)
+      // Frame the bottom of each recovery route before the jump. Anchor
+      // this to the terrain, so jumping in place never moves the camera.
+      for (const l of route.links) {
+        if (l.kind !== 'retry') continue
+        const away = Math.abs(x - (l.x + l.end) / 2)
+        const maxRise = l.base + distance * 0.36 - 2.4
+        rise = T.MathUtils.lerp(Math.min(rise, maxRise), rise, T.MathUtils.smoothstep(away, 2.5, 7))
+      }
       return {
         eye: vec(x, rise + 2.5 + distance * 0.149, distance),
         look: vec(x, rise + 1.58, 0),

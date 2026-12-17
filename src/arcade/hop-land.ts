@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { ball, box, bake, disk, group, note, pine, skies } from './common'
-import { crossings, platform, upper } from './hop-platforms'
+import { crossings, platform, terrainLinks, upper } from './hop-platforms'
 import { backdrop, crystals, cycad, fossilFalls } from './hop-biomes'
 import type { course } from './hop-course.mjs'
 
@@ -64,6 +64,7 @@ export function hopLand(world: T.Group) {
   }))
   function build({
     islands,
+    links,
     flags,
     night,
     biome,
@@ -77,25 +78,26 @@ export function hopLand(world: T.Group) {
     dark.visible = night
     for (const old of land.children) if (old instanceof T.Mesh) old.geometry.dispose()
     land.clear()
+    terrainLinks(land, links, biome)
     for (const [i, [a, b, y]] of islands.entries()) {
       const x = (a + b) / 2,
         w = b - a
       if (biome) platform(land, biome, i, x, y, w, rest, act)
       else {
-        box(land, wall, x, y - 0.86, 0, w - 0.14, 1.42, 1.96)
-        box(land, base, x, y - 1.65, 0, w - 0.68, 0.28, 1.46)
+        box(land, wall, x, y - 3.12, 0, w, 5.92, 2.02)
+        box(land, base, x, y - 4.61, 0, w, 4, 2.035)
         box(land, rim, x, y - 0.23, 0, w, 0.34, 2.12)
         box(land, top, x, y - 0.065, 0, w + 0.04, 0.13, 2.16)
         for (let k = 0; k / 3 <= w - 0.31; k++) {
           ball(land, k % 2 ? odd : even, a + 0.16 + k / 3, y - 0.28, 1, 0.18, 0.26, 0.14)
           if (k % 3 === 0 && a + 0.3 + k / 3 <= b - 0.24)
-            box(land, brick, a + 0.3 + k / 3, y - 0.75 - (k % 2) * 0.48, 0.983, 0.34, 0.19, 0.035)
+            box(land, brick, a + 0.3 + k / 3, y - 0.75 - (k % 2) * 0.48, 1.015, 0.34, 0.19, 0.035)
         }
       }
       for (let j = 0; j < 3; j++) {
         const item = notes[i * 3 + j]
         item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * Math.min(0.54 + patterns[i] * 0.1, w * 0.32)
-        item.y = y + (i === rest && j === 1 ? 1.31 : noteHeights[patterns[i]][j])
+        item.y = y + (i === rest ? 0.86 : noteHeights[patterns[i]][j])
         item.root.position.set(item.x, item.y, 0)
         item.root.visible = true
       }

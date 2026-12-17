@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { bake, ball, box, cone, disk, group } from './common'
 import { cloud } from './hop-biomes'
-import { moonTimeLeft, type course } from './hop-course.mjs'
+import { moonTimeLeft } from './hop-terrain.mjs'
+import type { course } from './hop-course.mjs'
 
 // A fossilised spine runs along the walking surface. The ribs curl down
 // beneath it and the skull points towards the next jump.
@@ -114,6 +115,78 @@ export function platform(
   }
 }
 
+// A sloped box uses the exact rise and run from the collision surface.
+// Its vertical ends meet the flat banks without stairs or tiny gaps.
+export function terrainLinks(
+  land: T.Group,
+  links: ReturnType<typeof course>['links'],
+  biome: number,
+) {
+  const [cap, rim, earth, depth] = (
+    [
+      ['#a3e558', '#6db43f', '#ad6047', 2.16],
+      ['#e9848b', '#873563', '#361d47', 1.04],
+      ['#ffb353', '#893e41', '#453452', 1.4],
+      ['#98fcff', '#388fd2', '#553180', 1.32],
+      ['#fff9e9', '#ffe6db', '#dba5da', 0.96],
+    ] as const
+  )[biome]
+  for (const { kind, x, end, floor, y, base } of links) {
+    if (kind === 'pit' || kind === 'glide' || kind === 'jet' || kind === 'moon') continue
+    const w = end - x
+    const mid = (x + end) / 2
+    const block = kind === 'block'
+    const hollow = kind === 'retry' || kind === 'climb'
+    const dy = hollow || block ? 0 : y - floor
+    const piece = group(land, mid, (block ? floor : base) + dy / 2)
+    piece.matrixAutoUpdate = false
+    piece.matrix.makeShear(dy / w, 0, 0, 0, 0, 0).setPosition(piece.position)
+    box(piece, earth, 0, biome ? -0.56 : -3.12, 0, w, biome ? 0.8 : 5.92, depth - 0.14)
+    box(piece, rim, 0, -0.23, 0, w, 0.32, depth - 0.04)
+    box(piece, cap, 0, -0.065, 0, w, 0.13, depth)
+    if (block) {
+      const h = base - floor
+      const crate = group(land, mid, floor + h / 2, 0)
+      box(crate, '#93432f', 0, 0, 0, w, h, 1.37)
+      box(crate, '#ec8d31', 0, 0, 0.694, w - 0.12, h - 0.12, 0.05)
+      for (const side of [-1, 1]) {
+        box(crate, '#ffcf56', 0, side * (h / 2 - 0.06), 0, w, 0.12, 1.48)
+        box(crate, '#ffda66', side * (w / 2 - 0.09), 0, 0.715, 0.13, h - 0.12, 0.07)
+        box(crate, '#fff8c9', side * 0.135, 0, 0.739, 0.37, 0.106, 0.042).rotation.z = -side * 0.68
+        for (const top of [-1, 1])
+          ball(crate, '#813d3d', side * (w / 2 - 0.09), top * (h / 2 - 0.12), 0.756, 0.041)
+      }
+    } else if (hollow) {
+      // The arrow sits behind the runner and points at the reachable bank.
+      const sign = group(land, mid, base, -0.51)
+      sign.scale.x = kind === 'climb' ? -1 : 1
+      box(sign, '#784031', 0, 0.57, 0, 0.1, 1.12, 0.1)
+      box(sign, '#56304b', 0, 1.24, 0, 0.82, 0.61, 0.14)
+      box(sign, '#ffce50', 0, 1.24, 0.076, 0.74, 0.53, 0.04)
+      const arrow = group(sign, 0, 1.24, 0.11)
+      arrow.rotation.z = -0.45
+      box(arrow, '#592745', 0, 0, 0, 0.49, 0.085, 0.03)
+      for (const side of [-1, 1])
+        box(arrow, '#592745', -0.125, side * 0.078, 0, 0.26, 0.084, 0.03).rotation.z = side * 0.76
+    } else if (!biome && w > 0.5) {
+      for (let i = 0; i < 5; i++) {
+        const t = (i + 0.5) / 5
+        ball(
+          land,
+          i % 2 ? '#97da4b' : '#7ec940',
+          x + w * t,
+          floor + dy * t - 0.29,
+          1,
+          w * 0.11,
+          0.24,
+          0.14,
+        )
+        if (i % 2) ball(land, '#64b240', x + w * t, floor + dy * t, -0.63, 0.12, 0.16, 0.12)
+      }
+    }
+  }
+}
+
 export function upper(land: T.Group, biome: number, a: number, b: number, y: number) {
   const x = (a + b) / 2
   const w = b - a
@@ -123,8 +196,12 @@ export function upper(land: T.Group, biome: number, a: number, b: number, y: num
     for (const s of [-1, 1])
       for (const j of [-1, 1])
         ball(bone, '#fff1cc', s * (w / 2 - 0.13), j * 0.08, 0, 0.14, 0.11, 0.18)
-  } else if (biome === 4) cloud(land, x, y - 0.2, 0, w / 3.1)
-  else {
+  } else if (biome === 4) {
+    const shelf = group(land, x, y, 0)
+    shelf.scale.set(w / 3.1, 0.37, 0.76)
+    cloud(shelf, 0, -0.65, 0, 1)
+    box(land, '#fff8ed', x, y - 0.06, 0, w, 0.12, 0.64)
+  } else {
     box(land, '#67498c', x, y - 0.113, 0, w, 0.13, 0.56)
     const trim = biome === 3 ? '#3fe9fe' : biome === 1 ? '#fda2ef' : '#ffdf68'
     box(land, trim, x, y - 0.04, 0, w + 0.04, 0.08, 0.64)
