@@ -11,6 +11,9 @@ import { breakfast } from './breakfast'
 import { snacks } from './snacks'
 import { sweets } from './gummy'
 import { underground } from './underground'
+import { geology } from './geology'
+import { railway } from './commuter'
+import { engines } from './engines'
 import { animalMasks, animals, wings } from './animals'
 import { checkup, hats, professions, suits } from './professions'
 import { shorts, tongue } from './teasing'
@@ -278,6 +281,9 @@ const toys: Record<string, Build> = {
   ...snacks,
   ...sweets,
   ...underground,
+  ...geology,
+  ...railway,
+  ...engines,
   ...animals,
   ...professions,
   Doctor: checkup(bear),

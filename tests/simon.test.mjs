@@ -12,6 +12,7 @@ import {
   sequence,
 } from '../src/arcade/commands.mjs'
 import { validMessage, receiver } from '../src/social/protocol.mjs'
+import { quakeFall, quakeLeap, quakeLevel, quakeSteps } from '../src/characters/actions/clips.mjs'
 
 const names = (text) => routine(text).map((i) => commands[i].name)
 test('every gallery entry and alias selects exactly one move', () => {
@@ -51,6 +52,29 @@ test('food, costumes and Tube rides keep compound commands together', () => {
   assert.deepEqual(names('be a chef then eat a burger then eat porridge'), ['Chef', 'Burgers', 'Porridge'])
   assert.deepEqual(names('see a butterfly then be a butterfly'), ['see', 'Butterfly'])
   assert.deepEqual(names('hop like a frog then be an astronaut'), ['Frog', 'Astronaut'])
+})
+test('rail journeys and the missed train are distinct moves', () => {
+  assert.deepEqual(names('train then steam train then passenger train'), [
+    'train',
+    'Steam engine',
+    'Passenger train',
+  ])
+  assert.deepEqual(names('take the tube then ride the monorail'), ['Tube', 'Monorail'])
+  assert.deepEqual(names('catch the train then miss the train'), ['Passenger train', 'Late'])
+  assert.deepEqual(names('Simon says run to get the train then Southern train'), [
+    'Late',
+    'Passenger train',
+  ])
+  assert.deepEqual(names('volcanic eruption then shake the ground'), ['Volcano', 'Earthquake'])
+  for (const name of ['train', 'Tube', 'Passenger train', 'Steam engine', 'Late', 'Monorail'])
+    assert.equal(commands.find((c) => c.name === name).group, 'Rail travel')
+})
+test('the meter reaches nine before the ground opens and the performer jumps back', () => {
+  assert.deepEqual(quakeSteps.map(quakeLevel), [1, 2, 3, 4, 5, 6, 7, 8, 9])
+  assert.equal(quakeLevel(0.85), 1)
+  assert.equal(quakeLevel(1.25), 2)
+  assert.ok(quakeSteps[8] < quakeFall && quakeFall < quakeLeap)
+  assert.ok(quakeLeap < commands.find((c) => c.name === 'Earthquake').duration)
 })
 test('all 50 action verbs select distinct clips on both seats without close matching', () => {
   // https://cleverlittlebrains.com/50-essential-action-verbs-for-children/

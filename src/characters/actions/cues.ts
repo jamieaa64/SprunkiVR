@@ -1,5 +1,14 @@
 import { flushTime } from './bathroom'
-import { clips, melody, heartbeats, lapTimes, washStart } from './clips.mjs'
+import {
+  clips,
+  melody,
+  heartbeats,
+  lapTimes,
+  washStart,
+  quakeSteps,
+  quakeFall,
+  quakeLeap,
+} from './clips.mjs'
 // Short cues are triggered as the simulation crosses each beat. Replacing a
 // routine, closing the game or muting also cancels all future notes.
 type Tune = [number, number, number, number][]
@@ -22,6 +31,73 @@ function beats(name: string, ...notes: [number, number, number, number?][]): Tun
 }
 const bars = [392, 440, 523, 587, 659, 784]
 export const tunes: Record<string, Tune> = {
+  Earthquake: [
+    ...quakeSteps.slice(1).flatMap((at, i): Tune => {
+      const end = quakeSteps[i + 2] ?? quakeFall
+      const count = 1 + Math.floor(i / 2)
+      return Array.from({ length: count }, (_, j) => [
+        at + ((end - at) * j) / count,
+        86 + 9 * i + 6 * (j % 2),
+        57,
+        0.23 + 0.039 * i,
+      ])
+    }),
+    [quakeFall, 390, 62, 0.41],
+    [quakeLeap, 161, 1160, 0.49],
+    [7.54, 195, 83, 0.17],
+    [7.72, 587, 880, 0.21],
+  ],
+  Volcano: beats(
+    'Volcano',
+    [0.156, 112, 61, 0.53],
+    [0.235, 131, 76, 0.37],
+    [0.299, 145, 73, 0.31],
+    [0.345, 162, 84, 0.33],
+    [0.403, 117, 846, 1.18],
+    [0.49, 783, 451],
+    [0.559, 688, 398],
+    [0.628, 599, 301],
+    [0.81, 183, 65, 0.37],
+  ),
+  Monorail: beats(
+    'Monorail',
+    [0.13, 659, 659],
+    [0.17, 880, 880],
+    [0.21, 185, 694, 1.71],
+    [0.52, 694, 157, 1.9],
+    [0.847, 880, 660],
+  ),
+  'Steam engine': [
+    [0.79, 587, 784, 0.3],
+    [1.13, 659, 880, 0.43],
+    ...Array.from({ length: 13 }, (_, i): Tune[number] => [
+      1.68 + 0.199 * i + 0.53 * Math.sin(i * 0.266),
+      140 + 33 * (i % 2),
+      64,
+      0.163,
+    ]),
+    [4.71, 659, 446, 0.64],
+  ],
+  'Passenger train': beats(
+    'Passenger train',
+    [0.11, 175, 486, 0.371],
+    [0.298, 941, 941, 0.139],
+    [0.327, 941, 941, 0.139],
+    [0.392, 121, 374, 1.21],
+    [0.573, 374, 102, 0.85],
+    [0.701, 266, 527, 0.229],
+  ),
+  Late: beats(
+    'Late',
+    [0.111, 1270, 1270, 0.08],
+    [0.148, 1270, 1270, 0.08],
+    [0.185, 1270, 1270, 0.08],
+    [0.253, 321, 96, 0.29],
+    [0.326, 220, 742, 1.41],
+    [0.567, 686, 312, 0.44],
+    [0.699, 391, 219, 0.412],
+    [0.793, 274, 112, 0.66],
+  ),
   Ramen: beats(
     'Ramen',
     [0.19, 740, 450, 0.056],

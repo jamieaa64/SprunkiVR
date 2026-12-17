@@ -3,7 +3,16 @@ import * as T from 'three'
 import { missedWords, sessionLog } from './missed.mjs'
 import { commands, matchRoutine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
-import { clips, heartbeats, lapTimes, roarAt, roarLength, sighAt } from '../characters/actions/clips.mjs'
+import {
+  clips,
+  heartbeats,
+  lapTimes,
+  quakeLevel,
+  quakeLeap,
+  roarAt,
+  roarLength,
+  sighAt,
+} from '../characters/actions/clips.mjs'
 import { bathroomLine } from '../characters/actions/bathroom'
 import { type Star } from '../characters/actions'
 import { showStage } from './simon-stage'
@@ -14,6 +23,18 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'Earthquake') {
+    const level = quakeLevel(time)
+    if (time >= quakeLeap) return 'Back up!'
+    if (level === 1) return '1 … Did you feel it?'
+    if (level === 2) return '2 … A rumble!'
+    return level === 9 ? '9 … Whoa!' : 'Richter ' + level
+  }
+  if (action === 'Volcano') return time < 2.6 ? 'Rumble…' : 'Lift-off!'
+  if (action === 'Late') return time < 1.32 ? 'Oh no!' : time < 3.94 ? 'Wait for me!' : 'Too late!'
+  if (action === 'Steam engine') return time < 1.74 ? 'Toot toot!' : 'Chuff chuff!'
+  if (action === 'Passenger train') return 'Next stop, Brighton!'
+  if (action === 'Monorail') return 'Above the city!'
   if (action === 'Ramen') {
     const p = time / clips.get(action)!.duration
     return p < 0.36 ? 'Ramen!' : p < sighAt ? 'Slurrrp!' : 'Aaah!'

@@ -775,7 +775,7 @@
   {
     "id": 40,
     "name": "rain",
-    "group": "Weather",
+    "group": "Weather & nature",
     "duration": 2.65,
     "description": "A little rain shower",
     "purpose": "Create wet weather",
@@ -887,7 +887,7 @@
   {
     "id": 46,
     "name": "rainbow",
-    "group": "Weather",
+    "group": "Weather & nature",
     "duration": 2.64,
     "description": "A colourful arch",
     "purpose": "Make a rainbow appear",
@@ -1345,7 +1345,7 @@
   {
     "id": 69,
     "name": "train",
-    "group": "Travel & flight",
+    "group": "Rail travel",
     "duration": 2.9,
     "description": "A pretend train",
     "purpose": "Imitate a locomotive",
@@ -1354,11 +1354,9 @@
       "choo choo",
       "chug",
       "choo",
-      "choochoo",
-      "steam train"
+      "choochoo"
     ],
     "related": [
-      "locomotive",
       "railway"
     ]
   },
@@ -2809,7 +2807,7 @@
   {
     "id": 140,
     "name": "Tube",
-    "group": "Travel & flight",
+    "group": "Rail travel",
     "duration": 6.7,
     "description": "A London Underground ride",
     "purpose": "Board the Tube in London",
@@ -2951,6 +2949,163 @@
     ],
     "related": [
       "space explorer"
+    ]
+  },
+  {
+    "id": 147,
+    "name": "Volcano",
+    "group": "Weather & nature",
+    "duration": 6.6,
+    "description": "A volcanic lift-off",
+    "purpose": "Watch a volcano erupt",
+    "action": "A rumbling mountain grows underfoot, blasts the performer skywards on a rock and showers the crater with glowing lava.",
+    "synonyms": [
+      "volcanoes",
+      "volcanic eruption",
+      "erupt",
+      "eruption",
+      "erupting volcano",
+      "make a volcano",
+      "make a volcano erupt",
+      "volcano eruption",
+      "lava"
+    ],
+    "related": [
+      "magma"
+    ]
+  },
+  {
+    "id": 148,
+    "name": "Earthquake",
+    "group": "Weather & nature",
+    "duration": 8,
+    "description": "From a tiny tremor to a giant crack",
+    "purpose": "Feel the shaking grow from one to nine",
+    "action": "Looks puzzled at one, feels a light rumble at two and struggles to balance as the Richter meter climbs. At nine the ground splits, swallows the performer and springs them back out.",
+    "synonyms": [
+      "quake",
+      "earth quake",
+      "earthquakes",
+      "richter scale",
+      "tremor",
+      "earth tremor",
+      "make an earthquake",
+      "do an earthquake",
+      "shake the ground",
+      "the ground shakes"
+    ],
+    "related": [
+      "seismic"
+    ]
+  },
+  {
+    "id": 149,
+    "name": "Monorail",
+    "group": "Rail travel",
+    "duration": 5.9,
+    "description": "A ride above the rooftops",
+    "purpose": "Ride a train on a single raised beam",
+    "action": "Glides over a little city on a single elevated rail, banking round a bend and waving as the skyline slides by.",
+    "synonyms": [
+      "mono rail",
+      "monorail train",
+      "ride a monorail",
+      "ride the monorail",
+      "ride monorail",
+      "take the monorail",
+      "get on the monorail",
+      "ride the monorail train"
+    ],
+    "related": [
+      "skytrain"
+    ]
+  },
+  {
+    "id": 150,
+    "name": "Steam engine",
+    "group": "Rail travel",
+    "duration": 6.3,
+    "description": "A puffing steam locomotive",
+    "purpose": "Drive a steam train",
+    "action": "Pulls the whistle cord, then chugs along in a red locomotive with turning wheels, pumping rods and a trail of steam.",
+    "synonyms": [
+      "steam train",
+      "steam trains",
+      "steam locomotive",
+      "locomotive",
+      "steamengine",
+      "steamtrain",
+      "drive a steam train",
+      "drive a steam engine",
+      "ride a steam train",
+      "ride the steam train",
+      "ride the steam engine",
+      "take the steam train",
+      "ride steam train"
+    ],
+    "related": [
+      "chuffer"
+    ]
+  },
+  {
+    "id": 151,
+    "name": "Passenger train",
+    "group": "Rail travel",
+    "duration": 6.7,
+    "description": "A green and white commuter train",
+    "purpose": "Catch a train to Brighton",
+    "action": "Boards a green and white British train, waves through the window and travels past the countryside behind a yellow cab.",
+    "synonyms": [
+      "passenger trains",
+      "southern",
+      "southern train",
+      "southern rail",
+      "southern railway",
+      "commuter train",
+      "modern train",
+      "electric train",
+      "british train",
+      "uk train",
+      "ride the passenger train",
+      "ride a passenger train",
+      "ride the southern train",
+      "take the passenger train",
+      "catch the train",
+      "catch a train",
+      "ride the train",
+      "take the train",
+      "get on the train"
+    ],
+    "related": [
+      "electrostar"
+    ]
+  },
+  {
+    "id": 152,
+    "name": "Late",
+    "group": "Rail travel",
+    "duration": 6.1,
+    "description": "A missed train",
+    "purpose": "Run for the train and miss it",
+    "action": "Checks the station clock, races down the platform with a suitcase and reaches out as the train pulls away. Drops the case and slumps.",
+    "synonyms": [
+      "too late",
+      "running late",
+      "run late",
+      "miss the train",
+      "miss a train",
+      "missed the train",
+      "missed my train",
+      "late for the train",
+      "late for my train",
+      "run for the train",
+      "run to catch the train",
+      "running to catch the train",
+      "run to get the train",
+      "running to get the train"
+    ],
+    "related": [
+      "tardy"
     ]
   }
 ]

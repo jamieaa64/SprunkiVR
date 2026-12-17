@@ -27,5 +27,13 @@ export const roarLength = 1.15
 // Fraction of the ramen performance when the last noodle disappears.
 export const sighAt = 0.68
 
+// Seconds on the same clock as the meter, ground motion and rumble cues.
+export const quakeSteps = [0, 1, 1.82, 2.55, 3.22, 3.84, 4.43, 5, 5.6]
+export const quakeFall = 5.93
+export const quakeLeap = 6.61
+export function quakeLevel(seconds) {
+  return quakeSteps.findLastIndex((start) => seconds >= start) + 1
+}
+
 // Alternating mallets and matching pitches on the six xylophone bars.
 export const melody = [0, 3, 1, 4, 2, 5, 1, 3].map((bar, i) => ({ bar, at: 0.16 + i * 0.09 }))

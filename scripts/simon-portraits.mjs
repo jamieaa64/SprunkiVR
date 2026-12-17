@@ -54,6 +54,7 @@ try {
     visitor.stop()
     if (washes !== 1 || tapsOff !== 1) throw Error('Interrupted hand wash must run and stop once')
     const { toyVoice } = await import('/src/characters/actions/greeting.ts')
+    const { quakeLeap } = await import('/src/characters/actions/clips.mjs')
     const context = new OfflineAudioContext(1, 22050, 22050)
     for (const id of ['oren', 'pinki', 'simon']) {
       let roars = 0,
@@ -96,6 +97,17 @@ try {
       const builtIn = new Set()
       actor.anchor.traverse((node) => builtIn.add(node))
       const props = () => [...meshes()].filter((part) => !builtIn.has(part))
+      // During the split only scenery and the floor shadow should remain.
+      // Check the leap, then rewind into the gap and cancel the move there.
+      const visibleBody = () => [...meshes()].filter((mesh) => idle.has(mesh)).length > 1
+      actor.sample('Earthquake', quakeLeap - 0.1)
+      if (visibleBody() || !props().length) throw Error(id + ' did not fall into the crack')
+      actor.sample('Earthquake', quakeLeap + 0.5)
+      if (!visibleBody()) throw Error(id + ' did not jump out again')
+      actor.sample('Earthquake', quakeLeap - 0.1)
+      if (visibleBody()) throw Error(id + ' failed to rewind the earthquake')
+      actor.stop()
+      if (!visibleBody() || props().length) throw Error(id + ' stayed underground after cancellation')
       for (const t of [0, 1.9, 3.71]) actor.sample('Ramen', t)
       if (sighs) throw Error(id + ' sighed before finishing the noodles')
       for (const t of [3.83, 3.83, 4.2]) actor.sample('Ramen', t)
