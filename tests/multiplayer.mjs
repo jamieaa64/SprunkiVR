@@ -246,7 +246,9 @@ try {
   await click(host, 'equip-pack')
   await click(host, 'album-back')
   await click(host, 'blaster')
+  await solve(host, 'dino-phase2')
   await click(host, 'hero-E')
+  await solve(guest, 'dino-phase2')
   await wait(guest, '#tool-auto')
   for (const player of [host, guest]) assert.match(await player.textContent('#city-ledger'), /Dino/)
   await click(host, 'tool-start')
@@ -276,6 +278,18 @@ try {
   }
   console.log('Shared XP and gold, guest upgrade and shared health passed')
   await click(host, 'games')
+  await click(host, 'cards')
+  await click(host, 'mix-packs')
+  await click(host, 'mix-sprunki')
+  await click(host, 'mix-done')
+  await click(host, 'album-back')
+  await click(host, 'blaster')
+  await click(host, 'hero-J')
+  for (const p of [host, guest]) {
+    await wait(p, '#tool-auto')
+    assert.match(await p.textContent('#city-ledger'), /Mixed/)
+  }
+  await click(host, 'games')
   await click(host, 'regular')
   await click(host, 'dino')
   await guest.waitForFunction(
@@ -286,7 +300,15 @@ try {
   await guest.waitForFunction(() => document.body.dataset.phase === '2')
   await host.locator('.name').last().click()
   await mix(guest, 19, 'tile')
-  assert.equal(await guest.getAttribute('body', 'data-phase'), '1')
+  assert.equal(await guest.getAttribute('body', 'data-phase'), '2')
+  await guest.mouse.move(998, 554)
+  await guest.mouse.down()
+  await guest.mouse.move(650, 175, { steps: 6 })
+  await guest.mouse.up()
+  for (const p of [host,guest]) {
+    await mix(p, 19, 'meadow')
+    assert.equal(await p.getAttribute('body', 'data-phase'), '1')
+  }
   console.log('Host arcade pack and guest Meteor transformation synced on both players')
   await click(guest, 'games')
   await click(guest, 'leave-room')

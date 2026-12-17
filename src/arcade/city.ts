@@ -137,7 +137,8 @@ const colors: Record<string, string> = {
 }
 export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
-  const model = town(saves.load(), pack.key),
+  const cast = () => pack.custom ? pack.cards.map(c => c.id) : pack.key
+  const model = town(saves.load(), cast()),
     scene = new T.Group(),
     world = group(scene),
     land = group(world)
@@ -222,8 +223,8 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       const figure = choice.figure(person)
       Object.assign(figure.userData, {
         card: choice.cards[person],
-        pack: choice.key,
-        slot: person,
+        pack: choice.cards[person].pack,
+        slot: choice.cards[person].index,
         address: i,
       })
       return figure
@@ -231,7 +232,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     // A guest can help with cleanup even if nobody has moved in yet.
     if (!figures.length) {
       const guest = residentPack(0).figure(0)
-      Object.assign(guest.userData, { address: i, pack: residentPack(0).key, slot: 0 })
+      Object.assign(guest.userData, { address: i, pack: cards[0].pack, slot: cards[0].index })
       figures.push(guest)
     }
     interior.start(
@@ -239,6 +240,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       model.stats.upgrades.has(i) ? 3 : 2,
       inside,
       (i + Math.floor(i / cols)) % 6,
+      pack,
     )
     world.visible = false
   }
@@ -247,9 +249,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   )
   type Selection = number | (typeof visitors.actors)[number]
   function residentPack(i: number) {
-    if (!model.options.mixed) return pack
-    return resources(i % 2 === 1 ? 'dino' : 'sprunki')
+    if (pack.custom || !model.options.mixed) return pack
+    return i % 2 === 1 ? legacyDino : legacySprunki
   }
+  const legacySprunki = resources('sprunki'), legacyDino = resources('dino')
   let cards = model.workers.map((_, i) => residentPack(i).cards[i])
   const save = () => {
     if (!saves.save(model.save())) info('Save unavailable on this browser')
@@ -276,7 +279,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   })
   const names = residentNames(world, residents)
   function residentsName(text: string) {
-    if (model.options.mixed)
+    if (pack.mixed || pack.key === 'oc-deluxe' || (!pack.custom && model.options.mixed))
       return text.replaceAll('Sprunkis', 'neighbours').replaceAll('Sprunki', 'neighbour')
     return pack.key === 'dino'
       ? text.replaceAll('Sprunkis', 'dinosaurs').replaceAll('Sprunki', 'dinosaur')
@@ -792,7 +795,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       return [
         ['names', 'Names', book.current.cityNames],
         ['info', 'Info\n' + model.options.info, model.options.info !== 'Off'],
-        ['mixed', 'Dinos', model.options.mixed],
+        ...(pack.custom ? [] : [['mixed', 'Dinos', model.options.mixed] as Button]),
         ['reset', 'Reset view'],
         ['build', 'Back'],
       ]
@@ -817,7 +820,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       r.body.scale.setScalar(0.79)
       r.root.add(r.body)
     })
-    for (let i = 0; i < model.people; i++) book.collect(residentPack(i).key, i)
+    for (let i = 0; i < model.people; i++) book.collect(cards[i].pack, cards[i].index)
   }
   return {
     world: scene,
@@ -858,15 +861,16 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     recast(next) {
       refreshLand()
-      if (next.key !== pack.key) {
+      if (next.signature !== pack.signature || next.custom !== pack.custom) {
         pack = next
+        model.recast(cast())
         changeCast()
       }
-      for (let i = 0; i < model.people; i++) book.collect(residentPack(i).key, i)
+      for (let i = 0; i < model.people; i++) book.collect(cards[i].pack, cards[i].index)
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names, building info and dinosaurs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
       )
     },
     controls,
@@ -900,7 +904,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         save()
         return
       }
-      if (k === 'mixed') {
+      if (k === 'mixed' && !pack.custom) {
         model.toggleMixed()
         changeCast()
         save()
@@ -1119,7 +1123,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       payday(dt)
       if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
       if (before !== model.people) {
-        book.collect(residentPack(model.people - 1).key, model.people - 1)
+        book.collect(cards[model.people - 1].pack, cards[model.people - 1].index)
         info(cards[model.people - 1].name + ' moved in!')
         sound(660, 1120, 0.19)
       }

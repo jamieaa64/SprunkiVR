@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { resources } from '../src/characters/resources'
 import { createHero, createCompanion } from '../src/characters'
-import { dayFigure } from '../src/characters/day'
+import { deluxeFigure } from '../src/characters/deluxe'
 import { releaseGraphics } from '../src/release-graphics'
 
 const host = document.getElementById('model')
@@ -16,6 +16,25 @@ scene.add(light, new T.HemisphereLight('#ffffff', '#ffe8f5', 1.85))
 const center = new T.Vector3()
 let yaw, pitch, initial, radius, rig, animate, time, dragging, paused
 const freeze = document.getElementById('freeze')
+const compare = document.getElementById('compare-costume')
+function comparing() {
+  return !compare.hidden && compare.getAttribute('aria-pressed') === 'true'
+}
+compare.onclick = () => {
+  compare.setAttribute('aria-pressed', String(!comparing()))
+  reset()
+  playback()
+}
+function playback() {
+  paused = comparing()
+  document.getElementById('portraits').classList.toggle('comparing', paused)
+  freeze.textContent = paused ? 'Play' : 'Pause'
+  if (paused) {
+    time = 0
+    animate(time)
+    view()
+  }
+}
 function view() {
   if (!host.clientWidth || !rig) return
   const ratio = host.clientWidth / host.clientHeight
@@ -27,8 +46,8 @@ function view() {
   renderer.render(scene, camera)
 }
 function reset() {
-  yaw = initial
-  pitch = 0.09
+  yaw = comparing() ? 0 : initial
+  pitch = comparing() ? 0.07 : 0.09
   view()
 }
 document.getElementById('reset-pose').onclick = reset
@@ -74,10 +93,17 @@ export function model(pack, card, night) {
     animate = (t) => rig.animate(t, 0.3 * Math.sin(t * 6), false, false, night)
   } else {
     rig =
-      card.id === 'black' && !night
-        ? dayFigure('black')
+      pack === 'oc-deluxe'
+        ? deluxeFigure(card, night)
         : resources(pack).performer(card.index, night)
-    animate = (t) => rig.animate(t, 0.38 + 0.24 * Math.sin(t * 5), true)
+    animate = (t) =>
+      rig.animate(
+        t,
+        pack === 'oc-deluxe'
+          ? Math.max(0, 0.58 * Math.sin(t * 5 - 1.4))
+          : 0.38 + 0.24 * Math.sin(t * 5),
+        true,
+      )
   }
   scene.add(rig.root)
   time = 0.26
@@ -86,10 +112,9 @@ export function model(pack, card, night) {
   bounds.getCenter(center)
   const size = bounds.getSize(new T.Vector3())
   radius = 0.62 * Math.max(size.x, size.y, size.z)
-  initial = pack === 'dino' ? 0.54 : 0
+  initial = pack === 'dino' ? 0.54 : pack === 'oc-deluxe' ? 0.28 : 0
   host.classList.toggle('night', night)
-  paused = false
-  freeze.textContent = 'Pause'
+  playback()
   reset()
 }
 let last = 0

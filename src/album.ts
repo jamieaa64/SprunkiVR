@@ -1,8 +1,13 @@
 import { cardStatus, packs, packNames, level, ranks } from './characters/packs.mjs'
-import type { Pack } from './characters/resources'
+import { packFlags, selectedPacks } from './characters/lineup.mjs'
+import type { Pack, CastPack } from './characters/resources'
 import type { profiles } from './social/saves.mjs'
 
+export const castNames = { ...packNames, 'oc-deluxe': 'OC Deluxe' }
+export const castKeys = Object.keys(packFlags) as CastPack[]
+
 type Target = {
+  pressed?: boolean
   id: string
   label: string
   x: number
@@ -94,7 +99,8 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     )
   }
   function portrait(i: number, x: number, y: number, s: number, dark = false) {
-    const path = './' + (key === 'dino' ? 'dinosaurs' : 'sprunkis') + (dark ? '-night' : '') + '.webp'
+    const path =
+      './' + (key === 'dino' ? 'dinosaurs' : 'sprunkis') + (dark ? '-night' : '') + '.webp'
     let img = images.get(path)
     if (!img) {
       img = new Image()
@@ -102,7 +108,8 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
       img.onload = () => change()
       img.src = path
     }
-    if (img.naturalWidth) c.drawImage(img, (i % 5) * 256, Math.floor(i / 5) * 256, 256, 256, x, y, s, s)
+    if (img.naturalWidth)
+      c.drawImage(img, (i % 5) * 256, Math.floor(i / 5) * 256, 256, 256, x, y, s, s)
   }
   function button(
     id: string,
@@ -125,7 +132,10 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     foil = false
     change()
   }
-  function paint(allowed: boolean) {
+  let mixing = false
+  let lastPack = false
+  function paint(permissions: number, available: number, shared: boolean) {
+    const allowed = !!(permissions & packFlags[key])
     const saved = book.current.album,
       pack = packs[key]
     const count = allowed ? 20 : 19
@@ -134,9 +144,10 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     const owns = pack.slice(0, count).filter((card) => grade(card.index)).length
     const card = pack[index]
     const rare = allowed && grade(index) === 2
-    const canFlip = allowed && !!grade(index) && index !== 19
+    const canFlip = allowed && !!grade(index) && (index !== 19 || key === 'sprunki')
     const dark = canFlip && foil
-    const active = saved.pack === key
+    const mask = selectedPacks(saved, available)
+    const active = mask === packFlags[key]
     targets.length = 0
     c.clearRect(0, 0, 1200, 744)
     box(7, 6, 1186, 728, 46, ink)
@@ -204,70 +215,146 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
         29,
         rare ? '#6e379b' : ink,
       )
-    for (const [i, k] of (['sprunki', 'dino'] as const).entries()) {
-      button(
-        'pack-' + k,
-        packNames[k],
-        489 + i * 245,
-        30,
-        230,
-        67,
-        key === k ? gold : cream,
-        () => {
-          key = k
-          pick(0)
-        },
-        35,
+    if (mixing) {
+      label('Other Games', 825, 68, 650, 46, cream)
+      label('Choose one or more packs to play together.', 825, 126, 646, 28, cream, 600)
+      const keys = castKeys.filter((k) => available & packFlags[k])
+      keys.forEach((k, i) => {
+        const flag = packFlags[k]
+        const on = !!(mask & flag)
+        const phase = permissions & flag ? 'Phase 1 + 2' : 'Phase 1 only'
+        button(
+          'mix-' + k,
+          (on ? '✓  ' : '') + castNames[k] + '   ·   ' + phase,
+          493,
+          169 + i * 105,
+          664,
+          84,
+          on ? mint : cream,
+          () => {
+            lastPack = mask === flag
+            if (!lastPack) book.setLineup(mask ^ flag)
+            change()
+          },
+        )
+        targets[targets.length - 1].pressed = on
+      })
+      label(
+        lastPack
+          ? 'Keep at least one pack on.'
+          : shared
+            ? 'Co-op uses the host’s packs. Local packs stay offline.'
+            : 'Only packs with Phase 2 on appear in Hop and Blaster.',
+        825,
+        502,
+        656,
+        25,
+        gold,
       )
-    }
-    button('album-back', 'Back', 980, 30, 180, 67, cream, back)
-    label(owns + ' / ' + count + ' collected', 660, 135, 335, 30, cream)
-    const rank = level(saved.xp),
-      next = ranks[rank]
-    label(
-      'Blaster rank ' + rank + ' · ' + saved.xp + (next ? ' / ' + next.at : '') + ' XP',
-      995,
-      135,
-      347,
-      28,
-      mint,
-    )
-    for (const [i, entry] of pack.entries()) {
-      const x = 492 + (i % 5) * 136,
-        y = 163 + Math.floor(i / 5) * 103
-      if (i === 19 && !allowed) {
-        box(x, y, 124, 93, 18, '#3f317c')
-        label('Phase 2', x + 62, y + 46, 112, 25, '#d6cfff')
-        continue
+      const rotate = !shared && !!(mask & 4 || mask === 3)
+      if (rotate) {
+        button('next-cast', 'Next cast  ›', 493, 548, 313, 76, gold, () => {
+          lastPack = false
+          book.setLineup(
+            mask,
+            ((saved.offset || 0) +
+              Math.floor(19 / keys.filter((k) => mask & packFlags[k]).length)) %
+              (mask & 4 ? 44 : 19),
+          )
+          change()
+        })
+        label(
+          'Cast starts at #' + ((saved.offset || 0) + ((saved.offset || 0) >= 19 ? 2 : 1)),
+          980,
+          586,
+          314,
+          27,
+          cream,
+        )
       }
-      box(x - 3, y - 3, 130, 99, 19, i === index ? gold : ink)
-      box(x + 2, y + 2, 120, 89, 15, grade(i) ? blanks[i % 5] : '#c4bee2')
-      if (i === index) box(x + 2, y + 2, 120, 89, 14, '#fff7ce')
-      c.globalAlpha = grade(i) || i === index ? 1 : 0.61
-      portrait(i, x + 30, y + 4, 64)
-      c.globalAlpha = 1
-      label(entry.name, x + 62, y + 78, 113, 20)
-      if (grade(i)) {
-        box(x + 89, y + 5, 28, 28, 13, grade(i) === 2 ? '#9e4ee9' : '#235c62')
-        label(grade(i) === 2 ? '✦' : '✓', x + 103, y + 20, 24, 21, cream)
-      }
-      targets.push({ id: 'card-' + i, label: entry.name, x, y, w: 124, h: 93, action: () => pick(i) })
-    }
-    label('Play a voice to collect it. Beat a zombie for a foil.', 827, 594, 657, 26, cream, 600)
-    button(
-      'equip-pack',
-      (active ? '✓  Using ' : 'Use ') + packNames[key] + ' in other games',
-      493,
-      628,
-      664,
-      69,
-      active ? mint : gold,
-      () => {
-        book.equip(key)
+      button('mix-done', 'Done', 493, 649, 664, 55, cream, () => {
+        mixing = false
         change()
-      },
-      33,
-    )
+      })
+    } else {
+      for (const [i, k] of (['sprunki', 'dino'] as const).entries()) {
+        button(
+          'pack-' + k,
+          packNames[k],
+          489 + i * 245,
+          30,
+          230,
+          67,
+          key === k ? gold : cream,
+          () => {
+            key = k
+            pick(0)
+          },
+          35,
+        )
+      }
+      button('album-back', 'Back', 980, 30, 180, 67, cream, back)
+      label(owns + ' / ' + count + ' collected', 660, 135, 335, 30, cream)
+      const rank = level(saved.xp),
+        next = ranks[rank]
+      label(
+        'Blaster rank ' + rank + ' · ' + saved.xp + (next ? ' / ' + next.at : '') + ' XP',
+        995,
+        135,
+        347,
+        28,
+        mint,
+      )
+      for (const [i, entry] of pack.entries()) {
+        const x = 492 + (i % 5) * 136,
+          y = 163 + Math.floor(i / 5) * 103
+        if (i === 19 && !allowed) {
+          box(x, y, 124, 93, 18, '#3f317c')
+          label('Phase 2', x + 62, y + 46, 112, 25, '#d6cfff')
+          continue
+        }
+        box(x - 3, y - 3, 130, 99, 19, i === index ? gold : ink)
+        box(x + 2, y + 2, 120, 89, 15, grade(i) ? blanks[i % 5] : '#c4bee2')
+        if (i === index) box(x + 2, y + 2, 120, 89, 14, '#fff7ce')
+        c.globalAlpha = grade(i) || i === index ? 1 : 0.61
+        portrait(i, x + 30, y + 4, 64)
+        c.globalAlpha = 1
+        label(entry.name, x + 62, y + 78, 113, 20)
+        if (grade(i)) {
+          box(x + 89, y + 5, 28, 28, 13, grade(i) === 2 ? '#9e4ee9' : '#235c62')
+          label(grade(i) === 2 ? '✦' : '✓', x + 103, y + 20, 24, 21, cream)
+        }
+        targets.push({
+          id: 'card-' + i,
+          label: entry.name,
+          x,
+          y,
+          w: 124,
+          h: 93,
+          action: () => pick(i),
+        })
+      }
+      label('Play a voice to collect it. Beat a zombie for a foil.', 827, 594, 657, 26, cream, 600)
+      button(
+        'equip-pack',
+        (active ? '✓  ' : '') + 'Only ' + packNames[key],
+        493,
+        628,
+        328,
+        69,
+        active ? mint : gold,
+        () => {
+          book.equip(key)
+          change()
+        },
+        33,
+      )
+      button('mix-packs', 'Mix packs  ›', 839, 628, 318, 69, active ? gold : mint, () => {
+        lastPack = false
+        mixing = true
+        change()
+      })
+    }
     const focus = document.activeElement?.id
     // The card sits above the grid on a phone. The VR panel keeps the
     // original landscape texture and hit targets regardless of mirroring.
@@ -302,6 +389,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
           : { ...entry, x: entry.x - 472, y: entry.y + 390 }
       const b = document.createElement('button')
       b.id = target.id
+      if (target.pressed !== undefined) b.setAttribute('aria-pressed', String(target.pressed))
       b.textContent = target.label
       b.onclick = target.action
       b.setAttribute('aria-label', target.label)
@@ -322,6 +410,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     targets,
     paint,
     open() {
+      mixing = false
       key = book.current.album.pack === 'dino' ? 'dino' : 'sprunki'
       index = 0
       foil = false

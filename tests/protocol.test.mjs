@@ -34,6 +34,18 @@ test('the two-player protocol accepts controls only from their assigned side', (
       assert.ok(validMessage(m, side))
   }
 })
+test('the phase switch roams in daylight and plays at night, with either phase allowed in the tray', () => {
+  for (const side of ['host', 'guest'])
+    assert.ok(validMessage({ type: 'drop', i: 19, slot: -2, p: [0, 0, -4, 1] }, side))
+  for (const night of [false, true])
+    for (const slot of [-2, -1, 0]) {
+      const list = [...Array(19).fill(-1), slot]
+      assert.equal(
+        validMessage({ type: 'mix', list, night, elapsed: 0 }, 'host'),
+        slot === -1 || slot === (night ? 0 : -2),
+      )
+    }
+})
 test('meadow gestures are bounded host-only numbers with a normalised clock', () => {
   const message = (...extra) => ({
     type: 'walkers',
@@ -61,7 +73,7 @@ test('no chat, unknown fields, invalid values or unbounded stage data', () => {
     { type: 'motion', i: 1, p: [0, NaN, 0, 1] },
     { type: 'release', i: -1 },
     { type: 'drop', i: 2, p: [0, 0, 0, 1], slot: 7 },
-    { type: 'drop', i: 19, p: [0, 0, 0, 1], slot: -2 },
+    { type: 'drop', i: 19, p: [0, 0, 0, 1], slot: -3 },
     { type: 'mix', list: Array(20).fill(1), night: false, elapsed: 0 },
     {
       type: 'walkers',

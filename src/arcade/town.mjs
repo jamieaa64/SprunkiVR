@@ -54,6 +54,7 @@ const newCell = (type = '', progress = 0) => ({ type, progress })
 function vehicle(kind, at) {
   return { kind, at, to: at, prev: -1, fraction: 0, turn: 0, dwell: 0, history: [] }
 }
+/** @param {string | string[]} [pack] Bank name or ordered character IDs for a custom town. */
 export function town(saved, pack = 'sprunki') {
   const cells = Array.from({ length: area * districts.length }, () => newCell())
   const units = []
@@ -614,6 +615,11 @@ export function town(saved, pack = 'sprunki') {
     workers,
     paint,
     options,
+    recast(next) {
+      pack = next
+      setPersonalities(workers, pack, options.mixed)
+      plan()
+    },
     toggleMixed() {
       options.mixed = !options.mixed
       setPersonalities(workers, pack, options.mixed)

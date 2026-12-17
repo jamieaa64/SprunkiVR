@@ -1,19 +1,11 @@
 import * as T from 'three'
 import { gear, powers } from './blaster-rules.mjs'
-import type { Button } from './common'
+import type { Button, Parts } from './common'
+import { portrait, paintPortrait } from './portraits'
+type Cards = Parts['pack']['cards']
 
 type Ctx = CanvasRenderingContext2D
 const ink = '#221c48'
-const atlases = new Map<string, HTMLImageElement>()
-function atlas(dino: boolean) {
-  const src = dino ? './dinosaurs.webp' : './sprunkis.webp'
-  if (!atlases.has(src)) {
-    const img = new Image()
-    img.src = src
-    atlases.set(src, img)
-  }
-  return atlases.get(src)!
-}
 function category(id: string) {
   return id.startsWith('voice') || id === 'all' || id === 'friends'
     ? 'cast'
@@ -26,11 +18,9 @@ function category(id: string) {
           : 'play'
 }
 // A single drawing at two resolutions for the touch cards and the Quest panel.
-function icon(c: Ctx, id: string, image: HTMLImageElement) {
+function icon(c: Ctx, id: string, cards: Cards) {
   if (id.startsWith('voice')) {
-    const n = Number(id.slice(5))
-    if (image.naturalWidth)
-      c.drawImage(image, (n % 5) * 256, Math.floor(n / 5) * 256, 256, 256, 0, 0, 100, 100)
+    paintPortrait(c, cards[Number(id.slice(5))], 0, 0, 100)
     return
   }
   c.lineJoin = c.lineCap = 'round'
@@ -93,20 +83,28 @@ function icon(c: Ctx, id: string, image: HTMLImageElement) {
     line('M20 46L41 37', white, 7)
   }
 }
-export function blasterButton(el: HTMLButtonElement, id: string, dino: boolean) {
+export function blasterButton(el: HTMLButtonElement, id: string, cards: Cards) {
   const type = category(id)
   el.dataset.kind = type
   if (id === 'friends') el.disabled = true
   if (type === 'play' || type === 'mode' || id === 'all' || id === 'friends') return
+  if (type === 'cast') {
+    const name = document.createElement('span')
+    const label = el.firstChild!
+    name.textContent = label.textContent
+    name.style.maxWidth = '100%'
+    name.style.whiteSpace = 'normal'
+    label.replaceWith(name)
+  }
   const pic = document.createElement('canvas')
   pic.width = pic.height = 160
   pic.setAttribute('aria-hidden', 'true')
   const c = pic.getContext('2d')!
   c.scale(1.6, 1.6)
-  const image = atlas(dino)
-  if (!image.complete && type === 'cast')
-    image.addEventListener('load', () => icon(c, id, image), { once: true })
-  else icon(c, id, image)
+  const image = type === 'cast' ? portrait(cards[Number(id.slice(5))]) : undefined
+  if (image && !image.complete)
+    image.addEventListener('load', () => icon(c, id, cards), { once: true })
+  else icon(c, id, cards)
   el.prepend(pic)
 }
 
@@ -127,18 +125,18 @@ export function blasterBoard(scene: T.Scene) {
   face.renderOrder = 923
   scene.add(face)
   let rects: { x: number; y: number; w: number; h: number; id: string }[] = []
-  function draw(actions: Button[], title: string, dino: boolean) {
+  function draw(actions: Button[], title: string, cards: Cards) {
     rects = []
-    const image = atlas(dino)
     const current = rects
-    if (!image.complete)
-      image.addEventListener(
-        'load',
-        () => {
-          if (current === rects) draw(actions, title, dino)
-        },
-        { once: true },
-      )
+    const pictures = actions
+      .filter(([id]) => id.startsWith('voice'))
+      .map(([id]) => portrait(cards[Number(id.slice(5))]))
+    const loading = [...new Set(pictures)].filter((image) => !image.complete)
+    if (loading.length) {
+      void Promise.allSettled(loading.map((img) => img.decode())).then(() => {
+        if (current === rects && loading.every((img) => img.complete)) draw(actions, title, cards)
+      })
+    }
     function label(value: string, x: number, y: number, w: number, size: number, colour = ink) {
       c.fillStyle = colour
       c.font = '700 ' + size + 'px Fredoka,sans-serif'
@@ -166,7 +164,7 @@ export function blasterBoard(scene: T.Scene) {
           c.save()
           c.translate(mid - side / 2, y + 4)
           c.scale(side / 100, side / 100)
-          icon(c, id, image)
+          icon(c, id, cards)
           c.restore()
         }
         const size = Math.min(50, h * 0.19)

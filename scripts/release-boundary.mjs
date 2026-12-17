@@ -6,13 +6,19 @@ import { join } from 'node:path'
 export async function checkOutput(directory) {
   for (const name of await readdir(directory, { recursive: true })) {
     const file = name.replaceAll('\\', '/')
+    if (
+      /(^|\/)(\.local-packs|\.agent|\.playwright-cli)(\/|$)|\.sb3$|(^|\/)[a-f0-9]{32}\.(wav|mp3|svg|png)$/i.test(
+        file,
+      )
+    )
+      throw Error('Local review material in release: ' + name)
     if (file.toLowerCase().endsWith('.zip')) throw Error('Archive in release: ' + name)
     if (/(^|\/)(__dev|dev|originals|dashboard|emulator)(?:[./-]|$)/i.test(file))
       throw Error('Local file in release: ' + name)
     if (!/\.(?:js|mjs|html|css|map)$/i.test(file)) continue
     const text = await readFile(join(directory, name), 'utf8')
     if (
-      /__dev\/|__performanceProbe|installRuntime|XRDevice|Run performance tests|npm run zip --|Build ZIP ↓|#dashboard\b/.test(
+      /\.local-packs\/|__OC_DELUXE__|__dev\/|__performanceProbe|installRuntime|XRDevice|Run performance tests|npm run zip --|Build ZIP ↓|#dashboard\b/.test(
         text,
       )
     )
@@ -28,7 +34,7 @@ export const releaseBoundary = {
       if (chunk.type !== 'chunk') continue
       for (const id of chunk.moduleIds) {
         if (
-          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance)\.mjs)/.test(
+          /\/(dev\/|src\/characters\/deluxe-(rig|details|devices)\.ts|src\/emulator\.ts|server\/(dashboard|performance)\.mjs)/.test(
             id.replaceAll('\\', '/').replace(process.cwd(), ''),
           )
         )

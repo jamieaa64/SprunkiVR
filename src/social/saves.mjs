@@ -1,5 +1,5 @@
 import { campaignDistance } from '../arcade/hop-course.mjs'
-import { gear, price, readKit, totalTags } from '../arcade/blaster-rules.mjs'
+import { gear, price, readKit, totalTags, isFriend, starter } from '../arcade/blaster-rules.mjs'
 import { heartPrice } from '../arcade/blaster-xp.mjs'
 import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
@@ -339,11 +339,18 @@ export function profiles(doc = document, target = '') {
     list,
     get permissions() {
       const value = read('sprunkivr_controls', target ? [] : cookies())
-      return { phase: value?.phase === true, multiplayer: value?.multiplayer === true }
+      return {
+        phase: value?.phase === true,
+        dinoPhase: value?.dinoPhase === true,
+        ocPhase: value?.ocPhase === true,
+        multiplayer: value?.multiplayer === true,
+      }
     },
-    savePermissions(phase, multiplayer) {
+    savePermissions(phase, multiplayer, dinoPhase = false, ocPhase = false) {
       return write('sprunkivr_controls', {
         phase: phase === true,
+        ...(dinoPhase ? { dinoPhase: dinoPhase === true } : {}),
+        ...(ocPhase ? { ocPhase: ocPhase === true } : {}),
         multiplayer: multiplayer === true,
       })
     },
@@ -404,16 +411,34 @@ export function profiles(doc = document, target = '') {
       return true
     },
     equip(pack) {
-      if (!isPack(pack) || list[active].album.pack === pack) return
-      list[active].album.pack = pack
+      if (!isPack(pack)) return
+      const album = list[active].album
+      album.pack = pack
+      album.mix = pack === 'dino' ? 2 : 1
+      delete album.offset
+      persist()
+    },
+    setLineup(mix, offset = 0) {
+      if (!Number.isInteger(mix) || mix < 1 || mix > 7) return
+      const album = list[active].album
+      album.pack = mix & 1 || !(mix & 2) ? 'sprunki' : 'dino'
+      album.mix = mix
+      album.offset = Number.isInteger(offset) && offset >= 0 && offset < 44 ? offset : 0
       persist()
     },
     collect(pack, index, foil = false, xp = 0) {
-      if (!isPack(pack) || !Number.isInteger(index) || index < 0 || index >= 20) return
+      const local = pack === 'oc-deluxe'
+      if (
+        (!local && !isPack(pack)) ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= (local ? 45 : 20)
+      )
+        return
       const album = list[active].album
       const mask = 1 << index
       const rare = pack + 'Foil'
-      if (!(album[pack] & mask) || (foil && !(album[rare] & mask))) {
+      if (!local && (!(album[pack] & mask) || (foil && !(album[rare] & mask)))) {
         album[pack] |= mask
         if (foil) album[rare] |= mask
         persist()
@@ -434,15 +459,16 @@ export function profiles(doc = document, target = '') {
     befriend(pack, index) {
       const profile = list[active]
       if (
-        !isPack(pack) ||
+        (!isPack(pack) && pack !== 'oc-deluxe') ||
         !Number.isInteger(index) ||
         index < 0 ||
-        index >= 19 ||
-        profile.kit[pack] & (1 << index) ||
+        index === 19 ||
+        index >= (pack === 'oc-deluxe' ? 45 : 19) ||
+        isFriend(profile.kit, pack, index) ||
         profile.gold < price(index)
       )
         return false
-      profile.kit[pack] |= 1 << index
+      profile.kit[pack] = (profile.kit[pack] ?? starter) + 2 ** index
       profile.gold -= price(index)
       persist('blaster')
       return true
@@ -508,7 +534,8 @@ export function profiles(doc = document, target = '') {
               if (city) {
                 unavailableTowns.delete(slot)
                 list[slot].town = city
-                if (persist('city') && stored.pendingCookie) storeLocal(legacy, JSON.stringify(city))
+                if (persist('city') && stored.pendingCookie)
+                  storeLocal(legacy, JSON.stringify(city))
               }
             }
           }

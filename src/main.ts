@@ -18,8 +18,9 @@ import { performer } from './performer'
 import { arcade } from './arcade'
 import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
+import { deluxe, type DeluxeCard } from './characters/deluxe'
 import { spot, packId } from './characters/packs.mjs'
-import { resources, type Pack } from './characters/resources'
+import { resources, gameCast } from './characters/resources'
 import type { moonlight } from './moonlight'
 import { dinosaurGarden } from './characters/dinosaur'
 import { soundModes } from './characters/dinosaurs.mjs'
@@ -65,8 +66,16 @@ async function start() {
   const { row, pods, setNight } = stage(stageScene)
   const full = band.original
   const roster = full ? [...cast, black] : synthCast
-  const players = roster.map((_, i) => performer(stageScene, i, full))
-  const updateTray = tray(stageScene, players)
+  function makeCast(cards?: DeluxeCard[]) {
+    const group = new T.Scene()
+    stageScene.add(group)
+    const players = (cards ?? roster).map((_, i) => performer(group, i, full, cards?.[i]))
+    return { group, players, updateTray: tray(group, players), walkers: visitors(group, players) }
+  }
+  const standard = makeCast()
+  let extra: ReturnType<typeof makeCast> | undefined
+  let { players, updateTray, walkers } = standard
+  let oc = false
   let dino = false,
     enabled = false,
     night = false
@@ -75,7 +84,6 @@ async function start() {
   const visible = (i: number) => i !== blackIndex || blackAvailable()
   if (full) players[blackIndex].label.remove()
   element('names').classList.toggle('full', full)
-  const walkers = visitors(stageScene, players)
   let vanillaStage: typeof import('./nightscape') | undefined
   let dinosaurStage: typeof import('./moonlight') | undefined
   let dusk: ReturnType<typeof nightscape> | undefined
@@ -86,7 +94,7 @@ async function start() {
     if (on && dino) moon ??= dinosaurStage!.moonlight(stageScene, row, walkers.bank)
     if (on && !dino) dusk ??= vanillaStage!.nightscape(stageScene, row, walkers.bank)
     moon?.(on && dino)
-    dusk?.show(on && !dino)
+    dusk?.show(on && !dino, walkers.bank)
     if (garden) garden.visible = dino && !on
     document.body.dataset.phase = on ? '2' : '1'
     visitorLight(on)
@@ -137,12 +145,13 @@ async function start() {
       visitorLight(night)
       scene.fog = meadowFog
       cancel()
+      if (oc) switchDeluxe(false)
       view.reset()
     },
-    async (mode) => {
+    async (mode, canSwitch) => {
       // Daytime play uses the shared stage immediately. Only load the
       // selected night scenery when the parent has allowed Phase 2.
-      if (!enabled && (mode === 'vanilla' || mode === 'dino')) return
+      if (!canSwitch && (mode === 'vanilla' || mode === 'dino')) return
       if ((__GAME__ === 'all' || __GAME__ === 'vanilla') && mode === 'vanilla')
         vanillaStage ??= await import('./nightscape')
       else if ((__GAME__ === 'all' || __GAME__ === 'dino') && mode === 'dino')
@@ -150,26 +159,62 @@ async function start() {
       else await games.prepare(mode)
     },
     begin,
-    phaseSetting,
+    (mask) => phaseSetting(!!(mask & (oc ? 4 : dino ? 2 : 1))),
     book,
     room,
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, pack: Pack) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean) {
     band.unlock()
     if (room.live) {
       shared.reset()
       if (room.role === 'guest') room.send({ type: 'ready' })
     }
     const selection = mode === 'studio' ? 'sprunki' : targets[mode].pack
-    const castPack = selection === 'equipped' ? pack : selection
-    if (mode === 'vanilla' || mode === 'dino') setCast(castPack === 'dino')
-    const sky = games.select(mode, who, resources(castPack))
+    if (mode === 'vanilla' || mode === 'dino') {
+      setCast(mode === 'dino')
+      switchDeluxe(mask === 4 && !room.live)
+      phaseSetting(canSwitch)
+    }
+    const album = book.current.album
+    const cast = selection === 'equipped'
+      ? gameCast(mask, room.live ? 0 : album.offset || 0, !!album.mix)
+      : resources(selection)
+    const sky = games.select(mode, who, cast)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = sky ? null : stageFog
     view.reset()
+    layout()
+  }
+  // The local 45-slot pack owns a separate tray and walkers. The 20-slot
+  // album, saved mixes and sharedStage always refer to the standard cast.
+  const deluxeMix = new Map<number, number[]>()
+  function switchDeluxe(on: boolean) {
+    if (!deluxe || oc === on) return
+    switchPhase(false)
+    band.switchDeluxe(on)
+    if (!extra) {
+      extra = makeCast(deluxe)
+      bindLabels(extra.players)
+    }
+    if (oc)
+      deluxeMix.set(
+        book.active,
+        positions.map((p, i) => (i === blackIndex ? home : p)),
+      )
+    oc = on
+    standard.group.visible = !oc
+    extra.group.visible = oc
+    const next = oc ? extra : standard
+    players = next.players
+    walkers = next.walkers
+    updateTray = next.updateTray
+    document.body.toggleAttribute('data-deluxe', oc)
+    element('names').replaceChildren(...players.map((p) => p.label))
+    restore()
+    blackTile()
     layout()
   }
   let garden: T.Group | undefined
@@ -235,9 +280,8 @@ async function start() {
         ((m.hero === 'J' || m.hero === 'E') &&
           (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla' || m.mode === 'dino')))
     ) {
-      if (m.mode === 'vanilla' || m.mode === 'dino')
-        phaseSetting(menu.phaseAllowed && m.enabled === true)
-      menu.follow(m.mode, m.hero, m.enabled === true, m.pack === 'dino' ? 'dino' : 'sprunki')
+      const mask = m.mode === 'dino' || m.pack === 'dino' ? 2 : m.pack === 'mixed' ? 3 : 1
+      menu.follow(m.mode, m.hero, m.enabled === true, mask)
       return
     }
     if (m.type === 'ready' && room.role === 'host') {
@@ -251,7 +295,9 @@ async function start() {
   function restore() {
     band.sync([])
     if (full) {
-      positions = [...(dino ? book.current.dinoMix : book.current.mix), home]
+      positions = oc
+        ? (deluxeMix.get(book.active)?.slice() ?? players.map(() => home))
+        : [...(dino ? book.current.dinoMix : book.current.mix), home]
       positions.forEach((p, i) => {
         if (p !== field) return
         walkers.marker.position.set((((i * 7) % 17) - 8) * 0.28, 0, -4.7)
@@ -288,7 +334,17 @@ async function start() {
     }
     row.position.y = xr ? 1.41 : 1.06
     players.forEach(({ bench, label }, i) => {
-      if (full) {
+      if (oc) {
+        const row = Math.floor(i / 15)
+        const col = (i % 15) - 7 + (row === 1 && !enabled ? (i < blackIndex ? 0.5 : -0.5) : 0)
+        bench.scale.setScalar(xr ? 0.26 : 0.32)
+        bench.position.set(
+          col * (xr ? 0.167 : 0.225),
+          xr ? 0.97 - row * 0.15 : 0.876 - row * 0.109,
+          xr ? -1.58 + row * 0.23 : -1.72 + row * 0.366,
+        )
+        bench.rotation.y = -bench.position.x * (xr ? 0.38 : 0.16)
+      } else if (full) {
         const near = i >= 10
         const column = near ? i - (blackAvailable() ? 14.5 : 14) : i - 4.5
         const scale = xr ? 0.384 : 0.478
@@ -321,16 +377,23 @@ async function start() {
     if (book.current.trayNames && !renderer.xr.isPresenting) labels()
     menu.draw()
   }
+  function phaseClue() {
+    return night ? 'Meadow → Phase 1' : 'Stage → Phase 2'
+  }
   function updateTimer(xr: boolean) {
+    const target = drag?.player ?? hovered
+    const special = target === blackIndex && blackAvailable()
     const clue =
-      book.current.trayNames && xr && !games.active && !menu.open ? players[hovered]?.name : ''
+      (special || book.current.trayNames) && xr && !games.active && !menu.open
+        ? players[target]?.name
+        : ''
     timer(
       band.seconds,
       band.running,
       xr,
       band.duration,
       clue,
-      dino && clue ? spot[clue] : '',
+      special ? phaseClue() : dino && clue ? spot[clue] : '',
       !menu.open && !games.finished && (!games.active || games.mode === 'blaster'),
     )
   }
@@ -339,10 +402,9 @@ async function start() {
     return slot === home ? players[index].bench : pods[slot].pod
   }
   function refresh(elapsed?: number) {
-    if (dino && night && positions[blackIndex] === home) switchPhase(false)
-    if (blackAvailable() && !night && positions[blackIndex] >= 0) {
-      switchPhase(true)
-    }
+    // The tray keeps the current phase, including after Clear and Shuffle.
+    const trigger = positions[blackIndex]
+    if (blackAvailable() && trigger !== home) switchPhase(trigger !== field)
     walkers.sync(positions, renderer.xr.isPresenting)
     players.forEach(({ root, label, bench }, i) => {
       root.visible = bench.visible = visible(i)
@@ -363,8 +425,8 @@ async function start() {
       trim.material.color.set(players[occupant]?.tileColor ?? (night ? '#ac506b' : '#71e3bf'))
       trim.material.emissive.set(night ? '#270d1a' : '#000000')
     })
-    if (full && !room.live) book.mix(positions, dino)
-    if (full && !games.active && !menu.open)
+    if (full && !room.live && !oc) book.mix(positions, dino)
+    if (full && !oc && !games.active && !menu.open)
       positions.forEach((slot, i) => {
         if (slot >= 0) book.collect(packId(dino), i, i === blackIndex && night)
       })
@@ -383,13 +445,18 @@ async function start() {
         count++
         if (band.waiting(i)) waiting++
       }
-    const phase = dino
-      ? 'dino' + (book.current.trayNames ? hovered : home) + enabled + night
-      : night
-        ? 'night'
-        : enabled
-          ? 'enabled'
-          : 'day'
+    const phase =
+      hovered === blackIndex && blackAvailable()
+        ? 'switch' + players[blackIndex].name + night
+        : oc
+          ? 'oc' + enabled + night + hovered + book.current.trayNames
+          : dino
+            ? 'dino' + (book.current.trayNames ? hovered : home) + enabled + night
+            : night
+              ? 'night'
+              : enabled
+                ? 'enabled'
+                : 'day'
     if (
       count === lastCount &&
       waiting === lastWaiting &&
@@ -400,28 +467,35 @@ async function start() {
     lastCount = count
     lastWaiting = waiting
     lastPhase = phase
-    const message =
-      dino && book.current.trayNames && hovered >= 0 && hovered <= blackIndex
-        ? players[hovered].label.title + '\n' + spot[players[hovered].name]
-        : count
-          ? count +
-            ' / 7 on stage · ' +
-            (waiting
-              ? waiting + ' waiting for next loop'
-              : count === 7
-                ? 'Drag to replace'
-                : 'Tap a performer to remove')
-          : dino
-            ? night
-              ? 'Moonrise · Remove Meteor for daylight'
-              : enabled
-                ? 'Put Meteor on a + for zombies'
-                : 'Tap a dinosaur or drag it to a +'
-            : enabled && !night
-              ? 'Drag Mr Black to a + to start Phase 2'
-              : night
-                ? 'Phase 2 · Turn off in Games'
-                : 'Drag to a + for music or the meadow to roam'
+    let message: string
+    if (hovered === blackIndex && blackAvailable())
+      message = players[blackIndex].name + ' · ' + phaseClue()
+    else if (oc && book.current.trayNames && players[hovered]) message = players[hovered].name
+    else if (dino && book.current.trayNames && hovered >= 0 && hovered < blackIndex)
+      message = players[hovered].label.title + '\n' + spot[players[hovered].name]
+    else if (night && !waiting)
+      message =
+        (count ? count + ' / 7 · ' : '') +
+        'Drag ' +
+        players[blackIndex].name +
+        ' to the meadow for Phase 1'
+    else if (count)
+      message =
+        count +
+        ' / 7 on stage · ' +
+        (waiting
+          ? waiting + ' waiting for next loop'
+          : count === 7
+            ? 'Drag to replace'
+            : 'Tap a performer to remove')
+    else if (oc)
+      message = 'OC Deluxe · ' + (enabled ? 'Add Black? for Phase 2' : 'Tap or drag to play')
+    else if (dino)
+      message = enabled ? 'Put Meteor on a + for zombies' : 'Tap a dinosaur or drag it to a +'
+    else
+      message = enabled
+        ? 'Drag Mr Black to a + to start Phase 2'
+        : 'Drag to a + for music or the meadow to roam'
     hint.classList.toggle('spot', message.includes('\n'))
     hint.textContent = lastHint = message
   }
@@ -437,7 +511,8 @@ async function start() {
       temp.project(camera)
       label.style.left = (1 + temp.x) * 50 + '%'
       label.style.top = (1 - temp.y) * 50 + (full ? 0.35 : 1) + '%'
-      label.style.transform = dino && players[i].name.length > 14 ? 'translateX(-50%) scaleX(0.82)' : ''
+      label.style.transform =
+        dino && players[i].name.length > 14 ? 'translateX(-50%) scaleX(0.82)' : ''
     })
   }
 
@@ -559,11 +634,15 @@ async function start() {
     if (player < players.length) updateTray(positions, night, player)
     canvas.style.cursor = 'grabbing'
     hint.textContent =
-      player >= players.length
-        ? 'Release to set ' + walkers.friends[player - players.length].name + ' back on the meadow'
-        : positions[player] === home
-          ? 'Drop on a + to play or on the grass to roam'
-          : 'Release on a spot to move · Drop outside to remove'
+      player === blackIndex && blackAvailable()
+        ? 'Stage → Phase 2 · Meadow → Phase 1'
+        : player >= players.length
+          ? 'Release to set ' +
+            walkers.friends[player - players.length].name +
+            ' back on the meadow'
+          : positions[player] === home
+            ? 'Drop on a + to play or on the grass to roam'
+            : 'Release on a spot to move · Drop outside to remove'
   }
   function move(id: Control, ray: T.Ray) {
     if (menu.open) return
@@ -589,20 +668,36 @@ async function start() {
       drag.origin.distanceToSquared(ray.origin) > 0.025 ** 2
     if (!drag.moved) return
     if (drag.player >= players.length) {
-      walkers.move(drag.player - players.length, ray, drag.depth + 2 * (ray.origin.z - drag.origin.z))
+      walkers.move(
+        drag.player - players.length,
+        ray,
+        drag.depth + 2 * (ray.origin.z - drag.origin.z),
+      )
       const p = targetRoot(drag.player).position
       drag.motion.sample(p.x, p.y, p.z, performance.now() * 0.001)
       return
     }
     drag.slot = hitSlot(ray)
-    if (drag.slot === home && drag.player !== blackIndex && walkers.spot(ray)) drag.slot = field
+    if (drag.slot === home && walkers.spot(ray)) drag.slot = field
+    if (drag.player === blackIndex)
+      hint.textContent =
+        drag.slot === field
+          ? 'Release for Phase 1'
+          : drag.slot >= 0
+            ? 'Release for Phase 2'
+            : 'Stage → Phase 2 · Meadow → Phase 1'
     walkers.marker.visible = drag.slot === field
     const root = players[drag.player].root
     if (positions[drag.player] === home) root.scale.setScalar(full ? 0.68 : 1)
     if (drag.slot === field) {
       root.position.copy(walkers.marker.position)
       root.position.y += 0.055
-      drag.motion.sample(root.position.x, root.position.y, root.position.z, performance.now() * 0.001)
+      drag.motion.sample(
+        root.position.x,
+        root.position.y,
+        root.position.z,
+        performance.now() * 0.001,
+      )
     } else if (drag.slot !== home) {
       pods[drag.slot].pod.getWorldPosition(root.position)
       root.position.y += 0.12
@@ -626,7 +721,9 @@ async function start() {
     }
     if (drag.player < players.length && drag.slot === field) walkers.drop(drag.player, velocity)
     if (drag.player < players.length)
-      positions = drag.moved ? place(positions, drag.player, drag.slot) : toggle(positions, drag.player)
+      positions = drag.moved
+        ? place(positions, drag.player, drag.slot)
+        : toggle(positions, drag.player)
     cancel(velocity, false)
   }
   function cancel(velocity?: Velocity, notify = true) {
@@ -782,7 +879,10 @@ async function start() {
       return
     }
     if (__LOCAL_DEV__ && !supported && !simulator) {
-      show('Try the Quest 3 emulator?', 'Aim with the mouse and drag to pinch or pull the trigger. Switch inputs at the top. Press Escape to exit.')
+      show(
+        'Try the Quest 3 emulator?',
+        'Aim with the mouse and drag to pinch or pull the trigger. Switch inputs at the top. Press Escape to exit.',
+      )
       for (const input of ['controllers', 'hands']) {
         const button = document.createElement('button')
         button.textContent = 'Use ' + input
@@ -826,11 +926,13 @@ async function start() {
           'Drag to a + to play music. Drop on the meadow behind the stage to roam and meet J and E. Drag back to a + to sing again. Grey icons are in use. Tap a performer to return it. Tap Names to hide or show the labels.\n\nOn Quest, point and pinch or hold the trigger to drag, then release. Move with the left stick. Use the right stick to orbit and change height. Click the left stick to reset the view. On a keyboard use WASD, left/right arrows, Q/E and R.\n\n' +
           'The first voice starts immediately. A clock marks voices waiting for the next loop. Lift J, E or the little T-rex, then flick and release to toss them. A gentle release sets them down. Try bouncing a visitor into a friend.' +
           '\n\n' +
-          (dino
-            ? 'Dinosaur Jam uses invented calls. With Phase 2 allowed, put Meteor on stage for zombie dinosaurs. Take it off for daylight. Tap the green sound button to switch between Calls, Music and Blend. Each dinosaur has its own instrument.'
-            : band.original
-              ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage. SprunkiVR is based on Sprunki by NyankoBfLol.'
-              : 'Built-in synths'),
+          (oc
+            ? 'OC Deluxe · Local review pack. Characters from the supplied Scratch remix. The Scratch project credits @MarioSwitcherMan and playernameleafy2. Sprunki by NyankoBfLol. So Far So Good created the music game that inspired Sprunki. With Phase 2 allowed, drag Black? onto a pad for Phase 2 or into the meadow for Phase 1.'
+            : dino
+              ? 'Dinosaur Jam uses invented calls. With Phase 2 allowed, put Meteor on stage for zombie dinosaurs. Drag Meteor into the meadow for daylight. Tap the green sound button to switch between Calls, Music and Blend. Each dinosaur has its own instrument.'
+              : band.original
+                ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage for Phase 2 or into the meadow for Phase 1. SprunkiVR is based on Sprunki by NyankoBfLol.'
+                : 'Built-in synths'),
     )
   const audioMode = element('dino-sound')
   audioMode.textContent = '↻ ' + book.current.sound
@@ -862,25 +964,31 @@ async function start() {
     sound.title = band.muted ? 'Unmute' : 'Mute'
     sound.setAttribute('aria-label', sound.title)
     menu.draw()
-    element('waves').setAttribute('d', band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
+    element('waves').setAttribute(
+      'd',
+      band.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14',
+    )
   }
-  players.forEach(({ label }, i) => {
-    label.onpointerenter = () => {
-      if (dino && !drag) hovered = i
-    }
-    label.onpointerleave = () => {
-      if (dino && hovered === i) hovered = home
-    }
-    label.onclick = () => {
-      band.unlock(i)
-      if (shared.guest()) {
-        room.send({ type: 'toggle', i })
-        return
+  bindLabels(players)
+  function bindLabels(cast: typeof players) {
+    cast.forEach(({ label }, i) => {
+      label.onpointerenter = () => {
+        if ((dino || oc || i === blackIndex) && !drag) hovered = i
       }
-      positions = toggle(positions, i)
-      cancel()
-    }
-  })
+      label.onpointerleave = () => {
+        if (hovered === i) hovered = home
+      }
+      label.onclick = () => {
+        band.unlock(i)
+        if (shared.guest()) {
+          room.send({ type: 'toggle', i })
+          return
+        }
+        positions = toggle(positions, i)
+        cancel()
+      }
+    })
+  }
   element('mix').hidden = false
   element('mix').onclick = () => {
     if (shared.guest()) {
@@ -889,7 +997,9 @@ async function start() {
     }
     band.unlock()
     const free = pods.map((_, i) => i)
-    const choices = players.map((_, i) => i).filter((i) => positions[i] !== field && i !== blackIndex)
+    const choices = players
+      .map((_, i) => i)
+      .filter((i) => positions[i] !== field && i !== blackIndex)
     positions = positions.map((p) => (p === field ? field : home))
     while (free.length && choices.length) {
       const i = choices.splice(Math.floor(Math.random() * choices.length), 1)[0]
@@ -938,7 +1048,9 @@ async function start() {
       const queued = band.waiting(positions.indexOf(i))
       ring.visible = drag?.slot === i || queued
       if (ring.visible)
-        ring.scale.setScalar(queued ? 0.95 + 0.06 * Math.cos((frame.seconds * 2 * Math.PI) / 0.3) : 1)
+        ring.scale.setScalar(
+          queued ? 0.95 + 0.06 * Math.cos((frame.seconds * 2 * Math.PI) / 0.3) : 1,
+        )
       marker.visible = !ring.visible && !positions.includes(i)
       marker.position.y = 0.193 + 0.012 * Math.sin(time * 2 + i)
     })

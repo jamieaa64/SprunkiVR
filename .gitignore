@@ -12,3 +12,7 @@ dist/
 *.zip
 .releases/
 audio/*.tmp
+
+# Local character packs supplied for offline review
+/.local-packs/
+/.agent/planning/sprunki-remix-research/

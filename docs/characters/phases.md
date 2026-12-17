@@ -80,11 +80,11 @@ The hood darkens and the eyelids sit low.
 
 ## black
 
-Meadow Hop uses the daytime disguise. On the music stage the tile switches directly to the masked Phase 2 performer.
+Place Mr Black on a pad to start Phase 2. Drag him into the meadow to restore Phase 1 and see his daytime disguise from Meadow Hop.
 
 ## meteor
 
-Meteor keeps the same form and switches the band to the moonlit arrangement.
+Meteor keeps the same form. A pad switches the band to the moonlit arrangement. Drop Meteor in the meadow for Phase 1.
 
 ## little-rex
 

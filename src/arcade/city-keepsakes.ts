@@ -1,20 +1,10 @@
 import * as T from 'three'
+import { portrait, paintPortrait } from './portraits'
 import { bake, box, group, type Parts } from './common'
 import type { RoomKind } from './city-house-decor'
 
 type Card = Parts['pack']['cards'][number]
-type Guest = { card: Card; pack: 'dino' | 'sprunki'; address: number }
-const sheets = new Map<string, HTMLImageElement>()
-function atlas(pack: Guest['pack']) {
-  let image = sheets.get(pack)
-  if (!image) {
-    image = new Image()
-    image.src = pack === 'dino' ? './dinosaurs.webp' : './sprunkis.webp'
-    sheets.set(pack, image)
-  }
-  return image
-}
-
+type Guest = { card: Card; pack: Card['pack']; address: number }
 // A small enamel badge on each print recalls something from that friend's
 // card. These silhouettes also work at a distance, without an emoji font.
 const stamps: Record<string, string> = {
@@ -42,7 +32,6 @@ function photo(
   angle: number,
 ) {
   const { card, pack } = person
-  const img = atlas(pack)
   c.save()
   c.translate(x, y)
   c.rotate(angle)
@@ -69,18 +58,7 @@ function photo(
     c.lineTo(180 * Math.cos(a), 180 * Math.sin(a) - 22)
     c.stroke()
   }
-  if (img.naturalWidth)
-    c.drawImage(
-      img,
-      (card.index % 5) * 256,
-      Math.floor(card.index / 5) * 256,
-      256,
-      256,
-      -116,
-      -137,
-      232,
-      232,
-    )
+  paintPortrait(c, card, -116, -137, 232)
   c.restore()
   c.fillStyle = '#2c2450'
   c.textAlign = 'center'
@@ -96,7 +74,9 @@ function photo(
     pack === 'dino'
       ? stamps.dino
       : (stamps[card.id] ??
-        (['clukr', 'garnold', 'computer', 'fun-bot'].includes(card.id) ? stamps.inventor : stamps.music))
+        (['clukr', 'garnold', 'computer', 'fun-bot'].includes(card.id)
+          ? stamps.inventor
+          : stamps.music))
   c.fill(new Path2D(motif))
   c.restore()
 }
@@ -181,7 +161,8 @@ function paintwork(room: T.Group, kind: RoomKind) {
   return (swatches: Record<string, T.Color>) => {
     for (const { colors, byTint } of parts) {
       for (const [hex, tint] of Object.entries(swatches))
-        for (const i of byTint.get(parseInt(hex, 16)) ?? []) colors.setXYZ(i, tint.r, tint.g, tint.b)
+        for (const i of byTint.get(parseInt(hex, 16)) ?? [])
+          colors.setXYZ(i, tint.r, tint.g, tint.b)
       colors.needsUpdate = true
     }
   }
@@ -248,8 +229,7 @@ export function decorate(room: T.Group, kind: RoomKind) {
       if (id === previous) draw(map, people, home, main)
     }
     refresh()
-    for (const pack of new Set(people.map((p) => p.pack))) {
-      const image = atlas(pack)
+    for (const image of new Set(people.map((p) => portrait(p.card)))) {
       if (!image.complete) image.addEventListener('load', refresh, { once: true })
     }
   }

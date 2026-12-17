@@ -216,7 +216,7 @@ export function costumeParts(body: T.Group, head: T.Group, n: number, color: str
       bow(p, '#ff00dd', 190, 117)
     })
   } else if (n === 20) {
-    // Meadow Hop's opening form. Keep the stage's phase-switch tile separate.
+    // Mr Black wears his daytime disguise in the meadow and at the start of Meadow Hop.
     cylinderAt(crown, '#12101c', 0.164, 0.228, 0.025)
     cylinderAt(crown, '#1a1824', 0.255, 0.138, 0.17)
     cylinderAt(crown, '#534863', 0.196, 0.142, 0.038)

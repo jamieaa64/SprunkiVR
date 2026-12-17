@@ -113,7 +113,7 @@ try {
       const pack = resources(key)
       for (let i = 0; i < 20; i++) {
         rigs[i] =
-          key === 'dino' && i !== 19 ? dinosaur(i, true, true) : pack.performer(i, night || i === 19)
+          key === 'dino' && i !== 19 ? dinosaur(i, true, true) : pack.performer(i, night)
         portrait(
           i,
           (i % 5) * 256,

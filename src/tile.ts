@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { band, iconURL } from './characters/catalog.mjs'
+import { band, black, iconURL } from './characters/catalog.mjs'
+import { packURL, type DeluxeCard } from './characters/deluxe'
 import { shape } from './shape'
 
 // A thick, bevelled tile with rounded corners that can be viewed from any angle.
@@ -39,7 +40,13 @@ shell.setIndex([...sides, ...cap])
 shell.addGroup(0, sides.length, 0)
 shell.addGroup(sides.length, cap.length, 1)
 
-function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: string) {
+function icon(
+  index: number,
+  variant: 'a' | 'b' | 'c',
+  local: boolean,
+  color: string,
+  card?: DeluxeCard,
+) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
@@ -59,17 +66,19 @@ function icon(index: number, variant: 'a' | 'b' | 'c', local: boolean, color: st
     image.onload = () => {
       ctx.fillStyle = color
       ctx.fillRect(0, 0, 256, 256)
+      if (card && variant === 'c') ctx.filter = 'grayscale(1)'
       ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
-    const load = () => (image.src = iconURL(band[index].id, variant))
+    const load = () =>
+      (image.src = card ? packURL(card.icon ?? card.poses[0]) : iconURL(band[index].id, variant))
     texture.userData.load = load
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
 
-let sheet: HTMLImageElement | undefined
-function dinosaurIcon(index: number, color: string, spent: boolean) {
+const sheets = new Map<string, HTMLImageElement>()
+function portraitIcon(file: string, index: number, color: string, spent: boolean) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
@@ -82,9 +91,11 @@ function dinosaurIcon(index: number, color: string, spent: boolean) {
   ctx.beginPath()
   ctx.arc(128, 127, 113, 0, 2 * Math.PI)
   ctx.fill()
+  let sheet = sheets.get(file)
   if (!sheet) {
     sheet = new Image()
-    sheet.src = './dinosaurs.webp'
+    sheets.set(file, sheet)
+    sheet.src = file
   }
   function paint() {
     if (spent) ctx.filter = 'grayscale(1)'
@@ -96,9 +107,16 @@ function dinosaurIcon(index: number, color: string, spent: boolean) {
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
 
-export function makeTile(root: T.Group, bench: T.Group, index: number, local: boolean, color: string) {
-  const ready = icon(index, 'a', local, color)
-  const held = icon(index, 'b', local, color)
+export function makeTile(
+  root: T.Group,
+  bench: T.Group,
+  index: number,
+  local: boolean,
+  color: string,
+  card?: DeluxeCard,
+) {
+  const ready = icon(index, 'a', local, color, card)
+  const held = icon(index, 'b', local, color, card)
   function block(parent: T.Group, paint: string, material: T.Material) {
     const group = new T.Group()
     parent.add(group)
@@ -108,18 +126,21 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     return { group, face }
   }
   const { group, face } = block(root, color, ready)
-  const used = icon(index, 'c', local, '#e0eae2')
+  const used = icon(index, 'c', local, '#e0eae2', card)
   const { group: spent, face: usedFace } = block(bench, '#e0eae2', used)
-  let portrait: T.MeshBasicMaterial | undefined, grey: T.MeshBasicMaterial | undefined
-  let dinosaur = false
-  function setDinosaur(tint?: string) {
-    dinosaur = !!tint
-    if (tint) {
-      portrait ??= dinosaurIcon(index, tint, false)
-      grey ??= dinosaurIcon(index, tint, true)
+  function portraits(file: string, tint: string) {
+    return {
+      ready: portraitIcon(file, index, tint, false),
+      used: portraitIcon(file, index, tint, true),
     }
+  }
+  let dinosaur: ReturnType<typeof portraits> | undefined
+  let daylight: ReturnType<typeof portraits> | undefined
+  let dino = false
+  function setDinosaur(tint?: string) {
+    dino = !!tint
+    if (tint) dinosaur ??= portraits('./dinosaurs.webp', tint)
     ;(face.material[0] as T.MeshLambertMaterial).color.set(tint ?? color)
-    usedFace.material[1] = dinosaur ? grey! : used
   }
   spent.rotation.x = -0.58
   spent.position.y = 0.239
@@ -138,8 +159,15 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     focus: boolean,
     progress: number,
     waiting: boolean,
+    night: boolean,
   ) {
-    if (!dinosaur && ready.map?.userData.load)
+    // Both packs put the phase switch in slot 20. Keep the eye and the
+    // Deluxe switch costume unloaded until the player actually starts night.
+    const dayBlack = !dino && !night && band[index] === black
+    if (dayBlack) daylight ??= portraits('./sprunkis.webp', color)
+    const portrait = dino ? dinosaur : dayBlack ? daylight : undefined
+    usedFace.material[1] = portrait?.used ?? used
+    if (!portrait && ready.map?.userData.load)
       for (const paint of [ready, held, used]) {
         paint.map!.userData.load()
         delete paint.map!.userData.load
@@ -148,7 +176,7 @@ export function makeTile(root: T.Group, bench: T.Group, index: number, local: bo
     badge.visible = waiting
     group.visible = !active || progress < 0.36
     if (!group.visible) return
-    face.material[1] = dinosaur ? portrait! : dragging ? held : ready
+    face.material[1] = portrait?.ready ?? (dragging ? held : ready)
     const lift = dragging ? 0 : focus ? 0.038 : 0
     group.position.y = 0.28 + lift
     group.rotation.x = dragging ? -0.32 : -0.61

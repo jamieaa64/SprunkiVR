@@ -12,6 +12,10 @@ try {
   const excluded = (await readFile('.vercelignore', 'utf8')).split('\n')
   for (const name of [
     'dev/',
+    '.local-packs/',
+    '.agent/',
+    '.playwright-cli/',
+    '*.sb3',
     'server/dashboard.mjs',
     'server/performance.mjs',
     'scripts/performance.mjs',

@@ -63,11 +63,17 @@ export function offers(level) {
 export function price(i) {
   return i === 3 ? 0 : 10 + 5 * i
 }
+// The local cast exceeds 32 bits. Integer arithmetic stays exact through slot 44.
+export function isFriend(kit, pack, index) {
+  return Math.floor((kit[pack] ?? starter) / 2 ** index) % 2 === 1
+}
 export function readKit(value) {
   const bits = (n, max) => (Number.isInteger(n) && n >= 0 && n <= max ? n : 0)
+  const local = bits(value?.['oc-deluxe'], 2 ** 45 - 1)
   return {
     sprunki: bits(value?.sprunki, fullRoster) | starter,
     dino: bits(value?.dino, fullRoster) | starter,
+    ...(local ? { 'oc-deluxe': isFriend(value, 'oc-deluxe', 3) ? local : local + starter } : {}),
     gear: bits(value?.gear, 15) | 1,
     progression: value?.progression === true,
   }

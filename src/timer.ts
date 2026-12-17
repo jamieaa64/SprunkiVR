@@ -39,7 +39,7 @@ export function makeTimer(scene: T.Scene) {
     canvas.hidden = xr || !show
     if (!show) return
     const { loop, left, beat } = ticker(seconds, duration)
-    const key = [loop, left, beat, running, duration, name].join('-')
+    const key = [loop, left, beat, running, duration, name, clue].join('-')
     if (key === last) return
     last = key
     canvas.setAttribute(

@@ -90,7 +90,7 @@ export function bakery(
         node.visible = false
       }
     })
-    const key = pack.key + index
+    const key = pack.cards[index].id
     if (!worker || workerKey !== key) {
       workerKey = key
       worker = pack.performer(index, false)

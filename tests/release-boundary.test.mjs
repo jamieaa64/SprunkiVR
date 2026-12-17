@@ -15,6 +15,8 @@ test('production and preview never register the local dashboard', async () => {
   ]) {
     const result = await config({ command, isPreview, mode })
     assert.equal(result.define.__LOCAL_DEV__, false)
+    assert.equal(result.define.__OC_DELUXE__, 'null')
+    assert.ok(!result.plugins.some((p) => p.name === 'review-pack-assets'))
     assert.ok(!result.plugins.some((p) => p.name === 'local-dashboard'))
     assert.ok(result.plugins.includes(releaseBoundary))
   }
@@ -63,6 +65,12 @@ test('release guard rejects a copied dashboard, a renamed module and a stray too
   await writeFile(join(dir, 'accidental.zip'), '')
   await assert.rejects(checkOutput(dir), /Archive in release/)
   await rm(join(dir, 'accidental.zip'))
+  await writeFile(join(dir, 'sample.sb3'), '')
+  await assert.rejects(checkOutput(dir), /Local review/)
+  await rm(join(dir, 'sample.sb3'))
+  await writeFile(join(dir, 'index.html'), '<img src="/.local-packs/sample.svg">')
+  await assert.rejects(checkOutput(dir), /Local tooling/)
+  await writeFile(join(dir, 'index.html'), '')
   await mkdir(join(dir, 'dev'))
   await writeFile(join(dir, 'dev', 'renamed.html'), '')
   await assert.rejects(checkOutput(dir), /Local file/)

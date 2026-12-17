@@ -1,3 +1,4 @@
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { gameAssets } from './scripts/game-assets.mjs'
 import { defineConfig } from 'vite'
 import { pathToFileURL } from 'node:url'
@@ -17,18 +18,69 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
   const local = !hosted && command === 'serve' && !isPreview && mode === 'development'
   // Keep the dashboard out of the config bundle too. A hosted checkout can
   // build without the dashboard server or its client files on disk.
+  const pack = new URL('./.local-packs/oc-deluxe/pack.json', import.meta.url)
+  const manifest = local && existsSync(pack) ? JSON.parse(readFileSync(pack, 'utf8')) : null
+  const files = new Set(manifest?.flatMap((c) => [c.icon, ...c.poses, ...c.tracks.flat()]))
+  const assets = manifest && {
+    name: 'review-pack-assets',
+    configureServer(server) {
+      server.middlewares.use('/.local-packs/oc-deluxe', (req, res, next) => {
+        const { localAddress, localPort } = req.socket
+        const address = localAddress?.replace(/^::ffff:/, '')
+        const host = req.headers.host
+        const origin = (req.socket.encrypted ? 'https://' : 'http://') + host
+        const localHost = address === '127.0.0.1' && host === 'localhost:' + localPort
+        if (
+          !['GET', 'HEAD'].includes(req.method) ||
+          (!localHost && host !== address + ':' + localPort) ||
+          (req.headers.origin && req.headers.origin !== origin)
+        ) {
+          res.writeHead(403).end()
+          return
+        }
+        const file = req.url.slice(1)
+        if (!files.has(file) || !/^[0-9a-f]{32}\.(svg|png|mp3|wav)$/.test(file)) return next()
+        const type = { svg: 'image/svg+xml', png: 'image/png', mp3: 'audio/mpeg', wav: 'audio/wav' }
+        res.setHeader('Content-Type', type[file.split('.')[1]])
+        res.setHeader(
+          'Content-Security-Policy',
+          "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+        )
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+        const stream = createReadStream(new URL(file, pack))
+        stream.on('error', next)
+        res.on('close', () => stream.destroy())
+        stream.pipe(res)
+      })
+    },
+  }
   const tools = local && (await import(pathToFileURL('server/dashboard.mjs').href)).dashboard
   return {
     define: {
       __GAME__: JSON.stringify('all'),
       __ITCH__: false,
       __LOCAL_DEV__: local,
+      __OC_DELUXE__: JSON.stringify(manifest),
     },
     appType: 'mpa',
-    plugins: [roomPlugin, tools, gameAssets(), releaseBoundary],
+    plugins: [roomPlugin, assets, tools, gameAssets(), releaseBoundary].filter(Boolean),
     server: {
       host: '127.0.0.1',
       port: 5173,
+      // Preserve Vite's defaults and prevent direct access to local source files.
+      fs: {
+        deny: [
+          '.env',
+          '.env.*',
+          '*.{crt,pem}',
+          '**/.git/**',
+          '**/*.sb3',
+          '**/.local-packs/**',
+          '**/.agent/**',
+          '**/.playwright-cli/**',
+        ],
+      },
       strictPort: true,
       allowedHosts,
       headers: { 'Permissions-Policy': headers['Permissions-Policy'] },

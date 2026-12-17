@@ -7,7 +7,7 @@ import { bake, disk, group, vec } from './common'
 // One visitor at a time keeps the aisle clear. Use the shop's active clock so
 // decorating a cake or leaving the room never earns unattended sales.
 export function customers(parent: T.Group, stock: T.Group[], sale: () => void) {
-  const pack = resources('sprunki')
+  let pack = resources('sprunki')
   const visit = group(parent)
   visit.name = 'Bakery customer'
   const actor = group(visit)
@@ -117,5 +117,11 @@ export function customers(parent: T.Group, stock: T.Group[], sale: () => void) {
     }
   }
   reset()
-  return { reset, update }
+  return {
+    reset,
+    update,
+    setCast(next?: typeof pack) {
+      if (next) pack = next
+    },
+  }
 }

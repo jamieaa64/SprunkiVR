@@ -36,7 +36,7 @@ export const targets = /** @type {const} */ ({
       intro:
         'Arrange up to seven performers on the pads to make a mix. Drop others on the meadow to see them meet.',
       detail:
-        'Enable Phase 2 in Parental Controls and place Mr Black to switch to the night arrangement. Returning to Games saves your mix.',
+        'Enable Phase 2 in Parental Controls. Place Mr Black on a pad for Phase 2 or drag him to the meadow for Phase 1. Returning to Games saves your mix.',
       source: 'performer.ts',
       test: 'browser',
     },
@@ -50,7 +50,7 @@ export const targets = /** @type {const} */ ({
       visitors: true,
       intro: 'Build a dinosaur band and switch between calls, instruments and a blend of both.',
       detail:
-        'The music worker generates two stems per performer. Meteor wakes the moonlit cast when Phase 2 is enabled.',
+        'The music worker generates two stems per performer. With Phase 2 enabled, move Meteor to a pad for night or the meadow for day.',
       source: 'dino-audio.mjs',
       test: 'dino',
     },

@@ -5,9 +5,13 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 ## Original work and adaptations
 
 - **Sprunki** was created by [NyankoBfLol](https://nyankobflol.itch.io/), who [welcomes credited fan mods and sprite edits](https://itch.io/post/17257201).
-- **So Far So Good** created the music game that inspired Sprunki.
+- **So Far So Good** created the music game that inspired Sprunki. At their request, refer to So Far So Good by company name and omit the product name in credits and licensing notes.
 - **Additional modding resources** credited in Sprunki to @craftyvision and @IncrediFedor1825.
 - **SprunkiVR contributors** adapted the character designs into articulated 3D models, created new performances and environments, and wrote the game and interaction code.
+
+## Local review material
+
+The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The local pack adapts the character designs into 3D and uses the project’s icons, costume references and sound takes. The project archive and extracted media are excluded from game releases.
 
 ## Project history
 
