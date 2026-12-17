@@ -181,9 +181,9 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     p.checkpoint = reached
     if (!pair) saving = true
     p.safe = Math.max(p.safe, 1.1)
-    const heal = first && lives < maxLives
-    if (heal) lives++
-    p.feedback.react(heal ? Cue.Heal : Cue.Flag, time)
+    const heal = first ? Math.min(2, maxLives - lives) : 0
+    lives += heal
+    p.feedback.react(heal === 2 ? Cue.HealTwo : heal === 1 ? Cue.Heal : Cue.Flag, time)
   }
   function showMeadow(at: number) {
     arrival = at
@@ -420,7 +420,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     music(stop = false) {
       band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
     },
-    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
       choosing
         ? [

@@ -105,7 +105,7 @@ function hopFrame(a) {
   if (!int(a[51], 0, bossHearts(a[122])) || !num(a[52], -1, a[0])) return false
   // Seven followers, boosts, charge time, rescue history, meadow arrival, course seed, level, previous rescues, then reactions.
   for (let i = 124; i < 128; i += 2) {
-    if (!int(a[i], 0, 5) || !num(a[i + 1], 0, a[0])) return false
+    if (!int(a[i], 0, 6) || !num(a[i + 1], 0, a[0])) return false
   }
   for (let i = 53; i < 109; i += 8) {
     if (!int(a[i], -1, 1) || !num(a[i + 1], -10, a[0])) return false

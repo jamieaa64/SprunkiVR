@@ -22,6 +22,7 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { course, levelCount, campaignDistance } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
+    const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
     const { resources } = await import('/src/characters/resources.ts')
@@ -207,7 +208,7 @@ try {
         bad[109] = 4
         check(!valid(bad), 'spent an uncollected shield')
         bad[109] = impact[109]
-        bad[bad.length - 4] = 40
+        bad[bad.length - 4] = Cue.HealTwo + 1
         check(!valid(bad), 'unknown damage cue')
         bad[bad.length - 4] = impact.at(-4)
         bad[bad.length - 3] = impact[0] + 1
@@ -234,12 +235,13 @@ try {
     }
     checkHit(solo, false)
     checkHit(host, true)
-    // Start with two missing lives. Both runners reaching the same new
-    // checkpoint must grant just one shared life, even on a return visit.
-    function checkHealing(game, pair) {
+    // Leave room for an extra heart to expose duplicate rewards in co-op.
+    function checkHealing(game, pair, start) {
       launched.fill(-1)
-      for (let i = 0; i < 600 && game.pack()[1] > 8; i++) runIntoPatrol(game, pair)
-      check(game.pack()[1] === 8, 'two hits ' + game.pack().slice(0, 12))
+      const healed = Math.min(10, start + 2)
+      const cue = start === 9 ? Cue.Heal : Cue.HealTwo
+      for (let i = 0; i < 1000 && game.pack()[1] > start; i++) runIntoPatrol(game, pair)
+      check(game.pack()[1] === start, 'missing hearts ' + game.pack().slice(0, 12))
       for (let i = 0; i < 120; i++) game.update(dt, control(), pair ? control() : undefined)
       const flag = route(game.pack(), pair).flags[0].x
       for (let i = 0; i < 1900; i++) {
@@ -251,21 +253,27 @@ try {
         game.update(dt, move(0), pair ? move(1) : undefined)
         const f = game.pack()
         if (f[6] >= flag - 0.17 && f[9] && (!pair || (f[15] >= flag - 0.17 && f[18]))) {
-          check(f[1] === 9, 'checkpoint restored one life per team: ' + f.slice(0, 20))
+          check(f[1] === healed, 'checkpoint bonus ' + f.slice(0, 20))
           if (pair) {
+            check(validMessage({ type: 'arcade', kind: 'frame', data: f }, 'host'), 'valid heal')
             guest.apply(f)
-            check(guest.pack()[1] === 9, 'guest sees shared life')
+            check(guest.pack()[1] === healed, 'guest sees shared lives')
+            const cues = [guest.pack().at(-4), guest.pack().at(-2)]
+            check(cues.includes(cue) && cues.includes(Cue.Flag), 'only one shared heal cue')
+          } else {
+            check(f.at(-2) === cue, 'badge shows actual hearts gained')
+            check(profiles().current.run[4] === healed, 'saved healed lives')
           }
           for (let k = 0; k < 20; k++) game.update(dt, control(), pair ? control() : undefined)
-          if (!pair) shot('hop-heal')
-          check(game.pack()[1] === 9, 'staying at a flag cannot farm lives')
+          if (!pair) shot(start === 9 ? 'hop-heal-one' : 'hop-heal')
+          check(game.pack()[1] === healed, 'staying at a flag cannot farm lives')
           if (!pair) {
             const nearPatrol = terrain(f, false)[4][0] + 0.75
-            for (let k = 0; k < 640 && game.pack()[1] === 9; k++)
+            for (let k = 0; k < 640 && game.pack()[1] === healed; k++)
               game.update(dt, control(Math.min(1, (nearPatrol - game.pack()[6]) * 5)))
             for (let k = 0; k < 60; k++) game.update(dt, control())
             check(
-              game.pack()[1] === 8 && Math.abs(game.pack()[6] - flag) < 0.01,
+              game.pack()[1] === healed - 1 && Math.abs(game.pack()[6] - flag) < 0.01,
               'return to flag without a second bonus ' +
                 game.pack().slice(0, 11) +
                 ' ' +
@@ -287,8 +295,9 @@ try {
           game.pack().slice(-7),
       )
     }
-    checkHealing(solo, false)
-    checkHealing(host, true)
+    checkHealing(solo, false, 7)
+    checkHealing(solo, false, 9)
+    checkHealing(host, true, 7)
     function play(game, pair) {
       launched.fill(-1)
       const size = game.pack().length

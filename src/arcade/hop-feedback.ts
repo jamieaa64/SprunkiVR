@@ -11,6 +11,11 @@ export enum Cue {
   Lost,
   Heal,
   Flag,
+  HealTwo,
+}
+
+function isCheckpoint(cue: Cue) {
+  return cue === Cue.Flag || cue === Cue.Heal || cue === Cue.HealTwo
 }
 
 const ink = '#252340'
@@ -63,13 +68,14 @@ function counter(parent: T.Group) {
       if (change) {
         pill(218, 140, change > 0 ? '#86ffb3' : '#ff7a89')
         c.fillStyle = ink
-        c.fillText(change > 0 ? '+1' : '−1', 288, 68, 110)
+        c.fillText(change > 0 ? '+' + change : '−1', 288, 68, 110)
       }
       c.restore()
       texture.needsUpdate = true
     }
     badge.scale.set(size * 3, size, 1)
-    badge.position.set(0, y, 0.28)
+    // Keep the reward in front of the overhead shelf beside the first flag.
+    badge.position.set(0, y, 0.72)
   }
 }
 
@@ -130,7 +136,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     at = 0
   function react(next: Cue, start: number) {
     if (next !== Cue.None && (start !== at || cue === Cue.None)) {
-      if (next === Cue.Heal || next === Cue.Flag) sound(480, 1380, 0.4)
+      if (isCheckpoint(next)) sound(480, 1380, 0.4)
       else sound(300, 80, 0.31)
     }
     cue = next
@@ -149,7 +155,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
   ) {
     const age = time - at
     const hurt = knocked()
-    const gain = cue === Cue.Heal || cue === Cue.Flag
+    const gain = isCheckpoint(cue)
     const recent = cue !== Cue.None && age < 1.65
     const sad = !finished && lives < maxLives && !(gain && recent)
     const flinch = hurt ? Math.max(0, 1 - age / 0.5) : 0
@@ -178,11 +184,11 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
       burst.scale.setScalar(0.35 * Math.sin(Math.PI * Math.sqrt(age / 0.28)))
       burst.rotation.z = dir * age * 2
     }
-    const change = recent ? (gain ? Number(cue === Cue.Heal) : -1) : 0
+    const change = cue === Cue.HealTwo ? 2 : cue === Cue.Heal ? 1 : cue === Cue.Flag ? 0 : -1
     const pop = recent ? Math.sin(Math.PI * Math.min(1, age / 0.35)) : 0
     showCount(
       lives,
-      change,
+      recent ? change : 0,
       recent ? 0.54 + 0.1 * pop : 0.39,
       recent ? 1.73 + 0.08 * pop : 1.43,
       showLives,
