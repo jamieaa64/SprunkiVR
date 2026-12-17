@@ -52,7 +52,7 @@ try {
         'E',
       )
       const frame = game.pack()
-      const id = course(frame[111], frame[112]).patrols.get(1)
+      const id = course(frame[121], frame[122]).patrols.get(1)
       const listener = role === 'host' ? 6 : 15
       game.music()
       await ready()

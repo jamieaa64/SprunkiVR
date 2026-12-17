@@ -50,13 +50,14 @@ try {
     scene.add(solo.world, sun, new T.HemisphereLight('#fff', '#fee1ee', 1.95))
     await Promise.all([...document.images].map((i) => i.decode()))
     await new Promise((r) => setTimeout(r, 350))
-    const shot = (name, game = solo) => {
+    const shot = (name, game = solo, aspect = 16 / 9) => {
       if (!preview || shots[name]) return
       scene.remove(solo.world)
       scene.add(game.world)
       scene.background.set(game.sky)
-      const { eye, look, fov } = game.camera(16 / 9, false)
-      const camera = new T.PerspectiveCamera(fov, 16 / 9, 0.35, 80)
+      renderer.setSize(Math.round(630 * aspect), 630)
+      const { eye, look, fov } = game.camera(aspect, false)
+      const camera = new T.PerspectiveCamera(fov, aspect, 0.35, 80)
       camera.position.copy(eye)
       camera.lookAt(look)
       renderer.render(scene, camera)
@@ -150,12 +151,12 @@ try {
         const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
-        bad[112] = levelCount + 1
+        bad[122] = levelCount + 1
         check(!valid(bad), 'invalid campaign level')
-        bad[112] = impact[112]
-        bad[113] = 7
+        bad[122] = impact[122]
+        bad[123] = 7
         check(!valid(bad), 'future rescues')
-        bad[113] = impact[113]
+        bad[123] = impact[123]
         bad[109] = 4
         check(!valid(bad), 'spent an uncollected shield')
         bad[109] = impact[109]
@@ -242,6 +243,14 @@ try {
       const states = new Set()
       let current = 1
       const attacks = new Set()
+      const stops = new Set()
+      const crowd = (game) =>
+        game.world.getObjectByName('Rescued friends').children.filter((body) => body.visible)
+      const names = (game) =>
+        crowd(game)
+          .map((body) => body.name)
+          .sort()
+          .join(',')
       const firstSeed = game.pack().at(pair ? -7 : -5)
       let pauseTest = false,
         jumped = false,
@@ -249,7 +258,8 @@ try {
       for (let i = 0; i < 65000; i++) {
         const frame = game.pack()
         const level = frame.at(pair ? -6 : -4)
-        const charge = frame.at(pair ? -8 : -6)
+        const charge = frame[healthIndex + 59]
+        const arrival = frame.at(pair ? -8 : -6)
         if (level !== current) {
           check(
             level === current + 1 && frame.at(pair ? -7 : -5) === firstSeed,
@@ -297,6 +307,43 @@ try {
           )
         }
         if (frame[4] !== 0) break
+        if (arrival >= 0) {
+          const age = frame[0] - arrival
+          if (!stops.has(level)) {
+            stops.add(level)
+            check(level % 2 === 0 && game.status().includes('Friends Meadow'), 'only after Act 2')
+            check(crowd(game).length === (13 * level) / 2, 'all friends gathered')
+            check(!names(game).match(/Mr Black|Meteor/), 'villain never visits')
+            if (pair) {
+              check(names(guest) === names(game), 'same visitors')
+              const forged = frame.with(120, frame[0] + 1)
+              check(
+                !validMessage({ type: 'arcade', kind: 'frame', data: forged }, 'host'),
+                'future arrival',
+              )
+            } else if (level === 4 && game === solo) {
+              const replay = make()
+              check(replay.controls()[0][0] === 'continue', 'save at meadow')
+              check(names(replay) === names(game), 'restored guests')
+              replay.action('continue')
+              replay.update(dt, control(0, true))
+              check(replay.pack()[7] > 0, 'can jump after reload')
+            }
+          }
+          if (age < 0.5) check(x < 1.5, 'release right before walking')
+          if (age > 2.55 && game === solo) {
+            shot('reunion-' + level, game)
+            if (level === 2) shot('reunion-phone', game, 9 / 19)
+          }
+          if (age > 4.6 && age < 4.8 && pair)
+            check(game.status().includes('Wait for friend'), 'wait at gate')
+          game.update(
+            dt,
+            control(age < 0.5 || age > 2.65 ? 1 : 0),
+            pair ? control(age > 5 ? 1 : 0) : undefined,
+          )
+          continue
+        }
         const [owner, , fx, fy] = frame.slice(healthIndex + 2)
         if (owner >= 0 && escape < 0) {
           const [left, right, top] = terrain(frame, pair)[2]
@@ -328,7 +375,12 @@ try {
           game.action('pause')
           pauseTest = true
         }
-        game.update(dt, guide(frame, 0, pair), pair ? guide(frame, 1, pair) : undefined)
+        const running = escape >= 0 && level % 2 === 0
+        game.update(
+          dt,
+          running ? control(1) : guide(frame, 0, pair),
+          pair ? guide(frame, 1, pair) : undefined,
+        )
       }
       check(
         jumped && landed,
@@ -338,6 +390,7 @@ try {
         game.status().includes('All 65 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
+      check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
       check(game.result()?.won && game.result().summary.includes('65 of 65 freed'), 'win summary')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')

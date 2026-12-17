@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { shadow } from './meadow'
+import { meadowSymbol, shadow } from './meadow'
 import { shape } from './shape'
 import { launch, type Velocity } from './physics.mjs'
 import { meadowScale, meetingOffset } from './characters/actions/social.mjs'
@@ -8,40 +8,6 @@ import { bounds, stroll } from './stroll.mjs'
 import { field } from './mix.mjs'
 import { joint } from './cel'
 import { createHero, createCompanion, visitors as guests } from './characters'
-
-const ink = '#221d36'
-
-function symbol(heart: boolean) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const ctx = c.getContext('2d')!
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 7
-  ctx.fillStyle = heart ? '#ff5487' : '#fffef4'
-  ctx.beginPath()
-  if (heart) {
-    ctx.moveTo(64, 112)
-    ctx.bezierCurveTo(-40, 42, 34, -5, 64, 38)
-    ctx.bezierCurveTo(94, -5, 168, 42, 64, 112)
-  } else {
-    ctx.roundRect(6, 25, 116, 70, 32)
-    ctx.moveTo(42, 91)
-    ctx.lineTo(38, 111)
-    ctx.lineTo(65, 93)
-  }
-  ctx.fill()
-  ctx.stroke()
-  if (!heart)
-    for (const x of [36, 64, 92]) {
-      ctx.fillStyle = ink
-      ctx.beginPath()
-      ctx.arc(x, 60, 8, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  const texture = new T.CanvasTexture(c)
-  texture.colorSpace = T.SRGBColorSpace
-  return new T.SpriteMaterial({ map: texture, depthWrite: false })
-}
 
 type Player = { root: T.Group; name: string }
 export function visitors(scene: T.Scene, players: Player[]) {
@@ -59,8 +25,8 @@ export function visitors(scene: T.Scene, players: Player[]) {
   marker.visible = false
   scene.add(marker)
   const cast = stroll([...guests, ...players].map((p) => p.name))
-  const chat = symbol(false),
-    heart = symbol(true)
+  const chat = meadowSymbol(false),
+    heart = meadowSymbol(true)
   const people = cast.actors.map((a, i) => {
     const root = i < 3 ? joint(scene) : players[i - 3].root
     const rig = i === 2 ? createCompanion() : i < 2 ? createHero(i === 1 ? 'E' : 'J') : null

@@ -47,11 +47,48 @@ function batch(group: T.Group) {
   return new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
 }
 
-export function meadow(scene: T.Scene) {
-  scene.background = new T.Color('#93dcff')
-  scene.fog = new T.FogExp2('#d5f7ff', 0.048)
+const ink = '#221d36'
+
+export function meadowSymbol(heart: boolean) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')!
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 7
+  ctx.fillStyle = heart ? '#ff5487' : '#fffef4'
+  ctx.beginPath()
+  if (heart) {
+    ctx.moveTo(64, 112)
+    ctx.bezierCurveTo(-40, 42, 34, -5, 64, 38)
+    ctx.bezierCurveTo(94, -5, 168, 42, 64, 112)
+  } else {
+    ctx.roundRect(6, 25, 116, 70, 32)
+    ctx.moveTo(42, 91)
+    ctx.lineTo(38, 111)
+    ctx.lineTo(65, 93)
+  }
+  ctx.fill()
+  ctx.stroke()
+  if (!heart)
+    for (const x of [36, 64, 92]) {
+      ctx.fillStyle = ink
+      ctx.beginPath()
+      ctx.arc(x, 60, 8, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  const texture = new T.CanvasTexture(c)
+  texture.colorSpace = T.SRGBColorSpace
+  return new T.SpriteMaterial({ map: texture, depthWrite: false })
+}
+
+export function meadow(scene?: T.Scene) {
   const daylight = new T.Group()
-  scene.add(daylight)
+  // Arcade tables already have their own lights, camera and background.
+  if (scene) {
+    scene.background = new T.Color('#93dcff')
+    scene.fog = new T.FogExp2('#d5f7ff', 0.048)
+    scene.add(daylight)
+  }
   const sky = new T.SphereGeometry(55, 36, 72)
   const colors = []
   for (let i = 0; i < sky.attributes.position.count; i++) {
@@ -66,11 +103,13 @@ export function meadow(scene: T.Scene) {
   daylight.add(
     new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })),
   )
-  const sun = new T.DirectionalLight('#fff1da', 2.05)
-  sun.position.set(-4, 8, 5)
-  const rim = new T.DirectionalLight('#fff6cf', 1.35)
-  rim.position.set(3, 4, -5)
-  daylight.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
+  if (scene) {
+    const sun = new T.DirectionalLight('#fff1da', 2.05)
+    sun.position.set(-4, 8, 5)
+    const rim = new T.DirectionalLight('#fff6cf', 1.35)
+    rim.position.set(3, 4, -5)
+    daylight.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
+  }
 
   const garden = new T.Group()
   const hill = new T.SphereGeometry(1, 16, 12)
@@ -89,6 +128,8 @@ export function meadow(scene: T.Scene) {
     const angle = (i * Math.PI) / 13
     const x = Math.sin(angle),
       z = -Math.cos(angle)
+    // Keep the open side clear for Hop's fixed camera on tall screens.
+    if (!scene && z > 0.35) continue
     blob(i % 2 ? '#62c9b4' : '#59b8af', x * 13, -2.74, z * 13, 3.7, 2.85 + random() * 0.38)
     blob(i % 2 ? '#78cf60' : '#a3db52', x * 8, -2.55, z * 8, 2.85, 2.54 + random() * 0.72)
     const y = i === 1 || i === 25 ? 1.32 : 2.4 + random() * 1.4
@@ -118,7 +159,7 @@ export function meadow(scene: T.Scene) {
       for (let j = 0; j < 7; j++)
         blob(
           j % 2 ? '#4abc59' : '#64cc44',
-          x + random() - 1,
+          x + random() - (scene ? 1 : 0.25),
           0.54,
           z + random(),
           0.51,
@@ -137,7 +178,15 @@ export function meadow(scene: T.Scene) {
       const color = ['#ffffff', '#ffabbb', '#ffeb5f'][i % 3]
       for (let j = 0; j < 5; j++) {
         const angle = (j * 2 * Math.PI) / 5
-        blob(color, x + Math.sin(angle) * r * 1.28, y + 0.09 + Math.cos(angle) * r, z, r, r, 0.65 * r)
+        blob(
+          color,
+          x + Math.sin(angle) * r * 1.28,
+          y + 0.09 + Math.cos(angle) * r,
+          z,
+          r,
+          r,
+          0.65 * r,
+        )
       }
       blob('#ffab24', x, y + 0.09, z + r, r * 0.82)
     } else {

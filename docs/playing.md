@@ -6,7 +6,7 @@ The launcher supports mouse, keyboard, touch and WebXR. The standalone itch.io b
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Meadow Hop can resume at a saved solo checkpoint.
 
 Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Meadow Hop, Blaster and City each have a separate cookie per player. The card album and selected packs stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
 
@@ -108,10 +108,10 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
   - On the quiet island, pick up the red magnet to collect notes from farther away. Follow the high path above the magnet for a blue shield. It saves one life on a hit or fall. The team shares both power-ups for the rest of the act.
   - In **Meadow** jump straight up through the gold ledge. In **Eclipse**, the moon bridges shrink just before they vanish. Cross them while they’re bright or jump the gap.
   - In **Fossil Falls**, run over dinosaur skeletons and jump from a blue geyser to reach the high bones. In Act 2 the river turns to lava. In **Crystal Caverns**, tap Jump again near the top of a jump to reach higher ledges. In **Sunset Skies**, tap Jump in midair to glide across wider gaps.
-  - Each blue flag restores one life up to ten, once per team. A fall or side hit returns you to your own last flag. Solo progress saves at flags, an unlocked portal and the start of the next act. Return with the same profile and choose **Continue** to keep the route, lives, rescues, notes and power-ups. **New run** clears the checkpoint and keeps your best distance. A room starts fresh and leaves the solo save alone.
+  - Each blue flag restores one life up to ten, once per team. A fall or side hit returns you to your own last flag. Solo progress saves at flags, an unlocked portal, Friends Meadow and the start of the next act. Return with the same profile and choose **Continue** to keep the route, lives, rescues, notes and power-ups. **New run** clears the checkpoint and keeps your best distance. A room starts fresh and leaves the solo save alone.
   - Wait for your little friends to shatter the shield at the portal. Three helpers fly in if you arrived alone. In Act 1, bounce twice to free the trapped Phase 2 performer. They return to Phase 1 and follow you. Look for Triceratops at Fossil Falls if it’s in your lineup.
   - Mr Black guards every Act 2 portal. He changes his moves in each world. Bounce on him three times to drive him away. He never joins the party. There are 65 friends to rescue across the ten acts.
-  - Both runners must reach the open portal. Carry your lives, rescues and notes forward. The tenth portal ends the 430 m run.
+  - After each Act 2 you arrive through the left portal in **Friends Meadow**. All the little friends rescued so far meet up to chat, spin and jump together. Stay as long as you like. Release Right, then walk through the right portal to start the next world with your lives, rescues and notes. Both runners must reach it in co-op. After Sunset Skies, that portal finishes the 430 m run.
 
 When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
 

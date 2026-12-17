@@ -208,7 +208,28 @@ test('Hop checkpoints survive best scores, full profiles and reload in web and s
     const doc = browser()
     if (!target) for (let i = 0; i < 3; i++) doc.jar.set('sprunkivr_p' + i, encode(legacy(i)))
     const book = profiles(doc, target)
-    const run = (i) => [1, 999999 - i, 10, 3, 10, 270, 59, 2 ** 27 - 1, 127, 7]
+    const run = (i) => [
+      2,
+      999999 - i,
+      10,
+      3,
+      10,
+      270,
+      59,
+      2 ** 27 - 1,
+      127,
+      7,
+      127,
+      63,
+      127,
+      63,
+      127,
+      63,
+      127,
+      63,
+      127,
+      1,
+    ]
     for (let i = 0; i < 3; i++) {
       book.select(i)
       assert.ok(book.saveHop(run(i)))
@@ -231,10 +252,19 @@ test('Hop checkpoints survive best scores, full profiles and reload in web and s
 test('Hop rejects invalid checkpoints independently of the record and reports denied writes', () => {
   const doc = browser()
   const run = [1, 7, 5, 1, 6, 22, 17, 3, 3, 1]
+  const meadow = [2, 7, 4, 3, 6, 22, 3, 3, 67, 1, 64, 1, 64, 0, 0, 0, 0, 0, 0, 1]
+  assert.ok(profiles(doc).saveHop(meadow))
+  assert.deepEqual(profiles(doc).current.run, meadow)
   for (const bad of [
     {},
     [],
     run.slice(1),
+    meadow.with(2, 5),
+    meadow.with(8, 3),
+    meadow.with(6, 2),
+    meadow.with(11, 64),
+    meadow.with(13, 1).with(6, 4),
+    meadow.with(-1, 2),
     ...[2, 0, 11, 4, -1, 1, 29, 2 ** 27, 64, 4].map((value, i) => run.with(i, value)),
   ]) {
     doc.jar.set('sprunkivr_p0_hop', encode({ hop: 172, run: bad }))

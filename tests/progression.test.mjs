@@ -7,6 +7,9 @@ import {
   bossMotion,
   patrolMotion,
   guardianSlots,
+  rescueHistory,
+  meadowGuests,
+  validHistory,
 } from '../src/arcade/hop-course.mjs'
 import { rollOrb, runProgress, xpGoal } from '../src/arcade/blaster-xp.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
@@ -56,6 +59,27 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
       }
     }
     assert.equal(cast.size, 19)
+  }
+})
+
+test('the meadow includes only actual rescues from each act, including repeat friends', () => {
+  const guardians = [4, 18, 11, 7, 10]
+  const history = [65, 32, 64, 0, 0, 0, 0, 0, 0]
+  const patrol = (level, i) => [...course(42, level, guardians).patrols.values()][i]
+  assert.ok(validHistory(history, 4, 4))
+  assert.deepEqual(meadowGuests(42, guardians, history, 4, 66), [
+    patrol(1, 0),
+    4,
+    patrol(2, 5),
+    18,
+    patrol(4, 1),
+  ])
+  assert.deepEqual(meadowGuests(42, guardians, [64], 2, 64), [4])
+  for (let count = 0; count <= 59; count++) {
+    const old = [1, 42, 10, 3, 1, 0, count, 0, 64, 0]
+    const restored = rescueHistory(old)
+    assert.ok(validHistory(restored, 10, count))
+    assert.equal(meadowGuests(42, guardians, restored, 10, 64).length, count)
   }
 })
 

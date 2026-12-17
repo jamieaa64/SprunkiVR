@@ -18,14 +18,69 @@ export const magnet = 1,
 export const validBoosts = (bits) =>
   Number.isInteger(bits) && bits >= 0 && bits <= 7 && (!(bits & spent) || !!(bits & shield))
 
+// One mask per completed act, in the same order as rescueParty.checkpoint.
+// The seventh bit is a friend only in Act 1. Never bring Mr Black along.
+export function validHistory(history, level, freed) {
+  if (history.length !== levelCount - 1) return false
+  let total = 0
+  for (const [i, mask] of history.entries()) {
+    const limit = i >= level - 1 ? 0 : i % 2 ? 63 : 127
+    if (!Number.isInteger(mask) || mask < 0 || mask > limit) return false
+    for (let bits = mask; bits; bits &= bits - 1) total++
+  }
+  return total === freed
+}
+
+export function rescueHistory(run) {
+  if (run?.[0] === 2) return run.slice(10, -1)
+  // Old checkpoints kept only a count. Reserve the freed guardians first,
+  // then fill patrol slots in course order with the remaining rescues.
+  const past = Array(levelCount - 1).fill(0)
+  if (!run) return past
+  let remaining = run[6]
+  for (let i = 0; i < run[2] - 1 && remaining; i += 2) {
+    past[i] = 64
+    remaining--
+  }
+  for (let i = 0; remaining && i < run[2] - 1; i++) {
+    const n = Math.min(6, remaining)
+    past[i] |= (1 << n) - 1
+    remaining -= n
+  }
+  return past
+}
+
+export function meadowGuests(seed, guardians, history, level, current) {
+  const friends = []
+  for (let act = 1; act <= level; act++) {
+    const route = course(seed, act, guardians)
+    const mask = act === level ? current : history[act - 1]
+    let bit = 1
+    for (const slot of route.patrols.values()) {
+      if (mask & bit) friends.push(slot)
+      bit <<= 1
+    }
+    if (route.act === 1 && mask & 64) friends.push(route.guardian)
+  }
+  return friends
+}
+
 // Store a checkpoint, never a live physics frame. Bits identify collected
 // notes and rescued slots in the regenerated route, independent of the pack.
 export function validRun(run) {
-  if (!Array.isArray(run) || run.length !== 10 || !run.every(Number.isInteger)) return false
+  if (
+    !Array.isArray(run) ||
+    ![10, 10 + levelCount].includes(run.length) ||
+    !run.every(Number.isInteger)
+  )
+    return false
   const [version, seed, level, flag, lives, score, freed, notes, friends, boosts] = run
   const priorNotes = score - notes.toString(2).replaceAll('0', '').length
   return (
-    version === 1 &&
+    ((version === 1 && run.length === 10) ||
+      (version === 2 &&
+        validHistory(run.slice(10, -1), level, freed) &&
+        (run.at(-1) === 0 || (run.at(-1) === 1 && level % 2 === 0 && friends & 64)))) &&
     seed >= 1 &&
     seed <= maxSeed &&
     level >= 1 &&

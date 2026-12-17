@@ -11,8 +11,8 @@ const flightTime = 1.12
 const gather = 0.8
 const spacing = 0.53
 
-function gateway(world: T.Group) {
-  const gate = group(world, 43, portalY, -0.56)
+export function gateway(world: T.Group, x = 43, y = portalY, color = '#24bdaa') {
+  const gate = group(world, x, y, -0.56)
   const frame = group(gate)
   function ring(radius: number, tube: number, color: string, z: number) {
     const torus = new T.Mesh(
@@ -55,7 +55,7 @@ function gateway(world: T.Group) {
   }
   bake(spiral)
   return (time: number, open: boolean) => {
-    glow.material.color.set(open ? '#24bdaa' : '#433c70')
+    glow.material.color.set(open ? color : '#433c70')
     lock.visible = !open
     spiral.visible = open
     spiral.rotation.z = -time * 1.72
