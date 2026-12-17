@@ -88,7 +88,6 @@ try {
   const [x, y] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
   for (const digit of String(x + y)) await click('key-' + digit)
   await click('allow-phase2')
-  await click('allow-dino-phase2')
   await click('parent-done')
   await click('dino')
   assert.equal(await names.last().textContent(), 'Meteor')

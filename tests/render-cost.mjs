@@ -88,7 +88,6 @@ try {
   const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
   for (const digit of String(a + b)) await click('key-' + digit)
   await click('allow-phase2')
-  await click('allow-dino-phase2')
   await click('parent-done')
   await click('vanilla')
   const sizes = await Promise.all(scripts)

@@ -10,6 +10,8 @@ export const themes = [
   { name: 'Fossil Falls', sky: '#8ae4db', dusk: '#ffac77' },
   { name: 'Crystal Caverns', sky: '#18306a', dusk: '#301965' },
   { name: 'Sunset Skies', sky: '#ffad84', dusk: '#cf83ae' },
+  { name: 'Neon Circuit', sky: '#170c45', dusk: '#080e36' },
+  { name: 'Robot Works', sky: '#a8e4ec', dusk: '#ffa779' },
 ]
 export const levelCount = themes.length * 2
 export const bossHearts = (level) => (level % 2 ? 2 : 3)
@@ -34,7 +36,10 @@ export function validHistory(history, level, freed) {
 }
 
 export function rescueHistory(run) {
-  if (run?.[0] === 2) return run.slice(10, -1)
+  if (run?.[0] === 2) {
+    const saved = run.slice(10, -1)
+    return saved.concat(Array(levelCount - 1 - saved.length).fill(0))
+  }
   // Old checkpoints kept only a count. Reserve the freed guardians first,
   // then fill patrol slots in course order with the remaining rescues.
   const past = Array(levelCount - 1).fill(0)
@@ -52,17 +57,24 @@ export function rescueHistory(run) {
   return past
 }
 
-export function meadowGuests(seed, guardians, history, level, current) {
+export function meadowGuests(
+  seed,
+  guardians,
+  history,
+  level,
+  current,
+  identify = (slot, biome) => slot,
+) {
   const friends = []
   for (let act = 1; act <= level; act++) {
     const route = course(seed, act, guardians)
     const mask = act === level ? current : history[act - 1]
     let bit = 1
     for (const slot of route.patrols.values()) {
-      if (mask & bit) friends.push(slot)
+      if (mask & bit) friends.push(identify(slot, route.biome))
       bit <<= 1
     }
-    if (route.act === 1 && mask & 64) friends.push(route.guardian)
+    if (route.act === 1 && mask & 64) friends.push(identify(route.guardian, route.biome))
   }
   return friends
 }
@@ -72,16 +84,17 @@ export function meadowGuests(seed, guardians, history, level, current) {
 export function validRun(run) {
   if (
     !Array.isArray(run) ||
-    ![10, 10 + levelCount].includes(run.length) ||
+    ![10, 20, 10 + levelCount].includes(run.length) ||
     !run.every(Number.isInteger)
   )
     return false
   const [version, seed, level, flag, lives, score, freed, notes, friends, boosts] = run
   const priorNotes = score - notes.toString(2).replaceAll('0', '').length
   return (
-    ((version === 1 && run.length === 10) ||
+    ((version === 1 && run.length === 10 && level <= 10) ||
       (version === 2 &&
-        validHistory(run.slice(10, -1), level, freed) &&
+        (run.length === 10 + levelCount || (run.length === 20 && level <= 10)) &&
+        validHistory(rescueHistory(run), level, freed) &&
         (run.at(-1) === 0 || (run.at(-1) === 1 && level % 2 === 0 && friends & 64)))) &&
     seed >= 1 &&
     seed <= maxSeed &&
@@ -111,9 +124,9 @@ export const newSeed = () => 1 + Math.floor(Math.random() * maxSeed)
 // character in a different slot. Only use the equipped, permitted cast.
 export function guardianSlots(cards) {
   const choices = {
-    sprunki: [4, 18, 11, 7, 10],
-    dino: [3, 2, 1, 5, 0],
-    'oc-deluxe': [4, 18, 11, 7, 10],
+    sprunki: [4, 18, 11, 7, 10, 14, 3],
+    dino: [3, 2, 1, 5, 0, 8, 12],
+    'oc-deluxe': [4, 18, 11, 7, 10, 14, 3],
   }
   const selected = []
   for (let i = 0; i < themes.length; i++) {
@@ -133,7 +146,7 @@ export function guardianSlots(cards) {
   return selected
 }
 
-export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
+export function course(seed, level, guardians = [4, 18, 11, 7, 10, 14, 3]) {
   let state = seed
   function roll() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -149,7 +162,8 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
   // once for the whole deck so no friend gets skipped in the shuffle.
   const reserved = (slot, i) => {
     const world = guardians.indexOf(slot)
-    return world >= 0 && (i + 19 - ((world * 12) % 19)) % 19 < 6
+    // Preserve the original deal in existing ten-act checkpoints.
+    return world >= 0 && world < 5 && (i + 19 - ((world * 12) % 19)) % 19 < 6
   }
   for (let i = 0; i < deck.length; i++) {
     if (!reserved(deck[i], i)) continue
@@ -157,6 +171,14 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
     ;[deck[i], deck[j]] = [deck[j], deck[i]]
   }
   const biome = Math.floor((level - 1) / 2)
+  if (biome >= 5) {
+    const start = (biome * 12) % deck.length
+    const i = deck.indexOf(guardians[biome])
+    if ((i + 19 - start) % 19 < 6) {
+      const j = (start + 12) % 19
+      ;[deck[i], deck[j]] = [deck[j], deck[i]]
+    }
+  }
   const act = 2 - (level % 2)
   const world = themes[biome]
   const theme = { ...world, sky: act === 1 ? world.sky : world.dusk }
@@ -189,6 +211,8 @@ export function course(seed, level, guardians = [4, 18, 11, 7, 10]) {
   for (let i = 1; i < length; i++) {
     x += round((biome === 4 && i > 1 ? 4.52 : 2.73) + roll() * 0.26)
     const half = round(0.69 + roll() * 0.17)
+    // Reserve the whole takeoff area so a roof cannot block a piston jump.
+    if (biome === 6 && x + half > vents.at(-1)[0] - 0.98) break
     const below = islands.reduce(
       (h, [a, b, top]) => (a < x + half + 0.4 && b > x - half - 0.4 ? Math.max(h, top) : h),
       0,
@@ -260,6 +284,10 @@ export function bossMotion(biome, act, time) {
         return [Math.tanh(2.5 * sweep), 0]
       case 3:
         return [Math.sin(phase + Math.sin(phase * 3) * 0.67), 0]
+      case 5:
+        return [Math.tanh(3 * sweep), 0.32 * (1 - sweep ** 2)]
+      case 6:
+        return [sweep ** 3, 0.44 * hop ** 4]
       default:
         return [sweep, 0.48 * hop ** 2]
     }
@@ -271,6 +299,10 @@ export function bossMotion(biome, act, time) {
       return [Math.sin(phase + 0.8 * Math.sin(phase)), hop * 0.37]
     case 2:
       return [Math.tanh(2 * sweep), 0.25 * sweep ** 8]
+    case 5:
+      return [Math.sin(phase + 0.56 * Math.sin(phase * 2)), 0.24 * (1 + Math.sin(phase * 3))]
+    case 6:
+      return [Math.tanh(1.6 * sweep ** 3), 0.48 * Math.abs(Math.cos(phase)) ** 6]
     case 3:
       return [Math.sin(phase * 1.35) * Math.cos(phase * 0.48), hop * 0.23]
     default:

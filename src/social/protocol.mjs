@@ -71,20 +71,23 @@ function walkers(actors) {
 // Match the two fixed pack() layouts. Validate counters, flags, actor indices
 // and transforms before a guest uses them in the renderer or a local record.
 function hopFrame(a) {
+  // The rescue history has one mask per previous act.
+  const arrival = 111 + levelCount - 1
+  const level = a[arrival + 2]
   if (
-    a.length !== 128 ||
+    a.length !== arrival + 8 ||
     !validBoosts(a[109]) ||
     !int(a[1], 0, 10) ||
-    !int(a[122], 1, levelCount) ||
-    !int(a[2], 0, 27 * a[122]) ||
+    !int(level, 1, levelCount) ||
+    !int(a[2], 0, 27 * level) ||
     !bit(a[3]) ||
     !int(a[4], -1, 1) ||
-    !int(a[5], 0, levelDistance * a[122]) ||
+    !int(a[5], 0, levelDistance * level) ||
     (a[110] !== -1 && !num(a[110], 0, a[0])) ||
-    !validHistory(a.slice(111, 120), a[122], a[123]) ||
-    (a[120] !== -1 && (!num(a[120], 0, a[0]) || a[122] % 2 || a[51] !== 0)) ||
-    !int(a[121], 1, maxSeed) ||
-    (a[122] % 2 === 0 && a[101] !== -1)
+    !validHistory(a.slice(111, arrival), level, a[arrival + 3]) ||
+    (a[arrival] !== -1 && (!num(a[arrival], 0, a[0]) || level % 2 || a[51] !== 0)) ||
+    !int(a[arrival + 1], 1, maxSeed) ||
+    (level % 2 === 0 && a[101] !== -1)
   )
     return false
   for (let i = 6; i < 24; i += 9) {
@@ -102,9 +105,9 @@ function hopFrame(a) {
       return false
   }
   for (let i = 24; i < 51; i++) if (!bit(a[i])) return false
-  if (!int(a[51], 0, bossHearts(a[122])) || !num(a[52], -1, a[0])) return false
+  if (!int(a[51], 0, bossHearts(level)) || !num(a[52], -1, a[0])) return false
   // Seven followers, boosts, charge time, rescue history, meadow arrival, course seed, level, previous rescues, then reactions.
-  for (let i = 124; i < 128; i += 2) {
+  for (let i = arrival + 4; i < a.length; i += 2) {
     if (!int(a[i], 0, 6) || !num(a[i + 1], 0, a[0])) return false
   }
   for (let i = 53; i < 109; i += 8) {

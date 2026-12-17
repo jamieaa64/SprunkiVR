@@ -103,8 +103,10 @@ export function rescueParty(
   })
   const mobs: ReturnType<typeof makeMob>[] = []
   // Keep at most one rig per character, even after many new routes.
-  const cache = new Map<number, ReturnType<typeof makeMob>>()
-  function arrange(next: ReturnType<typeof course>, rescued = 0) {
+  const cache = new Map<string, ReturnType<typeof makeMob>>()
+  function arrange(next: ReturnType<typeof course>, rescued = 0, cast = pack) {
+    pack = cast
+    attack.helpers(cast)
     route = next
     const { patrols, biome, act } = route
     islands = route.islands
@@ -118,9 +120,10 @@ export function rescueParty(
       const setback = ['block', 'jet', 'climb'].includes(route.links[home - 1].kind) ? 1.08 : 0.63
       const lo = boss ? 39.78 : a + setback,
         hi = boss ? 41.45 : b - 0.56
-      const m = cache.get(index) ?? makeMob(index, home, lo, hi, y)
-      cache.set(index, m)
-      Object.assign(m, { home, lo, hi, y, boss })
+      const id = pack.cards[index].id
+      const m = cache.get(id) ?? makeMob(index, home, lo, hi, y)
+      cache.set(id, m)
+      Object.assign(m, { index, home, lo, hi, y, boss })
       if (boss) {
         // Bake outside the rig. A previous portal exit can leave it at zero scale.
         if (!crests.has(biome)) crests.set(biome, crest(world, biome))

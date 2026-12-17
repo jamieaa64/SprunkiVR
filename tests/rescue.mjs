@@ -19,16 +19,19 @@ try {
   )
   await page.goto(server.resolvedUrls.local[0] + 'simulation.html')
   const { shots, result } = await page.evaluate(async (preview) => {
+    // Load Vite's bank definitions on the isolated simulation page.
+    await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course, levelCount, campaignDistance } = await import('/src/arcade/hop-course.mjs')
-    const { hop } = await import('/src/arcade/hop.ts')
+    const { course, levelCount, campaignDistance, guardianSlots } =
+      await import('/src/arcade/hop-course.mjs')
+    const { hop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
-    const { resources } = await import('/src/characters/resources.ts')
+    const { resources, gameCast } = await import('/src/characters/resources.ts')
     const { profiles } = await import('/src/social/saves.mjs')
     const make = (role, key = 'sprunki') => {
-      const pack = resources(key)
+      const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)
       const book = profiles()
       const game = hop({ pack, book, sound() {}, room: { live: !!role, role } }, 'E')
       return {
@@ -37,6 +40,24 @@ try {
           return game.sky
         },
         foils: () => book.current.album[key + 'Foil'],
+      }
+    }
+    for (const mask of [1, 2, 3, 4, 5, 6, 7]) {
+      for (const offset of [0, 18, 37]) {
+        const base = gameCast(mask, offset, true)
+        const slots = guardianSlots(base.cards)
+        const casts = worldCasts(base, slots)
+        for (const [world, flag, pack] of [
+          [2, 2, 'dino'],
+          [4, 4, 'oc-deluxe'],
+        ]) {
+          const cards = casts[world].cards.slice(0, 19)
+          if (mask & flag) {
+            if (!cards.every((c) => c.pack === pack && c.index !== 19))
+              throw Error('wrong themed cast')
+            if (flag === 2 && cards[slots[world]].index !== 1) throw Error('missing Triceratops')
+          } else if (casts[world] !== base) throw Error('disabled pack entered world')
+        }
       }
     }
     const solo = make()
@@ -145,7 +166,7 @@ try {
             : frame[offset + 2 + mob * 8 + 2]
       if (mob === 6 && launched[seat] === 8) return control(near(tx), grounded)
       if (!grounded && launched[seat] !== step) return control(near(goal))
-      if (!grounded && launched[seat] === step && (link.kind === 'glide' || link.kind === 'climb'))
+      if (!grounded && launched[seat] === step && ['glide', 'climb', 'dash'].includes(link.kind))
         return control(near(tx), frame[0] - takeoff[seat] >= 0.41)
       if (grounded && x < goal - 0.14) return control(near(goal))
       if (grounded && x < goal + 0.22 && mob >= 0 && mob < 6) {
@@ -156,9 +177,11 @@ try {
             (frame[0] +
               (link.kind === 'glide'
                 ? 1.29
-                : link.kind === 'jet' || link.kind === 'climb'
-                  ? 0.97
-                  : 0.7)) *
+                : link.kind === 'dash'
+                  ? 0.87
+                  : link.kind === 'jet' || link.kind === 'climb'
+                    ? 0.97
+                    : 0.7)) *
               speed +
               phase,
           ) > -0.92
@@ -199,12 +222,12 @@ try {
         const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
-        bad[122] = levelCount + 1
+        bad[impact.length - 6] = levelCount + 1
         check(!valid(bad), 'invalid campaign level')
-        bad[122] = impact[122]
-        bad[123] = 7
+        bad[impact.length - 6] = impact[impact.length - 6]
+        bad[impact.length - 5] = 7
         check(!valid(bad), 'future rescues')
-        bad[123] = impact[123]
+        bad[impact.length - 5] = impact[impact.length - 5]
         bad[109] = 4
         check(!valid(bad), 'spent an uncollected shield')
         bad[109] = impact[109]
@@ -317,7 +340,7 @@ try {
       let pauseTest = false,
         jumped = false,
         landed = false
-      for (let i = 0; i < 65000; i++) {
+      for (let i = 0; i < 92000; i++) {
         const frame = game.pack()
         const level = frame.at(pair ? -6 : -4)
         const charge = frame[healthIndex + 59]
@@ -331,6 +354,7 @@ try {
           current = level
           launched.fill(-1)
           if (!pair) shot('world-' + level)
+          if (game === mixed && [5, 9].includes(level)) shot('themed-' + level, game)
         }
         if (charge >= 0 && frame[0] - charge < 3.45) {
           const age = frame[0] - charge
@@ -389,13 +413,13 @@ try {
             check(!names(game).match(/Mr Black|Meteor/), 'villain never visits')
             if (pair) {
               check(names(guest) === names(game), 'same visitors')
-              const forged = frame.with(120, frame[0] + 1)
+              const forged = frame.with(-8, frame[0] + 1)
               check(
                 !validMessage({ type: 'arcade', kind: 'frame', data: forged }, 'host'),
                 'future arrival',
               )
-            } else if (level === 4 && game === solo) {
-              const replay = make()
+            } else if ((level === 4 && game === solo) || (level === 10 && game === mixed)) {
+              const replay = game === mixed ? make(undefined, 'mixed') : make()
               check(replay.controls()[0][0] === 'continue', 'save at meadow')
               check(names(replay) === names(game), 'restored guests')
               replay.action('continue')
@@ -462,15 +486,15 @@ try {
         'a rescued friend jumps a gap independently and lands ' + game.status() + ' ' + firstSeed,
       )
       check(
-        game.status().includes('All 65 freed!'),
+        game.status().includes('All 91 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
       check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
-      check(game.result()?.won && game.result().summary.includes('65 of 65 freed'), 'win summary')
+      check(game.result()?.won && game.result().summary.includes('91 of 91 freed'), 'win summary')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
       check(
-        game.best() === campaignDistance && states.size === 35 && pauseTest,
+        game.best() === campaignDistance && states.size === levelCount * 3.5 && pauseTest,
         'three stomps and parade required',
       )
       game.action('again')
@@ -488,7 +512,14 @@ try {
     const prehistoric = make(undefined, 'dino')
     prehistoric.action('fresh')
     check(prehistoric.help.includes('Mr Black'), 'Mr Black in dinosaur pack')
-    const result = [play(solo, false), play(host, true), play(prehistoric, false)]
+    const mixed = make(undefined, 'mixed')
+    mixed.action('fresh')
+    const result = [
+      play(solo, false),
+      play(host, true),
+      play(prehistoric, false),
+      play(mixed, false),
+    ]
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()
       check(mask & (1 << 19), 'boss foil')
@@ -651,7 +682,7 @@ try {
     renderer.dispose()
     return { shots, result }
   }, !!process.env.ARCADE_PREVIEW)
-  assert.deepEqual(result, [true, true, true])
+  assert.deepEqual(result, [true, true, true, true])
   await page.reload()
   await page.evaluate(async () => {
     const { hop } = await import('/src/arcade/hop.ts')
@@ -678,7 +709,7 @@ try {
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, ten generated acts, five guardians, Mr Black and foils passed',
+    'Meadow Hop hits, checkpoint healing, solo and shared rescues, fourteen generated acts, themed casts, seven guardians, Mr Black and foils passed',
   )
 } finally {
   await browser.close()

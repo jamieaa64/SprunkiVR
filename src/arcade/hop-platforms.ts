@@ -140,9 +140,12 @@ export function terrainLinks(
     ['#ffb353', '#893e41', '#453452', 1.4],
     ['#98fcff', '#388fd2', '#553180', 1.32],
     ['#fff9e9', '#ffe6db', '#dba5da', 0.96],
+    ['#58faff', '#472983', '#20154b', 1.57],
+    ['#cde3e9', '#ffb12c', '#344665', 1.65],
   ] as const
   for (const { kind, x, end, floor, y, base } of links) {
-    if (kind === 'pit' || kind === 'glide' || kind === 'jet' || kind === 'moon') continue
+    if (kind === 'dash' || kind === 'pit' || kind === 'glide' || kind === 'jet' || kind === 'moon')
+      continue
     const w = end - x
     const mid = (x + end) / 2
     const block = kind === 'block'
@@ -218,7 +221,16 @@ export function upper(land: T.Group, biome: number, a: number, b: number, y: num
     box(land, '#fff8ed', x, y - 0.06, 0, w, 0.12, 0.64)
   } else {
     box(land, '#67498c', x, y - 0.113, 0, w, 0.13, 0.56)
-    const trim = biome === 3 ? '#3fe9fe' : biome === 1 ? '#fda2ef' : '#ffdf68'
+    const trim =
+      biome === 5
+        ? '#fe54da'
+        : biome === 6
+          ? '#ff992a'
+          : biome === 3
+            ? '#3fe9fe'
+            : biome === 1
+              ? '#fda2ef'
+              : '#ffdf68'
     box(land, trim, x, y - 0.04, 0, w + 0.04, 0.08, 0.64)
   }
   for (const side of [-1, 1])
@@ -241,6 +253,14 @@ export function crossings(world: T.Group) {
     disk(g, '#6efbff', 0, 0.05, 0, 0.42, 0.04)
     for (let j = 0; j < 10; j++)
       ball(g, '#79efff', 0.38 * Math.sin(j * 4), j * 0.12, 0.35 * Math.cos(j * 4), 0.052)
+    return bake(g)
+  })
+  const pistons = vents.map(() => {
+    const g = group(world)
+    disk(g, '#384560', 0, 0.014, 0, 0.53, 0.028)
+    disk(g, '#ff892a', 0, 0.046, 0, 0.47, 0.042)
+    for (const side of [-1, 1])
+      box(g, '#fff9c7', side * 0.14, 0.077, 0, 0.4, 0.029, 0.11).rotation.y = -side * 0.78
     return bake(g)
   })
   const plumes = vents.map(() => {
@@ -272,8 +292,14 @@ export function crossings(world: T.Group) {
       if (time === 0) fired[i] = -10
       const age = time - fired[i]
       jet.visible = !!vent && age >= 0 && age < 0.93
-      g.visible = !!vent
+      const piston = pistons[i]
+      piston.visible = !!vent && route.biome === 6
+      g.visible = !!vent && !piston.visible
       if (!vent) return
+      if (piston.visible) {
+        piston.position.set(vent[0], vent[1], 0)
+        piston.scale.y = 1 + (age >= 0 && age < 0.38 ? Math.sin((Math.PI * age) / 0.38) * 9 : 0)
+      }
       if (jet.visible) {
         jet.position.set(vent[0], vent[1], 0)
         jet.scale.y = Math.max(

@@ -113,7 +113,9 @@ try {
   }
   await tool('build')
   await tool('settings')
-  await tool('mixed')
+  // Pack selection now lives alongside the other mini-games in the album.
+  assert.equal(await p.locator('#tool-mixed').count(), 0)
+  assert.match(await p.textContent('#city-ledger'), /neighbour/i)
   await tool('info')
   await tool('info')
   assert.match(await p.textContent('#tool-info'), /On/)
@@ -126,7 +128,7 @@ try {
   await p.reload()
   await enter()
   await tool('settings')
-  assert.equal(await p.getAttribute('#tool-mixed', 'aria-pressed'), 'true')
+  assert.match(await p.textContent('#city-ledger'), /neighbour/i)
   assert.match(await p.textContent('#tool-info'), /On/)
   await tool('build')
   await tool('luxury')

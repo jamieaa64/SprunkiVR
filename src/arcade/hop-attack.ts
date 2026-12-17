@@ -29,11 +29,19 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
     return { part, angle: angle + Math.PI / 10 }
   })
   const stars = group(world)
-  const visitors = [0, 13, 17].map((i) => {
-    const helper = pack.figure(i)
-    world.add(helper)
-    return helper
-  })
+  const visitors: T.Group[] = []
+  function helpers(cast: Parts['pack']) {
+    if (cast === pack && visitors.length) return
+    pack = cast
+    for (const helper of visitors) world.remove(helper)
+    visitors.length = 0
+    for (const i of [0, 13, 17]) {
+      const helper = pack.figure(i)
+      helper.visible = false
+      visitors.push(helper)
+      world.add(helper)
+    }
+  }
   for (let i = 0; i < 12; i++) {
     const ray = group(stars)
     ray.rotation.z = (i * Math.PI) / 6
@@ -54,11 +62,12 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
   }
   return {
     black: black.root,
+    helpers,
     dive,
     pose(age: number, count: number, x: number, main: boolean, health: number) {
       const active = age >= 0 && age < chargeTime
       // The masked rig belongs to the Sprunki Phase 2 bank. Keep the
-      // top-hatted disguise when only other packs have permission.
+      // top-hatted disguise when the player chose other packs.
       black.root.visible = main && pack.key !== 'sprunki'
       shell.visible = health > 0 && age < change + 0.58
       if (shell.visible) {

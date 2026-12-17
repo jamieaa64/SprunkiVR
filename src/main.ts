@@ -1,3 +1,4 @@
+import { castOffset } from './characters/lineup.mjs'
 import { releaseGraphics } from './release-graphics'
 import './style.css'
 import codeLicence from '../LICENSE.txt?url'
@@ -179,7 +180,7 @@ async function start() {
     }
     const album = book.current.album
     const cast = selection === 'equipped'
-      ? gameCast(mask, room.live ? 0 : album.offset || 0, !!album.mix)
+      ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection)
     const sky = games.select(mode, who, cast)
     visitorLight(night && !games.active)

@@ -91,12 +91,7 @@ export function library(
   let open = single || new URLSearchParams(location.search).get('game') !== 'vanilla'
   const permissions = book.permissions
   const available = !full ? 1 : deluxe ? 7 : 3
-  let allowed = full
-    ? available &
-      ((permissions.phase ? 1 : 0) |
-        (permissions.dinoPhase ? 2 : 0) |
-        (permissions.ocPhase ? 4 : 0))
-    : 0
+  let allowed = full && permissions.phase ? available : 0
   let other = false,
     multiplayer = !__ITCH__ && permissions.multiplayer,
     editing = false,
@@ -159,15 +154,12 @@ export function library(
   let social = false
   let cards = false
   const selectable = () => (room.live ? available & 3 : available)
-  const equipped = () => selectedPacks(book.current.album, selectable())
-  const playable = () => equipped() & allowed
+  const equipped = (mode: Mode) => selectedPacks(book.current.album, selectable(), mode)
   const names = (mask: number) =>
     castKeys
       .filter((k) => mask & packFlags[k])
       .map((k) => castNames[k])
       .join(' + ')
-  const settingId = (key: string) =>
-    key === 'sprunki' ? 'allow-phase2' : key === 'dino' ? 'allow-dino-phase2' : 'allow-oc-phase2'
   const album = albumView(book, reflect, () => {
     cards = false
     reflect()
@@ -181,8 +173,7 @@ export function library(
   type GameRequest = { mode: Mode; hero: Player; mask: number; night: boolean }
   let invitation: GameRequest | undefined
   let pending: GameRequest | undefined
-  const approved = () =>
-    invitation ? (allowed & invitation.mask) === invitation.mask : !!playable()
+  const approved = () => (invitation ? (allowed & invitation.mask) === invitation.mask : !!allowed)
   const people = lobby(
     book,
     room,
@@ -295,13 +286,7 @@ export function library(
   async function play(
     mode: Mode,
     hero: Player = 'E',
-    mask = mode === 'vanilla'
-      ? 1
-      : mode === 'dino'
-        ? 2
-        : requiresPhase(mode)
-          ? playable()
-          : equipped(),
+    mask = mode === 'vanilla' ? 1 : mode === 'dino' ? 2 : equipped(mode),
     night = (mode === 'vanilla' || mode === 'dino') && !!(allowed & mask),
   ) {
     if (!mask || ((night || requiresPhase(mode)) && (allowed & mask) !== mask)) return
@@ -385,16 +370,11 @@ export function library(
     reset()
     category(!single && previous !== 'vanilla' && previous !== 'dino')
   }
-  function toggleControl(setting: number | 'multi') {
+  function toggleControl(setting: 'phase' | 'multi') {
     if (!editing) return
     if (setting === 'multi') multiplayer = !multiplayer
-    else allowed ^= setting
-    saveWarning = !book.savePermissions(
-      !!(allowed & 1),
-      multiplayer,
-      !!(allowed & 2),
-      !!(allowed & 4),
-    )
+    else allowed = allowed ? 0 : available
+    saveWarning = !book.savePermissions(!!allowed, multiplayer)
     if (setting !== 'multi') {
       enable(allowed)
       return reflect()
@@ -409,7 +389,7 @@ export function library(
       if (!approved()) return showPeople()
       return play(invitation.mode, invitation.hero, invitation.mask, invitation.night)
     }
-    if (!playable()) choose = undefined
+    if (!allowed) choose = undefined
     if (fromPlayers) return showPeople()
     if (fromSettings) return showSettings()
     reflect()
@@ -604,18 +584,18 @@ export function library(
       id,
       label: game.name,
       subtitle:
-        requiresPhase(id) && !playable()
+        requiresPhase(id) && !allowed
           ? 'Phase 2 required'
           : !single && 'subtitle' in game
             ? game.subtitle
             : '',
-      locked: requiresPhase(id) && !playable(),
+      locked: requiresPhase(id) && !allowed,
       picture: id,
       action() {
         if (!('players' in game)) play(id)
         else {
           choose = { id, players: game.players }
-          if (requiresPhase(id) && !playable()) gate()
+          if (requiresPhase(id) && !allowed) gate()
           else reflect()
         }
       },
@@ -626,9 +606,7 @@ export function library(
       return [
         {
           id: 'settings-phase',
-          label:
-            'Phase 2 gore  •  ' +
-            (allowed === available ? 'All packs' : allowed ? names(allowed) : 'Off'),
+          label: 'Phase 2 gore  •  ' + (allowed ? 'On' : 'Off'),
           lit: !!allowed,
           action: () => gate(false, 'phase'),
         },
@@ -672,14 +650,12 @@ export function library(
       }))
     if (editing)
       return [
-        ...castKeys
-          .filter((k) => available & packFlags[k])
-          .map((k) => ({
-            id: settingId(k),
-            label: castNames[k] + ' · Phase 2 gore  •  ' + (allowed & packFlags[k] ? 'On' : 'Off'),
-            lit: !!(allowed & packFlags[k]),
-            action: () => toggleControl(packFlags[k]),
-          })),
+        {
+          id: 'allow-phase2',
+          label: 'Phase 2 gore · All packs  •  ' + (allowed ? 'On' : 'Off'),
+          lit: !!allowed,
+          action: () => toggleControl('phase'),
+        },
         ...(__ITCH__
           ? []
           : [
@@ -723,10 +699,7 @@ export function library(
           ? [
               {
                 id: 'cards',
-                label:
-                  'Cards & packs  ·  ' +
-                  (equipped() === 7 ? 'All three' : names(equipped())) +
-                  '  ›',
+                label: 'Cards & packs  ›',
                 action: showCards,
               },
             ]
@@ -787,7 +760,7 @@ export function library(
             ? 'Phase 2 is on. Tap Close to continue.'
             : invitation
               ? 'The host needs Phase 2 for ' + names(invitation.mask) + '.'
-              : 'Allow Phase 2 for at least one selected pack.',
+              : 'Turn on Phase 2 to play.',
         ]
       if (focusSetting === 'multi')
         return ['Multiplayer changes apply immediately to all three players.']
@@ -799,10 +772,7 @@ export function library(
   }
   function required(id: string) {
     return (
-      (focusSetting === 'phase' &&
-        castKeys.some(
-          (k) => settingId(k) === id && !!(packFlags[k] & (invitation?.mask ?? equipped())),
-        )) ||
+      (focusSetting === 'phase' && id === 'allow-phase2') ||
       (id === 'allow-multiplayer' && focusSetting === 'multi')
     )
   }
@@ -1113,10 +1083,7 @@ export function library(
         b.classList.add('required-setting')
         if (choose || invitation) {
           const tag = document.createElement('small')
-          tag.textContent =
-            invitation || (equipped() & (equipped() - 1)) === 0
-              ? 'Required for this game'
-              : 'Allow at least one selected pack'
+          tag.textContent = 'Required for this game'
           b.append(tag)
         }
       }

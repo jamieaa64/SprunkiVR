@@ -89,7 +89,7 @@ export const targets = /** @type {const} */ ({
   },
   hop: {
     name: 'Meadow Hop',
-    subtitle: '5 worlds • 10 acts',
+    subtitle: '7 worlds • 14 acts',
     players: heroes,
     covers: ['hop', ...heroes],
     music: { night: true, boss: true },

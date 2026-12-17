@@ -59,8 +59,16 @@ test('local rewards do not alter either album and permissions are independent of
     },
   }
   const book = profiles(doc)
-  book.savePermissions(false, false, true, true)
+  assert.equal(selectedPacks(book.current.album, 7, 'hop'), 7)
+  assert.equal(selectedPacks(book.current.album, 3, 'city'), 3)
+  doc.cookie =
+    'sprunkivr_controls=' + encodeURIComponent(JSON.stringify({ phase: true, dinoPhase: true }))
+  assert.equal(book.permissions.phase, false)
+  book.savePermissions(true, false)
   book.setLineup(7, 38)
+  book.setLineup(6, 2, 'hop')
+  book.setLineup(1, 0, 'city')
+  book.setLineup(0, 9, 'city')
   book.collect('oc-deluxe', 44, true, 2)
   book.current.gold = 300
   assert.ok(book.befriend('oc-deluxe', 44))
@@ -71,14 +79,17 @@ test('local rewards do not alter either album and permissions are independent of
   assert.equal(album.sprunki | album.dino, 0)
   assert.equal(album.mix, 7)
   assert.equal(album.offset, 38)
+  assert.equal(selectedPacks(album, 7, 'city'), 1)
+  assert.equal(selectedPacks(album, 7, 'blaster'), 7)
+  assert.equal(selectedPacks(album, 7, 'hop'), 6)
+  assert.equal(selectedPacks(album, 3, 'hop'), 2)
+  assert.equal(album.games.hop.offset, 2)
   assert.ok(isFriend(kit, 'oc-deluxe', 44))
   assert.ok(!isFriend(kit, 'oc-deluxe', 12))
   again.select(1)
-  assert.equal(selectedPacks(again.current.album, 7), 1)
+  assert.equal(selectedPacks(again.current.album, 7), 7)
   assert.deepEqual(again.permissions, {
-    phase: false,
+    phase: true,
     multiplayer: false,
-    dinoPhase: true,
-    ocPhase: true,
   })
 })

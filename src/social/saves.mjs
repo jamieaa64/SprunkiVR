@@ -1,3 +1,4 @@
+import { castGames } from '../characters/lineup.mjs'
 import { campaignDistance, validRun } from '../arcade/hop-course.mjs'
 import { gear, price, readKit, totalTags, isFriend, starter } from '../arcade/blaster-rules.mjs'
 import { heartPrice } from '../arcade/blaster-xp.mjs'
@@ -341,17 +342,16 @@ export function profiles(doc = document, target = '') {
     get permissions() {
       const value = read('sprunkivr_controls', target ? [] : cookies())
       return {
-        phase: value?.phase === true,
-        dinoPhase: value?.dinoPhase === true,
-        ocPhase: value?.ocPhase === true,
+        // Never extend an old per-pack approval to a new cast.
+        phase:
+          value?.allPhase === true ||
+          (value?.phase === true && value?.dinoPhase === true && value?.ocPhase === true),
         multiplayer: value?.multiplayer === true,
       }
     },
-    savePermissions(phase, multiplayer, dinoPhase = false, ocPhase = false) {
+    savePermissions(phase, multiplayer) {
       return write('sprunkivr_controls', {
-        phase: phase === true,
-        ...(dinoPhase ? { dinoPhase: dinoPhase === true } : {}),
-        ...(ocPhase ? { ocPhase: ocPhase === true } : {}),
+        allPhase: phase === true,
         multiplayer: multiplayer === true,
       })
     },
@@ -417,11 +417,20 @@ export function profiles(doc = document, target = '') {
       album.pack = pack
       album.mix = pack === 'dino' ? 2 : 1
       delete album.offset
+      delete album.games
       persist()
     },
-    setLineup(mix, offset = 0) {
+    setLineup(mix, offset = 0, game = '') {
       if (!Number.isInteger(mix) || mix < 1 || mix > 7) return
       const album = list[active].album
+      if (game) {
+        if (!castGames.includes(game) || !Number.isInteger(offset) || offset < 0 || offset >= 44)
+          return
+        album.games = { ...album.games, [game]: { mix, offset } }
+        persist()
+        return
+      }
+      delete album.games
       album.pack = mix & 1 || !(mix & 2) ? 'sprunki' : 'dino'
       album.mix = mix
       album.offset = Number.isInteger(offset) && offset >= 0 && offset < 44 ? offset : 0

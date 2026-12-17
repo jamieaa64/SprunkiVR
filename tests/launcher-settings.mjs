@@ -62,9 +62,9 @@ try {
   }
   assert.equal(await page.textContent('#parent-done'), 'Close')
   await tap('allow-phase2')
-  assert.deepEqual(await permissions(), { phase: true, multiplayer: false })
+  assert.deepEqual(await permissions(), { allPhase: true, multiplayer: false })
   await tap('allow-phase2')
-  assert.deepEqual(await permissions(), { phase: false, multiplayer: false })
+  assert.deepEqual(await permissions(), { allPhase: false, multiplayer: false })
   await tap('allow-phase2')
   await tap('parent-done')
   await page.waitForSelector('#hero-J')
@@ -83,7 +83,7 @@ try {
   await solve()
   assert.equal(await pressed('allow-phase2'), 'true')
   await tap('allow-multiplayer')
-  assert.deepEqual(await permissions(), { phase: true, multiplayer: true })
+  assert.deepEqual(await permissions(), { allPhase: true, multiplayer: true })
   assert.equal(await page.textContent('#parent-done'), 'Close')
   // Leaving without pressing Close must keep both choices.
   await page.reload()

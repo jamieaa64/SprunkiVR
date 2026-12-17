@@ -49,7 +49,7 @@ function sign(x: number, onward: boolean) {
   return { sprite, label }
 }
 
-export function friendsMeadow(parent: T.Group, pack: Parts['pack']) {
+export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
   const root = group(parent)
   root.name = 'Friends Meadow'
   const scenery = meadow()
@@ -140,8 +140,9 @@ export function friendsMeadow(parent: T.Group, pack: Parts['pack']) {
   crowd.name = 'Rescued friends'
 
   function visitor(slot: number) {
-    const body = pack.figure(slot)
-    body.name = pack.cards[slot].name
+    const pack = casts[Math.floor(slot / 20)]
+    const body = pack.figure(slot % 20)
+    body.name = pack.cards[slot % 20].name
     crowd.add(body)
     const bubble = new T.Sprite(chat)
     root.add(bubble)
@@ -157,7 +158,7 @@ export function friendsMeadow(parent: T.Group, pack: Parts['pack']) {
     // needed for the same friend, and only this run's guests are visible.
     for (const a of cast) a.body.visible = a.bubble.visible = a.shade.visible = false
     const groups = Math.max(1, Math.floor(slots.length / 2))
-    const rows = Math.min(5, Math.ceil(groups / 6) + (groups > 2 ? 1 : 0))
+    const rows = Math.min(6, Math.ceil(groups / 6) + (groups > 2 ? 1 : 0))
     let i = 0
     for (let row = 0; row < rows; row++) {
       const start = Math.floor((groups * row) / rows)

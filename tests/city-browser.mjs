@@ -37,7 +37,7 @@ try {
   await tool('build')
   // The third starting workplace lets the town grow past six residents.
   await p.waitForFunction(() =>
-    /[6-9] Sprunkis/.test(document.querySelector('#city-ledger').textContent),
+    /[6-9] neighbours/.test(document.querySelector('#city-ledger').textContent),
   )
   await p.waitForFunction(
     () => Number(document.querySelector('#city-ledger span').textContent.slice(1)) >= 100,
@@ -97,7 +97,7 @@ try {
   await tool('build')
   assert.match(await p.textContent('#city-ledger'), /9 beds/)
   await tool('land')
-  assert.match(await p.textContent('#score'), /12 Sprunkis/)
+  assert.match(await p.textContent('#score'), /12 neighbours/)
   await tool('build')
   await shot('city-grown')
   await tool('travel')

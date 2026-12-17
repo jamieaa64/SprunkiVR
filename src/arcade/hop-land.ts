@@ -1,3 +1,4 @@
+import { futureStage, rooftop } from './hop-future'
 import * as T from 'three'
 import { ball, box, bake, disk, group, note, pine, skies } from './common'
 import { crossings, meadowBank, platform, terrainLinks, upper } from './hop-platforms'
@@ -110,6 +111,7 @@ export function hopLand(world: T.Group) {
     day = group(world),
     dark = group(world)
   const { animate, launch } = crossings(world)
+  const future = futureStage(world)
   skies(day)
   eclipse(dark)
   const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
@@ -132,7 +134,8 @@ export function hopLand(world: T.Group) {
     for (const [i, [a, b, y]] of islands.entries()) {
       const x = (a + b) / 2,
         w = b - a
-      if (biome) platform(land, biome, i, x, y, w, rest, act)
+      if (biome >= 5) rooftop(group(land, x, y, 0), w, biome === 5, act)
+      else if (biome) platform(land, biome, i, x, y, w, rest, act)
       else {
         meadowBank(land, x, y, w)
         for (let k = 0; k / 3 <= w - 0.31; k++) {
@@ -163,7 +166,7 @@ export function hopLand(world: T.Group) {
         crystals(land, treeX, y, -0.79, size * 0.78)
         continue
       }
-      if (biome === 4) continue
+      if (biome >= 4) continue
       if (biome === 2) {
         if (i && i !== rest && (i + act) % 2 === 0) continue
         cycad(land, treeX, y, size)
@@ -190,9 +193,10 @@ export function hopLand(world: T.Group) {
       note(land, '#fff9ed', x + 0.42, y + 1.76, -0.19, 1.05)
     }
     for (const [a, b, y] of high) upper(land, biome, a, b, y)
+    future.build(land, biome, act, links)
     if (biome === 2) fossilFalls(land, act === 2)
-    else if (biome > 2) backdrop(land, biome === 3)
-    else
+    else if (biome === 3 || biome === 4) backdrop(land, biome === 3)
+    else if (biome < 2)
       for (let j = 0; j < 38; j++) {
         const x = j * 1.65 - 8
         ball(
@@ -223,10 +227,14 @@ export function hopLand(world: T.Group) {
   return {
     notes,
     build,
-    animate,
+    animate(route: ReturnType<typeof course>, time: number) {
+      animate(route, time)
+      future.pose(time)
+    },
     launch,
     scroll(x: number) {
       day.position.x = dark.position.x = x
+      future.scroll(x)
     },
   }
 }

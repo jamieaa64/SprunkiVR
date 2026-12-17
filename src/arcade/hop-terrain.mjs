@@ -12,6 +12,10 @@ const layouts = [
   ['hill', 'climb', 'down', 'run', 'pit', 'down', 'climb', 'down'],
   ['hill', 'glide', 'run', 'down', 'pit', 'run', 'pit', 'hill'],
   ['glide', 'run', 'pit', 'hill', 'run', 'glide', 'run', 'pit'],
+  ['dash', 'run', 'moon', 'hill', 'moon', 'dash', 'run', 'hill'],
+  ['moon', 'dash', 'run', 'hill', 'run', 'moon', 'dash', 'pit'],
+  ['jet', 'down', 'block', 'run', 'down', 'block', 'jet', 'down'],
+  ['block', 'jet', 'down', 'down', 'block', 'run', 'jet', 'down'],
 ]
 
 const widths = {
@@ -25,6 +29,7 @@ const widths = {
   jet: 2.86,
   climb: 1.05,
   glide: 4.8,
+  dash: 4.6,
 }
 
 const round = (n) => Math.round(n * 100) / 100
@@ -44,6 +49,10 @@ export function terrain(level, roll) {
     [4, 5],
     [4, 5],
     [2, 3],
+    [1, 2],
+    [0, 1],
+    [1, 2],
+    [4, 5],
   ][level - 1]
   if (roll() < 0.5) [kinds[a], kinds[b]] = [kinds[b], kinds[a]]
   const spans = kinds.map((kind) => round(widths[kind] * (0.91 + roll() * 0.15)))
@@ -66,7 +75,7 @@ export function terrain(level, roll) {
     const end = i === 7 ? 38.2 : round(x + spans[i])
     const rise = 0.86 + roll() * 0.42
     let y = floor
-    if (kind === 'hill') y = level === 10 ? 1.46 : Math.min(2.18, floor + rise)
+    if (kind === 'hill') y = level === 10 || level === 12 ? 1.46 : Math.min(2.18, floor + rise)
     if (kind === 'down') y = Math.max(-0.32, floor - rise)
     if (kind === 'retry') y += 0.64
     if (kind === 'pit') y += roll() * 0.74 - 0.34
@@ -79,6 +88,7 @@ export function terrain(level, roll) {
     if (level === 10 && kind === 'pit' && i < 7) y = Math.max(y, -0.08)
     if (i + 2 === rest && level === 6) y = Math.min(y, 1.7)
     if (i + 2 === rest && level === 8) y = Math.min(y, 2.25)
+    if (level >= 13 && i === 5) y = Math.min(1.09, y)
     if (i === 7) y = 1.62
     else y = round(Math.min(3.45, y))
     if (kind === 'moon') bridges.push([x, end, floor])

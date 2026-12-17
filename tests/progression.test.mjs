@@ -10,6 +10,7 @@ import {
   rescueHistory,
   meadowGuests,
   validHistory,
+  validRun,
 } from '../src/arcade/hop-course.mjs'
 import { rollOrb, runProgress, xpGoal } from '../src/arcade/blaster-xp.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
@@ -17,6 +18,9 @@ import { validMessage } from '../src/social/protocol.mjs'
 test('each seeded Hop campaign can be repeated, with all nineteen rescues and safe jumps', () => {
   assert.deepEqual(course(17, 2), course(17, 2))
   assert.notDeepEqual(course(17, 1).islands, course(18, 1).islands)
+  // This particular second-act shelf once sat above the launch pad.
+  const works = course(872068, 14)
+  assert.ok(works.high.at(-1)[1] < works.vents.at(-1)[0] - 0.97)
   for (let seed = 1; seed < 1000000; seed += 271) {
     const cast = new Set()
     for (let level = 1; level <= levelCount; level++) {
@@ -34,6 +38,10 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
         const [, prev, top] = high[i - 1]
         const flight = (8.55 + Math.sqrt(8.55 ** 2 - 36 * (h - top))) / 18
         assert.ok(b > a && a > prev && a - prev + 0.8 < 4.45 * (level >= 9 ? 1.25 : flight))
+      }
+      if (level >= 13) {
+        assert.ok(high.length >= 2)
+        assert.ok(high.at(-1)[1] < vents.at(-1)[0] - 0.97)
       }
       assert.equal(islands.length, 9)
       assert.equal(flags.length, 3)
@@ -70,7 +78,8 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
         // Leave room for the patrol on descent, including a glide or jet launch.
         const rise = h - top + (patrols.has(i) ? 0.84 : 0)
         const v = kind === 'jet' ? 12.3 : 8.55
-        const flight = kind === 'glide' ? 1.45 : (v + Math.sqrt(v * v - 36 * rise)) / 18
+        const flight =
+          kind === 'glide' || kind === 'dash' ? 1.45 : (v + Math.sqrt(v * v - 36 * rise)) / 18
         assert.ok(a - prev + 1 < 4.45 * flight, [level, kind, a - prev, rise])
       }
     }
@@ -80,7 +89,11 @@ test('each seeded Hop campaign can be repeated, with all nineteen rescues and sa
 
 test('the meadow includes only actual rescues from each act, including repeat friends', () => {
   const guardians = [4, 18, 11, 7, 10]
-  const history = [65, 32, 64, 0, 0, 0, 0, 0, 0]
+  const old = [2, 42, 4, 3, 8, 0, 4, 0, 66, 0, 65, 32, 64, 0, 0, 0, 0, 0, 0, 1]
+  assert.ok(validRun(old))
+  assert.ok(!validRun(old.with(2, 12)))
+  const history = rescueHistory(old)
+  assert.deepEqual(history, [65, 32, 64, ...Array(levelCount - 4).fill(0)])
   const patrol = (level, i) => [...course(42, level, guardians).patrols.values()][i]
   assert.ok(validHistory(history, 4, 4))
   assert.deepEqual(meadowGuests(42, guardians, history, 4, 66), [
@@ -197,9 +210,9 @@ test('patrol types and both bosses in every world have distinct movement pattern
   const patrols = ['walk', 'rush', 'float', 'spring']
   assert.equal(new Set(patrols.map((k) => signature((t) => patrolMotion(k, t)))).size, 4)
   const fights = new Set()
-  for (let biome = 0; biome < 5; biome++)
+  for (let biome = 0; biome < levelCount / 2; biome++)
     for (const act of [1, 2]) fights.add(signature((t) => bossMotion(biome, act, t)))
-  assert.equal(fights.size, 10)
+  assert.equal(fights.size, levelCount)
 })
 
 test('guardians use equipped Phase 2 slots and prefer Triceratops in Fossil Falls', () => {
@@ -207,11 +220,11 @@ test('guardians use equipped Phase 2 slots and prefer Triceratops in Fossil Fall
     for (let offset = 0; offset < 44; offset++) {
       const cards = lineup(mask, offset)
       const guardians = guardianSlots(cards)
-      assert.equal(new Set(guardians).size, 5)
+      assert.equal(new Set(guardians).size, levelCount / 2)
       assert.ok(guardians.every((i) => i >= 0 && i < 19))
       const tri = cards.findIndex((c) => c.pack === 'dino' && c.index === 1)
       if (tri >= 0) assert.equal(guardians[2], tri)
-      for (let level = 1; level < 11; level += 2) {
+      for (let level = 1; level <= levelCount; level += 2) {
         const route = course(200 + offset, level, guardians)
         assert.ok(![...route.patrols.values()].includes(route.guardian))
       }

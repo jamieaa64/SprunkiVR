@@ -1,9 +1,12 @@
 // The saved flags belong to the player. Parental permissions belong to the browser.
 export const packFlags = { sprunki: 1, dino: 2, 'oc-deluxe': 4 }
-export function selectedPacks(album, available) {
-  const saved = album.mix || packFlags[album.pack]
+export const castGames = ['hop', 'blaster', 'city', 'bakery']
+export function selectedPacks(album, available, game) {
+  const saved = album.games?.[game]?.mix ?? album.mix ?? (album.pack === 'dino' ? 2 : available)
   return saved & available || packFlags.sprunki
 }
+
+export const castOffset = (album, game) => album.games?.[game]?.offset ?? album.offset ?? 0
 
 // Keep the 19 gameplay slots and boss stable for game logic and co-op.
 // Only the lookup of a slot's real model, audio and rewards changes.

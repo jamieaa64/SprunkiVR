@@ -65,7 +65,7 @@ try {
         'E',
       )
       const frame = game.pack()
-      const id = course(frame[121], frame[122], guardianSlots(pack.cards)).patrols.get(1)
+      const id = course(frame.at(-7), frame.at(-6), guardianSlots(pack.cards)).patrols.get(1)
       const listener = role === 'host' ? 6 : 15
       game.music()
       await ready()

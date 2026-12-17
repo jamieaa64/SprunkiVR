@@ -1,5 +1,5 @@
 import { cardStatus, packs, packNames, level, ranks } from './characters/packs.mjs'
-import { packFlags, selectedPacks } from './characters/lineup.mjs'
+import { castOffset, packFlags, selectedPacks } from './characters/lineup.mjs'
 import type { Pack, CastPack } from './characters/resources'
 import type { profiles } from './social/saves.mjs'
 
@@ -132,6 +132,15 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     foil = false
     change()
   }
+  const games =
+    __GAME__ === 'all'
+      ? [
+          ['hop', 'Meadow Hop'],
+          ['blaster', 'Blaster'],
+          ['city', 'City'],
+        ]
+      : [[__GAME__, 'Choose your cast']]
+  let game = games[0][0]
   let mixing = false
   let lastPack = false
   function paint(permissions: number, available: number, shared: boolean) {
@@ -146,8 +155,9 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     const rare = allowed && grade(index) === 2
     const canFlip = allowed && !!grade(index) && (index !== 19 || key === 'sprunki')
     const dark = canFlip && foil
-    const mask = selectedPacks(saved, available)
-    const active = mask === packFlags[key]
+    const mask = selectedPacks(saved, available, game)
+    const offset = castOffset(saved, game)
+    const active = games.every(([id]) => selectedPacks(saved, available, id) === packFlags[key])
     targets.length = 0
     c.clearRect(0, 0, 1200, 744)
     box(7, 6, 1186, 728, 46, ink)
@@ -216,24 +226,41 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
         rare ? '#6e379b' : ink,
       )
     if (mixing) {
-      label('Other Games', 825, 68, 650, 46, cream)
-      label('Choose one or more packs to play together.', 825, 126, 646, 28, cream, 600)
+      label('Game packs', 825, 64, 650, 43, cream)
+      const width = 678 / games.length
+      games.forEach(([id, title], i) => {
+        button(
+          'packs-' + id,
+          title,
+          493 + i * width,
+          105,
+          width - 14,
+          68,
+          game === id ? gold : cream,
+          () => {
+            game = id
+            lastPack = false
+            change()
+          },
+        )
+        targets[targets.length - 1].pressed = game === id
+      })
       const keys = castKeys.filter((k) => available & packFlags[k])
       keys.forEach((k, i) => {
         const flag = packFlags[k]
         const on = !!(mask & flag)
-        const phase = permissions & flag ? 'Phase 1 + 2' : 'Phase 1 only'
         button(
           'mix-' + k,
-          (on ? '✓  ' : '') + castNames[k] + '   ·   ' + phase,
+          castNames[k] + (on ? '   ✓  On' : '   ·  Off'),
           493,
-          169 + i * 105,
+          194 + i * 94,
           664,
           84,
           on ? mint : cream,
           () => {
             lastPack = mask === flag
-            if (!lastPack) book.setLineup(mask ^ flag)
+            if (!lastPack)
+              book.setLineup((mask ^ flag) | (selectedPacks(saved, 7, game) & ~available), 0, game)
             change()
           },
         )
@@ -244,7 +271,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
           ? 'Keep at least one pack on.'
           : shared
             ? 'Co-op uses the host’s Sprunkis and dinosaurs.'
-            : 'Only packs with Phase 2 on appear in Hop and Blaster.',
+            : 'Choose the packs for this game.',
         825,
         502,
         656,
@@ -257,20 +284,13 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
           lastPack = false
           book.setLineup(
             mask,
-            ((saved.offset || 0) +
-              Math.floor(19 / keys.filter((k) => mask & packFlags[k]).length)) %
+            (offset + Math.floor(19 / keys.filter((k) => mask & packFlags[k]).length)) %
               (mask & 4 ? 44 : 19),
+            game,
           )
           change()
         })
-        label(
-          'Cast starts at #' + ((saved.offset || 0) + ((saved.offset || 0) >= 19 ? 2 : 1)),
-          980,
-          586,
-          314,
-          27,
-          cream,
-        )
+        label('Cast starts at #' + (offset + (offset >= 19 ? 2 : 1)), 980, 586, 314, 27, cream)
       }
       button('mix-done', 'Done', 493, 649, 664, 55, cream, () => {
         mixing = false
@@ -337,7 +357,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
       label('Play a voice to collect it. Beat a zombie for a foil.', 827, 594, 657, 26, cream, 600)
       button(
         'equip-pack',
-        (active ? '✓  ' : '') + 'Only ' + packNames[key],
+        (active ? '✓  ' : '') + packNames[key] + ' only · All games',
         493,
         628,
         328,
@@ -349,7 +369,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
         },
         33,
       )
-      button('mix-packs', 'Mix packs  ›', 839, 628, 318, 69, active ? gold : mint, () => {
+      button('mix-packs', 'Game packs  ›', 839, 628, 318, 69, active ? gold : mint, () => {
         lastPack = false
         mixing = true
         change()
@@ -411,6 +431,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
     paint,
     open() {
       mixing = false
+      game = games[0][0]
       key = book.current.album.pack === 'dino' ? 'dino' : 'sprunki'
       index = 0
       foil = false

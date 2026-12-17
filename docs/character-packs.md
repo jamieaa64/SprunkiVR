@@ -18,7 +18,7 @@ The two packs have parallel banks of 20 slots. Indices 0–18 are regular perfor
 
 ## Mixing packs
 
-[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s parental controls filter the selected banks before launching Hop or Blaster. Co-op shares only a validated built-in pack choice.
+[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s single Phase 2 switch gates Hop and Blaster. Both use the profile’s selection for that game. Hop swaps the 19 regular slots to the enabled local cast in Fossil Falls and Sunset Skies. Co-op shares only a validated built-in pack choice.
 
 ### OC Deluxe on the web
 
@@ -59,7 +59,7 @@ Create the rig once and call `rig.animate` each frame. To compare the night mode
 
 ### Add a whole pack
 
-Register a stable flag in `lineup.mjs` and update the profile validator. Give the new pack a separate Phase 2 permission that defaults to off. Check its own source indices alongside the other packs in a mixed game.
+Register a stable flag in `lineup.mjs` and update the profile validator. Use the shared Phase 2 permission. Include the new pack by default in compatible games and respect each profile’s choices. Check its own source indices alongside the other packs in a mixed game.
 
 1. Pick a permanent key. Add the pack name, card order, facts and sources to [packs.mjs](../src/characters/packs.mjs). Add an explicit model and crowd figure choice in [resources.ts](../src/characters/resources.ts). Connect the icons, recordings or synthesiser and portrait sheets.
 2. Add the pack to [the album selector](../src/album.ts). Review `packId`, profile validation and the card and foil masks in `packs.mjs`. Equip the new pack, reload, then switch profiles and back. Check which pack is selected and which cards are unlocked.

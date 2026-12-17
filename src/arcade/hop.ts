@@ -1,3 +1,4 @@
+import { gameCast, resources } from '../characters/resources'
 import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
 import { rescueParty, finishX } from './rescue'
@@ -25,6 +26,23 @@ import { friendsMeadow, meadowCamera, meadowExit } from './hop-meadow'
 import { floorAt, moveRunner } from './hop-terrain.mjs'
 import { hopLand } from './hop-land'
 
+// Keep rescue bits and co-op slots stable. Only the lookup of each
+// character changes, including its recording, foil and meadow figure.
+export function worldCasts(base: Parts['pack'], guardians: number[]) {
+  return themes.map((_, biome) => {
+    const key = biome === 2 ? 'dino' : biome === 4 ? 'oc-deluxe' : undefined
+    const first = key && base.cards.find((c) => c.pack === key)
+    if (!first || !base.mixed) return base
+    const offset = first.index > 19 ? first.index - 1 : first.index
+    const { cards } = gameCast(key === 'dino' ? 2 : 4, offset, true)
+    const from = guardianSlots(cards)[biome]
+    const to = guardians[biome]
+    ;[cards[to], cards[from]] = [cards[from], cards[to]]
+    cards[19] = base.cards[19]
+    return resources(base.key, cards, true)
+  })
+}
+
 export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const root = new T.Group()
   const world = group(root)
@@ -39,6 +57,8 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const items = pickups(world)
   const pair = room.live
   const guardians = guardianSlots(pack.cards)
+  const casts = worldCasts(pack, guardians)
+  let playing = pack
   const slot = book.active
   let boosts = 0,
     saving = false,
@@ -56,7 +76,8 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     route = course(seed, level, guardians)
     land.build(route)
     items.build(route)
-    rescue.arrange(route, friends)
+    pack = casts[route.biome]
+    rescue.arrange(route, friends, pack)
   }
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map(
     (id, i) => {
@@ -91,6 +112,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         grace: 0,
         grounded: true,
         airUsed: false,
+        dash: 0,
         queued: 0,
         safe: 0,
         checkpoint: 0,
@@ -143,7 +165,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       route.flags.find((f) => f.x === p.checkpoint)?.y ?? 0,
       pair ? p.spawn * 0.32 : 0,
     )
-    p.vx = p.vy = p.grace = p.queued = p.stride = 0
+    p.dash = p.vx = p.vy = p.grace = p.queued = p.stride = 0
     p.facing = 1
     p.landing.reset()
     p.player.root.rotation.y = 0
@@ -189,8 +211,18 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     arrival = at
     world.visible = at < 0
     if (at >= 0) {
-      garden ??= friendsMeadow(root, pack)
-      garden.gather(route.biome, meadowGuests(seed, guardians, history, level, rescue.checkpoint()))
+      garden ??= friendsMeadow(root, casts)
+      garden.gather(
+        route.biome,
+        meadowGuests(
+          seed,
+          guardians,
+          history,
+          level,
+          rescue.checkpoint(),
+          (slot, biome) => biome * 20 + slot,
+        ),
+      )
       garden.pose(time - at)
     }
     if (garden) garden.root.visible = at >= 0
@@ -340,6 +372,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       !p.airUsed &&
       p.queued > 0 &&
       route.biome >= 3 &&
+      route.biome <= 5 &&
       pos.x < 38.2
     ) {
       p.queued = 0
@@ -347,6 +380,10 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       // Limit the second arc above the highest crystals so it stays in
       // the shared camera and inside the validated co-op frame.
       if (route.biome === 3) p.vy = Math.min(8.15, Math.sqrt(Math.max(0, 36 * (7.74 - pos.y))))
+      if (route.biome === 5) {
+        p.dash = 0.31
+        p.vy = Math.max(0, p.vy)
+      }
       sound(680, 1320, 0.23)
     }
     // Account for the half-step of gravity, keeping the glide speed the
@@ -355,7 +392,14 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     p.queued -= dt
     if (input.x < 0.1) p.waitForRelease = false
     const step = clamp((p.waitForRelease ? 0 : input.x) + Number(p.right) - Number(p.left), -1, 1)
-    p.vx = T.MathUtils.damp(p.vx, step * 4.45, p.grounded ? 24 : 13, dt)
+    if (p.grounded) p.dash = 0
+    p.vx = T.MathUtils.damp(
+      p.vx,
+      step * (p.dash > 0 ? 9.4 : 4.45),
+      p.dash > 0 ? 30 : p.grounded ? 24 : 13,
+      dt,
+    )
+    p.dash = Math.max(0, p.dash - dt)
     if (Math.abs(p.vx) > 0.28) p.facing = Math.sign(p.vx)
     const x = pos.x + p.vx * dt
     const targetX =
@@ -418,9 +462,14 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     },
     title: 'Meadow Hop',
     music(stop = false) {
+      if (!stop && playing !== pack) {
+        band.leaveArcade()
+        band.arcadeMode(pack.cards, book.current.sound)
+        playing = pack
+      }
       band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
     },
-    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Seven worlds, two acts each. In Neon Circuit, jump again while moving to dash. In Robot Works, jump from a piston to reach the next roof. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
       choosing
         ? [
@@ -510,6 +559,8 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         'Jump on blue geysers',
         'Jump again in midair',
         'Jump again to glide',
+        'Jump again to dash',
+        'Jump off the pistons',
       ][route.biome]
       const hollow = route.links.find(
         (l) => l.kind === 'retry' && me.pos.x > l.x && me.pos.x < l.end && me.pos.y < l.floor,
@@ -591,7 +642,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       const fork =
         T.MathUtils.smoothstep(cameraX, first - 6, first + 1) *
         (1 - T.MathUtils.smoothstep(cameraX, last + 2, last + 8))
-      const tall = route.biome === 2 || route.biome === 3
+      const tall = route.biome === 2 || route.biome === 3 || route.biome === 6
       const approach = T.MathUtils.smoothstep(cameraX, 33, 40)
       const framing = tall ? 12.4 + 1.4 * fork : 8.8 + 4.3 * fork
       const distance = Math.max(
