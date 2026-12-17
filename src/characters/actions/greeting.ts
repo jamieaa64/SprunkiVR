@@ -1,5 +1,5 @@
 import { dinosaurCall, sampleRate } from '../../dino-audio.mjs'
-import { roarLength } from './clips.mjs'
+import { roarLength } from './roar.mjs'
 
 // A tiny toy voice for fixed lines made from pulses, breath and three
 // vowel resonances. There is no text input or external speech service.
