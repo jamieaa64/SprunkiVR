@@ -1,6 +1,6 @@
 # Working with character packs
 
-Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The preview starts silently. In OC Deluxe, playing a take synchronises the 3D performance to that recording. Pause holds the current pose and Compare shows the resting pose. Neither stops the sound. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
 
 ## Where the data lives
 
@@ -21,6 +21,8 @@ The two packs have parallel banks of 20 slots. Indices 0–18 are regular perfor
 [Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s single Phase 2 switch gates Hop and Blaster. Both use the profile’s selection for that game. Hop swaps the 19 regular slots to the enabled local cast in Fossil Falls and Sunset Skies. Co-op shares only a validated built-in pack choice.
 
 ### OC Deluxe on the web
+
+[OC Deluxe choreography](../src/characters/deluxe-motion.ts) uses the stage clock for both 16-beat phrases. The supplied project has a mix of animated costumes, stills and scripts referring to missing costumes. The 3D performances use the available poses and musical cues, with original movements for the gaps. Check both takes, then return the character to the meadow to check that moving parts reset.
 
 A regular checkout includes the [playable bank](../src/characters/oc-bank.json), compressed recordings and tray icons. Run `npm run build` and `npm run test:oc` to exercise the compiled website, the two phases and mixed games. The dashboard’s **Character packs → OC Deluxe** view works with the same files.
 

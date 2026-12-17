@@ -6,7 +6,7 @@ import { shape } from './shape'
 import { createPortrait } from './characters'
 import type { Mode, Player } from './arcade/common'
 
-import { konami } from './arcade/commands.mjs'
+import { konami } from './arcade/simon-rules.mjs'
 import { albumView, castNames, castKeys } from './album'
 import { deluxe, deluxeFigure } from './characters/deluxe'
 import { packFlags, selectedPacks } from './characters/lineup.mjs'

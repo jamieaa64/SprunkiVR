@@ -1,5 +1,7 @@
 import { commands, gallery, groups } from '../characters/actions/clips.mjs'
+import { maxMoves } from './simon-rules.mjs'
 export { commands, gallery, groups }
+export { maxMoves, validMoves, sequence, konami } from './simon-rules.mjs'
 
 // The Quest grid has two rows of three. Balance each topic across its pages
 // so a seventh animation doesn't need a whole screen to itself.
@@ -18,15 +20,6 @@ const words = new Map()
 for (const { id, name, aliases } of commands)
   for (const phrase of [name, ...aliases]) words.set(phrase.toLowerCase(), id)
 const longest = Math.max(...Array.from(words.keys(), (phrase) => phrase.split(' ').length))
-export const maxMoves = 8
-export function validMoves(moves) {
-  return (
-    Array.isArray(moves) &&
-    moves.length > 0 &&
-    moves.length <= maxMoves &&
-    moves.every((i) => Number.isInteger(i) && i >= 0 && i < commands.length)
-  )
-}
 
 // Resolve the longest phrase first so "bounce a ball" is one trick. Ignore
 // names and filler, and bound both the work and the length of a routine.
@@ -106,29 +99,4 @@ export function matchRoutine(text, assist = false) {
     if (id !== undefined) return { moves: [id], kind: 'close' }
   }
   return { moves, kind: 'miss' }
-}
-
-export const sequence = [
-  'ArrowUp',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowLeft',
-  'ArrowRight',
-  'b',
-  'a',
-]
-export function konami() {
-  const recent = []
-  return (key) => {
-    if (!key) {
-      recent.length = 0
-      return false
-    }
-    recent.push(key.length === 1 ? key.toLowerCase() : key)
-    if (recent.length > sequence.length) recent.shift()
-    return recent.length === sequence.length && recent.every((k, i) => sequence[i] === k)
-  }
 }

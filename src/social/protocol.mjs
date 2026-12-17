@@ -2,7 +2,7 @@ import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, validHisto
 import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
 import { meadowMoves } from '../characters/actions/social.mjs'
-import { validMoves } from '../arcade/commands.mjs'
+import { validMoves } from '../arcade/simon-rules.mjs'
 
 // This is a closed set of game controls. No player-supplied text, object keys,
 // browser events or commands are forwarded to the game.

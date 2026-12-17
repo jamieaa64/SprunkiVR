@@ -79,7 +79,7 @@ try {
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   await page.waitForTimeout(500)
   const { menuTap, press } = questControls(page)
-  await menuTap(896, 410)
+  await menuTap(600, 410) // Dinosaur Jam is between Vanilla and OC Deluxe.
   assert.equal(await page.getAttribute('body', 'data-game'), 'dino')
   await press(-1.1025, 1.1, -1.51)
   assert.deepEqual(await lineup(), ['Tyrannosaurus'])

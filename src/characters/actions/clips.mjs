@@ -22,8 +22,7 @@ export const rexDuration = clips.get('t-rex').duration
 // The same clock drives the footsteps, double heartbeats and character poses.
 export const lapTimes = [0.46, 1.95, 3.17, 4.16]
 export const heartbeats = [0.74, 1.9, 2.94, 4]
-export const roarAt = 3.75
-export const roarLength = 1.15
+export { roarAt, roarLength } from './roar.mjs'
 // Fraction of the ramen performance when the last noodle disappears.
 export const sighAt = 0.68
 

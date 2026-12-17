@@ -66,7 +66,7 @@ function glow(parent: T.Group, geo: T.BufferGeometry, paint: (x: number, y: numb
   return panel
 }
 
-export function microwave(head: T.Group, figure: T.Group, night: boolean) {
+export function microwave(head: T.Group, figure: T.Group, night: boolean, joints: Record<string, T.Object3D>) {
   const shell = '#b99ebd',
     trim = '#62226a',
     cream = '#ffe7dd'
@@ -122,12 +122,18 @@ export function microwave(head: T.Group, figure: T.Group, night: boolean) {
       )
     })
     oven.position.set(-64, -3, -64)
+    joints.oven = oven
     glow(head, new T.PlaneGeometry(82, 110, 12, 16), (x, y) =>
       new T.Color('#ffeaff').lerp(new T.Color('#935598'), Math.min(1, Math.hypot(x, y) / 54)),
     ).position.set(165, -10, 122)
     ball('#aba39c', 166, 79, 124, 20, 11, 5)
-    ball('#080409', 165, 81, 129, 11, 10, 4)
-    ball('#fcf5ec', 171, 85, 132, 2, 2, 2)
+    const timer = new T.Group()
+    head.add(timer)
+    timer.position.set(165, 81, 129)
+    shape(timer, '#080409', 0, 0, 0, 11, 10, 4)
+    shape(timer, '#fcf5ec', 6, 4, 3, 2, 2, 2)
+    groupShapes(timer)
+    joints.timer = timer
     // Each tooth has a separate root, lean and length in the source.
     const upper = [
       [-205, 13, 38, 5],
@@ -223,9 +229,17 @@ export function microwave(head: T.Group, figure: T.Group, night: boolean) {
     for (const x of [-130, 1]) {
       ball('#34273d', x, 15, 89, 59, 58, 12)
       ball('#fffbfb', x, 15, 92, 54, 53, 14)
-      ball('#383339', x, 15, 107, 28, 28, 6)
+      const pupil = new T.Group()
+      head.add(pupil)
+      pupil.position.set(x, 15, 107)
+      shape(pupil, '#383339', 0, 0, 0, 28, 28, 6)
+      joints[x < 0 ? 'left' : 'right'] = pupil
     }
-    box('#362238', -64, -75, 94, 28, 31, 8)
+    const mouth = new T.Group()
+    head.add(mouth)
+    mouth.position.set(-64, -75, 94)
+    shape(mouth, '#362238', 0, 0, 0, 28, 31, 8, cube)
+    joints.mouth = mouth
     const glass = new T.Group()
     head.add(glass)
     for (const x of [-134, -3]) {

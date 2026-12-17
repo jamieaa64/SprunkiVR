@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import commands from '../src/characters/actions/catalog.json' with { type: 'json' }
 import playlist from '../src/characters/oc-bank.json' with { type: 'json' }
 import { includesAsset, recordings } from '../src/targets.mjs'
 
@@ -73,7 +74,11 @@ export function gameAssets(target = 'all', includeOC = target === 'all') {
       const oc = includeOC ? ocBank(bank.files) : null
       return {
         build: { copyPublicDir: false },
-        define: { __OC_BANK__: JSON.stringify(oc), __AUDIO_FILES__: JSON.stringify(bank.urls) },
+        define: {
+          __OC_BANK__: JSON.stringify(oc),
+          __AUDIO_FILES__: JSON.stringify(bank.urls),
+          __SIMON_COMMAND_COUNT__: JSON.stringify(commands.length),
+        },
       }
     },
     async generateBundle() {

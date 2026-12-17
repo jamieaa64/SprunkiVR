@@ -97,7 +97,7 @@ type Voice = {
 
 // A short amplitude envelope lets percussion, vocals and effects react to their
 // own recorded accents without a live analyser or frame-rate dependent clock.
-function envelope(buffer: AudioBuffer, channel = 0) {
+export function envelope(buffer: AudioBuffer, channel = 0) {
   const pcm = buffer.getChannelData(channel)
   const levels = new Float32Array(Math.round(buffer.duration * 50))
   const stride = Math.round(buffer.sampleRate / 50)

@@ -1,3 +1,4 @@
+import catalog from '../src/characters/actions/catalog.json' with { type: 'json' }
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -41,6 +42,7 @@ try {
     if (!i) console.log({ bytes, gzip, sprites, requests: paths.length })
     if (!process.env.BASELINE) {
       assert.equal(sprites, 0)
+      assert.ok(!js.some((b) => b.includes(catalog[0].action)), 'Defer Simon Says catalogue')
       assert.ok(bytes < 950000)
       assert.ok(gzip < 315000)
       assert.ok(!paths.some((p) => /\.(wav|mp3)$/.test(p)))

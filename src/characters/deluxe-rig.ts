@@ -4,6 +4,7 @@ import { groupShapes, mergedShapes, shape } from '../shape'
 import { roiyBody, microwave } from './deluxe-devices'
 import { bittenStripe, costumeGradient, neonTrim, nomStem, realHead, scissorBlades, scissorCut, semiLocks } from './deluxe-details'
 import { eyes } from './eyes'
+import { deluxeMotion } from './deluxe-motion'
 import type { Walker } from './day'
 
 // Body colours follow the costumes, not the tray (several icons are props).
@@ -266,6 +267,22 @@ export function deluxeRig(number: number, night: boolean) {
         colors.setXYZ(j, colors.getX(j) * fade, colors.getY(j) * fade, colors.getZ(j) * fade)
       }
     }
+    // Reparent only the pieces just built. Their local origin becomes the
+    // axle, hinge or attachment point, so the other shapes can stay batched.
+    const joints: Record<string, T.Object3D> = {}
+    const reels: T.Group[] = []
+    let neon: T.MeshStandardMaterial | undefined
+    function pivot(start: number, x = 0, y = 0, z = 0, parent = head) {
+      const joint = new T.Group()
+      joint.position.set(x, y, z)
+      for (const piece of parent.children.slice(start)) {
+        piece.position.sub(joint.position)
+        joint.add(piece)
+      }
+      groupShapes(joint)
+      parent.add(joint)
+      return joint
+    }
     const devices = [1, 2, 4, 5, 17, 24, 32, 39, 45]
     const panel = devices.includes(n)
     const custom =
@@ -307,6 +324,7 @@ export function deluxeRig(number: number, night: boolean) {
             } else shape(head, color, 0, 0, 0, 210, 199, 204, stripe)
           }
         }
+        joints.stripes = pivot(0)
       } else if (n === 33) {
         const dome = costumeGradient(new T.SphereGeometry(1, 32, 24), -1, 1,
           night ? '#000363' : '#0007ff', night ? '#00a3a4' : '#00feff')
@@ -355,9 +373,7 @@ export function deluxeRig(number: number, night: boolean) {
         base.scale.y = 0.77
       } else ball(skin, 0, 0, 0, 204)
     }
-    const hands: T.Mesh[] = []
-    const lamps: T.Mesh[] = []
-    let rotor: T.Group | undefined
+    const first = head.children.length
     switch (n) {
       case 1: // Casi, three reels and a pull knob
         box(night ? '#514b52' : '#b9b6b1', 0, 0, 0, 202, 185, 116)
@@ -366,6 +382,7 @@ export function deluxeRig(number: number, night: boolean) {
           for (let j = -1; j <= 1; j++) {
             const x = i * 121,
               y = j * 100
+            const start = head.children.length
             if (j === 0)
               for (const s of sides) box(night ? '#ff5741' : ink, x, y, 129, 4, 38, 5, s * 0.78)
             else if (j === 1 && i === 0) tip(ink, x, y, 129, 32, 28, Math.PI)
@@ -385,10 +402,12 @@ export function deluxeRig(number: number, night: boolean) {
               )
               box(ink, x, y, 133, 3, 36, 5)
             }
+            reels.push(pivot(start, x, y))
           }
         }
         disc(ink, 0, 225, 0, 7, 49)
         ball('#06eae7', 0, 280, 0, 29)
+        joints.knob = pivot(head.children.length - 2, 0, 180)
         shape(figure, '#504e52', 0, 225, 58, 41, 45, 10, cube)
         shape(figure, night ? '#087881' : '#12dadf', 0, 225, 69, 30)
         break
@@ -437,6 +456,7 @@ export function deluxeRig(number: number, night: boolean) {
             color.setXYZ(i, value, value, value)
           }
           head.add(silver)
+          joints.tangle = pivot(head.children.length - 1)
           break
         }
         ball(skin, 0, 0, 0, 212, 212, 104)
@@ -444,13 +464,15 @@ export function deluxeRig(number: number, night: boolean) {
         for (const len of [88, 139]) {
           const hand = box(white, 0, 0, 124, 8, len / 2, 5)
           hand.geometry = cube.clone().translate(0, 1, 0)
-          hands.push(hand)
+          joints[len === 88 ? 'hour' : 'minute'] = pivot(head.children.length - 1)
+          if (len === 139) joints.minute.rotation.z = -1.64
         }
         ball(white, 0, 0, 130, 54, 54, 14)
         break
       case 3:
         if (night) {
           ring(white, 63, 96, 227, 218, 7).rotation.set(0.18, 1.37, -0.06)
+          joints.halo = pivot(first, 63, 96, 227)
           for (const s of sides) {
             eye(s, white, ink, 51)
             halfEye('#4f3555', s * 82, 2, 226, 73, 74, true, 0.29)
@@ -458,6 +480,7 @@ export function deluxeRig(number: number, night: boolean) {
           line(ink, 4, [-71, -121, 161], [-30, -112, 174], [43, -130, 160], [72, -121, 160])
         } else {
           ring(white, -80, 168, 29, 160, 10).rotation.set(1.25, -0.49, 0)
+          joints.halo = pivot(first, -80, 168, 29)
           ball('#e1b0fa', 116, 42, 160, 113, 176, 67).rotation.z = 0.34
           for (const s of sides) ball('#eb97ce', s * 116, -65, 156, 29, 11, 9)
         }
@@ -478,6 +501,7 @@ export function deluxeRig(number: number, night: boolean) {
         if (night) {
           box(white, -59, 20, 100, 27, 57, 4)
           box(white, -59, -24, 100, 49, 23, 4)
+          joints.digit = pivot(head.children.length - 2, -59)
           for (const [x, y, r, angle] of [
             [-125, 103, 6, 0.45],
             [-102, 115, 7, 0.45],
@@ -491,7 +515,10 @@ export function deluxeRig(number: number, night: boolean) {
             ball('#797479', x, y, 99, r, r * 0.57, 4).rotation.z = angle
             ball(black, x + 1, y, 102, r * 0.58, r * 0.56, 4)
           }
-        } else for (const side of sides) box('#00ff01', side * 66, 0, 101, 21, 55, 4)
+        } else for (const s of sides) {
+          box('#00ff01', s * 66, 0, 101, 21, 55, 4)
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 1)
+        }
         break
       }
       case 17:
@@ -540,6 +567,7 @@ export function deluxeRig(number: number, night: boolean) {
               ring(red, s * 81, 1, 139, 69, 5)
               box(red, 81 * s, 0, 138, 62, 3, 4)
             }
+            joints.screen = pivot(head.children.length - 4)
             line(red, 4, [-98, -86, 138], [5, -110, 138], [91, -86, 138])
             line(red, 4, [-146, -158, 140], [0, 0, 140], [144, 158, 140])
           }
@@ -554,12 +582,14 @@ export function deluxeRig(number: number, night: boolean) {
           box('#002942', 0, 0, 145, 32, 30, 3)
           box(skin, 0, 0, 149, 25, 24, 3)
           for (const s of sides) halfEye(white, 93 * s, 13, 143, 63, 65, false, s * 0.32)
+          joints.screen = pivot(head.children.length - 2, 0, 13)
           line(white, 4, [-56, -90, 140], [7, -102, 140], [75, -100, 140], [139, -88, 140])
           line(white, 4, [38, -102, 140], [71, -121, 140], [118, -133, 140], [139, -88, 140])
           line(white, 3, [104, -114, 140], [117, -115, 140], [128, -114, 140])
         } else {
           for (const s of sides) {
             box(glow, s * 76, 10, 137, 18, 62, 8)
+            joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 1, 0, 10)
             for (const j of sides) box(edge, s * 176, j * 169, -35, 72, 57, 52, s * j * 0.4)
           }
           line(glow, 9, [-81, -63, 137], [-45, -100, 137], [45, -100, 137], [81, -63, 137])
@@ -567,11 +597,12 @@ export function deluxeRig(number: number, night: boolean) {
         break
       }
       case 5:
-        microwave(head, figure, night)
+        microwave(head, figure, night, joints)
         break
       case 6:
         line(ink, 6, [-180, 65, 71], [-203, 0, 55], [-182, -63, 68])
         ball(gold, 207, -21, 16, 41)
+        joints.knob = pivot(head.children.length - 1, 180, -21)
         for (let i = -2; i < 3; i++) box(white, -196, i * 24, 64, 10, 6, 8)
         break
       case 7:
@@ -579,11 +610,13 @@ export function deluxeRig(number: number, night: boolean) {
         box('#2946ff', 0, 85, 82, 204, 15, 147)
         line('#42424f', 20, [-168, -359, 77], [-43, -265, -95], [173, -80, -72], [210, 13, 0])
         ball('#383546', -182, -362, 79, 32)
+        joints.arm = pivot(head.children.length - 2, 210, 13)
         break
       case 8:
         for (const s of sides) {
           eye(s, night ? black : white, black, 0)
           box(night ? rust : ink, s * 82, 0, 217, night ? 19 : 18, night ? 19 : 18, 5, 0.785)
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 1, s * 82, 0, 214)
           if (!night) halfEye('#2c5995', s * 82, 17, 201, 73, 60, true, -s * 0.06)
         }
         if (night) {
@@ -613,6 +646,7 @@ export function deluxeRig(number: number, night: boolean) {
         for (let i = 0; i < 4; i++) disc('#ff80dc', -31 + i * 6, 213 + i * 32, 0, 21, 7)
         for (let i = 0; i < 2; i++)
           disc('#ff80dc', 30 + 51 * i, 325 - 16 * i, 0, 21, 8).rotation.z = 1.29
+        joints.straw = pivot(first, -38, 150)
         for (const s of sides) {
           if (night) {
             // The two eyes on each fin rest on its broad front surface.
@@ -636,7 +670,7 @@ export function deluxeRig(number: number, night: boolean) {
             box('#15bdeb', s * (151 + i * 32), -94 - i * 84, 49, 26, 26, 25, 0.35)
         }
         break
-      case 10:
+      case 10: {
         // Hat Man's white face sits inside a green rim, with the hat behind it.
 
         ball(white, night ? 14 : 0, -3, 52, night ? 193 : 180, 187, 130)
@@ -678,8 +712,10 @@ export function deluxeRig(number: number, night: boolean) {
             [65, -85, 187],
           )
         }
-        rotor = new T.Group()
+        const rotor = new T.Group()
+        joints.hat = rotor
         rotor.position.set(-123, 116, -91)
+        rotor.rotation.z = 0.63
         head.add(rotor)
         // Curve the floppy brim up on both sides, away from the eyes.
         const brim = new T.CylinderGeometry(333, 342, 76, 48, 3)
@@ -698,9 +734,10 @@ export function deluxeRig(number: number, night: boolean) {
         groupShapes(rotor)
         if (night) for (const m of rotor.children) if (m instanceof T.Mesh) shade(m, 194)
         break
-
+      }
       case 11:
         crown(ink)
+        joints.hat = pivot(first, 0, 151)
         for (const s of sides) {
           if (night) {
             ball(black, s * 83, 0, 168, 77, 77, 43)
@@ -718,6 +755,7 @@ export function deluxeRig(number: number, night: boolean) {
         const c = n === 12 ? '#ff2b32' : '#267dd3'
         ball(c, 0, 142, -17, 195, 105, 185)
         ball(c, n === 12 ? 80 : 0, 107, 135, n === 12 ? 208 : 190, 15, 145)
+        joints.peak = pivot(head.children.length - 1, 0, 107, 135)
         if (n === 12) {
           for (const s of sides)
             line('#aa1320', 4, [s * 17, 249, 0], [s * 80, 204, 118], [s * 89, 124, 164])
@@ -764,6 +802,7 @@ export function deluxeRig(number: number, night: boolean) {
                 s * 0.82
         }
         ball('#5a422f', 228, 100, 0, 43, 66, 40)
+        joints.cone = pivot(head.children.length - 1, 228, 166)
         line(
           '#172927',
           6,
@@ -818,6 +857,7 @@ export function deluxeRig(number: number, night: boolean) {
           ])
             shape(note, black, x, y, 0, w, h, 1, cube)
           groupShapes(note)
+          joints.note = pivot(head.children.length - 4, -120, 76, 234)
           for (const s of sides) {
             ball('#73312c', s * 165, 223, 17, 26, 62, 14).rotation.z = -s * 0.32
             shape(figure, '#733a38', s * 41, 153 + 89 * s, 47 - 11 * s, 24, 61, 14).rotation.z =
@@ -827,11 +867,13 @@ export function deluxeRig(number: number, night: boolean) {
         }
         box(white, -100, 0, 213, 95, 89, 6, 0.27)
         ball(gold, -100, 76, 227, 14)
+        joints.note = pivot(head.children.length - 2, -100, 76, 220)
         box(white, 78, 153, 87, 73, 52, 6, -0.5)
         break
       case 15:
         tip('#bb8549', 126, 203, -25, 65, 92, -0.54)
         ball(skin, 78, 162, 64, 92)
+        joints.scoop = pivot(first, 78, 162, 64)
         break
       case 16:
         if (side < 0)
@@ -915,6 +957,7 @@ export function deluxeRig(number: number, night: boolean) {
               [s * 137, -55],
             ])
             for (const j of sides) box('#ef813d', s * 241, j * 39, 34, 55, 4, 4, j * s * 0.32)
+            joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 3, s * 137)
             if (night) continue
           }
           ball(white, s * 76, 2, 185, 69, 77, 27)
@@ -941,19 +984,23 @@ export function deluxeRig(number: number, night: boolean) {
           shape(float, '#ed7b18', 151, 48, 71, 20, 8, 12)
           shape(float, rubber, -3, 0, 107, 113, 35, 30)
           groupShapes(float)
+          joints.float = float
         } else {
           box('#75f976', 0, 58, 219, 244, 60, 12)
           box(white, 160, 22, 235, 66, 97, 22)
           box(steel, 160, 22, 261, 53, 79, 8)
           box('#d8d8d8', 160, 61, 270, 52, 39, 4)
+          joints.scan = pivot(head.children.length - 1, 160, 61)
           disc(ink, -155, 145, 5, 7, 92)
           ball('#75f976', -155, 242, 5, 44)
+          joints.aerial = pivot(head.children.length - 2, -155, 92)
         }
         break
       }
       case 19:
         line(red, 59, [-245, 62, 0], [-139, 162, 0], [0, 190, 0], [139, 162, 0], [245, 62, 0])
         for (const s of sides) box(red, s * 201, 81, 20, 69, 63, 92, s * 0.78)
+        joints.receiver = pivot(first, 0, 146)
         for (let j = 0; j < 9; j++)
           ring(night ? ink : steel, -222, -79 + j * 23, 0, 38, 5).rotation.x = 1.08
         if (night) {
@@ -975,6 +1022,7 @@ export function deluxeRig(number: number, night: boolean) {
           ring(steel, 88, 0, 218, 29, 5)
           for (let j = 0; j < 9; j++)
             ring(steel, 88 + 60 * Math.sin(0.698 * j), 60 * Math.cos(0.698 * j), 211, 11, 4)
+          joints.dial = pivot(head.children.length - 10, 88)
           shape(figure, black, 0, 204, 59, 45, 40, 23, cube)
           for (const s of sides)
             shape(figure, rust, s * 39, 214, 68, 6, 43, 8, cube).rotation.z = s * 0.42
@@ -988,6 +1036,7 @@ export function deluxeRig(number: number, night: boolean) {
           for (let i = 0; i < 8; i++)
             shape(dial, white, 36 * Math.sin(i * 0.785), 36 * Math.cos(i * 0.785), 8, 7)
           groupShapes(dial)
+          joints.dial = dial
         }
         break
       case 20:
@@ -1023,6 +1072,7 @@ export function deluxeRig(number: number, night: boolean) {
         ])
         line(ink, 15, [38, -364, 0], [171, -395, 0], [152, -324, 0], [287, -365, 0])
         tip(ink, 287, -365, 0, 42, 62, -1.9)
+        joints.tail = pivot(head.children.length - 2, 38, -364)
         break
       case 21:
       case 41:
@@ -1031,6 +1081,7 @@ export function deluxeRig(number: number, night: boolean) {
             ball(skin, s * 140, -86, -87, 87, 258, 55).rotation.z = -s * 0.31
             ball(skin, s * 55, 240, 0, 51, 103, 27).rotation.z = -s * 0.8
             line('#67842f', 4, [0, 188, 24], [s * 82, 265, 24])
+            joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 2, 0, 188)
           }
         }
         if (n === 21) {
@@ -1048,6 +1099,7 @@ export function deluxeRig(number: number, night: boolean) {
             )
 
             ball('#ff9767', 40, 97, 120, 60, 75, 19)
+            joints.bud = pivot(head.children.length - 1, 40, 97, 120)
             cut('#212825', 40, 62, [
               [16, 131],
               [-136, 58],
@@ -1062,6 +1114,7 @@ export function deluxeRig(number: number, night: boolean) {
           } else {
             ball('#67c015', -106, 92, 168, 69, 180, 31).rotation.z = -0.75
             line(white, 4, [-212, -24, 193], [-110, 92, 200], [4, 218, 193])
+            joints.leaf = pivot(head.children.length - 2, 4, 218, 193)
           }
         } else {
           for (let k = 0; k < 6; k++)
@@ -1087,6 +1140,7 @@ export function deluxeRig(number: number, night: boolean) {
           ])
           ball(black, -63, 2, 82, 107, 110, 51)
           ball(white, -40, 2, 134, 17, 57, 8)
+          joints.display = pivot(head.children.length - 1, 0, 2)
           box(black, -117, -4, 57, 49, 101, 16)
           for (const s of sides) ball(steel, -169, s * 25, 3, 41, 43, 42)
           box('#6b4237', 68, -300, 72, 104, 19, 23, 0.48)
@@ -1097,17 +1151,19 @@ export function deluxeRig(number: number, night: boolean) {
           const earX = n === 22 && night ? 181 : 146
           ball(skin, s * earX, 107, -51, 129, 129, 73)
           ball(n === 30 ? white : '#6fdcbd', s * (earX + 11), 109, -7, 83, 89, 51)
+          if (n === 22) ring('#448e83', s * (night ? 193 : 158), 122, 9, 81, 6)
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - (n === 22 ? 3 : 2), s * earX, 107)
           if (n === 22) ball(skin, s * 154, -94, -6, 67, 41, 39)
         }
         if (n === 30) {
           box(black, 0, 0, 160, 187, 111, 52)
           for (const s of sides) ball(white, 185 * s, 0, 108, 44, 44, 28)
           for (const s of sides) ball(white, s * 68, 3, 214, 23, 69, 12)
+          joints.display = pivot(head.children.length - 2, 0, 3)
         } else {
           disc('#824036', 0, -205, 0, 91, 22)
           ball('#f8b7c0', 0, -221, 97, 35)
           for (const s of sides) {
-            ring('#448e83', s * (night ? 193 : 158), 122, 9, 81, 6)
             for (let i = 0; i < 3; i++)
               ball(skin, s * (174 + i * 6), -58 - i * 31, 19, 54 - i * 6, 28, 49)
             if (night) {
@@ -1132,6 +1188,7 @@ export function deluxeRig(number: number, night: boolean) {
         if (night) {
           ball('#a3a3a3', 89, 0, 178, 77, 76, 40)
           ball(black, 85, 0, 216, 23, 23, 8)
+          joints.pupil = pivot(head.children.length - 1, 85)
           line(black, 3, [58, 108, 163], [91, 109, 149], [122, 91, 137])
           line(black, 4, [-40, -132, 154], [0, -119, 168], [40, -132, 154])
           break
@@ -1155,6 +1212,7 @@ export function deluxeRig(number: number, night: boolean) {
         for (const s of sides) {
           ball(white, s * 79, 0, 164, 64, 68, 31)
           ball(night ? rust : ink, s * 79, 0, 192, night ? 12 : 24)
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 1, s * 79)
           if (night) ring(red, s * 79, 0, 197, 27, 5)
         }
         halfEye(red, 86, 0, 205, 65, 45, false)
@@ -1173,7 +1231,7 @@ export function deluxeRig(number: number, night: boolean) {
         ])
         box(ink, 0, -102, 184, 4, 18, 4)
         break
-      case 25:
+      case 25: {
         base.scale.x = base.scale.z = 1.36
         if (night) {
           for (const s of sides) {
@@ -1185,10 +1243,12 @@ export function deluxeRig(number: number, night: boolean) {
           box(steel, 0, 310, 0, 3, 151, 3)
         }
         ball('#e6ac4a', -32, 130, 55, 166, 72, 148).rotation.z = -0.18
-        ring('#765121', 0, -287, 0, 100, 9).rotation.x = 1.57
+        // Keep the stack on the body when the palm and weights sway.
+        shape(figure, '#765121', 0, 196, 0, 1, 1, 1, new T.TorusGeometry(80, 7, 8, 32)).rotation.x = 1.57
         for (let j = 0; j < 5; j++)
-          disc(['#d68021', '#7bb02e', '#6a3212', gold, '#ffcf70'][j], 0, -444 + 36 * j, 0, 157, 21)
-        rotor = new T.Group()
+          shape(figure, ['#d68021', '#7bb02e', '#6a3212', gold, '#ffcf70'][j], 0, 71 + 29 * j, 0, 126, 17, 126, cylinder)
+        const rotor = new T.Group()
+        joints.rotor = rotor
         head.add(rotor)
         for (const s of sides) {
           shape(rotor, gold, s * 233, -80, 0, 11, 95, 11, cylinder)
@@ -1200,10 +1260,12 @@ export function deluxeRig(number: number, night: boolean) {
         for (let i = -1; i < 3; i++)
           ball('#99cb17', 112 + i * 41, 267, 0, 37, 88, 33).rotation.z = i * 0.94
         break
+      }
       case 26:
         for (const s of sides) {
           line(skin, 14, [s * 91, 159, 0], [s * 142, 304, 0], [s * 217, 209, 0])
           ball(skin, s * 217, 209, 0, 31)
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 2, s * 91, 159)
           for (let i = 0; i < 3; i++)
             tip(skin, s * (186 - 39 * i), -66 - 55 * i, 0, 63, 93, -s * (1.22 + i * 0.62))
         }
@@ -1212,6 +1274,7 @@ export function deluxeRig(number: number, night: boolean) {
         else ring(white, 0, 0, -12, 206, 5)
         break
       case 27: {
+        const bodyStart = figure.children.length
         neonTrim(head, figure)
         const trim = '#8b8a90'
         // Straight segments and sharp elbows keep the wires angular.
@@ -1247,10 +1310,19 @@ export function deluxeRig(number: number, night: boolean) {
               Math.atan2(v - y, u - x))
           }
         }
+        line(trim, 10, [-37, -122, 163], [0, night ? -99 : -142, night ? 183 : 152], [37, -122, 163])
+        // Only the trim changes colour. Never tint a shared stage material.
+        if (!night) {
+          neon = new T.MeshStandardMaterial({ vertexColors: true })
+          for (const section of [pivot(first), pivot(bodyStart, 0, 0, 0, figure)]) {
+            const mesh = section.children[0] as T.Mesh
+            mesh.material = neon
+          }
+        }
         break
       }
       case 28:
-        scissorBlades(head, night)
+        scissorBlades(head, night, joints)
         for (const s of sides) {
           for (const j of [0, 1]) ring('#80b8f7', s * (195 - 91 * j), -92 - 98 * j, -24, 57, 11)
           ball('#37343b', s * 206, 56, 38, 10)
@@ -1263,6 +1335,7 @@ export function deluxeRig(number: number, night: boolean) {
         disc('#842acf', 0, 299, 0, 24, 43)
         for (const s of sides) box('#c30000', s * 53, 328, 0, 39, 28, 14, s * 0.12)
         box('#ad18f7', 0, 311, 0, 26, 32, 23)
+        joints.propeller = pivot(head.children.length - 3, 0, 311)
         cut('#f4d1ea', 186, 9, [
           [-27, -88], [27, -88], [0, -106],
         ])
@@ -1272,6 +1345,8 @@ export function deluxeRig(number: number, night: boolean) {
         }
         break
       case 31:
+        // Give the tips clearance as they pass the front of the neck.
+        if (!night) face.position.z = 40
         semiLocks(head, night)
         for (const s of sides) {
           if (night) ball('#020106', s * 88, 0, 187, 79, 80, 40)
@@ -1290,7 +1365,9 @@ export function deluxeRig(number: number, night: boolean) {
         for (let i = 0; i < 3; i++) {
           const y = 159 - i * 159
           ring(ink, 0, y, 116, 69, 12)
-          lamps.push(ball([red, gold, '#58da44'][i], 0, y, 127, 62, 62, 23))
+          const lamp = ball([red, gold, '#58da44'][i], 0, y, 127, 62, 62, 23)
+          lamp.material = lamp.material.clone()
+          joints[['stop', 'slow', 'go'][i]] = pivot(head.children.length - 1, 0, y, 127)
           for (const s of sides)
             cut(night ? '#93411b' : '#ee9835', -8, 76, [
               [s * 120, y + 51],
@@ -1313,6 +1390,7 @@ export function deluxeRig(number: number, night: boolean) {
           eye(-1, '#a81121', black, 29)
           ball('#edacb0', 90, 0, 178, 77, 77, 40)
           ball('#367a8b', 46, 0, 210, 24, 24, 11)
+          joints.lens = pivot(head.children.length - 1, 46, 0, 210)
           for (let k = -1; k < 2; k++) streak(-83 + 32 * k, -58, 192, 105 + 56 * (k + 1))
           halfEye(black, 56, -140, 168, 45, 47, true, -0.29)
           line(light, 6, [20, -126, 184], [45, -108, 186], [74, -106, 184])
@@ -1323,6 +1401,7 @@ export function deluxeRig(number: number, night: boolean) {
         } else {
           ball(white, 86, 3, 176, 82, 81, 42)
           ball('#68e4fb', 86, 3, 211, 54, 55, 17)
+          joints.lens = pivot(head.children.length - 1, 86, 3, 211)
         }
         break
       case 34:
@@ -1350,6 +1429,7 @@ export function deluxeRig(number: number, night: boolean) {
               29,
               29,
             ).rotation.z = s * 0.28
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - 4, s * 155, 102)
           ball('#fb4852', s * 170, 88, -13, 68)
           ball(gold, s * 112, 163, 94, 78, 34, 59).rotation.z = -s * 0.73
           ring('#bb7312', s * 116, 170, 154, 14, 4)
@@ -1363,6 +1443,13 @@ export function deluxeRig(number: number, night: boolean) {
       case 43:
         for (const s of sides) {
           ear(s, skin)
+          if (n === 43)
+            cut('#bf8b50', 24, 30, [
+              [s * 89, 165],
+              [s * 219, 220],
+              [s * 192, 66],
+            ])
+          joints[s < 0 ? 'left' : 'right'] = pivot(head.children.length - (n === 43 ? 3 : 2), s * 126, 116)
           if (n === 43) {
             cut(skin, 0, 65, [
               [s * 93, -64],
@@ -1374,11 +1461,6 @@ export function deluxeRig(number: number, night: boolean) {
             ])
             for (let j = 0; j < 3; j++)
               box('#996d51', s * (101 + 13 * j), -82, 155 - j * 8, 3, 13, 4, -s * 0.49)
-            cut('#bf8b50', 24, 30, [
-              [s * 89, 165],
-              [s * 219, 220],
-              [s * 192, 66],
-            ])
           }
           if (n === 36) {
             tip(skin, s * 219, -21, 0, 56, 82, -s * 1.59)
@@ -1396,6 +1478,9 @@ export function deluxeRig(number: number, night: boolean) {
             for (const k of sides)
               box(white, s * (182 + 14 * k), j * (110 + 8 * k), 33, 3, 48, 3, j * s * 0.5)
           }
+        for (const s of sides)
+          for (const j of sides) box(white, s * 245, 145, 36, 4, 42, 4, j * 0.67)
+        joints.paddles = pivot(first)
         break
       case 38:
         for (const s of sides) {
@@ -1416,6 +1501,7 @@ export function deluxeRig(number: number, night: boolean) {
         for (const s of sides)
           shape(pirateHat, gold, 0, 194, 142, 54, 5, 5, cube).rotation.z = s * 0.35
         groupShapes(pirateHat)
+        joints.hat = pirateHat
         ball(ink, -79, 5, 185, 82, 81, 34)
         line(ink, 9, [-166, 35, 162], [-16, 87, 196], [153, 135, 126])
         break
@@ -1452,6 +1538,7 @@ export function deluxeRig(number: number, night: boolean) {
         for (const y of [-365, -310, -255]) box(green, -117, y, 57, 28, 7, 7)
         for (const s of sides) box(green, -36, -310, 57, 7, 61, 7, s * 0.5)
         box(green, 112, -255, 57, 43, 7, 7)
+        joints.sign = head
         break
       }
       case 40:
@@ -1508,6 +1595,7 @@ export function deluxeRig(number: number, night: boolean) {
             patch.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis)
           }
         ball(red, 58, -139, 153, 38, 37, 21)
+        joints.tongue = pivot(head.children.length - 1, 58, -115)
         break
     }
 
@@ -1523,7 +1611,6 @@ export function deluxeRig(number: number, night: boolean) {
         ball('#812ffd', s * 71, 0, 191, 26, night ? 24 : 42, 12)
         if (night) box(black, s * 71, 20, 205, 29, 15, 4)
         tip('#793cff', s * 32, -107, 177, 9, 11, Math.PI)
-        for (const j of sides) box(white, s * 245, 145, 36, 4, 42, 4, j * 0.67)
         ball('#481abd', s * 48, 138, 143, 19, 13, 9)
       }
 
@@ -1667,6 +1754,7 @@ export function deluxeRig(number: number, night: boolean) {
           ball(black, 0, -145, 147, 49, 22, 18)
           ball(skin, 12, -169, 155, 22, 40, 16)
           ball(black, 12, -155, 168, 12, 22, 8)
+          joints.drop = pivot(head.children.length - 2, 12, -145)
           ball(skin, -29, -129, 166, 8, 9, 7)
           for (let j = 0; j < 3; j++)
             ball('#dc465b', -102 + j * 32, 147 + j * 11, 100, 36, 23, 32).rotation.z = 0.35
@@ -1757,8 +1845,6 @@ export function deluxeRig(number: number, night: boolean) {
         for (const s of sides)
           line(ink, 4, [s * 138, 35, 183], [s * 157, 53, 162], [s * 169, 67, 143])
     }
-    const moving = [...hands, ...lamps]
-    for (const item of moving) head.remove(item)
     groupShapes(head)
     if (night && ![5, 20, 23, 26, 27, 31, 33, 45].includes(n)) {
       for (const mesh of head.children)
@@ -1773,7 +1859,6 @@ export function deluxeRig(number: number, night: boolean) {
       figure.add(shaded)
     }
     if (base.visible) groupShapes(figure)
-    for (const item of moving) head.add(item)
     const expression = new T.Group()
     expression.scale.setScalar(1000)
     if (n === 23 && !night) expression.scale.set(1070, 1030, 1040)
@@ -1782,17 +1867,15 @@ export function deluxeRig(number: number, night: boolean) {
     const pair = custom ? null : eyes(expression, 3, n === 33 ? '#0085ff' : skin)
     const smile =
       !panel &&
-      ![8, 10, 16, 40].includes(n) &&
+      ![8, 10, 16, 27, 40].includes(n) &&
       !(night && [3, 6, 9, 12, 13, 14, 15, 19, 20, 21, 22, 23, 26, 30, 33, 38, 39, 44].includes(n))
     const frown = (night && n !== 28) || [9, 22].includes(n)
     const neutral = !night && [6, 13, 15, 19, 21, 26, 38].includes(n)
-    const lip = n === 27 ? steel : n === 37 ? '#812ffd' : n === 20 ? '#beb5ca' : ink
+    const lip = n === 37 ? '#812ffd' : n === 20 ? '#beb5ca' : ink
     function mouthShape() {
       if (!smile) return null
       if (n === 33) return line(ink, 4, [-99, -117, 136], [-72, -132, 139], [-39, -130, 154], [-21, -117, 166])
       if (n === 23 || n === 28) return line(ink, 3.5, [-43, -118, 164], [0, -132, 158], [43, -118, 164])
-      if (n === 27)
-        return line('#8b8a90', 10, [-37, -122, 163], [0, night ? -99 : -142, night ? 183 : 152], [37, -122, 163])
       if (n === 29)
         return night
           ? line(ink, 3, [6, -148, 148], [15, -126, 167], [30, -142, 148])
@@ -1807,6 +1890,17 @@ export function deluxeRig(number: number, night: boolean) {
       )
     }
     const mouth = mouthShape()
+    let sideways: T.Mesh | undefined
+    if (n === 33 && !night) {
+      // Follow the same curved surface as the blue gradient.
+      sideways = cut(ink, 0, 9, [[-83, -88], [-83, -154], [-6, -125]])
+      const p = sideways.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const z = 204 * Math.sqrt(1 - (p.getX(i) / 210) ** 2 - (p.getY(i) / 199) ** 2)
+        p.setZ(i, p.getZ(i) + z)
+      }
+      sideways.geometry.computeVertexNormals()
+    }
     const vowel = smile ? ball(lip, 0, -112, 170, 38, 11, 13) : null
     if (vowel && n === 31) {
       vowel.position.set(84, -125, 144)
@@ -1815,46 +1909,17 @@ export function deluxeRig(number: number, night: boolean) {
     }
     if (vowel && n === 29) vowel.position.set(0, -132, 161)
     if (vowel && n === 33) vowel.position.set(-60, -118, 158)
-    const relaxed = [3, 6, 8, 12, 13, 15, 19, 21, 25, 33, 41, 43].includes(n)
+    const perform = deluxeMotion(n, night, side, face, joints, reels, neon)
     actors.push((time, energy, xr, walker) => {
-      const t = Math.max(0, time)
-      const beat = (t * Math.PI * (night ? 140 : 200)) / 60
-      const pulse = Math.min(1, Math.max(0, energy))
-      face.position.y = (n === 5 ? 376 : 426) + (n === 5 ? 6 : 18) * pulse * Math.sin(beat)
-      face.rotation.x = (xr ? -0.07 : -0.37) + 0.09 * pulse * Math.cos(beat)
-      face.rotation.z =
-        0.095 * pulse * Math.sin(beat + n) +
-        side * 0.042 +
-        (night && n === 1
-          ? -0.34
-          : n === 20
-            ? 0.27
-            : night && [19, 27].includes(n)
-              ? -0.28
-              : night && n === 18
-                ? -0.14
-                : 0)
-      pair?.pose(
-        walker?.eyesClosed || (t > 0.35 && (t + n * 0.71) % 4.35 < 0.11)
-          ? 1.54
-          : relaxed
-            ? -0.05
-            : -1.4,
-        false,
-        night,
-      )
-      const singing = pulse > 0.29 || walker?.talking
-      if (n === 20) face.rotation.x -= 0.08
-      if (n === 5) face.rotation.x *= 0.74
-      if (n === 39) face.rotation.x *= 0.38
-      if (mouth) mouth.visible = !singing
+      const pose = perform(time, energy, xr, walker)
+      pair?.pose(pose.lid, pose.squint, night)
+      if (mouth) mouth.visible = !pose.sideways && pose.open <= 0.05
+      if (sideways) sideways.visible = pose.sideways
       if (vowel) {
-        vowel.visible = !!singing
-        vowel.scale.y = 10 + pulse * 31
+        vowel.visible = pose.open > 0.05
+        vowel.scale.x = (n === 31 ? 31 : 38) * pose.width
+        vowel.scale.y = 7 + 32 * pose.open
       }
-      hands.forEach((hand, i) => (hand.rotation.z = -t * (i ? 1.7 : 0.14) - i * 1.64))
-      lamps.forEach((lamp, i) => (lamp.scale.z = i === Math.floor(beat / Math.PI) % 3 ? 33 : 6))
-      if (rotor) rotor.rotation.z = (n === 10 ? 0.63 : 0) + pulse * 0.18 * Math.sin(beat)
     })
   }
   if (number === 16) {
