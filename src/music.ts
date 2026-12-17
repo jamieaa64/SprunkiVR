@@ -428,7 +428,7 @@ export class Band {
       )
         continue
       v.proximity = level
-      v.gain.gain.setTargetAtTime(v.trim * level, now, 0.055)
+      v.gain.gain.setTargetAtTime(v.trim * level, now, 0.015)
     }
   }
 

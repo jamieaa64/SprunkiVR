@@ -115,7 +115,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   function save(clear = false) {
     if (pair || book.active !== slot) return
     const flag = arrival >= 0 ? 3 : route.flags.findIndex((f) => f.x === me.checkpoint) + 1
-    const collected = notes.reduce((bits, n, i) => (n.root.visible ? bits : bits | (1 << i)), 0)
+    const collected = notes.reduce((bits, n, i) => (n.available ? bits : bits | (1 << i)), 0)
     saveFailed = !book.saveHop(
       clear
         ? null
@@ -230,7 +230,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     )
     if (run)
       notes.forEach((n, i) => {
-        n.root.visible = !(run[7] & (1 << i))
+        n.reset(!(run[7] & (1 << i)))
       })
     time = 0
     paused = !!run
@@ -254,10 +254,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     rescue.pose(time)
     items.pose(time, boosts)
     land.animate(route, time)
-    for (const item of notes) {
-      item.root.position.y = item.y + 0.08 * Math.sin(time * 4 + item.x)
-      item.root.rotation.y = 0.55 * Math.sin(time * 3 + item.x)
-    }
+    for (const item of notes) item.pose(time)
   }
   const groundAt = (x: number, feet: number) => floorAt(arrival >= 0 ? lawn : route, x, feet, time)
   function pose(p: Runner) {
@@ -390,11 +387,11 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       const pull = boosts & magnet ? 1.1 : 0
       for (const item of notes) {
         if (
-          item.root.visible &&
+          item.available &&
           Math.abs(pos.x - item.x) < 0.38 + pull &&
           Math.abs(pos.y + 0.65 - item.y) < 0.59 + pull
         ) {
-          item.root.visible = false
+          item.collect(time, pull ? pos : undefined)
           sound(570 + (score % 4) * 89, 1190, 0.16)
           score++
         }
@@ -423,7 +420,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     music(stop = false) {
       band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
     },
-    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet collects notes. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Five worlds, two acts each. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Blue flags heal one life and save solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
       choosing
         ? [
@@ -646,7 +643,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
           p.pos.x = T.MathUtils.damp(p.pos.x, 43.5 - p.seat * 0.54, 6, dt)
           p.player.root.rotation.y = T.MathUtils.damp(p.player.root.rotation.y, -0.52, 6, dt)
         }
-        if (rescue.parade(time, dt)) {
+        if (rescue.parade(time)) {
           if (route.act === 1) return reset(true)
           enterMeadow([input.x >= 0.1, (guest?.x ?? 0) >= 0.1])
           save()
@@ -702,7 +699,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         +p.left,
         +p.right,
       ]),
-      ...notes.map((n) => +n.root.visible),
+      ...notes.map((n) => +n.available),
       ...rescue.pack(boosts),
       ...history,
       arrival,
@@ -755,8 +752,20 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         p.left = !!data[k++]
         p.right = !!data[k++]
       }
-      for (const item of notes) item.root.visible = !!data[k++]
-      boosts = rescue.apply(data, k, time, previousTime)
+      boosts = rescue.apply(data, k + notes.length, time, previousTime)
+      for (const item of notes) {
+        const available = !!data[k++]
+        if (available === item.available) continue
+        if (available || entering || !(boosts & magnet)) {
+          item.reset(available)
+          continue
+        }
+        // The room sends shared pickups. Infer the nearest collector only
+        // for the guest's animation, leaving score and saves with the host.
+        const distance = ({ pos }: Runner) => Math.hypot(pos.x - item.x, pos.y + 0.65 - item.y)
+        const nearest = runners.reduce((a, b) => (distance(a) <= distance(b) ? a : b))
+        item.collect(time, distance(nearest) < 2.6 ? nearest.pos : undefined)
+      }
       if (entering) showMeadow(arrival)
       k = data.length - runners.length * 2
       for (const p of runners) p.feedback.react(data[k++], data[k++])

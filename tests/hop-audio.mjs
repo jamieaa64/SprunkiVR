@@ -21,7 +21,7 @@ try {
   const result = await page.evaluate(async () => {
     const { Band } = await import('/src/music.ts')
     const { phrase } = await import('/src/mix.mjs')
-    const { course } = await import('/src/arcade/hop-course.mjs')
+    const { course, guardianSlots } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
     const { profiles } = await import('/src/social/saves.mjs')
     const { resources } = await import('/src/characters/resources.ts')
@@ -39,27 +39,40 @@ try {
     band.master.connect(silent).connect(band.ctx.destination)
     const ready = async (count = 7) => {
       for (let i = 0; i < 250; i++) {
-        if (band.voices.size === count && [...band.voices.values()].every((v) => v.node?.loop)) return
+        if (band.voices.size === count && [...band.voices.values()].every((v) => v.node?.loop))
+          return
         await wait(40)
       }
       throw Error('expected ' + count + ' looping sources, found ' + band.voices.size)
     }
     const results = []
-    for (const role of ['host', 'guest']) {
-      band.arcadeMode(resources('sprunki').cards, 'Music')
+    for (const [role, key] of [
+      ['host', 'sprunki'],
+      ['guest', 'sprunki'],
+      ['guest', 'dino'],
+    ]) {
+      const pack = resources(key)
+      const effects = []
+      band.arcadeMode(pack.cards, 'Music')
       const game = hop(
-        { pack: resources('sprunki'), book: profiles(), band, room: { live: true, role }, sound() {} },
+        {
+          pack,
+          book: profiles(),
+          band,
+          room: { live: true, role },
+          sound: (...args) => effects.push(args),
+        },
         'E',
       )
       const frame = game.pack()
-      const id = course(frame[121], frame[122]).patrols.get(1)
+      const id = course(frame[121], frame[122], guardianSlots(pack.cards)).patrols.get(1)
       const listener = role === 'host' ? 6 : 15
       game.music()
       await ready()
-      await wait(350)
+      await wait(120)
       const first = band.voices.get(20 + id)
       const opening = first.gain.gain.value / first.trim
-      check(opening > 0.55, 'inaudible at spawn ' + opening)
+      check(opening < 0.01, 'audible at spawn ' + opening)
       frame[0] = 2.4
       const move = (distance) => {
         frame[listener] = frame[55] + distance
@@ -67,27 +80,37 @@ try {
         game.apply(frame)
         game.music()
       }
-      move(11.7)
-      await wait(350)
+      move(2.45)
+      await wait(120)
       const start = band.clock.epoch
       const voice = band.voices.get(20 + id)
       const volume = () => voice.gain.gain.value / voice.trim
       const far = volume()
-      move(6)
-      await wait(350)
+      move(1.45)
+      await wait(120)
       const mid = volume()
-      move(0)
-      await wait(350)
+      move(0.5)
+      await wait(120)
       const near = volume()
-      results.push({ role, opening, far, mid, near })
+      move(2.36)
+      await wait(120)
+      const away = volume()
+      results.push({ role, key, opening, far, mid, near, away })
       check(
-        far < 0.01 && mid > 0.73 && mid < 0.82 && near > 0.97,
+        far < 0.01 && mid > 0.46 && mid < 0.54 && near > 0.97 && away < 0.01,
         'distance gain ' + JSON.stringify(results),
       )
       check(voice === band.voices.get(20 + id), 'approach restarted the voice')
-      frame[53] = 0
       move(0)
+      await wait(120)
+      const before = effects.length
+      frame[53] = 0
+      frame[54] = frame[0]
+      move(0)
+      check(effects.length === before, 'rescue played a follower sound')
       await ready(6)
+      await wait(100)
+      check(volume() < 0.01, 'rescued voice still audible')
       check(
         !band.voices.has(id + 20) && !band.voices.has(id) && start === band.clock.epoch,
         'rescue lost the beat',

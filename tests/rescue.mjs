@@ -41,6 +41,7 @@ try {
     const solo = make()
     const host = make('host'),
       guest = make('guest')
+    let sawSharedFlight = false
     const shots = {}
     const renderer = new T.WebGLRenderer({ antialias: true })
     renderer.setSize(1120, 630)
@@ -351,6 +352,17 @@ try {
           )
           guest.apply(frame)
           const peer = guest.pack()
+          if (!sawSharedFlight && frame[109] & 1) {
+            for (let i = 0; i < 27; i++) {
+              if (frame[24 + i] || !game.world.getObjectByName('Hop note ' + i).visible) continue
+              check(
+                !peer[24 + i] && guest.world.getObjectByName('Hop note ' + i).visible,
+                'shared magnet flight',
+              )
+              sawSharedFlight = true
+              break
+            }
+          }
           check(
             peer[1] === frame[1] &&
               peer[4] === frame[4] &&
@@ -473,6 +485,7 @@ try {
       check(mask & (1 << 19), 'boss foil')
       check(mask.toString(2).split('1').length === 21, 'nineteen rescued foils plus the boss')
     }
+    check(sawSharedFlight, 'magnet animated in co-op')
     check(!profiles().current.run, 'win clears checkpoint')
     // Walk into the hollow, press against its far wall and climb back out
     // on the left. No enemies can interrupt this terrain-only exercise.
@@ -483,6 +496,24 @@ try {
     const pit = training.links.find((l) => l.kind === 'retry')
     const run = (direction, jump = false) => practice.update(dt, control(direction, jump))
     const walkTo = (x) => run(Math.max(-1, Math.min(1, 6 * (x - practice.pack()[6]))))
+    const first = practice.world.getObjectByName('Hop note 9')
+    const origin = first.position.clone()
+    run(0)
+    check(practice.status().includes('Magnet') && practice.pack()[2] === 1, 'caught once')
+    check(first.visible && !practice.pack()[15 + 9], 'in flight but already claimed')
+    for (let i = 0; i < 9; i++) run(0)
+    const mid = first.position.clone()
+    check(
+      first.visible && mid.y > origin.y && mid.x < origin.x && mid.x > practice.pack()[6],
+      'note arcs towards runner',
+    )
+    shot('magnet-flight', practice)
+    practice.action('pause')
+    for (let i = 0; i < 30; i++) run(0)
+    check(first.visible && first.position.equals(mid), 'pause freezes magnet flight')
+    practice.action('pause')
+    for (let i = 0; i < 20; i++) run(0)
+    check(!first.visible && practice.pack()[2] === 1, 'magnet finishes without a second award')
     const shelf = training.high[0]
     for (let i = 0; i < 65; i++) walkTo((shelf[0] + shelf[1]) / 2)
     let peak = -Infinity
@@ -515,6 +546,20 @@ try {
     check(profiles().saveHop([1, 19, 2, 1, 6, 0, 7, 0, 63, 0]), 'second meadow flag')
     const valley = make()
     valley.action('continue')
+    // Look across the hollow at the exposed edge under the magnet. Two
+    // surfaces at the same distance would compete for the same pixels.
+    const second = course(19, 2)
+    const [bank, , height] = second.islands[second.rest]
+    valley.world.updateMatrixWorld(true)
+    const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(1, 0, 0), 0, 0.51)
+    ray.camera = new T.PerspectiveCamera()
+    for (const depth of [0.08, 0.15, 0.24, 0.38, 0.44, 1.2, 2.9]) {
+      ray.ray.origin.set(bank - 0.5, height - depth, 0.14)
+      const faces = ray
+        .intersectObject(valley.world)
+        .filter((h) => Math.abs(h.point.x - bank) < 0.001)
+      check(faces.length === 1, 'one visible bank face at depth ' + depth)
+    }
     for (let i = 0; i < 150; i++) valley.update(dt, control(1))
     check(valley.status().includes('Jump left') && valley.pack()[1] === 6, 'second meadow hollow')
     shot('training-valley', valley)

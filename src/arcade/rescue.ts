@@ -228,7 +228,6 @@ export function rescueParty(
           m.flight = 0.38
           m.landing = m.trail.x
           m.vy = 9 * m.flight
-          sound(360, 1090, 0.24)
         } else sound(160, 410, 0.2)
         return 'bounce'
       }
@@ -296,13 +295,8 @@ export function rescueParty(
     for (const m of mobs) m.start.copy(m.root.position)
     sound(520, 1700, 0.65)
   }
-  function parade(time: number, dt: number) {
-    const age = time - escape
-    for (let i = 0; i < count(); i++) {
-      const chime = gather + i * spacing + flightTime * 0.69
-      if (age >= chime && age - dt < chime) sound(510 + 74 * i, 900 + 104 * i, 0.28)
-    }
-    return age > gather + count() * spacing + flightTime + 0.34
+  function parade(time: number) {
+    return time - escape > gather + count() * spacing + flightTime + 0.34
   }
   function pose(time: number) {
     let order = 0
@@ -404,10 +398,7 @@ export function rescueParty(
     for (const m of mobs) {
       if (!m.root.visible || m.owner >= 0 || (m.boss && !health)) continue
       const distance = m.root.position.distanceTo(listener)
-      // Even from the rear co-op spawn the first patrol can be 10.7 m away.
-      // Let it introduce its part clearly, then fade out just past that island.
-      const approach = 1 - 0.42 * T.MathUtils.smoothstep(distance, 0.65, 10.7)
-      levels[m.index + 20] = approach * (1 - T.MathUtils.smoothstep(distance, 10.7, 11.6))
+      levels[m.index + 20] = 1 - T.MathUtils.smoothstep(distance, 0.55, 2.35)
     }
     return levels
   }
@@ -453,10 +444,7 @@ export function rescueParty(
       for (const m of mobs) {
         m.owner = data[k++]
         const hit = data[k++]
-        if (hit > m.hit && time >= previous) {
-          if (m.owner >= 0) sound(360, 1090, 0.24)
-          else sound(160, 410, 0.2)
-        }
+        if (m.owner < 0 && hit > m.hit && time >= previous) sound(160, 410, 0.2)
         m.hit = hit
         m.trail.fromArray(data, k)
         m.start.fromArray(data, k + 3)
@@ -465,10 +453,7 @@ export function rescueParty(
       const boosts = data[k++]
       charge = data[k]
       cues(time, previous)
-      if (escape >= 0) {
-        if (!wasFreeing) sound(520, 1700, 0.65)
-        parade(time, time - previous)
-      }
+      if (escape >= 0 && !wasFreeing) sound(520, 1700, 0.65)
       return boosts
     },
   }

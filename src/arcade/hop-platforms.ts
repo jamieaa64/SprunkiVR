@@ -115,6 +115,18 @@ export function platform(
   }
 }
 
+// Each side face ends where the next starts. Overlapping layers at the
+// same x flicker when the camera looks across a hollow towards a bank.
+export function meadowBank(land: T.Group, x: number, y: number, w: number) {
+  function layer(colour: string, top: number, bottom: number, depth: number) {
+    box(land, colour, x, y - (top + bottom) / 2, 0, w, bottom - top, depth)
+  }
+  layer('#a3e558', 0, 0.13, 2.16)
+  layer('#6db43f', 0.13, 0.4, 2.12)
+  layer('#ad6047', 0.4, 2.61, 2.02)
+  layer('#754861', 2.61, 6.61, 2.035)
+}
+
 // A sloped box uses the exact rise and run from the collision surface.
 // Its vertical ends meet the flat banks without stairs or tiny gaps.
 export function terrainLinks(
@@ -122,15 +134,13 @@ export function terrainLinks(
   links: ReturnType<typeof course>['links'],
   biome: number,
 ) {
-  const [cap, rim, earth, depth] = (
-    [
-      ['#a3e558', '#6db43f', '#ad6047', 2.16],
-      ['#e9848b', '#873563', '#361d47', 1.04],
-      ['#ffb353', '#893e41', '#453452', 1.4],
-      ['#98fcff', '#388fd2', '#553180', 1.32],
-      ['#fff9e9', '#ffe6db', '#dba5da', 0.96],
-    ] as const
-  )[biome]
+  const banks = [
+    null,
+    ['#e9848b', '#873563', '#361d47', 1.04],
+    ['#ffb353', '#893e41', '#453452', 1.4],
+    ['#98fcff', '#388fd2', '#553180', 1.32],
+    ['#fff9e9', '#ffe6db', '#dba5da', 0.96],
+  ] as const
   for (const { kind, x, end, floor, y, base } of links) {
     if (kind === 'pit' || kind === 'glide' || kind === 'jet' || kind === 'moon') continue
     const w = end - x
@@ -141,17 +151,22 @@ export function terrainLinks(
     const piece = group(land, mid, (block ? floor : base) + dy / 2)
     piece.matrixAutoUpdate = false
     piece.matrix.makeShear(dy / w, 0, 0, 0, 0, 0).setPosition(piece.position)
-    box(piece, earth, 0, biome ? -0.56 : -3.12, 0, w, biome ? 0.8 : 5.92, depth - 0.14)
-    box(piece, rim, 0, -0.23, 0, w, 0.32, depth - 0.04)
-    box(piece, cap, 0, -0.065, 0, w, 0.13, depth)
+    if (!biome) meadowBank(piece, 0, 0, w)
+    else {
+      const [cap, rim, earth, depth] = banks[biome]!
+      box(piece, earth, 0, -0.675, 0, w, 0.57, depth - 0.14)
+      box(piece, rim, 0, -0.26, 0, w, 0.26, depth - 0.04)
+      box(piece, cap, 0, -0.065, 0, w, 0.13, depth)
+    }
     if (block) {
       const h = base - floor
       const crate = group(land, mid, floor + h / 2, 0)
-      box(crate, '#93432f', 0, 0, 0, w, h, 1.37)
-      box(crate, '#ec8d31', 0, 0, 0.694, w - 0.12, h - 0.12, 0.05)
+      const panel = h - 0.24
+      box(crate, '#93432f', 0, 0, 0, w, panel, 1.37)
+      box(crate, '#ec8d31', 0, 0, 0.694, w - 0.12, panel, 0.05)
       for (const side of [-1, 1]) {
         box(crate, '#ffcf56', 0, side * (h / 2 - 0.06), 0, w, 0.12, 1.48)
-        box(crate, '#ffda66', side * (w / 2 - 0.09), 0, 0.715, 0.13, h - 0.12, 0.07)
+        box(crate, '#ffda66', side * (w / 2 - 0.09), 0, 0.715, 0.13, panel, 0.07)
         box(crate, '#fff8c9', side * 0.135, 0, 0.739, 0.37, 0.106, 0.042).rotation.z = -side * 0.68
         for (const top of [-1, 1])
           ball(crate, '#813d3d', side * (w / 2 - 0.09), top * (h / 2 - 0.12), 0.756, 0.041)

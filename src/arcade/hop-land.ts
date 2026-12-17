@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { ball, box, bake, disk, group, note, pine, skies } from './common'
-import { crossings, platform, terrainLinks, upper } from './hop-platforms'
+import { crossings, meadowBank, platform, terrainLinks, upper } from './hop-platforms'
 import { backdrop, crystals, cycad, fossilFalls } from './hop-biomes'
 import type { course } from './hop-course.mjs'
 
@@ -41,7 +41,6 @@ function deadTree(g: T.Group, x: number, y: number, size: number) {
   }
 }
 
-const meadowColours = ['#ad6047', '#754861', '#6db43f', '#a3e558', '#7ec940', '#97da4b', '#d7884f']
 const noteHeights = [
   [0.95, 1.39, 0.95],
   [0.8, 1.12, 1.5],
@@ -50,6 +49,62 @@ const noteHeights = [
   [0.85, 0.85, 0.85],
 ]
 
+// Score and save a note as soon as the magnet catches it. Only its visual
+// journey continues, so another runner cannot score the same note in flight.
+function courseNote(world: T.Group, index: number) {
+  const root = note(world, '#ffb000', 0, 0, 0, 0.94)
+  root.name = 'Hop note ' + index
+  let target: T.Vector3 | undefined
+  let start = 0,
+    fromY = 0,
+    duration = 0
+  return {
+    x: 0,
+    y: 0,
+    available: true,
+    reset(available: boolean) {
+      target = undefined
+      root.visible = this.available = available
+      root.position.set(this.x, this.y, 0)
+      root.rotation.set(0, 0, -0.13)
+      root.scale.setScalar(0.94)
+    },
+    collect(time: number, runner?: T.Vector3) {
+      this.available = false
+      target = runner
+      root.visible = !!runner
+      if (!runner) return
+      start = time
+      fromY = root.position.y
+      duration = 0.24 + 0.08 * root.position.distanceTo(runner)
+    },
+    pose(time: number) {
+      if (this.available) {
+        root.position.y = this.y + 0.08 * Math.sin(time * 4 + this.x)
+        root.rotation.y = 0.55 * Math.sin(time * 3 + this.x)
+      } else if (target) {
+        const t = (time - start) / duration
+        if (t >= 1 || t < 0 || Math.abs(target.x - this.x) > 4) {
+          target = undefined
+          root.visible = false
+          return
+        }
+        // Lift out of the row, then sweep in front of the runner's chest.
+        const arc = Math.sin(Math.PI * t)
+        const pull = t * t * (3 - 2 * t)
+        root.position.set(
+          T.MathUtils.lerp(this.x, target.x, pull),
+          T.MathUtils.lerp(fromY, target.y + 0.68, pull) + 0.56 * arc,
+          (target.z + 0.48) * pull + 0.24 * arc,
+        )
+        root.rotation.y = 0.55 * Math.sin(start * 3 + this.x) * (1 - t)
+        root.rotation.z = -0.13 + 0.58 * arc * Math.sign(target.x - this.x)
+        root.scale.setScalar((0.94 + 0.22 * arc) * (1 - T.MathUtils.smoothstep(t, 0.72, 1)))
+      }
+    },
+  }
+}
+
 export function hopLand(world: T.Group) {
   const land = group(world),
     day = group(world),
@@ -57,11 +112,7 @@ export function hopLand(world: T.Group) {
   const { animate, launch } = crossings(world)
   skies(day)
   eclipse(dark)
-  const notes = Array.from({ length: 27 }, () => ({
-    root: note(world, '#ffb000', 0, 0, 0, 0.94),
-    x: 0,
-    y: 0,
-  }))
+  const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
   function build({
     islands,
     links,
@@ -73,7 +124,6 @@ export function hopLand(world: T.Group) {
     high,
     rest,
   }: ReturnType<typeof course>) {
-    const [wall, base, rim, top, odd, even, brick] = meadowColours
     day.visible = biome === 0
     dark.visible = night
     for (const old of land.children) if (old instanceof T.Mesh) old.geometry.dispose()
@@ -84,22 +134,27 @@ export function hopLand(world: T.Group) {
         w = b - a
       if (biome) platform(land, biome, i, x, y, w, rest, act)
       else {
-        box(land, wall, x, y - 3.12, 0, w, 5.92, 2.02)
-        box(land, base, x, y - 4.61, 0, w, 4, 2.035)
-        box(land, rim, x, y - 0.23, 0, w, 0.34, 2.12)
-        box(land, top, x, y - 0.065, 0, w + 0.04, 0.13, 2.16)
+        meadowBank(land, x, y, w)
         for (let k = 0; k / 3 <= w - 0.31; k++) {
-          ball(land, k % 2 ? odd : even, a + 0.16 + k / 3, y - 0.28, 1, 0.18, 0.26, 0.14)
+          ball(land, k % 2 ? '#7ec940' : '#97da4b', a + 0.16 + k / 3, y - 0.28, 1, 0.18, 0.26, 0.14)
           if (k % 3 === 0 && a + 0.3 + k / 3 <= b - 0.24)
-            box(land, brick, a + 0.3 + k / 3, y - 0.75 - (k % 2) * 0.48, 1.015, 0.34, 0.19, 0.035)
+            box(
+              land,
+              '#d7884f',
+              a + 0.3 + k / 3,
+              y - 0.75 - (k % 2) * 0.48,
+              1.015,
+              0.34,
+              0.19,
+              0.035,
+            )
         }
       }
       for (let j = 0; j < 3; j++) {
         const item = notes[i * 3 + j]
         item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * Math.min(0.54 + patterns[i] * 0.1, w * 0.32)
         item.y = y + (i === rest ? 0.86 : noteHeights[patterns[i]][j])
-        item.root.position.set(item.x, item.y, 0)
-        item.root.visible = true
+        item.reset(true)
       }
       if (i === islands.length - 1) continue // Keep the portal and boss in clear view.
       const size = 1.02 + (i % 3) * 0.46
