@@ -265,7 +265,7 @@ export function rescueParty(
       const u =
         saved && escape >= 0 ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1) : 0
       if (saved) {
-        if (rig.root.visible) book.collect(pack.key, m.index, true)
+        if (rig.root.visible) book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
         order++
       }
       root.visible = u < 1

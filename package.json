@@ -31,6 +31,7 @@
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:round-end": "node tests/round-end.mjs",
     "test:simon": "node scripts/simon-portraits.mjs --check && node tests/simon-browser.mjs && node tests/simon-dev.mjs",
+    "test:oc": "node tests/oc-deluxe-browser.mjs",
     "test:packs": "node tests/packs-browser.mjs",
     "test:pizza": "node tests/pizza.mjs && node tests/pizzeria.mjs",
     "test:bakery": "node tests/bakery.mjs",

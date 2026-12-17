@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -27,6 +27,7 @@ try {
     '__dev/state',
     '__dev/animation-requests',
     'dev/animation-requests/pending.json',
+    '.local-packs/oc-deluxe/pack.json',
     '__dev/performance',
     'dev/performance.js',
     'dev/dashboard.html',
@@ -37,7 +38,10 @@ try {
     assert.equal((await fetch(release + path)).status, 404)
   for (const file of readdirSync('dist/assets').filter((f) => f.endsWith('.js'))) {
     const source = readFileSync('dist/assets/' + file, 'utf8')
-    assert.doesNotMatch(source, /__dev\/|installRuntime|XRDevice|__performanceProbe/)
+    assert.doesNotMatch(
+      source,
+      /__dev\/|installRuntime|XRDevice|__performanceProbe|\.local-packs\//,
+    )
     for (const { guide } of Object.values(targets))
       assert.ok(!source.includes(guide.intro), 'Game guide in ' + file)
   }
@@ -283,10 +287,10 @@ try {
   await tools.click('nav a[href="#characters"]')
   await tools.waitForSelector('#model canvas')
   await tools.waitForSelector('#notes p')
-  assert.deepEqual(
-    await tools.locator('#banks a').allTextContents(),
-    Object.entries(packs).map(([key, cards]) => packLabels[key] + ' · ' + cards.length),
-  )
+  assert.deepEqual(await tools.locator('#banks a').allTextContents(), [
+    ...Object.entries(packs).map(([key, cards]) => packLabels[key] + ' · ' + cards.length),
+    ...(existsSync('.local-packs/oc-deluxe/pack.json') ? ['OC Deluxe · 45'] : []),
+  ])
   assert.equal(await tools.locator('#cast a').count(), 20)
   assert.match(await tools.innerText('#story'), /headphones/)
   assert.match(await tools.innerText('#notes'), /Easygoing/)
@@ -303,6 +307,10 @@ try {
   assert.match(await tools.innerText('#changes'), /heart pulses/)
   await tools.click('#audition button:first-of-type')
   await tools.waitForSelector('#audition button:has-text("Stop")')
+  await tools.click('#cast a[href="#characters/sprunki/black/2"]')
+  await tools.waitForSelector('#artwork img[src$="/phase2/19-a.svg"]')
+  await tools.click('#phases a:first-child')
+  await tools.waitForSelector('#artwork .portrait-tile i[style*="sprunkis.webp"]')
   await tools.click('#banks a[href="#characters/dino"]')
   await tools.waitForSelector('#audition button:has-text("Blend")')
   await tools.click('#audition button:has-text("Calls")')
@@ -353,6 +361,7 @@ try {
   await page.waitForSelector('#simulation', { state: 'hidden' })
   await page.goto(release + '?quest=hands')
   await page.waitForSelector('#vanilla')
+  assert.equal(await page.locator('#oc-deluxe').count(), 0)
   await page.click('#settings')
   await page.waitForSelector('#settings-dev')
   assert.equal(await page.locator('#dashboard, #simulation').count(), 0)

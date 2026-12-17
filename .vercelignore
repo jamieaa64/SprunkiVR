@@ -11,3 +11,8 @@ scripts/release-history.mjs
 *.zip
 **/*.zip
 scripts/encode-audio.mjs
+.local-packs/
+.agent/
+.playwright-cli/
+*.sb3
+**/*.sb3

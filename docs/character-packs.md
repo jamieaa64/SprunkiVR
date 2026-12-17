@@ -8,12 +8,21 @@ Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis
 | --- | --- |
 | catalog.mjs | Stable performer IDs, numbered Scratch targets, relationships, icon and audio paths |
 | packs.mjs | Card text, musical part, fact, source, pack names and saved collection flags |
+| lineup.mjs | Per-player pack selection and the source pack and index of each game slot |
 | resources.ts | Creates a moving performer or a static crowd figure from a pack and slot |
 | day.ts, phase.ts | Sprunki daytime shapes, controls, night costumes and motions |
 | dinosaurs.mjs, anatomy.ts, dinosaur.ts, meteor.ts | Dinosaur names, sound parameters, proportions, moonlit forms and Meteor |
 | friends.ts | E, J and their small companion, separate from the two collectible packs |
 
 The two packs have parallel banks of 20 slots. Indices 0–18 are regular performers. Slot 19 holds the phase switch. A Scratch number is one greater than the index. Use the stable ID for lookups and the saved index for existing album bits and mixes. A spelling change to a display name should never reorder a bank.
+
+## Mixing packs
+
+[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s parental controls filter the selected banks before launching Hop or Blaster. Co-op shares only a validated built-in pack choice.
+
+### Local OC Deluxe review
+
+With the supplied project available, run `python3 scripts/import-oc-deluxe.py "Sprunki oc ultimate deluxe.sb3"` using its local path. The importer checks the exact archive revision and reads data without running Scratch code. Restart the development server and open **Character packs → OC Deluxe** in the dashboard. Check both poses, compare the costumes and listen to the takes. Run `npm run test:oc` for the local browser checks. The source project and generated media stay outside Git and release builds.
 
 ## Using a performer
 
@@ -46,7 +55,7 @@ Create the rig once and call `rig.animate` each frame. To compare the night mode
 
 ### Add a whole pack
 
-There are two places where a new pack can look right in the dashboard but still fail in a game. The model factory treats every key except `dino` as a Sprunki, and the profile loader only recognises two pack choices.
+Register a stable flag in `lineup.mjs` and update the profile validator. Give the new pack a separate Phase 2 permission that defaults to off. Check its own source indices alongside the other packs in a mixed game.
 
 1. Pick a permanent key. Add the pack name, card order, facts and sources to [packs.mjs](../src/characters/packs.mjs). Add an explicit model and crowd figure choice in [resources.ts](../src/characters/resources.ts). Connect the icons, recordings or synthesiser and portrait sheets.
 2. Add the pack to [the album selector](../src/album.ts). Review `packId`, profile validation and the card and foil masks in `packs.mjs`. Equip the new pack, reload, then switch profiles and back. Check which pack is selected and which cards are unlocked.

@@ -7,9 +7,9 @@ import { createPortrait } from './characters'
 import type { Mode, Player } from './arcade/common'
 
 import { konami } from './arcade/commands.mjs'
-import { albumView } from './album'
-import { packNames } from './characters/packs.mjs'
-import type { Pack } from './characters/resources'
+import { albumView, castNames, castKeys } from './album'
+import { deluxe, deluxeFigure } from './characters/deluxe'
+import { packFlags, selectedPacks } from './characters/lineup.mjs'
 import { lobby } from './social/lobby'
 import type { Link } from './social/link'
 import type { profiles } from './social/saves.mjs'
@@ -18,9 +18,9 @@ type Cast = { id: string }[]
 
 // Render the game's own meshes once. A cover never starts a voice, downloads
 // artwork, or changes a placement in the live scene.
-function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Cast) {
+function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Cast, oc = false) {
   const scene = new T.Scene()
-  scene.background = new T.Color('#65c7ff')
+  scene.background = new T.Color(oc ? '#bd9aff' : '#65c7ff')
   const camera = new T.OrthographicCamera(-1.19, 1.19, 0.93, -0.022, 0.01, 8)
   camera.position.z = 2
   const sun = new T.DirectionalLight('#fff4dc', 2.15)
@@ -33,10 +33,13 @@ function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Ca
     shape(scene, '#4fc255', s * 1.2, 0.31, -0.58, 0.26, 0.37, 0.31)
   }
   shape(scene, '#b5ed63', 0, -0.41, -0.65, 1.96, 0.67, 0.43)
-  const indexes = players.length === 3 ? [1, 0, 2] : [5, 13, 0, 17, 4]
+  const indexes = oc ? [3, 2, 17, 44, 8] : players.length === 3 ? [1, 0, 2] : [5, 13, 0, 17, 4]
   indexes.forEach((i, j) => {
     const offset = j - (indexes.length - 1) / 2
-    const body = createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
+    const rig = oc ? deluxeFigure(deluxe![i], false) : null
+    rig?.animate(0.1, 0, true)
+    const body =
+      rig?.root ?? createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
     body.position.set(
       offset * 0.436,
       -0.027 - 0.03 * Math.abs(offset),
@@ -55,9 +58,9 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
-  prepare: (mode: Mode) => Promise<void>,
-  start: (mode: Mode, hero: Player, pack: Pack) => void,
-  enable: (on: boolean) => void,
+  prepare: (mode: Mode, night: boolean) => Promise<void>,
+  start: (mode: Mode, hero: Player, mask: number, night: boolean) => void,
+  enable: (mask: number) => void,
   book: ReturnType<typeof profiles>,
   room: Link,
   changeProfile: (i: number) => void,
@@ -87,8 +90,14 @@ export function library(
       (location.hostname === '192.168.0.250' && location.port === '4443'))
   let open = single || new URLSearchParams(location.search).get('game') !== 'vanilla'
   const permissions = book.permissions
+  const available = !full ? 1 : deluxe ? 7 : 3
+  let allowed = full
+    ? available &
+      ((permissions.phase ? 1 : 0) |
+        (permissions.dinoPhase ? 2 : 0) |
+        (permissions.ocPhase ? 4 : 0))
+    : 0
   let other = false,
-    allowed = full && permissions.phase,
     multiplayer = !__ITCH__ && permissions.multiplayer,
     editing = false,
     fromPlayers = false,
@@ -149,18 +158,31 @@ export function library(
   setDev(devEnabled)
   let social = false
   let cards = false
-  const equipped = (): Pack => (book.current.album.pack === 'dino' ? 'dino' : 'sprunki')
+  const selectable = () => (room.live ? available & 3 : available)
+  const equipped = () => selectedPacks(book.current.album, selectable())
+  const playable = () => equipped() & allowed
+  const names = (mask: number) =>
+    castKeys
+      .filter((k) => mask & packFlags[k])
+      .map((k) => castNames[k])
+      .join(' + ')
+  const settingId = (key: string) =>
+    key === 'sprunki' ? 'allow-phase2' : key === 'dino' ? 'allow-dino-phase2' : 'allow-oc-phase2'
   const album = albumView(book, reflect, () => {
     cards = false
     reflect()
   })
   function showCards() {
+    cancelLoad()
     album.open()
     cards = true
     reflect()
   }
-  let invitation: { mode: Mode; hero: Player; pack: Pack } | undefined
-  let pending: { mode: Mode; hero: Player } | undefined
+  type GameRequest = { mode: Mode; hero: Player; mask: number; night: boolean }
+  let invitation: GameRequest | undefined
+  let pending: GameRequest | undefined
+  const approved = () =>
+    invitation ? (allowed & invitation.mask) === invitation.mask : !!playable()
   const people = lobby(
     book,
     room,
@@ -197,15 +219,18 @@ export function library(
     people.close()
     showPeople()
   }
-  function follow(mode: Mode, hero: Player, night: boolean, pack: Pack) {
+  function follow(mode: Mode, hero: Player, night: boolean, mask: number) {
+    cancelLoad()
+    invitation = undefined
+    challenge = editing = false
     cards = false
     social = false
     other = mode !== 'vanilla' && mode !== 'dino'
-    if ((night || requiresPhase(mode)) && !allowed) {
-      invitation = { mode, hero, pack }
+    if ((night || requiresPhase(mode)) && (allowed & mask) !== mask) {
+      invitation = { mode, hero, mask, night }
       open = true
       gate()
-    } else play(mode, hero, pack)
+    } else play(mode, hero, mask, night)
   }
   const canvas = document.createElement('canvas')
   canvas.width = 1200
@@ -225,6 +250,12 @@ export function library(
   )
   panel.renderOrder = 950
   scene.add(panel)
+  const ocCover = full && deluxe ? document.createElement('canvas') : null
+  if (ocCover) {
+    ocCover.width = thumbnail.width
+    ocCover.height = thumbnail.height
+    cover(ocCover, renderer, players, true)
+  }
   const covers = new Map<string, HTMLImageElement>()
   type Item = {
     id: string
@@ -261,14 +292,25 @@ export function library(
     ctx.fillText(text, x + w / 2, y + h * 0.51, w - 28)
   }
   let request = 0
-  async function play(mode: Mode, hero: Player = 'E', pack = equipped()) {
-    if (requiresPhase(mode) && !allowed) return
+  async function play(
+    mode: Mode,
+    hero: Player = 'E',
+    mask = mode === 'vanilla'
+      ? 1
+      : mode === 'dino'
+        ? 2
+        : requiresPhase(mode)
+          ? playable()
+          : equipped(),
+    night = (mode === 'vanilla' || mode === 'dino') && !!(allowed & mask),
+  ) {
+    if (!mask || ((night || requiresPhase(mode)) && (allowed & mask) !== mask)) return
     if (room.live && (mode === 'city' || mode === 'studio')) return
     unlock()
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
     try {
-      await prepare(mode)
+      await prepare(mode, night)
     } catch (error) {
       if (ticket !== request) return
       if (room.live) room.send({ type: 'menu' })
@@ -282,23 +324,26 @@ export function library(
     if (ticket !== request) return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
-      pending = { mode, hero }
+      pending = { mode, hero, mask, night }
       room.send({
         type: 'play',
         mode,
         hero: hero === 'oren' ? 'pinki' : hero === 'pinki' ? 'oren' : hero === 'E' ? 'J' : 'E',
-        enabled: allowed && (mode === 'vanilla' || mode === 'dino'),
-        ...(mode === 'hop' || mode === 'blaster' ? { pack } : {}),
+        enabled: night,
+        ...(requiresPhase(mode)
+          ? { pack: mask === 3 ? 'mixed' : mask === 2 ? 'dino' : 'sprunki' }
+          : {}),
       })
       showPeople()
       return
     }
-    launch(mode, hero, pack)
+    launch({ mode, hero, mask, night })
   }
   function confirmed() {
-    if (pending) launch(pending.mode, pending.hero)
+    if (pending) launch(pending)
   }
-  function launch(mode: Mode, hero: Player, pack = equipped()) {
+  function launch({ mode, hero, mask, night }: GameRequest) {
+    if ((night || requiresPhase(mode)) && (allowed & mask) !== mask) return showPeople()
     leaveSettings()
     pending = undefined
     social = false
@@ -307,10 +352,11 @@ export function library(
     choose = undefined
     challenge = editing = false
     selected = mode
-    start(mode, hero, pack)
+    start(mode, hero, mask, night)
     reflect()
   }
   function category(alt: boolean) {
+    cancelLoad()
     leaveSettings()
     cards = false
     if (pending) {
@@ -339,12 +385,20 @@ export function library(
     reset()
     category(!single && previous !== 'vanilla' && previous !== 'dino')
   }
-  function toggleControl(setting: 'phase' | 'multi') {
+  function toggleControl(setting: number | 'multi') {
     if (!editing) return
-    if (setting === 'phase') allowed = !allowed
-    else multiplayer = !multiplayer
-    saveWarning = !book.savePermissions(allowed, multiplayer)
-    if (setting === 'phase') return enable(allowed)
+    if (setting === 'multi') multiplayer = !multiplayer
+    else allowed ^= setting
+    saveWarning = !book.savePermissions(
+      !!(allowed & 1),
+      multiplayer,
+      !!(allowed & 2),
+      !!(allowed & 4),
+    )
+    if (setting !== 'multi') {
+      enable(allowed)
+      return reflect()
+    }
     if (!multiplayer && room.state !== 'idle') return room.leave()
     reflect()
   }
@@ -352,15 +406,16 @@ export function library(
     if (!editing) return
     editing = false
     if (invitation) {
-      if (!allowed) return showPeople()
-      return play(invitation.mode, invitation.hero, invitation.pack)
+      if (!approved()) return showPeople()
+      return play(invitation.mode, invitation.hero, invitation.mask, invitation.night)
     }
-    if (!allowed) choose = undefined
+    if (!playable()) choose = undefined
     if (fromPlayers) return showPeople()
     if (fromSettings) return showSettings()
     reflect()
   }
   function gate(players = false, focus = '') {
+    cancelLoad()
     fromSettings = settings === 'options'
     settings = ''
     focusSetting = choose || invitation ? 'phase' : focus
@@ -549,18 +604,18 @@ export function library(
       id,
       label: game.name,
       subtitle:
-        requiresPhase(id) && !allowed
+        requiresPhase(id) && !playable()
           ? 'Phase 2 required'
           : !single && 'subtitle' in game
             ? game.subtitle
             : '',
-      locked: requiresPhase(id) && !allowed,
+      locked: requiresPhase(id) && !playable(),
       picture: id,
       action() {
         if (!('players' in game)) play(id)
         else {
           choose = { id, players: game.players }
-          if (requiresPhase(id) && !allowed) gate()
+          if (requiresPhase(id) && !playable()) gate()
           else reflect()
         }
       },
@@ -571,8 +626,10 @@ export function library(
       return [
         {
           id: 'settings-phase',
-          label: 'Phase 2 gore  •  ' + (allowed ? 'On' : 'Off'),
-          lit: allowed,
+          label:
+            'Phase 2 gore  •  ' +
+            (allowed === available ? 'All packs' : allowed ? names(allowed) : 'Off'),
+          lit: !!allowed,
           action: () => gate(false, 'phase'),
         },
         ...(__ITCH__
@@ -615,12 +672,14 @@ export function library(
       }))
     if (editing)
       return [
-        {
-          id: 'allow-phase2',
-          label: 'Phase 2 gore  •  ' + (allowed ? 'On' : 'Off'),
-          lit: allowed,
-          action: () => toggleControl('phase'),
-        },
+        ...castKeys
+          .filter((k) => available & packFlags[k])
+          .map((k) => ({
+            id: settingId(k),
+            label: castNames[k] + ' · Phase 2 gore  •  ' + (allowed & packFlags[k] ? 'On' : 'Off'),
+            lit: !!(allowed & packFlags[k]),
+            action: () => toggleControl(packFlags[k]),
+          })),
         ...(__ITCH__
           ? []
           : [
@@ -650,7 +709,7 @@ export function library(
       }
       return [
         item,
-        { id: 'phase', label: 'Parental Controls', lit: allowed, action: () => gate() },
+        { id: 'phase', label: 'Parental Controls', lit: !!allowed, action: () => gate() },
         { id: 'cards', label: '★  My cards', action: showCards },
       ]
     }
@@ -664,7 +723,10 @@ export function library(
           ? [
               {
                 id: 'cards',
-                label: 'Cards  ·  Using ' + packNames[equipped()] + '  ›',
+                label:
+                  'Cards & packs  ·  ' +
+                  (equipped() === 7 ? 'All three' : names(equipped())) +
+                  '  ›',
                 action: showCards,
               },
             ]
@@ -672,11 +734,20 @@ export function library(
       ]
     const list = [entry('vanilla')]
     if (full) list.push(entry('dino'))
+    if (ocCover && !room.live)
+      list.push({
+        id: 'oc-deluxe',
+        label: 'OC Deluxe',
+        picture: 'oc-deluxe',
+        action: () => {
+          if (!room.live) play('vanilla', 'E', 4)
+        },
+      })
     if (full)
       list.push({
         id: 'phase',
         label: 'Parental Controls',
-        lit: allowed || multiplayer,
+        lit: !!allowed || multiplayer,
         action: () => gate(false, 'phase'),
       })
     if (full) list.push({ id: 'cards', label: '★  My cards', action: showCards })
@@ -712,9 +783,11 @@ export function library(
       if (saveWarning) return ['Cookies are blocked. Changes only apply until you reload.']
       if (choose || invitation)
         return [
-          allowed
+          approved()
             ? 'Phase 2 is on. Tap Close to continue.'
-            : 'This game requires Phase 2. Turn it on below.',
+            : invitation
+              ? 'The host needs Phase 2 for ' + names(invitation.mask) + '.'
+              : 'Allow Phase 2 for at least one selected pack.',
         ]
       if (focusSetting === 'multi')
         return ['Multiplayer changes apply immediately to all three players.']
@@ -726,7 +799,10 @@ export function library(
   }
   function required(id: string) {
     return (
-      (id === 'allow-phase2' && focusSetting === 'phase') ||
+      (focusSetting === 'phase' &&
+        castKeys.some(
+          (k) => settingId(k) === id && !!(packFlags[k] & (invitation?.mask ?? equipped())),
+        )) ||
       (id === 'allow-multiplayer' && focusSetting === 'multi')
     )
   }
@@ -772,7 +848,7 @@ export function library(
         hits.push({ x: 1087, y: 13, w: 100, h: 104, action: toggleSettings })
       }
       if (cards) {
-        album.paint(allowed)
+        album.paint(allowed, selectable(), room.live)
         ctx.drawImage(album.sheet, 0, 144)
         for (const target of album.targets) hits.push({ ...target, y: target.y + 144 })
       } else if (social) {
@@ -813,8 +889,9 @@ export function library(
             y = 284 + i * 119
             h = 102
           } else if (editing) {
-            y = 280 + i * 187
-            h = 155
+            const step = 600 / actions.length
+            y = 278 + i * step
+            h = step - 15
           } else if (choose) {
             x += i * 594
             y = 282
@@ -846,9 +923,10 @@ export function library(
             y = 162
             w = step - 24
             h = 564
-          } else if (full && i < 2) {
-            x += i * 594
-            w = 570
+          } else if (full && picture) {
+            const step = 1188 / (ocCover && !room.live ? 3 : 2)
+            x += i * step
+            w = step - 24
           } else if (i) {
             w = 643
             y = 764
@@ -870,7 +948,12 @@ export function library(
             52,
           )
           if (!picture) return
-          const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
+          const img =
+            picture === 'vanilla'
+              ? thumbnail
+              : picture === 'oc-deluxe'
+                ? ocCover
+                : covers.get(picture)
           const ih = h - 145
           if (img && (img instanceof HTMLCanvasElement || img.naturalWidth)) {
             const width = img instanceof HTMLCanvasElement ? img.width : img.naturalWidth
@@ -1006,6 +1089,7 @@ export function library(
       'duet',
       !single && full && !other && !settings && !choose && !challenge && !editing,
     )
+    shelf.classList.toggle('trio', !!ocCover && !room.live && shelf.classList.contains('duet'))
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     // The browser's device dialog is available on screen before entering immersive VR.
@@ -1029,13 +1113,17 @@ export function library(
         b.classList.add('required-setting')
         if (choose || invitation) {
           const tag = document.createElement('small')
-          tag.textContent = 'Required for this game'
+          tag.textContent =
+            invitation || (equipped() & (equipped() - 1)) === 0
+              ? 'Required for this game'
+              : 'Allow at least one selected pack'
           b.append(tag)
         }
       }
       b.onclick = item.action
       if (item.picture) {
         if (item.picture === 'vanilla') b.append(thumbnail)
+        else if (item.picture === 'oc-deluxe' && ocCover) b.append(ocCover)
         else {
           let img = covers.get(item.picture)
           if (!img) {
@@ -1051,7 +1139,7 @@ export function library(
       const text = document.createElement('span')
       text.textContent = item.label
       b.append(text)
-      if (item.id === 'vanilla' || item.id === 'dino') {
+      if (item.id === 'vanilla' || item.id === 'dino' || item.id === 'oc-deluxe') {
         const play = document.createElement('strong')
         play.textContent = '▶  Play'
         b.append(play)
@@ -1101,7 +1189,7 @@ export function library(
     roomChanged,
     remoteMenu: () => games(false),
     get phaseAllowed() {
-      return allowed
+      return !!(allowed & 1)
     },
     clearGate() {
       challenge = editing = false

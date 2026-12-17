@@ -6,9 +6,9 @@ The launcher supports mouse, keyboard, touch and WebXR. The standalone itch.io b
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected pack, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Arcade rounds start fresh after a reload.
 
-Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Meadow Hop, Blaster and City each have a separate cookie per player. The card album and selected pack stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
+Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Meadow Hop, Blaster and City each have a separate cookie per player. The card album and selected packs stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
 
 Return using the same browser and full address, including the port. Large City maps and Bakery designs live in local storage at that address. If a map is unavailable, City blocks autosaving over it. There is no account or cloud sync.
 
@@ -47,7 +47,7 @@ Choose **Regular Sprunki Games** and **Vanilla Phase 1**. The yellow grid button
 
 ## Dinosaur Jam
 
-Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](dinosaur-jam.pdf) to tick off all 19. The [spotting guide](dinosaur-reference.md) has museum links and pairs to compare. To play with zombie dinosaurs, enable **Phase 2 gore** in Parental Controls, then drag **Meteor** onto a **+**. The sun sets, the dinosaurs shamble to a lower tune and the meadow fills with fossils. Watch for broken teeth, stitched skin and ribs poking through. Take Meteor off the stage or clear the mix to bring back daylight. Shuffle never adds Meteor.
+Choose **Regular Sprunki Games → Dinosaur Jam**. The nineteen dinosaurs have their own 3D models, calls, instruments and stage and meadow placements. Drop them on the seven pads or let them wander with E and J. Point at a tile or performer for its name and a spotting clue. On Quest, look at the timer. Use the [printable A4 sheet](dinosaur-jam.pdf) to tick off all 19. The [spotting guide](dinosaur-reference.md) has museum links and pairs to compare. To play with zombie dinosaurs, enable **Dinosaurs · Phase 2 gore** in Parental Controls, then drag **Meteor** onto a **+**. The sun sets, the dinosaurs shamble to a lower tune and the meadow fills with fossils. Watch for broken teeth, stitched skin and ribs poking through. Drag Meteor into the meadow to bring back daylight. Tapping Meteor back to its tray or clearing the mix keeps the current phase. Shuffle never adds Meteor.
 
 Tap the green sound button or the sound selector beside Shuffle in VR to cycle through **Calls**, **Music** and **Blend**. Calls are imagined sounds made with synthesis, including roars, chirps, trills and low trumpeting. Music uses original percussion, bass and pentatonic melodies. The big green Tyrannosaurus growls in key between stomps. Look for the smaller orange Velociraptor with swept feathers on shaker. Blend plays both. The switch keeps the same beat and queued starts. The profile remembers your choice and your solo dinosaur lineup. In a room the lineup is shared and each player can choose their own sound.
 
@@ -55,7 +55,12 @@ The cast and musical parts are in [dinosaurs.mjs](../src/characters/dinosaurs.mj
 
 ## My cards and resource packs
 
-Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dinosaurs in other games** or **Use Sprunkis in other games**. Either pack is playable from the start. The choice changes the cast of Blaster, Meadow Hop and City, keeping your town and upgrades. In two-player games the host picks the pack for the round. Each player keeps their own album.
+Open **Other Sprunki Games → Cards & packs → Mix packs**. Turn on any combination of packs. Keep at least one on. **Next cast** rotates the 19 regular slots when more characters are available. Choose **Done**, then **Back** to play. For a single pack, use **Only Sprunkis** or **Only Dinosaurs** on the album page.
+
+- City uses the selected packs in daylight. Your town and upgrades stay in place.
+- Meadow Hop and Blaster only use selected packs with Phase 2 allowed. If only one qualifies, everyone in that round comes from that pack.
+- Each player keeps their own choices and album. Co-op uses the host’s Sprunkis, Dinosaurs or both, in a fixed order. Both devices need permission for every pack in the round.
+- With the local OC Deluxe project installed, **Next cast** lets you meet all 44 regular performers. They earn Blaster XP and friendships. The printed card collection still covers the original two packs. OC Deluxe stays out of co-op and release builds.
 
 - Put a performer on a music pad, meet a new resident in City or hit an opponent in Blaster to earn their numbered card.
 - Rescue a zombie in Meadow Hop or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.
@@ -65,15 +70,15 @@ Open **Games → My cards**. Pick **Sprunkis** or **Dinosaurs**, then **Use Dino
 
 ## Parental Controls
 
-**Phase 2 gore** and **Multiplayer** start off. The top-right **Settings** cog shows both switches. Each switch saves immediately for all three players in a browser cookie for up to one year. Turning off multiplayer disconnects an active session. Anyone who can solve the addition can change them.
+**Phase 2 gore** starts off separately for each character pack. **Multiplayer** also starts off. Open the top-right **Settings** cog to review the switches. Each change applies immediately to all three players in this browser and stays in a cookie for up to one year. An older Phase 2 permission carries over to Sprunkis only. Turning off multiplayer disconnects an active session. Anyone who can solve the addition can change these settings.
 
 **Settings → Clear all game cookies** asks for confirmation before deleting all three profiles, saved progress, local towns, bakery designs, missed words and permissions on this site. It also signs out of the preview when used there. To keep your progress, turn the individual switches off instead.
 
-1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Phase 2 gore** and choose **Close** to allow scary images and sounds.
+1. Open **Games → Regular Sprunki Games → Parental Controls**. Solve the addition using the keypad, number keys or a Quest controller or pinch. Enter both digits. **Back** cancels. Switch on **Sprunkis · Phase 2 gore** and choose **Close** to allow scary images and sounds.
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
-3. To return to Phase 1 and hide Mr Black, open **Parental Controls** again, turn off **Phase 2 gore** and choose **Close**. Clearing the stage alone keeps the current phase.
+3. Drag **Mr Black** from the stage or tray into the meadow to return to Phase 1. He roams silently while the other performers keep their places. Drag him back onto a pad to start Phase 2 again. Returning him to the tray, clearing the stage and shuffling all keep the current phase. To hide his tile as well, turn off **Phase 2 gore** in **Parental Controls**.
 
-Sprunki Blaster and Meadow Hop show a **Phase 2 required** lock while the setting is off. Choose a locked game to see a warning and the sum. Turn on the highlighted switch and choose **Close** to continue. Turning on Phase 2 after solving the sum allows Phase 2 in both music games, Blaster, Meadow Hop and the album on this site. Each player in a room needs permission on their own device. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Meadow Hop show **Phase 2 required** when none of your selected packs has permission. Choose a locked game to see the warning and the sum. Allow at least one selected pack, then choose **Close**. Each permission also controls that pack’s music stage and album previews. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ## Other Sprunki Games
 
@@ -167,7 +172,7 @@ A new city starts with three Sprunkis, $135, a car and a train. The top bar show
 - Tap **Help wanted** in the pizzeria. Choose a sauce and cheese, then tap or drag toppings onto the dough. Tap the oven arrow. Once the worker bakes your pizza, choose 4, 8, 16 or 32 slices. Pick up the wheel and roll it onto the pizza. Tap the green arrow to serve it. Tap a slice to eat it or drag one to a worker to share.
 - **Jobs** plots with a loaf on the roof are bakeries. Staff use the till, bake, weigh ingredients and restock shelves. The blue office with a pencil on its roof has designers who type, sketch, print and draw. Try the equipment and tidy scattered objects just as you would at home. Portraits feature the household or staff assigned to that address. Décor takes its colours from their cards. Look for personal belongings on the play mat, including Oren’s stereo, Raddy’s trophy and Clukr’s wind-up robot. An unoccupied building has a visiting helper.
 - Scroll to tilt, scroll sideways or hold Shift while scrolling to turn, and use Ctrl with the wheel to zoom. Swipe two fingers sideways to rotate around the centre or vertically to tilt. A two-finger tap turns 45°. Pinch around the spot you want to zoom into or twist to rotate. Lift your fingers before changing gestures. On Quest, hold either grip and drag the table. Hold both grips and spread your hands to zoom in, bring them together to zoom out, twist to turn, or lift and lower them together to tilt. Release the grips before changing gestures. Open the camera button on the right for pan, turn, tilt and zoom buttons. Choose **Reset view** in City settings or tap the zoom number to face the original district at 1×.
-- **Info** cycles through Hover, Off and On. Houses show a person for each assigned bed and a bed for each vacancy. Shops and attractions show how many places are taken. **Names** labels residents. **Dinos** mixes Sprunkis and dinosaurs in the same 19 resident slots. Turn it off to use your selected card pack again.
+- **Info** cycles through Hover, Off and On. Houses show a person for each assigned bed and a bed for each vacancy. Shops and attractions show how many places are taken. **Names** labels residents. Older towns keep the **Dinos** option until you choose packs explicitly in **Cards & packs**. Your new selection then controls the 19 residents.
 - **Homes** cost $12 for two beds. **Jobs** builds a $16 bakery, pizzeria or office with three jobs. The plot decides which one. Drag across empty plots to zone several at once. Sprunkis in hard hats turn the coloured foundations into timber frames and then finished buildings. Only completed buildings count.
 - **Fun** shows five attractions. The basic park is under **Zones**. The duck pond has swimming ducks, the carousel has little dinosaurs, and the observatory turns its telescope. Every attraction except the basic park gives nearby homes a third bed. Use **Erase** to clear a tile. Removing the last qualifying attraction in range also removes the upgrade.
 

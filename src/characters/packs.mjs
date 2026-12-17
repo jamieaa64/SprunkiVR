@@ -101,7 +101,7 @@ const stories = [
     'Bass_(voice_type)',
   ],
   [
-    'A mysterious visitor with a pale face. Put him on a pad to bring night to the meadow.',
+    'His top hat and bow tie hide a secret. A pad reveals his mask. The meadow brings back daylight.',
     'Play the singers together to layer their loops.',
     'Loop_(music)',
   ],
@@ -203,7 +203,7 @@ const landmarks = [
     'This dinosaur could crush hard things in its beak. It may have eaten shellfish.',
   ],
   [
-    'Lift Meteor off to bring back the sun',
+    'Drop Meteor in the meadow for daylight',
     '',
     'Meteor has a fiery tail and a shy smile. Put it on a pad to wake the zombie dinosaurs.',
   ],
@@ -255,6 +255,8 @@ export function readAlbum(raw) {
   const bits = (n) => (Number.isInteger(n) && n >= 0 && n < 1 << 20 ? n : 0)
   return {
     pack: packId(raw?.pack === 'dino'),
+    ...(Number.isInteger(raw?.mix) && raw.mix >= 1 && raw.mix <= 7 ? { mix: raw.mix } : {}),
+    ...(Number.isInteger(raw?.offset) && raw.offset > 0 && raw.offset < 44 ? { offset: raw.offset } : {}),
     xp: Number.isInteger(raw?.xp) && raw.xp >= 0 && raw.xp <= 999999 ? raw.xp : 0,
     sprunki: bits(raw?.sprunki),
     dino: bits(raw?.dino),

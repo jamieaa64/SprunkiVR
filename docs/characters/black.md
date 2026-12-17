@@ -1,6 +1,6 @@
 # Mr Black
 
-`black` · Phase 2 · Slot 20 · Source name “Black?”
+`black` · Phase switch · Slot 20 · Source name “Black?”
 
 ## Personality
 
@@ -8,7 +8,7 @@ An ominous presence with surprising moments of distraction.
 
 ## History and relationships
 
-Black is associated with the world turning dark. In SprunkiVR his name is Mr Black. The maths setting reveals his tile and placing it on stage begins Phase 2. He has no Phase 1 voice or meadow role. In Meadow Hop he first appears in a black top hat and white bow tie. The friends rush him together and reveal his Phase 2 mask. The three red markers signal that the runners can now bounce on his head.
+Black is associated with the world turning dark. In SprunkiVR his name is Mr Black. The maths setting reveals his tile and placing it on stage begins Phase 2. Dropping him in the meadow restores Phase 1. He roams silently in his top hat and white bow tie. In Meadow Hop the friends rush him together and reveal his Phase 2 mask. The three red markers signal that the runners can now bounce on his head.
 
 ## Idea for another mode
 

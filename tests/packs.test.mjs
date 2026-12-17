@@ -109,6 +109,9 @@ test('only hosts select valid arcade packs and bounded transformation states', (
   const start = { type: 'play', mode: 'blaster', hero: 'J', enabled: false, pack: 'dino' }
   assert.ok(validMessage(start, 'host'))
   assert.ok(!validMessage(start, 'guest'))
+  assert.ok(validMessage({ ...start, pack: 'mixed' }, 'host'))
+  assert.ok(!validMessage({ ...start, pack: 'mixed' }, 'guest'))
+  assert.ok(!validMessage({ ...start, pack: 'oc-deluxe' }, 'host'))
   assert.ok(!validMessage({ ...start, pack: 'other' }, 'host'))
   assert.ok(!validMessage({ ...start, mode: 'vanilla' }, 'host'))
   assert.ok(validMessage({ type: 'play', mode: 'dino', enabled: true, hero: 'J' }, 'host'))

@@ -39,7 +39,9 @@ function mix(m) {
     if (!int(slot, -2, 6) || used.has(slot)) return false
     if (slot >= 0) used.add(slot)
   }
-  return m.list[19] !== -2 && (m.night || m.list[19] === -1)
+  // Only a switch in the tray can accompany either phase.
+  const trigger = m.list[19]
+  return trigger === -1 || (trigger >= 0) === m.night
 }
 function walkers(actors) {
   if (!Array.isArray(actors) || actors.length > 23) return false
@@ -219,7 +221,7 @@ export function validMessage(m, sender) {
         (keys(m, 'mode', 'hero', 'enabled') ||
           (keys(m, 'mode', 'hero', 'enabled', 'pack') &&
             (m.mode === 'hop' || m.mode === 'blaster') &&
-            (m.pack === 'dino' || m.pack === 'sprunki'))) &&
+            (m.pack === 'dino' || m.pack === 'sprunki' || m.pack === 'mixed'))) &&
         ['E', 'J'].includes(m.hero) &&
         ['vanilla', 'dino', 'hop', 'blaster'].includes(m.mode) &&
         bool(m.enabled) &&
@@ -244,8 +246,7 @@ export function validMessage(m, sender) {
         (keys(m, 'i', 'slot', 'p') || (keys(m, 'i', 'slot', 'p', 'v') && vector(m.v, 3, 4))) &&
         int(m.i, 0, 22) &&
         point(m.p) &&
-        (m.slot === null || int(m.slot, -2, 6)) &&
-        !(m.i === 19 && m.slot === -2)
+        (m.slot === null || int(m.slot, -2, 6))
       )
     default:
       return false

@@ -9,6 +9,7 @@ import { vec, type Button, type Mode, type Player, type Parts, type Game } from 
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
+  let cards: Parts['pack']['cards'] = []
   const table = new T.Group()
   const sun = new T.DirectionalLight('#fff7dc', 2.03)
   sun.position.set(-4, 9, 5)
@@ -151,7 +152,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           ? 'pair'
           : 'boost'
       strip.dataset.title = text
-      loadout.draw(actions, text, data[5] === 'Dino')
+      loadout.draw(actions, text, cards)
     } else delete strip.dataset.kit
     if (changed) {
       strip.replaceChildren()
@@ -264,7 +265,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
             small.textContent = price
             el.append(small)
           }
-          if (pickingGear) shooter!.blasterButton(el, id, data[5] === 'Dino')
+          if (pickingGear) shooter!.blasterButton(el, id, cards)
         }
       }
       el.setAttribute('aria-pressed', String(!!selected))
@@ -356,10 +357,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     }
     if (who !== 'E' && who !== 'J') throw Error('Missing hero')
     if (!pack) throw Error('Missing arcade pack')
+    cards = pack.cards
     const parts = { ...base, pack }
     const { book, room } = parts
     if (m === 'blaster' || m === 'hop')
-      base.band.arcadeMode(pack.key === 'dino', book.current.sound)
+      base.band.arcadeMode(pack.cards, book.current.sound)
     const build = m === 'hop' ? platform?.hop : shooter?.blaster
     if (room.live && build) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'

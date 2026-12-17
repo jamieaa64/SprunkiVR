@@ -15,6 +15,8 @@ test('production and preview never register the local dashboard', async () => {
   ]) {
     const result = await config({ command, isPreview, mode })
     assert.equal(result.define.__LOCAL_DEV__, false)
+    assert.equal(result.define.__OC_DELUXE__, 'null')
+    assert.ok(!result.plugins.some((p) => p.name === 'review-pack-assets'))
     assert.ok(!result.plugins.some((p) => p.name === 'local-dashboard'))
     assert.ok(result.plugins.includes(releaseBoundary))
   }
@@ -50,19 +52,34 @@ test('release guard rejects a copied dashboard, a renamed module and a stray too
   t.after(() => rm(dir, { recursive: true, force: true }))
   await writeFile(join(dir, 'index.html'), '<main>SprunkiVR</main>')
   await checkOutput(dir)
-  await assert.rejects(
-    releaseBoundary.writeBundle(
-      { dir },
-      { chunk: { type: 'chunk', moduleIds: [join(process.cwd(), 'dev', 'games.js')] } },
-    ),
-    /Local module/,
-  )
+  for (const file of [
+    'dev/games.js',
+    'server/animation-requests.mjs',
+    'src/characters/deluxe-rig.ts',
+    'src/characters/deluxe-details.ts',
+    'src/characters/deluxe-devices.ts',
+  ]) {
+    await assert.rejects(
+      releaseBoundary.writeBundle(
+        { dir },
+        { chunk: { type: 'chunk', moduleIds: [join(process.cwd(), file)] } },
+      ),
+      /Local module/,
+      file,
+    )
+  }
   await writeFile(join(dir, 'index.html'), '<a href="/__dev/">Dev tools</a>')
   await assert.rejects(checkOutput(dir), /Local tooling/)
   await writeFile(join(dir, 'index.html'), '')
   await writeFile(join(dir, 'accidental.zip'), '')
   await assert.rejects(checkOutput(dir), /Archive in release/)
   await rm(join(dir, 'accidental.zip'))
+  await writeFile(join(dir, 'sample.sb3'), '')
+  await assert.rejects(checkOutput(dir), /Local review/)
+  await rm(join(dir, 'sample.sb3'))
+  await writeFile(join(dir, 'index.html'), '<img src="/.local-packs/sample.svg">')
+  await assert.rejects(checkOutput(dir), /Local tooling/)
+  await writeFile(join(dir, 'index.html'), '')
   await mkdir(join(dir, 'dev'))
   await writeFile(join(dir, 'dev', 'renamed.html'), '')
   await assert.rejects(checkOutput(dir), /Local file/)

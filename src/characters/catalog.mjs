@@ -26,7 +26,7 @@ export const black = {
   name: 'Mr Black',
   target: 'Black?',
   color: '#1c1826',
-  part: 'Phase 2',
+  part: 'Phase switch',
   number: 20,
 }
 export const synthCast = [

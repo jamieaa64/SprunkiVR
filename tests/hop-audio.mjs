@@ -46,7 +46,7 @@ try {
     }
     const results = []
     for (const role of ['host', 'guest']) {
-      band.arcadeMode(false, 'Music')
+      band.arcadeMode(resources('sprunki').cards, 'Music')
       const game = hop(
         { pack: resources('sprunki'), book: profiles(), band, room: { live: true, role }, sound() {} },
         'E',

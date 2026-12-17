@@ -23,10 +23,7 @@ export type Hero = 'E' | 'J'
 // any mode. Each call owns its joints, even if two modes show the same actor.
 export function createSprunki(id: string, phase: 1 | 2 = 1, original = true) {
   const role = musician(id)
-  if (phase === 1) {
-    if (role === black) throw RangeError('Mr Black’s daytime form is reserved for Meadow Hop')
-    return dayFigure(id, original)
-  }
+  if (phase === 1) return dayFigure(id, original)
   const rig = nightFigure(role.number - 1)
   return {
     root: rig.root,
@@ -46,7 +43,6 @@ export function createCompanion() {
 }
 
 export function createPortrait(id: string, seconds: number, original = true) {
-  if (musician(id) === black) throw RangeError('Mr Black has no daytime portrait')
   const rig = dayFigure(id, original)
   rig.animate(seconds, 0.7, true)
   rig.head.rotation.x = 0

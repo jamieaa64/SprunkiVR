@@ -69,7 +69,14 @@ try {
   await shot('bite')
   await page.mouse.move(817, 340)
   await page.mouse.down()
-  await page.mouse.move(640, 337, { steps: 4 })
+  // The resident may have walked towards the oven during the bite animation.
+  // Follow the visible sharing prompt before releasing the second slice.
+  for (const x of [640, 695, 750, 800, 850, 590, 535, 480]) {
+    await page.mouse.move(x, 337, { steps: 3 })
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    if ((await page.textContent('#score')).includes('Release to share')) break
+  }
+  await response('Release to share')
   await page.mouse.up()
   await response('Thank you')
   assert.deepEqual(errors, [])

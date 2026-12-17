@@ -268,7 +268,8 @@ export function cupcakeShop(
     update,
     release,
     discard: loose.discard,
-    reset() {
+    reset(pack?: Parts['pack']) {
+      shoppers.setCast(pack)
       viewer(undefined)
       finish()
       loose.reset()

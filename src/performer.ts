@@ -4,19 +4,25 @@ import { home } from './mix.mjs'
 import { spring } from './physics.mjs'
 import { packs } from './characters/packs.mjs'
 import { resources } from './characters/resources'
+import { deluxeFigure, type DeluxeCard } from './characters/deluxe'
 import { makeTile } from './tile'
 import { createSprunki } from './characters'
 import { black, cast, synthCast } from './characters/catalog.mjs'
 
 type PerformanceFrame = { dt: number; seconds: number; xr: boolean; night: boolean }
 
-export function performer(scene: T.Scene, index: number, local: boolean) {
-  const { id, name, part, color: tileColor } = (local ? cast : synthCast)[index] ?? black
+export function performer(scene: T.Scene, index: number, local: boolean, card?: DeluxeCard) {
+  const {
+    id,
+    name,
+    part,
+    color: tileColor,
+  } = card ? { ...card, id: 'oc-' + card.number } : ((local ? cast : synthCast)[index] ?? black)
   const root = new T.Group()
   scene.add(root)
   const bench = new T.Group()
   scene.add(bench)
-  const tile = makeTile(root, bench, index, local, tileColor)
+  const tile = makeTile(root, bench, index, local, tileColor, card)
   const label = document.createElement('button')
   label.className = 'name'
   label.textContent = name
@@ -79,9 +85,9 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
       label.classList.toggle('waiting', waiting)
       wasWaiting = waiting
     }
-    tile.update(active, held, focus, progress, waiting)
+    tile.update(active, held, focus, progress, waiting, frame.night)
     body.visible = active
-    const move = !held && !dino && walker?.gesture
+    const move = !card && !held && !dino && walker?.gesture
     if (!move) gesture?.()
     if (!active) return
 
@@ -99,9 +105,11 @@ export function performer(scene: T.Scene, index: number, local: boolean) {
     const key = dino ? (frame.night ? 'moon' : 'dino') : frame.night
     let model = models.get(key)
     if (!model) {
-      model = local
-        ? resources(dino ? 'dino' : 'sprunki').performer(index, frame.night)
-        : createSprunki(id, 1, false)
+      model = card
+        ? deluxeFigure(card, frame.night)
+        : local
+          ? resources(dino ? 'dino' : 'sprunki').performer(index, frame.night)
+          : createSprunki(id, 1, false)
       models.set(key, model)
     }
     if (current !== model) {

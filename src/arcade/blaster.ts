@@ -137,9 +137,10 @@ export function blaster(parts: Parts, who: Hero): Game {
     perks = next
   }
   function earn(i: number, night: boolean) {
-    const rare = cardStatus(album, pack.key, i)
+    const card = pack.cards[i]
+    const rare = card.pack === 'oc-deluxe' ? 2 : cardStatus(album, card.pack, card.index)
     const before = level(album.xp)
-    book.collect(pack.key, i, night, night ? 2 : 1)
+    book.collect(card.pack, card.index, night, night ? 2 : 1)
     const after = level(album.xp)
     applyRank(after)
     if (after > before || time >= awardUntil || rare < 1 + Number(night)) {
@@ -351,7 +352,13 @@ export function blaster(parts: Parts, who: Hero): Game {
       'Wave ' + wave + '/5',
       '♥ ' + lives,
       book.current.gold + ' gold',
-      pack.key === 'dino' ? 'Dino' : 'Sprunki',
+      pack.mixed
+        ? 'Mixed'
+        : pack.key === 'oc-deluxe'
+          ? 'OC Deluxe'
+          : pack.key === 'dino'
+            ? 'Dino'
+            : 'Sprunki',
     ],
     xpProgress: () => (state === 'upgrade' ? 1 : run.xp / run.goal),
     controls() {
@@ -410,7 +417,10 @@ export function blaster(parts: Parts, who: Hero): Game {
     action(key, i = 0) {
       const p = team[i]
       if (key === 'again' || (key === 'lineup' && !pair && state === 'paused')) return reset()
-      if ((state === 'ready' || state === 'upgrade') && kit.act(key, run.level, state === 'ready')) {
+      if (
+        (state === 'ready' || state === 'upgrade') &&
+        kit.act(key, run.level, state === 'ready')
+      ) {
         // Clear old notes so switching kit cannot change damage in flight.
         if (gear[kit.weapon].id === key) for (const b of shots) b.root.visible = false
         return
@@ -679,7 +689,9 @@ export function blaster(parts: Parts, who: Hero): Game {
           const a = i * 2.4 + time * 0.91
           pos.set(origin.x + 8 * Math.sin(a), 0.02, origin.z + 8 * Math.cos(a))
           if (pos.length() > radius)
-            pos.set(origin.x - 8 * Math.sin(a), 0.02, origin.z - 8 * Math.cos(a)).clampLength(0, radius)
+            pos
+              .set(origin.x - 8 * Math.sin(a), 0.02, origin.z - 8 * Math.cos(a))
+              .clampLength(0, radius)
         } else if (dir.length() < 0.54 + f.max * 0.065) {
           if (invincible <= 0) {
             lives--

@@ -2,6 +2,8 @@ import { toyVoice, type VoiceLine } from './characters/actions/greeting'
 import { soundURL, band, black } from './characters/catalog.mjs'
 import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
+import type { CastPack } from './characters/resources'
+import { deluxe, packURL } from './characters/deluxe'
 import { sampleRate, stemLevels } from './dino-audio.mjs'
 
 // A portable original sound bank for a checkout without the local project.
@@ -23,13 +25,16 @@ function synth(ctx: AudioContext, part: number) {
     } else {
       const env = Math.min(1, t * 200, (0.3 - t) * 80)
       data[i] =
-        env * 0.48 * (Math.sin(wave) + 0.22 * Math.sin(wave * 2)) * Math.exp(-(part === 1 ? 6 : 14) * t)
+        env *
+        0.48 *
+        (Math.sin(wave) + 0.22 * Math.sin(wave * 2)) *
+        Math.exp(-(part === 1 ? 6 : 14) * t)
     }
   }
   return buffer
 }
 
-async function loadPart(ctx: AudioContext, index: number, night: boolean) {
+async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = false) {
   const duration = night ? nightPhrase : phrase
   const url = (take: number) => {
     const path = soundURL(band[index].id, take, night)
@@ -43,17 +48,29 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean) {
     if (!response.ok) throw Error('Missing track')
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
-  const first = url(0)
-  const second = url(1)
+  const [first, second] = oc
+    ? deluxe![index].tracks[Number(night && index !== 19)].map(packURL)
+    : [url(0), url(1)]
   const pending = decode(first)
-  const [one, two] = await Promise.all([pending, first === second ? pending : decode(second)])
+  const [one, two] = await Promise.all([
+    pending,
+    !second ? undefined : first === second ? pending : decode(second),
+  ])
   // OWAKCX changes from stereo to mono between Phase 2 takes. Duplicate the mono channel.
   const buffer = ctx.createBuffer(
-    Math.max(one.numberOfChannels, two.numberOfChannels),
+    Math.max(one.numberOfChannels, two?.numberOfChannels ?? 0),
     2 * Math.round(ctx.sampleRate * duration),
     ctx.sampleRate,
   )
   for (let i = 0; i < buffer.numberOfChannels; i++) {
+    if (!two) {
+      // An OC double-length take has no cut or fade at the middle beat.
+      const dest = buffer.getChannelData(i)
+      dest.set(one.getChannelData(i).subarray(0, dest.length))
+      const fade = Math.round(ctx.sampleRate * 0.004)
+      for (let j = 0; j < fade; j++) dest[dest.length - 1 - j] *= j / fade
+      continue
+    }
     buffer
       .getChannelData(i)
       .set(
@@ -87,12 +104,15 @@ function envelope(buffer: AudioBuffer, channel = 0) {
   let peak = 0.001
   for (let i = 0; i < levels.length; i++) {
     let power = 0
-    for (let j = i * stride; j < (i + 1) * stride && j < pcm.length; j += 4) power += pcm[j] * pcm[j]
+    for (let j = i * stride; j < (i + 1) * stride && j < pcm.length; j += 4)
+      power += pcm[j] * pcm[j]
     levels[i] = Math.sqrt(power)
     peak = Math.max(peak, levels[i])
   }
   return levels.map((x) => Math.min(1, (x / peak) * 1.6))
 }
+
+type ArcadeCards = { pack: CastPack; index: number }[]
 
 export class Band {
   private ctx?: AudioContext
@@ -104,6 +124,14 @@ export class Band {
   private clock: { epoch: number | null; cues: (number | null)[] } = { epoch: null, cues: [] }
   muted = false
   original = false
+
+  private oc = false
+  switchDeluxe(on: boolean) {
+    if (this.oc === on) return
+    this.sync([])
+    this.tracks.clear()
+    this.oc = on
+  }
 
   private dino = false
   private sound = 'Calls'
@@ -161,12 +189,18 @@ export class Band {
   private night = false
   private battle = false
   private restoreBank?: { dino: boolean; night: boolean; sound: string }
-  arcadeMode(dino: boolean, sound: string) {
+  private lineup?: ArcadeCards
+  arcadeMode(cards: ArcadeCards, sound: string) {
     if (this.battle) return
     this.restoreBank = { dino: this.dino, night: this.night, sound: this.sound }
     this.sync([])
     this.switchPhase(false)
-    this.switchDinosaurs(dino, sound)
+    this.tracks.clear()
+    this.lineup = cards
+    this.switchDinosaurs(
+      cards.every((c) => c.pack === 'dino'),
+      sound,
+    )
     this.battle = true
   }
   private releaseIdleWorker() {
@@ -183,6 +217,8 @@ export class Band {
     const back = this.restoreBank
     if (!back) return
     this.sync([])
+    this.lineup = undefined
+    this.tracks.clear()
     this.battle = false
     this.switchDinosaurs(back.dino, back.sound)
     this.switchPhase(back.night)
@@ -343,11 +379,15 @@ export class Band {
       }
     const ctx = this.ctx!
     const pending = (async () => {
-      const night = this.night || i >= 20
-      if (this.dino) return this.dinosaurTrack((i % 20) + (night ? 20 : 0))
+      const night = this.night || (!this.oc && i >= 20)
+      const card = this.lineup?.[i % 20]
+      const index = card?.index ?? (this.oc ? i : i % 20)
+      if (this.dino || card?.pack === 'dino') return this.dinosaurTrack(index + (night ? 20 : 0))
       let audio: AudioBuffer
       try {
-        audio = this.original ? await loadPart(ctx, i % 20, night) : synth(ctx, i % 3)
+        audio = this.original
+          ? await loadPart(ctx, index, night, this.oc || card?.pack === 'oc-deluxe')
+          : synth(ctx, i % 3)
       } catch (error) {
         console.warn('Using a synth for unavailable track', i, error)
         audio = synth(ctx, i % 3)
@@ -427,13 +467,15 @@ export class Band {
     this.clock.cues.forEach((cue, i) => {
       if (cue === null || this.voices.has(i)) return
       const gain = ctx.createGain()
-      gain.gain.value = this.dino
+      const card = this.lineup?.[i % 20]
+      const dino = this.dino || card?.pack === 'dino'
+      gain.gain.value = dino
         ? 1
         : this.original
           ? [
-              0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24, 0.26,
-              0.3, 0.25, 0.25, 0.25, 0.23,
-            ][i % 20]
+              0.4, 0.32, 0.24, 0.29, 0.24, 0.35, 0.29, 0.25, 0.22, 0.28, 0.26, 0.25, 0.24, 0.24,
+              0.26, 0.3, 0.25, 0.25, 0.25, 0.23,
+            ][(card?.index ?? i) % 20]
           : [0.46, 0.4, 0.28][i % 3]
       const voice: Voice = { gain, trim: gain.gain.value }
       if (aligned) gain.gain.value = 0
@@ -458,7 +500,7 @@ export class Band {
           gain.connect(splitter)
           this.stems.forEach((bus, i) => splitter.connect(bus, i))
         } else {
-          if (this.dino) {
+          if (dino) {
             voice.trim = 0.3
             gain.gain.cancelScheduledValues(ctx.currentTime)
             gain.gain.value = voice.trim * (voice.proximity ?? 1)

@@ -11,9 +11,13 @@ const routines = {
 }
 
 export function setPersonalities(workers, pack, mixed) {
-  const ids = workers.map((_, i) => packs[mixed ? (i % 2 ? 'dino' : 'sprunki') : pack][i].id)
+  const ids = workers.map((_, i) =>
+    Array.isArray(pack) ? pack[i] : packs[mixed ? (i % 2 ? 'dino' : 'sprunki') : pack][i].id,
+  )
   for (const [i, id] of ids.entries()) {
-    const { pal, ...likes } = cityPreferences[id]
+    const { pal, ...likes } = cityPreferences[id] ?? {
+      favoriteJob: 'bakery', favoriteFun: 'park', routine: 'active', pal: '',
+    }
     // Prefer friends in the current cast. A mixed town may lack a partner.
     const friends = relationships
       .filter(({ from, to }) => from === id || to === id)

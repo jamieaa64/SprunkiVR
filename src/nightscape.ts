@@ -245,7 +245,8 @@ export function nightscape(scene: T.Scene, row: T.Group, bank: T.Group) {
   rim.position.set(1, 3, -4)
   world.add(key, rim, new T.HemisphereLight('#f0e2ff', '#9986ac', 1.68))
   return {
-    show(on: boolean) {
+    show(on: boolean, currentBank = bank) {
+      if (on && trail.parent !== currentBank) currentBank.add(trail)
       world.visible = platform.visible = trail.visible = on
     },
     step(t: number, xr: boolean) {

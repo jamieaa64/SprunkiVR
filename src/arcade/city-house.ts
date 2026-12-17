@@ -83,9 +83,9 @@ function interior(
     right = vec(),
     up = vec(),
     offset = vec()
-  function start(figures: T.Group[], beds: number) {
+  function start(figures: T.Group[], beds: number, pack?: Parts['pack']) {
     rattleDelay = impactDelay = 0
-    counter?.reset()
+    counter?.reset(pack)
     pizzeria?.open(figures[0]?.userData.address ?? 0)
     upgraded = beds > 2
     if (layout.third) layout.third.visible = layout.extraPillow.root.visible = upgraded
@@ -543,7 +543,7 @@ export function house(
   return {
     room,
     rooms: () => Array.from(layouts.values(), (layout) => layout.room),
-    start(figures: T.Group[], beds = 2, kind: InteriorKind = 'home', variant?: number) {
+    start(figures: T.Group[], beds = 2, kind: InteriorKind = 'home', variant?: number, pack?: Parts['pack']) {
       const style =
         kind === 'home' && variant !== undefined ? homeStyle(variant, beds > 2) : 'studio'
       const key = kind === 'home' ? style : kind
@@ -555,7 +555,7 @@ export function house(
       room.clear()
       room.add(scene.room)
       room.visible = true
-      scene.start(figures, beds)
+      scene.start(figures, beds, pack)
     },
     serve: (recipe: PizzaRecipe) => scene?.serve?.(recipe),
     stock: (recipe: string) => scene?.stock?.(recipe),

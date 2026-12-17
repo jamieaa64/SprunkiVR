@@ -19,7 +19,9 @@ To make a first mix, open **Regular Sprunki Games → Vanilla Phase 1** and drag
 
 ## Playing with family and friends
 
-**Phase 2 contains gore and scary sounds.** Phase 2 and multiplayer are off by default. Open **Settings** and solve a short addition problem to change either setting. The switches apply to all three player profiles. Anyone who can solve the sum can change them.
+**Phase 2 contains gore and scary sounds.** Phase 2 starts off for each pack and multiplayer starts off too. Open **Settings** and solve a short addition problem to change them. The switches apply to all three player profiles. Anyone who can solve the sum can change them.
+
+Use [Cards & packs → Mix packs](docs/playing.md#my-cards-and-resource-packs) to combine characters in City, Meadow Hop and Blaster. Each profile remembers its own selection.
 
 To [play together](docs/playing.md#play-together), share a private room code and approve the other player when they join. City and its bakery are solo activities.
 

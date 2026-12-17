@@ -1,4 +1,4 @@
-import { fullRoster, gear, lineup, offers, powers, price } from './blaster-rules.mjs'
+import { fullRoster, gear, isFriend, lineup, offers, powers, price } from './blaster-rules.mjs'
 import type { Button, Parts } from './common'
 
 // The host owns the shared run. Co-op always lends both players the full kit,
@@ -7,7 +7,14 @@ export function loadout({ book, pack, room, sound }: Parts) {
   const pair = room.live
   const collection = () => book.current.kit
   const progression = () => !pair && collection().progression
-  const friends = () => collection()[pack.key]
+  const friends = () =>
+    pack.cards.reduce(
+      (bits, card, i) =>
+        i < pack.bossIndex && isFriend(collection(), card.pack, card.index)
+          ? bits | (1 << i)
+          : bits,
+      0,
+    )
   let open = fullRoster,
     confirm = '',
     weapon = 0,
@@ -31,8 +38,8 @@ export function loadout({ book, pack, room, sound }: Parts) {
         ? !active
           ? '♥ Friend'
           : confirm === key
-            ? 'Pay ' + price(i) + '?'
-            : price(i) + ' gold'
+            ? 'Pay ' + price(pack.cards[i].index) + '?'
+            : price(pack.cards[i].index) + ' gold'
         : active
           ? '✓ In'
           : 'Out'
@@ -76,11 +83,11 @@ export function loadout({ book, pack, room, sound }: Parts) {
         const i = Number(m[1])
         if (!progression()) open ^= 1 << i
         else if (!(friends() & (1 << i))) {
-          if (confirm !== key || book.current.gold < price(i)) {
+          if (confirm !== key || book.current.gold < price(pack.cards[i].index)) {
             confirm = key
             return true
           }
-          if (book.befriend(pack.key, i)) sound(570, 1350, 0.31)
+          if (book.befriend(pack.cards[i].pack, pack.cards[i].index)) sound(570, 1350, 0.31)
           clear()
         }
         return true
@@ -105,8 +112,8 @@ export function loadout({ book, pack, room, sound }: Parts) {
     if (confirm.startsWith('voice')) {
       const i = Number(confirm.slice(5)),
         name = pack.cards[i].name
-      return book.current.gold < price(i)
-        ? 'Need ' + (price(i) - book.current.gold) + ' more gold for ' + name
+      return book.current.gold < price(pack.cards[i].index)
+        ? 'Need ' + (price(pack.cards[i].index) - book.current.gold) + ' more gold for ' + name
         : 'Tap ' + name + ' again to make friends'
     }
     const lock = gear.find((g) => g.id === confirm)

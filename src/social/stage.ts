@@ -90,7 +90,6 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
       if (m.type === 'mix' && validMix(m.list, count)) {
         const next = m.list as number[]
         if ((next[count - 1] !== home || m.night) && !controls.enabled()) return
-        if (next[count - 1] === field) return
         controls.phase(m.night === true)
         controls.set(
           next,
@@ -166,7 +165,7 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
         const slot = m.slot
         if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < field || slot >= slots) return
         if (slot === field) {
-          if (i === count - 1 || !vector(m.p, 4)) return
+          if (!vector(m.p, 4)) return
           walkers.marker.position.set(m.p[0], 0, m.p[2])
           walkers.drop(i, velocity)
         }

@@ -256,7 +256,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     music(stop = false) {
       band.nearby(stop || paused || ended ? [] : rescue.nearby(me.pos), time)
     },
-    help: `Save the ${pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'} in four changing levels! Move closer to hear each part. Rescued friends follow you quietly. Jump on a Phase 2 head to rescue a friend. Each new blue flag restores one life up to ten. ${pack.key === 'sprunki' ? 'Your friends rush Mr Black and reveal his mask. ' : ''}Bounce on ${pack.boss} three times, then enter the portal. Both runners must reach it together. Cross the meadow, eclipse, crystal caves and sunset clouds. Use Left, Right and Jump, arrows or A/D and Space, or the Quest stick and trigger.`,
+    help: `Save the ${pack.mixed || pack.key === 'oc-deluxe' ? 'friends' : pack.key === 'dino' ? 'dinosaurs' : 'Sprunkis'} in four changing levels! Move closer to hear each part. Rescued friends follow you quietly. Jump on a Phase 2 head to rescue a friend. Each new blue flag restores one life up to ten. ${pack.key === 'sprunki' ? 'Your friends rush Mr Black and reveal his mask. ' : ''}Bounce on ${pack.boss} three times, then enter the portal. Both runners must reach it together. Cross the meadow, eclipse, crystal caves and sunset clouds. Use Left, Right and Jump, arrows or A/D and Space, or the Quest stick and trigger.`,
     controls: () =>
       ended
         ? [['again', 'Play again', true]]

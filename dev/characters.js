@@ -1,8 +1,22 @@
+import { fanIndex, profile } from './oc-profiles.js'
 import { games } from './games.js'
-import { packs, packLabels } from '../src/characters/packs.mjs'
+import { deluxe, packURL } from '../src/characters/deluxe'
+import { packs as standardPacks, packLabels as standardLabels } from '../src/characters/packs.mjs'
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { model } from './model.js'
+
+const packs = { ...standardPacks }
+const packLabels = { ...standardLabels }
+if (deluxe) {
+  packs['oc-deluxe'] = deluxe.map((card, index) => ({
+    ...card,
+    id: 'oc-' + card.number,
+    index,
+    info: profile(card.number),
+  }))
+  packLabels['oc-deluxe'] = 'OC Deluxe'
+}
 
 const profiles = import.meta.glob(
   ['../docs/characters/*.md', '!../docs/characters/AGENTS.md'],
@@ -36,7 +50,14 @@ function audio(pack, card, night) {
     return
   }
   const dino = pack === 'dino'
-  for (const [i, label] of (dino ? ['Calls', 'Music', 'Blend'] : ['Take 1', 'Take 2']).entries()) {
+  const phase = Number(night && card.index !== 19)
+  const files = card.tracks?.[phase]
+  const labels = files
+    ? card.takes[phase].map(({ name, seconds }) => name + ' · ' + seconds.toFixed(2) + 's')
+    : dino
+      ? ['Calls', 'Music', 'Blend']
+      : ['Take 1', 'Take 2']
+  for (const [i, label] of labels.entries()) {
     const button = make('button', label)
     button.dataset.label = label
     button.onclick = async () => {
@@ -61,7 +82,9 @@ function audio(pack, card, night) {
           active.onended = stop
           await ready
         } else {
-          active = new Audio(new URL(soundURL(card.id, i, night), location.origin + '/'))
+          active = new Audio(
+            files ? packURL(files[i]) : new URL(soundURL(card.id, i, night), location.origin + '/'),
+          )
           active.volume = 0.4
           active.onended = stop
           await active.play()
@@ -79,7 +102,10 @@ function audio(pack, card, night) {
 function portrait(pack, card, night = false) {
   const pic = make('i')
   pic.className = 'portrait'
-  if (!pack) {
+  if (pack === 'oc-deluxe' && (card.number !== 20 || night)) {
+    pic.style.backgroundImage = 'url(' + packURL(card.poses[Number(night)]) + ')'
+    pic.style.backgroundSize = 'contain'
+  } else if (!pack) {
     if (card.id === 'little-rex') pic.textContent = 'T'
     else pic.style.backgroundImage = 'url(/covers/' + card.name + '.webp)'
   } else {
@@ -99,25 +125,42 @@ function art(pack, card, night) {
     fig.append(child, make('figcaption', label))
     artwork.append(fig)
   }
-  if (!pack) {
+  function portraitTile() {
+    const tile = make('div')
+    tile.className = 'portrait-tile'
+    tile.style.backgroundColor = card.color
+    tile.append(portrait(pack, card))
+    figure('Tray icon', tile)
+  }
+  if (pack === 'oc-deluxe') {
+    for (const [label, file] of [
+      ['Source costume', card.poses[Number(night)]],
+      ['Tray icon', card.icon],
+    ]) {
+      if (!file) {
+        if (card.number === 20 && !night) portraitTile()
+        else figure('Phase switch', make('small', 'Uses the source costume'))
+        continue
+      }
+      const img = new Image()
+      img.src = packURL(file)
+      img.alt = card.name + ' ' + label
+      figure(label, img)
+    }
+  } else if (!pack) {
     figure('Original 3D design', make('small', 'No source sprite'))
     figure('Meadow visitor', make('small', 'No tray icon'))
   } else if (pack === 'dino') {
     figure('3D portrait', portrait(pack, card, night))
-    const icon = portrait(pack, card)
-    const tile = make('div')
-    tile.className = 'dino-tile'
-    tile.style.backgroundColor = card.color
-    tile.append(icon)
-    figure('Tray icon', tile)
+    portraitTile()
+  } else if (card.id === 'black' && !night) {
+    figure('Meadow Hop', make('small', 'Original 3D form'))
+    portraitTile()
   } else {
-    if (card.id === 'black' && !night) figure('Meadow Hop', make('small', 'Original 3D form'))
-    else {
-      const source = new Image()
-      source.alt = card.name + ' source costume'
-      source.src = night ? '/phase2/' + card.index + '-0.svg' : '/dev/originals/' + card.id + '.svg'
-      figure('Original 2D', source)
-    }
+    const source = new Image()
+    source.alt = card.name + ' source costume'
+    source.src = night ? '/phase2/' + card.index + '-0.svg' : '/dev/originals/' + card.id + '.svg'
+    figure('Original 2D', source)
     const icon = new Image()
     icon.alt = card.name + ' ready tile'
     icon.src = new URL(iconURL(card.id), location.origin + '/')
@@ -128,6 +171,23 @@ function art(pack, card, night) {
 function biography(pack, card) {
   const extra = byId('notes')
   extra.replaceChildren()
+  if (pack === 'oc-deluxe') {
+    const source = make('a', 'Normal Characters · Sprunki Fanon Wiki ↗')
+    source.href = fanIndex
+    source.target = '_blank'
+    source.rel = 'noopener noreferrer'
+    extra.append(
+      make('p', 'Sprunki oc ultimate deluxe.sb3 · 44 daytime performers and one phase switch.'),
+      source,
+    )
+    extra.append(
+      make(
+        'p',
+        'The Scratch project names @MarioSwitcherMan and credits playernameleafy2 for Sprunki OC Real. Sprunki by NyankoBfLol. So Far So Good created the music game that inspired Sprunki.',
+      ),
+    )
+    return
+  }
   const dino = pack === 'dino'
   const file = dino ? 'dinosaurs' : card.id
   const parts = notes(file).split(/^## /m).slice(1)
@@ -156,6 +216,20 @@ const phaseNotes = new Map(
     }),
 )
 function changes(pack, card, night) {
+  if (pack === 'oc-deluxe') {
+    if (card.number === 20)
+      return night
+        ? card.info.night + ' Drag Black? to the meadow to return to Phase 1.'
+        : card.info.day + ' Drag Black? to a pad to start Phase 2.'
+    return (
+      (night ? 'Phase 2 · 140 BPM. ' : 'Phase 1 · 200 BPM. ') +
+      (card.tracks[Number(night)].length === 1
+        ? 'One recording spans both phrases.'
+        : 'Two recordings play in sequence.') +
+      ' ' +
+      (night ? card.info.night : card.info.day)
+    )
+  }
   const note = phaseNotes.get(card.id)
   if (!pack)
     return note || 'Phase 2 gives the same visitor a worried expression and smaller gestures.'
@@ -173,7 +247,14 @@ function filter() {
   const term = search.value.toLowerCase().trim()
   cast.replaceChildren()
   for (const card of current.entries) {
-    if (![card.name, card.id, card.part].join(' ').toLowerCase().includes(term)) continue
+    const info = card.info
+    if (
+      ![card.name, card.id, card.part, info?.name, info?.title, info?.story, info?.day, info?.night]
+        .join(' ')
+        .toLowerCase()
+        .includes(term)
+    )
+      continue
     const link = make('a')
     link.href = path(current.pack, card, current.night)
     link.append(portrait(current.pack, card, current.night), card.name)
@@ -221,6 +302,7 @@ export function show(parts, viewingVisitors = false) {
       return link
     }),
   )
+  byId('compare-costume').hidden = pack !== 'oc-deluxe'
   model(pack, card, night)
   art(pack, card, night)
   byId('changes').textContent = changes(pack, card, night)
@@ -228,6 +310,26 @@ export function show(parts, viewingVisitors = false) {
   byId('story-heading').textContent = viewingVisitors ? 'Role' : 'In-game card'
   const story = byId('story')
   story.textContent = pack ? card.story + ' ' + card.fact : ''
+  if (pack === 'oc-deluxe') {
+    const { story: text, title, url, wiki, lore, day, night: dark } = card.info
+    byId('story-heading').textContent = text ? 'Community profile' : 'Costume comparison'
+    story.textContent = text || (night ? 'Phase 1 · ' + day : 'Phase 2 · ' + dark)
+    if (url) {
+      const cite = (href, label) => {
+        const link = make('a', label + ' ↗')
+        link.href = href
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        story.append(link)
+      }
+      story.append(make('br'))
+      cite(url, title + ' · ' + wiki)
+      if (lore) {
+        story.append(' · ')
+        cite(lore, 'OC Real story')
+      }
+    }
+  }
   if (viewingVisitors) {
     for (const game of games) {
       if (game.id === 'all') continue

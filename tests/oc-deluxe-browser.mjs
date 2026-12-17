@@ -1,0 +1,321 @@
+import assert from 'node:assert/strict'
+import { questControls, questRuntime } from './quest-controls.mjs'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+import { readFileSync } from 'node:fs'
+
+const cards = JSON.parse(readFileSync('.local-packs/oc-deluxe/pack.json', 'utf8'))
+assert.equal(cards.length, 45)
+const server = await createServer({ server: { host: '127.0.0.1', port: 5192 } })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 824 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.text().includes('Using a synth')) errors.push(m.text())
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
+  })
+  await page.addInitScript({ content: questRuntime })
+  await page.addInitScript(() => {
+    window.started = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const b = this.buffer
+      const data = b.getChannelData(0)
+      window.started.push([
+        b.duration,
+        data.subarray(data.length / 2).some((x) => Math.abs(x) > 0.0001),
+      ])
+      return start.apply(this, args)
+    }
+  })
+  const click = (id) => page.locator('#' + id).click()
+  const name = (text) => page.getByRole('button', { name: text, exact: true })
+  const shot = async (n) => {
+    if (process.env.ARCADE_PREVIEW)
+      await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/' + n + '.png' })
+  }
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForSelector('#oc-deluxe')
+  await page.waitForTimeout(400)
+  await shot('shelf')
+  await click('vanilla')
+  await name('Oren').waitFor()
+  await name('Oren').click()
+  await click('games')
+  await click('oc-deluxe')
+  await page.waitForSelector('body[data-deluxe]', { state: 'attached' })
+  assert.equal(await page.locator('.name').count(), 44)
+  assert.equal(await name('Black?').count(), 0)
+  assert.equal(await name('Real').count(), 1)
+  assert.equal(await page.locator('.name[aria-pressed=true]').count(), 0)
+  const sizes = [
+    [390, 844],
+    [844, 390],
+    [1360, 824],
+  ]
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(250)
+    const overlaps = await page.locator('.name').evaluateAll((ns) => {
+      const boxes = ns.map((n) => n.getBoundingClientRect())
+      return ns
+        .filter((n, i) =>
+          boxes.some(
+            (b, j) =>
+              i < j &&
+              b.top < boxes[i].bottom &&
+              b.bottom > boxes[i].top &&
+              b.left < boxes[i].right &&
+              b.right > boxes[i].left,
+          ),
+        )
+        .map((n) => n.textContent)
+    })
+    assert.deepEqual(overlaps, [], String(width) + ' overlapping labels ' + overlaps)
+  }
+  await page.evaluate(() => (window.started = []))
+  await name('leafen').click()
+  await page.waitForFunction(() => window.started.length)
+  const [duration, tail] = await page.evaluate(() => window.started[0])
+  assert(Math.abs(duration - 9.6) < 0.001 && tail)
+  for (const c of ['rose', 'moch', 'bluey', 'Zane', 'casi', 'berry']) await name(c).click()
+  await page.waitForFunction(() => window.started.length === 7)
+  await page.waitForTimeout(600)
+  await shot('deluxe-stage')
+  await click('games')
+  await click('vanilla')
+  await name('Oren').waitFor()
+  assert.equal(await name('Oren').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.name[aria-pressed=true]').count(), 1)
+  await click('games')
+  await click('phase')
+  const [x, y] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
+  for (const digit of String(x + y)) await click('key-' + digit)
+  await click('allow-oc-phase2')
+  await click('parent-done')
+  await click('oc-deluxe')
+  await page.waitForSelector('body[data-deluxe]', { state: 'attached' })
+  assert.equal(await page.locator('.name').count(), 45)
+  assert.equal(await page.locator('.name[aria-pressed=true]').count(), 7)
+  await click('clear')
+  await name('Zane').click()
+  await name('Black?').click()
+  await page.waitForFunction(
+    () =>
+      document.body.dataset.phase === '2' &&
+      window.started.some(([t]) => Math.abs(t - 96 / 7) < 0.001),
+  )
+  await page.mouse.move(555, 320)
+  await page.mouse.down()
+  await page.mouse.move(640, 180, { steps: 6 })
+  await page.mouse.up()
+  assert.equal(await name('Black?').getAttribute('data-location'), 'meadow')
+  assert.equal(await name('Zane').getAttribute('data-location'), 'stage')
+  assert.equal(await page.getAttribute('body', 'data-phase'), '1')
+  await page.waitForTimeout(600)
+  await shot('deluxe-black-daylight')
+  await click('games')
+  await click('dino')
+  await page.waitForSelector('body[data-game="dino"]:not(.picking)')
+  assert.equal(await page.locator('.name').count(), 19)
+  assert.equal(await name('Meteor').count(), 0)
+  await click('games')
+  await click('oc-deluxe')
+  await page.waitForSelector('body[data-deluxe]', { state: 'attached' })
+  assert.equal(await page.locator('body').getAttribute('data-phase'), '1')
+  await click('clear')
+  await click('mix')
+  assert.equal(await page.locator('.name[aria-pressed=true]').count(), 7)
+  const validated = await page.evaluate(async (cards) => {
+    const audio = new AudioContext()
+    const files = new Set(
+      cards.flatMap((c) => [...c.poses, c.icon, ...c.tracks.flat()]).filter(Boolean),
+    )
+    for (const name of files) {
+      const path = './.local-packs/oc-deluxe/' + name
+      if (/\.(wav|mp3)$/.test(name)) {
+        const buf = await audio.decodeAudioData(await (await fetch(path)).arrayBuffer())
+        if (!buf.duration) throw Error(name)
+      } else {
+        const img = new Image()
+        img.src = path
+        await img.decode()
+        if (!img.naturalWidth) throw Error(name)
+      }
+    }
+    await audio.close()
+    return files.size
+  }, cards)
+  await page.goto(server.resolvedUrls.local[0] + '__dev/#characters/oc-deluxe/oc-22')
+  await page.waitForSelector('#banks a[aria-current][href="#characters/oc-deluxe"]')
+  assert.equal(await page.locator('#cast a').count(), 45)
+  assert.equal(await page.innerText('#character-name'), 'moch')
+  assert.match(await page.innerText('#story'), /Mard and Sky/)
+  assert.equal(
+    await page.getAttribute('#story a', 'href'),
+    'https://sprunki-fanon.fandom.com/wiki/Moch',
+  )
+  await page.locator('#find-character').fill('Parker')
+  assert.equal(await page.innerText('#cast a'), 'bailey')
+  await page.locator('#find-character').fill('')
+  await page.waitForSelector('#artwork img')
+  await page.locator('#model').press('ArrowRight')
+  await click('freeze')
+  await shot('deluxe-dashboard')
+  await click('reset-pose')
+  await click('compare-costume')
+  assert.equal(await page.innerText('#freeze'), 'Play')
+  assert(await page.locator('#artwork figure:last-child').isHidden())
+  await shot('deluxe-compare')
+  await page.click('#phases a:last-child')
+  await page.locator('#cast a[href="#characters/oc-deluxe/oc-5/2"]').click()
+  await page.waitForSelector('#character-name:text-is("lily")')
+  assert.equal(await page.innerText('#freeze'), 'Play')
+  assert.equal(await page.getAttribute('#compare-costume', 'aria-pressed'), 'true')
+  assert.match(await page.innerText('#changes'), /keypad/)
+  await shot('lily-compare')
+  await page.locator('#cast a[href="#characters/oc-deluxe/oc-22/2"]').click()
+  await page.click('#phases a:first-child')
+  await page.waitForSelector('#cast a[aria-current][href="#characters/oc-deluxe/oc-22"]')
+  await click('compare-costume')
+  assert(await page.locator('#artwork figure:last-child').isVisible())
+  await page.locator('#audition button').first().click()
+  await page.waitForSelector('#audition button:has-text("Stop")')
+  await page.click('#phases a:last-child')
+  await page.waitForSelector('#changes:has-text("140 BPM")')
+  await page.locator('#audition button').first().click()
+  await page.waitForSelector('#audition button:has-text("Stop")')
+  await page.locator('#find-character').fill('leafen')
+  assert.equal(await page.locator('#cast a').count(), 1)
+  await page.locator('#find-character').fill('')
+  for (const card of cards)
+    for (const night of [false, true]) {
+      const hash = '#characters/oc-deluxe/oc-' + card.number + (night ? '/2' : '')
+      await page.evaluate((hash) => {
+        location.hash = hash
+      }, hash)
+      await page.waitForSelector('#cast a[aria-current][href="' + hash + '"]')
+      assert.equal(await page.innerText('#character-name'), card.name)
+      assert.equal(
+        await page.locator('#audition button').count(),
+        card.number === 20 && !night ? 0 : card.tracks[Number(night && card.number !== 20)].length,
+      )
+      assert.equal(
+        await page.locator('#artwork img').first().getAttribute('src'),
+        '/.local-packs/oc-deluxe/' + card.poses[Number(night)],
+      )
+      if (card.number === 20 && !night) {
+        assert.match(await page.innerText('#changes'), /Meadow Hop/)
+        assert.match(
+          await page
+            .locator('#artwork .portrait-tile i')
+            .evaluate((el) => el.style.backgroundImage),
+          /sprunkis\.webp/,
+        )
+      }
+      assert.doesNotMatch(await page.innerText('#profile'), /undefined|NaN/)
+    }
+  // One permission never grants either of the other banks. Keep City daytime.
+  await page.goto(server.resolvedUrls.local[0])
+  await click('other')
+  await click('cards')
+  await click('mix-packs')
+  await click('mix-oc-deluxe')
+  await click('mix-dino')
+  await shot('packs-three')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot('packs-phone')
+  await click('mix-done')
+  await click('album-back')
+  await page.setViewportSize({ width: 1360, height: 824 })
+  await click('city')
+  await page.waitForSelector('#city-ledger')
+  await page.waitForTimeout(450)
+  await shot('city-mixed')
+  await click('games')
+  await click('blaster')
+  await click('hero-E')
+  await page.waitForSelector('#tool-voice0')
+  assert.ok((await page.textContent('#tool-voice0')).startsWith(cards[0].name))
+  assert.ok((await page.textContent('#tool-voice1')).startsWith(cards[1].name))
+  await click('games')
+  await page.reload()
+  await click('phase')
+  const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
+  for (const digit of String(a + b)) await click('key-' + digit)
+  assert.equal(await page.getAttribute('#allow-phase2', 'aria-pressed'), 'false')
+  assert.equal(await page.getAttribute('#allow-dino-phase2', 'aria-pressed'), 'false')
+  assert.equal(await page.getAttribute('#allow-oc-phase2', 'aria-pressed'), 'true')
+  await click('allow-phase2')
+  await click('allow-dino-phase2')
+  await shot('parents-three')
+  await click('parent-done')
+  await click('other')
+  await click('blaster')
+  await click('hero-E')
+  await page.waitForSelector('#tool-voice2')
+  assert.match(await page.textContent('#tool-voice0'), /Oren/)
+  assert.ok((await page.textContent('#tool-voice2')).startsWith(cards[0].name))
+  assert.ok((await page.textContent('#tool-voice5')).startsWith(cards[1].name))
+  await page.waitForTimeout(300)
+  await shot('blaster-mixed')
+  await click('tool-start')
+  await page.waitForTimeout(1100)
+  await click('games')
+  await click('cards')
+  await click('mix-packs')
+  await click('mix-sprunki')
+  await click('mix-dino')
+  await click('next-cast')
+  await click('next-cast')
+  await click('mix-done')
+  await click('album-back')
+  await click('blaster')
+  await click('hero-E')
+  await page.waitForSelector('#tool-voice0')
+  assert.ok((await page.textContent('#tool-voice5')).startsWith(cards[44].name))
+  await click('games')
+  await click('hop')
+  await click('hero-J')
+  await page.waitForSelector('#tool-right')
+  await page.waitForTimeout(600)
+  await shot('hop-oc')
+  await page.goto(server.resolvedUrls.local[0])
+  await click('vr')
+  await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
+  await page.waitForTimeout(550)
+  const { menuTap, press, aim } = questControls(page)
+  await menuTap(990, 425)
+  await page.waitForSelector('body[data-deluxe]', { state: 'attached' })
+  await press(0, 1.05, -1.58)
+  await page.waitForFunction(() => document.querySelector('.name[aria-pressed=true]'), null, {
+    timeout: 5000,
+  })
+  assert.equal(await page.locator('.name[aria-pressed=true]').textContent(), 'beep')
+  await press(-0.501, 0.9, -1.35)
+  await page.waitForFunction(() => document.body.dataset.phase === '2', null, { timeout: 4500 })
+  await aim(-0.565, 1.79, -2.44)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('trigger', 1))
+  await page.waitForTimeout(250)
+  await aim(1.25, 1.76, -4.65)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('trigger', 0))
+  await page.waitForFunction(() => document.body.dataset.phase === '1', null, { timeout: 4500 })
+  assert.equal(
+    await page.locator('.name:text-is("Black?")').getAttribute('data-location'),
+    'meadow',
+  )
+  assert.equal(await page.locator('.name:text-is("beep")').getAttribute('data-location'), 'stage')
+  assert.deepEqual(errors, [])
+  console.log(
+    validated,
+    'local files decoded. Dashboard, both phases, roster, audio, layouts, mix isolation and simulated Quest selection passed.',
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}

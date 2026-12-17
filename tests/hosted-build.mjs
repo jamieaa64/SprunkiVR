@@ -12,6 +12,10 @@ try {
   const excluded = (await readFile('.vercelignore', 'utf8')).split('\n')
   for (const name of [
     'dev/',
+    '.local-packs/',
+    '.agent/',
+    '.playwright-cli/',
+    '*.sb3',
     'server/dashboard.mjs',
     'server/animation-requests.mjs',
     'server/performance.mjs',
@@ -39,7 +43,12 @@ try {
   ]) {
     await cp(name, join(cwd, name), { recursive: true, filter: (file) => !excluded.includes(file) })
   }
-  for (const name of ['dev', 'server/dashboard.mjs', 'server/performance.mjs']) {
+  for (const name of [
+    'dev',
+    'server/dashboard.mjs',
+    'server/animation-requests.mjs',
+    'server/performance.mjs',
+  ]) {
     await assert.rejects(readFile(join(cwd, name)), { code: 'ENOENT' })
   }
   await symlink(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')

@@ -553,7 +553,7 @@ h2 {
   background: #ffe266;
   color: var(--ink);
 }
-:is(#vanilla, #dino) {
+:is(#vanilla, #dino, #oc-deluxe) {
   display: grid;
   width: 100%;
   height: auto;
@@ -574,13 +574,13 @@ h2 {
   border: 0.5cqw solid var(--ink);
   border-radius: 3.3cqw;
 }
-:is(#vanilla, #dino) span {
+:is(#vanilla, #dino, #oc-deluxe) span {
   text-align: left;
   font-size: 5.1cqw;
   padding-left: 2cqw;
   font-weight: 700;
 }
-:is(#vanilla, #dino) strong {
+:is(#vanilla, #dino, #oc-deluxe) strong {
   background: #ffe266;
   border: 0.5cqw solid var(--ink);
   border-radius: 8cqw;
@@ -670,8 +670,8 @@ h2 {
   border-width: 0.49cqw;
 }
 .parents button {
-  height: 10cqw;
-  font-size: 4cqw;
+  height: 7.8cqw;
+  font-size: 3.25cqw;
   border-width: 0.55cqw;
   background: #fffdf5;
 }
@@ -978,19 +978,43 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.duet :is(#vanilla, #dino) {
+.duet :is(#vanilla, #dino, #oc-deluxe) {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.duet :is(#vanilla, #dino) span {
+.duet :is(#vanilla, #dino, #oc-deluxe) span {
   padding: 0;
   font-size: 4.2cqw;
 }
-.duet :is(#vanilla, #dino) strong {
+.duet :is(#vanilla, #dino, #oc-deluxe) strong {
   margin: 0 0 0.6cqw;
   padding: 0.4cqw 5cqw;
   font-size: 3.35cqw;
+}
+#choices.trio {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#choices.trio > button { grid-column: span 2 }
+#choices.trio :is(#phase, #cards) { grid-column: span 3 }
+#choices.trio span { font-size: 3.2cqw }
+#choices.duet.trio :is(canvas, img) {
+  aspect-ratio: 1.05;
+  border: 0.45cqw solid var(--ink);
+  width: 100%;
+  object-fit: cover;
+  border-radius: 3cqw;
+}
+#choices.trio strong { padding-inline: 3cqw }
+#oc-deluxe strong { background: #d5b4ff }
+body[data-deluxe] #names.full .name {
+  font-size: clamp(7px, min(1.35vh, 0.9vw), 13px);
+  max-width: min(4.5vw, 5.95vh);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  display: block;
+  padding: 1px 3px;
 }
 .duet #dino strong {
   background: #88edbe;
@@ -1390,7 +1414,7 @@ body[data-game='dino'] #names.full .name {
   flex-direction: column;
   gap: 0;
   line-height: 1.04;
-  height: 12cqw;
+  height: 8.8cqw;
 }
 .required-setting small { font-size: .67em; }
 .required-setting[aria-pressed='false'] { background: #ffdc64; }

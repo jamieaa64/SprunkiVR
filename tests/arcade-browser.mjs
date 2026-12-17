@@ -64,6 +64,10 @@ try {
   await click('vanilla')
   assert.equal(await labels.count(), 20)
   assert.equal(await labels.last().innerText(), 'Mr Black')
+  await page.waitForFunction(() =>
+    performance.getEntriesByType('resource').some((r) => r.name.endsWith('/sprunkis.webp')),
+  )
+  assert.ok(![...tracks].some((url) => /19-[abc]\.svg$/.test(url)))
   await shot('unlocked')
   await click('mix')
   assert.equal(await labels.last().getAttribute('data-location'), 'tile')
@@ -113,6 +117,27 @@ try {
       .sort(),
     ['19-a.svg', '19-b.svg', '19-c.svg'],
   )
+  assert.equal(await page.getAttribute('body', 'data-phase'), '2')
+  await labels.first().click()
+  await labels.last().click()
+  await wait(400)
+  await page.mouse.move(525, 300)
+  await page.mouse.down()
+  await page.mouse.move(640, 179, { steps: 6 })
+  assert.match(await page.innerText('#hint'), /Release for Phase 1/)
+  await page.mouse.up()
+  assert.equal(await labels.last().getAttribute('data-location'), 'meadow')
+  assert.equal(await labels.first().getAttribute('data-location'), 'stage')
+  assert.equal(await page.getAttribute('body', 'data-phase'), '1')
+  await page.waitForFunction(() => starts.at(-1) === 9.6)
+  await wait(600)
+  await shot('black-daylight')
+  await click('clear')
+  await wait(450)
+  await shot('black-tray')
+  await labels.last().click()
+  assert.equal(await page.getAttribute('body', 'data-phase'), '2')
+  await click('clear')
   await click('games')
   await click('phase')
   await unlock()
@@ -204,7 +229,7 @@ try {
       await menuTap(204 + (i % 3) * 396, 340 + Math.floor(i / 3) * 151)
     }
     await menuTap(600, 357)
-    await menuTap(600, 730)
+    await menuTap(600, 815)
   }
   // Exercise the world-space controls and game picker with a controller ray.
   // Select the matching button on the live world-space toolbar.
