@@ -398,7 +398,7 @@ export function rescueParty(
     for (const m of mobs) {
       if (!m.root.visible || m.owner >= 0 || (m.boss && !health)) continue
       const distance = m.root.position.distanceTo(listener)
-      levels[m.index + 20] = 1 - T.MathUtils.smoothstep(distance, 0.55, 2.35)
+      levels[m.index + 20] = 1 - T.MathUtils.smoothstep(distance, 0.55, 4.7)
     }
     return levels
   }

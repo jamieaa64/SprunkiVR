@@ -80,19 +80,19 @@ try {
         game.apply(frame)
         game.music()
       }
-      move(2.45)
+      move(4.8)
       await wait(120)
       const start = band.clock.epoch
       const voice = band.voices.get(20 + id)
       const volume = () => voice.gain.gain.value / voice.trim
       const far = volume()
-      move(1.45)
+      move(2.625)
       await wait(120)
       const mid = volume()
       move(0.5)
       await wait(120)
       const near = volume()
-      move(2.36)
+      move(4.71)
       await wait(120)
       const away = volume()
       results.push({ role, key, opening, far, mid, near, away })
