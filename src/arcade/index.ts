@@ -556,7 +556,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     const hideBar = end.active || !!game.station
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
-    const { eye, look, fov, ride } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
+    const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
     zoom?.show(mode === 'city' && !xr && !ride)
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
@@ -578,10 +578,18 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         .applyQuaternion(table.quaternion)
         .multiplyScalar(-scale)
         .add(vec(0, 2.83, 0.53))
-      // Keep the bakery's price tags, food and serving gestures clear.
-      ui.position.set(0, game.bakeryOpen ? 1.62 : ride ? 2.19 : 1.47, ride ? -1.45 : -1.23)
-      ui.rotation.x = game.bakeryOpen ? -0.55 : ride ? -0.31 : -0.81
-      ui.scale.setScalar(ride ? 0.7 : 1)
+      if (train) {
+        // Below the train in both outside views. Keep the strip in the
+        // same place in the cab so the next button stays under the ray.
+        ui.position.set(0, 1.4, -1.48)
+        ui.rotation.x = -0.62
+        ui.scale.setScalar(1.12)
+      } else {
+        // Keep the bakery's price tags, food and serving gestures clear.
+        ui.position.set(0, game.bakeryOpen ? 1.62 : ride ? 2.19 : 1.47, ride ? -1.45 : -1.23)
+        ui.rotation.x = game.bakeryOpen ? -0.55 : ride ? -0.31 : -0.81
+        ui.scale.setScalar(ride ? 0.7 : 1)
+      }
     } else {
       table.position.set(0, 0, 0)
       table.rotation.set(0, 0, 0)

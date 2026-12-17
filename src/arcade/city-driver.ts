@@ -80,11 +80,13 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
     stopHorn?.()
     stopHorn = undefined
   }
-  function performanceCheck() {
+  function performanceCheck(train?: Train) {
     const active = xr?.getSession() ?? null
     if (active !== session) {
       if (session) xr?.setFoveation(previousDetail)
       session = active
+      // VR may start while the player is already driving on the flat screen.
+      if (session && train) train.slow = true
       since = frames = fps = slowFrames = 0
       previousRate = session?.frameRate ?? 0
       previousDetail = xr?.getFoveation() ?? 0.25
@@ -188,8 +190,8 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
       : ''
     return 'Train ride · ' + engine(v.style)[1] + ' · ' + detail + rate
   }
-  function camera(m: T.Group, lookAround: number, vr: boolean, dt: number) {
-    performanceCheck()
+  function camera(m: T.Group, lookAround: number, vr: boolean, dt: number, train?: Train) {
+    performanceCheck(train)
     // In XR the fly-along cameras translate with the train but keep a fixed
     // compass bearing. The player is always free to turn their own head.
     if (first) bearing = m.rotation.y
@@ -210,7 +212,7 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
       look.copy(m.position)
       look.y += 0.31
     } else look.set(eye.x + x, eye.y - 0.065, eye.z + z)
-    return { eye, look, fov: view ? 61 : 78, ride: true }
+    return { eye, look, fov: view ? 61 : 78, ride: true, train: true }
   }
   return {
     controls,

@@ -56,7 +56,7 @@ export interface Game {
   camera: (
     aspect: number,
     xr: boolean,
-  ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean }
+  ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
 export type Parts = {
   xr?: T.WebXRManager

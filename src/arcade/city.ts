@@ -602,7 +602,6 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   function ride(v: (typeof model.units)[number]) {
     onboard = v
     driver.reset()
-    if (v.kind === 'track' && xr?.isPresenting) v.slow = true
     marker.visible = false
     lookAround = 0
     drag = -1
@@ -1163,7 +1162,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
         return view
       }
       const m = vehicles.get(onboard)!
-      if (onboard.kind === 'track') return driver.camera(m, lookAround, xr, frameTime)
+      if (onboard.kind === 'track') return driver.camera(m, lookAround, xr, frameTime, onboard)
       const eye = m.position.clone().add(vec(0, 0.52, 0))
       const yaw = m.rotation.y + lookAround
       const look = eye.clone().add(vec(Math.sin(yaw), -0.065, Math.cos(yaw)))

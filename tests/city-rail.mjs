@@ -86,6 +86,9 @@ try {
   await tool('rideTrain')
   assert.match(await score(), /Tube/)
   await tool('exit')
+  await p.evaluate(() => {
+    quest.stereoEnabled = true
+  })
   await p.click('#vr')
   await p.waitForFunction(() => window.session)
   await p.evaluate(() => session.updateTargetFrameRate(72))
@@ -96,7 +99,7 @@ try {
     assert.ok(i >= 0, id)
     const pitch = (2.46 * Math.min(350, 1800 / ids.length)) / 1800
     const x = (i - (ids.length - 1) / 2) * pitch
-    if (riding) await press(x * 0.7, 2.12, -1.42)
+    if (riding) await press(x * 1.12, 1.325, -1.427)
     else await press(x, 1.405, -1.16)
   }
   await xrTool('travel', false)
