@@ -51,11 +51,17 @@ try {
     const sizes = picking ? [[320, 568], [844, 390], [390, 844], [375, 667]] : [[1280, 720]]
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
-      const logo = await page.locator('h1').boundingBox()
-      const tabs = await page.locator('.categories').boundingBox()
-      const back = await page.locator('#settings-back').boundingBox()
-      assert.ok(!logo || logo.y + logo.height <= tabs.y, 'Logo overlaps tabs at ' + width)
-      assert.ok(back.y + back.height <= height, 'Back button clipped at ' + width)
+      // Resize rebuilds the settings buttons. Measure one frame after layout
+      // so the old Back button cannot detach between separate reads.
+      const [logo, tabs, back] = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame)
+        return ['h1', '.categories', '#settings-back'].map((selector) =>
+          document.querySelector(selector)?.getClientRects()[0]?.toJSON(),
+        )
+      })
+      assert.ok(tabs, 'Missing tabs at ' + width)
+      assert.ok(!logo || logo.bottom <= tabs.top, 'Logo overlaps tabs at ' + width)
+      assert.ok(back && back.bottom <= height, 'Missing or clipped Back button at ' + width)
       if (process.env.ARCADE_PREVIEW)
         await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/output-' + width + '.png' })
     }
