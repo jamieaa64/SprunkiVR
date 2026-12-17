@@ -9,9 +9,9 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 - **Additional modding resources** credited in Sprunki to @craftyvision and @IncrediFedor1825.
 - **SprunkiVR contributors** adapted the character designs into articulated 3D models, created new performances and environments, and wrote the game and interaction code.
 
-## Local review material
+## OC Deluxe
 
-The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The local pack adapts the character designs into 3D and uses the project’s icons, costume references and sound takes. The project archive and extracted media are excluded from game releases.
+The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The web game adapts the characters into 3D, converts 44 tray icons to WebP and encodes the playable sounds as MP3s. It reuses the SprunkiVR Mr Black tile for the phase switch. The project archive, original recordings and reference costumes stay outside the repository and game builds.
 
 ## Project history
 
@@ -25,7 +25,7 @@ The SprunkiVR contributors license their original contributions to the 3D artwor
 
 > Based on Sprunki by [NyankoBfLol](https://nyankobflol.itch.io/). So Far So Good created the music game that inspired Sprunki. Original 3D art and animation by SprunkiVR contributors under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). Changes by [your name] include [describe changes].
 
-This grant covers only the rights we hold in our contributions. Underlying designs, third-party resources and original files in [public/band](public/band) and [public/phase2](public/phase2) retain their respective rights. The same distinction applies to portraits, covers and cards incorporating those designs. Preserve applicable upstream credits and notices.
+This grant covers only the rights we hold in our contributions. Underlying designs, third-party resources and original files in [public/band](public/band), [public/phase2](public/phase2) and the OC Deluxe source project retain their respective rights. The same distinction applies to portraits, covers and cards incorporating those designs. Preserve applicable upstream credits and notices.
 
 Scratch’s [previous terms, section 4.3](https://scratch.mit.edu/discuss/post/5065312/), described CC BY-SA 2.0 for shared projects. The [terms dated 22 January 2026](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000219182-scratch-terms-of-service) describe a different user licence in section 8.2. A valid earlier licence continues under [its terms](https://creativecommons.org/faq/). The date of extraction alone cannot establish which version was shared on Scratch or the rights in each recording and image. We have not verified a blanket CC grant for all source assets. Check the original terms or obtain permission before redistributing them.
 

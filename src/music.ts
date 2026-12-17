@@ -3,7 +3,7 @@ import { soundURL, band, black } from './characters/catalog.mjs'
 import { slots, phrase, nightPhrase, joinPhrases, schedule } from './mix.mjs'
 
 import type { CastPack } from './characters/resources'
-import { deluxe, packURL } from './characters/deluxe'
+import { deluxe } from './characters/deluxe'
 import { sampleRate, stemLevels } from './dino-audio.mjs'
 
 // A portable original sound bank for a checkout without the local project.
@@ -49,7 +49,7 @@ async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = f
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
   const [first, second] = oc
-    ? deluxe![index].tracks[Number(night && index !== 19)].map(packURL)
+    ? deluxe![index].tracks[Number(night && index !== 19)]
     : [url(0), url(1)]
   const pending = decode(first)
   const [one, two] = await Promise.all([

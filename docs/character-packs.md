@@ -1,6 +1,6 @@
 # Working with character packs
 
-Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla or Dinosaurs. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The dashboard runs the game rig with a sample motion. Audio plays separately on request. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
 
 ## Where the data lives
 
@@ -20,9 +20,13 @@ The two packs have parallel banks of 20 slots. Indices 0–18 are regular perfor
 
 [Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s parental controls filter the selected banks before launching Hop or Blaster. Co-op shares only a validated built-in pack choice.
 
-### Local OC Deluxe review
+### OC Deluxe on the web
 
-With the supplied project available, run `python3 scripts/import-oc-deluxe.py "Sprunki oc ultimate deluxe.sb3"` using its local path. The importer checks the exact archive revision and reads data without running Scratch code. Restart the development server and open **Character packs → OC Deluxe** in the dashboard. Check both poses, compare the costumes and listen to the takes. Run `npm run test:oc` for the local browser checks. The source project and generated media stay outside Git and release builds.
+A regular checkout includes the [playable bank](../src/characters/oc-bank.json), compressed recordings and tray icons. Run `npm run build` and `npm run test:oc` to exercise the compiled website, the two phases and mixed games. The dashboard’s **Character packs → OC Deluxe** view works with the same files.
+
+For optional costume comparisons, run `python3 scripts/import-oc-deluxe.py "Sprunki oc ultimate deluxe.sb3"` with the local path to the reviewed project and restart the development server. The importer checks the archive revision without running Scratch code. Only the dashboard uses the reference costumes.
+
+To regenerate the playable assets after importing, run `npm run oc:encode` with Chrome and FFmpeg installed. Review the updated bank, MP3s and WebP icons together. Keep the project archive and `.local-packs/` out of Git.
 
 ## Using a performer
 

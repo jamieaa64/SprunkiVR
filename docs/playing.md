@@ -53,6 +53,10 @@ Tap the green sound button or the sound selector beside Shuffle in VR to cycle t
 
 The cast and musical parts are in [dinosaurs.mjs](../src/characters/dinosaurs.mjs). The audio renders on demand in a worker.
 
+## OC Deluxe
+
+Choose **Regular Sprunki Games → OC Deluxe** on the website. Pick up to seven of the 44 performers for the stage. You can also drag performers into the meadow. If a grown-up allows **OC Deluxe · Phase 2 gore**, place **Black?** on a pad to start Phase 2. Move Black? into the meadow to return to daylight.
+
 ## My cards and resource packs
 
 Open **Other Sprunki Games → Cards & packs → Mix packs**. Turn on any combination of packs. Keep at least one on. **Next cast** rotates the 19 regular slots when more characters are available. Choose **Done**, then **Back** to play. For a single pack, use **Only Sprunkis** or **Only Dinosaurs** on the album page.
@@ -60,7 +64,7 @@ Open **Other Sprunki Games → Cards & packs → Mix packs**. Turn on any combin
 - City uses the selected packs in daylight. Your town and upgrades stay in place.
 - Meadow Hop and Blaster only use selected packs with Phase 2 allowed. If only one qualifies, everyone in that round comes from that pack.
 - Each player keeps their own choices and album. Co-op uses the host’s Sprunkis, Dinosaurs or both, in a fixed order. Both devices need permission for every pack in the round.
-- With the local OC Deluxe project installed, **Next cast** lets you meet all 44 regular performers. They earn Blaster XP and friendships. The printed card collection still covers the original two packs. OC Deluxe stays out of co-op and release builds.
+- **Next cast** lets you meet all 44 regular OC Deluxe performers across different rounds. They earn Blaster XP and friendships. The printed card collection still covers the original two packs. OC Deluxe is available in solo play on the website. Co-op and the itch.io ZIPs use the original two packs.
 
 - Put a performer on a music pad, meet a new resident in City or hit an opponent in Blaster to earn their numbered card.
 - Rescue a zombie in Meadow Hop or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.

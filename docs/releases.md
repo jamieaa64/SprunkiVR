@@ -38,7 +38,7 @@ Each ZIP has a JSON record with the commit, branch, uncommitted flag, target, ve
 
 ## Production audio
 
-The website, Quest preview, performance tests and itch.io ZIPs use the same MP3 recordings. The Vite development server plays the original WAVs in `public/band` and `public/phase2`. Both paths use the same phrase lengths. The launcher waits for a game to request its first voice before downloading music.
+The website, Quest preview, performance tests and itch.io ZIPs share the built-in MP3 recordings. The website and its previews also include [OC Deluxe](character-packs.md#oc-deluxe-on-the-web), which uses compressed audio even during development. The ZIPs retain their existing game selection. The Vite development server plays the original WAVs in `public/band` and `public/phase2`. Both paths use the same phrase lengths. The launcher waits for a game to request its first voice before downloading music.
 
 The `music` entry in [each target](../src/targets.mjs) selects day, night and boss recordings. The [asset builder](../scripts/game-assets.mjs) hashes each source WAV and looks up its MP3 in `audio/`. Identical takes share one file. Only the selected recordings and artwork are copied into the build. A missing source or encoded take fails the build.
 

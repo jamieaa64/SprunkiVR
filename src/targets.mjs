@@ -154,6 +154,8 @@ export function recordings(id) {
 
 export function includesAsset(id, file) {
   const target = targets[id]
+  if (file.startsWith('oc-deluxe/'))
+    return id === 'all' && /^oc-deluxe\/(?:[1-9]|1\d|2[1-9]|3\d|4[0-5])\.webp$/.test(file)
   if (file.startsWith('covers/'))
     return (id === 'all' ? Object.values(targets) : [target]).some((game) =>
       game.covers.some((name) => file === 'covers/' + name + '.webp'),

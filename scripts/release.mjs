@@ -36,7 +36,7 @@ export async function packageGame(target, version, folder = releases) {
   try {
     await build({
       configFile: false,
-      plugins: [gameAssets(target), releaseBoundary],
+      plugins: [gameAssets(target, false), releaseBoundary],
       base: './',
       publicDir: false,
       logLevel: 'error',

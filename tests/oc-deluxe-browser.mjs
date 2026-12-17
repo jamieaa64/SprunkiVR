@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import { questControls, questRuntime } from './quest-controls.mjs'
 import { chromium } from 'playwright'
-import { createServer } from 'vite'
-import { readFileSync } from 'node:fs'
+import { createServer, preview } from 'vite'
+import { musicBank, ocBank } from '../scripts/game-assets.mjs'
+import { existsSync, readFileSync } from 'node:fs'
 
-const cards = JSON.parse(readFileSync('.local-packs/oc-deluxe/pack.json', 'utf8'))
+const cards = ocBank((await musicBank('all')).files)
+const reference = '.local-packs/oc-deluxe/pack.json'
+const originals = existsSync(reference) ? JSON.parse(readFileSync(reference, 'utf8')) : null
 assert.equal(cards.length, 45)
-const server = await createServer({ server: { host: '127.0.0.1', port: 5192 } })
-await server.listen()
+const server = await preview({ preview: { host: '127.0.0.1', port: 5291 } })
+const dashboard = await createServer({ server: { host: '127.0.0.1', port: 5192 } })
+await dashboard.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 824 } })
@@ -18,6 +22,11 @@ try {
   })
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
+    if (
+      r.url().startsWith(server.resolvedUrls.local[0]) &&
+      /\.local-packs|\.wav|\.sb3/.test(r.url())
+    )
+      errors.push(r.url())
   })
   await page.addInitScript({ content: questRuntime })
   await page.addInitScript(() => {
@@ -43,6 +52,12 @@ try {
   await page.waitForSelector('#oc-deluxe')
   await page.waitForTimeout(400)
   await shot('shelf')
+  assert.equal(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('/oc-deluxe/')),
+    ),
+    false,
+  )
   await click('vanilla')
   await name('Oren').waitFor()
   await name('Oren').click()
@@ -133,25 +148,23 @@ try {
   assert.equal(await page.locator('.name[aria-pressed=true]').count(), 7)
   const validated = await page.evaluate(async (cards) => {
     const audio = new AudioContext()
-    const files = new Set(
-      cards.flatMap((c) => [...c.poses, c.icon, ...c.tracks.flat()]).filter(Boolean),
-    )
-    for (const name of files) {
-      const path = './.local-packs/oc-deluxe/' + name
-      if (/\.(wav|mp3)$/.test(name)) {
+    const files = new Set(cards.flatMap((c) => [c.icon, ...c.tracks.flat()]).filter(Boolean))
+    for (const path of files) {
+      if (path.endsWith('.mp3')) {
         const buf = await audio.decodeAudioData(await (await fetch(path)).arrayBuffer())
-        if (!buf.duration) throw Error(name)
+        if (!buf.duration) throw Error(path)
       } else {
         const img = new Image()
         img.src = path
         await img.decode()
-        if (!img.naturalWidth) throw Error(name)
+        if (img.naturalWidth !== 256 || img.naturalHeight !== 256) throw Error(path)
       }
     }
     await audio.close()
     return files.size
   }, cards)
-  await page.goto(server.resolvedUrls.local[0] + '__dev/#characters/oc-deluxe/oc-22')
+  assert.equal(validated, 175)
+  await page.goto(dashboard.resolvedUrls.local[0] + '__dev/#characters/oc-deluxe/oc-22')
   await page.waitForSelector('#banks a[aria-current][href="#characters/oc-deluxe"]')
   assert.equal(await page.locator('#cast a').count(), 45)
   assert.equal(await page.innerText('#character-name'), 'moch')
@@ -163,27 +176,32 @@ try {
   await page.locator('#find-character').fill('Parker')
   assert.equal(await page.innerText('#cast a'), 'bailey')
   await page.locator('#find-character').fill('')
-  await page.waitForSelector('#artwork img')
+  await page.waitForSelector('#artwork figure')
   await page.locator('#model').press('ArrowRight')
   await click('freeze')
   await shot('deluxe-dashboard')
   await click('reset-pose')
-  await click('compare-costume')
-  assert.equal(await page.innerText('#freeze'), 'Play')
-  assert(await page.locator('#artwork figure:last-child').isHidden())
-  await shot('deluxe-compare')
-  await page.click('#phases a:last-child')
-  await page.locator('#cast a[href="#characters/oc-deluxe/oc-5/2"]').click()
-  await page.waitForSelector('#character-name:text-is("lily")')
-  assert.equal(await page.innerText('#freeze'), 'Play')
-  assert.equal(await page.getAttribute('#compare-costume', 'aria-pressed'), 'true')
-  assert.match(await page.innerText('#changes'), /keypad/)
-  await shot('lily-compare')
-  await page.locator('#cast a[href="#characters/oc-deluxe/oc-22/2"]').click()
-  await page.click('#phases a:first-child')
-  await page.waitForSelector('#cast a[aria-current][href="#characters/oc-deluxe/oc-22"]')
-  await click('compare-costume')
-  assert(await page.locator('#artwork figure:last-child').isVisible())
+  if (originals) {
+    await click('compare-costume')
+    assert.equal(await page.innerText('#freeze'), 'Play')
+    assert(await page.locator('#artwork figure:last-child').isHidden())
+    await shot('deluxe-compare')
+    await page.click('#phases a:last-child')
+    await page.locator('#cast a[href="#characters/oc-deluxe/oc-5/2"]').click()
+    await page.waitForSelector('#character-name:text-is("lily")')
+    assert.equal(await page.innerText('#freeze'), 'Play')
+    assert.equal(await page.getAttribute('#compare-costume', 'aria-pressed'), 'true')
+    assert.match(await page.innerText('#changes'), /keypad/)
+    await shot('lily-compare')
+    await page.locator('#cast a[href="#characters/oc-deluxe/oc-22/2"]').click()
+    await page.click('#phases a:first-child')
+    await page.waitForSelector('#cast a[aria-current][href="#characters/oc-deluxe/oc-22"]')
+    await click('compare-costume')
+    assert(await page.locator('#artwork figure:last-child').isVisible())
+  } else {
+    assert.ok(await page.locator('#compare-costume').isHidden())
+    assert.equal(await page.locator('#artwork .portrait-tile').count(), 1)
+  }
   await page.locator('#audition button').first().click()
   await page.waitForSelector('#audition button:has-text("Stop")')
   await page.click('#phases a:last-child')
@@ -205,10 +223,11 @@ try {
         await page.locator('#audition button').count(),
         card.number === 20 && !night ? 0 : card.tracks[Number(night && card.number !== 20)].length,
       )
-      assert.equal(
-        await page.locator('#artwork img').first().getAttribute('src'),
-        '/.local-packs/oc-deluxe/' + card.poses[Number(night)],
-      )
+      if (originals)
+        assert.equal(
+          await page.locator('#artwork img').first().getAttribute('src'),
+          '/.local-packs/oc-deluxe/' + originals[card.number - 1].poses[Number(night)],
+        )
       if (card.number === 20 && !night) {
         assert.match(await page.innerText('#changes'), /Meadow Hop/)
         assert.match(
@@ -313,9 +332,10 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     validated,
-    'local files decoded. Dashboard, both phases, roster, audio, layouts, mix isolation and simulated Quest selection passed.',
+    'production files decoded. Dashboard, both phases, roster, audio, layouts, mix isolation and simulated Quest selection passed.',
   )
 } finally {
   await browser.close()
+  await dashboard.close()
   await server.close()
 }
