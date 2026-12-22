@@ -21,6 +21,7 @@ export const glyph: Record<string, string> = {
   cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
   board: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
+  stand: 'M11 3H4v18h7M10 12h12m-5-5 5 5-5 5',
   exitTrain: 'M11 4H4v16h7M9 12h13m-5-5 5 5-5 5',
   options: 'M10 2h4l.6 2.7 1.9.8 2.4-1.3 2.7 3-1.5 2.3.6 1.9 2.2 1.3-1.1 3.8-2.7.1-1.5 1.8.2 2.4-3.5 1.4-1.7-2-2.4-.1L8 22l-3.2-2.2.6-2.5-1.5-1.9-2.4-.3-.4-4 2.3-1 .9-2.2L3 5.9l3.2-2.4 2.2 1.4 1.2-.5ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   pilot: 'M12 2v4M4 6h16v13H4z M9 11v2m6-2v2M9 16h6M1 10v5m22-5v5',
@@ -55,7 +56,7 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['previous', 'next', 'back', 'tunnel', 'village', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['previous', 'next', 'back', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
   if (key.startsWith('paint')) return label.includes('Locked') ? 'lock' : 'tick'
@@ -80,9 +81,12 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
     el.append(svg)
   }
   const swatch = key.startsWith('paint')
-  if (swatch) el.style.backgroundColor = paints[Number(key.slice(5))][1]
-  if (key === 'apply') el.setAttribute('aria-disabled', String(label.startsWith('Need')))
-  const top = ['line', 'cameras', 'cheats', 'options', 'wave'].includes(key)
+  if (swatch) {
+    el.style.backgroundColor = paints[Number(key.slice(5))][1]
+    el.classList.toggle('locked', label.includes('Locked'))
+  }
+  if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
+  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'stand'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
@@ -124,7 +128,7 @@ export const todo = [
 
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
 
-export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '') {
+export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, purchase: () => void) {
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
@@ -135,16 +139,24 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
+    <button id="rail-lock" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph.lock}"/></svg>
+      <b></b>
+    </button>
     <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-aim" hidden></div>`
-  el.append(diagram)
+  el.append(diagram, tablet)
   document.body.append(el)
   const partner = el.querySelector<HTMLElement>('#rail-partner')!
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
   const tips = el.querySelector('#rail-tips')!
+  const lock = el.querySelector<HTMLButtonElement>('#rail-lock')!
+  const price = lock.querySelector('b')!
+  lock.disabled = role === 'Guest'
+  lock.onclick = purchase
   const train = el.querySelector('#rail-offer strong')!
   const paint = el.querySelector('#rail-offer span')!
   const stats = el.querySelector('#rail-offer small')!
@@ -159,6 +171,11 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
     if (node.textContent !== value) node.textContent = value
   }
   return {
+    declined() {
+      for (const node of [lock, price, document.getElementById('tool-apply')]) {
+        node?.animate([{ backgroundColor: '#ff837c', color: '#48161f' }, {}], { duration: 470 })
+      }
+    },
     partner(name: string, status: string) {
       partner.hidden = false
       write(partner, name + ' · ' + status)
@@ -168,7 +185,17 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
       write(speed, String(mph))
       write(limit, String(max))
       write(tips, hint)
+      const cost = menu === 'depot' ? store.cost() : 0
+      if (lock.hidden !== !cost) lock.hidden = !cost
       if (menu === 'depot') {
+        if (cost) {
+          write(price, '£' + cost)
+          const title = (role === 'Guest' ? 'Host purchase' : 'Buy & use') + ' · £' + cost
+          if (lock.title !== title) {
+            lock.title = title
+            lock.setAttribute('aria-label', title)
+          }
+        }
         write(stats, specification(store.example[0]))
         write(train, store.example[1] + ownership(store.trainCost()))
         write(paint, paints[store.tint][0] + ownership(store.paintCost()))

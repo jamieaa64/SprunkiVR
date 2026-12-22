@@ -11,7 +11,10 @@ export const paints = [
   ['Sunshine', '#ffbc18', 200],
 ]
 const prices = [200, 0, 80, 120, 450, 250, 350, 300]
-const order = [1, 0, 2, 3, 5, 6, 7, 4]
+// Keep browsing order independent of the fleet indexes stored in saves.
+export const categories = ['All', 'Trains', 'Underground', 'Metro', 'Monorail']
+const groups = [[1, 0, 2, 3], [5, 6], [7], [4]]
+const catalogues = [groups.flat(), ...groups]
 const owns = (mask, i) => !!(mask & (1 << i))
 const all = n => (1 << n) - 1
 
@@ -22,7 +25,7 @@ export function depot(saved) {
   let colours = (saved?.colours ?? old) | 1
   let style = owns(trains, saved?.style ?? 1) ? saved?.style ?? 1 : 1
   let paint = owns(colours, saved?.paint ?? 0) ? saved?.paint ?? 0 : 0
-  let candidate = style, tint = paint
+  let candidate = style, tint = paint, category = 0
   const unlock = () => {
     trains = all(fleet.length)
     colours = all(paints.length)
@@ -35,9 +38,16 @@ export function depot(saved) {
   const paintCost = (i = tint) => owns(colours, i) ? 0 : paints[i][2]
   const cost = () => trainCost() + paintCost()
   return {
-    begin() { candidate = style; tint = paint },
+    begin() { candidate = style; tint = paint; category = 0 },
+    browse(id) {
+      if (!Number.isInteger(id) || !catalogues[id]) return
+      category = id
+      const items = catalogues[id]
+      if (!items.includes(candidate)) candidate = items.includes(style) ? style : items[0]
+    },
     cycle(direction) {
-      candidate = order[(order.indexOf(candidate) + direction + order.length) % order.length]
+      const items = catalogues[category]
+      candidate = items[(items.indexOf(candidate) + direction + items.length) % items.length]
     },
     preview(i) {
       if (Number.isInteger(i) && paints[i]) tint = i
@@ -55,7 +65,9 @@ export function depot(saved) {
     get equipped() { return style === candidate && paint === tint },
     get selected() { return fleet[style] },
     get example() { return fleet[candidate] },
-    get number() { return order.indexOf(candidate) + 1 },
+    get category() { return category },
+    get count() { return catalogues[category].length },
+    get number() { return catalogues[category].indexOf(candidate) + 1 },
     get paint() { return paint },
     get tint() { return tint },
     stock: () => [style, trains, colours],

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
-import { branchX, conversations, fork, manifest, merge, service, span, stations } from '../src/arcade/valley.mjs'
+import { branchX, conversations, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
 
 function until(train, condition) {
   for (let i = 0; i < 12000; i++) {
@@ -239,7 +239,13 @@ test('the Valley Line calls at both branches on a round trip and locks in the ch
       if (i === 6) trip.action('village')
     }
     const next = trip.next
+    assert.equal(trip.forkAhead, 0)
+    until(trip, () => (fork - trip.distance) * metres <= 151)
+    assert.equal(trip.forkAhead, 0)
+    until(trip, () => (fork - trip.distance) * metres <= 150)
+    assert.equal(trip.forkAhead, [1, 2, 5, 6].includes(i) ? 150 : 0)
     until(trip, () => trip.distance >= fork)
+    assert.equal(trip.forkAhead, 0)
     trip.action(trip.route < 0 ? 'village' : 'tunnel')
     assert.equal(trip.next, next)
     until(trip, () => trip.leg === i)

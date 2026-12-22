@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Parts } from './common'
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
-import { depot, paints } from './rail-depot.mjs'
+import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network } from './valley.mjs'
 import { carriage, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
@@ -19,6 +19,8 @@ import { lineMap } from './rail-map'
 import { railInput } from './rail-input'
 import { steamEngine } from './rail-steam'
 import { cabControls } from './rail-cab'
+import { panelArt } from './rail-panel'
+import { drivingTablet } from './rail-tablet'
 import { atDoor, coachAt, coaches, depth, doorZ, insideEdge, landing, level, onPlatform, onSteps, platformEdge, rear, spacing, stairX, startWalk, seats, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
@@ -41,7 +43,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
   const world = new T.Group()
   const train = coaches.map(() => group(world))
   const models = train.map(carriage)
-  const cabs = train.map(cabControls)
+  const art = panelArt()
+  const cabs = train.map((car, i) => cabControls(car, i, art))
+  const tablet = drivingTablet(art, action, selectNotch)
+  world.add(tablet.panel)
   const steam = steamEngine(train[0])
   const landscape = group(world)
   const stand = turntable(world)
@@ -59,7 +64,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
   const perf = trainPerformance(xr)
   const diagram = lineMap(train)
   world.add(diagram.floating)
-  const hud = railHud(diagram.canvas, role)
+  const hud = railHud(diagram.canvas, role, tablet.root, () => action('apply'))
   const inputs = railInput(controls, action)
   // A visit has its own in-memory wallet and stock. Closing the game
   // discards them without ever swapping or updating the local profile.
@@ -123,6 +128,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
   const forward = (s: number) => trip.split ? branchX(s, trip.route) : 0
   const headingAt = (s: number) => -Math.atan2(forward(s + 1) - forward(s - 1), 2)
   const canChoose = () => trip.split && trip.distance < fork
+  const inOrbit = () => mode === 'drive' && view === 3 && !menu
+  const showFork = () => trip.forkAhead > 0 && driver() !== other
   const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
   const offer = () => {
     const cost = store.cost()
@@ -162,7 +169,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         ? [['colour', 'Colour · ' + paints[store.tint][0]]]
         : paints.map(([name], i): Button => ['paint' + i,
           name + ownership(store.paintCost(i)), i === store.tint])
-      return [['previous', 'Previous train'], ['next', 'Next train'], ...swatches, back, ...(guest ? [] : [['apply', offer()] as Button])]
+      const tabs = categories.map((label, i): Button => ['kind' + i, label, store.category === i])
+      const browse: Button[] = store.count > 1 ? [['previous', 'Previous train'], ['next', 'Next train']] : []
+      return [...tabs, ...browse, ...swatches, back, ...(guest ? [] : [['apply', offer()] as Button])]
     }
     if (menu === 'cameras') return [
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
@@ -174,11 +183,11 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       return [...choices, back]
     }
     if (menu === 'line') {
-      const options: Button[] = []
+      // Keep the pair together when the map controls wrap on small screens.
+      const options: Button[] = canChoose() ? arrows() : []
       if (platform() && synced) options.push(['stations', 'Stations'])
       if (aboard()) options.push(['pilot', trip.automatic ? 'Auto on' : 'Auto off', trip.automatic])
       if (synced) options.push(['depot', depotTitle])
-      if (canChoose()) options.push(...arrows())
       if (centralStop() && !escalator) options.push(['lift', 'Lift to ' + otherLine()])
       return [...options, back]
     }
@@ -196,10 +205,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     if (aboard()) {
       if (mode !== 'walk') list.push(['cameras', 'Camera · ' + cameraNames()[view]])
       const driving = mode === 'drive'
-      if (driving && view) list.push(['horn', steamPowered(currentTrain()[0]) ? 'Whistle' : 'Horn'])
+      if (driving) list.push(['stand', 'Exit cab'])
+      if (driving && view && !inOrbit()) list.push(['horn', steamPowered(currentTrain()[0]) ? 'Whistle' : 'Horn'])
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
-      if (canChoose() && (!driving || view) && (trip.junction || driving || trip.automatic) &&
-        ['boarded', 'ready', 'running'].includes(trip.stage)) list.push(...arrows())
+      if (showFork()) list.push(...arrows())
     }
     list.push(['line', 'Map & depot'])
     if (paired) list.push(['wave', 'Wave to ' + other, time < waveUntil])
@@ -216,7 +225,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
     if (menu === 'depot') {
-      if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / 8'
+      if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / ' + store.count
       if (guest) {
         return 'View only · ' + store.example[1] + ownership(store.trainCost()) + ' / ' + paints[store.tint][0] + ownership(store.paintCost())
       }
@@ -254,14 +263,14 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     if (hall()) return 'Follow the signs or use the lift'
     if (paired && aboard() && !bothAboard()) return 'Waiting for ' + other + ' to board'
     if (crossing()) return 'Clear the doorway before closing the doors'
+    if (aboard() && showFork()) return trip.forkAhead + ' m to fork'
     if (pad && mode === 'drive') return time < seatedAt + 5 ? 'Nudge left stick to shift · X doors · LT horn · RT camera' : ''
     if (pad) return 'Left stick to move · Right to look · A to use · LB / RB to select'
     if (outside()) return open() ? 'Walk in or tap the open doorway' :
       'Tap the train doors to open · Use the yellow terminal to travel'
     if (mode === 'walk') return coach() ? '0' + (coach() + 1) + ' · ' + coaches[coach()] + ' · Follow the signs to the cab'
       : 'Choose a gold seat or the cab door · Walk back for more seats'
-    if (trip.junction && canChoose() && trip.stage === 'running')
-      return 'Switch between Pine Hollow and Millbrook · ' + Math.ceil((fork - trip.distance) * metres) + ' m to fork'
+    if (inOrbit()) return ''
     if (view) return 'Tap the scenery to return to ' + (mode === 'drive' ? 'the cab' : 'your seat')
     if (mode === 'seat' && driver() === other) return other + ' is driving · Tap the aisle to get up'
     if (mode === 'seat') return (trip.automatic ? 'Drag to look around' : 'Auto drives for you') + ' · Tap the aisle to get up'
@@ -316,7 +325,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     }
     const i = coach()
     ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
-    return cabs[i].pick(ray, mode === 'drive', outside(), canChoose())
+    return cabs[i].pick(ray, mode === 'drive', outside())
   }
   function greet() {
     if (hall()) return false
@@ -519,11 +528,17 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       return
     }
     if (menu === 'depot') {
+      if (key !== 'apply') until = 0
+      if (key.startsWith('kind')) store.browse(Number(key.slice(4)))
       if (key === 'previous' || key === 'next') store.cycle(key === 'next' ? 1 : -1)
       if (/^paint[0-9]$/.test(key)) store.preview(Number(key.slice(5)))
       if (key === 'colour') store.preview((store.tint + 1) % paints.length)
       if (!guest && key === 'apply') {
-        if (!store.apply(trip)) return flash(offer())
+        if (!store.apply(trip)) {
+          hud.declined()
+          sound(310, 125, 0.25)
+          return flash(offer())
+        }
         if (below()) loan = false
         if (metro()) metroLoan = false
         trip.setEngine(store.selected[0])
@@ -721,7 +736,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     world,
     get sky() { return below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return who + (paired ? ' · ' + role : '') + ' · ' + trip.line.name },
-    help: (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players must board to depart. Leave the cab to swap drivers. Step off together to change lines. ' : '') + 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Both players must step off first. At Sprunki Central, follow the Underground signs, press U, or open the map for the lift. Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.',
+    help: (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players must board to depart. Leave the cab to swap drivers. Step off together to change lines. ' : '') + 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Both players must step off first. At Sprunki Central, follow the Underground signs, press U, or open the map for the lift. Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle to stand or the exit icon to leave the cab. The Orbit tablet controls the train while you look around. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.',
     controls, status, action, receive,
     ledger: () => [
       trip.mph + ' mph', 'Limit ' + trip.limit, (paired ? 'Host ' : '') + (synced ? '£' + trip.money : '…'),
@@ -758,6 +773,21 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         return
       }
       if (menu || (!down && !lever)) return
+      if (inOrbit() && tablet.panel.visible) {
+        const hit = tablet.hit(r, lever)
+        if (typeof hit === 'number') {
+          lever = true
+          pending = ''
+          selectNotch(hit, down)
+          return
+        }
+        if (lever) return
+        if (hit && down) {
+          movement = 0
+          pending = hit
+          return
+        }
+      }
       const key = localKey(r)
       if (down) {
         movement = 0
@@ -886,7 +916,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       const inCab = mode === 'drive' && !view && !shopping
       steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
-      cabs[0].update?.(design[0], trip, lights, inCab, position, canChoose())
+      cabs[0].update?.(design[0], trip, lights, inCab, position)
+      const orbit = inOrbit()
+      tablet.panel.visible = orbit && vr
+      const hideTablet = !orbit || vr
+      if (tablet.root.hidden !== hideTablet) tablet.root.hidden = hideTablet
+      if (orbit) tablet.paint(position, trip.door, lights, trip.automatic, steamPowered(design[0]))
       self(localPose(), !shopping && view >= 2, below(), dt, time)
       const sameSpot = mode === 'walk' && peer[3] === 'walk' &&
         Math.hypot(walker.x - peer[0], walker.z - peer[1]) < 0.56
@@ -979,6 +1014,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       look.applyAxisAngle(up, rotation).add(offset)
       if (below()) subway.camera(eye.x, view >= 2)
       const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
+      if (tablet.panel.visible) {
+        // Anchor beside the train, independent of head motion, above the XR action strip.
+        tablet.panel.rotation.y = -bearing - 0.38
+        tablet.panel.position.set(0.5, -0.26, -1.02).applyAxisAngle(up, -bearing).add(eye)
+        tablet.panel.updateMatrix()
+      }
       if (diagram.floating.visible) {
         diagram.floating.rotation.y = -bearing
         diagram.floating.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)

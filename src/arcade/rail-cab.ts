@@ -2,14 +2,12 @@ import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
 import { instruments } from './rail-instruments'
 import type { service } from './valley.mjs'
+import { step, type PanelArt } from './rail-panel'
 import { glyph } from './rail-hud'
 import { coaches, seats } from './rail-walk.mjs'
 
 const navy = '#142a44'
-const neutral = 0.99, step = 0.09, faceZ = -3.45
-const settings = ['fastBrake', 'brake', 'neutral', 'go', 'faster', 'fastest']
-const colours = ['#ff737b', '#ffb36a', '#f8f9ed', '#90efd2', '#54e6ae', '#41df78']
-
+const neutral = 0.98, faceZ = -3.505
 // Face signs towards the aisle. Side door controls face along the platform.
 function sign(parent: T.Group, text: string, x: number, y: number, z: number,
   w: number, h: number, bg = navy, fg = '#ffffff', yaw = 0) {
@@ -39,17 +37,22 @@ function sign(parent: T.Group, text: string, x: number, y: number, z: number,
     c.restore()
   }
   if (!onlyIcon) c.fillText(text, 256 + size / 2, face.height * 0.53, 455 - size)
+  const label = mount(parent, face, x, y, z, w, h)
+  label.rotation.y = yaw
+  return label
+}
+
+function mount(parent: T.Group, face: HTMLCanvasElement, x: number, y: number, z: number, w: number, h: number) {
   const map = new T.CanvasTexture(face)
   map.colorSpace = T.SRGBColorSpace
   map.minFilter = T.LinearMipmapLinearFilter
   const label = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true }))
   parent.add(label)
   label.position.set(x, y, z)
-  label.rotation.y = yaw
   return label
 }
 
-export function cabControls(train: T.Group, coach: number) {
+export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   const trim = group(train)
   const hit = vec()
   const targets: { key: string; box: T.Box3 }[] = []
@@ -76,14 +79,13 @@ export function cabControls(train: T.Group, coach: number) {
   if (coach > 0) sign(train, '↑  CAB  ·  01', 0, 1.99, -3.88, 1.14, 0.19)
   if (coach < coaches.length - 1)
     sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI)
-  const update = coach === 0 ? driver(train, trim, target) : undefined
+  const update = coach === 0 ? driver(train, trim, art, target) : undefined
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
   return {
-    pick(ray: T.Ray, driving: boolean, outside: boolean, fork: boolean) {
+    pick(ray: T.Ray, driving: boolean, outside: boolean) {
       let closest = Infinity, key = ''
       for (const item of targets) {
-        if (!fork && (item.key === 'tunnel' || item.key === 'village')) continue
         const dashboard = item.box.max.z < -3
         if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
         if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
@@ -102,7 +104,7 @@ export function cabControls(train: T.Group, coach: number) {
   }
 }
 
-function driver(train: T.Group, trim: T.Group,
+function driver(train: T.Group, trim: T.Group, art: PanelArt,
   target: (key: string, x: number, y: number, z: number, w: number, h: number, d: number) => void) {
   // Passenger vestibule and the glazed driving compartment.
   box(trim, '#e4f0e3', 0, 1.25, -2.37, 1.94, 1.76, 0.1)
@@ -121,38 +123,37 @@ function driver(train: T.Group, trim: T.Group,
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
   // One physical control surface for the mouse, fingers and tracked rays.
   const display = instruments(train)
-  const button = (key: string, y: number, bg: string, fg = navy, height = 0.153) =>
-    sign(train, key, -0.44, y, -3.485, 0.35, height, bg, fg)
-  button('horn', 1.17, '#ffd352')
-  const open = button('open', 0.978, '#68eddb')
-  const moving = button('doors', 0.978, '#ffba56')
-  const shut = button('shut', 0.978, '#ff8589')
-  const lit = button('lights', 0.805, '#fff4b1', navy, 0.13)
-  const dark = button('dark', 0.805, '#50627b', '#fff', 0.13)
-  for (const [key, y] of [['horn', 1.17], ['doors', 0.978], ['lights', 0.805]] as const) {
-    box(trim, '#0c1a30', -0.44, y, -3.55, 0.38, 0.17, 0.07)
-    target(key, -0.44, y, -3.485, 0.38, 0.17, 0.04)
+  for (const x of [-0.455, 0.455]) {
+    box(trim, '#101e2b', x, 1, -3.551, 0.37, 0.548, 0.034)
+    box(trim, '#283b4e', x, 1, -3.532, 0.352, 0.53, 0.008)
+    for (const dx of [-0.154, 0.154]) for (const y of [0.758, 1.242])
+      disk(trim, '#8996a1', x + dx, y, -3.525, 0.009, 0.008).rotation.x = Math.PI / 2
   }
-  const arrows = ['tunnel', 'village'].map((key, i) => {
-    const x = i ? 0.118 : -0.118
-    target(key, x, 1.366, -3.5, 0.22, 0.146, 0.025)
-    const arrow = (bg: string, fg: string) => sign(train, key, x, 1.366, -3.5, 0.215, 0.135, bg, fg)
-    return { selected: arrow('#68eddb', navy), idle: arrow(navy, '#fff') }
-  })
-  const lever = group(train)
-  box(trim, '#08162c', 0.45, 1.035, -3.53, 0.39, 0.57, 0.06)
-  box(trim, '#b8c9cd', 0.374, 1.035, -3.485, 0.03, 0.47, 0.035)
-  for (const [i, setting] of settings.entries()) {
-    const y = neutral + (i - 2) * step
-    box(trim, '#b8c9cd', 0.425, y, -3.47, 0.1, 0.009, 0.01)
-    sign(train, setting, 0.55, y, faceZ, 0.142, 0.078, colours[i], navy)
+  const switches = { horn: 1.16, doors: 0.99, lights: 0.82 }
+  const cap = (key: string, y: number) => mount(train, art.caps[key], -0.455, y, faceZ, 0.252, 0.132)
+  cap('horn', switches.horn)
+  const open = cap('open', switches.doors)
+  const moving = cap('doors', switches.doors)
+  const shut = cap('shut', switches.doors)
+  const lit = cap('lights', switches.lights)
+  const dark = cap('dark', switches.lights)
+  for (const [key, y] of Object.entries(switches)) {
+    box(trim, '#0d1c29', -0.455, y, -3.519, 0.245, 0.12, 0.022)
+    target(key, -0.455, y, faceZ, 0.38, 0.17, 0.04)
   }
-  box(lever, '#f49b19', 0, 0, 0, 0.185, 0.074, 0.042)
-  box(lever, '#ffde5a', 0, 0.012, 0.014, 0.19, 0.041, 0.025)
-  lever.position.set(0.374, neutral, faceZ)
-  target('lever', 0.45, 1.035, faceZ, 0.39, 0.56, 0.04)
+  const mid = neutral + step / 2
+  mount(train, art.scale, 0.527, mid, faceZ, 0.16, 0.51)
+  box(trim, '#607384', 0.38, mid, -3.523, 0.067, 0.48, 0.008)
+  box(trim, '#071522', 0.38, mid, -3.516, 0.053, 0.466, 0.009)
+  const lever = group(train, 0.38, neutral, faceZ)
+  box(lever, '#8194a5', 0, 0, 0, 0.038, 0.044, 0.05)
+  box(lever, '#0c1924', 0, 0, 0.028, 0.144, 0.064, 0.047)
+  box(lever, '#f6b846', 0, 0.003, 0.046, 0.154, 0.046, 0.029)
+  for (const x of [-0.026, 0, 0.026])
+    box(lever, '#ad6723', x, 0.003, 0.062, 0.007, 0.03, 0.006)
+  target('lever', 0.45, mid, faceZ, 0.39, 0.56, 0.08)
   bake(lever)
-  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number, fork: boolean) => {
+  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number) => {
     const auto = trip.automatic
     display(style, trip, active)
     open.visible = trip.door === 1
@@ -164,10 +165,5 @@ function driver(train: T.Group, trim: T.Group,
     off.visible = !auto
     lamp.material.color.set(auto ? '#18ee83' : '#f13e50')
     lever.position.y = neutral + notch * step
-    for (let i = 0; i < arrows.length; i++) {
-      const selected = i === (trip.route > 0 ? 1 : 0)
-      arrows[i].selected.visible = fork && selected
-      arrows[i].idle.visible = fork && !selected
-    }
   }
 }

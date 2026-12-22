@@ -290,6 +290,11 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     get station() { return station },
     get next() { return next() },
     get split() { return split() },
+    // A fixed approach distance keeps the prompt steady even while braking.
+    get forkAhead() {
+      const remaining = Math.ceil((fork - distance) * metres)
+      return moving() && split() && remaining > 0 && remaining <= 150 ? remaining : 0
+    },
     get junction() { return junction() },
     get terminus() { return leg % calls.length < calls.length / 2 ? line.end : 0 },
     get leg() { return leg },

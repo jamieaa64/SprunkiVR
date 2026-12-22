@@ -4,6 +4,28 @@ import { depot, paints } from '../src/arcade/rail-depot.mjs'
 import { fleet } from '../src/arcade/railway.mjs'
 import { service } from '../src/arcade/valley.mjs'
 
+test('category tabs filter train previews without changing ownership or selected paint', () => {
+  const shop = depot()
+  shop.preview(3)
+  for (const [i, ids] of [['electric', 'steam', 'wood', 'brick'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
+    shop.browse(i + 1)
+    assert.equal(shop.count, ids.length)
+    for (const id of ids) {
+      assert.equal(shop.example[0], id)
+      shop.cycle(1)
+    }
+    assert.equal(shop.example[0], ids[0])
+    assert.equal(shop.tint, 3)
+    assert.equal(shop.selected[0], 'electric')
+    assert.equal(shop.paint, 0)
+  }
+  shop.browse(0)
+  assert.equal(shop.count, fleet.length)
+  assert.equal(shop.example[0], 'mono')
+  shop.begin()
+  assert.equal(shop.equipped, true)
+})
+
 test('previews and declined purchases leave the active train and wallet alone', () => {
   const trip = service(449)
   const shop = depot()
