@@ -12,7 +12,7 @@ import {
   sequence,
 } from '../src/arcade/commands.mjs'
 import { validMessage, receiver } from '../src/social/protocol.mjs'
-import { quakeFall, quakeLeap, quakeLevel, quakeSteps } from '../src/characters/actions/clips.mjs'
+import { golf, golfBall, quakeFall, quakeLeap, quakeLevel, quakeSteps } from '../src/characters/actions/clips.mjs'
 
 const names = (text) => routine(text).map((i) => commands[i].name)
 test('every gallery entry and alias selects exactly one move', () => {
@@ -31,7 +31,7 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
   }
   for (const moves of [
     ['hop', 'jump', 'jump once'],
-    ['bounce ball', 'catch', 'throw', 'football'],
+    ['bounce ball', 'catch', 'throw', 'football', 'play golf'],
     ['happy', 'smile', 'sad'],
   ]) {
     const topics = moves.map((name) => commands.find((c) => c.name === name).group)
@@ -43,6 +43,19 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
     assert.ok(entries.length > 0 && entries.length <= 6, label)
     assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
+})
+test('golf flies off the tee, bounces, rolls into the cup and leaves time to celebrate', () => {
+  assert.deepEqual(names('Simon says play golf then wave'), ['play golf', 'wave'])
+  assert.deepEqual(names('golf then play mini golf'), ['play golf', 'play golf'])
+  assert.deepEqual(golfBall(0), golfBall(golf.hit))
+  const peak = golfBall((golf.hit + golf.land) / 2)
+  const landing = golfBall(golf.land)
+  assert.ok(peak.y > 1 && peak.x < landing.x)
+  assert.ok(golfBall((golf.land + golf.bounce) / 2).y > landing.y)
+  assert.equal(golfBall(golf.rim).y, landing.y)
+  assert.ok(golfBall(golf.rim).x > golfBall(golf.bounce).x)
+  assert.ok(golfBall(golf.drop).y < landing.y - 0.09)
+  assert.ok(golf.drop < golf.jump && golf.jump + 1 < commands.find(c => c.name === 'play golf').duration)
 })
 test('food, costumes and Tube rides keep compound commands together', () => {
   assert.deepEqual(names('eat ramen then drink milk then drink water'), ['Ramen', 'Milk', 'drink'])

@@ -36,3 +36,18 @@ export function quakeLevel(seconds) {
 
 // Alternating mallets and matching pitches on the six xylophone bars.
 export const melody = [0, 3, 1, 4, 2, 5, 1, 3].map((bar, i) => ({ bar, at: 0.16 + i * 0.09 }))
+
+// Stage coordinates shared by the club, flight trail and Simon Says camera.
+export const golf = { hit: 2, land: 4.25, bounce: 4.68, rim: 5.32, drop: 5.72, jump: 6.68 }
+export function golfBall(t) {
+  const progress = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)))
+  const flight = progress(golf.hit, golf.land)
+  const hop = progress(golf.land, golf.bounce)
+  const roll = progress(golf.bounce, golf.rim)
+  const sink = progress(golf.rim, golf.drop)
+  return {
+    x: 0.07 + 0.32 * flight + 0.07 * hop + 0.09 * roll * (2 - roll) + 0.04 * sink,
+    y: 0.09 + 0.06 * flight + 4.6 * flight * (1 - flight) + 0.44 * hop * (1 - hop) - 0.13 * sink ** 3,
+    z: 0.27 - 0.6 * flight - 0.08 * hop,
+  }
+}

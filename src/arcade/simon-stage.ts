@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { group, bake, ball, disk, box, vec } from './common'
 import { createPerformer, type Star, type ActionAudio } from '../characters/actions'
+import { golf, golfBall } from '../characters/actions/clips.mjs'
 import { musician } from '../characters'
 
 const ink = '#2a2051'
@@ -140,8 +141,12 @@ export function showStage(audio: ActionAudio) {
   }
   const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
   let pair = false
+  let golfTime = 0
+  let golfer = cast.oren
   function arrange(star: Star, both: boolean) {
     pair = both
+    golfTime = 0
+    golfer = cast[star]
     for (const id of ['oren', 'simon', 'pinki'] as const) {
       const actor = cast[id]
       const lead = id === 'simon'
@@ -160,6 +165,8 @@ export function showStage(audio: ActionAudio) {
   }
   function act(id: Star, clock: number, cmd: string, elapsed: number) {
     const actor = cast[id]
+    // Only Pinki plays at the far right in a duet.
+    if (pair ? id === 'pinki' : actor === golfer) golfTime = cmd === 'play golf' ? elapsed : 0
     actor.performer.sample(cmd, elapsed, clock, (pair && id === 'oren' ? 1 : -1) * 0.106)
     actor.label.paint(
       cmd === 'die' ? actor.name : cmd ? cmd[0].toUpperCase() + cmd.slice(1) + '!' : actor.name,
@@ -170,14 +177,16 @@ export function showStage(audio: ActionAudio) {
     // A tall desktop view backs out further than the ring of hills.
     rear.visible = xr
     const split = dev && !xr && aspect > 1.12
-    const w = pair ? 7.18 : 5.45
+    const green =
+      T.MathUtils.smoothstep(golfTime, 0, 0.45) - T.MathUtils.smoothstep(golfTime, 7.48, 8)
+    const w = pair ? 7.18 + (xr ? 0 : 0.94 * green) : 5.45
     // The thumb pads overlay the stage. A phone's changing visual viewport
     // must not zoom the camera while a player is spelling.
     const viewport = !xr && !dev && !splitKeys ? window.visualViewport : null
     const visible = viewport ? Math.min(1, viewport.height / innerHeight) : 1
     const offset = viewport ? (viewport.offsetTop + viewport.height / 2) / innerHeight - 0.5 : 0
     // Leave room for the halo and the balloon below the top controls, and
-    // for the spelling box below the feet. Keep the camera still across moves.
+    // for the spelling box below the feet.
     const framing = innerHeight * visible < 510 ? 6.95 : 6.35
     const height = Math.max(
       xr ? 5.15 : dev && !split ? 8.9 : framing / visible,
@@ -199,6 +208,26 @@ export function showStage(audio: ActionAudio) {
           : 1.09 + (offset - lift) * height,
       0,
     )
+    // Keep both players on screen in duets and never pull the headset along.
+    if (golfTime > 0 && !xr && !dev && !pair) {
+      const { smoothstep, lerp } = T.MathUtils
+      // Leave a margin beside the flag on portrait phones.
+      look.x += green * Math.max(0, 3.22 - height * aspect * 0.5)
+      const zoom =
+        smoothstep(golfTime, golf.hit - 0.48, golf.hit + 0.9) -
+        smoothstep(golfTime, golf.drop + 0.1, golf.jump)
+      const shot = golfBall(golfTime)
+      const close = Math.max(2.34 / visible, 2.6 / aspect)
+      const target = vec(shot.x, shot.y, shot.z)
+        .multiplyScalar(golfer.performer.anchor.scale.x)
+        .add(golfer.holder.position)
+      target.y = Math.max(0.64, target.y) + (offset - lift) * close
+      look.lerp(target, zoom)
+      const pitch = 0.189 + zoom * (0.1 + 0.42 * smoothstep(golfTime, 3.25, golf.bounce))
+      const distance = lerp(height, close, zoom) / (2 * Math.tan(Math.PI / 10))
+      const eye = look.clone().add(vec(0, distance * Math.sin(pitch), distance * Math.cos(pitch)))
+      return { eye, look, fov: 36 }
+    }
     const distance = height / (2 * Math.tan(Math.PI / 10))
     return { eye: look.clone().add(vec(0, distance * 0.188, distance * 0.982)), look, fov: 36 }
   }
