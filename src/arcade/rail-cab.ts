@@ -107,19 +107,28 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
 function driver(train: T.Group, trim: T.Group, art: PanelArt,
   target: (key: string, x: number, y: number, z: number, w: number, h: number, d: number) => void) {
   // Passenger vestibule and the glazed driving compartment.
-  box(trim, '#e4f0e3', 0, 1.25, -2.37, 1.94, 1.76, 0.1)
-  box(trim, navy, 0, 1.25, -2.30, 1.02, 1.74, 0.06)
-  box(trim, '#18648e', 0, 1.24, -2.26, 0.93, 1.65, 0.04)
-  box(trim, '#97e1ed', 0, 1.62, -2.228, 0.75, 0.66, 0.03)
-  box(trim, '#f9c343', -0.36, 1.08, -2.19, 0.05, 0.29, 0.07)
-  sign(train, 'DRIVE', 0, 1.6, -2.19, 0.68, 0.21)
-  target('drive', 0, 1.28, -2.24, 1.02, 1.65, 0.13)
-  const lamp = disk(train, '#d52d45', 0.02, 1.09, -2.16, 0.12, 0.085)
+  const door = group(train)
+  for (const side of [-1, 1]) {
+    box(trim, '#e4f0e3', side * 0.747, 1.25, -2.37, 0.48, 1.76, 0.1)
+    box(trim, navy, side * 0.515, 1.25, -2.28, 0.047, 1.76, 0.1)
+  }
+  box(trim, navy, 0, 2.03, -2.33, 1.08, 0.19, 0.12)
+  const header = sign(train, 'DRIVE', 0, 2.03, -2.25, 0.66, 0.17)
+  // At eye height the switch stays below the XR launcher shortcut.
+  sign(train, 'doors', -0.73, 1.43, -2.22, 0.27, 0.27, '#ffc64b', navy)
+  target('cabDoor', -0.73, 1.43, -2.215, 0.43, 0.37, 0.14)
+  box(door, navy, 0, 1.25, -2.30, 1.02, 1.74, 0.06)
+  box(door, '#18648e', 0, 1.24, -2.26, 0.93, 1.65, 0.04)
+  box(door, '#97e1ed', 0, 1.62, -2.228, 0.75, 0.66, 0.03)
+  box(door, '#f9c343', -0.36, 1.08, -2.19, 0.05, 0.29, 0.07)
+  sign(door, 'DRIVE', 0, 1.6, -2.19, 0.68, 0.21)
+  target('drive', 0, 1.28, -2.24, 1.02, 1.79, 0.13)
+  const lamp = disk(door, '#d52d45', 0.02, 1.09, -2.16, 0.12, 0.085)
   lamp.rotation.x = Math.PI / 2
   lamp.material = lamp.material.clone()
-  disk(trim, navy, 0.02, 1.09, -2.21, 0.15, 0.05).rotation.x = Math.PI / 2
-  const off = sign(train, 'AUTO OFF', 0.02, 0.85, -2.185, 0.61, 0.15)
-  const on = sign(train, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
+  disk(door, navy, 0.02, 1.09, -2.21, 0.15, 0.05).rotation.x = Math.PI / 2
+  const off = sign(door, 'AUTO OFF', 0.02, 0.85, -2.185, 0.61, 0.15)
+  const on = sign(door, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
   // One physical control surface for the mouse, fingers and tracked rays.
   const display = instruments(train)
@@ -129,8 +138,10 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     for (const dx of [-0.154, 0.154]) for (const y of [0.758, 1.242])
       disk(trim, '#8996a1', x + dx, y, -3.525, 0.009, 0.008).rotation.x = Math.PI / 2
   }
-  const switches = { horn: 1.16, doors: 0.99, lights: 0.82 }
-  const cap = (key: string, y: number) => mount(train, art.caps[key], -0.455, y, faceZ, 0.252, 0.132)
+  const switches = { handover: 1.195, horn: 1.065, doors: 0.935, lights: 0.805 }
+  const cap = (key: string, y: number) => mount(train, art.caps[key], -0.455, y, faceZ, 0.225, 0.118)
+  const robot = cap('pilot', switches.handover)
+  const manual = cap('manual', switches.handover)
   cap('horn', switches.horn)
   const open = cap('open', switches.doors)
   const moving = cap('doors', switches.doors)
@@ -139,7 +150,7 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
   const dark = cap('dark', switches.lights)
   for (const [key, y] of Object.entries(switches)) {
     box(trim, '#0d1c29', -0.455, y, -3.519, 0.245, 0.12, 0.022)
-    target(key, -0.455, y, faceZ, 0.38, 0.17, 0.04)
+    target(key, -0.455, y, faceZ, 0.38, 0.13, 0.04)
   }
   const mid = neutral + step / 2
   mount(train, art.scale, 0.527, mid, faceZ, 0.16, 0.51)
@@ -153,7 +164,7 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     box(lever, '#ad6723', x, 0.003, 0.062, 0.007, 0.03, 0.006)
   target('lever', 0.45, mid, faceZ, 0.39, 0.56, 0.08)
   bake(lever)
-  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number) => {
+  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number, slide: number) => {
     const auto = trip.automatic
     display(style, trip, active)
     open.visible = trip.door === 1
@@ -161,6 +172,12 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     moving.visible = !open.visible && !shut.visible
     lit.visible = lights
     dark.visible = !lights
+    door.scale.x = 1 - slide * 0.975
+    door.position.x = slide * 0.51
+    door.visible = slide < 1
+    header.visible = slide > 0.7
+    robot.visible = auto
+    manual.visible = !auto
     on.visible = auto
     off.visible = !auto
     lamp.material.color.set(auto ? '#18ee83' : '#f13e50')

@@ -128,6 +128,12 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
+  const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
+  assert.ok(validMessage(waiting, 'host'))
+  assert.equal(validMessage(waiting, 'guest'), false)
+  assert.equal(validMessage({ ...frame, data: waiting.data.with(10, 1) }, 'host'), false)
+  assert.equal(validMessage({ ...frame, data: data.with(8, [...service, 4]) }, 'host'), false)
+  assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
   for (const sender of ['host', 'guest']) {
     for (const packet of [frame, play, metro]) assert.equal(validMessage(packet, sender), sender === 'host')

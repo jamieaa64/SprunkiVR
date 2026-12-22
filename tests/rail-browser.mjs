@@ -11,6 +11,14 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 try {
   const p = await browser.newPage({ viewport: { width: 1100, height: 650 }, hasTouch: true })
   const errors = []
+  await p.addInitScript(() => {
+    window.railLoops = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.buffer?.duration > 8) window.railLoops.push(this.buffer.duration / this.playbackRate.value)
+      return start.apply(this, args)
+    }
+  })
   p.on('pageerror', e => errors.push(e.message))
   p.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   p.setDefaultTimeout(20000)
@@ -19,7 +27,7 @@ try {
       await p.screenshot({ path: process.env.ARCADE_PREVIEW + '/valley-' + name + '.png' })
   }
   const tool = async id => {
-    if (id === 'depot' || id === 'pilot') await p.tap('#tool-line')
+    if (id === 'depot') await p.tap('#tool-line')
     await p.tap('#tool-' + id)
   }
   const outside = value => p.waitForSelector(value ? '#rail-hud[data-outside=true]' : '#rail-hud[data-aboard=true]')
@@ -161,6 +169,8 @@ try {
   await status('6 aboard')
   await money('£20')
   await shot('inside')
+  await p.waitForFunction(() => window.railLoops.length > 0)
+  assert.ok(await p.evaluate(() => window.railLoops.every(d => Math.abs(d - 9.6) < 0.001)))
   // Drag the red switch right with the scene. A drag must not toggle it,
   // and a subsequent tap should find the switch at its new screen position.
   const dragSwitch = async (from, to) => {
@@ -198,7 +208,7 @@ try {
   assert.equal(await pressed('lights'), 'false')
   await tool('lights')
   await tool('back')
-  await p.mouse.click(363, 351)
+  await p.mouse.click(363, 383)
   await p.mouse.click(370, 434)
   await status('Ready for')
   const notch = n => p.waitForSelector('#rail-hud[data-notch="' + n + '"]')
@@ -291,7 +301,7 @@ try {
   await tool('village')
   // Cross both gangways while moving, then sit and stand in the rear coach.
   const coach = n => p.waitForSelector('#rail-hud[data-coach="' + n + '"]', { timeout: 45000 })
-  await tool('pilot')
+  await p.keyboard.press('r')
   await p.keyboard.press('b')
   await mode('walk')
   await p.keyboard.down('s')
@@ -393,6 +403,9 @@ try {
   await board()
   await status('6 aboard')
   await shot('steam-door')
+  await p.keyboard.press('Space')
+  await status('Passenger seats')
+  await mode('walk')
   await p.mouse.click(550, 261)
   await mode('drive')
   await p.keyboard.press('h')
@@ -522,6 +535,20 @@ try {
   await xrTool('next')
   await status('Steam')
   await xrTool('back')
+  // Return to the aisle, take over, then hand the cab to the driver.
+  await p.keyboard.press('b')
+  await mode('walk')
+  await press(0, 2.83, -3.52)
+  await mode('drive')
+  await press(-0.705, 2.435, -0.92)
+  await p.waitForSelector('#rail-hud[data-pilot="true"][data-mode="walk"]', { state: 'attached' })
+  await press(-1.13, 2.846, -3.56)
+  await p.waitForSelector('#rail-hud[data-cab-door="closed"]', { state: 'attached' })
+  await press(-1.13, 2.846, -3.56)
+  await p.waitForSelector('#rail-hud[data-cab-door="open"]', { state: 'attached' })
+  await press(0, 2.83, -3.52)
+  await mode('drive')
+  assert.equal(await pressed('pilot'), 'false')
   await p.evaluate(() => session.end())
   await p.click('#games')
   await p.click('#rail')
@@ -573,6 +600,34 @@ try {
   await onLine('Red Line')
   await status('Sprunki Central')
   assert.equal(await wallet(), beforeBoarding + 20)
+  await p.setViewportSize({ width: 1100, height: 650 })
+  await tool('line')
+  await tool('lift')
+  await onLine('Valley Line')
+  await p.keyboard.press('x')
+  await board()
+  await p.mouse.click(550, 261)
+  await mode('drive')
+  await p.mouse.click(350, 332)
+  await mode('walk')
+  await p.waitForSelector('#rail-hud[data-pilot="true"][data-stage="running"]')
+  await shot('driver')
+  await p.mouse.click(435, 323)
+  await p.waitForSelector('#rail-hud[data-cab-door="closed"]')
+  await p.keyboard.press('g')
+  await p.waitForSelector('#rail-hud[data-cab-door="open"]')
+  await tool('line')
+  assert.equal(await p.locator('#tool-pilot').count(), 0)
+  await p.waitForSelector('#rail-map')
+  const bounds = await p.locator('#rail-map').boundingBox()
+  await p.touchscreen.tap(bounds.x + bounds.width * 282 / 1024, bounds.y + bounds.height * 287 / 520)
+  await outside(true)
+  await status('Valley Park')
+  await shot('wait')
+  await tool('line')
+  await tool('rejoin')
+  await outside(false)
+  assert.equal(await pressed('pilot'), 'true')
   assert.deepEqual(errors, [])
   console.log('Rail terminals, Metro, Underground, walking, boarding, cab lever, views, saves, cheats, touch, gamepad and emulated stereo Quest passed')
 } finally {

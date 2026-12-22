@@ -3,7 +3,7 @@ import { metroLine, redLine, type service } from './valley.mjs'
 
 // The same diagram hangs opposite every doorway and opens full size from
 // the map shortcut. Only redraw the shared texture when the service changes.
-export function lineMap(train: T.Group[]) {
+export function lineMap(train: T.Group[], travel: (index: number) => void) {
   const canvas = document.createElement('canvas')
   canvas.id = 'rail-map'
   canvas.width = 1024
@@ -23,6 +23,14 @@ export function lineMap(train: T.Group[]) {
   floating.material.transparent = true
   floating.renderOrder = 10
   const navy = '#162d46', green = '#087a70', gold = '#ffd05e'
+  const points: { x: number; y: number }[] = []
+  canvas.onclick = event => {
+    const rect = canvas.getBoundingClientRect()
+    const x = (event.clientX - rect.left) * canvas.width / rect.width
+    const y = (event.clientY - rect.top) * canvas.height / rect.height
+    const stop = points.findIndex(p => Math.abs(x - p.x) < 97 && Math.abs(y - p.y) < 106)
+    if (stop >= 0) travel(stop)
+  }
   let last = -1
   function update(trip: ReturnType<typeof service>) {
     const { station, next, terminus, route } = trip
@@ -60,11 +68,13 @@ export function lineMap(train: T.Group[]) {
     }
     c.strokeStyle = metro ? '#7952de' : underground ? '#dc3154' : green
     c.stroke(new Path2D(linear ? 'M100 287H924' : 'M92 287H282M742 287H932'))
+    points.length = 0
     const stops = [[92, 287], [282, 287], [512, 218], [512, 356], [742, 287], [932, 287]]
     for (const [i, name] of stations.entries()) {
       const pos = linear ? 100 + i * 206 : stops[i][0]
       const x = terminus ? pos : 1024 - pos
       const y = linear ? 287 : stops[i][1]
+      points.push({ x, y: !linear && i === 2 ? 182 : !linear && i === 3 ? 393 : y })
       c.lineWidth = 8
       c.strokeStyle = navy
       c.fillStyle = i === next ? gold : i === station ? '#58dfc0' : '#ffffff'

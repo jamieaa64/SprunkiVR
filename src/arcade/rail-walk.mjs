@@ -1,7 +1,7 @@
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
-export const spacing = 8.6
+export const spacing = 9.05
 export const rear = (coaches.length - 1) * spacing
 export const coachAt = z => Math.max(0, Math.min(coaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing
@@ -47,4 +47,12 @@ export function walk(p, dx, dz, open, central = false, below = false) {
     if (walkable(p.x + dx / steps, p.z, open, central, below)) p.x += dx / steps
     if (walkable(p.x, p.z + dz / steps, open, central, below)) p.z += dz / steps
   }
+}
+
+// Prime the loop just outside earshot. Smoothstep has a flat derivative
+// at both ends, including the point where the band releases a silent voice.
+export function passengerLevel(distance) {
+  if (distance >= 2.2) return -1
+  const t = Math.min(1, Math.max(0, (1.95 - distance) / 1.45))
+  return 0.78 * t * t * (3 - 2 * t)
 }

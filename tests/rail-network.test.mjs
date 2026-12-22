@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { depot } from '../src/arcade/rail-depot.mjs'
 import { network } from '../src/arcade/valley.mjs'
-import { landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { passengerLevel, landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 
 test('the Tube serves all five stations and shares fares with the parked Valley train', () => {
   const { valley, underground: tube } = network(50)
@@ -157,4 +157,61 @@ test('station travel preserves the direction of the destination service and neve
     assert.equal(train.stage, 'running')
     assert.equal(train.visit(1), false)
   }
+})
+
+test('map travel leaves a live Auto train, including both forks, without paying unattended fares', () => {
+  for (const [line, id] of [['valley', 2], ['valley', 3], ['underground', 4], ['metro', 0]]) {
+    const train = network(150)[line], copy = network()[line]
+    train.action('doors')
+    for (let i = 0; i < 120; i++) train.update(0.05)
+    train.action('doors')
+    for (let i = 0; i < 150; i++) train.update(0.05, -1)
+    assert.ok(train.speed > 0)
+    assert.equal(train.leaveAt(99), false)
+    const speed = train.speed, before = train.distance
+    assert.ok(train.leaveAt(id))
+    assert.equal(train.speed, speed)
+    assert.equal(train.distance, before)
+    assert.ok(train.detached && train.automatic)
+    copy.follow(train.frame())
+    assert.equal(copy.away, id)
+    assert.equal(copy.offset, train.offset)
+    let approached = false
+    for (let i = 0; i < 20000 && train.away >= 0; i++) {
+      train.update(0.05, 0, false)
+      if (train.offset > 0 && train.offset < 15) approached = true
+    }
+    assert.ok(approached)
+    assert.equal(train.away, -1)
+    assert.equal(train.station, id)
+    assert.equal(train.offset, 0)
+    for (let i = 0; i < 360; i++) train.update(0.05, 0, false)
+    assert.equal(train.stage, 'boarded')
+    assert.equal(train.money, 170)
+    copy.follow(train.frame())
+    assert.equal(copy.away, -1)
+  }
+})
+
+test('jump back aboard reconnects at the live position and restores normal fares', () => {
+  const { valley } = network()
+  valley.leaveAt(5)
+  for (let i = 0; i < 340; i++) valley.update(0.05, 0, false)
+  assert.ok(valley.distance > 0)
+  const distance = valley.distance
+  valley.rejoin()
+  assert.equal(valley.detached, false)
+  assert.equal(valley.distance, distance)
+  assert.ok(valley.automatic)
+  for (let i = 0; i < 2000 && !valley.leg; i++) valley.update(0.05)
+  assert.equal(valley.money, 75)
+})
+
+test('passenger volume is local, smooth and silent before releasing the loop', () => {
+  assert.equal(passengerLevel(0), passengerLevel(0.5))
+  assert.ok(passengerLevel(0.51) > 0.77)
+  assert.ok(passengerLevel(0.8) > passengerLevel(1.5))
+  assert.ok(passengerLevel(1.94) < 0.001)
+  assert.equal(passengerLevel(2), 0)
+  assert.equal(passengerLevel(2.2), -1)
 })

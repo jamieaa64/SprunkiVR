@@ -308,8 +308,7 @@ try {
     await p.waitForFunction(() => +document.querySelector('#rail-speed strong').textContent > 2)
     await wait(p, '#rail-hud[data-notch="1"]')
   }
-  await click(guest, 'tool-line')
-  await click(guest, 'tool-pilot')
+  await guest.keyboard.press('r')
   await wait(host, '#rail-hud[data-pilot="true"]')
   await shot(guest, 'driving')
   // Take over as soon as the host engages Auto, even before the guest
@@ -318,6 +317,13 @@ try {
   await guest.keyboard.press('n')
   for (const p of [host, guest])
     await wait(p, '#rail-hud[data-pilot="false"][data-notch="0"]')
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-stations')
+  await click(guest, 'tool-valley1')
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-pilot="true"][data-outside="true"]')
+  await click(host, 'tool-line')
+  await click(host, 'tool-rejoin')
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-pilot="true"][data-aboard="true"]')
   await click(guest, 'games')
   await wait(host, '#hop')
   console.log('Shared Rail transfers, waves, seats, driver handover, fares and guest driving passed')

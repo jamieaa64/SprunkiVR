@@ -48,6 +48,7 @@ test('standalone music banks match the playable cast and phases', () => {
     vanilla: [19, 20],
     blaster: [19, 19],
     hop: [0, 20],
+    rail: [19, 0],
   }
   for (const id of Object.keys(targets)) {
     const [day, night] = counts[id] ?? [0, 0]

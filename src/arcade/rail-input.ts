@@ -1,7 +1,7 @@
 import type { Button } from './common'
 
 const bindings: Record<string, string> = {
-  Space: 'context', KeyF: 'aim', KeyH: 'horn', KeyR: 'pilot', KeyC: 'view',
+  Space: 'context', KeyF: 'aim', KeyH: 'horn', KeyR: 'pilot', KeyG: 'cabDoor', KeyC: 'view',
   KeyB: 'stand', KeyX: 'doors', KeyU: 'transfer', KeyV: 'route', KeyL: 'line', KeyM: 'options', KeyT: 'depot', Escape: 'back',
 }
 const axis = (n = 0) => Math.abs(n) < 0.17 ? 0 : n

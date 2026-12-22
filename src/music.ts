@@ -240,6 +240,8 @@ export class Band {
     this.night = night
   }
 
+  get effectsOutput() { return this.master }
+
   // Short, local arcade effects share the music stage's audio context and mute button.
   chime(hz: number, end = hz * 1.5, length = 0.12) {
     const ctx = this.ctx

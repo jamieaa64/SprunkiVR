@@ -2,7 +2,8 @@ import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, clamp, type Parts } from './common'
 import { conversations, manifest, redLine, type service } from './valley.mjs'
-import { spacing } from './rail-walk.mjs'
+import { reliefDriver } from './rail-driver'
+import { passengerLevel, spacing } from './rail-walk.mjs'
 
 type Rider = {
   x: number
@@ -19,8 +20,14 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   // Room players start with the same pack slots and boarding order.
   let seed = 27
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  const parties = manifest(pack.cards.slice(0, pack.bossIndex), paired ? random : Math.random, count)
-  const riders = parties.flatMap((party, groupId) => party.map((index, seat) => {
+  const preferred = pack.cards.findIndex(card => card.id === 'gray')
+  const driver = preferred >= 0 && preferred < pack.bossIndex ? preferred : 0
+  const pilot = reliefDriver(train[0], pack, driver)
+  const slots = pack.cards.slice(0, pack.bossIndex).map((_, i) => i).filter(i => i !== driver)
+  const parties = manifest(slots.map(i => pack.cards[i]), paired ? random : Math.random, count)
+  const levels = Array<number>(pack.bossIndex).fill(-1)
+  const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => {
+    const index = slots[slot]
     const root = group(world)
     const body = group(root)
     const card = pack.cards[index]
@@ -30,7 +37,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
     const gesture = crowdGestures(body, card.color, card.id)
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
-    return { root, actor, gesture, seat: seat % 2, coach: Math.floor(seat / 2), groupId, name: card.name }
+    return { root, actor, gesture, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
   }))
   const actors = riders.map(r => r.actor)
   const centre = vec()
@@ -42,7 +49,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const r of riders) {
       if (!r.actor.place) continue
       centre.copy(r.root.position)
-      if (r.root.parent === train[r.coach]) centre.applyMatrix4(train[r.coach].matrix)
+      if (r.root.parent !== world) centre.applyMatrix4(r.root.parent!.matrix)
       centre.y += 0.5
       if (!ray.intersectSphere(sphere, hit)) continue
       const distance = hit.distanceTo(ray.origin)
@@ -60,12 +67,48 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
   }
 
-  function update(trip: ReturnType<typeof service>, dt: number, time: number) {
+  function music(eye: T.Vector3) {
+    levels.fill(-1)
+    for (const { root, index } of riders) {
+      if (!root.visible || !root.parent!.visible) continue
+      centre.copy(root.position)
+      if (root.parent !== world) centre.applyMatrix4(root.parent!.matrix)
+      centre.y += 0.67
+      levels[index] = passengerLevel(centre.distanceTo(eye))
+    }
+    return levels
+  }
+
+  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
-    const party = (leg + (trip.line === redLine ? 1 : 0)) % 3
-    for (const { root, actor, groupId, seat, coach } of riders) {
+    const detached = trip.detached
+    const approach = detached && trip.next === trip.away
+    const waiting = detached && Math.abs(trip.offset) > 100
+    const shift = trip.line === redLine ? 1 : 0
+    const party = ((waiting && !approach ? platformLeg : leg) + shift) % 3
+    for (const { root, actor, groupId, seat, row: pair } of riders) {
+      // The first two pairs share the lounge on a steam train. Fill the
+      // far bench first so nobody has to walk through another passenger.
+      const coach = locomotive ? Math.max(1, pair) : pair
+      const extra = locomotive && pair === 0
       const role = (groupId - party + 3) % 3
+      if (detached) {
+        // While an unattended train passes, keep its seated party attached
+        // to the moving coaches and its next party on the fixed platform.
+        const riding = role === 0 && !waiting
+        const queue = role === (approach ? 1 : waiting ? 0 : 2)
+        root.visible = riding || queue
+        const parent = riding ? train[coach] : world
+        if (root.parent !== parent) parent.add(root)
+        actor.place = riding ? 'seat' : queue ? 'queue' : ''
+        actor.x = riding ? (seat ? 0.54 : -0.54) : 2.25 + seat * 0.52
+        const z = riding ? (extra ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
+        actor.z = z + coach * spacing
+        root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : actor.z)
+        root.rotation.z = 0
+        continue
+      }
       const arriving = role === 2 && trip.bonus > 0
       const outside = role === 1
       const leaving = arriving && stage === 'leaving'
@@ -81,10 +124,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const parent = riding ? train[coach] : world
       if (root.parent !== parent) parent.add(root)
       const side = seat % 2 ? 1 : -1
-      const row = 1.59
+      const row = extra ? 2.94 : 1.59
       // Stagger the queue. Pairs use their own coach door, then turn
       // down the aisle before sliding into their own reserved seat.
-      const progress = clamp((transfer - seat * 1.44 - coach * 0.42) / 2.3, 0, 1)
+      const order = locomotive && coach === 1 ? (extra !== leaving ? 0 : 2) + seat : seat
+      const progress = clamp((transfer - (locomotive ? order * 0.82 : seat * 1.44 + coach * 0.42)) / 2.3, 0, 1)
       const t = seated ? 1 : boarding ? progress : leaving ? 1 - progress : 0
       const queue = clamp(1 - t * 4.4, 0, 1)
       const aisle = T.MathUtils.smoothstep(t, 0.52, 0.86)
@@ -92,7 +136,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const walk = t > 0 && t < 1
       const stride = walk ? Math.sin(time * 12) : 0
       const x = 2.25 * Math.max(0, 1 - t / 0.56) + queue * (seat * 0.52 + (arriving ? 1 : 0)) + sit * side * 0.54
-      const z = queue * (arriving ? -1 : 1) * (0.75 + seat * 0.8) + row * aisle
+      const z = queue * (arriving ? -1 : 1) * (0.75 + order * 0.8) + row * aisle
       const place = walk ? '' : t === 1 ? 'seat' : arriving ? 'exit' : outside ? '' : 'queue'
       if (actor.place !== place) {
         actor.move = ''
@@ -118,5 +162,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
     }
   }
-  return { count, greet, update }
+  return { count, greet, update, pilot, music }
 }

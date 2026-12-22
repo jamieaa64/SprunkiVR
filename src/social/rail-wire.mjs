@@ -7,7 +7,7 @@ export const destinations = ['valley', 'underground', 'metro'].flatMap((name, i)
 export const railActions = [
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
-  'transfer', 'lift', 'reverse', 'platform', 'wave', ...destinations,
+  'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
 ]
 const stages = ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready',
   'reopening', 'running', 'docking', 'arrived', 'leaving']
@@ -18,12 +18,13 @@ const vector = (v, n) => Array.isArray(v) && v.length === n
 const yaw = a => number(a, -Math.PI, Math.PI)
 
 function pose(p) {
-  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 25.76) &&
+  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&
     yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && flag(p[4])
 }
 
 function service(a, route) {
-  return vector(a, 13) && index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
+  return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
+    index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
     number(a[2], 0, route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, 17) && stages.includes(a[4]) &&
     number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
     flag(a[8]) && [0, 50, 75, 150, 175].includes(a[9]) && number(a[10], -1, 1) &&
@@ -41,7 +42,7 @@ function stock(a, active, paint, route) {
 
 export function railMessage(kind, a, host) {
   if (host)
-    return kind === 'frame' && vector(a, 10) && line(a[0]) && [-1, 0, 1].includes(a[1]) &&
+    return kind === 'frame' && (vector(a, 10) || (vector(a, 11) && flag(a[10]))) && line(a[0]) && [-1, 0, 1].includes(a[1]) &&
       pose(a[2]) && pose(a[3]) && index(a[4], 7) && index(a[5], 5) && flag(a[6]) &&
       index(a[7], 255) && service(a[8], a[0]) && stock(a[9], a[4], a[5], a[0])
   if (kind === 'input')

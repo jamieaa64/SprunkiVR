@@ -377,7 +377,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     cards = pack.cards
     const parts = { ...base, pack }
     const { book, room } = parts
-    if (m === 'blaster' || m === 'hop')
+    if (m === 'blaster' || m === 'hop' || m === 'rail')
       base.band.arcadeMode(pack.cards, book.current.sound)
     const build = m === 'hop' ? platform?.hop : shooter?.blaster
     if (room.live && build) {

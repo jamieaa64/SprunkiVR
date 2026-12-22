@@ -467,6 +467,8 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   background: #ffda81;
 }
 #rail-map {
+  pointer-events: auto;
+  cursor: pointer;
   display: none;
   position: absolute;
   top: 47%;

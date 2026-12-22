@@ -44,6 +44,8 @@ export function visitor() {
     get position() { return p },
     pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
     platform,
+    rejoin() { place(0, 1.04, 'walk') },
+    handover() { place(0, 0.42, 'walk') },
     input(heading: number, x: number, z: number, power: number) {
       yaw = heading
       dx = x

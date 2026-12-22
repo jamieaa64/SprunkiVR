@@ -133,7 +133,7 @@ test('walking respects platform edges, furniture and the open thresholds even wi
   assert.ok(onPlatform(p) && p.x < 1.55)
   walk(p, 0, 45, true)
   // The next coach's terminal blocks the strip along the platform edge.
-  assert.ok(p.z > 6.1 && p.z < 6.35)
+  assert.ok(p.z > spacing - 2.4 && p.z < spacing - 2.3)
   walk(p, 1.25, 0, true)
   walk(p, 0, 45, true)
   assert.ok(p.z <= rear + 8.55 && p.z > rear + 8.45)

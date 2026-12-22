@@ -122,16 +122,17 @@ export const targets = /** @type {const} */ ({
   },
   rail: {
     name: 'Sprunki Rail',
-    subtitle: 'Valley & Underground',
+    subtitle: 'Valley • Underground • Metro',
     players: heroes,
     covers: ['rail', ...heroes],
+    music: { day: true },
     pack: 'equipped',
     guide: describe && {
       kind: 'Train simulator',
       animations: [...greetings, 'talk'],
       intro: 'Ride the Valley Line to Starfish Bay or head underground at Sprunki Central for Crystal Caverns.',
       detail:
-        'Choose J or E. Ride solo or share the train with a friend. Take a seat or turn on Auto. Select the cab door to drive, close the doors and push the lever forward. Open the line map to choose Pine Hollow or Millbrook.',
+        'Choose J or E. Ride solo or share the train with a friend. Tap the robot on the dashboard to call a driver. Tap a station on the map to hop off. Select the cab door to drive, close the doors and push the lever forward. Open the line map to choose Pine Hollow or Millbrook.',
       source: 'arcade/rail.ts',
       test: 'rail',
     },

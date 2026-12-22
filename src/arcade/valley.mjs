@@ -105,6 +105,9 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0
   let clean = true, accurate = false, bonus = 0
+  // A map jump leaves the service running. Its platform stays fixed while
+  // the actual train is out on the line. Rejoin it or wait for its return.
+  let away = -1
   let automatic = false, dwell = 0, express = false
   function credit(amount) {
     wallet.balance = Math.min(999999, wallet.balance + amount)
@@ -120,11 +123,12 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     // Offer the other branch on the way home. Players can override this.
     if (station === line.end && line.branch >= 0) route = -route
     bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
-    credit(bonus)
+    if (away < 0) credit(bonus)
     leg++
     distance = speed = power = transfer = 0
-    stage = 'arrived'
-    express = false
+    express = station === away
+    stage = express ? 'opening' : 'arrived'
+    if (express) away = -1
   }
   // A station jump starts a fresh outbound service without awarding a
   // stop bonus or another boarding fare. Keep leg numbers increasing so
@@ -142,6 +146,12 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     automatic = accurate = false
     express = true
     stage = 'waiting'
+    return true
+  }
+  function leaveAt(id) {
+    if (!Number.isInteger(id) || !line.stations[id]) return false
+    away = id
+    if (!automatic) action('pilot')
     return true
   }
   function action(key) {
@@ -201,7 +211,9 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
   function update(dt, axis = 0, aboard = true) {
     const before = distance, previousLeg = leg
     effort = 0
-    if (automatic && aboard) axis = pilot(dt)
+    if (away >= 0 && junction() && distance < fork && (away === line.branch || away === line.branch + 1))
+      route = away === line.branch ? -1 : 1
+    if (automatic && (aboard || away >= 0)) axis = pilot(dt)
     // The driver supplies the selected lever setting continuously.
     if (stage === 'ready' && axis < -0.2) {
       stage = 'running'
@@ -219,7 +231,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
         if (stage === 'leaving') stage = 'boarding'
         else {
           stage = 'boarded'
-          if (!express) credit(20)
+          if (!express && away < 0) credit(20)
         }
       }
     } else if (stage === 'closing') {
@@ -261,14 +273,25 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
   // The guest mirrors the host's wallet across both lines. Send the balance
   // directly so purchases and missed frames need no special handling.
   function frame() {
-    return [leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance]
+    const data = [leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance]
+    if (away >= 0) data.push(away)
+    return data
   }
   function follow(data) {
     if (data[0] < leg) return
+    away = data[13] ?? -1
     ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance] = data
   }
   return {
-    action, update, credit, line, frame, follow, visit,
+    action, update, credit, line, frame, follow, visit, leaveAt,
+    rejoin() { away = -1 },
+    get away() { return away },
+    get detached() { return away >= 0 && (station !== away || moving() || stage === 'docking') },
+    get offset() {
+      if (away < 0) return 0
+      if (station === away) return -distance
+      return next() === away ? span - distance : Infinity
+    },
     setEngine(style) { engine = handling(style) },
     get effort() { return effort },
     get travel() { return travel },

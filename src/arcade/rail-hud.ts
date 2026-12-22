@@ -20,6 +20,7 @@ export const glyph: Record<string, string> = {
   doors: 'M5 4h14v16H5zM12 4v16M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3',
   cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
+  rejoin: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
   board: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
   stand: 'M11 3H4v18h7M10 12h12m-5-5 5 5-5 5',
   exitTrain: 'M11 4H4v16h7M9 12h13m-5-5 5 5-5 5',
@@ -122,7 +123,7 @@ export const todo = [
   'Build the Skyrail monorail',
   'Connect railways built in City',
   'Add train upgrades',
-  'Add train separation and timetables',
+  'Add timetables and passing trains',
   'Check comfort on Quest hardware',
 ]
 
@@ -180,7 +181,7 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
       partner.hidden = false
       write(partner, name + ' · ' + status)
     },
-    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean, notch: number) {
+    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean, notch: number, slide: number) {
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
@@ -203,6 +204,8 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu
       el.classList.toggle('over', mph > max)
+      const cabDoor = slide === 1 ? 'open' : slide === 0 ? 'closed' : 'moving'
+      if (el.dataset.cabDoor !== cabDoor) el.dataset.cabDoor = cabDoor
       if (el.dataset.notch !== String(notch)) el.dataset.notch = String(notch)
       if (el.dataset.route !== String(trip.route)) el.dataset.route = String(trip.route)
       if (el.dataset.stage !== trip.stage) el.dataset.stage = trip.stage

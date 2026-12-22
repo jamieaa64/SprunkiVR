@@ -56,20 +56,20 @@ export function steamEngine(train: T.Group) {
   const root = group(train)
   const left = runningGear(root, -1), right = runningGear(root, 1)
   const chimney = group(root)
-  disk(chimney, iron, 0, 1.2, -5.03, 0.22, 0.095)
-  disk(chimney, iron, 0, 1.3, -5.03, 0.146, 0.29)
-  disk(chimney, gold, 0, 1.46, -5.03, 0.214, 0.083)
-  disk(chimney, iron, 0, 1.504, -5.03, 0.144, 0.012)
+  disk(chimney, iron, 0, 1.25, -6.29, 0.22, 0.095)
+  disk(chimney, iron, 0, 1.51, -6.29, 0.146, 0.54)
+  disk(chimney, gold, 0, 1.8, -6.29, 0.214, 0.083)
+  disk(chimney, iron, 0, 1.844, -6.29, 0.144, 0.012)
   disk(chimney, gold, 0, 1.12, -4.45, 0.16, 0.23)
   ball(chimney, gold, 0, 1.24, -4.45, 0.16, 0.13, 0.16)
   disk(chimney, gold, 0.38, 1.21, -4.39, 0.047, 0.56)
   disk(chimney, gold, 0.38, 1.49, -4.39, 0.076, 0.073)
   for (let i = 0; i < 12; i++) {
     const a = i * Math.PI / 6
-    ball(chimney, gold, Math.sin(a) * 0.295, 0.6 + Math.cos(a) * 0.295, -5.42, 0.026)
+    ball(chimney, gold, Math.sin(a) * 0.295, 0.6 + Math.cos(a) * 0.295, -6.831, 0.026)
   }
-  disk(chimney, iron, 0, 0.6, -5.435, 0.125, 0.044).rotation.x = Math.PI / 2
-  box(chimney, gold, 0, 0.6, -5.47, 0.32, 0.05, 0.043).rotation.z = 0.6
+  disk(chimney, iron, 0, 0.6, -6.855, 0.125, 0.044).rotation.x = Math.PI / 2
+  box(chimney, gold, 0, 0.6, -6.89, 0.32, 0.05, 0.043).rotation.z = 0.6
   bake(chimney)
 
   // A small reusable pool avoids creating or disposing meshes in the frame loop.
@@ -87,7 +87,7 @@ export function steamEngine(train: T.Group) {
     next = (next + 1) % puffs.length
     puff.age = 0
     puff.whistle = whistle
-    puff.cloud.position.set(whistle ? 0.38 : 0, whistle ? 1.54 : 1.51, whistle ? -4.39 : -5.03)
+    puff.cloud.position.set(whistle ? 0.38 : 0, whistle ? 1.54 : 1.85, whistle ? -4.39 : -6.29)
   }
   return {
     whistle() { burst = 0.46; timer = 0 },
