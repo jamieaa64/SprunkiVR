@@ -61,6 +61,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       __GAME__: JSON.stringify('all'),
       __ITCH__: false,
       __LOCAL_DEV__: local,
+      'import.meta.env.SPRUNKI_FEATURE_PREVIEW': process.env.VERCEL_ENV === 'preview',
       ...(local ? { __OC_BANK__: JSON.stringify(ocBank()) } : {}),
       __OC_DELUXE__: JSON.stringify(
         manifest?.map(({ poses, takes }) => ({ poses, takes })) ?? null,

@@ -104,7 +104,7 @@ Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` 
 
 ## Static hosting and Vercel
 
-For solo play, serve `dist/` over HTTPS. The [hosting guide](hosting.md) explains what runs on the server, how to switch the shared preview and how to release or roll back.
+For solo play, serve `dist/` over HTTPS. The [hosting guide](hosting.md) explains what runs on the server, how to test feature branches and how to release or roll back.
 
 ## Verify
 

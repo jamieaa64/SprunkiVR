@@ -1,5 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
+import { picker, redeem, branch, revision } from './preview-picker.mjs'
+
 const cookie = '__Host-sprunki_preview'
 const lifetime = 7 * 86400
 const path = '/preview-unlock'
@@ -39,7 +41,7 @@ strong{letter-spacing:.18em;color:#6541b4;font-size:.8rem}h1{margin:.4rem 0 1.4r
 input,button{width:100%;font:inherit;border-radius:1rem;padding:.85rem}input{margin:.8rem 0 0;border:2px solid #afa3d3;text-align:center;font-size:2rem;letter-spacing:.45em;text-indent:.45em}input:focus{outline:3px solid #7856ce;outline-offset:2px}
 button{background:#ffca48;color:inherit;border:0;box-shadow:0 .25rem #df8632;cursor:pointer}p{color:#9d2346}
 </style>
-<form method="post" action="${path}"><strong>♫ &nbsp; STAGING</strong><h1>SprunkiVR</h1>
+<form method="post" action="${path}"><strong>♫ &nbsp; PREVIEW</strong><h1>SprunkiVR</h1>
 <label>Enter the ${digits}-digit PIN<input autofocus type="password" inputmode="numeric" pattern="[0-9]{${digits}}" name="password" autocomplete="off" required maxlength="${digits}"></label>
 ${message ? '<p role="alert">' + message + '</p>' : ''}
 <noscript><button>Play SprunkiVR</button></noscript></form><script>${submitPin}</script></html>`,
@@ -77,22 +79,12 @@ async function attemptStatus(env, ip, allowAttempt) {
   }
 }
 
+// Only exact, explicitly public hostnames bypass the guard. In particular,
+// neither query strings nor a new branch name can make a preview public.
 function isPreview(url, env) {
-  if (url.hostname === 'local.sprunkivr.org') return false
-  return (
-    ['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(url.hostname) ||
-    (env.VERCEL_ENV === 'preview' &&
-      // Protect these branches from their first preview, before scoped secrets exist.
-      ([
-        'staging',
-        'codex/city-world',
-        'codex/separate-build',
-        'codex/pizza-and-houses',
-        'codex/meadow-hop-acts',
-      ].includes(env.VERCEL_GIT_COMMIT_REF) ||
-        env.SPRUNKI_PREVIEW_SIGNING_KEY ||
-        env.SPRUNKI_PREVIEW_PASSWORD))
-  )
+  if (url.hostname === env.SPRUNKI_PICKER_HOST || env.VERCEL_ENV === 'preview') return true
+  const hosts = (env.SPRUNKI_PUBLIC_HOSTS || '').split(',').map((s) => s.trim().toLowerCase())
+  return !hosts.includes(url.hostname)
 }
 
 // Unlocks only the in-game Cheat tools. This never grants access to preview hosts,
@@ -130,13 +122,17 @@ export async function devToolsAccess(request, env, ip, allowAttempt) {
   return reply(equal(pin, password) ? 204 : 401)
 }
 
-export async function previewAccess(request, env, ip, allowAttempt) {
+export async function previewAccess(request, env, ip, allowAttempt, database) {
   const url = new URL(request.url)
   if (/^\/(?:__dev|dev)(?:\/|$)/i.test(url.pathname)) return new Response(null, { status: 404 })
   const password = env.SPRUNKI_PREVIEW_PASSWORD
   const key = env.SPRUNKI_PREVIEW_SIGNING_KEY
   if (!isPreview(url, env)) return
-  if (!password || !key || key.length < 32)
+  if (url.pathname === '/robots.txt' && ['GET', 'HEAD'].includes(request.method))
+    return new Response('User-agent: *\nDisallow: /\n', {
+      headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' },
+    })
+  if (!/^\d{4,5}$/.test(password) || !key || key.length < 32)
     return new Response('Preview unavailable', { status: 503, headers })
 
   const sign = (value) => createHmac('sha256', key).update(value).digest('base64url')
@@ -152,7 +148,46 @@ export async function previewAccess(request, env, ip, allowAttempt) {
   const unlocked = expiry > now && expiry <= now + lifetime && equal(session(expiry), token)
   const redirect = (location, extra = {}) =>
     new Response(null, { status: 303, headers: { ...headers, location, ...extra } })
-  if (unlocked) return url.pathname === path ? redirect('/') : undefined
+  const accept = () =>
+    redirect('/', {
+      'Set-Cookie':
+        cookie +
+        '=' +
+        session(now + lifetime) +
+        '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' +
+        lifetime,
+    })
+  const hub = env.SPRUNKI_PICKER_HOST
+  const onHub = url.hostname === hub
+  const form =
+    request.method === 'POST' &&
+    request.headers.get('content-type')?.split(';')[0] === 'application/x-www-form-urlencoded'
+  const origin = request.headers.get('origin')
+  if (url.pathname === path && form && !onHub && hub && origin === 'https://' + hub) {
+    try {
+      const code = new URLSearchParams(await readPinBody(request)).get('ticket')
+      if (await redeem(url.host, code, env, database)) return accept()
+      return new Response('Preview link expired. Open the picker and try again.', {
+        status: 403,
+        headers,
+      })
+    } catch {
+      return new Response('Preview unavailable', { status: 503, headers })
+    }
+  }
+  if (unlocked) {
+    if (!onHub) return url.pathname === path ? redirect('/') : undefined
+    if (url.pathname === '/') return redirect(path)
+    if (url.pathname !== path) return new Response(null, { status: 404, headers })
+    if (request.method === 'GET') return picker(env, database, null)
+    if (!form || origin !== url.origin) return new Response(null, { status: 403, headers })
+    const input = new URLSearchParams(await readPinBody(request))
+    if (input.get('logout') === '1')
+      return redirect(path, {
+        'Set-Cookie': cookie + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
+      })
+    return picker(env, database, input.get('branch'))
+  }
   if (url.pathname !== path) {
     if (
       request.method === 'GET' &&
@@ -162,13 +197,16 @@ export async function previewAccess(request, env, ip, allowAttempt) {
     return new Response(null, { status: 401, headers })
   }
   const digits = /^\d{5}$/.test(password) ? 5 : 4
-  if (request.method === 'GET' || request.method === 'HEAD') return prompt(digits)
-  if (
-    request.method !== 'POST' ||
-    request.headers.get('origin') !== url.origin ||
-    request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
-  )
-    return new Response(null, { status: 403, headers })
+  if (request.method === 'HEAD') {
+    const meta = new Headers(headers)
+    if (!onHub && revision(env) && branch(env)) {
+      meta.set('X-Sprunki-Revision', revision(env))
+      meta.set('X-Sprunki-Ref', encodeURIComponent(branch(env)))
+    }
+    return new Response(null, { headers: meta })
+  }
+  if (request.method === 'GET') return prompt(digits)
+  if (!form || origin !== url.origin) return new Response(null, { status: 403, headers })
 
   const body = await readPinBody(request)
   if (body === undefined) return new Response(null, { status: 413, headers })
@@ -178,12 +216,5 @@ export async function previewAccess(request, env, ip, allowAttempt) {
     return prompt(digits, 503, 'Preview temporarily unavailable. Try again shortly.')
   const value = new URLSearchParams(body).get('password') ?? ''
   if (!equal(value, password)) return prompt(digits, 401, 'That PIN didn’t match. Try again.')
-  return redirect('/', {
-    'Set-Cookie':
-      cookie +
-      '=' +
-      session(now + lifetime) +
-      '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' +
-      lifetime,
-  })
+  return accept()
 }

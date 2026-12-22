@@ -69,7 +69,7 @@ test('Dev tools and preview login share one attempt budget and fail closed on st
 
 test('clearing the game expires only the preview cookie on same-origin preview hosts', async () => {
   const data = JSON.stringify({ logout: true })
-  const publicReply = await post({ config: {}, data })
+  const publicReply = await post({ config: { SPRUNKI_PUBLIC_HOSTS: 'sprunkivr.org' }, data })
   assert.equal(publicReply.status, 204)
   assert.equal(publicReply.headers.get('set-cookie'), null)
   const config = { ...env, VERCEL_ENV: 'preview' }
