@@ -466,7 +466,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   top: var(--rail-left-top);
   background: #ffda81;
 }
-#rail-map {
+#rail-departures, #rail-map {
   pointer-events: auto;
   cursor: pointer;
   display: none;
@@ -480,10 +480,13 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   border-radius: 20px;
   box-shadow: 0 8px 30px #162d4666;
 }
+#rail-departures { pointer-events: none }
+#rail-hud[data-menu='departures'] #rail-departures { display: block }
+#rail-hud[data-menu='departures'] :is(#rail-wallet, #rail-speed) { display: none }
 #rail-hud[data-menu='line'] #rail-map { display: block }
 #rail-hud[data-menu='line'] :is(#rail-wallet, #rail-speed) { display: none }
 @media (max-height: 480px) {
-  #rail-map { width: min(72vw, 80vh); top: 43% }
+  #rail-departures, #rail-map { width: min(72vw, 80vh); top: 43% }
 }
 #rail-offer small {
   background: #162d46;

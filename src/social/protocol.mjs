@@ -1,3 +1,4 @@
+import { validRailClock } from '../arcade/rail-timetable.mjs'
 import { railMessage } from './rail-wire.mjs'
 import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, validHistory } from '../arcade/hop-course.mjs'
 import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
@@ -216,7 +217,8 @@ export function validMessage(m, sender) {
     case 'says':
       return keys(m, 'moves') && validMoves(m.moves)
     case 'rail':
-      return keys(m, 'kind', 'data') && railMessage(m.kind, m.data, host)
+      return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
+        keys(m, 'kind', 'data', 'clock') && validRailClock(m.clock))) && railMessage(m.kind, m.data, host)
     case 'play':
       if (m.mode === 'rail')
         return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&

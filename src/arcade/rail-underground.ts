@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { bake, box, ball, cone, group } from './common'
-import { trainCar } from './city-trains'
 import { departureBoard, sign } from './rail-central'
 import { signal, track } from './rail-valley'
 import { rear } from './rail-walk.mjs'
@@ -172,7 +171,7 @@ export function underground(parent: T.Group) {
   box(bed, '#17182c', -1.5, -0.55, -10, 8.6, 0.2, 20)
   bake(bed)
   const sections: { tile: T.Group; shell: T.Group | null; edge: T.Group | null; walls: T.Group[]; start: number }[] = []
-  for (let start = -140; start < span + 140; start += 20) {
+  for (let start = -220; start < span + 220; start += 20) {
     const tile = group(parent)
     tile.add(bed.clone())
     const n = (start + span) % span
@@ -187,31 +186,19 @@ export function underground(parent: T.Group) {
   }
   const departure = signal(parent, 1.83, 14)
   const arrival = signal(parent, 1.83, span + 14)
-  const train = Array.from({ length: 6 }, (_, i) => {
-    const car = trainCar('heritage', i === 0)
-    car.body.scale.setScalar(3)
-    parent.add(car.body)
-    return car
-  })
-  function update(dt: number, time: number, trip: ReturnType<typeof service>) {
-    const { station, distance, next, stage, leg } = trip
+  function update(trip: ReturnType<typeof service>) {
+    const { station, distance, next, stage } = trip
     for (const { tile, start } of sections) {
       tile.position.z = distance - start
-      tile.visible = Math.abs(tile.position.z - 10) < 138
+      tile.visible = Math.abs(tile.position.z - 10) < 208
     }
     for (const [id, p] of platforms.entries()) {
       p.root.position.z = distance - (station === id ? 0 : span)
-      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 144
+      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 226
       if (p.root.visible) p.board?.(trip, next === id)
     }
     departure(distance, stage === 'ready' || stage === 'running')
     arrival(distance, false)
-    const position = (leg * span + distance + time * 7 + 39) % span - span / 2
-    for (const [i, car] of train.entries()) {
-      car.body.position.set(-3, -0.12, position - i * 3)
-      car.body.visible = Math.abs(car.body.position.z) < 122
-      if (car.body.visible) car.update(false, true, dt, time)
-    }
   }
   // Apply after the camera has moved, including the first frame of
   // a change of view. Never cut through the walls in first person.

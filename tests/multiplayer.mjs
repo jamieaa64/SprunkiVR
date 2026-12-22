@@ -224,6 +224,15 @@ try {
   const offer = pattern => guest.waitForFunction(expected =>
     document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
   await wallet(guest, 900)
+  for (const p of [host, guest]) {
+    await click(p, 'tool-line')
+    await click(p, 'tool-departures')
+    await wait(p, '#rail-departures')
+  }
+  const boards = await Promise.all([host, guest].map(p => p.getAttribute('#rail-departures', 'aria-label')))
+  const seconds = boards.map(board => Number(board.match(/08:00:(\d+)/)[1]))
+  assert.ok(Math.abs(seconds[0] - seconds[1]) <= 1)
+  for (const p of [host, guest]) await click(p, 'tool-back')
   assert.match(await host.textContent('#rail-role'), /You · Host/)
   assert.match(await guest.textContent('#rail-role'), /You · Guest/)
   await click(guest, 'tool-line')

@@ -131,6 +131,11 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
+  const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
+  assert.ok(validMessage(timed, 'host'))
+  assert.equal(validMessage(timed, 'guest'), false)
+  assert.equal(validMessage({ ...input, clock: [5000] }, 'guest'), false)
+  assert.equal(validMessage({ ...timed, clock: [5000, [3, 20, 0]] }, 'host'), false)
   assert.ok(validMessage(waiting, 'host'))
   assert.equal(validMessage(waiting, 'guest'), false)
   assert.equal(validMessage({ ...frame, data: waiting.data.with(10, 1) }, 'host'), false)

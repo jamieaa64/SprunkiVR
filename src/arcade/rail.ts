@@ -4,6 +4,10 @@ import { leverEffort, leverNotch, specification, steamPowered } from './rail-eng
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network, skyX } from './valley.mjs'
 import { career, careerName, upgrades } from './rail-career.mjs'
+import { ambience } from './rail-ambience'
+import { stationBoards, type Transfer } from './rail-board'
+import { traffic } from './rail-traffic'
+import { clock, connection, firstTransfer, labels } from './rail-timetable.mjs'
 import { runningSound } from './rail-audio'
 import { carriage, depotOffset, depotScale, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
@@ -64,6 +68,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   const subway = underground(lower)
   const interchange = central(landscape)
   const kiosks = terminals(landscape)
+  const boards = stationBoards(landscape, pack)
+  const passing = traffic(landscape, pack)
+  world.add(boards.floating)
   const city = group(landscape)
   const elevated = group(landscape)
   const lift = skyLift(landscape)
@@ -79,7 +86,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   let cabDoor = false, slide = 0, wasAuto = false
   const platforms = network()
   world.add(diagram.floating)
-  const hud = railHud(diagram.canvas, role, tablet.root, () => action('apply'))
+  const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, () => action('apply'))
   const inputs = railInput(controls, action)
   // A visit has its own in-memory wallet and stock. Closing the game
   // discards them without ever swapping or updating the local profile.
@@ -106,23 +113,14 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   if (paired) walker = meetAt(false, guest)
   let yaw = paired ? meetYaw(guest) : -1.625, pitch = 0.09, radius = 16, time = 0, frame = 0
   let lights = true, comfort = true, fps = false, menu = '', confirm = false, task = 0
-  let spoken = false
-  let announcement: SpeechSynthesisUtterance | undefined
-  const voice = () => window.speechSynthesis?.getVoices().find(v => v.localService && /^en(-|$)/i.test(v.lang))
-  function silence() {
-    if (announcement) window.speechSynthesis.cancel()
-    announcement = undefined
-  }
-  function announce(text: string) {
-    if (band.muted || !spoken) return
-    const local = voice()
-    if (!local) return
-    silence()
-    const call = new SpeechSynthesisUtterance(text)
-    call.voice = local
-    call.onend = call.onerror = () => { if (announcement === call) announcement = undefined }
-    announcement = call
-    window.speechSynthesis.speak(call)
+  let spoken = true
+  let pa: ReturnType<typeof ambience> | undefined
+  let railwayTime = 0
+  let transfers: Transfer[] = []
+  const silence = () => pa?.silence()
+  const lineNumber = () => routes.indexOf(activeLine())
+  function announce(stop: number, arriving = false) {
+    if (!band.muted && spoken) pa?.announce(lineNumber(), stop, arriving)
   }
   let stopHorn: (() => void) | undefined
   let message = '', until = 0, trackside = 0
@@ -221,6 +219,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'cameras') return [
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
     ]
+    if (menu === 'departures') return [['line', 'Map & depot'], back]
     if (menu === 'stations') {
       const choices = routes.map((id, i): Button => ['tab-' + id,
         (run && run.forLine(id) === undefined ? '🔒 ' : '') + names[i], destination === id])
@@ -231,7 +230,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'line') {
       // Keep the pair together when the map controls wrap on small screens.
       const options: Button[] = canChoose() ? arrows() : []
-      if (synced) options.push(['stations', 'Stations'])
+      if (synced) options.push(['stations', 'Stations'], ['departures', 'Departures'])
       if (synced && run) options.push(['trains', depotTitle])
       if (trip.away >= 0) options.push(['rejoin', 'Back aboard'])
       if (synced) options.push(['depot', run ? (guest ? 'Host’s workshop' : 'Workshop') : depotTitle])
@@ -242,7 +241,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'options') {
       const options: Button[] = [['lights', lights ? 'Lights on' : 'Lights off', lights],
         ['comfort', 'Comfort', comfort], ['fps', 'FPS', fps]]
-      if (voice()) options.push(['voice', 'Announcements', spoken])
+      options.push(['voice', 'Announcements', spoken])
       if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
       options.push(back)
       return options
@@ -283,6 +282,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       return store.example[1] + ' · ' + store.paintName() + ' · ' + specification(store.example[0]) + ownership(store.cost())
     }
     if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
+    if (menu === 'departures') return 'Departures · ' + clock(railwayTime)
     if (menu === 'stations') return names[routes.indexOf(destination)] + ' · Choose a station'
     if (menu === 'line') return 'Next stop · ' + stations[trip.next]
     if (menu === 'options') return 'Settings'
@@ -320,6 +320,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'depot' && sky()) return 'Free on Skyrail · Buy trains to use on the Valley Line'
     if (menu === 'depot') return pad ? 'Move the stick to rotate' : 'Drag to rotate'
     if (menu === 'cameras') return 'Choose a view'
+    if (menu === 'departures') return 'Platform 1 is yours · Platform 2 runs to the timetable'
     if (menu === 'stations') return paired ? 'Both players travel together' : 'Choose a line and tap a stop to travel'
     if (menu === 'line' && trip.away >= 0) return 'Wait here or jump back aboard'
     if (menu === 'line' && aboard()) return 'Tap a stop to leave the train on Auto'
@@ -393,6 +394,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (view || stairs) return ''
     const floor = atLift() && lift.pick(r)
     if (floor) return floor
+    if (platform() && boards.pick(r)) return 'departures'
     if (platform() && kiosks.pick(r)) return 'stations'
     if (trip.detached) return ''
     if (centralStop()) {
@@ -409,7 +411,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   function greet() {
     if (hall()) return false
     const name = crowd.greet(aim, trip)
-    if (name) flash(run ? name : name + ' waves back!')
+    if (name) flash(name)
     return !!name
   }
   function context() {
@@ -600,7 +602,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       cut = true
       return
     }
-    if (['back', 'options', 'cheats', 'depot', 'cameras', 'line'].includes(key)) {
+    if (['back', 'options', 'cheats', 'depot', 'cameras', 'line', 'departures'].includes(key)) {
       if (key === 'cameras' && mode === 'walk') return
       if (key === 'depot') {
         store.begin(run?.style)
@@ -622,7 +624,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       until = 0
       return
     }
-    if (menu === 'stations') return
+    if (menu === 'stations' || menu === 'departures') return
     if (menu === 'cheats') {
       if (!dev()) return lock()
       if (key === 'reset') {
@@ -643,7 +645,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         walker = startWalk()
         store = depot(undefined)
         silence()
-        spoken = fps = false
+        railwayTime = 0
+        transfers = []
+        spoken = true
+        fps = false
         comfort = lights = true
         seat = task = 0
         radius = 16
@@ -690,7 +695,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       }
       if (key === 'voice') {
         spoken = !spoken
-        if (spoken) announce('Next stop, ' + trip.line.stations[trip.next])
+        if (spoken) announce(trip.next)
         else silence()
       }
       if (key === 'comfort') comfort = !comfort
@@ -907,6 +912,11 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   }
   function follow() {
     if (!incoming) return
+    if (Array.isArray(incoming.clock)) {
+      const [ms, ...changes] = incoming.clock
+      railwayTime = ms / 1000
+      transfers = changes.map(([from, actor, start]) => [from, actor, start / 1000])
+    }
     const [line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame] = incoming.data as
       [ReturnType<typeof routeId>, number, Pose, Pose, number, number, boolean, number, ReturnType<typeof trip.frame>, ReturnType<typeof store.stock>, boolean?, ReturnType<ReturnType<typeof career>['frame']>?]
     incoming = undefined
@@ -958,7 +968,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       room.send({ type: 'rail', kind: 'input',
         data: [routeId(), angle(yaw + head), moving ? clamp(dx, -1, 1) : 0, moving ? clamp(dz, -1, 1) : 0, power] })
     } else {
-      room.send({ type: 'rail', kind: 'frame', data: [
+      room.send({ type: 'rail', kind: 'frame',
+        clock: [Math.round(railwayTime * 1000), ...transfers.map(([from, actor, start]) =>
+          [from, actor, Math.round(start * 1000)])], data: [
         routeId(), stairs, localPose(), peer, fleet.indexOf(currentTrain()), run?.paint ?? store.paint, lights, horn,
         trip.frame(), run ? [run.style, run.mask, 1 | (1 << run.paint)] : store.stock(), cabDoor,
         ...(run ? [run.frame(trip.money)] : []),
@@ -975,7 +987,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     world,
     get sky() { return below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
-    get help() { return (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle to stand or the exit icon to leave the cab. The Orbit tablet controls the train while you look around. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
+    get help() { return (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Tap a platform board or open Map & depot → Departures for train times and connections. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle to stand or the exit icon to leave the cab. The Orbit tablet controls the train while you look around. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
     controls, status, action, receive,
     music(stop) {
       const now = band.effectsOutput?.context.currentTime
@@ -1014,7 +1026,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       },
     },
     point(r, down) {
-      if (down && (menu === 'cameras' || menu === 'options' || menu === 'line' || menu === 'stations')) {
+      if (down && (menu === 'cameras' || menu === 'options' || menu === 'line' || menu === 'stations' || menu === 'departures')) {
         action('back')
         return
       }
@@ -1125,10 +1137,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       const localPower = mode === 'drive' ? -leverEffort(notch) : 0
       const drive = paired && !guest && rider.role === 'drive' ? rider.power : localPower
       if (!guest && drive && trip.automatic) togglePilot()
-      if (band.muted && announcement) silence()
+      railwayTime += dt
+      const stage = trip.stage
+      const reading = menu === 'line' || menu === 'departures'
       const leg = trip.leg, money = trip.money, previousDistance = trip.distance, line = trip.line
       if (guest) follow()
-      else if (paired || (!shopping && menu !== 'line')) {
+      else if (paired || (!shopping && !reading)) {
         if (trip.away >= 0 && (aboard() || crossing() || (paired && !rider.outside))) trip.rejoin()
         trip.update(dt, drive, bothAboard())
         for (const id of routes) {
@@ -1137,6 +1151,19 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         }
       }
       if (trip.leg !== leg) notch = 0
+      if (!guest) {
+        if (stage !== 'leaving' && trip.stage === 'leaving' && trip.station === 0 && trip.away < 0) {
+          const actor = crowd.connector(trip)
+          if (actor !== undefined) {
+            const from = lineNumber()
+            transfers = transfers.filter(row => row[0] !== from)
+            transfers.unshift([from, actor, railwayTime])
+            const link = connection(from, railwayTime)
+            flash(pack.cards[actor].name + ' → ' + labels[link.to] + ' · ' + clock(link.departure))
+          }
+        }
+        if (transfers.length) transfers = transfers.filter(([from, , start]) => railwayTime < connection(from, start).arrival + 8)
+      }
       publish(dx, dz, trip.leg === leg ? localPower : 0)
       diagram.update(trip)
       if (!guest && money !== trip.money) save()
@@ -1146,7 +1173,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         const stop = trip.line.stations[trip.next]
         sound(890, 660, 0.26)
         flash('Arriving · ' + stop)
-        announce('Arriving at ' + stop + (trip.next === 0 ? '. Change here for the ' + otherLine() : ''))
+        announce(trip.next, true)
       }
       if (!trip.detached && line === trip.line && trip.leg !== leg) {
         sound(530, 910, 0.44)
@@ -1156,6 +1183,11 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       const platformTrip = trip.detached ? platforms[activeLine()] : trip
       if (trip.detached && platformTrip.station !== trip.away) platformTrip.visit(trip.away)
       const shift = trip.offset
+      const first = firstTransfer(railwayTime)
+      const changes = first && !transfers.some(([from]) => from === first[0])
+        ? [...transfers, first as Transfer] : transfers
+      const nearest = shopping ? Infinity : passing(platformTrip, railwayTime, changes)
+      boards.update(trip, platformTrip, railwayTime, changes, menu === 'departures')
       stand.rotation.y = shopping ? spin : 0
       const previewLuxury = shopping && run && upgrade === 4 && !guest && run.price(4) > 0
       const sample = shopping && run && !workshop() ? run.preview(store.candidate) : undefined
@@ -1163,7 +1195,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       const design = shopping && !workshop() ? store.example : currentTrain()
       for (let i = 0; i < train.length; i++) {
         const car = train[i]
-        car.visible = shopping ? i === previewCoach() : i < cars() && Math.abs(shift) < 135
+        car.visible = shopping ? i === previewCoach() : i < cars() && Math.abs(shift) < 208
         if (!car.visible) continue
         const z = i * spacing
         if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, spin)
@@ -1181,7 +1213,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         stand.position.y = (scale - 1) * 0.22
       }
       const inCab = mode === 'drive' && !view && !shopping
-      steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
+      steam.update(design[0], trip.travel, trip.speed, reading ? 0 : dt, shopping, inCab)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
       if (!guest && trip.automatic !== wasAuto) cabDoor = trip.automatic
       wasAuto = trip.automatic
@@ -1191,8 +1223,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       cabs[0].update?.(design[0], trip, lights, inCab, position, slide)
       if (band.effectsOutput) {
         audio ??= runningSound(band.effectsOutput)
+        pa ??= ambience(band.effectsOutput)
+        pa.update(platformTrip, railwayTime, nearest, outside(), band.muted || shopping, spoken)
         const volume = trip.detached ? clamp(1 - Math.abs(shift) / 40, 0, 1) : outside() ? 0.82 : view >= 2 ? 1 : 0.72
-        audio.update(currentTrain()[0], trip, shopping || (!paired && menu === 'line') ? 0 : volume, opening)
+        audio.update(currentTrain()[0], trip, shopping || (!paired && reading) ? 0 : volume, opening)
       }
       const orbit = inOrbit()
       tablet.panel.visible = orbit && vr
@@ -1212,12 +1246,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         lower.visible = below()
         if (sky()) {
           updateSky ??= skyrail(elevated)
-          updateSky(time, platformTrip, view >= 2)
+          updateSky(platformTrip, view >= 2)
         } else if (metro()) {
           updateMetro ??= cityMetro(city)
-          updateMetro(dt, time, platformTrip, view >= 2)
-        } else if (below()) subway.update(dt, time, platformTrip)
-        else scenery(dt, time, platformTrip)
+          updateMetro(time, platformTrip, view >= 2)
+        } else if (below()) subway.update(platformTrip)
+        else scenery(platformTrip)
         if (run || metro() || sky()) interchange.hall.visible = false
         else interchange.update(below(), platformTrip, view >= 2)
         crowd.update(trip, dt, time, locomotive(), platformTrip.leg)
@@ -1231,6 +1265,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     },
     camera(aspect, vr) {
       diagram.floating.visible = vr && menu === 'line'
+      boards.floating.visible = vr && menu === 'departures'
       if (menu === 'depot') {
         // The same carriage is placed on the turntable, without moving the service.
         if (run && upgrade === 4) {
@@ -1312,9 +1347,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         tablet.panel.position.set(0.5, -0.26, -1.02).applyAxisAngle(up, -bearing).add(eye)
         tablet.panel.updateMatrix()
       }
-      if (diagram.floating.visible) {
-        diagram.floating.rotation.y = -bearing
-        diagram.floating.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
+      const display = boards.floating.visible ? boards.floating : diagram.floating
+      if (display.visible) {
+        display.rotation.y = -bearing
+        display.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
       }
       const delta = Math.abs(Math.sin(bearing - previousYaw))
       shade(vr && comfort && !cut ? Math.min(0.91, 0.62 * delta / Math.max(frame, 0.001)) : 0, frame)
@@ -1328,6 +1364,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       document.removeEventListener('sprunkivr:dev-off', lock)
       stopHorn?.()
       silence()
+      pa?.close()
       audio?.close()
       perf.reset()
       hud.close()

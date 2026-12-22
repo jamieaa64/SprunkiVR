@@ -129,7 +129,7 @@ export function central(world: T.Group) {
     },
     update(below: boolean, trip: ReturnType<typeof service>, cutaway: boolean) {
       const z = trip.distance - (trip.station === 0 ? 0 : trip.line.span)
-      hall.visible = !(below && cutaway) && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 190
+      hall.visible = !(below && cutaway) && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 220
       if (!hall.visible) return
       hall.position.set(0, below ? depth : 0, z)
       pavement.visible = !below
@@ -177,7 +177,7 @@ export function terminals(world: T.Group) {
     pick: (ray: T.Ray) => boxes.some(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6),
     update(trip: ReturnType<typeof service>) {
       bank.position.z = trip.distance > trip.line.span / 2 ? trip.distance - trip.line.span : trip.distance
-      bank.visible = Math.abs(bank.position.z) < 132
+      bank.visible = Math.abs(bank.position.z) < 214
     },
   }
 }
@@ -223,7 +223,7 @@ export function skyLift(parent: T.Group) {
     },
     update(trip: ReturnType<typeof service>, sky: boolean, cutaway: boolean) {
       const z = trip.distance - (trip.station === 0 ? 0 : trip.line.span)
-      level.visible = !cutaway && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 125
+      level.visible = !cutaway && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 205
       level.position.z = z
       if (level.visible) {
         write(sky ? '↓  Valley Line' : '↑  Skyrail')

@@ -4,6 +4,7 @@ import { specification, perMph, stopDistance, metres } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  departures: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2',
   tune0: 'M14 2 4 14h7l-1 8 10-12h-7z',
   tune1: 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M12 6a6 6 0 1 1 0 12 6 6 0 1 1 0-12M12 10v4',
   tune2: 'M3 18a10 10 0 1 1 18 0M12 15l5-6M5 11l2 1M12 6v2',
@@ -132,7 +133,6 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 
 export const todo = [
   'Connect railways built in City',
-  'Add timetables and passing trains',
   'Check comfort on Quest hardware',
 ]
 
@@ -154,7 +154,7 @@ const benefits = ['Accelerate faster', 'Stop in less space', 'Raise top speed by
 
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
 
-export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, purchase: () => void) {
+export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, purchase: () => void) {
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
@@ -172,7 +172,7 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
     <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-aim" hidden></div>`
-  el.append(diagram, tablet)
+  el.append(diagram, departures, tablet)
   document.body.append(el)
   const partner = el.querySelector<HTMLElement>('#rail-partner')!
   const wallet = el.querySelector('output')!

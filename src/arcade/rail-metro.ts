@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { bake, ball, box, disk, group, pine } from './common'
-import { trainCar } from './city-trains'
 import { departureBoard, sign } from './rail-central'
 import { signal, track } from './rail-valley'
 import { metroLine, type service } from './valley.mjs'
@@ -16,7 +15,7 @@ function district(id: number, variant: number) {
   const g = new T.Group()
   const street = id < 2 ? -0.58 : -6.8
   const park = id === 4
-  box(g, park ? '#83ce76' : '#62728d', -1.5, street - 0.24, 0, 150, 0.44, 20.04)
+  box(g, park ? '#83ce76' : '#62728d', -1.5, street - 0.24, 0, 420, 0.44, 20.04)
   for (const side of [-1, 1]) {
     const x = (d: number) => -1.5 + side * d
     if (park) {
@@ -81,7 +80,7 @@ function district(id: number, variant: number) {
 
 function crossing() {
   const g = new T.Group()
-  box(g, '#19a5cb', -1.5, -7.18, 0, 180, 0.6, 20.05)
+  box(g, '#19a5cb', -1.5, -7.18, 0, 420, 0.6, 20.05)
   for (const side of [-1, 1]) {
     const x = -1.5 + side * 3.5
     for (let j = 0; j < 8; j++)
@@ -174,7 +173,7 @@ export function cityMetro(parent: T.Group) {
   const bridge = crossing(), tunnel = underpass()
   const blocks = stations.map((_, id) => [0, 1, 2].map(n => district(id, n)))
   const sections: { s: number; root: T.Group; tiles: T.Group[]; river: T.Group; bore: T.Group }[] = []
-  for (let s = -120; s < span + 120; s += 20) {
+  for (let s = -220; s < span + 220; s += 20) {
     const root = group(parent)
     root.add(rail.clone())
     const tiles = blocks.map(row => row[((s + span) / 20) % 3].clone())
@@ -184,27 +183,21 @@ export function cityMetro(parent: T.Group) {
     sections.push({ s, root, tiles, river, bore })
   }
   const departure = signal(parent, 1.74, 13), approach = signal(parent, 1.74, span + 13)
-  const express = [true, false, false].map(lead => {
-    const car = trainCar('metro', lead)
-    car.body.scale.setScalar(3)
-    parent.add(car.body)
-    return car
-  })
-  return (dt: number, time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
-    const { distance, station, next, stage, leg } = trip
+  return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
+    const { distance, station, next, stage } = trip
     const sector = Math.min(station, next)
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
-      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 144
+      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 226
       stop.roof.visible = !cutaway
       if (stop.root.visible) stop.board(trip, id === next)
     }
     park.root.position.z = distance - (station === 4 ? 0 : span)
-    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 138
+    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
     park.ring.rotation.x = time * 0.13
     for (const { s, root, tiles, river, bore } of sections) {
       root.position.z = distance - s
-      root.visible = Math.abs(root.position.z - 10) < 138
+      root.visible = Math.abs(root.position.z - 10) < 208
       if (!root.visible) continue
       river.visible = sector === 2 && s >= 100 && s < 260
       bore.visible = !cutaway && sector === 0 && s >= 120 && s < 240
@@ -213,10 +206,5 @@ export function cityMetro(parent: T.Group) {
     }
     departure(distance, stage === 'ready' || stage === 'running')
     approach(distance, false)
-    const relative = (leg * span + distance + time * 10 + 80) % 240 - 120
-    express.forEach((car, i) => {
-      car.body.position.set(-3, -0.12, relative - 3 * i)
-      car.update(false, true, dt, time)
-    })
   }
 }

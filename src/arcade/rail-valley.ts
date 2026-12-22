@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { group, bake, box, ball, pine, disk, cone } from './common'
-import { trainCar } from './city-trains'
 import { branchX, fork, merge, span, stations, type service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
 
@@ -159,7 +158,7 @@ export function track(g: T.Group, start: number, offset: number, route: number) 
 
 function bridge(g: T.Group, stone: boolean) {
   const paint = stone ? '#bd8570' : '#217897'
-  box(g, '#46cce6', 0, -10.3, -10, 190, 0.53, 20)
+  box(g, '#46cce6', 0, -10.3, -10, 426, 0.53, 20)
   box(g, paint, -1.5, -0.72, -10, 6.6, 0.74, 20)
   // Each span has a curved arch and a half pier at either end.
   const shape = new T.Shape()
@@ -212,12 +211,12 @@ function landscape(kind: number, variant: number) {
   const coast = kind === 5
   if (kind === 0) {
     // Leave the stairwell beside Central clear of the terrain below ground.
-    box(g, '#86cb69', -37, -5.7, -10, 87, 10.6, 20)
-    box(g, '#86cb69', 45.5, -5.7, -10, 70, 10.6, 20)
+    box(g, '#86cb69', -101.75, -5.7, -10, 216.5, 10.6, 20)
+    box(g, '#86cb69', 110.25, -5.7, -10, 199.5, 10.6, 20)
     box(g, '#526a79', 8.5, -10.8, -10, 4, 0.5, 20)
-  } else box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 32 : 0, -5.7, -10, coast ? 90 : 160, 10.6, 20)
+  } else box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 98.5 : 0, -5.7, -10, coast ? 223 : 420, 10.6, 20)
   if (coast) {
-    box(g, '#38bbd8', -55, -5.77, -10, 84, 10.45, 20)
+    box(g, '#38bbd8', -111.5, -5.77, -10, 197, 10.45, 20)
     for (let j = 0; j < 7; j++) box(g, '#bdfff4', -13.4 - (j % 3) * 6, -0.51, -j * 3, 0.19, 0.09, 3)
     if (variant === 1) {
       box(g, '#ab4637', -29, -0.32, -10, 2.3, 1.15, 5.6)
@@ -267,7 +266,7 @@ export function signal(world: T.Group, x: number, at: number) {
   lamp.material = lamp.material.clone()
   return (distance: number, clear: boolean, active = true) => {
     pole.position.z = distance - at
-    pole.visible = active && Math.abs(pole.position.z) < 128
+    pole.visible = active && Math.abs(pole.position.z) < 203
     lamp.position.y = clear ? 1.79 : 2.17
     lamp.material.emissive.set(clear ? '#47ff92' : '#ff3348')
   }
@@ -282,7 +281,7 @@ export function valley(world: T.Group) {
   track(straight, 0, 0, -1)
   track(straight, 0, -3, -1)
   bake(straight)
-  for (let start = -120; start < span + 120; start += 20) {
+  for (let start = -220; start < span + 220; start += 20) {
     const g = group(world)
     const main = straight.clone()
     g.add(main)
@@ -303,22 +302,16 @@ export function valley(world: T.Group) {
   const approach = signal(world, 1.74, span + 13)
   const left = signal(world, -4.8, fork + 36)
   const right = signal(world, 4.8, fork + 36)
-  const traffic = ['steam', 'electric'].map(style => [true, false, false].map(lead => {
-    const car = trainCar(style, lead)
-    world.add(car.body)
-    car.body.scale.setScalar(3)
-    return car
-  }))
-  return (dt: number, time: number, trip: ReturnType<typeof service>) => {
-    const { distance, station, next, split, route, stage, leg } = trip
+  return (trip: ReturnType<typeof service>) => {
+    const { distance, station, next, split, route, stage } = trip
     for (let i = 0; i < platforms.length; i++) {
       const stop = platforms[i]
       stop.position.z = distance - (i === station ? 0 : span)
-      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 144
+      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
     }
     for (const { start, g, main, split: branch, scenery } of sections) {
       g.position.z = distance - start
-      g.visible = Math.abs(g.position.z - 10) < 138
+      g.visible = Math.abs(g.position.z - 10) < 208
       if (!g.visible) continue
       const forked = !!branch && split
       main.visible = !forked
@@ -334,19 +327,5 @@ export function valley(world: T.Group) {
     approach(distance, false)
     left(distance, route < 0, split)
     right(distance, route > 0, split)
-    // Continuous opposing traffic, including while the player waits at a stop.
-    const travel = leg * span + distance + time * 8
-    for (const [j, cars] of traffic.entries()) {
-      const relative = (travel + 160 + j * 300) % 600 - 300
-      for (let i = 0; i < cars.length; i++) {
-        const car = cars[i], z = relative - 3 * i
-        car.body.visible = Math.abs(z) < 130
-        if (!car.body.visible) continue
-        const s = distance - z
-        car.body.position.set((split ? branchX(s, -1) : 0) - 3, -0.12, z)
-        car.body.rotation.y = split ? Math.atan2(branchX(s - 1, -1) - branchX(s + 1, -1), 2) : 0
-        car.update(false, true, dt, time)
-      }
-    }
   }
 }

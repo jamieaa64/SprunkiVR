@@ -3,6 +3,7 @@ import { crowdGestures } from '../characters/actions/gestures'
 import { group, disk, vec, clamp, type Parts } from './common'
 import { conversations, manifest, cavernLine, type service } from './valley.mjs'
 import { actorId, origin, destination } from './rail-career.mjs'
+import { connection, labels, routes } from './rail-timetable.mjs'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing } from './rail-walk.mjs'
 
@@ -50,6 +51,14 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   const centre = vec()
   const sphere = new T.Sphere(centre, 0.39)
   const hit = vec()
+  // The first seat on each inbound service is a through booking.
+  // Carry the real pack slot across to the other platform at Central.
+  function connector(trip: ReturnType<typeof service>) {
+    const ticket = trip.career?.tickets[0]
+    if (trip.career) return ticket ? riders[actorId(ticket)].index : undefined
+    const party = (trip.leg + (trip.line === cavernLine ? 1 : 0) + 2) % 3
+    return riders[party * count].index
+  }
   function greet(ray: T.Ray, trip: ReturnType<typeof service>) {
     let nearest = Infinity
     let selected
@@ -70,15 +79,22 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       a.partner = undefined
       a.move = 'wave'
       a.time = 1.8
+      const onward = (stop: number, first: boolean) => {
+        const name = trip.line.stations[stop]
+        if (stop !== 0 || !first) return name
+        const link = connection(routes.indexOf(trip.line), 0)
+        return name + ' → ' + link.destination + ' (' + labels[link.to] + ')'
+      }
       const ticket = trip.career?.tickets.find(t => t && riders[actorId(t)] === selected)
       if (ticket) {
         const { line, leg, route } = trip
         const inbound = leg % 8 >= 4
         const stop = line.calls[((inbound ? 4 : 0) + destination(ticket)) % 8]
-        const name = line.stations[stop === line.branch && route > 0 ? stop + 1 : stop]
-        return selected.name + ' → ' + name
+        return selected.name + ' → ' + onward(stop === line.branch && route > 0 ? stop + 1 : stop, ticket === trip.career?.tickets[0])
       }
-      return selected.name
+      const arrival = ['arrived', 'opening', 'leaving'].includes(trip.stage) && trip.bonus > 0
+      const stop = arrival || a.place === 'exit' ? trip.station : trip.next
+      return selected.name + ' waves back! → ' + onward(stop, !selected.row && !selected.seat)
     }
   }
 
@@ -92,6 +108,15 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       levels[index] = passengerLevel(centre.distanceTo(eye))
     }
     return levels
+  }
+
+  // Continue away from the doorway to the concourse on a through ticket.
+  function changePlatforms(root: T.Group, transfer: number, time: number) {
+    const t = clamp((transfer - 2.3) / 2.49, 0, 1)
+    root.position.x += 3.42 * t
+    root.position.z -= 1.46 * t
+    root.position.y += 0.06 * Math.abs(Math.sin(time * 13)) * Math.sin(t * Math.PI)
+    root.rotation.y = 1.97
   }
 
   function careerRiders(trip: ReturnType<typeof service>, time: number) {
@@ -131,6 +156,8 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? actor.z + trip.offset : z)
       root.rotation.z = stride * 0.05
       rider.seat = seat % 2
+      if (i === 0 && trip.station === 0 && stage === 'leaving' && t === 0)
+        changePlatforms(root, transfer, time)
       if (leaving && t < 0.09 && trip.away < 0) {
         const coin = coins[i]
         coin.visible = true
@@ -210,6 +237,13 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.z = z + coach * spacing
       root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
+      if (arriving && trip.station === 0 && !pair && !seat) {
+        if (leaving && t === 0) changePlatforms(root, transfer, time)
+        else if (!seated && !leaving) {
+          root.visible = false
+          actor.place = ''
+        }
+      }
     }
     chat(dt, actors)
     for (const { actor: a, root, gesture, seat } of riders) {
@@ -225,5 +259,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
     }
   }
-  return { count, greet, update, pilot, music }
+  return { count, connector, greet, update, pilot, music }
 }

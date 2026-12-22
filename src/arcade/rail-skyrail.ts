@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bake, ball, box, cone, disk, group, pine } from './common'
 import { beam, gold, ice, ink, sides, snow } from './rail-body'
 import { departureBoard, sign } from './rail-central'
-import { rear, spacing } from './rail-walk.mjs'
+import { rear } from './rail-walk.mjs'
 import { signal } from './rail-valley'
 import { skyrailLine, skyX, type service } from './valley.mjs'
 
@@ -71,7 +71,7 @@ function station(parent: T.Group, name: string, id: number) {
 function block(id: number, variant: number) {
   const g = new T.Group()
   const lake = id === 3, garden = id === 2
-  box(g, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 184, 0.6, 20.02)
+  box(g, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
   for (const side of sides) {
     const n = ([0, 3, 1, 4][variant] + id + (side > 0 ? 2 : 0)) % 6
     const accent = [mint, '#ff668e', '#ffd254', '#b697ff', '#64d9ff', '#ff945d'][n]
@@ -205,10 +205,10 @@ export function skyrail(parent: T.Group) {
   parent.add(bridge)
   const blocks = stations.map((_, id) => Array.from({ length: 4 }, (_, i) => block(id, i)))
   const tiles: { tile: T.Group; s: number; streets: T.Group[] }[] = []
-  for (let s = -110; s < span + 120; s += 20) {
+  for (let s = -190; s < span + 220; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
-    const variant = (s + 110) / 20 % 4
+    const variant = (s + 190) / 20 % 4
     const streets = blocks.map(set => {
       const street = set[variant].clone()
       street.position.x = skyX(s) - gap / 2
@@ -219,47 +219,26 @@ export function skyrail(parent: T.Group) {
   }
   const departure = signal(parent, 1.82, 13)
   const arrival = signal(parent, 1.82, span + 13)
-  const passing = Array.from({ length: 3 }, (_, i) => {
-    const car = group(parent)
-    box(car, snow, 0, 0.87, 0, 1.96, 1.93, 8.4)
-    box(car, '#154366', 0, 1.38, 0, 2, 0.82, 8.44)
-    box(car, '#ffab43', 0, 0.58, 0, 1.99, 0.35, 8.43)
-    box(car, '#53e3ed', 0, 1.93, 0, 1.67, 0.29, 8.31)
-    for (const z of [-3.8, -2.3, -0.72, 0.72, 2.3, 3.8]) box(car, snow, 0, 1.38, z, 2.02, 0.91, 0.11)
-    box(car, '#008fb3', 0, 1.11, 0, 2.033, 1.85, 1.31)
-    if (i !== 1) {
-      const sign = i ? -1 : 1
-      ball(car, '#154366', 0, 1.17, 4 * sign, 0.97, 0.87, 0.91)
-      box(car, i ? '#ff6161' : ice, 0, 0.87, 4.81 * sign, 0.75, 0.125, 0.11)
-    }
-    return bake(car)
-  })
-  return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean) => {
     const { station, distance, next, stage } = trip
     const lake = Math.min(station, next) === 2
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
-      tile.visible = Math.abs(tile.position.z) < 138
+      tile.visible = Math.abs(tile.position.z) < 208
       if (!tile.visible) continue
       const id = lake && s > 70 && s < span - 70 ? 3 : s < span / 2 ? station : next
       for (let i = 0; i < streets.length; i++) streets[i].visible = i === id
     }
-    bridge.visible = lake && distance > 12 && distance < span - 12
+    bridge.visible = lake
     bridge.position.z = distance
     for (const [id, stop] of stops.entries()) {
       stop.root.position.z = distance - (station === id ? 0 : span)
-      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 144
+      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 226
       if (!stop.root.visible) continue
       stop.cover.visible = stop.glass.visible = !cutaway
       stop.board(trip, id === next)
     }
     departure(distance, stage === 'ready' || stage === 'running')
     arrival(distance, false)
-    for (const [i, car] of passing.entries()) {
-      const s = span / 2 - ((time * 12.5 + distance) % span) + distance + i * spacing
-      car.visible = Math.abs(distance - s) < 113
-      car.position.set(skyX(s) - gap, 0, distance - s)
-      car.rotation.y = -Math.atan2(skyX(s + 1) - skyX(s - 1), 2)
-    }
   }
 }
