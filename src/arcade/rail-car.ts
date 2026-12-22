@@ -90,7 +90,7 @@ function vehicle(root: T.Group, style: string, index: number, stars: number) {
     box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
     box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
   }
-  if (stars) {
+  if (stars && !(lead && steamPowered(style))) {
     // A simple local railcar. Keep both gold player seats clear of the
     // four ticketed places in the two rows behind the doors.
     for (const s of sides) {

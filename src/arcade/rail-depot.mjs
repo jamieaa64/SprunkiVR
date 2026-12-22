@@ -1,3 +1,4 @@
+import { careerOrder } from './rail-career.mjs'
 import { fleet } from './rail-fleet.mjs'
 
 // Keep the original three paint slots in order.
@@ -15,6 +16,7 @@ const prices = [200, 0, 80, 120, 450, 250, 350, 300, 0]
 export const categories = ['All', 'Trains', 'Underground', 'Metro', 'Monorail']
 const groups = [[8, 1, 0, 2, 3], [5, 6], [7], [4]]
 const catalogues = [groups.flat(), ...groups]
+const careers = [careerOrder, careerOrder.slice(0, 5), ...groups.slice(1)]
 const owns = (mask, i) => !!(mask & (1 << i))
 const all = n => (1 << n) - 1
 
@@ -25,7 +27,8 @@ export function depot(saved) {
   let colours = (saved?.colours ?? old) | 1
   let style = owns(trains, saved?.style ?? 1) ? saved?.style ?? 1 : 1
   let paint = owns(colours, saved?.paint ?? 0) ? saved?.paint ?? 0 : 0
-  let candidate = style, tint = paint, category = 0
+  let lists = catalogues
+  let initial = style, candidate = style, tint = paint, category = 0
   const unlock = () => {
     trains = all(fleet.length)
     colours = all(paints.length)
@@ -38,15 +41,21 @@ export function depot(saved) {
   const paintCost = (i = tint) => owns(colours, i) ? 0 : paints[i][2]
   const cost = () => trainCost() + paintCost()
   return {
-    begin() { candidate = style; tint = paint; category = 0 },
+    begin(careerStyle = -1) {
+      lists = careerStyle < 0 ? catalogues : careers
+      initial = candidate = careerStyle < 0 ? style : careerStyle
+      tint = paint
+      category = 0
+    },
+    get candidate() { return candidate },
     browse(id) {
-      if (!Number.isInteger(id) || !catalogues[id]) return
+      if (!Number.isInteger(id) || !lists[id]) return
       category = id
-      const items = catalogues[id]
-      if (!items.includes(candidate)) candidate = items.includes(style) ? style : items[0]
+      const items = lists[id]
+      if (!items.includes(candidate)) candidate = items.includes(initial) ? initial : items[0]
     },
     cycle(direction) {
-      const items = catalogues[category]
+      const items = lists[category]
       candidate = items[(items.indexOf(candidate) + direction + items.length) % items.length]
     },
     preview(i) {
@@ -56,7 +65,7 @@ export function depot(saved) {
       if (!trip.spend(cost())) return false
       trains |= 1 << candidate
       colours |= 1 << tint
-      style = candidate
+      initial = style = candidate
       paint = tint
       return true
     },
@@ -66,8 +75,8 @@ export function depot(saved) {
     get selected() { return fleet[style] },
     get example() { return fleet[candidate] },
     get category() { return category },
-    get count() { return catalogues[category].length },
-    get number() { return catalogues[category].indexOf(candidate) + 1 },
+    get count() { return lists[category].length },
+    get number() { return lists[category].indexOf(candidate) + 1 },
     get paint() { return paint },
     get tint() { return tint },
     paintName: (i = tint) => paints[i][0] + (fleet[candidate][0] === 'electric' ? ' stripe' : ''),

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, group, vec } from './common'
-import { coaches, kioskX, kioskZ, spacing, depth, landing, level, rear, stairX } from './rail-walk.mjs'
+import { coaches, kioskX, kioskZ, spacing, depth, landing, rear, stairX } from './rail-walk.mjs'
 import type { service } from './valley.mjs'
 
 const ink = '#122039', copper = '#ad531e', green = '#00816f', tile = '#fff4d8'
@@ -85,7 +85,7 @@ export function central(world: T.Group) {
     box(base, ink, 6.42, 2.98, 0, 0.26, 1.21, 3.3)
     sign(hall, label, 6.273, y + 2.89, z, 3.16, colour, -Math.PI / 2, 0.72)
     sign(hall, below ? '←  Up to Valley' : 'Cavern Line  →', 10.18, y + 1.66, z, 2.73, ink)
-    // Step-free lift opposite the escalator. Its doors and platform sign
+    // Step-free lift opposite the stairs. Its doors and platform sign
     // both accept a pointer, controller or hand ray.
     box(base, ink, stairX, 1.57, dir * 2.57, 2.14, 2.46, 0.12)
     for (const side of [-1, 1])
@@ -108,17 +108,16 @@ export function central(world: T.Group) {
     box(slope, copper, side * 1.52, 1.44, 0, 0.08, 0.22, length)
     box(slope, '#fff6bc', side * 1.03, 2.8, 0, 0.16, 0.1, length)
   }
+  // Both platforms share one fixed staircase. Keep the camera on the
+  // continuous slope so the rider never bobs up and down on the risers.
+  const count = 34, tread = run / count
+  for (let i = 0; i < count; i++) {
+    const z = landing + (i + 0.5) * tread
+    const y = 0.4 - (i + 0.5) * depth / count
+    box(shell, '#52657d', stairX, y - 0.12, z, 2.73, 0.24, tread)
+    box(shell, '#ffd24c', stairX, y + 0.008, z + tread * 0.42, 2.71, 0.016, 0.05)
+  }
   bake(shell)
-  const tread = new T.Group()
-  box(tread, '#52657d', 0, -0.11, 0, 2.73, 0.24, 0.405)
-  box(tread, '#ffd24c', 0, 0.014, 0.17, 2.7, 0.016, 0.05)
-  bake(tread)
-  const mesh = tread.children[0] as T.Mesh
-  const steps = new T.InstancedMesh(mesh.geometry, mesh.material, 30)
-  const matrix = new T.Matrix4()
-  steps.frustumCulled = false
-  hall.add(steps)
-  let phase = 0
   return {
     hall,
     pick(source: T.Ray) {
@@ -128,19 +127,13 @@ export function central(world: T.Group) {
         if (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < 5.8) return key
       return ''
     },
-    update(dt: number, below: boolean, trip: ReturnType<typeof service>, direction: number, cutaway: boolean) {
+    update(below: boolean, trip: ReturnType<typeof service>, cutaway: boolean) {
       const z = trip.distance - (trip.station === 0 ? 0 : trip.line.span)
       hall.visible = !(below && cutaway) && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 190
       if (!hall.visible) return
       hall.position.set(0, below ? depth : 0, z)
       pavement.visible = !below
       boards[Number(below)](trip, trip.next === 0)
-      phase = (phase + dt * direction * 2.4 + 0.4) % 0.4
-      for (let i = 0; i < steps.count; i++) {
-        const s = landing + i * 0.4 + phase
-        steps.setMatrixAt(i, matrix.makeTranslation(stairX, 0.4 - level(s) * depth, s))
-      }
-      steps.instanceMatrix.needsUpdate = true
     },
   }
 }
@@ -151,8 +144,13 @@ export function terminals(world: T.Group) {
   const unit = new T.Group()
   const shell = group(unit)
   box(shell, ink, 0, 0.54, 0, 0.58, 0.23, 0.43)
-  box(shell, '#14798c', 0, 0.89, 0, 0.46, 0.62, 0.29)
+  box(shell, '#14798c', 0, 0.83, 0, 0.46, 0.42, 0.25)
   box(shell, '#ffb431', 0, 1.43, 0, 0.81, 0.87, 0.29)
+  // Set the stem back from the casing and stagger the rear surfaces.
+  // Overlapping flush faces flickered when seen from the track side.
+  box(shell, ink, 0, 1.44, -0.15, 0.71, 0.75, 0.042)
+  box(shell, '#14798c', 0, 1.44, -0.176, 0.633, 0.672, 0.022)
+  for (let i = 0; i < 4; i++) box(shell, ink, 0, 1.29 + i * 0.071, -0.19, 0.42, 0.031, 0.016)
   box(shell, ink, 0, 1.44, 0.14, 0.73, 0.77, 0.05)
   box(shell, '#fff9df', 0, 1.45, 0.17, 0.64, 0.36, 0.02)
   for (const [i, colour] of [green, copper, '#7042cb', '#009cc2'].entries()) {
@@ -161,7 +159,7 @@ export function terminals(world: T.Group) {
     for (const x of [-0.21, 0, 0.21])
       box(shell, colour, x, y, 0.19, 0.066, 0.069, 0.013)
   }
-  box(shell, ink, 0, 0.87, 0.15, 0.31, 0.055, 0.012)
+  box(shell, ink, 0, 0.87, 0.133, 0.31, 0.055, 0.03)
   box(shell, tile, 0, 0.86, 0.19, 0.21, 0.015, 0.1)
   bake(shell)
   sign(unit, 'STATIONS', 0, 1.728, 0.172, 0.67, ink, 0, 0.16)
@@ -179,7 +177,7 @@ export function terminals(world: T.Group) {
     pick: (ray: T.Ray) => boxes.some(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6),
     update(trip: ReturnType<typeof service>) {
       bank.position.z = trip.distance > trip.line.span / 2 ? trip.distance - trip.line.span : trip.distance
-      bank.visible = Math.abs(bank.position.z) < 75
+      bank.visible = Math.abs(bank.position.z) < 132
     },
   }
 }
@@ -225,7 +223,7 @@ export function skyLift(parent: T.Group) {
     },
     update(trip: ReturnType<typeof service>, sky: boolean, cutaway: boolean) {
       const z = trip.distance - (trip.station === 0 ? 0 : trip.line.span)
-      level.visible = !cutaway && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 75
+      level.visible = !cutaway && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 125
       level.position.z = z
       if (level.visible) {
         write(sky ? '↓  Valley Line' : '↑  Skyrail')

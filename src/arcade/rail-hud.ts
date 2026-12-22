@@ -1,5 +1,5 @@
 import type { service } from './valley.mjs'
-import { upgrades, type career } from './rail-career.mjs'
+import { careerLine, careerName, upgrades, type career } from './rail-career.mjs'
 import { specification, perMph, stopDistance, metres } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
@@ -68,6 +68,7 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['previous', 'next', 'back', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'trains' || (key === 'apply' && label.startsWith('Drive'))) return 'depot'
   if (key === 'tune6') return 'horn'
   if (key === 'skyLift' && label.includes('Valley')) return 'lift'
   if (key.startsWith('paint')) return label.includes('Locked') ? 'lock' : 'tick'
@@ -131,7 +132,6 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 
 export const todo = [
   'Connect railways built in City',
-  'Unlock more career routes',
   'Add timetables and passing trains',
   'Check comfort on Quest hardware',
 ]
@@ -143,7 +143,7 @@ export function upgradeInfo(run: ReturnType<typeof career>, i: number) {
     '0–25 mph in ' + (speed / pull).toFixed(1) + ' s',
     Math.round(stopDistance(speed, brake) * metres) + ' m to stop from 25 mph',
     mph + ' mph top speed',
-    run.cars + (run.cars === 1 ? ' coach' : ' coaches') + ' · ' + run.capacity + ' fare seats',
+    (run.cars - run.firstCoach) + (run.cars - run.firstCoach === 1 ? ' coach' : ' coaches') + ' · ' + run.capacity + ' fare seats',
     '★'.repeat(run.stars) + ' · ' + ['Wooden benches', 'Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim'][run.stars - 1],
     paints[run.paint][0] + ' stripe',
     ['Classic', 'Deep', 'High'][run.horn] + ' horn',
@@ -217,9 +217,10 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
         if (el.dataset.cars !== String(run.cars)) el.dataset.cars = String(run.cars)
         if (el.dataset.served !== String(run.total)) el.dataset.served = String(run.total)
       }
-      const cost = menu === 'depot' && !run ? store.cost() : 0
+      const workshop = run && upgrade >= 0
+      const cost = menu !== 'depot' || workshop ? 0 : run ? run.cost(store.candidate) : store.cost()
       if (lock.hidden !== !cost) lock.hidden = !cost
-      if (menu === 'depot' && run) {
+      if (menu === 'depot' && run && workshop) {
         const price = run.price(upgrade)
         const label = price ? ' · £' + price : upgrade < 5 ? ' · Max' : ' · Owned'
         write(train, upgrades[upgrade] + label)
@@ -236,9 +237,19 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
             lock.setAttribute('aria-label', title)
           }
         }
-        write(stats, specification(store.example[0]))
-        write(train, store.example[1] + ownership(store.trainCost()))
-        write(paint, store.paintName() + ownership(store.paintCost()))
+        if (run) {
+          const id = store.candidate
+          const { seats, mph, stars } = run.preview(id)
+          const line = careerLine(id)
+          const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail' }[line]
+          write(train, careerName(id) + ownership(cost))
+          write(paint, (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
+          write(stats, mph + ' mph · ' + seats + ' fare seats · ' + stars + '★')
+        } else {
+          write(stats, specification(store.example[0]))
+          write(train, store.example[1] + ownership(store.trainCost()))
+          write(paint, store.paintName() + ownership(store.paintCost()))
+        }
       }
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu

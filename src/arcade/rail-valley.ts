@@ -267,7 +267,7 @@ export function signal(world: T.Group, x: number, at: number) {
   lamp.material = lamp.material.clone()
   return (distance: number, clear: boolean, active = true) => {
     pole.position.z = distance - at
-    pole.visible = active && Math.abs(pole.position.z) < 95
+    pole.visible = active && Math.abs(pole.position.z) < 128
     lamp.position.y = clear ? 1.79 : 2.17
     lamp.material.emissive.set(clear ? '#47ff92' : '#ff3348')
   }
@@ -314,11 +314,11 @@ export function valley(world: T.Group) {
     for (let i = 0; i < platforms.length; i++) {
       const stop = platforms[i]
       stop.position.z = distance - (i === station ? 0 : span)
-      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 119
+      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 144
     }
     for (const { start, g, main, split: branch, scenery } of sections) {
       g.position.z = distance - start
-      g.visible = Math.abs(g.position.z - 10) < 114
+      g.visible = Math.abs(g.position.z - 10) < 138
       if (!g.visible) continue
       const forked = !!branch && split
       main.visible = !forked
@@ -340,7 +340,7 @@ export function valley(world: T.Group) {
       const relative = (travel + 160 + j * 300) % 600 - 300
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i], z = relative - 3 * i
-        car.body.visible = Math.abs(z) < 105
+        car.body.visible = Math.abs(z) < 130
         if (!car.body.visible) continue
         const s = distance - z
         car.body.position.set((split ? branchX(s, -1) : 0) - 3, -0.12, z)

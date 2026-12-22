@@ -70,7 +70,7 @@ export function runningSound(output: GainNode) {
     source.start(t)
     source.stop(t + duration)
   }
-  const roll = continuous('noise', 0.68), air = continuous('noise', 0.42)
+  const roll = continuous('noise', 1.35), axleTone = continuous('sine')
   const motor = continuous('triangle'), gear = continuous('sine'), brake = continuous('noise', 14)
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
@@ -81,18 +81,21 @@ export function runningSound(output: GainNode) {
       const sampled = recordings.update(id, trip, level > 0)
       const synth = sampled ? 0.29 : 1
       const glide = id === 'mono'
-      const wind = id === 'express' ? 0.118 : glide ? 0.085 : 0.046
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)
       const pull = Math.max(0, effort), pitch = base + ratio * speed
       const joint = interval ? Math.floor(travel / interval) : 0
       const stroke = Math.floor(travel / (Math.PI * 0.38 / 2))
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
-        roll(resonance + speed * 8, synth * moving * (interval ? 0.24 : 0.075))
-        air(steam ? 2150 : 790 + speed * 57, wind * moving ** 2 + (steam ? 0.014 * synth : 0))
-        motor(pitch, steam ? 0 : synth * (0.065 * moving + pull * 0.041))
-        const regen = glide ? 0.035 * Math.max(0, -effort) : 0
-        gear(pitch * (id === 'tube' ? 4.02 : 2.015), steam ? 0 : moving * (synth * (0.014 + pull * 0.022) + regen))
+        // Keep load and gearing audible after the recorded acceleration
+        // ends. Rolling sound stays low, even at full line speed.
+        const load = Math.min(1, speed) * (0.16 + 0.84 * pull)
+        const regen = Math.max(0, -effort) * moving
+        roll(resonance * 0.5 + speed * 4, synth * moving * (interval ? 0.16 : 0.04))
+        axleTone(pitch * 0.502, steam ? 0 : moving * 0.014 + load * 0.009)
+        motor(pitch, steam ? 0 : moving * 0.013 + load * (sampled ? 0.019 : 0.05))
+        gear(pitch * (id === 'tube' ? 3.01 : 2.015), steam ? 0 :
+          0.004 * moving + load * (glide ? 0.018 : 0.009) + regen * (glide ? 0.027 : 0.01))
         brake(900 + resonance + speed * 12, glide ? 0 : synth * Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
       }
       if (level > 0 && previous >= 0) {

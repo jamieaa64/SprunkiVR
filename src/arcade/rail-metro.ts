@@ -195,16 +195,16 @@ export function cityMetro(parent: T.Group) {
     const sector = Math.min(station, next)
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
-      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 110
+      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 144
       stop.roof.visible = !cutaway
       if (stop.root.visible) stop.board(trip, id === next)
     }
     park.root.position.z = distance - (station === 4 ? 0 : span)
-    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 86
+    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 138
     park.ring.rotation.x = time * 0.13
     for (const { s, root, tiles, river, bore } of sections) {
       root.position.z = distance - s
-      root.visible = Math.abs(root.position.z - 10) < 107
+      root.visible = Math.abs(root.position.z - 10) < 138
       if (!root.visible) continue
       river.visible = sector === 2 && s >= 100 && s < 260
       bore.visible = !cutaway && sector === 0 && s >= 120 && s < 240

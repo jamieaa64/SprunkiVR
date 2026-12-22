@@ -15,7 +15,7 @@ export const seats = [
   { x: -0.61, z: -1.59 },
   { x: 0.61, z: -1.59 },
 ]
-// Both levels share the same horizontal coordinates. The escalator runs
+// Both levels share the same horizontal coordinates. The staircase runs
 // alongside the tracks between the first and last coach at Central.
 export const depth = 6.4
 export const landing = 2.6

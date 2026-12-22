@@ -105,7 +105,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       if (!ticket) continue
       const rider = riders[actorId(ticket)]
       const { actor, root } = rider
-      const coach = Math.floor(i / 4), seat = i % 4
+      const coach = run.firstCoach + Math.floor(i / 4), seat = i % 4
       const leaving = alighting && destination(ticket) === (leg % 4 || 4)
       const newRider = !alighting && origin(ticket) === leg % 4 && (stage === 'waiting' || stage === 'boarding')
       const order = leaving ? seat : (seat + 2) % 4

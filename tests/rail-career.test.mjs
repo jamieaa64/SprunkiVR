@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { career, validCareer, validRun } from '../src/arcade/rail-career.mjs'
+import { career, careerOrder, validCareer, validRun } from '../src/arcade/rail-career.mjs'
 import { network } from '../src/arcade/valley.mjs'
 import { spacing, walk } from '../src/arcade/rail-walk.mjs'
 import { railMessage } from '../src/social/rail-wire.mjs'
@@ -112,4 +112,81 @@ test('only a host sends a consistent career, validated upgrades, tickets and wal
     data.with(11, data[11].with(3, [101, 102])), data.with(11, data[11].with(3, [1801])),
     data.with(11, data[11].with(0, run.save(300).with(2, [0, 0, 0, 3, 0, 0, 0])))])
     assert.equal(railMessage('frame', bad, true), false)
+})
+
+
+test('the whole catalogue is available to save for and prices stay fixed across purchases', () => {
+  const { run, train } = start(2500)
+  assert.deepEqual(careerOrder.map(id => run.cost(id)), [0, 150, 250, 400, 550, 700, 850, 1000, 1250])
+  assert.equal(run.forLine('underground'), undefined)
+  assert.equal(run.select(4, train), true)
+  assert.equal(train.money, 1250)
+  assert.equal(run.line, 'skyrail')
+  assert.equal(run.price(3), 150)
+  assert.equal(run.cost(5), 700)
+  assert.equal(run.select(5, train), true)
+  assert.equal(run.price(3), 130)
+  assert.equal(run.select(6, train), false)
+  assert.equal(run.select(-1, train), false)
+  assert.equal(run.select(5, train), false)
+  assert.equal(train.money, 550)
+  assert.equal(run.forLine('underground'), 5)
+  assert.equal(run.select(8, train), true)
+  assert.equal(train.money, 550)
+  assert.equal(run.price(3), 100)
+  assert.equal(run.forLine('skyrail'), 4)
+})
+
+test('legacy upgrades stay with the Valley Local, including after reload and changing back', () => {
+  const run = career([2000, 42, [1, 2, 3, 1, 1, 1, 1], 4, 2])
+  const train = network(run.balance).valley
+  assert.ok(run.select(6, train))
+  assert.equal(run.paint, 0)
+  assert.equal(run.horn, 0)
+  assert.equal(run.stars, 1)
+  assert.ok(run.buy(4, train))
+  const save = run.save(train.money)
+  const copy = career(save)
+  assert.equal(copy.total, 42)
+  assert.equal(copy.style, 6)
+  assert.equal(copy.stars, 2)
+  assert.ok(copy.select(8, train))
+  assert.equal(copy.paint, 4)
+  assert.equal(copy.horn, 2)
+  assert.equal(copy.capacity, 8)
+  assert.equal(copy.engine.mph, 45)
+  assert.ok(copy.buy(4, train))
+  assert.equal(copy.preview(6).stars, 2)
+  assert.equal(save[6][0][1][4], 1)
+  for (const bad of [[], [save[6][0], save[6][0]], [save[6][0].with(0, 9)], [save[6][0].with(3, -1)]])
+    assert.equal(validCareer(save.with(6, bad)), false)
+})
+
+test('every upgraded train carries passengers on its own line and only sends valid host frames', () => {
+  const run = career()
+  run.unlock()
+  const lines = network()
+  const pose = [0, 0, 0, 'walk', false]
+  for (const id of careerOrder) {
+    if (run.style !== id) assert.ok(run.select(id, lines.valley))
+    const trip = lines[run.line]
+    trip.useCareer(run)
+    trip.visit(0, true)
+    assert.equal(run.cars, 3)
+    assert.equal(run.capacity, [0, 2].includes(id) ? 8 : 12)
+    assert.equal(run.price(3), 0)
+    const before = trip.money
+    const route = run.line === 'valley' ? false : run.line === 'underground' ? true : run.line
+    const frame = [route, 0, pose, pose, id, run.paint, true, 0, trip.frame(), [id, run.mask, 1], false, run.frame(before)]
+    assert.ok(railMessage('frame', frame, true))
+    assert.equal(railMessage('frame', frame.with(0, !route), true), false)
+    assert.equal(railMessage('frame', frame.with(9, [id, 256, 1]), true), false)
+    const guest = career()
+    guest.follow(frame[11])
+    assert.deepEqual(guest.save(before), run.save(before))
+    trip.action('pilot')
+    for (let i = 0; i < 2300 && trip.money === before; i++) trip.update(0.05)
+    assert.equal(trip.station, 1)
+    assert.ok(trip.money > before)
+  }
 })

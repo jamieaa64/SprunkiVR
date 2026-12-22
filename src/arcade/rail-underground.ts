@@ -172,7 +172,7 @@ export function underground(parent: T.Group) {
   box(bed, '#17182c', -1.5, -0.55, -10, 8.6, 0.2, 20)
   bake(bed)
   const sections: { tile: T.Group; shell: T.Group | null; edge: T.Group | null; walls: T.Group[]; start: number }[] = []
-  for (let start = -100; start < span + 100; start += 20) {
+  for (let start = -140; start < span + 140; start += 20) {
     const tile = group(parent)
     tile.add(bed.clone())
     const n = (start + span) % span
@@ -197,11 +197,11 @@ export function underground(parent: T.Group) {
     const { station, distance, next, stage, leg } = trip
     for (const { tile, start } of sections) {
       tile.position.z = distance - start
-      tile.visible = Math.abs(tile.position.z - 10) < 96
+      tile.visible = Math.abs(tile.position.z - 10) < 138
     }
     for (const [id, p] of platforms.entries()) {
       p.root.position.z = distance - (station === id ? 0 : span)
-      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 112
+      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 144
       if (p.root.visible) p.board?.(trip, next === id)
     }
     departure(distance, stage === 'ready' || stage === 'running')
@@ -209,7 +209,7 @@ export function underground(parent: T.Group) {
     const position = (leg * span + distance + time * 7 + 39) % span - span / 2
     for (const [i, car] of train.entries()) {
       car.body.position.set(-3, -0.12, position - i * 3)
-      car.body.visible = Math.abs(car.body.position.z) < 80
+      car.body.visible = Math.abs(car.body.position.z) < 122
       if (car.body.visible) car.update(false, true, dt, time)
     }
   }

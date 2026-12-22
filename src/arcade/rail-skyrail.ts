@@ -239,7 +239,7 @@ export function skyrail(parent: T.Group) {
     const lake = Math.min(station, next) === 2
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
-      tile.visible = Math.abs(tile.position.z) < 116
+      tile.visible = Math.abs(tile.position.z) < 138
       if (!tile.visible) continue
       const id = lake && s > 70 && s < span - 70 ? 3 : s < span / 2 ? station : next
       for (let i = 0; i < streets.length; i++) streets[i].visible = i === id
@@ -248,7 +248,7 @@ export function skyrail(parent: T.Group) {
     bridge.position.z = distance
     for (const [id, stop] of stops.entries()) {
       stop.root.position.z = distance - (station === id ? 0 : span)
-      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 116
+      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 144
       if (!stop.root.visible) continue
       stop.cover.visible = stop.glass.visible = !cutaway
       stop.board(trip, id === next)

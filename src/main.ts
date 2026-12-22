@@ -141,6 +141,10 @@ async function start() {
     () => {
       shared.reset()
       games.stop()
+      if (camera.far !== 80) {
+        camera.far = 80
+        camera.updateProjectionMatrix()
+      }
       band.releaseTracks()
       releaseGraphics(scene, ...players.flatMap((player) => player.releaseModels()))
       scene.background = stageBackground
@@ -186,7 +190,7 @@ async function start() {
     const sky = games.select(mode, who, cast, career)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
-    scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 25, 77) : sky ? null : stageFog
+    scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 43, 105) : sky ? null : stageFog
     view.reset()
     layout()
   }

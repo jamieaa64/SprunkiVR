@@ -43,6 +43,7 @@ export const timbres = /** @type {const} */ ({
 export function samplesFor(voice) {
   const sounds = [voice.idle, voice.drive, voice.horn, ...voice.doors, 'vent']
   if (voice.joints) sounds.push('joint', 'roll')
+  if (voice.idle === 'fan' && voice.drive !== 'gear') sounds.push('gear')
   if (voice.brake) sounds.push(voice.brake)
   return sounds
 }

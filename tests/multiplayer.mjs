@@ -21,7 +21,7 @@ const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
 const hostRail = { balance: 900, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
 const guestCareer = [300, 15, [2, 0, 1, 1, 0, 0, 0], 0, 0]
-const hostCareer = [140, 8, [0, 0, 0, 0, 0, 0, 0], 0, 0]
+const hostCareer = [840, 8, [0, 0, 0, 0, 0, 0, 0], 0, 0]
 const careerSave = p => p.evaluate(() => {
   const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_career='))
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
@@ -245,6 +245,7 @@ try {
   await click(host, 'tool-depot')
   await click(host, 'tool-paint1')
   await click(host, 'tool-apply')
+  await click(host, 'tool-back')
   await wallet(guest, 800)
   await offer('Berry red · Owned')
   await offer('Wooden · Locked £80')
@@ -354,7 +355,7 @@ try {
   await click(host, 'hero-J')
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-career][data-cars="1"][data-served="8"]')
-    await wallet(p, 140)
+    await wallet(p, 840)
     await click(p, 'tool-line')
     await click(p, 'tool-depot')
     await click(p, 'tool-tune3')
@@ -362,7 +363,7 @@ try {
   assert.equal(await guest.locator('#tool-apply').count(), 0)
   await click(host, 'tool-apply')
   for (const p of [host, guest]) {
-    await wallet(p, 40)
+    await wallet(p, 740)
     await wait(p, '#rail-hud[data-cars="2"]')
     await click(p, 'tool-back')
   }
@@ -374,22 +375,38 @@ try {
   await takeCab(guest)
   await railMode(guest, 'drive')
   for (const p of [host, guest]) await status(p, '5/8 aboard')
-  await wallet(guest, 40)
+  await wallet(guest, 740)
   await guest.keyboard.press('x')
   await status(guest, 'Ready for')
   await guest.keyboard.press('w')
   await wait(host, '#rail-hud[data-stage="running"]')
-  assert.deepEqual(await careerSave(host), [40, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+  assert.deepEqual(await careerSave(host), [740, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
   assert.deepEqual(await careerSave(guest), guestCareer)
   if (process.env.RAIL_JOURNEY) {
     await guest.keyboard.press('r')
     await wait(host, '#rail-hud[data-pilot="true"]')
     await host.waitForSelector('#rail-hud[data-served="10"]', { timeout: 300000 })
-    for (const p of [host, guest]) await wallet(p, 65)
-    assert.deepEqual(await careerSave(host), [65, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+    for (const p of [host, guest]) await wallet(p, 765)
+    assert.deepEqual(await careerSave(host), [765, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
     assert.deepEqual(await careerSave(guest), guestCareer)
     console.log('First Career drop-off paid the host and preserved the guest save')
   }
+  await click(host, 'tool-line')
+  await click(host, 'tool-trains')
+  await click(host, 'tool-kind2')
+  await click(host, 'tool-apply')
+  await wait(host, '#tool-apply:text("Drive train")')
+  await click(host, 'tool-back')
+  for (const p of [host, guest]) {
+    await wait(p, '#rail-hud[data-cars="1"][data-line*="Cavern Line"]')
+    await wallet(p, process.env.RAIL_JOURNEY ? 65 : 40)
+  }
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-trains')
+  await wait(guest, '#rail-offer strong:text("Echo · Owned")')
+  assert.equal(await guest.locator('#tool-apply').count(), 0)
+  assert.equal((await careerSave(host))[5], 5)
+  assert.deepEqual(await careerSave(guest), guestCareer)
   await click(guest, 'games')
   await wait(host, '#hop')
   console.log('Guest drove the upgraded Career train while only the host spent money')

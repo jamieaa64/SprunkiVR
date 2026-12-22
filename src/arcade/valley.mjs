@@ -158,9 +158,10 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   // A station jump starts a fresh outbound service without awarding a
   // stop bonus or another boarding fare. Keep leg numbers increasing so
   // that old requests cannot control the new departure.
-  function visit(id) {
-    if (!Number.isInteger(id) || !line.stations[id] || distance || moving() || stage === 'docking') return false
-    if (station === id) return true
+  function visit(id, restart = false) {
+    if (!Number.isInteger(id) || !line.stations[id] || (!restart && (distance || moving() || stage === 'docking'))) return false
+    if (!restart && station === id) return true
+    if (restart) away = -1
     const alternate = line.branch >= 0 && id === line.branch + 1
     const index = calls.indexOf(alternate ? line.branch : id)
     if (index < 0) return false

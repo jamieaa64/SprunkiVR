@@ -1,3 +1,15 @@
+import { fleet } from './rail-fleet.mjs'
+import { handling, steamPowered } from './rail-engines.mjs'
+
+// Indexed by permanent fleet ID. Prices never depend on purchase order.
+const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0]
+export const careerOrder = [8, 2, 3, 0, 1, 5, 6, 7, 4]
+export const careerLine = id => id === 4 ? 'skyrail' : id === 7 ? 'metro' :
+  id === 5 || id === 6 ? 'underground' : 'valley'
+export const careerName = id => id === 8 ? 'Valley Local' : fleet[id][1]
+const locomotive = id => Number(steamPowered(fleet[id][0]))
+const fresh = () => [maximum.map(() => 0), 0, 0]
+
 // Career saves contain permanent improvements only. Start a fresh service
 // at Central on every visit so in-flight tickets can never be redeemed twice.
 export const upgrades = ['Motor', 'Brakes', 'Speed', 'Carriages', 'Luxury', 'Livery', 'Horn']
@@ -5,13 +17,29 @@ const prices = [45, 40, 60, 100, 50, 35, 30]
 const maximum = [4, 4, 3, 2, 4, 1, 1]
 const bounded = (v, max) => Number.isInteger(v) && v >= 0 && v <= max
 const validLevels = a => Array.isArray(a) && a.length === maximum.length && maximum.every((max, i) => bounded(a[i], max))
+function validTrain(id, levels, paint, horn) {
+  return bounded(id, fleet.length - 1) && validLevels(levels) && levels[3] <= 2 - locomotive(id) &&
+    bounded(paint, levels[5] ? 5 : 0) && bounded(horn, levels[6] ? 2 : 0)
+}
+
+// Original five fields are the active train. Additional records hold
+// the other owned trains only, with each ID appearing exactly once.
 export function validCareer(a) {
-  return Array.isArray(a) && a.length === 5 && bounded(a[0], 999999) && bounded(a[1], 999999) &&
-    validLevels(a[2]) && bounded(a[3], a[2][5] ? 5 : 0) && bounded(a[4], a[2][6] ? 2 : 0)
+  if (!Array.isArray(a) || ![5, 7].includes(a.length) || !bounded(a[0], 999999) || !bounded(a[1], 999999)) return false
+  const active = a.length === 5 ? 8 : a[5]
+  if (!validTrain(active, a[2], a[3], a[4])) return false
+  if (a.length === 5) return true
+  const ids = new Set([active])
+  if (!Array.isArray(a[6]) || a[6].length >= fleet.length) return false
+  for (const row of a[6]) {
+    if (!Array.isArray(row) || row.length !== 4 || ids.has(row[0]) || !validTrain(row[0], row[1], row[2], row[3])) return false
+    ids.add(row[0])
+  }
+  return ids.has(8)
 }
 
 // Tickets are indexed by seat. The hundreds identify one of 18 actors.
-// The last two digits are stops along this four-leg half of the Valley line.
+// The last two digits are stops along this four-leg half of the line.
 export const actorId = ticket => Math.floor(ticket / 100)
 export const origin = ticket => Math.floor(ticket / 10) % 10
 export const destination = ticket => ticket % 10
@@ -30,24 +58,62 @@ export function validRun(frame) {
   return true
 }
 
+const baseEngine = id => id === 8 ? { mph: 30, pull: 1, brake: 1.47, coast: 0.14 } : handling(fleet[id][0])
+
 /** @param {any} [saved] */
 export function career(saved) {
-  const [balance, total, levels, paint, horn] = validCareer(saved) ? saved : [0, 0, maximum.map(() => 0), 0, 0]
+  const [balance, total, levels, paint, horn, style = 8, parked = []] =
+    validCareer(saved) ? saved : [0, 0, ...fresh()]
+  const garage = new Map()
+  for (const [id, parts, tint, pitch] of parked) garage.set(id, [parts.slice(), tint, pitch])
   const run = {
-    balance, total, levels: levels.slice(), paint, horn,
+    balance, total, levels: levels.slice(), paint, horn, style,
+    owns(id) { return id === run.style || garage.has(id) },
+    forLine(line) {
+      return run.line === line ? run.style : careerOrder.find(id => careerLine(id) === line && run.owns(id))
+    },
+    get line() { return careerLine(run.style) },
+    get mask() { return careerOrder.reduce((bits, id) => run.owns(id) ? bits | (1 << id) : bits, 0) },
+    cost(id) { return run.owns(id) ? 0 : trainPrices[id] },
+    preview(id) {
+      const [levels, paint] = id === run.style ? [run.levels, run.paint] : garage.get(id) ?? fresh()
+      return { paint, stars: levels[4] + 1, seats: 4 * (1 + levels[3]), mph: baseEngine(id).mph + 5 * levels[2] }
+    },
+    select(id, trip) {
+      if (!bounded(id, fleet.length - 1) || id === run.style || !trip.spend(run.cost(id))) return false
+      garage.set(run.style, [run.levels, run.paint, run.horn])
+      const [levels, paint, horn] = garage.get(id) ?? fresh()
+      garage.delete(id)
+      Object.assign(run, { style: id, levels, paint, horn })
+      run.resetTrip(0)
+      return true
+    },
+    unlock() {
+      for (const id of careerOrder) {
+        const levels = maximum.slice()
+        levels[3] -= locomotive(id)
+        if (id === run.style) run.levels = levels
+        else garage.set(id, [levels, ...((garage.get(id) ?? fresh()).slice(1))])
+      }
+    },
     tickets: /** @type {number[]} */ ([]),
     rewards: 0, delivered: 0, fares: 0,
-    get cars() { return 1 + run.levels[3] },
-    get capacity() { return run.cars * 4 },
+    get firstCoach() { return locomotive(run.style) },
+    get cars() { return run.firstCoach + 1 + run.levels[3] },
+    get capacity() { return (1 + run.levels[3]) * 4 },
     get count() { return run.tickets.filter(Boolean).length },
     get stars() { return 1 + run.levels[4] },
     get engine() {
       const [motor, brakes, speed, trailers] = run.levels
-      return { mph: 30 + 5 * speed, pull: (1 + motor * 0.31) / (1 + trailers * 0.18),
-        brake: (1.47 + brakes * 0.39) / (1 + trailers * 0.1), coast: 0.14 }
+      const base = baseEngine(run.style)
+      return { mph: base.mph + 5 * speed, pull: (base.pull + motor * 0.31) / (1 + trailers * 0.18),
+        brake: (base.brake + brakes * 0.39) / (1 + trailers * 0.1), coast: base.coast }
     },
     price(i) {
-      return run.levels[i] < maximum[i] ? prices[i] * (1 + run.levels[i]) : 0
+      const max = maximum[i] - (i === 3 ? run.firstCoach : 0)
+      if (!bounded(i, maximum.length - 1) || run.levels[i] >= max) return 0
+      const multiplier = 1 + trainPrices[run.style] / 2500
+      return 5 * Math.round(prices[i] * multiplier * (1 + run.levels[i]) / 5)
     },
     buy(i, trip) {
       const price = run.price(i)
@@ -58,11 +124,17 @@ export function career(saved) {
       if (trip.stage === 'waiting') run.board(trip.leg)
       return true
     },
-    save(money) { return [money, run.total, run.levels.slice(), run.paint, run.horn] },
+    save(money) {
+      const active = [money, run.total, run.levels.slice(), run.paint, run.horn]
+      return garage.size ? [...active, run.style, Array.from(garage, ([id, [parts, tint, horn]]) =>
+        [id, parts.slice(), tint, horn])] : active
+    },
     frame(money) { return [run.save(money), run.rewards, run.delivered, run.tickets, run.fares] },
     follow(data) {
       const [profile, rewards, delivered, tickets, fares] = data
-      ;[run.balance, run.total, run.levels, run.paint, run.horn] = profile
+      ;[run.balance, run.total, run.levels, run.paint, run.horn, run.style = 8] = profile
+      garage.clear()
+      for (const [id, ...parts] of profile[6] ?? []) garage.set(id, parts)
       run.rewards = rewards
       run.delivered = delivered
       run.tickets = tickets
@@ -73,7 +145,7 @@ export function career(saved) {
       const occupied = new Set(run.tickets.filter(Boolean).map(actorId))
       // Keep through passengers in their seats. Busier stations and nicer
       // interiors fill more of the available places.
-      const demand = Math.min(run.capacity, 2 * run.cars + 1 + (leg % 3) + run.stars - 1)
+      const demand = Math.min(run.capacity, 2 * (run.cars - run.firstCoach) + 1 + (leg % 3) + run.stars - 1)
       let id = (leg * 5) % 18
       for (let seat = 0; seat < run.capacity && occupied.size < demand; seat++) {
         if (run.tickets[seat]) continue

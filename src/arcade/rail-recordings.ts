@@ -14,6 +14,12 @@ export function railRecordings(bus: GainNode) {
   const playing = new Map<string, Playing>()
   const output = ctx.createGain()
   output.connect(bus)
+  // The wheel recording has a bright wash above the tread rumble.
+  // Keep the rail joints, door mechanisms and traction clips unfiltered.
+  const tread = ctx.createBiquadFilter()
+  tread.type = 'lowpass'
+  tread.frequency.value = 720
+  tread.connect(output)
   const tunnel = ctx.createGain()
   tunnel.gain.value = 0
   const wall = ctx.createBiquadFilter()
@@ -52,7 +58,7 @@ export function railRecordings(bus: GainNode) {
     node.playbackRate.value = rate
     gain.gain.value = 0
     gain.gain.setTargetAtTime(level, ctx.currentTime, offset || loop ? 0.066 : 0.009)
-    node.connect(gain).connect(output)
+    node.connect(gain).connect(name === 'roll' ? tread : output)
     node.onended = () => {
       if (playing.get(name)?.node === node) playing.delete(name)
       node.disconnect()
@@ -96,12 +102,13 @@ export function railRecordings(bus: GainNode) {
       if (!audible) return false
       const { speed, effort } = trip
       const { drive, rate, idle, brake, brakeRate } = voice
-      const engine = handling(id)
+      const engine = trip.career?.engine ?? handling(id)
       const pace = Math.min(1, speed / 10)
       const steam = steamPowered(id)
       tunnel.gain.setTargetAtTime(trip.line === cavernLine ? 0.19 : 0, ctx.currentTime, 0.15)
-      loop(idle, (idle === 'pump' ? 0.125 : steam ? 0.067 : 0.034) * (1 - 0.72 * pace), rate * (0.9 + pace * 0.17))
-      if (voice.joints) loop('roll', 0.18 * pace, (0.53 + speed * 0.052) * (steam ? 0.86 : 1))
+      if (idle !== 'gear' || !speed)
+        loop(idle, (idle === 'pump' ? 0.125 : steam ? 0.067 : 0.021) * (1 - 0.94 * pace), rate * (0.9 + pace * 0.17))
+      if (voice.joints) loop('roll', 0.143 * pace, (0.53 + speed * 0.042) * (steam ? 0.86 : 1))
 
       // Cutting power leaves the running gear audible. Reapplying power
       // partway through a run skips the stationary part of the motor ramp.
@@ -109,10 +116,15 @@ export function railRecordings(bus: GainNode) {
       if (drive === 'gear') {
         loop(drive, pace * (pulling ? 0.23 : 0.069), 0.48 + speed * 0.104)
       } else if (!steam) {
+        // Crossfade the starting clip into a continuously geared motor,
+        // including coasting and reapplying traction at line speed.
+        const load = 0.031 + Math.max(0, effort) * (id === 'mono' ? 0.047 : 0.085)
+        const rpm = rate * (0.46 + speed * 0.066)
+        if (idle !== 'gear' || speed > 0) loop('gear', pace * load, rpm)
         if (!pulling) stop(drive, 0.105)
         if (pulling && !powered && clips.has(drive)) {
-          const rpm = rate * (0.59 + 0.41 * effort)
-          start(drive, (id === 'mono' ? 0.16 : 0.29) * Math.sqrt(effort), rpm, speed * rate / engine.pull)
+          const startRate = rate * (0.59 + 0.41 * effort)
+          start(drive, (id === 'mono' ? 0.16 : 0.29) * Math.sqrt(effort), startRate, speed * rate / engine.pull)
           powered = true
         }
         if (!pulling) powered = false
@@ -140,7 +152,7 @@ export function railRecordings(bus: GainNode) {
       return clips.has(drive)
     },
     joint(speed: number) {
-      return !!voice.joints && start('joint', 0.22 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
+      return !!voice.joints && start('joint', 0.235 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
     },
     stroke(stroke: number, speed: number, pull: number) {
       const beat = stroke % 4
@@ -164,6 +176,7 @@ export function railRecordings(bus: GainNode) {
       for (const voice of playing.values()) voice.node.stop()
       playing.clear()
       clips.clear()
+      tread.disconnect()
       output.disconnect()
       tunnel.disconnect()
     },

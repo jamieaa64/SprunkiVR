@@ -3,7 +3,7 @@ import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Pa
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network, skyX } from './valley.mjs'
-import { career, upgrades } from './rail-career.mjs'
+import { career, careerName, upgrades } from './rail-career.mjs'
 import { runningSound } from './rail-audio'
 import { carriage, depotOffset, depotScale, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
@@ -86,20 +86,20 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   const saved = guest || run ? undefined : book.current.rail
   let store = depot(saved)
   let lines = network(run?.balance ?? saved?.balance, store.selected[0])
-  let trip = lines.valley
+  let trip = lines[run?.line ?? 'valley']
   if (run) trip.useCareer(run)
   type Line = keyof typeof lines
   const routes: Line[] = ['valley', 'underground', 'metro', 'skyrail']
   const names = ['Valley Line', 'Underground', 'City Metro', 'Skyrail']
   let destination: Line = 'valley'
-  let escalator = 0, guided = false, loan = true, metroLoan = true
+  let stairs = 0, guided = false, loan = true, metroLoan = true
   const metro = () => trip === lines.metro
   const below = () => trip === lines.underground
   const sky = () => trip === lines.skyrail
   const activeLine = (): Line => sky() ? 'skyrail' : metro() ? 'metro' : below() ? 'underground' : 'valley'
   const routeId = (): boolean | 'metro' | 'skyrail' => sky() ? 'skyrail' : metro() ? 'metro' : below()
   // The guideway always carries a monorail. Its free loan never changes ownership.
-  const currentTrain = () => run ? engine('electric') : guest ? remoteTrain : sky() ? engine('mono') : metro() && metroLoan ? engine('metro') :
+  const currentTrain = () => run ? fleet[run.style] : guest ? remoteTrain : sky() ? engine('mono') : metro() && metroLoan ? engine('metro') :
     below() && loan ? engine('tube') : store.selected
   let spin = 0, seatedAt = 0
   let mode: Mode = 'walk', seat = 0, view = 0, walker = startWalk()
@@ -137,7 +137,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   const platform = () => outside() && (trip.detached || (trip.distance === 0 && trip.stage !== 'running' && trip.stage !== 'docking'))
   const locomotive = () => steamPowered(currentTrain()[0])
   const centralStop = () => !run && platform() && trip.away < 0 && !metro() && !sky() && trip.station === 0
-  const atLift = () => !run && platform() && (trip.detached ? trip.away : trip.station) === 0 && !escalator
+  const atLift = () => !run && platform() && (trip.detached ? trip.away : trip.station) === 0 && !stairs
   const hall = () => centralStop() && walker.x > 6.12
   const otherLine = () => below() || sky() ? 'Valley Line' : 'Underground'
   const bothAboard = () => aboard() && (!paired || (guest ? peer[0] <= insideEdge : rider.aboard))
@@ -152,11 +152,20 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   const inOrbit = () => mode === 'drive' && view === 3 && !menu
   const showFork = () => trip.forkAhead > 0 && driver() !== other
   const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
+  const workshop = () => !!run && upgrade >= 0
+  const previewCoach = () => run && upgrade === 4 ? run.firstCoach : 0
+  const equipped = () => run ? store.candidate === run.style :
+    store.equipped && (sky() || currentTrain()[0] === store.example[0])
   const offer = () => {
+    if (equipped()) return sky() && !run && store.example[0] !== 'mono' ? 'Drive on Valley Line' : 'Drive train'
+    if (run) {
+      const price = run.cost(store.candidate)
+      return price > trip.money ? 'Need £' + (price - trip.money) + ' more' : price ? 'Buy & use · £' + price : 'Use train'
+    }
     const cost = store.cost()
     if (sky() && store.example[0] !== 'mono' && cost <= trip.money)
       return cost ? 'Buy for Valley · £' + cost : 'Use on Valley Line'
-    if (!cost) return store.equipped && currentTrain()[0] === store.example[0] ? 'In use' : 'Use train'
+    if (!cost) return 'Use train'
     return cost > trip.money ? 'Need £' + (cost - trip.money) + ' more' : 'Buy & use · £' + cost
   }
 
@@ -186,22 +195,22 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   function controls(): Button[] {
     const back: Button = ['back', 'Back']
     if (menu === 'cheats' && dev()) return [
-      ['add', 'Add £1,000'], ['unlock', store.unlocked ? 'All unlocked' : 'Unlock everything', run ? upgrades.every((_, i) => !run?.price(i)) : store.unlocked],
+      ['add', 'Add £1,000'], ['unlock', store.unlocked ? 'All unlocked' : 'Unlock everything', run ? run.mask === (1 << fleet.length) - 1 && upgrades.every((_, i) => !run?.price(i)) : store.unlocked],
       ['reset', confirm ? 'Confirm Rail reset' : 'Reset everything'],
       ...(xr?.isPresenting ? [['todo', 'Next task'] as Button] : []),
       ['cheats', 'Cheats ▾'],
     ]
-    if (menu === 'depot' && run) {
+    if (menu === 'depot' && run && workshop()) {
       const list = upgrades.map((name, i): Button => ['tune' + i, name, upgrade === i])
       if (!guest) {
         const cost = run.price(upgrade)
         if (cost) list.push(['apply', cost > trip.money ? 'Need £' + (cost - trip.money) + ' more' : 'Buy · £' + cost])
         else if (upgrade >= 5) list.push(['apply', upgrade === 5 ? 'Change colour' : 'Change horn'])
       }
-      return [...list, back]
+      return [...list, back, ['trains', 'Train depot']]
     }
     if (menu === 'depot') {
-      const swatches: Button[] = xr?.isPresenting
+      const swatches: Button[] = run ? [] : xr?.isPresenting
         ? [['colour', 'Colour · ' + store.paintName()]]
         : paints.map((_, i): Button => ['paint' + i,
           store.paintName(i) + ownership(store.paintCost(i)), i === store.tint])
@@ -213,7 +222,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
     ]
     if (menu === 'stations') {
-      const choices = routes.map((id, i): Button => ['tab-' + id, names[i], destination === id])
+      const choices = routes.map((id, i): Button => ['tab-' + id,
+        (run && run.forLine(id) === undefined ? '🔒 ' : '') + names[i], destination === id])
       lines[destination].line.stations.forEach((name, i) =>
         choices.push([destination + i, name, trip === lines[destination] && (trip.away >= 0 ? trip.away : trip.station) === i]))
       return [...choices, back]
@@ -221,11 +231,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'line') {
       // Keep the pair together when the map controls wrap on small screens.
       const options: Button[] = canChoose() ? arrows() : []
-      if (synced && !run) options.push(['stations', 'Stations'])
+      if (synced) options.push(['stations', 'Stations'])
+      if (synced && run) options.push(['trains', depotTitle])
       if (trip.away >= 0) options.push(['rejoin', 'Back aboard'])
       if (synced) options.push(['depot', run ? (guest ? 'Host’s workshop' : 'Workshop') : depotTitle])
       if (atLift()) options.push(['skyLift', sky() ? 'Lift to Valley' : 'Lift to Skyrail'])
-      if (centralStop() && !escalator) options.push(['lift', 'Lift to ' + otherLine()])
+      if (centralStop() && !stairs) options.push(['lift', 'Lift to ' + otherLine()])
       return [...options, back]
     }
     if (menu === 'options') {
@@ -237,7 +248,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       return options
     }
     const list: Button[] = []
-    if (escalator) return [['reverse', 'Turn back']]
+    if (stairs) return [['reverse', 'Turn back']]
     if (hall()) list.push(['platform', 'To train'])
     if (aboard()) {
       if (mode !== 'walk') list.push(['cameras', 'Camera · ' + cameraNames()[view]])
@@ -254,7 +265,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     return list
   }
   function status() {
-    if (escalator) return escalator > 0 ? '↓ Underground · Cavern Line' : '↑ Valley Line'
+    if (stairs) return stairs > 0 ? '↓ Underground · Cavern Line' : '↑ Valley Line'
     if (time < until) return message
     const { stations, span } = trip.line
     if (menu === 'cheats' && dev()) {
@@ -262,7 +273,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
     if (menu === 'depot') {
-      if (run) return (guest ? 'Host’s workshop' : 'Valley Local') + ' · ' + run.stars + '★ · ' + run.total + ' served' +
+      if (run && !workshop()) return depotTitle + ' · ' + careerName(store.candidate) + ownership(run.cost(store.candidate))
+      if (run) return (guest ? 'Host’s workshop' : careerName(run.style)) + ' · ' + run.stars + '★ · ' + run.total + ' served' +
         (xr?.isPresenting ? ' · ' + upgradeInfo(run, upgrade) : '')
       if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / ' + store.count
       if (guest) {
@@ -297,6 +309,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'cheats') return run ? 'Only this career is affected' : 'Only this player’s Free Play progress is affected'
     if (menu === 'depot' && guest) return pad ? 'View only · Stick to turn' : 'View only · Drag to turn'
     if (menu === 'depot' && run && upgrade === 4) return run.price(4) ? 'Interior preview' : 'Five stars'
+    if (menu === 'depot' && run && !workshop()) return 'Drag to rotate · Each train keeps its upgrades'
     if (menu === 'depot' && run) return run.price(upgrade) || upgrade >= 5 ? 'Drag to rotate' : 'Fully upgraded'
     if (run && !menu && trip.stage === 'boarding' && trip.bonus) {
       const { rewards } = run
@@ -315,7 +328,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'line' && paired) return 'Live map · Your train keeps moving'
     if (menu === 'line') return canChoose() ? 'Choose a branch · Close to resume' : 'Close to resume'
     if (menu) return 'Train settings'
-    if (escalator) return 'Sprunki Central · Escalator'
+    if (stairs) return 'Sprunki Central · Stairs'
     if (hall()) return 'Follow the signs or use the lift'
     if (paired && aboard() && !bothAboard()) return 'Waiting for ' + other + ' to board'
     if (crossing()) return 'Clear the doorway before closing the doors'
@@ -377,10 +390,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     notch = next
   }
   function localKey(r: T.Ray) {
-    if (view || escalator) return ''
+    if (view || stairs) return ''
     const floor = atLift() && lift.pick(r)
     if (floor) return floor
-    if (platform() && kiosks.pick(r)) return run ? 'line' : 'stations'
+    if (platform() && kiosks.pick(r)) return 'stations'
     if (trip.detached) return ''
     if (centralStop()) {
       const hit = interchange.pick(r)
@@ -413,7 +426,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     pending = ''
     cut = true
   }
-  // The lift and escalator always connect the two Central platforms,
+  // The lift and stairs always connect the two Central platforms,
   // even when fast travel left the other service at a different stop.
   function crossCentral(down: boolean) {
     const service = down ? lines.underground : lines.valley
@@ -437,9 +450,49 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
   function request(key: string) {
     room.send({ type: 'rail', kind: 'action', data: [routeId(), trip.leg, trip.stage, key] })
   }
+  // One career service at a time. Restart at the chosen platform, with
+  // fresh tickets and a newer leg so delayed controls can't move this train.
+  function selectTrain(id: number, stop = 0) {
+    if (!run || guest || !run.select(id, trip)) return false
+    trip = lines[run.line]
+    trip.useCareer(run)
+    trip.visit(stop, true)
+    silence()
+    stopHorn?.()
+    cabDoor = wasAuto = false
+    pending = ''
+    notch = 0
+    toPlatform()
+    walker = paired ? meetAt(false, false) : startWalk()
+    rider.platform(false)
+    save()
+    return true
+  }
+  function driveNow() {
+    if (driver() === other) return flash(other + ' is driving')
+    if (!run && sky() && store.selected[0] !== 'mono') {
+      switchLevel(false)
+      rider.platform(false)
+    }
+    if (trip.away >= 0) {
+      trip.rejoin()
+      if (paired) rider.rejoin()
+    }
+    if (trip.automatic) togglePilot()
+    walker = { x: 0, z: -1.42 }
+    notch = 0
+    change('drive')
+  }
   function jump(key: string) {
     const line = routes.find(id => key.startsWith(id))
-    if (!line || (run && line !== 'valley') || escalator || !synced) return
+    if (!line || stairs || !synced) return
+    if (run && line !== activeLine()) {
+      const id = run.forLine(line)
+      if (id === undefined) return flash('Buy a train for this line in the depot')
+      if (guest) return flash('The host chooses the train')
+      selectTrain(id, Number(key.at(-1)))
+      return
+    }
     if (paired && driver() === other && guest) return flash(other + ' is driving')
     if (guest) {
       request(key)
@@ -477,7 +530,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       rider.platform(below())
     } else {
       guided = true
-      escalator = below() ? -1 : 1
+      stairs = below() ? -1 : 1
       walker = { x: stairX - (paired ? 0.52 : 0), z: below() ? rear - landing : landing }
       change('walk')
       yaw = below() ? 0 : Math.PI
@@ -485,10 +538,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     }
   }
   function action(key: string): void {
-    if (escalator) {
+    if (stairs) {
       if (key === 'reverse' || key === 'back') {
         if (guest) request('reverse')
-        else escalator *= -1
+        else stairs *= -1
       }
       return
     }
@@ -510,7 +563,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       return guest ? request(key) : travelTogether(key)
     }
     if (menu === 'line' && key === 'rejoin') return rejoin()
-    if (key === 'stations' && synced && !run) {
+    if (key === 'stations' && synced) {
       destination = activeLine()
       menu = 'stations'
       pending = ''
@@ -521,6 +574,11 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       if (destinations.includes(key)) return jump(key)
       const line = routes.find(id => key === 'tab-' + id)
       if (line) {
+        if (run && run.forLine(line) === undefined) {
+          action('trains')
+          store.browse(routes.indexOf(line) + 1)
+          return
+        }
         destination = line
         until = 0
         return
@@ -533,12 +591,21 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       if (guest) request(key)
       return
     }
+    if (key === 'trains' && run && synced) {
+      menu = 'depot'
+      upgrade = -1
+      store.begin(run.style)
+      spin = until = 0
+      lever = false
+      cut = true
+      return
+    }
     if (['back', 'options', 'cheats', 'depot', 'cameras', 'line'].includes(key)) {
       if (key === 'cameras' && mode === 'walk') return
       if (key === 'depot') {
-        store.begin()
-        if (run) store.browse(1)
-        if (sky()) store.browse(4)
+        store.begin(run?.style)
+        upgrade = 0
+        if (!run && sky()) store.browse(4)
         spin = 0
       }
       pending = ''
@@ -586,10 +653,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         flash('Rail progress reset')
       } else if (key === 'unlock') {
         if (run) {
-          for (let i = 0; i < upgrades.length; i++) while (run.price(i)) run.levels[i]++
+          run.unlock()
           trip.useCareer(run)
           if (trip.stage === 'waiting') run.board(trip.leg)
-          flash('Career upgrades unlocked')
+          flash('All trains and upgrades unlocked')
         } else {
           store.unlock()
           flash('All trains and colours unlocked')
@@ -632,7 +699,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       return
     }
     if (menu === 'depot') {
-      if (run) {
+      if (run && workshop()) {
         if (/^tune[0-6]$/.test(key)) {
           upgrade = Number(key.slice(4))
           until = 0
@@ -660,6 +727,19 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       if (/^paint[0-9]$/.test(key)) store.preview(Number(key.slice(5)))
       if (key === 'colour') store.preview((store.tint + 1) % paints.length)
       if (!guest && key === 'apply') {
+        if (equipped()) return driveNow()
+        if (run) {
+          const category = store.category
+          if (!selectTrain(store.candidate)) {
+            hud.declined()
+            sound(310, 125, 0.25)
+            return flash(offer())
+          }
+          store.begin(run.style)
+          store.browse(category)
+          menu = 'depot'
+          return flash(careerName(run.style) + ' · ' + trip.line.name)
+        }
         if (!store.apply(trip)) {
           hud.declined()
           sound(310, 125, 0.25)
@@ -672,7 +752,6 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
           if (!coach() && mode === 'seat') change('walk')
           if (!rider.coach && rider.role.startsWith('seat')) rider.act('stand', open())
         }
-        lock()
         cut = true
         sound(680, 1020, 0.22)
         flash((sky() && store.selected[0] !== 'mono' ? 'Valley Line · ' : '') + store.selected[1] + ' · ' + store.paintName())
@@ -702,7 +781,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (key === 'threshold' && mode === 'seat') key = 'stand'
     if (key === 'threshold') key = !open() ? 'doors' : aboard() ? 'exitTrain' : 'board'
     if (locomotive() && !coach() && ['seat0', 'seat1', 'sit'].includes(key))
-      return flash('Passenger seats in coaches 02 and 03')
+      return flash('Passenger seats are behind the engine')
     if (key === 'sit') key = paired && peer[3] === 'seat0' && coachAt(peer[1]) === coach() ? 'seat1' : 'seat0'
     if (paired) {
       if (key === 'doors' && trip.stage === 'boarded' && !bothAboard())
@@ -778,11 +857,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     }
     const [, leg, stage, key] = m.data as [ReturnType<typeof routeId>, number, string, string]
     if (leg !== trip.leg) return
-    if (escalator) {
-      if (key === 'reverse') escalator *= -1
+    if (stairs) {
+      if (key === 'reverse') stairs *= -1
       return
     }
     if (destinations.includes(key)) {
+      if (run && !key.startsWith(activeLine())) return
       if (mode !== 'drive' && stage === trip.stage) jump(key)
       return
     }
@@ -836,12 +916,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (careerFrame) {
       run ??= career()
       run.follow(careerFrame)
-      trip.useCareer(run)
     }
     remoteTrain = fleet[style]
     store.follow(stock, paint)
     synced = true
     if (switched) switchLevel(line)
+    if (run) trip.useCareer(run)
     trip.setEngine(remoteTrain[0])
     trip.follow(snapshot)
     cabDoor = door ?? false
@@ -852,18 +932,18 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     const [x, z, , role] = mine
     const next = role === 'drive' ? 'drive' : role === 'walk' ? 'walk' : 'seat'
     if (role === 'seat0' || role === 'seat1') seat = Number(role === 'seat1')
-    if (steps && !escalator) {
+    if (steps && !stairs) {
       change('walk')
       yaw = steps > 0 ? Math.PI : 0
       pitch = steps > 0 ? 0.45 : -0.33
-    } else if (!steps && (escalator || switched || jumped)) toPlatform()
+    } else if (!steps && (stairs || switched || jumped)) toPlatform()
     else if (next !== mode) change(next)
     else if (next === 'walk' && !steps && wasOutside !== onPlatform({ x }) && Math.abs(walker.x - x) > 1) {
       change('walk')
       yaw = onPlatform({ x }) ? -1.625 : 0
       pitch = 0.12
     }
-    escalator = steps
+    stairs = steps
     walker = { x, z }
   }
   function localPose(): Pose {
@@ -874,13 +954,13 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (!paired || time < packetTime) return
     packetTime = time + 1 / 30
     if (guest) {
-      const moving = mode === 'walk' && !menu && !escalator
+      const moving = mode === 'walk' && !menu && !stairs
       room.send({ type: 'rail', kind: 'input',
         data: [routeId(), angle(yaw + head), moving ? clamp(dx, -1, 1) : 0, moving ? clamp(dz, -1, 1) : 0, power] })
     } else {
       room.send({ type: 'rail', kind: 'frame', data: [
-        routeId(), escalator, localPose(), peer, fleet.indexOf(currentTrain()), run?.paint ?? store.paint, lights, horn,
-        trip.frame(), run ? [8, 258, 1 | (1 << run.paint)] : store.stock(), cabDoor,
+        routeId(), stairs, localPose(), peer, fleet.indexOf(currentTrain()), run?.paint ?? store.paint, lights, horn,
+        trip.frame(), run ? [run.style, run.mask, 1 | (1 << run.paint)] : store.stock(), cabDoor,
         ...(run ? [run.frame(trip.money)] : []),
       ] })
     }
@@ -895,7 +975,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     world,
     get sky() { return below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
-    get help() { return (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Drive the Valley Local. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle to stand or the exit icon to leave the cab. The Orbit tablet controls the train while you look around. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
+    get help() { return (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle to stand or the exit icon to leave the cab. The Orbit tablet controls the train while you look around. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
     controls, status, action, receive,
     music(stop) {
       const now = band.effectsOutput?.context.currentTime
@@ -909,7 +989,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       trip.automatic ? 'Auto' : 'Manual', ...(paired ? [role + ' ' + who + ' (you)', partnerRole + ' ' + other] : []),
     ],
     railInput: {
-      get walking() { return mode === 'walk' && !menu && !escalator },
+      get walking() { return mode === 'walk' && !menu && !stairs },
       get drag() { return lever },
       key(code, down) {
         inputs.key(code, down)
@@ -1010,13 +1090,13 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       const heading = yaw + (vr ? head : 0)
       const c = Math.cos(heading), s = Math.sin(heading)
       const dx = x * c - z * s, dz = x * s + z * c
-      if (!guest && escalator) {
+      if (!guest && stairs) {
         const end = guided ? landing : 0
-        walker.z = clamp(walker.z + escalator * dt * 2.4, end, rear - end)
+        walker.z = clamp(walker.z + stairs * dt * 2.4, end, rear - end)
         const down = walker.z >= rear / 2
         if (down !== below()) crossCentral(down)
         if (walker.z <= end || walker.z >= rear - end) {
-          escalator = 0
+          stairs = 0
           if (guided) toPlatform()
           if (paired) rider.platform(below())
           guided = false
@@ -1030,7 +1110,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         const localStairs = centralStop() && onSteps(walker)
         const remoteStairs = paired && onSteps(rider.position)
         if (localStairs || remoteStairs) {
-          if (!paired) escalator = below() ? -1 : 1
+          if (!paired) stairs = below() ? -1 : 1
           else if (centralStop() && rider.outside) travelTogether('transfer')
           else {
             const edge = below() ? rear - landing : landing
@@ -1039,7 +1119,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
           }
         }
       }
-      if (paired && !guest) peer = escalator
+      if (paired && !guest) peer = stairs
         ? [stairX + 0.52, walker.z, rider.pose()[2], 'walk', false] : rider.pose()
       // A stick held to walk up to the cab should never launch the train.
       const localPower = mode === 'drive' ? -leverEffort(notch) : 0
@@ -1053,7 +1133,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         trip.update(dt, drive, bothAboard())
         for (const id of routes) {
           const line = lines[id]
-          if (line !== trip && line.away >= 0) line.update(dt, 0, false)
+          if (!run && line !== trip && line.away >= 0) line.update(dt, 0, false)
         }
       }
       if (trip.leg !== leg) notch = 0
@@ -1078,11 +1158,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       const shift = trip.offset
       stand.rotation.y = shopping ? spin : 0
       const previewLuxury = shopping && run && upgrade === 4 && !guest && run.price(4) > 0
-      const paint = run?.paint ?? (shopping ? store.tint : store.paint)
-      const design = shopping && !run ? store.example : currentTrain()
+      const sample = shopping && run && !workshop() ? run.preview(store.candidate) : undefined
+      const paint = sample?.paint ?? run?.paint ?? (shopping ? store.tint : store.paint)
+      const design = shopping && !workshop() ? store.example : currentTrain()
       for (let i = 0; i < train.length; i++) {
         const car = train[i]
-        car.visible = shopping ? i === 0 : i < cars() && Math.abs(shift) < 102
+        car.visible = shopping ? i === previewCoach() : i < cars() && Math.abs(shift) < 135
         if (!car.visible) continue
         const z = i * spacing
         if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, spin)
@@ -1092,7 +1173,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         const sign = cabs[i].nextCoach
         if (sign) sign.visible = !shopping && i + 1 < cars()
         models[i](shopping ? 0 : trip.door, lights || shopping, paints[paint][1], design[0], shopping,
-          trip.line.stations[trip.next], cars(), run ? run.stars + Number(previewLuxury) : 0)
+          trip.line.stations[trip.next], cars(), sample?.stars ?? (run ? run.stars + Number(previewLuxury) : 0))
       }
       if (shopping) {
         const scale = depotScale(design[0])
@@ -1138,7 +1219,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
         } else if (below()) subway.update(dt, time, platformTrip)
         else scenery(dt, time, platformTrip)
         if (run || metro() || sky()) interchange.hall.visible = false
-        else interchange.update(dt, below(), platformTrip, escalator || (below() ? -1 : 1), view >= 2)
+        else interchange.update(below(), platformTrip, view >= 2)
         crowd.update(trip, dt, time, locomotive(), platformTrip.leg)
       }
       if (paired) {
@@ -1153,12 +1234,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
       if (menu === 'depot') {
         // The same carriage is placed on the turntable, without moving the service.
         if (run && upgrade === 4) {
-          eye.set(0, 1.45, -0.15).applyAxisAngle(up, spin).add(train[0].position)
-          look.set(0, vr ? 1.45 : 1.1, 2.2).applyAxisAngle(up, spin).add(train[0].position)
+          eye.set(0, 1.45, -0.15).applyAxisAngle(up, spin).add(train[previewCoach()].position)
+          look.set(0, vr ? 1.45 : 1.1, 2.2).applyAxisAngle(up, spin).add(train[previewCoach()].position)
           return { eye, look, fov: aspect < 1 ? 95 : 69, ride: true, train: true }
         }
         const short = !vr && innerHeight < 500
-        const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(run ? 'electric' : store.example[0])
+        const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(workshop() ? currentTrain()[0] : store.example[0])
         const elevation = vr ? 0.21 : 0.29
         look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, 0)
         eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, store.example[0] === 'electric' ? 2.49 : 2.18).add(look)
