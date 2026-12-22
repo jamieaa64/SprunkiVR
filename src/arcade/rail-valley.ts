@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { group, bake, box, ball, pine } from './common'
+import { group, bake, box, ball, pine, disk, cone } from './common'
 import { trainCar } from './city-trains'
-import { branchX, fork, merge, span, stations } from './valley.mjs'
+import { branchX, fork, merge, span, stations, type service } from './valley.mjs'
+import { rear } from './rail-walk.mjs'
 
 const navy = '#243957'
 function board(parent: T.Group, name: string, x: number, y: number, z: number, w: number) {
@@ -23,34 +24,105 @@ function board(parent: T.Group, name: string, x: number, y: number, z: number, w
   return panel
 }
 
-function platform(world: T.Group, name: string) {
+const roofs = ['#176299', '#169167', '#236454', '#c05239', '#644f99', '#0b8fbc']
+
+function platform(world: T.Group, name: string, id: number) {
   const station = group(world)
   const g = group(station)
-  box(g, '#82655e', 3.82, 0.01, 0, 5.3, 0.68, 18)
-  box(g, '#efe0c0', 3.82, 0.36, 0, 5.3, 0.08, 18)
-  box(g, '#ffb809', 1.44, 0.405, 0, 0.11, 0.012, 18)
-  for (let i = -8; i <= 8; i++) {
+  const length = 18 + rear
+  box(g, '#82655e', 3.82, 0.01, rear / 2, 5.3, 0.68, length)
+  box(g, '#efe0c0', 3.82, 0.36, rear / 2, 5.3, 0.08, length)
+  box(g, '#ffb809', 1.44, 0.405, rear / 2, 0.11, 0.012, length)
+  for (let i = -8; i <= rear + 8; i++) {
     box(g, '#fffcee', 1.23, 0.41, i, 0.1, 0.021, 0.82)
     box(g, '#cebda9', 4, 0.401, i, 4.9, 0.006, 0.018)
   }
-  // Keep the approach to the doorway clear for the platform camera.
-  for (const z of [5, 8]) {
-    box(g, '#15838a', 5.7, 1.65, z, 0.14, 2.55, 0.14)
-    box(g, '#fffded', 5.7, 2.71, z, 1.39, 0.1, 0.15)
-    box(g, '#ffbf3d', 5.7, 2.88, z, 2.4, 0.22, 3.1)
-    box(g, '#136368', 5.7, 3.05, z, 2.55, 0.13, 3.1)
-  }
-  for (const z of [-7, 6.5]) {
+  for (const z of [-7, rear + 6.5]) {
+    for (const s of [-1, 1]) {
+      box(g, roofs[id], 5.7, 1.65, z + 1.1 * s, 0.14, 2.55, 0.14)
+      box(g, navy, 5.2, 0.54, z + s * 0.76, 0.41, 0.32, 0.08)
+    }
+    box(g, '#ffbf3d', 5.7, 2.88, z, 2.4, 0.22, 3.74)
+    box(g, roofs[id], 5.7, 3.05, z, 2.55, 0.13, 3.92)
     box(g, '#cb604b', 5.2, 0.72, z, 0.56, 0.09, 1.96)
     box(g, '#cb604b', 5.43, 0.91, z, 0.09, 0.4, 1.96)
-    for (const s of [-1, 1]) box(g, navy, 5.2, 0.54, z + s * 0.76, 0.41, 0.32, 0.08)
   }
   box(g, navy, 2.46, 1.34, -8.3, 0.09, 2, 0.1)
   board(station, name, 2.46, 2.31, -8.3, 2.48).rotation.y = -0.51
-  box(g, navy, 3.45, 1.34, 6.3, 0.09, 2, 0.1)
-  board(station, name, 3.45, 2.31, 6.3, 3.4).rotation.y = Math.PI * 0.83
+  box(g, navy, 3.45, 1.34, rear + 6.3, 0.09, 2, 0.1)
+  board(station, name, 3.45, 2.31, rear + 6.3, 3.4).rotation.y = Math.PI * 0.83
+  box(g, roofs[id], 6.52, 0.71, rear / 2, 0.12, 0.74, length)
+  for (const z of [4.3, 12.9]) {
+    box(g, roofs[id], 6.52, 1.55, z, 0.12, 1.8, 0.11)
+    board(station, name, 6.42, 2.21, z, 3).rotation.y = -Math.PI / 2
+  }
+  landmark(g, id)
   bake(g)
   return station
+}
+
+// Place the main landmark across the tracks, visible through the windows
+// on approach and from each of the three platform entrances.
+function landmark(g: T.Group, id: number) {
+  const tower = group(g, -10, -0.4, -10)
+  const cream = '#fff4d5', red = '#e64342'
+  if (id === 0) {
+    box(tower, '#cc6c4c', 0, 5, 0, 3.8, 10, 3.8)
+    for (const y of [2, 6, 9.9]) box(tower, cream, 0, y, 0, 4.1, 0.35, 4.1)
+    cone(tower, '#286682', 0, 11.6, 0, 3.05, 3.4)
+    for (const angle of [0, Math.PI / 2]) {
+      const clock = group(tower, 0, 8, 0)
+      clock.rotation.y = angle
+      disk(clock, navy, 0, 0, 1.91, 1.46, 0.15).rotation.x = Math.PI / 2
+      disk(clock, cream, 0, 0, 2, 1.32, 0.1).rotation.x = Math.PI / 2
+      box(clock, navy, 0, 0.52, 2.09, 0.14, 1.1, 0.08)
+      box(clock, navy, 0.4, 0, 2.09, 0.91, 0.14, 0.08)
+    }
+  } else if (id === 1) {
+    for (let i = 0; i < 3; i++) {
+      disk(tower, cream, 0, i * 1.22 + 0.38, 0, 3.3 - i, 0.48)
+      disk(tower, '#48d5fa', 0, i * 1.22 + 0.63, 0, 3.15 - i, 0.15)
+      disk(tower, '#8ae7ff', 0, i * 1.22 + 1, 0, 0.55 - i * 0.17, 1.38)
+    }
+    ball(tower, '#ffe042', 0, 4.08, 0, 0.56)
+  } else if (id === 2) {
+    for (let j = 0; j < 3; j++) pine(tower, -j * 2, 0, j * 6, 6 + j * 1.5)
+    cottage(g, 10, 5, 2)
+  } else if (id === 3) {
+    disk(tower, cream, 0, 3.6, 0, 2.3, 7.2)
+    cone(tower, red, 0, 8.1, 0, 2.77, 2)
+    const sails = group(tower, 2.4, 5.4, 0)
+    sails.rotation.x = 0.61
+    for (const side of [-1, 1]) {
+      box(sails, navy, 0, side * 2.49, 0, 0.2, 5, 0.2)
+      box(sails, navy, 0, 0, side * 2.49, 0.2, 0.2, 5)
+      box(sails, '#ffc14b', 0, side * 3.1, side * 0.6, 0.15, 3.69, 1.08)
+      box(sails, '#ffc14b', 0, side * -0.6, side * 3.1, 0.15, 1.08, 3.69)
+    }
+    ball(sails, red, 0, 0, 0, 0.47)
+  } else if (id === 4) {
+    // Stone towers and a footbridge across both tracks.
+    box(tower, '#847089', 9, 5.2, 0, 18, 0.82, 2.6)
+    for (const x of [0, 18]) {
+      box(tower, '#ad8483', x, 3.9, 0, 3.4, 7.8, 3.7)
+      box(tower, cream, x, 7.55, 0, 3.8, 0.47, 4)
+      cone(tower, navy, x, 8.87, 0, 2.85, 2.61)
+    }
+    for (const z of [-1.2, 1.2]) {
+      box(tower, navy, 9, 6.54, z, 15, 0.14, 0.14)
+      for (let i = 2; i <= 16; i++) box(tower, navy, i, 6, z, 0.13, 1.12, 0.13)
+    }
+  } else {
+    for (let i = 0; i < 6; i++) disk(tower, i % 2 ? cream : red, 0, i * 1.45 + 0.69, 0, 2 - i * 0.16, 1.46)
+    disk(tower, navy, 0, 8.8, 0, 1.96, 0.4)
+    disk(tower, '#ffed68', 0, 9.96, 0, 1.09, 2)
+    cone(tower, red, 0, 11.42, 0, 1.86, 1.36)
+    for (let j = 0; j < 5; j++) {
+      box(g, ['#e35254', '#2babbe', '#ffbf56'][j % 3], 15, 0.76, j * 3.35, 3, 2.32, 3)
+      box(g, cream, 13.48, 0.61, j * 3.35, 0.11, 1.92, 1.21)
+      box(g, navy, 15, 2.03, j * 3.35, 3.42, 0.24, 3.31)
+    }
+  }
 }
 
 function cottage(g: T.Group, x: number, z: number, i: number) {
@@ -82,79 +154,191 @@ function track(g: T.Group, start: number, offset: number, route: number) {
   }
 }
 
-// Bake in short sections so the renderer can cull everything beyond the next bend.
-export function valley(world: T.Group) {
-  const platforms = stations.map(name => platform(world, name))
-  const sections: { start: number; g: T.Group }[] = []
-  for (let start = -80; start < span + 80; start += 20) {
-    const g = group(world)
-    const n = (start + span) % span
-    const bridge = n >= 120 && n < 180
-    track(g, n, 0, -1)
-    track(g, n, -3, -1)
-    if (n >= fork && n < merge) track(g, n, 0, 1)
-    box(g, bridge ? '#46cce6' : n % 60 ? '#86cb69' : '#a8d968', 0,
-      bridge ? -4.3 : -0.66, -10, 160, 0.53, 20)
-    if (bridge) {
-      box(g, '#756782', -1.5, -0.72, -10, 6.6, 0.68, 20)
-      box(g, '#826b71', -1.5, -2.4, -10, 6.1, 4, 1.6)
-      for (const x of [-4.6, 1.6]) {
-        box(g, navy, x, 0.46, -10, 0.11, 0.11, 20)
-        for (let j = 0; j < 10; j++)
-          box(g, '#36567c', x, 0.02, -2 * j, 0.15, 0.96, 0.18)
-      }
-      for (let i = 0; i < 7; i++) box(g, '#c5ffff', i * 6 - 15, -4, -i * 2, 2.6, 0.04, 0.14)
-    } else {
-      for (const s of [-1, 1]) {
-        const edge = n >= fork && n < merge ? 20 : 9
-        if (n < 80 || n >= 520 || (s > 0 && edge === 20)) {
-          for (let i = 0; i < 3; i++) cottage(g, s * (edge + 1), -3 - 6.5 * i, i + n / 20)
-          box(g, '#408557', s * (edge - 1.5), 0.05, -10, 0.57, 0.93, 19.4)
-        }
-        for (let j = 0; j < 6; j++) {
-          const seed = n * 0.83 + j * 7 + s
-          const x = s * (edge + 7 + 4 * Math.sin(seed))
-          pine(g, x, -0.41, -j * 3.4, 2.8 + Math.cos(seed))
-        }
-        ball(g, s > 0 ? '#5baf82' : '#63ac90', s * 41, -2, -10, 17, 10 + 4 * Math.cos(n), 17)
-        ball(g, '#fffbf2', s * 29, 15 + Math.sin(n) * 5, -8, 7, 1.5, 3)
-      }
+function bridge(g: T.Group, stone: boolean) {
+  const paint = stone ? '#bd8570' : '#217897'
+  box(g, '#46cce6', 0, -10.3, -10, 190, 0.53, 20)
+  box(g, paint, -1.5, -0.72, -10, 6.6, 0.74, 20)
+  // Each span has a curved arch and a half pier at either end.
+  const shape = new T.Shape()
+  shape.moveTo(0, -1)
+  shape.lineTo(20, -1)
+  shape.lineTo(20, -10.2)
+  shape.lineTo(19, -10.2)
+  shape.lineTo(19, -8)
+  shape.bezierCurveTo(19, 0.8, 1, 0.8, 1, -8)
+  shape.lineTo(1, -10.2)
+  shape.lineTo(0, -10.2)
+  shape.closePath()
+  const arch = new T.Mesh(new T.ExtrudeGeometry(shape, { depth: 6.1, bevelEnabled: false }),
+    new T.MeshLambertMaterial({ color: paint }))
+  arch.rotation.y = Math.PI / 2
+  arch.position.x = -4.55
+  g.add(arch)
+  for (const s of [-1, 1]) {
+    const x = -1.5 + s * 3.12
+    box(g, navy, x, 0.46, -10, 0.11, 0.11, 20)
+    for (let j = 0; j < 10; j++) box(g, navy, x, 0.02, -2 * j, 0.15, 0.96, 0.18)
+    if (!stone) {
+      box(g, paint, x, 4.9, -10, 0.25, 0.25, 20)
+      for (let i = 0; i < 4; i++)
+        box(g, paint, x, 2.2, -2.5 - i * 5, 0.23, 0.27, 7.42).rotation.x = i % 2 ? 0.82 : -0.82
     }
-    if (n >= 280 && n < 340) {
-      for (const x of [-15.3, -5.4]) box(g, '#574f66', x, 1.61, -10, 1.1, 4.5, 20)
-      box(g, '#393249', -10.35, 4, -10, 11, 1.06, 20)
-      ball(g, '#63a768', -10, 4.41, -10, 7, 4, 14)
-      for (let j = 0; j < 4; j++) {
-        box(g, '#fff1a3', -10, 3.44, -5 * j, 1.12, 0.12, 0.35)
-        box(g, '#9c8695', -6.03, 1.63, -5 * j, 0.24, 4, 0.42)
-      }
-    }
-    if (n === 80 || n === 500 || n === 200) {
-      box(g, navy, 1.74, 0.85, -2, 0.1, 2.38, 0.1)
-      box(g, navy, 1.74, 1.98, -2, 0.46, 0.82, 0.19)
-      ball(g, '#4fff96', 1.74, 1.83, -1.89, 0.15)
-      ball(g, '#852e4d', 1.74, 2.14, -1.89, 0.15)
-    }
-    sections.push({ start, g: bake(g) })
   }
-  const traffic = [true, false, false].map(lead => {
-    const car = trainCar('steam', lead)
+  if (!stone) box(g, paint, -1.5, 4.9, -10, 6.32, 0.25, 0.24)
+  for (let i = 0; i < 10; i++) box(g, '#c5ffff', i * 6 - 25, -10, -i * 2, 2.6, 0.04, 0.14)
+}
+
+function tunnel(g: T.Group) {
+  for (const x of [-15.7, -5.1]) box(g, '#574f66', x, 1.61, -10, 1.1, 4.5, 20)
+  box(g, '#393249', -10.4, 4.3, -10, 11.74, 1.06, 20)
+  ball(g, '#63a768', -10, 8.5, -10, 10, 4.5, 15)
+  for (let j = 0; j < 4; j++) {
+    box(g, '#fff1a3', -10, 3.72, -5 * j, 1.12, 0.12, 0.35)
+    for (const x of [-15.05, -5.75])
+      box(g, '#9c8695', x, 1.63, -5 * j, 0.24, 4, 0.42)
+  }
+}
+
+// Short, shared scenery tiles keep distant towns and bridges out of the draw list.
+function landscape(kind: number, variant: number) {
+  const g = new T.Group()
+  if (kind === 6 || kind === 7) {
+    bridge(g, kind === 7)
+    return bake(g)
+  }
+  const coast = kind === 5
+  box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 32 : 0, -5.7, -10, coast ? 90 : 160, 10.6, 20)
+  if (coast) {
+    box(g, '#38bbd8', -55, -5.77, -10, 84, 10.45, 20)
+    for (let j = 0; j < 7; j++) box(g, '#bdfff4', -13.4 - (j % 3) * 6, -0.51, -j * 3, 0.19, 0.09, 3)
+    if (variant === 1) {
+      box(g, '#ab4637', -29, -0.32, -10, 2.3, 1.15, 5.6)
+      box(g, navy, -29, 2.74, -10, 0.16, 5.44, 0.16)
+      cone(g, '#fff9d8', -29, 2.9, -9, 2, 4.45, 0.27).rotation.y = Math.PI / 2
+    }
+  }
+  for (const side of [-1, 1]) {
+    if (coast && side < 0) continue
+    const edge = kind === 8 ? 20 : 12
+    if (kind === 0 || kind === 3 || (kind === 8 && side > 0)) {
+      for (let i = 0; i < 3; i++) cottage(g, side * (edge + 2), -3 - i * 6.6, i + variant)
+      box(g, '#408557', side * (edge - 0.4), 0.05, -10, 0.57, 0.93, 19.4)
+      if (kind === 0) {
+        const height = 7 + variant * 3 + side
+        box(g, '#7991b8', side * 25, height / 2, -9, 10, height, 13)
+        for (let i = 2; i < height; i += 2) box(g, '#bde8ff', side * 20, i, -9, 0.11, 0.69, 12)
+      }
+    } else if (kind === 1) {
+      box(g, variant === 2 ? '#eba745' : '#c1d340', side * 19, -0.31, -10, 12, 0.29, 19)
+      for (let j = 0; j < 5; j++) {
+        box(g, '#935945', side * 11, 0.16, -4 * j, 0.14, 1.12, 0.14)
+        ball(g, j % 2 ? '#ffda52' : '#fb788f', side * 10.5, -0.09, -4 * j, 0.31)
+      }
+      box(g, '#ba7955', side * 11, 0.42, -10, 0.14, 0.16, 20)
+      if (variant === 2) disk(g, '#ffe47a', side * 17, 0.72, -8, 1.1, 1.76).rotation.x = Math.PI / 2
+    }
+    for (let j = 0; j < (kind === 2 ? 11 : 4); j++) {
+      const seed = variant * 13 + j * 7 + side
+      const x = side * (edge + (kind === 2 ? 3 : 9) + 4 * Math.sin(seed))
+      pine(g, x, -0.41, -j * 4.7 % 20, (kind === 2 ? 5.8 : 3.2) + Math.cos(seed))
+    }
+    ball(g, side > 0 ? '#5baf82' : '#63ac90', side * 42, -2, -10, 17, 10 + 4 * Math.cos(variant), 17)
+    ball(g, '#fffbf2', side * 29, 16 + side * variant * 2, -8, 7, 1.5, 3)
+  }
+  return bake(g)
+}
+
+function signal(world: T.Group, x: number, at: number) {
+  const pole = group(world, x)
+  const frame = group(pole)
+  box(frame, navy, 0, 0.85, 0, 0.1, 2.38, 0.1)
+  box(frame, navy, 0, 1.98, 0, 0.5, 0.91, 0.19)
+  for (const y of [1.79, 2.17]) ball(frame, '#101c30', 0, y, 0.11, 0.15)
+  bake(frame)
+  const lamp = ball(pole, '#192234', 0, 0, 0.13, 0.153)
+  lamp.material = lamp.material.clone()
+  return (distance: number, clear: boolean, active = true) => {
+    pole.position.z = distance - at
+    pole.visible = active && Math.abs(pole.position.z) < 95
+    lamp.position.y = clear ? 1.79 : 2.17
+    lamp.material.emissive.set(clear ? '#47ff92' : '#ff3348')
+  }
+}
+
+export function valley(world: T.Group) {
+  const platforms = stations.map((name, i) => platform(world, name, i))
+  const tiles = Array.from({ length: 9 }, (_, kind) =>
+    Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
+  const sections: { start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group[] }[] = []
+  const straight = new T.Group()
+  track(straight, 0, 0, -1)
+  track(straight, 0, -3, -1)
+  bake(straight)
+  for (let start = -120; start < span + 120; start += 20) {
+    const g = group(world)
+    const main = straight.clone()
+    g.add(main)
+    const split = start >= fork && start < merge ? group(g) : null
+    if (split) {
+      track(split, start, 0, -1)
+      track(split, start, -3, -1)
+      track(split, start, 0, 1)
+      if (start >= 280 && start < 340) tunnel(split)
+      bake(split)
+    }
+    const variant = ((start + span) / 20) % 3
+    const scenery = tiles.map(options => options[variant % options.length].clone())
+    g.add(...scenery)
+    sections.push({ start, g, main, split, scenery })
+  }
+  const departure = signal(world, 1.74, 13)
+  const approach = signal(world, 1.74, span + 13)
+  const left = signal(world, -4.8, fork + 36)
+  const right = signal(world, 4.8, fork + 36)
+  const traffic = ['steam', 'electric'].map(style => [true, false, false].map(lead => {
+    const car = trainCar(style, lead)
     world.add(car.body)
     car.body.scale.setScalar(3)
     return car
-  })
-  return (dt: number, time: number, distance: number, leg: number) => {
-    platforms[leg % 2].position.z = distance
-    platforms[1 - leg % 2].position.z = distance - span
-    for (const { start, g } of sections) {
-      g.position.z = distance - start
-      g.visible = Math.abs(g.position.z - 10) < 99
+  }))
+  return (dt: number, time: number, trip: ReturnType<typeof service>) => {
+    const { distance, station, next, split, route, stage, leg } = trip
+    for (let i = 0; i < platforms.length; i++) {
+      const stop = platforms[i]
+      stop.position.z = distance - (i === station ? 0 : span)
+      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 119
     }
-    traffic.forEach((car, i) => {
-      const s = (span + 65 - (time * 8) % (span + 130)) + 3 * i
-      car.body.position.set(branchX(s, -1) - 3, -0.12, distance - s)
-      car.body.rotation.y = Math.atan2(branchX(s - 1, -1) - branchX(s + 1, -1), 2)
-      car.update(false, true, dt, time)
-    })
+    for (const { start, g, main, split: branch, scenery } of sections) {
+      g.position.z = distance - start
+      g.visible = Math.abs(g.position.z - 10) < 114
+      if (!g.visible) continue
+      const forked = !!branch && split
+      main.visible = !forked
+      if (branch) branch.visible = forked
+      let kind = start < 300 ? station : next
+      if (forked) kind = 8
+      else if (start >= 120 && start < 200 && split) kind = 6
+      else if (!split && start >= 180 && start < 380) kind = 7
+      else if (start >= 100 && start < 500 && kind === 0) kind = 1
+      for (let i = 0; i < scenery.length; i++) scenery[i].visible = i === kind
+    }
+    departure(distance, stage === 'ready' || stage === 'running')
+    approach(distance, false)
+    left(distance, route < 0, split)
+    right(distance, route > 0, split)
+    // Continuous opposing traffic, including while the player waits at a stop.
+    const travel = leg * span + distance + time * 8
+    for (const [j, cars] of traffic.entries()) {
+      const relative = (travel + 160 + j * 300) % 600 - 300
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i], z = relative - 3 * i
+        car.body.visible = Math.abs(z) < 105
+        if (!car.body.visible) continue
+        const s = distance - z
+        car.body.position.set((split ? branchX(s, -1) : 0) - 3, -0.12, z)
+        car.body.rotation.y = split ? Math.atan2(branchX(s - 1, -1) - branchX(s + 1, -1), 2) : 0
+        car.update(false, true, dt, time)
+      }
+    }
   }
 }

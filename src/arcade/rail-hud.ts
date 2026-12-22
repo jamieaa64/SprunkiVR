@@ -16,6 +16,9 @@ export const glyph: Record<string, string> = {
   go: 'M12 21V3M5 10l7-7 7 7',
   brake: 'M12 3v18M5 14l7 7 7-7',
   horn: 'M3 9h5l7-5v16l-7-5H3zM18 9q3 3 0 6m2-9q6 6 0 12',
+  line: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
+  tunnel: 'M10 5l-7 7 7 7M3 12h18',
+  village: 'M14 5l7 7-7 7M21 12H3',
   route: 'M12 21v-7L4 5m0 6V5h6m2 9 8-9m-6 0h6v6',
   back: 'M5 5l14 14M5 19 19 5',
   previous: 'M15 5l-7 7 7 7',
@@ -61,7 +64,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
   const swatch = key.startsWith('paint')
   if (swatch) el.style.backgroundColor = paints[Number(key.slice(5))][1]
   if (key === 'apply') el.setAttribute('aria-disabled', String(label.startsWith('Need')))
-  const top = ['depot', 'cameras', 'cheats', 'options'].includes(key)
+  const top = ['line', 'depot', 'cameras', 'cheats', 'options'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !['previous', 'next', 'back'].includes(key)) el.append(label)
@@ -96,11 +99,11 @@ export const todo = [
   'Add Underground and Skyrail routes',
   'Connect railways built in City',
   'Add train upgrades',
-  'Add signals and train separation',
+  'Add train separation and timetables',
   'Check comfort on Quest hardware',
 ]
 
-export function railHud() {
+export function railHud(diagram: HTMLCanvasElement) {
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
@@ -110,6 +113,7 @@ export function railHud() {
     <section id="rail-offer" aria-live="polite"><strong></strong><span></span></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-aim" hidden></div>`
+  el.append(diagram)
   document.body.append(el)
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
@@ -129,7 +133,7 @@ export function railHud() {
   }
   const price = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
   return {
-    update(mode: string, amount: number, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>) {
+    update(mode: string, amount: number, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number) {
       write(wallet, '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
@@ -141,6 +145,7 @@ export function railHud() {
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu
       el.classList.toggle('over', mph > max)
+      if (el.dataset.coach !== String(coach)) el.dataset.coach = String(coach)
       if (el.dataset.mode !== mode) el.dataset.mode = mode
       if (el.dataset.menu !== menu) el.dataset.menu = menu
     },

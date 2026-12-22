@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atDoor, onPlatform, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
-import { branchX, conversations, fork, manifest, merge, service, span } from '../src/arcade/valley.mjs'
+import { branchX, conversations, fork, manifest, merge, service, span, stations } from '../src/arcade/valley.mjs'
 
 function until(train, condition) {
   for (let i = 0; i < 12000; i++) {
@@ -127,18 +127,18 @@ test('letting go of the thumbstick coasts even after a latched Go tap', () => {
   assert.ok(train.speed < before && train.speed > 0)
 })
 
-test('walking respects platform edges, furniture and the one open threshold even with large steps', () => {
+test('walking respects platform edges, furniture and the open thresholds even with large steps', () => {
   const p = startWalk()
   walk(p, -20, 0, false)
   assert.ok(onPlatform(p) && p.x < 1.55)
-  walk(p, 0, 25, true)
-  assert.ok(p.z <= 8.55 && p.z > 8.45)
+  walk(p, 0, 45, true)
+  assert.ok(p.z <= rear + 8.55 && p.z > rear + 8.45)
   walk(p, -20, 0, true)
   assert.ok(onPlatform(p))
   walk(p, 12, 0, true)
   assert.ok(p.x <= 4.65)
-  assert.equal(walkable(3.45, 6.3, true), false)
-  walk(p, 0, -25, true)
+  assert.equal(walkable(3.45, rear + 6.3, true), false)
+  walk(p, 0, -45, true)
   assert.ok(p.z >= -7.72 && p.z < -7.6)
   Object.assign(p, { x: 1.5, z: 0 })
   walk(p, -0.5, 0, true)
@@ -159,8 +159,8 @@ test('the aisle stops at the cab, seats, side walls and rear of the carriage', (
   assert.ok(p.z >= -2.02 && p.z < -1.95)
   walk(p, 7, 0, true)
   assert.ok(p.x <= 0.25)
-  walk(p, 0, 9, false)
-  assert.ok(p.z <= 3.68 && p.z > 3.6)
+  walk(p, 0, 40, false)
+  assert.ok(p.z <= rear + 3.68 && p.z > rear + 3.6)
   walk(p, -7, 0, false)
   assert.ok(p.x >= -0.25)
   assert.equal(walkable(-0.81, 0, true), false)
@@ -197,4 +197,52 @@ test('reopening at the platform never repeats boarding or pays again', () => {
   assert.equal(train.door, 1)
   train.credit(1000000)
   assert.equal(train.money, 999999)
+})
+
+test('each coach opens onto the platform and both enclosed gangways work at speed', () => {
+  const p = { x: 0, z: 0 }
+  for (let i = 0; i < coaches.length; i++) {
+    const z = i * spacing
+    Object.assign(p, startWalk(z))
+    walk(p, -5, 0, false)
+    assert.ok(onPlatform(p))
+    walk(p, -1.5, 0, true)
+    assert.equal(coachAt(p.z), i)
+    assert.ok(Math.abs(p.x) < 0.1)
+    assert.equal(walkable(1, z + 0.5, true), false)
+    if (i) {
+      walk(p, 0, -spacing, false)
+      assert.equal(coachAt(p.z), i - 1)
+      assert.equal(walkable(0.5, z - spacing / 2, true), false)
+    }
+  }
+  assert.equal(new Set(manifest(cast.slice(0, 19), () => 0, 6).flat()).size, 18)
+})
+
+test('the Valley Line calls at both branches on a round trip and locks in the chosen stop', () => {
+  const trip = service()
+  trip.action('pilot')
+  const names = [stations[trip.station]]
+  for (let i = 1; i <= 8; i++) {
+    assert.equal(trip.terminus, i <= 4 ? 5 : 0)
+    if (trip.junction) {
+      const here = trip.station
+      trip.action('village')
+      assert.equal(stations[trip.next], 'Millbrook')
+      trip.action('tunnel')
+      assert.equal(stations[trip.next], 'Pine Hollow')
+      assert.equal(trip.station, here)
+      if (i === 6) trip.action('village')
+    }
+    const next = trip.next
+    until(trip, () => trip.distance >= fork)
+    trip.action(trip.route < 0 ? 'village' : 'tunnel')
+    assert.equal(trip.next, next)
+    until(trip, () => trip.leg === i)
+    assert.equal(trip.station, next)
+    names.push(stations[trip.station])
+  }
+  assert.deepEqual(names, ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Highbridge',
+    'Starfish Bay', 'Highbridge', 'Millbrook', 'Valley Park', 'Sprunki Central'])
+  assert.equal(trip.money, 8 * 95)
 })

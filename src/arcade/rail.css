@@ -309,3 +309,28 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-apply) {
   [data-game='rail'] { --rail-size: 41px }
   #rail-hud[data-menu='depot'] #rail-offer { font-size: 13px; top: 14vh }
 }
+
+[data-game='rail'] #tools #tool-line {
+  left: 2.3vw;
+  top: calc(var(--rail-top) + 24px);
+  background: #ffda81;
+}
+#rail-map {
+  display: none;
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 660px, 92vh);
+  height: auto;
+  border: 3px solid #162d46;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px #162d4666;
+}
+#rail-hud[data-menu='line'] #rail-map { display: block }
+#rail-hud[data-menu='line'] :is(#rail-wallet, #rail-speed) { display: none }
+[data-game='rail'] #tools :is(#tool-tunnel,#tool-village)[aria-pressed=true] { background: #ffda81 }
+@media (max-height: 480px) {
+  [data-game='rail'] #tools #tool-line { left: 150px; top: calc(2.2vh + 53px) }
+  #rail-map { width: min(72vw, 80vh); top: 43% }
+}

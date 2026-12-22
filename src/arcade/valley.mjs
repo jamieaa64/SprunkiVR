@@ -1,6 +1,10 @@
 import { relationships } from '../characters/catalog.mjs'
 
-export const stations = ['Sprunki Central', 'Valley Park']
+export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millbrook', 'Highbridge', 'Starfish Bay']
+// The same junction serves both directions. Keep the stop we actually
+// reached separate from the points setting for the next departure.
+const calls = [0, 1, 2, 4, 5, 4, 2, 1]
+const stop = leg => calls[leg % calls.length]
 export const span = 600
 export const fork = 220
 export const merge = 400
@@ -10,7 +14,7 @@ export const branchX = (s, route) =>
 
 // A party stays together from the platform, through the door and into the seats.
 // Prefer familiar faces, but let any two neighbours strike up a conversation.
-export function manifest(cards, random = Math.random) {
+export function manifest(cards, random = Math.random, size = 4) {
   const available = cards.map((_, i) => i)
   const pick = (items) => items[Math.floor(random() * items.length)]
   const take = (i) => available.splice(available.indexOf(i), 1)[0]
@@ -20,9 +24,9 @@ export function manifest(cards, random = Math.random) {
   for (let p = 0; p < 3; p++) {
     const party = []
     const missing = new Set(available.map(i => cards[i].pack))
-    for (let seat = 0; seat < 4; seat++) {
+    for (let seat = 0; seat < size; seat++) {
       // Reserve enough seats for at least one rider from each enabled pack.
-      const choices = missing.size === 4 - seat
+      const choices = missing.size === size - seat
         ? available.filter(i => missing.has(cards[i].pack))
         : available
       const known = seat % 2 ? choices.filter(i => friends(party[seat - 1], i)) : []
@@ -67,7 +71,7 @@ export function conversations(random = Math.random) {
 // Distances are measured from the current platform. Rebase at each arrival
 // so the scene can run indefinitely without accumulating large coordinates.
 export function service(balance = 0) {
-  let leg = 0, distance = 0, speed = 0, power = 0, route = -1
+  let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0, money = balance
   let clean = true, accurate = false, bonus = 0
   let automatic = false, dwell = 0
@@ -78,7 +82,12 @@ export function service(balance = 0) {
   const mph = () => speed * metres / 0.44704
   const moving = () => stage === 'running'
   const canDock = () => moving() && Math.abs(span - distance) <= 20 && speed < 2
+  const junction = () => stop(leg + 1) === 2
+  const next = () => junction() && route > 0 ? 3 : stop(leg + 1)
   function arrive() {
+    station = next()
+    // Offer the other branch on the way home. Players can override this.
+    if (station === 5) route = -route
     bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
     credit(bonus)
     leg++
@@ -190,6 +199,11 @@ export function service(balance = 0) {
       return true
     },
     get automatic() { return automatic },
+    get station() { return station },
+    get next() { return next() },
+    get split() { return leg % 4 < 2 },
+    get junction() { return junction() },
+    get terminus() { return leg % calls.length < 4 ? 5 : 0 },
     get leg() { return leg },
     get stage() { return stage },
     get door() { return door },

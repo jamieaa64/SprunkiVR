@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { bake, box, disk, group, ball } from './common'
 import { instruments } from './city-trains'
+import { coaches, spacing } from './rail-walk.mjs'
 import { engine, fleet } from './railway.mjs'
 
 const ink = '#203453'
@@ -10,7 +11,7 @@ const blue = engine('electric')[3]
 
 // Keep the walkable cabin, doorway and controls in the same place across the
 // fleet. Each design has a separate exterior, also used for the 3D preview.
-function exterior(root: T.Group, style: string) {
+function exterior(root: T.Group, style: string, lead: boolean) {
   const g = group(root)
   const [, , body, accent] = engine(style)
   const steam = style === 'steam' || style === 'wood'
@@ -44,7 +45,8 @@ function exterior(root: T.Group, style: string) {
     box(g, body, 0, 2, side * 4.04, 2.025, 0.24, 0.08)
     box(g, ink, 0, 0.34, side * 4.08, 2, 0.12, 0.14)
   }
-  if (steam) {
+  if (steam) box(g, style === 'wood' ? '#914827' : ink, 0, 2.29, 0, 2.25, 0.18, 8.26)
+  if (steam && lead) {
     disk(g, style === 'wood' ? '#39847b' : ink, 0, 0.6, -4.67, 0.55, 1.36).rotation.x = Math.PI / 2
     for (const z of [-4.17, -4.77, -5.29])
       disk(g, accent, 0, 0.6, z, 0.565, 0.085).rotation.x = Math.PI / 2
@@ -52,14 +54,13 @@ function exterior(root: T.Group, style: string) {
     disk(g, ink, 0, 1.42, -5.03, 0.16, 0.72)
     disk(g, accent, 0, 1.8, -5.03, 0.23, 0.11)
     box(g, '#dd3847', 0, 0.12, -5.35, 1.78, 0.19, 0.36)
-    box(g, style === 'wood' ? '#914827' : ink, 0, 2.29, 0, 2.25, 0.18, 8.26)
   } else if (tube) {
     disk(g, style === 'tube' ? '#dde6ee' : '#ffe2a7', 0, 2.21, 0, 1.04, 8.12, 0.33).rotation.x = Math.PI / 2
     for (const x of [-0.43, 0.43]) box(g, body, x, 1.45, -4.04, 0.07, 0.9, 0.09)
-    box(g, accent, 0, 0.69, -4.06, 0.73, 0.5, 0.05)
+    if (lead) box(g, accent, 0, 0.69, -4.06, 0.73, 0.5, 0.05)
   } else if (mono) {
-    ball(g, body, 0, 0.62, -4, 1.02, 0.47, 1.31)
-    box(g, accent, 0, 0.7, -5.24, 0.61, 0.11, 0.11)
+    if (lead) ball(g, body, 0, 0.62, -4, 1.02, 0.47, 1.31)
+    if (lead) box(g, accent, 0, 0.7, -5.24, 0.61, 0.11, 0.11)
     box(g, body, 0, 2.29, 0, 1.56, 0.19, 7.96)
   } else if (style === 'brick') {
     box(g, body, 0, 2.29, 0, 2.02, 0.15, 8.04)
@@ -71,7 +72,7 @@ function exterior(root: T.Group, style: string) {
       for (let i = 0; i < 7; i++) box(g, ink, 0, 2.42, end * (1.28 + 0.21 * i), 1.36, 0.17, 0.13)
       box(g, '#ffc43d', 0, 2.03, end * 4.09, 1.09, 0.12, 0.04)
     }
-  } else {
+  } else if (!steam) {
     for (const z of [-2.26, 2.26]) box(g, '#c5dbe1', 0, 2.38, z, 1.23, 0.15, 1.59)
     for (const x of [-0.44, 0.44]) {
       box(g, ink, x, 2.55, 0, 0.08, 0.08, 1.37).rotation.x = -0.33
@@ -91,13 +92,28 @@ export function turntable(parent: T.Group) {
   return bake(stand)
 }
 
-export function carriage(root: T.Group) {
-  const designs = fleet.map(([id]) => exterior(root, id))
+export function carriage(root: T.Group, index: number) {
+  const lead = index === 0, last = index === coaches.length - 1
+  const designs = fleet.map(([id]) => exterior(root, id, lead))
+  const connection = group(root)
+  if (!last) {
+    // Overlap both floors and side frames so the joint stays enclosed on curves.
+    const length = spacing - 8 + 0.24
+    box(connection, '#326091', 0, 0.37, spacing / 2, 1.1, 0.08, length)
+    box(connection, ink, 0, 2.04, spacing / 2, 1.25, 0.17, length)
+    for (const side of [-1, 1]) {
+      box(connection, '#384361', side * 0.55, 1.2, spacing / 2, 0.12, 1.68, length)
+      for (let i = -2; i <= 2; i++)
+        box(connection, '#637088', side * 0.55, 1.2, spacing / 2 + i * 0.12, 0.18, 1.66, 0.05)
+    }
+    bake(connection)
+  }
+  const cap = lead ? box(root, ink, 0, 0.71, 4, 1, 0.66, 0.13) : undefined
   const shell = group(root)
   const trim = group(root)
   box(shell, ink, 0, 0.24, 0, 2, 0.26, 8)
   box(shell, '#86babe', 0, 0.38, 0, 1.97, 0.04, 7.96)
-  box(shell, '#326091', 0, 0.405, 0, 0.86, 0.012, 7.96)
+  box(shell, ['#326091', '#15786f', '#694fa5'][index], 0, 0.405, 0, 0.86, 0.012, 7.96)
   box(shell, white, 0, 2.18, 0, 2.05, 0.12, 8.06)
   box(shell, '#435777', 0, 2.29, 0, 1.76, 0.11, 7.86)
   for (const s of [-1, 1]) {
@@ -120,22 +136,35 @@ export function carriage(root: T.Group) {
     box(trim, blue, s * 0.97, 2.08, 0, 0.1, 0.16, 8)
     box(shell, gold, 0.82 * s, 1.23, -0.7, 0.045, 1.72, 0.045)
     box(shell, white, 0.43 * s, 2.111, 0, 0.105, 0.05, 7.7)
-    box(trim, blue, 0, 0.65, 3.98 * s, 2.02, 0.72, 0.14)
-    box(shell, ink, 0, 1.01, 3.98 * s, 2, 0.12, 0.16)
+    if (s < 0 ? lead : last) {
+      box(trim, blue, 0, 0.65, 3.98 * s, 2.02, 0.72, 0.14)
+      box(shell, ink, 0, 1.01, 3.98 * s, 2, 0.12, 0.16)
+    } else {
+      for (const x of [-0.73, 0.73])
+        box(shell, ink, x, 1.15, 3.98 * s, 0.55, 1.53, 0.15)
+    }
+    if (!lead) {
+      box(shell, index === 1 ? '#bc7546' : '#6346a1', 0.69 * s, 0.71, -3, 0.47, 0.1, 0.9)
+      box(shell, ink, 0.69 * s, 0.53, -3, 0.11, 0.38, 0.1)
+      if (index === 1) {
+        disk(shell, gold, 0.74 * s, 0.95, -3, 0.029, 0.39)
+        disk(shell, '#ffe39c', 0.74 * s, 1.15, -3, 0.14, 0.17)
+      }
+    }
     box(shell, ink, 0, 2.01, 3.98 * s, 2, 0.23, 0.16)
     for (const x of [-0.91, 0.91])
       box(shell, ink, x, 1.48, 3.98 * s, 0.18, 0.95, 0.15)
-    box(shell, ink, s * 0.68, 0.68, -4.06, 0.43, 0.23, 0.06)
-    box(shell, '#e94152', s * 0.68, 0.68, 4.06, 0.35, 0.13, 0.06)
+    if (lead) box(shell, ink, s * 0.68, 0.68, -4.06, 0.43, 0.23, 0.06)
+    if (last) box(shell, '#e94152', s * 0.68, 0.68, 4.06, 0.35, 0.13, 0.06)
   }
   box(trim, blue, -0.97, 1.2, 0, 0.1, 1.75, 1.29)
-  box(shell, ink, 0, 0.64, -3.71, 1.87, 0.14, 0.5)
+  if (lead) box(shell, ink, 0, 0.64, -3.71, 1.87, 0.14, 0.5)
   bake(shell)
   const paint = new T.MeshStandardMaterial({ color: blue })
   for (const mesh of trim.children) (mesh as T.Mesh).material = paint
   const lamps = group(root)
   const doors = [-1, 1].map(s => {
-    ball(lamps, '#fffb9c', 0.68 * s, 0.68, -4.105, 0.15, 0.077, 0.043)
+    if (lead) ball(lamps, '#fffb9c', 0.68 * s, 0.68, -4.105, 0.15, 0.077, 0.043)
     const panel = group(root, 1.05)
     box(panel, '#f84e56', 0, 0.69, 0, 0.07, 0.65, 0.65)
     box(panel, '#f84e56', 0, 1.95, 0, 0.07, 0.2, 0.65)
@@ -146,11 +175,13 @@ export function carriage(root: T.Group) {
   const cab = group(root, 0, 1.385, -2.94)
   cab.rotation.y = Math.PI
   cab.scale.setScalar(1.73)
-  const gauge = instruments(cab)
-  return (dt: number, speed: number, door: number, lights: boolean, colour: string, style: string) => {
+  const gauge = lead ? instruments(cab) : undefined
+  return (dt: number, speed: number, door: number, lights: boolean, colour: string, style: string, preview: boolean) => {
+    connection.visible = !preview
+    if (cap) cap.visible = preview
     for (let i = 0; i < designs.length; i++) designs[i].visible = fleet[i][0] === style
     paint.color.set(colour)
-    gauge(style, speed / 15, lights, door > 0, dt)
+    gauge?.(style, speed / 15, lights, door > 0, dt)
     lamps.visible = lights
     doors[1].position.z = 0.326 + door * 0.67
     doors[0].position.z = -doors[1].position.z

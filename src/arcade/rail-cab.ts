@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
 import { glyph } from './rail-hud'
-import { seats } from './rail-walk.mjs'
+import { coaches, seats } from './rail-walk.mjs'
 
 const navy = '#142a44'
 
@@ -43,7 +43,7 @@ function sign(parent: T.Group, text: string, x: number, y: number, z: number,
   return label
 }
 
-export function cabControls(train: T.Group) {
+export function cabControls(train: T.Group, coach: number) {
   const trim = group(train)
   const hit = vec()
   const targets: { key: string; box: T.Box3 }[] = []
@@ -51,6 +51,46 @@ export function cabControls(train: T.Group) {
     targets.push({ key, box: new T.Box3().setFromCenterAndSize(vec(x, y, z), vec(w, h, d)) })
   }
 
+  for (const [i, seat] of seats.entries()) {
+    target('seat' + i, seat.x, 0.88, seat.z, 0.7, 0.85, 1.2)
+  }
+  sign(train, '0' + (coach + 1) + '  ·  ' + coaches[coach].toUpperCase(), 1.066, 2.084, -1.98, 1.28, 0.15, navy, '#fff4b8', Math.PI / 2)
+  sign(train, 'DOORS', 1.066, 0.77, -1.04, 0.61, 0.16, navy, '#ffffff', Math.PI / 2)
+  disk(trim, navy, 1.08, 1.25, -0.72, 0.145, 0.105).rotation.z = Math.PI / 2
+  disk(trim, '#ffda35', 1.15, 1.25, -0.72, 0.11, 0.08).rotation.z = Math.PI / 2
+  target('doors', 1.12, 1.15, -0.83, 0.16, 1.0, 0.53)
+  target('threshold', 1, 1.25, 0, 0.15, 1.76, 1.28)
+
+  if (coach > 0) sign(train, '↑  CAB  ·  01', 0, 1.99, -3.88, 1.14, 0.19)
+  if (coach < coaches.length - 1)
+    sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI)
+  const update = coach === 0 ? driver(train, trim, target) : undefined
+  bake(trim)
+  const plane = new T.Plane(vec(0, 0, 1), 3.45)
+  return {
+    pick(ray: T.Ray, driving: boolean, outside: boolean) {
+      let closest = Infinity, key = ''
+      for (const item of targets) {
+        const dashboard = item.box.max.z < -3
+        if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
+        if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
+        const distance = hit.distanceTo(ray.origin)
+        if (distance < closest) {
+          closest = distance
+          key = item.key
+        }
+      }
+      return key
+    },
+    power(ray: T.Ray) {
+      return ray.intersectPlane(plane, hit) ? clamp((1.07 - hit.y) / 0.16, -1, 1) : 0
+    },
+    update,
+  }
+}
+
+function driver(train: T.Group, trim: T.Group,
+  target: (key: string, x: number, y: number, z: number, w: number, h: number, d: number) => void) {
   // Passenger vestibule and the glazed driving compartment.
   box(trim, '#e4f0e3', 0, 1.25, -2.37, 1.94, 1.76, 0.1)
   box(trim, navy, 0, 1.25, -2.30, 1.02, 1.74, 0.06)
@@ -66,16 +106,6 @@ export function cabControls(train: T.Group) {
   const off = sign(train, 'AUTO OFF', 0.02, 0.85, -2.185, 0.61, 0.15)
   const on = sign(train, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
-  for (const [i, seat] of seats.entries()) {
-    target('seat' + i, seat.x, 0.88, seat.z, 0.7, 0.85, 1.2)
-  }
-  sign(train, 'VALLEY LINE', 1.066, 2.084, -1.98, 1.28, 0.15, navy, '#fff4b8', Math.PI / 2)
-  sign(train, 'DOORS', 1.066, 0.77, -1.04, 0.61, 0.16, navy, '#ffffff', Math.PI / 2)
-  disk(trim, navy, 1.08, 1.25, -0.72, 0.145, 0.105).rotation.z = Math.PI / 2
-  disk(trim, '#ffda35', 1.15, 1.25, -0.72, 0.11, 0.08).rotation.z = Math.PI / 2
-  target('doors', 1.12, 1.15, -0.83, 0.16, 1.0, 0.53)
-  target('threshold', 1, 1.25, 0, 0.15, 1.76, 1.28)
-
   // One physical control surface for the mouse, fingers and tracked rays.
   box(trim, navy, 0, 1.012, -3.64, 1.47, 0.48, 0.1)
   for (const [index, key] of ['horn', 'doors'].entries()) {
@@ -99,31 +129,10 @@ export function cabControls(train: T.Group) {
   lever.position.set(0.43, 1.07, -3.45)
   target('lever', 0.43, 1.07, -3.45, 0.4, 0.62, 0.105)
   bake(lever)
-  bake(trim)
-  const plane = new T.Plane(vec(0, 0, 1), 3.45)
-  return {
-    pick(ray: T.Ray, driving: boolean, outside: boolean) {
-      let closest = Infinity, key = ''
-      for (const item of targets) {
-        const dashboard = item.box.max.z < -3
-        if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
-        if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
-        const distance = hit.distanceTo(ray.origin)
-        if (distance < closest) {
-          closest = distance
-          key = item.key
-        }
-      }
-      return key
-    },
-    power(ray: T.Ray) {
-      return ray.intersectPlane(plane, hit) ? clamp((1.07 - hit.y) / 0.16, -1, 1) : 0
-    },
-    update(auto: boolean, axis: number) {
-      on.visible = auto
-      off.visible = !auto
-      lamp.material.color.set(auto ? '#18ee83' : '#f13e50')
-      lever.position.y = 1.07 - axis * 0.16
-    },
+  return (auto: boolean, axis: number) => {
+    on.visible = auto
+    off.visible = !auto
+    lamp.material.color.set(auto ? '#18ee83' : '#f13e50')
+    lever.position.y = 1.07 - axis * 0.16
   }
 }

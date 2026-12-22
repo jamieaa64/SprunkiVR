@@ -2,6 +2,7 @@ import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, clamp, type Parts } from './common'
 import { conversations, manifest, span, type service } from './valley.mjs'
+import { spacing } from './rail-walk.mjs'
 
 type Rider = {
   x: number
@@ -12,9 +13,10 @@ type Rider = {
   partner?: Rider
 }
 
-export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) {
+export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']) {
   const chat = conversations()
-  const parties = manifest(pack.cards.slice(0, pack.bossIndex))
+  const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
+  const parties = manifest(pack.cards.slice(0, pack.bossIndex), Math.random, count)
   const riders = parties.flatMap((party, groupId) => party.map((index, seat) => {
     const root = group(world)
     const body = group(root)
@@ -25,7 +27,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
     body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
     const gesture = crowdGestures(body, card.color, card.id)
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
-    return { root, actor, gesture, seat, groupId, name: card.name }
+    return { root, actor, gesture, seat: seat % 2, coach: Math.floor(seat / 2), groupId, name: card.name }
   }))
   const actors = riders.map(r => r.actor)
   const centre = vec()
@@ -37,7 +39,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
     for (const r of riders) {
       if (!r.actor.place) continue
       centre.copy(r.root.position)
-      if (r.root.parent === train) centre.applyMatrix4(train.matrix)
+      if (r.root.parent === train[r.coach]) centre.applyMatrix4(train[r.coach].matrix)
       centre.y += 0.5
       if (!ray.intersectSphere(sphere, hit)) continue
       const distance = hit.distanceTo(ray.origin)
@@ -57,7 +59,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
 
   function update(trip: ReturnType<typeof service>, dt: number, time: number) {
     const { leg, stage, transfer, distance } = trip
-    for (const { root, actor, groupId, seat } of riders) {
+    for (const { root, actor, groupId, seat, coach } of riders) {
       const role = (groupId - leg % 3 + 3) % 3
       const arriving = role === 2 && leg > 0
       const outside = role === 1
@@ -71,13 +73,13 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
         actor.place = actor.move = ''
         continue
       }
-      const parent = riding ? train : world
+      const parent = riding ? train[coach] : world
       if (root.parent !== parent) parent.add(root)
       const side = seat % 2 ? 1 : -1
-      const row = seat < 2 ? 1.59 : 2.94
-      // Stagger the queue. Everybody passes the same threshold, then turns
+      const row = 1.59
+      // Stagger the queue. Pairs use their own coach door, then turn
       // down the aisle before sliding into their own reserved seat.
-      const progress = clamp((transfer - seat * 0.82) / 2.3, 0, 1)
+      const progress = clamp((transfer - seat * 1.44 - coach * 0.42) / 2.3, 0, 1)
       const t = seated ? 1 : boarding ? progress : leaving ? 1 - progress : 0
       const queue = clamp(1 - t * 4.4, 0, 1)
       const aisle = T.MathUtils.smoothstep(t, 0.52, 0.86)
@@ -93,8 +95,8 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
       }
       actor.place = place
       actor.x = x
-      actor.z = z
-      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), z + (riding ? 0 : distance - (outside ? span : 0)))
+      actor.z = z + coach * spacing
+      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
     }
     chat(dt, actors)
@@ -111,5 +113,5 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
       gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
     }
   }
-  return { greet, update }
+  return { count, greet, update }
 }

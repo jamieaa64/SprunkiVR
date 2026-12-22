@@ -128,9 +128,9 @@ export const targets = /** @type {const} */ ({
     guide: describe && {
       kind: 'Train simulator',
       animations: [...greetings, 'talk'],
-      intro: 'Step aboard the Valley Line and choose a seat or drive the train.',
+      intro: 'Ride the Valley Line from Sprunki Central to Starfish Bay.',
       detail:
-        'Turn on Auto to ride as a passenger. Select the cab door to drive, close the doors and push the lever forward. Choose the tunnel or the village and brake for the platform.',
+        'Walk through three coaches or turn on Auto and choose a seat. Select the cab door to drive, close the doors and push the lever forward. Open the line map to choose Pine Hollow or Millbrook.',
       source: 'arcade/rail.ts',
       test: 'rail',
     },

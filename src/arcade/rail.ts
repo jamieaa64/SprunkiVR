@@ -7,9 +7,10 @@ import { passengers } from './rail-passengers'
 import { valley } from './rail-valley'
 import { blinkers, trainPerformance } from './train-comfort'
 import { railHud, todo } from './rail-hud'
+import { lineMap } from './rail-map'
 import { railInput } from './rail-input'
 import { cabControls } from './rail-cab'
-import { atDoor, onPlatform, startWalk, seats, walk } from './rail-walk.mjs'
+import { atDoor, coachAt, coaches, doorZ, onPlatform, spacing, startWalk, seats, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
 
@@ -19,23 +20,25 @@ type Mode = 'walk' | 'seat' | 'drive'
 
 export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const world = new T.Group()
-  const train = group(world)
-  const model = carriage(train)
-  const cab = cabControls(train)
+  const train = coaches.map(() => group(world))
+  const models = train.map(carriage)
+  const cabs = train.map(cabControls)
   const landscape = group(world)
   const stand = turntable(world)
   const crowd = passengers(landscape, train, pack)
   const scenery = valley(landscape)
   const shade = blinkers(world)
   const perf = trainPerformance(xr)
-  const hud = railHud()
+  const diagram = lineMap(train)
+  world.add(diagram.floating)
+  const hud = railHud(diagram.canvas)
   const inputs = railInput(controls, action)
   const saved = book.current.rail
   let trip = service(saved?.balance)
   let store = depot(saved)
   let spin = 0, seatedAt = 0
   let mode: Mode = 'walk', seat = 0, view = 0, walker = startWalk()
-  let yaw = -1.72, pitch = 0.09, radius = 9, time = 0, frame = 0
+  let yaw = -1.72, pitch = 0.09, radius = 16, time = 0, frame = 0
   let lights = true, comfort = true, fps = false, menu = '', confirm = false, task = 0
   let stopHorn: (() => void) | undefined
   let message = '', until = 0, trackside = 0
@@ -51,7 +54,10 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const crossing = () => mode === 'walk' && atDoor(walker)
   const aboard = () => !outside() && !crossing()
   const open = () => trip.door === 1 && trip.stage !== 'closing'
-  const forward = (s: number) => branchX(s, trip.route)
+  const coach = () => mode === 'drive' ? 0 : coachAt(walker.z)
+  const forward = (s: number) => trip.split ? branchX(s, trip.route) : 0
+  const headingAt = (s: number) => -Math.atan2(forward(s + 1) - forward(s - 1), 2)
+  const canChoose = () => trip.split && trip.distance < fork
   const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
   const offer = () => {
     const cost = store.cost()
@@ -89,6 +95,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (menu === 'cameras') return [
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
     ]
+    if (menu === 'line') {
+      if (!canChoose()) return [back]
+      return [['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
+        ['village', trip.junction ? 'Millbrook' : 'Village', trip.route > 0], back]
+    }
     if (menu === 'options') {
       const options: Button[] = [['lights', 'Lights', lights],
         ['comfort', 'Comfort', comfort], ['fps', 'FPS', fps]]
@@ -111,11 +122,12 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
       if ((!driving || view || xr?.isPresenting) && ['waiting', 'boarded', 'arrived', 'ready'].includes(trip.stage))
         list.push(['doors', trip.door ? 'Close doors' : 'Open doors'])
-      if (driving && trip.distance < fork && ['ready', 'running'].includes(trip.stage))
-        list.push(['route', trip.route < 0 ? '← Tunnel' : 'Village →'])
+      if (canChoose() && (trip.junction || driving || trip.automatic) && ['boarded', 'ready', 'running'].includes(trip.stage))
+        list.push(['route', trip.junction ? (trip.route < 0 ? '← Pine Hollow' : 'Millbrook →')
+          : trip.route < 0 ? '← Tunnel' : 'Village →'])
       list.push(['pilot', trip.automatic ? 'Auto on' : 'Auto off', trip.automatic])
     }
-    list.push(['depot', 'Train depot'], ['options', 'Settings'])
+    list.push(['line', 'Line map'], ['depot', 'Train depot'], ['options', 'Settings'])
     if (dev()) list.push(['cheats', 'Cheats ▸'])
     return list
   }
@@ -129,14 +141,15 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       ? store.example[1] + ' · ' + paints[store.tint][0] + (store.cost() ? ' · Locked £' + store.cost() : ' · Owned')
       : 'Train depot · ' + store.number + ' / 8'
     if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
+    if (menu === 'line') return 'Next stop · ' + stations[trip.next]
     if (menu === 'options') return 'Settings'
-    const { leg, stage, distance, bonus } = trip
-    const here = stations[leg % 2], next = stations[1 - leg % 2]
+    const { stage, distance, bonus } = trip
+    const here = stations[trip.station], next = stations[trip.next]
     const left = Math.round((span - distance) * metres)
     let info = here
     if (stage === 'boarding') info = 'Boarding for ' + next
     if (stage === 'leaving') info = here + ' · Getting off'
-    if (stage === 'boarded') info = '4 aboard · ' + next
+    if (stage === 'boarded') info = crowd.count + ' aboard · ' + next
     if (stage === 'ready') info = 'Ready for ' + next
     if (stage === 'running') info = next + ' · ' + Math.abs(left) + ' m' + (left < 0 ? ' past' : '')
     if (stage === 'docking') info = 'Docking at ' + next
@@ -147,6 +160,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (menu === 'cheats') return 'Only this player’s Rail progress is affected'
     if (menu === 'depot') return pad ? 'Move the stick to rotate' : 'Drag to rotate'
     if (menu === 'cameras') return 'Choose a view'
+    if (menu === 'line') return canChoose() ? 'Choose a branch · Close to resume' : 'Close to resume'
     if (menu) return 'Train settings'
     if (crossing()) return 'Clear the doorway before closing the doors'
     if (pad && mode === 'drive') return 'Left stick for power and brake · X doors · LT horn · RT camera'
@@ -154,7 +168,10 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     const touch = coarse.matches
     if (outside()) return open() ? 'Walk through the open door or tap Step aboard' :
       touch ? 'Move with the stick · Drag to look · Tap the doors' : 'WASD to walk · Drag to look · Click the doors'
-    if (mode === 'walk') return 'Choose a gold seat or the cab door · Green means autopilot'
+    if (mode === 'walk') return coach() ? '0' + (coach() + 1) + ' · ' + coaches[coach()] + ' · Follow the signs to the cab'
+      : 'Choose a gold seat or the cab door · Walk back for more seats'
+    if (trip.junction && canChoose() && trip.stage === 'running')
+      return 'Switch between Pine Hollow and Millbrook · ' + Math.ceil((fork - trip.distance) * metres) + ' m to fork'
     if (view) return 'Tap the scenery to return to ' + (mode === 'drive' ? 'the cab' : 'your seat')
     if (mode === 'seat') return (trip.automatic ? 'Drag to look around' : 'Auto drives for you') + ' · Tap the aisle to get up'
     if (time < seatedAt + 3.5) return 'Tap the windscreen to leave the cab'
@@ -185,9 +202,10 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     flash(trip.automatic ? 'Autopilot on' : 'Manual control')
   }
   function localKey(r: T.Ray) {
-    ray.copy(r).applyMatrix4(inverse.copy(train.matrix).invert())
     if (view) return ''
-    return cab.pick(ray, mode === 'drive', outside())
+    const i = coach()
+    ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
+    return cabs[i].pick(ray, mode === 'drive', outside())
   }
   function greet() {
     const name = crowd.greet(aim)
@@ -200,7 +218,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     return mode === 'seat' ? 'stand' : 'sit'
   }
   function action(key: string) {
-    if (['back', 'options', 'cheats', 'depot', 'cameras'].includes(key)) {
+    if (['back', 'options', 'cheats', 'depot', 'cameras', 'line'].includes(key)) {
       if (key === 'cameras' && mode === 'walk') return
       if (key === 'depot') {
         store.begin()
@@ -236,7 +254,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
         fps = false
         comfort = lights = true
         seat = task = 0
-        radius = 9
+        radius = 16
         change('walk')
         yaw = -1.72
         pitch = 0.09
@@ -257,11 +275,15 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       save()
       return
     }
+    if (menu === 'line') {
+      if (canChoose() && (key === 'tunnel' || key === 'village')) trip.action(key)
+      return
+    }
     if (menu === 'options') {
       if (key === 'lights') lights = !lights
       if (key === 'comfort') comfort = !comfort
       if (key === 'fps') { fps = !fps; perf.restart() }
-      if (key === 'nearer' || key === 'farther') radius = clamp(radius + (key === 'nearer' ? -1 : 1), 5, 19)
+      if (key === 'nearer' || key === 'farther') radius = clamp(radius + (key === 'nearer' ? -1 : 1), 7, 26)
       return
     }
     if (menu === 'depot') {
@@ -293,12 +315,12 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (key === 'threshold') key = !open() ? 'doors' : aboard() ? 'exitTrain' : 'board'
     if (key === 'board' && !aboard() && open()) {
       change('walk')
-      walker = { x: 0, z: 0.18 }
+      walker = { x: 0, z: doorZ(walker.z) + 0.18 }
       pitch = 0.17
     }
     if (key === 'exitTrain' && mode === 'walk' && open()) {
       change('walk')
-      walker = startWalk()
+      walker = startWalk(walker.z)
       yaw = -1.72
     }
     if (key === 'doors') {
@@ -316,7 +338,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       change('drive')
     }
     if (key === 'stand' && mode !== 'walk') {
-      walker = { x: 0, z: mode === 'drive' ? -1.42 : -0.46 }
+      walker = { x: 0, z: mode === 'drive' ? -1.42 : doorZ(walker.z) - 0.46 }
       change('walk')
     }
     if (key === 'sit' || key === 'seat0' || key === 'seat1') {
@@ -326,8 +348,8 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (key === 'return') change(mode)
     if (mode !== 'walk' && key === 'view') change(mode, (view + 1) % views.length)
     if (key === 'dock' && trip.dock) trip.action('dock')
+    if (key === 'route' && canChoose()) trip.action(trip.route < 0 ? 'village' : 'tunnel')
     if (mode !== 'drive') return
-    if (key === 'route') trip.action(trip.route < 0 ? 'village' : 'tunnel')
     if (key === 'horn') {
       stopHorn?.()
       stopHorn = band.horn(store.selected[4], store.selected[0] === 'steam')
@@ -342,7 +364,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   }
   return {
     world, sky: '#91d9ff', title: 'Valley Line',
-    help: 'Walk with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. Drive with the lever or W and S. Use H for the horn and X for doors.',
+    help: 'Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Drive with the lever or W and S. Use H for the horn and X for doors.',
     controls, status, action,
     ledger: () => [trip.mph + ' mph', 'Limit ' + trip.limit, '£' + trip.money, trip.automatic ? 'Auto' : 'Manual'],
     railInput: {
@@ -361,7 +383,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       },
     },
     point(r, down) {
-      if (down && (menu === 'cameras' || menu === 'options')) {
+      if (down && (menu === 'cameras' || menu === 'options' || menu === 'line')) {
         action('back')
         return
       }
@@ -373,7 +395,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
         aim.copy(r)
         lever = key === 'lever'
       }
-      if (lever) axis = cab.power(ray)
+      if (lever) axis = cabs[0].power(ray)
     },
     release() {
       if (!lever && movement < 0.018 && pending) {
@@ -426,28 +448,36 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       const drive = mode === 'drive' && !menu ? (lever ? axis : waitForNeutral ? 0 : z) : 0
       if (drive && trip.automatic) togglePilot()
       const leg = trip.leg, money = trip.money
-      if (!shopping) trip.update(dt, drive, aboard())
+      if (!shopping && menu !== 'line') trip.update(dt, drive, aboard())
+      diagram.update(trip)
       if (money !== trip.money) save()
       if (trip.leg !== leg) {
         sound(530, 910, 0.44)
         if (view === 5) trackside -= span
       }
       const d = trip.distance
-      train.position.x = shopping ? 0 : forward(d)
       stand.rotation.y = shopping ? spin : 0
-      train.rotation.y = shopping ? spin : -Math.atan2(forward(d + 1) - forward(d - 1), 2)
-      train.updateMatrix()
       const paint = shopping ? store.tint : store.paint
       const design = shopping ? store.example : store.selected
-      model(dt, trip.speed, shopping ? 0 : trip.door, lights, paints[paint][1], design[0])
-      cab.update(trip.automatic, drive)
+      for (let i = 0; i < train.length; i++) {
+        const car = train[i]
+        car.visible = !shopping || i === 0
+        if (!car.visible) continue
+        const z = i * spacing
+        car.position.set(shopping ? 0 : forward(d - z), 0, z)
+        car.rotation.y = shopping ? spin : headingAt(d - z)
+        car.updateMatrix()
+        models[i](dt, trip.speed, shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping)
+      }
+      cabs[0].update?.(trip.automatic, drive)
       if (!shopping) {
-        scenery(dt, time, d, trip.leg)
+        scenery(dt, time, trip)
         crowd.update(trip, dt, time)
       }
-      hud.update(mode, trip.money, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store)
+      hud.update(mode, trip.money, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store, coach() + 1)
     },
     camera(aspect, vr) {
+      diagram.floating.visible = vr && menu === 'line'
       if (menu === 'depot') {
         // The same carriage is placed on the turntable, without moving the service.
         const short = !vr && innerHeight < 500
@@ -461,6 +491,9 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       const angle = yaw
       const tilt = vr ? 0 : pitch
       let fov = 76
+      const anchor = train[view >= 2 && view <= 4 ? 1 : coach()]
+      let rotation = view === 5 || (vr && view >= 2) ? 0 : anchor.rotation.y
+      offset.copy(anchor.position)
       if (!view || view === 1) {
         let dir = angle, down = tilt
         if (view === 1) {
@@ -468,7 +501,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
           dir += 2.21
           down += 0.22
         } else if (mode === 'walk') {
-          eye.set(walker.x, 1.42, walker.z)
+          // Follow the continuous centreline through the flexible gangways.
+          const s = trip.distance - walker.z
+          offset.set(forward(s), 0, walker.z)
+          rotation = headingAt(s)
+          eye.set(walker.x, 1.42, 0)
           fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
         } else if (mode === 'drive') {
           eye.set(0, 1.45, -2.57)
@@ -487,22 +524,25 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
           look.set(1.65, 0.93, 0.46)
           eye.set(7.1, 3.24 + 3.2 * portrait, -2.91 - portrait)
           fov = 68 + 33 * portrait
-        } else if (view === 2) eye.set(2.4, 4.5, 10)
+        } else if (view === 2) eye.set(3.2, 5.6, 19)
         else if (view === 3) eye.set(0.87, 0.42, 0.49).multiplyScalar(radius)
-        else if (view === 4) eye.set(8, 18, 10)
+        else if (view === 4) eye.set(11, 23, 13)
         else {
-          if (trip.distance - trackside > 14) trackside = trip.distance + 22
-          eye.set(forward(trackside) + 4.2 - train.position.x, 1.63, trip.distance - trackside)
+          if (trip.distance - trackside - anchor.position.z > 14) trackside = trip.distance + 22
+          eye.set(forward(trackside) + 4.2 - anchor.position.x, 1.63, trip.distance - trackside - anchor.position.z)
         }
-        offset.copy(eye).sub(look)
-        const bearing = Math.atan2(offset.x, offset.z) + angle
-        const elevation = clamp(Math.asin(offset.y / offset.length()) + tilt, 0.02, 1.48)
-        eye.setFromSphericalCoords(offset.length(), Math.PI / 2 - elevation, bearing).add(look)
+        direction.copy(eye).sub(look)
+        const bearing = Math.atan2(direction.x, direction.z) + angle
+        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, 0.02, 1.48)
+        eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
       }
-      const rotation = view === 5 || (vr && view >= 2) ? 0 : train.rotation.y
-      eye.applyAxisAngle(up, rotation).add(train.position)
-      look.applyAxisAngle(up, rotation).add(train.position)
+      eye.applyAxisAngle(up, rotation).add(offset)
+      look.applyAxisAngle(up, rotation).add(offset)
       const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
+      if (diagram.floating.visible) {
+        diagram.floating.rotation.y = -bearing
+        diagram.floating.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
+      }
       const delta = Math.abs(Math.sin(bearing - previousYaw))
       shade(vr && comfort && !cut ? Math.min(0.91, 0.62 * delta / Math.max(frame, 0.001)) : 0, frame)
       previousYaw = bearing
