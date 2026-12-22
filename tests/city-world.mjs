@@ -30,7 +30,11 @@ try {
   await enter()
   // The front carriage starts on the southern straight.
   await p.mouse.click(412, 523)
+  assert.equal(await p.locator('#tool-exit').count(), 0, 'releasing early cancels boarding')
+  await p.mouse.down()
+  await p.waitForFunction(() => document.querySelector('#score').textContent.includes('Hold to drive'))
   await p.waitForSelector('#tool-exit')
+  await p.mouse.up()
   assert.match(await p.textContent('#score'), /Train ride/)
   await tool('exit')
   assert.equal(await p.getAttribute('#tool-auto', 'aria-pressed'), 'true')
@@ -180,7 +184,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Compact dock, zones, right-click, Move, Use, one-click train ride, toy cleanup and settings passed',
+    'Compact dock, zones, right-click, Move, Use, hold to drive, toy cleanup and settings passed',
   )
 } finally {
   await browser.close()

@@ -102,7 +102,7 @@ const menus: Record<string, Button[]> = {
   ],
 }
 const hints: Record<string, string> = {
-  auto: 'Drag to pan or grab · Tap a ride · Hold a building to enter',
+  auto: 'Drag to pan or grab · Hold a train or building · Tap a car',
   actions: 'Choose a specific action or go back to Click',
   move: 'Drag anywhere to pan the map',
   use: 'Tap a home, workplace or vehicle to go inside',
@@ -136,6 +136,7 @@ const hints: Record<string, string> = {
   grab: 'Pick E, J or a Sprunki, move and let go',
   erase: 'Drag to clear tiles',
   ride: 'Tap a vehicle or choose a ride',
+  rideTrain: 'Tap an engine or carriage to drive that train',
 }
 const cost: Record<string, number> = prices
 const colors: Record<string, string> = {
@@ -614,9 +615,10 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   const center = vec(),
     lift = new T.Plane(vec(0, 1, 0), -1.18),
     point = vec()
-  function vehicleAt(ray: T.Ray, range = 0.47) {
+  function vehicleAt(ray: T.Ray, range = 0.47, trainsOnly = false) {
     let which: { unit: (typeof model.units)[number]; seat: number; body: T.Group } | undefined
     for (const [v, body] of vehicles) {
+      if (trainsOnly && v.kind !== 'track') continue
       for (const [seat, m] of [body, ...(coaches.get(body) ?? [])].entries()) {
         if (!m.visible) continue
         center.copy(m.position)
@@ -649,9 +651,10 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   let dropHome = -1,
     dropVehicle: ReturnType<typeof vehicleAt>,
     lastClickTool = -Infinity,
-    pendingRide: typeof onboard,
+    pendingCar: typeof onboard,
     anchor: T.Vector3 | undefined
-  const entry = entryRing(world)
+  const entry = entryRing<number | (typeof model.units)[number]>(world)
+  const trainAt = (ray: T.Ray) => vehicleAt(ray, 0.64, true)
   function residentAt(ray: T.Ray) {
     let best = tool === 'grab' ? 0.53 : 0.255,
       choice: Selection | undefined
@@ -786,7 +789,10 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
         (w.friend >= 0 ? ' · Friend ' + cards[w.friend].name : '')
       )
     }
-    if (entry.plot >= 0) return 'Hold to enter · Release to cancel'
+    if (entry.target !== undefined)
+      return typeof entry.target === 'number'
+        ? 'Hold to enter · Release to cancel'
+        : 'Hold to drive ' + engine(entry.target.style)[1] + ' · Release to cancel'
     if (notice > 0) return message
     if (page === 'land') {
       const sale = model.sale
@@ -810,9 +816,9 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       ]
     if (onboard) return onboard.kind === 'track' ? driver.controls(onboard) : [['exit', 'Leave ride', true]]
     if (tool === 'train') return [...fleetButtons(design), ['travel', 'Transit'], ['build', 'Back']]
-    if (tool === 'ride')
+    if (tool === 'ride' || (page === 'actions' && tool === 'rideTrain'))
       return [
-        ['rideTrain', 'Ride train'],
+        ['rideTrain', 'Ride train', tool === 'rideTrain'],
         ['rideCar', 'Ride car'],
         ['build', 'Back to build'],
       ]
@@ -880,12 +886,18 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     cityInput: {
       viewer: interior.viewer,
       turn: interior.turn,
-      canEnter: (ray) => tool === 'auto' && buildingAt(ray) >= 0,
+      touchHold(ray) {
+        if (tool === 'grab') return 'grab'
+        if (tool !== 'auto') return
+        if (vehicleAt(ray)?.unit.kind === 'track') return 'train'
+        if (buildingAt(ray) >= 0) return 'building'
+      },
       target(ray) {
         if (station?.active) return station.target(ray)
         if (onboard) return
         if (interior.room.visible) return interior.target(ray)
         if (page === 'land' || page === 'goals') return
+        if (tool === 'rideTrain') return trainAt(ray)?.body
         if (tool === 'auto' || tool === 'use' || tool === 'ride') {
           const vehicle = vehicleAt(ray, tool === 'ride' ? 0.82 : 0.47)
           if (vehicle) return vehicle.body
@@ -916,7 +928,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a train to drive. Points chooses the next fork. Chase, Side and Cab change the view. Controls opens lights, doors, trains, slow speed, VR comfort and FPS. Close the doors before starting. Transit → Rail works adds bridges, tunnels and monorail beams. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Hold a train to drive it, or choose Transit → Ride train and tap an engine or carriage. Points chooses the next fork. Chase, Side and Cab change the view. Controls opens lights, doors, trains, slow speed, VR comfort and FPS. Close the doors before starting. Transit → Rail works adds bridges, tunnels and monorail beams. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
       )
     },
     controls,
@@ -924,7 +936,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     status,
     action(k) {
       anchor = undefined
-      pendingRide = undefined
+      pendingCar = undefined
       entry.cancel()
       if (k.startsWith('stock-')) {
         design = engine(k.slice(6))[0]
@@ -1021,10 +1033,14 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
         } else info(model.reason)
         return
       }
-      if (k === 'rideTrain' || k === 'rideCar') {
-        const v = model.units.find((v) => v.kind === (k === 'rideTrain' ? 'track' : 'road'))
+      if (k === 'rideTrain' && !model.units.some((v) => v.kind === 'track')) {
+        info('Add a train first')
+        return
+      }
+      if (k === 'rideCar') {
+        const v = model.units.find((v) => v.kind === 'road')
         if (v) ride(v)
-        else info(k === 'rideTrain' ? 'Add a train first' : 'Add a car first')
+        else info('Add a car first')
         return
       }
       if (k === 'exit' || k === 'build' || k === 'auto' || k === tool) {
@@ -1058,6 +1074,14 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       hover = building
       if (hover < 0 && ground)
         hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
+      if (tool === 'rideTrain') {
+        if (down) {
+          const train = trainAt(ray)
+          if (train) ride(train.unit)
+          else info(hints.rideTrain)
+        }
+        return
+      }
       if (tool === 'use') {
         marker.visible = false
         if (down) {
@@ -1073,20 +1097,28 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
         if (down) {
           lastClickTool = -Infinity
           if (tool === 'auto') {
-            pendingRide = vehicleAt(ray)?.unit
-            if (!pendingRide && pick(ray)) return
-            if (!pendingRide && building >= 0) entry.start(building, plots.get(building)!.root.position)
+            const vehicle = vehicleAt(ray)
+            if (vehicle?.unit.kind === 'track') entry.start(vehicle.unit, vehicle.body.position)
+            else if (vehicle) pendingCar = vehicle.unit
+            else if (pick(ray)) return
+            else if (building >= 0) entry.start(building, plots.get(building)!.root.position)
           }
           anchor = ground?.clone()
         } else if (anchor) {
           // Allow a little hand tremor, but never enter while panning.
-          if (entry.plot >= 0 && building === entry.plot && ground && anchor.distanceTo(ground) < 0.45)
-            return
-          if (pendingRide && ground && anchor.distanceTo(ground) < 0.15) return
-          pendingRide = undefined
+          // A moving train stays selected by identity. Only the pointer's
+          // distance from the initial press matters, even if the train moves away.
+          if (
+            entry.target !== undefined &&
+            ground &&
+            anchor.distanceTo(ground) < 0.45 &&
+            (typeof entry.target !== 'number' || building === entry.target)
+          ) return
+          if (pendingCar && ground && anchor.distanceTo(ground) < 0.15) return
+          pendingCar = undefined
           entry.cancel()
           if (ground) zoom.dragTo(anchor.clone().sub(ground))
-        } else if (entry.plot >= 0 && building !== entry.plot) entry.cancel()
+        } else if (typeof entry.target === 'number' && building !== entry.target) entry.cancel()
         return
       }
       if (down && tool === 'grab' && pick(ray)) return
@@ -1140,9 +1172,9 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       anchor = undefined
       if (station?.active) return station.release()
       interior.release()
-      if (pendingRide) {
-        ride(pendingRide)
-        pendingRide = undefined
+      if (pendingCar) {
+        ride(pendingCar)
+        pendingCar = undefined
       }
       letGo()
       drag = -1
@@ -1184,7 +1216,8 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       const opening = entry.update()
       if (opening !== undefined) {
         anchor = undefined
-        enter(opening)
+        if (typeof opening === 'number') enter(opening)
+        else ride(opening)
         return
       }
       visitors.update(dt, time)

@@ -637,8 +637,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     },
     cityTouch(e: PointerEvent, ray: T.Ray) {
       if (mode !== 'city' || e.pointerType !== 'touch') return false
-      const hold = e.type === 'pointerdown' && !bar.hidden &&
-        (actions.some(([id, , on]) => id === 'grab' && on) || !!game?.cityInput?.canEnter(ray))
+      const hold =
+        e.type === 'pointerdown' && !bar.hidden ? game?.cityInput?.touchHold(ray) : undefined
       const handled = zoom?.touch(e, ray, hold)
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled

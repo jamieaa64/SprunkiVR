@@ -34,7 +34,7 @@ try {
     const map = city({ pack: resources('sprunki'), book, sound() {} }, zoom)
     zoom.show(true)
     const touch = (type, clientX, ray) =>
-      zoom.touch(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX }), ray, true)
+      zoom.touch(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX }), ray, 'grab')
     const step = (n) => {
       for (let i = 0; i < n; i++) map.update(1 / 60, { x: 0, z: 0 })
     }

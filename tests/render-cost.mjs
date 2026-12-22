@@ -130,6 +130,8 @@ try {
       await page.dblclick('#tool-auto')
       await click('tool-ride')
       await click('tool-rideTrain')
+      await page.mouse.click(447, 522)
+      await page.waitForSelector('#tool-exit', { state: 'attached' })
       await enter('Train ride')
     }
     await click('games')

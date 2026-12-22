@@ -3,7 +3,7 @@ import { vec } from './common'
 
 type Target = T.Object3D | T.Box3 | undefined
 
-export function entryRing(world: T.Group) {
+export function entryRing<T>(world: T.Group) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const c = canvas.getContext('2d')!
@@ -14,25 +14,28 @@ export function entryRing(world: T.Group) {
   ring.visible = false
   ring.renderOrder = 950
   world.add(ring)
-  let plot = -1,
+  let target: T | undefined,
+    position: T.Vector3,
     started = 0
   function cancel() {
-    plot = -1
+    target = undefined
     ring.visible = false
   }
-  function start(i: number, position: T.Vector3) {
-    plot = i
+  function start(value: T, origin: T.Vector3) {
+    target = value
+    position = origin
     started = performance.now()
-    ring.position.copy(position).y += 1.05
     ring.visible = true
   }
   function update() {
-    if (plot < 0) return
+    if (target === undefined) return
+    // A carriage keeps travelling while the player holds it.
+    ring.position.copy(position).y += 1.05
     const progress = (performance.now() - started) / 560
     if (progress >= 1) {
-      const i = plot
+      const value = target
       cancel()
-      return i
+      return value
     }
     c.clearRect(0, 0, 128, 128)
     c.beginPath()
@@ -60,8 +63,8 @@ export function entryRing(world: T.Group) {
     start,
     update,
     cancel,
-    get plot() {
-      return plot
+    get target() {
+      return target
     },
   }
 }

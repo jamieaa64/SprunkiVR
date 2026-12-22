@@ -1,3 +1,7 @@
+body[data-game='city'].arcade:not(.picking):has(#tool-rideTrain[aria-pressed='true']) #scene canvas {
+  cursor: var(--train-cursor, crosshair) !important;
+}
+
 /* A fingertip-sized dock. Only the tool faces consume pointer input. */
 body[data-game='city'].arcade:not(.picking) #tools {
   --slot: min(6.25vw, 88px);

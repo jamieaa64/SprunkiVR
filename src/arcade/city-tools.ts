@@ -351,7 +351,16 @@ export function cityButton(el: HTMLButtonElement, id: string, label: string, val
   name.textContent = label
   el.title = el.dataset.caption!.replace('\n', ' · ')
   el.setAttribute('aria-label', el.title)
-  el.replaceChildren(stamp(id.replace(/^award-/, '')), name)
+  const icon = stamp(id.replace(/^award-/, ''))
+  el.replaceChildren(icon, name)
+  if (id === 'rideTrain' && !document.body.style.getPropertyValue('--train-cursor')) {
+    const cursor = document.createElement('canvas')
+    cursor.width = cursor.height = 32
+    const c = cursor.getContext('2d')!
+    c.drawImage(icon, 9, 9, 23, 23)
+    c.drawImage(stamp('auto'), -2, 0, 20, 20)
+    document.body.style.setProperty('--train-cursor', `url(${cursor.toDataURL()}) 1 1, crosshair`)
+  }
   if (id === 'auto') {
     el.title = 'Click · Double-tap for Move, Grab, Use and Ride'
     el.setAttribute('aria-description', el.title)

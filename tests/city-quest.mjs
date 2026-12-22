@@ -153,6 +153,8 @@ async function ride(busy) {
   await click('city')
   await click('tool-travel')
   await click('tool-rideTrain')
+  assert.equal(await state('rideTrain'), 'true')
+  await page.mouse.click(441, 465)
   await click('tool-brake')
   await click('vr')
   await page.waitForFunction(() => window.session && session.renderState.baseLayer)
