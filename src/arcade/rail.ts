@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Parts } from './common'
-import { specification, steamPowered } from './rail-engines.mjs'
+import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
 import { depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network } from './valley.mjs'
 import { carriage, turntable } from './rail-car'
@@ -105,10 +105,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
   let previousYaw = 0, cut = true, snapped = false, head = 0
   let screenAspect = 1, screenFov = 76
   let waitForNeutral = false
-  let lever = false, axis = 0, pending = '', movement = 0
+  let lever = false, notch = 0, pending = '', movement = 0
   const eye = vec(), look = vec(), offset = vec(), direction = vec()
   const ray = new T.Ray(), aim = new T.Ray(), inverse = new T.Matrix4()
-  const coarse = matchMedia('(any-pointer: coarse)')
   const dev = () => !paired && document.body.classList.contains('dev-unlocked')
   const outside = () => mode === 'walk' && onPlatform(walker)
   const platform = () => outside() && trip.distance === 0 && trip.stage !== 'running' && trip.stage !== 'docking'
@@ -144,6 +143,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     confirm = false
   }
   document.addEventListener('sprunkivr:dev-off', lock)
+  function arrows(): Button[] {
+    return [
+      ['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
+      ['village', trip.junction ? 'Millbrook' : 'Village', trip.route > 0],
+    ]
+  }
   function controls(): Button[] {
     const back: Button = ['back', 'Back']
     if (menu === 'cheats' && dev()) return [
@@ -173,13 +178,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       if (platform() && synced) options.push(['stations', 'Stations'])
       if (aboard()) options.push(['pilot', trip.automatic ? 'Auto on' : 'Auto off', trip.automatic])
       if (synced) options.push(['depot', depotTitle])
-      if (canChoose()) options.push(['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
-        ['village', trip.junction ? 'Millbrook' : 'Village', trip.route > 0])
+      if (canChoose()) options.push(...arrows())
       if (centralStop() && !escalator) options.push(['lift', 'Lift to ' + otherLine()])
       return [...options, back]
     }
     if (menu === 'options') {
-      const options: Button[] = [['lights', 'Lights', lights],
+      const options: Button[] = [['lights', lights ? 'Lights on' : 'Lights off', lights],
         ['comfort', 'Comfort', comfort], ['fps', 'FPS', fps]]
       if (voice()) options.push(['voice', 'Announcements', spoken])
       if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
@@ -194,9 +198,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       const driving = mode === 'drive'
       if (driving && view) list.push(['horn', steamPowered(currentTrain()[0]) ? 'Whistle' : 'Horn'])
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
-      if (canChoose() && (trip.junction || driving || trip.automatic) && ['boarded', 'ready', 'running'].includes(trip.stage))
-        list.push(['route', trip.junction ? (trip.route < 0 ? '← Pine Hollow' : 'Millbrook →')
-          : trip.route < 0 ? '← Tunnel' : 'Village →'])
+      if (canChoose() && (!driving || view) && (trip.junction || driving || trip.automatic) &&
+        ['boarded', 'ready', 'running'].includes(trip.stage)) list.push(...arrows())
     }
     list.push(['line', 'Map & depot'])
     if (paired) list.push(['wave', 'Wave to ' + other, time < waveUntil])
@@ -251,9 +254,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     if (hall()) return 'Follow the signs or use the lift'
     if (paired && aboard() && !bothAboard()) return 'Waiting for ' + other + ' to board'
     if (crossing()) return 'Clear the doorway before closing the doors'
-    if (pad && mode === 'drive') return 'Left stick for power and brake · X doors · LT horn · RT camera'
+    if (pad && mode === 'drive') return time < seatedAt + 5 ? 'Nudge left stick to shift · X doors · LT horn · RT camera' : ''
     if (pad) return 'Left stick to move · Right to look · A to use · LB / RB to select'
-    const touch = coarse.matches
     if (outside()) return open() ? 'Walk in or tap the open doorway' :
       'Tap the train doors to open · Use the yellow terminal to travel'
     if (mode === 'walk') return coach() ? '0' + (coach() + 1) + ' · ' + coaches[coach()] + ' · Follow the signs to the cab'
@@ -270,11 +272,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     if (trip.stage === 'arrived' || trip.stage === 'waiting') return 'Open the doors for passengers'
     if (trip.dock) return 'Use Auto Dock to line up with the platform'
     if (trip.braking) return trip.braking === 'Stop' ? 'Brake for the platform' : 'Slow to ' + trip.braking
-    return touch ? 'Drag the lever up for power, down to brake' : 'Lever or W / S to drive · Release to coast'
+    return ''
   }
   function change(next: Mode, camera = 0) {
     if (next !== mode) {
       waitForNeutral = next !== 'walk'
+      notch = 0
       seatedAt = time
     }
     view = camera
@@ -282,17 +285,27 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     yaw = pitch = 0
     cut = true
     trackside = trip.distance + 12
-    axis = 0
     lever = false
     lock()
   }
   function togglePilot() {
     trip.action('pilot')
     if (trip.automatic) {
+      notch = 0
       rider.releasePower()
       if (mode === 'drive') waitForNeutral = true
     }
     flash(trip.automatic ? 'Autopilot on' : 'Manual control')
+  }
+  function selectNotch(value: number | undefined, initial = true) {
+    if (value === undefined) return
+    if (trip.automatic && !guest) togglePilot()
+    // Zero input also means hands off while Auto drives. Explicitly request
+    // neutral even if the last Auto change is still travelling to the guest.
+    if (guest && !value && (initial || notch !== 0)) request('coast')
+    const next = clamp(value, -2, 3)
+    if (next !== notch) sound(250 + next * 35, 140, 0.045)
+    notch = next
   }
   function localKey(r: T.Ray) {
     if (view || escalator) return ''
@@ -303,7 +316,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     }
     const i = coach()
     ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
-    return cabs[i].pick(ray, mode === 'drive', outside())
+    return cabs[i].pick(ray, mode === 'drive', outside(), canChoose())
   }
   function greet() {
     if (hall()) return false
@@ -428,7 +441,6 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       }
       pending = ''
       lever = false
-      axis = 0
       cut = true
       if (key === 'cheats' && !dev()) return
       if (key === 'back' && !menu) {
@@ -482,14 +494,14 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       return
     }
     if (menu === 'line' && key === 'pilot' && aboard()) lock()
-    if (menu === 'line') {
-      if (canChoose() && (key === 'tunnel' || key === 'village')) {
-        if (driver() === other) return flash(other + ' is driving')
-        if (guest) request(key)
-        else trip.action(key)
-      }
+    if ((!menu || menu === 'line') && (key === 'tunnel' || key === 'village')) {
+      if (!canChoose()) return
+      if (driver() === other) return flash(other + ' is driving')
+      if (guest) request(key)
+      else trip.action(key)
       return
     }
+    if (menu === 'line') return
     if (menu === 'options') {
       if (key === 'lights') {
         if (driver() === other) return flash(other + ' is driving')
@@ -540,7 +552,10 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       if ((key === 'seat0' || key === 'seat1') && peer[3] === key && coachAt(peer[1]) === coach())
         return flash(other + ' is sitting here')
       if (guest && railActions.includes(key)) {
-        if (key === 'stand' || (key === 'pilot' && mode === 'drive')) waitForNeutral = true
+        if (key === 'stand' || (key === 'pilot' && mode === 'drive')) {
+          notch = 0
+          waitForNeutral = true
+        }
         return request(key)
       }
     }
@@ -619,6 +634,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       if (stage !== trip.stage) sound(690, 950, 0.32)
       return
     }
+    if (key === 'coast') {
+      if (rider.role !== 'drive') return
+      rider.releasePower()
+      if (trip.automatic) togglePilot()
+      return
+    }
     if (key === 'drive' && (mode === 'drive' || rider.coach || !rider.aboard)) return
     if (mode === 'seat' && key === 'seat' + seat && rider.coach === coach()) return
     if (key === 'drive' && rider.role === 'walk' && trip.automatic) togglePilot()
@@ -692,7 +713,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
   }
   function cancel() {
     pending = ''
-    movement = axis = head = 0
+    movement = head = 0
     snapped = lever = false
     inputs.cancel()
   }
@@ -700,7 +721,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     world,
     get sky() { return below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return who + (paired ? ' · ' + role : '') + ' · ' + trip.line.name },
-    help: (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players must board to depart. Leave the cab to swap drivers. Step off together to change lines. ' : '') + 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Both players must step off first. At Sprunki Central, follow the Underground signs, press U, or open the map for the lift. Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Drive with the lever or W and S. Use H for the horn and X for doors.',
+    help: (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players must board to depart. Leave the cab to swap drivers. Step off together to change lines. ' : '') + 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Both players must step off first. At Sprunki Central, follow the Underground signs, press U, or open the map for the lift. Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.',
     controls, status, action, receive,
     ledger: () => [
       trip.mph + ' mph', 'Limit ' + trip.limit, (paired ? 'Host ' : '') + (synced ? '£' + trip.money : '…'),
@@ -709,7 +730,17 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     railInput: {
       get walking() { return mode === 'walk' && !menu && !escalator },
       get drag() { return lever },
-      key: inputs.key, cancel,
+      key(code, down) {
+        inputs.key(code, down)
+        if (!down || mode !== 'drive' || menu) return
+        // The shared movement axis also includes held keys. Count each press once.
+        if (code === 'KeyW' || code === 'ArrowUp') selectNotch(notch + 1)
+        else if (code === 'KeyS' || code === 'ArrowDown') selectNotch(notch - 1)
+        else if (code === 'KeyN') selectNotch(0)
+        else return
+        waitForNeutral = true
+      },
+      cancel,
       headset(viewer, turn) {
         direction.set(0, 0, -1).transformDirection(viewer)
         if (Math.hypot(direction.x, direction.z) > 0.1) head = Math.atan2(direction.x, -direction.z)
@@ -734,7 +765,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         aim.copy(r)
         lever = key === 'lever'
       }
-      if (lever) axis = cabs[0].power(ray)
+      if (lever) selectNotch(cabs[0].notch(ray), down)
     },
     release() {
       if (!lever && movement < 0.018 && pending) {
@@ -746,7 +777,6 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         } else if (!greet() && mode === 'seat') action('stand')
       }
       pending = ''
-      axis = 0
       lever = false
     },
     pan(dx, dy, x, y) {
@@ -775,7 +805,11 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         pitch = clamp(pitch + pad.pitch * dt * 1.6, -0.95, 1.1)
       }
       const x = clamp(input.x + pad.x, -1, 1), z = clamp(input.z + pad.z, -1, 1)
-      if (!z && !x) waitForNeutral = false
+      if (Math.abs(z) < 0.17 && !x) waitForNeutral = false
+      if (mode === 'drive' && !menu && !lever && !waitForNeutral && Math.abs(z) > 0.5) {
+        selectNotch(notch - Math.sign(z))
+        waitForNeutral = true
+      }
       if (mode === 'seat' && !menu && !waitForNeutral && (x || z)) action('stand')
       const heading = yaw + (vr ? head : 0)
       const c = Math.cos(heading), s = Math.sin(heading)
@@ -812,14 +846,15 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       if (paired && !guest) peer = escalator
         ? [stairX + 0.52, walker.z, rider.pose()[2], 'walk', false] : rider.pose()
       // A stick held to walk up to the cab should never launch the train.
-      const localPower = mode === 'drive' && !menu ? (lever ? axis : waitForNeutral ? 0 : z) : 0
+      const localPower = mode === 'drive' ? -leverEffort(notch) : 0
       const drive = paired && !guest && rider.role === 'drive' ? rider.power : localPower
       if (!guest && drive && trip.automatic) togglePilot()
       if (band.muted && announcement) silence()
       const leg = trip.leg, money = trip.money, previousDistance = trip.distance, line = trip.line
       if (guest) follow()
       else if (paired || (!shopping && menu !== 'line')) trip.update(dt, drive, bothAboard())
-      publish(dx, dz, localPower)
+      if (trip.leg !== leg) notch = 0
+      publish(dx, dz, trip.leg === leg ? localPower : 0)
       diagram.update(trip)
       if (!guest && money !== trip.money) save()
       if (paired && time < until && bothAboard() && message === 'Both players need to board') until = 0
@@ -850,7 +885,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       }
       const inCab = mode === 'drive' && !view && !shopping
       steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
-      cabs[0].update?.(design[0], trip, lights, inCab)
+      const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
+      cabs[0].update?.(design[0], trip, lights, inCab, position, canChoose())
       self(localPose(), !shopping && view >= 2, below(), dt, time)
       const sameSpot = mode === 'walk' && peer[3] === 'walk' &&
         Math.hypot(walker.x - peer[0], walker.z - peer[1]) < 0.56
@@ -874,7 +910,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
           peer[0] >= platformEdge ? 'Platform' : (peer[3] === 'walk' ? 'Coach ' : 'Seated · ') + (coachAt(peer[1]) + 1)
         hud.partner(partnerRole + ' ' + other, peer[4] ? 'Waving' : location)
       }
-      hud.update(hall() ? 'hall' : mode, synced ? trip.money : undefined, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store, coach() + 1, trip, outside(), aboard())
+      hud.update(hall() ? 'hall' : mode, synced ? trip.money : undefined, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store, coach() + 1, trip, outside(), aboard(), position)
     },
     camera(aspect, vr) {
       diagram.floating.visible = vr && menu === 'line'

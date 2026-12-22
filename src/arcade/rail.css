@@ -79,6 +79,7 @@ body[data-game='rail']:not(.picking) #game-bar {
   line-height: 1.8;
 }
 #rail-hud.over #rail-speed { background: #ae3346 }
+#rail-tips:empty { display: none }
 #rail-tips {
   bottom: max(13px, env(safe-area-inset-bottom));
   left: 50%;
@@ -122,6 +123,13 @@ body[data-game='rail']:not(.picking) #tools {
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 [data-game='rail'] #tools :is(#tool-stations,#tool-dock) { background: #75ebce }
+[data-game='rail'] #tools :is(#tool-tunnel, #tool-village, #tool-horn, #tool-lights) { min-width: 54px }
+[data-game='rail'] #tools :is(#tool-tunnel, #tool-village, #tool-lights)[aria-pressed=true] {
+  background: #75ebce;
+  color: #142a44;
+  box-shadow: inset 0 -4px #17917d;
+}
+[data-game='rail'] #tools :is(#tool-tunnel, #tool-village) svg { width: 28px; height: 28px; stroke-width: 3 }
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
@@ -336,7 +344,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-previous) {
 }
 #rail-hud[data-menu='line'] #rail-map { display: block }
 #rail-hud[data-menu='line'] :is(#rail-wallet, #rail-speed) { display: none }
-[data-game='rail'] #tools :is(#tool-tunnel,#tool-village)[aria-pressed=true] { background: #ffda81 }
 @media (max-height: 480px) {
   #rail-map { width: min(72vw, 80vh); top: 43% }
 }

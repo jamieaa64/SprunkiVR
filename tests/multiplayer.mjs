@@ -303,14 +303,21 @@ try {
   await shot(host, 'platform')
   await guest.keyboard.press('x')
   await status(guest, 'Ready for')
-  await guest.keyboard.down('w')
-  for (const p of [host, guest])
+  await guest.keyboard.press('w')
+  for (const p of [host, guest]) {
     await p.waitForFunction(() => +document.querySelector('#rail-speed strong').textContent > 2)
-  await guest.keyboard.up('w')
+    await wait(p, '#rail-hud[data-notch="1"]')
+  }
   await click(guest, 'tool-line')
   await click(guest, 'tool-pilot')
   await wait(host, '#rail-hud[data-pilot="true"]')
   await shot(guest, 'driving')
+  // Take over as soon as the host engages Auto, even before the guest
+  // receives the next frame. Choosing neutral twice must keep Auto off.
+  await guest.keyboard.press('n')
+  await guest.keyboard.press('n')
+  for (const p of [host, guest])
+    await wait(p, '#rail-hud[data-pilot="false"][data-notch="0"]')
   await click(guest, 'games')
   await wait(host, '#hop')
   console.log('Shared Rail transfers, waves, seats, driver handover, fares and guest driving passed')

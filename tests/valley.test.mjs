@@ -117,7 +117,7 @@ test('early docking keeps the speed bonus, a precise manual stop adds a bonus on
   }
 })
 
-test('letting go of the thumbstick coasts even after a latched Go tap', () => {
+test('selecting neutral coasts even after a latched Go tap', () => {
   const train = service()
   depart(train)
   train.update(0.05, -1)

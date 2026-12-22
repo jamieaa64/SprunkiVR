@@ -8,6 +8,15 @@ export const glyph: Record<string, string> = {
   lift: 'M3 3h18v18H3zM8 10l4-4 4 4M8 14l4 4 4-4',
   platform: 'M4 4h16v13H4zM4 11h16M8 14h1m6 0h1M8 17l-4 5m12-5 4 5',
   reverse: 'M7 3L2 8l5 5M2 8h12a6 6 0 0 1 0 12H9',
+  shut: 'M3 3h18v18H3zM12 3v18M7 8v3m10-3v3',
+  open: 'M2 3h5v18H2zM17 3h5v18h-5zM4.5 7v3m15-3v3',
+  dark: 'M3 3l18 18M9 5a6 6 0 0 1 8 8m-3 4H9l-1-2a6 6 0 0 1-1-7M10 21h4',
+  fastBrake: 'M5 5l7 6 7-6M5 13l7 6 7-6',
+  brake: 'M5 9l7 6 7-6',
+  neutral: 'M5 12h14',
+  go: 'M5 15l7-6 7 6',
+  faster: 'M5 11l7-6 7 6M5 19l7-6 7 6',
+  fastest: 'M5 8l7-5 7 5M5 15l7-5 7 5M5 22l7-5 7 5',
   doors: 'M5 4h14v16H5zM12 4v16M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3',
   cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
@@ -21,14 +30,11 @@ export const glyph: Record<string, string> = {
   voice: 'M2 8h5l12-5v15L7 13H2zM5 13l2 7h4l-2-6M22 8v5',
   comfort: 'M2 8q0-3 3-3h14q3 0 3 3v8q0 3-4 3h-2l-3-4h-2l-3 4H6q-4 0-4-3zM7 11h1m8 0h1',
   fps: 'M3 20V4m0 16h18M6 15l4-6 4 3 6-8',
-  go: 'M12 21V3M5 10l7-7 7 7',
-  brake: 'M12 3v18M5 14l7 7 7-7',
   horn: 'M3 9h5l7-5v16l-7-5H3zM18 9q3 3 0 6m2-9q6 6 0 12',
   stations: 'M5 5h14M5 12h14M5 19h14M2 5h.1M2 12h.1M2 19h.1',
   line: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   tunnel: 'M10 5l-7 7 7 7M3 12h18',
   village: 'M14 5l7 7-7 7M21 12H3',
-  route: 'M12 21v-7L4 5m0 6V5h6m2 9 8-9m-6 0h6v6',
   back: 'M5 5l14 14M5 19 19 5',
   previous: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
@@ -49,8 +55,11 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
+const iconOnly = (key: string) => ['previous', 'next', 'back', 'tunnel', 'village', 'horn', 'lights'].includes(key)
+
 function icon(key: string, label: string) {
   if (key.startsWith('paint')) return label.includes('Locked') ? 'lock' : 'tick'
+  if (key === 'lights' && label === 'Lights off') return 'dark'
   if (key === 'apply') return label.startsWith('Need') ? 'lock' : label.startsWith('Buy') ? 'buy' : 'tick'
   if (key === 'angle0' && label === 'Cab') return 'depot'
   return key
@@ -76,7 +85,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
   const top = ['line', 'cameras', 'cheats', 'options', 'wave'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
-  if (!top && !swatch && !['previous', 'next', 'back'].includes(key)) el.append(label)
+  if (!top && !swatch && !iconOnly(key)) el.append(label)
 }
 
 // Reuse the screen icons on the WebXR action strip.
@@ -92,15 +101,16 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
   c.stroke()
   if (path) {
     c.save()
-    c.translate(x + w / 2 - 20, 135)
-    c.scale(1.7, 1.7)
+    const size = iconOnly(key) ? Math.min(62, w - 12) : 41
+    c.translate(x + (w - size) / 2, iconOnly(key) ? 176 - size / 2 : 135)
+    c.scale(size / 24, size / 24)
     c.lineJoin = c.lineCap = 'round'
     c.lineWidth = 2
     c.stroke(new Path2D(path))
     c.restore()
   }
   c.font = '700 33px Fredoka, sans-serif'
-  c.fillText(label, x + w / 2, path ? 201 : 177, w - 18)
+  if (!iconOnly(key)) c.fillText(label, x + w / 2, path ? 201 : 177, w - 18)
   c.restore()
 }
 
@@ -153,7 +163,7 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
       partner.hidden = false
       write(partner, name + ' · ' + status)
     },
-    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean) {
+    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean, notch: number) {
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
@@ -166,6 +176,8 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu
       el.classList.toggle('over', mph > max)
+      if (el.dataset.notch !== String(notch)) el.dataset.notch = String(notch)
+      if (el.dataset.route !== String(trip.route)) el.dataset.route = String(trip.route)
       if (el.dataset.stage !== trip.stage) el.dataset.stage = trip.stage
       if (el.dataset.line !== trip.line.name) el.dataset.line = trip.line.name
       if (el.dataset.pilot !== String(trip.automatic)) el.dataset.pilot = String(trip.automatic)

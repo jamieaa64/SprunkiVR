@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { steamPowered } from './rail-engines.mjs'
+import { glyph } from './rail-hud'
 import { engine, fleet } from './railway.mjs'
 import { metres, type service } from './valley.mjs'
 
@@ -46,6 +47,7 @@ function surround(parent: T.Group, id: string) {
 // A single shared readout for the screen and headset. The texture is only
 // uploaded when a displayed value changes, with distance rounded on approach.
 export function instruments(train: T.Group) {
+  const pilot = new Path2D(glyph.pilot), manual = new Path2D(glyph.wave)
   const surrounds = fleet.map(([id]) => surround(train, id))
   const face = document.createElement('canvas')
   face.width = 384
@@ -127,7 +129,14 @@ export function instruments(train: T.Group) {
     c.strokeStyle = '#f13940'
     c.stroke()
     text(String(limit), 320, 241, 48, ink, 62)
-    text(automatic ? 'AUTO' : 'MAN', 65, 249, 37, classic ? ink : accent, 101)
+    c.save()
+    c.translate(37, 215)
+    c.scale(2.4, 2.4)
+    c.strokeStyle = classic ? ink : accent
+    c.lineWidth = 2
+    c.lineCap = c.lineJoin = 'round'
+    c.stroke(automatic ? pilot : manual)
+    c.restore()
     text(stations[next], 192, 348, 55, '#fff8e4', 370)
     const notice = trip.dock ? 'Dock' : braking === 'Stop' ? 'Brake' : braking ? '↓ ' + braking :
       stage === 'boarding' ? 'Boarding' : stage === 'leaving' ? 'Alighting' : stage === 'docking' ? 'Docking' :

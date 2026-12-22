@@ -11,6 +11,16 @@ const engines = {
   metro:    { mph: 49, pull: 1.68, brake: 2.56, coast: 0.11 },
 }
 
+// Signed notches run from full brake (-2) through coast (0) to full traction (3).
+const efforts = [-1, -0.5, 0, 0.45, 0.72, 1]
+export const leverEffort = notch => efforts[notch + 2]
+export const leverNotch = effort => Math.round(effort * (effort < 0 ? 2 : 3))
+export function manualLimit(mph, effort) {
+  if (effort === leverEffort(1)) return Math.min(25, Math.round(mph * 0.58))
+  if (effort === leverEffort(2)) return Math.min(35, Math.round(mph * 0.8))
+  return mph
+}
+
 export const handling = style => Object.hasOwn(engines, style) ? engines[style] : engines.electric
 export const steamPowered = style => style === 'steam' || style === 'wood'
 export const metres = 1.55

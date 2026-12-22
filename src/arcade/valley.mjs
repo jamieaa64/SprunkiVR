@@ -1,5 +1,5 @@
 import { relationships } from '../characters/catalog.mjs'
-import { handling, metres, perMph, stopDistance } from './rail-engines.mjs'
+import { handling, manualLimit, metres, perMph, stopDistance } from './rail-engines.mjs'
 export { metres }
 
 export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millbrook', 'Highbridge', 'Starfish Bay']
@@ -202,7 +202,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     const before = distance, previousLeg = leg
     effort = 0
     if (automatic && aboard) axis = pilot(dt)
-    // Keyboard and thumbstick power lasts only as long as the input.
+    // The driver supplies the selected lever setting continuously.
     if (stage === 'ready' && axis < -0.2) {
       stage = 'running'
       bonus = 0
@@ -227,11 +227,12 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
       if (!door) stage = 'ready'
     } else if (moving()) {
       effort = axis ? -axis : power
-      const top = engine.mph * perMph
+      const top = (automatic ? engine.mph : manualLimit(engine.mph, effort)) * perMph
       // A slower train can be selected on the move. Ease down to its
       // top speed while preserving manual braking and the current position.
       const acceleration = effort > 0 ? effort * engine.pull : effort < 0 ? effort * engine.brake : -engine.coast
-      const cap = Math.max(top, speed - engine.brake * dt)
+      const deceleration = effort > 0 && effort < 1 ? engine.brake * 0.35 : engine.brake
+      const cap = Math.max(top, speed - deceleration * dt)
       speed = Math.min(cap, Math.max(0, speed + acceleration * dt))
       distance += speed * dt
       if (mph() > limit() + 0.01) clean = false

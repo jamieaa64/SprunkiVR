@@ -5,7 +5,7 @@ const line = v => typeof v === 'boolean' || v === 'metro'
 export const destinations = ['valley', 'underground', 'metro'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const railActions = [
-  'board', 'exitTrain', 'doors', 'pilot', 'route', 'village', 'tunnel',
+  'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
   'transfer', 'lift', 'reverse', 'platform', 'wave', ...destinations,
 ]
