@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { access, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { promisify } from 'node:util'
@@ -13,6 +13,14 @@ export const releases = resolve(
   process.env.SPRUNKI_RELEASE_DIR || join(homedir(), data, 'SprunkiVR', 'releases'),
 )
 export async function revision() {
+  // A downloaded source archive has no revision. Do not accidentally report
+  // the commit of an unrelated repository that contains the unpacked folder.
+  try {
+    await access('.git')
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    return { branch: 'Source archive', commit: 'no Git', dirty: null }
+  }
   const [branch, commit, changes] = await Promise.all([
     git('branch', '--show-current'),
     git('rev-parse', 'HEAD'),

@@ -4,7 +4,7 @@ For the public website, follow the [hosting guide](hosting.md). For itch.io, bui
 
 ## Build a ZIP
 
-Install Node.js 22.12 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release.
+Install Node.js 22.12 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release. A source archive can build a ZIP, but its record shows **Source archive** and has no Git revision or change tracking.
 
 To package just the decorating counter, run
 

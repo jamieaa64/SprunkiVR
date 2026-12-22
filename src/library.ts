@@ -1,7 +1,7 @@
 import { devRequest, requiresPhase, warning, requestPermission } from './launcher-settings'
 import * as T from 'three'
 import { targets } from './targets.mjs'
-import { dashboardAddress } from './social/transport.mjs'
+import { dashboardAddress, localAddress } from './social/transport.mjs'
 import { shape } from './shape'
 import { createPortrait } from './characters'
 import type { Mode, Player } from './arcade/common'
@@ -84,12 +84,7 @@ export function library(
   const devSite =
     full &&
     !__ITCH__ &&
-    (preview ||
-      localDev ||
-      ['staging.sprunkivr.org', 'dev.sprunkivr.org', 'local.sprunkivr.org'].includes(
-        location.hostname,
-      ) ||
-      (location.hostname === '192.168.0.250' && location.port === '4443'))
+    (preview || localDev || (location.port === '4443' && localAddress(location.hostname)))
   let open = single || new URLSearchParams(location.search).get('game') !== 'vanilla'
   const permissions = book.permissions
   const available = !full ? 1 : deluxe ? 7 : 3
@@ -457,11 +452,7 @@ export function library(
     checking = false
     setDev(false)
     const ok = book.clearGameData()
-    if (
-      !ok ||
-      ((preview || ['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(location.hostname)) &&
-        message)
-    ) {
+    if (!ok || (preview && message)) {
       settingsMessage = !ok
         ? 'Some saves could not be cleared. Check browser storage.'
         : 'Preview sign-out unavailable. Reload to finish.'

@@ -140,3 +140,31 @@ test('the picker never sends the PIN and passes work once on exactly one origin 
     403,
   )
 })
+
+test('the optional headset bookmark is host-specific and cannot redirect to other origins', async () => {
+  const local = 'https://headset.example'
+  const settings = {
+    ...env,
+    SPRUNKI_LOCAL_HOST: 'headset.example',
+    SPRUNKI_LOCAL_ORIGIN: 'https://10.5.2.8:4443',
+  }
+  const visit = async (config, path = '/') => siteAccess(new Request(local + path), config)
+  assert.equal((await visit(env)).status, 303)
+  assert.equal((await visit({ ...settings, VERCEL_ENV: 'preview' })).status, 303)
+  const reply = await visit(settings, '/somewhere?mode=1')
+  assert.equal(reply.status, 307)
+  assert.equal(reply.headers.get('location'), 'https://10.5.2.8:4443/somewhere?mode=1')
+  assert.equal(
+    new URL((await visit(settings, '//untrusted.example')).headers.get('location')).host,
+    '10.5.2.8:4443',
+  )
+  for (const dest of [
+    undefined,
+    'https://example.org',
+    'http://10.0.0.1',
+    'https://127.0.0.1',
+    'https://u:p@192.168.1.1',
+    'https://10.1.1.1/path',
+  ])
+    assert.equal((await visit({ ...settings, SPRUNKI_LOCAL_ORIGIN: dest })).status, 503)
+})

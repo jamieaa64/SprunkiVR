@@ -1,14 +1,6 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "local.sprunkivr.org" }],
-      "destination": "https://192.168.0.250:4443/:path*",
-      "permanent": false
-    }
-  ],
   "headers": [
     {
       "source": "/((?!preview-unlock$).*)",
@@ -30,16 +22,6 @@
           "value": "camera=(), microphone=(), geolocation=(), xr-spatial-tracking=(self), fullscreen=(self)"
         }
       ]
-    },
-    {
-      "source": "/(.*)",
-      "has": [{ "type": "host", "value": "staging.sprunkivr.org" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/(.*)",
-      "has": [{ "type": "host", "value": "dev.sprunkivr.org" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ]
 }

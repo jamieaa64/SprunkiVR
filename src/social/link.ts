@@ -2,7 +2,7 @@ import { receiver } from './protocol.mjs'
 
 import { localAddress } from './transport.mjs'
 
-const local = localAddress(location.hostname, location.port)
+const local = localAddress(location.hostname)
 const relay = !local || new URLSearchParams(location.search).get('relay') === '1'
 type Invitation = {
   code?: string

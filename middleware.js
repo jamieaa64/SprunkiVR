@@ -1,15 +1,13 @@
 import { ipAddress, next } from '@vercel/functions'
 import { siteAccess } from './server/site-access.mjs'
+import { isPreview } from './server/preview-access.mjs'
 
 export const config = { runtime: 'nodejs' }
 
 export default async function middleware(request) {
-  const env = {
-    SPRUNKI_PUBLIC_HOSTS: 'sprunkivr.org',
-    SPRUNKI_PICKER_HOST: 'dev.sprunkivr.org',
-    SPRUNKI_PREVIEW_REPO: 'jamieaa64/SprunkiVR',
-    SPRUNKI_PREVIEW_TEMPLATE: 'sprunkivr-git-{branch}-jamie-abrahams-projects.vercel.app',
-    ...process.env,
-  }
-  return (await siteAccess(request, env, ipAddress(request))) ?? next()
+  const response = await siteAccess(request, process.env, ipAddress(request))
+  if (response) return response
+  if (isPreview(new URL(request.url), process.env))
+    return next({ headers: { 'X-Robots-Tag': 'noindex, nofollow' } })
+  return next()
 }

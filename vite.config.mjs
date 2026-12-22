@@ -9,7 +9,6 @@ import vercel from './vercel.json' with { type: 'json' }
 // Apply production restrictions to local tablet/Quest builds as well.
 // Development uses Vite's own style injection and HMR WebSocket.
 const headers = Object.fromEntries(vercel.headers[0].headers.map(({ key, value }) => [key, value]))
-const allowedHosts = ['local.sprunkivr.org']
 
 export default defineConfig(async ({ command, isPreview, mode }) => {
   const hosted = !!(process.env.VERCEL || process.env.VERCEL_ENV)
@@ -86,10 +85,9 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
         ],
       },
       strictPort: true,
-      allowedHosts,
       headers: { 'Permissions-Policy': headers['Permissions-Policy'] },
     },
-    preview: { headers, allowedHosts },
+    preview: { headers },
     build: { target: 'es2022' },
   }
 })
