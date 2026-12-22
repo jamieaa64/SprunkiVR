@@ -22,17 +22,17 @@ Check `git status -sb`, `git worktree list` and the latest GitHub `main` commit 
 
 ## When the user says “merge”
 
-Treat “merge” as a request to integrate the work. The user may be describing the outcome without choosing a Git command. Respect an explicitly requested strategy. Otherwise choose the method yourself. Ask about the intended destination only if the context leaves it unclear. A request to merge alone does not authorise deploying, force-pushing or deleting a branch.
+Treat “merge” as a request to integrate the work. The user may be describing the outcome without choosing a Git command. Respect an explicitly requested strategy. Otherwise choose the method yourself. Ask about the intended destination only if the context leaves it unclear. A request to merge alone does not authorise deploying, rewriting shared history or deleting a branch.
 
 Before acting, check the source and destination, local and GitHub tips, ancestry and whether anyone else or another checkout uses the work. Briefly tell the user which way the changes will flow, which method you chose, why it fits and whether commit IDs will change. For example, “I’ll fast-forward main to the tested feature commit because main has no newer changes. The commit ID you tested stays the same.”
 
 - **Already integrated.** If the destination contains the source commit, skip the integration step and report that it is up to date.
 - **Fast-forward when possible.** If the destination is an ancestor of the source, use `git merge --ff-only` in the destination checkout. This moves the branch to the existing commit without creating a merge commit.
-- **Diverged feature and main.** Update the feature first. Rebase the feature onto the latest verified `main` only when its commits are private, unpublished and unused elsewhere. Rebasing replays those commits with new IDs. If the work has been pushed, shared, deployed to staging or is in use elsewhere, merge `main` into the feature to preserve existing IDs. If unsure whether the work is private, prefer the merge.
+- **Diverged feature and main.** Update the feature first. Rebase the feature onto the latest verified `main` only when its commits are private, unpublished and unused elsewhere. Rebasing replays those commits with new IDs. If the work has been published, shared, deployed to staging or is in use elsewhere, merge `main` into the feature to preserve existing IDs. If unsure whether the work is private, prefer the merge.
 - **Finish the integration.** After a rebase or merge, resolve any conflicts and retest the combined feature revision. If the requested destination is `main`, recheck both tips and fast-forward `main` to that exact commit. If `main` moved again, reassess before proceeding.
 - **When staging is the destination.** Fast-forward to the tested feature commit when possible. If histories diverge, follow [the shared preview checklist](#switch-the-shared-preview) for a forward-only snapshot. Never rebase `main` or `staging`, or merge staging history back into a feature or `main`.
 
-Afterwards, report the resulting branch and commit, what was tested and what remains local. Give the user the exact push command for any requested publication.
+Afterwards, report the resulting branch and commit, what was tested and what remains local.
 
 ## Find the right owner
 
@@ -56,7 +56,7 @@ Read the instructions along the path to each file you edit. Use [the developer g
 
 ## Test and commit
 
-Use `npm ci` in a fresh checkout. Run `npm test`, `npm run build` and the [relevant browser checks](tests/AGENTS.md). Report the commands run and distinguish Chrome, emulated VR and physical headset checks. Inspect the staged diff. Use plain `git add <paths> && git commit` with a descriptive subject and detailed bullets explaining the request, approach, reasons and verification. Give the user exact commands for pushes and other authenticated operations. Never request a password or store a secret in the repository.
+Use `npm ci` in a fresh checkout. Run `npm test`, `npm run build` and the [relevant browser checks](tests/AGENTS.md). Report the commands run and distinguish Chrome, emulated VR and physical headset checks. Inspect the staged diff. Use plain `git add <paths> && git commit` with a descriptive subject and detailed bullets explaining the request, approach, reasons and verification. Never request a password or store a secret in the repository.
 
 ## Switch the local Quest build
 
@@ -67,13 +67,13 @@ Prepare the selected checkout first. Identify the current listener on 4443 and i
 Follow [the hosting checklist](docs/hosting.md#switch-the-shared-preview). Keep the dev domain and Preview secrets assigned to `staging` when switching features. Leave DNS, production and the local headset redirect alone.
 
 1. Check the clean feature checkout, tested commit and current GitHub `staging` tip. Record the working deployment for rollback. Verify Preview variable scopes without printing values.
-2. Give the user the exact push command for the tested revision. Leave the feature branch’s upstream intact. If histories diverge, prepare a forward-only snapshot as described in the guide. Never force-push over another tester’s work.
+2. Keep the feature branch’s upstream intact. If histories diverge, prepare a forward-only snapshot as described in the guide. Preserve other testers’ work.
 3. Match the GitHub `staging` commit, ready Vercel deployment and dev alias. Verify the PIN prompt signed out and let the user sign in. Confirm production still opens publicly and the local headset bookmark still redirects.
 
 ## Release and retire
 
-Only release when requested. Follow the integration strategy above to fast-forward `main` to the tested feature revision in its checkout. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
+Only release when requested. Follow the integration strategy above to fast-forward `main` to the tested feature revision in its checkout. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
 
 Use the [cleanup checklist](docs/hosting.md#clean-up-a-finished-branch). Retain `staging` and its domain when retiring a feature. Keep the previous working preview available for rollback.
 
-Check local and GitHub ancestry, open pull requests, branch assignments, running servers and every affected worktree, including untracked files. Never discard another chat’s changes. Retire completed branches and unused worktrees when requested. Use safe deletion and give the user the exact authenticated commands. Report what remains and why.
+Check local and GitHub ancestry, open pull requests, branch assignments, running servers and every affected worktree, including untracked files. Never discard another chat’s changes. Retire completed branches and unused worktrees when requested. Use safe deletion. Report what remains and why.
