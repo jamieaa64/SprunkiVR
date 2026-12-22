@@ -42,7 +42,7 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
     const { id, rail } = platform
     const dx = col(rail) - col(id)
     const dz = row(rail) - row(id)
-    const along = place ? 0.26 : -0.26
+    const along = place < 0 ? 0 : place ? 0.26 : -0.26
     return { x: col(id) + 0.24 * dx - along * dz, z: row(id) + 0.24 * dz + along * dx }
   }
 
@@ -92,16 +92,38 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
     return true
   }
 
+  // Visitors share seats with commuters, but even in the cab they ride
+  // until the next arrival. They have no driver timer, job or household.
+  const visitors = new Set()
+  function hasSeat(v, seat) {
+    if (seat === 0) return true
+    if (v.kind !== 'track' || (seat !== 1 && seat !== 2)) return false
+    const at = v.history[seat - 1]
+    return at !== undefined && at !== v.to
+  }
   function vacant(v, seat) {
-    if (!Number.isInteger(seat) || seat < 0 || seat > 2) return false
-    if (
-      seat &&
-      (v.kind !== 'track' ||
-        v.history[seat - 1] === undefined ||
-        v.history[seat - 1] === v.to)
-    )
-      return false
+    if (!hasSeat(v, seat)) return false
+    for (const guest of visitors) if (guest.ride === v && guest.seat === seat) return false
     return !workers.some((w) => w.ride === v && w.seat === seat)
+  }
+  function boardVisitor(v, seat) {
+    if (v.kind !== 'track' || !units.includes(v) || !vacant(v, seat)) return
+    const ticket = {
+      ride: v,
+      seat,
+      exitSpot: /** @type {ReturnType<typeof queueSpot> | null} */ (null),
+      leave(platform = undefined) {
+        if (!visitors.delete(ticket)) return
+        ticket.ride = null
+        if (platform) ticket.exitSpot = queueSpot(platform, seat - 1)
+      },
+    }
+    visitors.add(ticket)
+    return ticket
+  }
+  function checkVisitors() {
+    for (const ticket of visitors)
+      if (!units.includes(ticket.ride) || !hasSeat(ticket.ride, ticket.seat)) ticket.leave()
   }
 
   function board(w, v, seat) {
@@ -132,6 +154,7 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
   function arrive(v) {
     const here = stops.get(v.at)
     if (!here) return
+    for (const guest of visitors) if (guest.ride === v) guest.leave(here[0])
     for (const w of workers) if (w.ride === v && w.seat) leave(w, here[0])
     v.platform = v.at
     v.dwell = 2
@@ -156,6 +179,8 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
     commute,
     cancel,
     vacant,
+    boardVisitor,
+    checkVisitors,
     board,
     leave,
     arrive,

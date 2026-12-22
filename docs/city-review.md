@@ -22,6 +22,10 @@ The production build still includes about 1 MB of JavaScript before compression.
 - [Invitation handling](../server/invitations.mjs) now checks the exact origin, operation, allowed fields and message size in bytes before opening a store transaction. Hosted invitations accept only the relay format. This follows the [OWASP REST input validation guidance](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#input-validation). The private approval tokens still authorise room actions.
 - The create and join rate limiter lives in each server process. Multiple Vercel instances do not share that counter. Review provider-level rate limits and spending alerts before a wider public launch. No hosting or billing settings changed in this pass.
 
+## Future railway work
+
+Multiple trains can currently overlap. Plan collision handling for trains sharing a line, approaching a junction from different directions or waiting at a station. Account for the whole train, including the last carriage, when deciding whether the track is clear.
+
 ## Adding content
 
 Keep existing [tile IDs](../src/arcade/town.mjs) and [prize order](../src/arcade/city-goals.mjs) stable. Prices, places and ranges live in [districts](../src/arcade/districts.mjs). Each new [attraction](../src/arcade/city-attractions.ts) shares geometry and has one independently animated group. The cover uses the in-game models. Regenerate it with `node scripts/arcade-portraits.mjs --city-only`.

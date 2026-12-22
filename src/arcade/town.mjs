@@ -314,6 +314,7 @@ export function town(saved, pack = 'sprunki') {
         v.fraction = 0
       }
     }
+    trains.checkVisitors()
     if (rail || type === 'track') refreshLine(i)
     if (rail || type === 'track' || type === 'station') trains.rebuild()
     // Roads and rails do not change home, job or leisure assignments.
@@ -536,6 +537,7 @@ export function town(saved, pack = 'sprunki') {
   }
   function step(dt) {
     units.forEach((v) => drive(v, dt))
+    trains.checkVisitors()
     tax = grant = 0
     clock += dt
     if (clock >= day) {
@@ -744,6 +746,7 @@ export function town(saved, pack = 'sprunki') {
       return Math.ceil(day - clock)
     },
     step,
+    boardVisitor: trains.boardVisitor,
     queueSize: trains.queueSize,
     platformSide: trains.platformSide,
     travel,
