@@ -27,6 +27,13 @@ export interface Game {
     turn: (angle: number) => void
     touchHold: (ray: T.Ray) => 'train' | 'building' | 'grab' | undefined
   }
+  readonly railInput?: {
+    walking: boolean
+    key: (code: string, down: boolean) => void
+    headset: (viewer: T.Matrix4, turn: number) => void
+    cancel: () => void
+    drag: boolean
+  }
   readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
@@ -43,7 +50,7 @@ export interface Game {
   xpProgress?: () => number
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
-  pan?: (dx: number, dy: number) => void
+  pan?: (dx: number, dy: number, x: number, y: number) => void
   release?: (seat?: number) => void
   pack?: () => number[]
   apply?: (frame: number[]) => void
@@ -68,6 +75,20 @@ export type Parts = {
 }
 export const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 export const clamp = T.MathUtils.clamp
+
+// Grab the scenery. Measure the angle between the old and new screen rays,
+// so dragging back retraces the turn at every aspect ratio and field of view.
+export function dragLook(dx: number, dy: number, x: number, y: number, aspect: number, fov: number) {
+  const height = 2 * Math.tan(T.MathUtils.degToRad(fov / 2))
+  const width = height * aspect
+  x -= 0.5
+  y -= 0.5
+  return {
+    yaw: Math.atan(x * width) - Math.atan((x + dx) * width),
+    pitch: Math.atan((y + dy) * height) - Math.atan(y * height),
+  }
+}
+
 export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
   const g = new T.Group()
   parent.add(g)

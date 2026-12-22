@@ -234,6 +234,17 @@ try {
       const sign = get('Help wanted sign')
       check(!!sign === (kind === 'shop'), 'only the bakery offers a decorating job')
       if (sign) {
+        for (const aspect of [390 / 844, 16 / 9]) {
+          const before = home.camera(aspect, false)
+          aim(sign.position, true, before.eye)
+          // A slow swipe made of tiny deltas must not tap the sign.
+          for (let i = 0; i < 20; i++) home.pan(0.005, 0, 0.5 + i * 0.005, 0.5)
+          check(home.camera(aspect, false).look.x < before.look.x, 'drag right turns left')
+          home.pan(-0.1, 0, 0.6, 0.5)
+          home.release()
+          check(home.camera(aspect, false).look.distanceTo(before.look) < 1e-6, 'drag back restores direction')
+          check(bakeryVisits === 0, 'drag past the sign without starting work')
+        }
         aim(sign.position)
         home.release()
         check(bakeryVisits === 1, 'tapping the bakery sign')

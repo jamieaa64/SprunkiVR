@@ -1190,9 +1190,9 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
         }
       }
     },
-    pan(dx, dy) {
+    pan(dx, dy, x, y) {
       if (station?.active) return
-      if (interior.room.visible) interior.pan(dx, dy)
+      if (interior.room.visible) interior.pan(dx, dy, x, y)
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {

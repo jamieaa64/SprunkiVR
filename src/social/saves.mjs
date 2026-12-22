@@ -203,6 +203,7 @@ const sections = {
   dino: ({ dinoMix, sound }) => ({ dinoMix, sound }),
   hop: ({ hop, run }) => ({ hop, run }),
   blaster: ({ blaster, gold, kit, album }) => ({ blaster, gold, kit, xp: album.xp }),
+  rail: ({ rail }) => rail ?? {},
   city: ({ town, cityNames }) => ({ city: town && packTown(town), cityNames }),
 }
 const key = (i, section) => 'sprunkivr_p' + i + (section === 'profile' ? '' : '_' + section)
@@ -294,6 +295,7 @@ export function profiles(doc = document, target = '') {
     const hop = game('hop')
     const blaster = game('blaster')
     const city = game('city')
+    const rail = game('rail')
     return {
       album: readAlbum({ ...raw?.album, xp: blaster.xp }),
       gold: integer(blaster.gold, 0, 999999) ? blaster.gold : 0,
@@ -302,6 +304,9 @@ export function profiles(doc = document, target = '') {
       dinoMix: validMix(dino.dinoMix) ? dino.dinoMix : cast.map(() => home),
       sound: soundModes.includes(dino.sound) ? dino.sound : soundModes[0],
       town: readTown(i, city.city),
+      ...(integer(rail.balance, 0, 999999) && integer(rail.paint, 0, 2)
+        ? { rail: { balance: rail.balance, paint: rail.paint, unlocked: rail.unlocked === true } }
+        : {}),
       hop: integer(hop.hop, 0, campaignDistance) ? hop.hop : 0,
       ...(validRun(hop.run) ? { run: hop.run } : {}),
       kit: readKit(blaster.kit),
@@ -535,6 +540,11 @@ export function profiles(doc = document, target = '') {
       if (run) list[active].run = run.slice()
       else delete list[active].run
       return persist('hop')
+    },
+    saveRail(balance, paint, unlocked) {
+      if (!integer(balance, 0, 999999) || !integer(paint, 0, 2)) return false
+      list[active].rail = { balance, paint, unlocked: unlocked === true }
+      return persist('rail')
     },
     best(mode, n) {
       if ((mode === 'hop' || mode === 'blaster') && n > list[active][mode]) {

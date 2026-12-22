@@ -165,6 +165,17 @@ Spelling **sprunkidev** in **Players → Change name** opens the same PIN check,
 
 Simon Says words stay on this device. The Cheat tools keypad sends the PIN to this site for verification. Missed lists are shared across profiles in this browser for this site. The HTTP tablet address, HTTPS headset address and hosted site each have separate lists. If browser storage is blocked, the missed lists last until reload.
 
+## Sprunki Rail
+
+Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or choose **Step aboard**. The yellow line, platform ends, seats, windows and cab partition limit walking. The train waits if you are outside or in the doorway. You can step off at either station.
+
+- Choose a gold seat to sit. Turn the red **Auto** switch on the cab door green to let the train handle departures, speed limits, stops and boarding. Tap a passenger to wave.
+- Select **Drive** on the cab door to take over. After boarding, close the doors, then drag the gold lever up for power or down to brake. Let go to coast. Choose the tunnel or village before the fork. Slow down near the platform and choose **Auto Dock** if you stop a little early or late.
+- Select the camera while seated or driving to change views. Drag the scenery to look around. Dragging right turns your view left, just like inside a City shop. Choose **Stand up** to walk again.
+- On a keyboard use WASD or arrows to walk, Q/E to turn, F to use what you face and Space for the suggested action. Use R for Auto, C for camera, B to stand, X for doors, H for horn, V for the fork and W/S for power and brake.
+- On touchscreens use the movement stick and drag elsewhere to look. On a standard controller use the left stick for walking or driving, right stick to look, A to select, B to go back and the shoulder buttons to browse actions. In VR use the left stick, right stick snap turns and point and select with the controller.
+- Earn fares and bonuses for keeping to speed limits and stopping accurately. Choose **Options → Train colour** to change the paint. With Cheat tools unlocked, expand **Cheats** to see planned features, add £1,000 or unlock all colours. **Reset everything** asks for confirmation and clears only this player’s Rail progress.
+
 ## Sprunki City
 
 A new city starts with three Sprunkis, $135, a car and a train. The top bar shows the budget, the next tax payment and what the town needs. Each new arrival needs a bed, a job and somewhere to have fun near home. Try **Fun → Fountain** just to the right of the lower left house. Watch for yellow rings around the homes it will reach. That spot can attract a sixth resident and open the first land sale.

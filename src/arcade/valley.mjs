@@ -66,24 +66,33 @@ export function conversations(random = Math.random) {
 
 // Distances are measured from the current platform. Rebase at each arrival
 // so the scene can run indefinitely without accumulating large coordinates.
-export function service() {
+export function service(balance = 0) {
   let leg = 0, distance = 0, speed = 0, power = 0, route = -1
-  let stage = 'waiting', door = 0, transfer = 0, money = 0
+  let stage = 'waiting', door = 0, transfer = 0, money = balance
   let clean = true, accurate = false, bonus = 0
+  let automatic = false, dwell = 0
+  function credit(amount) {
+    money = Math.min(999999, money + amount)
+  }
   const limit = () => distance < 85 || distance > span - 100 ? 25 : 45
   const mph = () => speed * metres / 0.44704
   const moving = () => stage === 'running'
   const canDock = () => moving() && Math.abs(span - distance) <= 20 && speed < 2
   function arrive() {
     bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
-    money += bonus
+    credit(bonus)
     leg++
     distance = speed = power = transfer = 0
     stage = 'arrived'
   }
   function action(key) {
+    if (key === 'pilot') {
+      automatic = !automatic
+      dwell = power = 0
+    }
     if (key === 'doors') {
       if (stage === 'waiting' || stage === 'arrived') stage = 'opening'
+      else if (stage === 'ready') stage = 'reopening'
       else if (stage === 'boarded') stage = 'closing'
     }
     if (key === 'go' && stage === 'ready') {
@@ -103,7 +112,32 @@ export function service() {
     if (distance < fork && (key === 'tunnel' || key === 'village'))
       route = key === 'tunnel' ? -1 : 1
   }
-  function update(dt, axis = 0) {
+  // Autopilot uses the same doors and docking rules as the driver. Slow
+  // down before the speed restriction, then approach the stop at walking pace.
+  function pilot(dt) {
+    if (stage === 'waiting' || stage === 'arrived' || stage === 'boarded') {
+      dwell += dt
+      if (dwell >= (stage === 'boarded' ? 3 : 0.85)) action('doors')
+      return 0
+    }
+    dwell = 0
+    if (stage === 'ready') action('go')
+    if (!moving()) return 0
+    const left = span - distance
+    if (left <= 2 && canDock()) {
+      action('dock')
+      return 0
+    }
+    const restricted = 24 * 0.44704 / metres
+    const target = Math.min(
+      (limit() - 1) * 0.44704 / metres,
+      Math.sqrt(restricted ** 2 + Math.max(0, left - 105) * 2.5),
+      Math.sqrt(Math.max(0, left - 1) * 2.6),
+    )
+    return Math.max(-1, Math.min(1, (speed - target) * 3))
+  }
+  function update(dt, axis = 0, aboard = true) {
+    if (automatic && aboard) axis = pilot(dt)
     // Keyboard and thumbstick power lasts only as long as the input.
     if (stage === 'ready' && axis < -0.2) {
       stage = 'running'
@@ -111,9 +145,9 @@ export function service() {
       clean = true
     }
     if (axis && moving()) power = 0
-    if (stage === 'opening') {
+    if (stage === 'opening' || stage === 'reopening') {
       door = Math.min(1, door + dt * 1.4)
-      if (door === 1) stage = leg ? 'leaving' : 'boarding'
+      if (door === 1) stage = stage === 'reopening' ? 'boarded' : leg ? 'leaving' : 'boarding'
     } else if (stage === 'boarding' || stage === 'leaving') {
       transfer += dt
       if (transfer >= 4.8) {
@@ -121,7 +155,7 @@ export function service() {
         if (stage === 'leaving') stage = 'boarding'
         else {
           stage = 'boarded'
-          money += 20
+          credit(20)
         }
       }
     } else if (stage === 'closing') {
@@ -138,7 +172,7 @@ export function service() {
       if (!speed) {
         power = 0
         if (Math.abs(distance - span) * metres <= 2) {
-          accurate = true
+          accurate = !automatic
           arrive()
         }
       }
@@ -149,7 +183,8 @@ export function service() {
     }
   }
   return {
-    action, update,
+    action, update, credit,
+    get automatic() { return automatic },
     get leg() { return leg },
     get stage() { return stage },
     get door() { return door },

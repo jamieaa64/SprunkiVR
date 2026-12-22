@@ -128,9 +128,9 @@ export const targets = /** @type {const} */ ({
     guide: describe && {
       kind: 'Train simulator',
       animations: [...greetings, 'talk'],
-      intro: 'Open the doors and take your passengers through the valley.',
+      intro: 'Step aboard the Valley Line and choose a seat or drive the train.',
       detail:
-        'Close the doors to depart. Choose the tunnel or the village, brake at the platform and use Auto Dock to line up. Switch cameras to meet the passengers.',
+        'Turn on Auto to ride as a passenger. Select the cab door to drive, close the doors and push the lever forward. Choose the tunnel or the village and brake for the platform.',
       source: 'arcade/rail.ts',
       test: 'rail',
     },

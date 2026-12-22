@@ -261,6 +261,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
+        else if (mode === 'rail') railway!.railButton(el, id, label)
         else {
           el.textContent = label
           if (price) {
@@ -283,6 +284,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     game?.release?.()
   }
   function resetInput() {
+    game?.railInput?.cancel()
     keys.clear()
     feedback?.clear()
     motion?.reset()
@@ -333,11 +335,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       document.body.classList.contains('picking')
     )
       return
+    if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
+    if (!e.repeat) game.railInput?.key(e.code, true)
     keys.add(e.code)
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code)
+    game?.railInput?.key(e.code, false)
+  })
   function select(m: Mode, who: Player, pack?: Parts['pack']) {
     stop()
     mode = m
@@ -400,6 +407,14 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         padZ = pad(src.gamepad?.axes[3])
       }
       if (mode !== 'city' && src.gamepad?.buttons[4]?.pressed) trigger = true
+    }
+    if (game?.railInput) {
+      const pose = frame.getViewerPose(space)
+      if (!pose) return resetInput()
+      const right = sources.find(s => s.handedness === 'right' && !s.hand)?.gamepad
+      viewer.fromArray(pose.transform.matrix)
+      game.railInput.headset(viewer, pad(right?.axes[2]))
+      return
     }
     const city = game?.cityInput
     if (!city || !motion) return
@@ -485,7 +500,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         feedback?.show(id, key ? undefined : game.cityInput.target(ray))
       }
     }
-    if (key && !(game.cityInput && pointer === id && !down)) {
+    if (key && !((game.cityInput || game.railInput?.drag) && pointer === id && !down)) {
       if (down && key !== '-') {
         if (key === 'left' || key === 'right') {
           if (pointer !== undefined && pointer !== id) return
@@ -518,6 +533,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
+      if (lost) game?.railInput?.cancel()
       release()
     }
   }
@@ -533,7 +549,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
             ? 'xz'
             : 'x'
           : undefined
-    stick.show(xr ? undefined : axis)
+    stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     const input = {
       x: T.MathUtils.clamp(
@@ -648,8 +664,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
     },
-    pan(id: number, dx: number, dy: number) {
-      if (pointer === id) game?.pan?.(dx, dy)
+    pan(id: number, dx: number, dy: number, x: number, y: number) {
+      if (pointer === id) game?.pan?.(dx, dy, x, y)
     },
     up,
     clearHover: () => feedback?.clear(),

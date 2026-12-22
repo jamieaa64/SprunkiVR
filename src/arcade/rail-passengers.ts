@@ -63,7 +63,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
       const outside = role === 1
       const leaving = arriving && stage === 'leaving'
       const boarding = role === 0 && stage === 'boarding'
-      const riding = role === 0 && ['boarded', 'closing', 'ready', 'running', 'docking'].includes(stage)
+      const riding = role === 0 && ['boarded', 'closing', 'ready', 'reopening', 'running', 'docking'].includes(stage)
       const seated = riding || (arriving && (stage === 'arrived' || stage === 'opening'))
       const gone = role === 2 && !seated && !leaving
       root.visible = outside ? span - distance < 55 : !gone || (arriving && distance < 35)
@@ -74,7 +74,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
       const parent = riding ? train : world
       if (root.parent !== parent) parent.add(root)
       const side = seat % 2 ? 1 : -1
-      const row = seat < 2 ? -1 : 1
+      const row = seat < 2 ? 1.59 : 2.94
       // Stagger the queue. Everybody passes the same threshold, then turns
       // down the aisle before sliding into their own reserved seat.
       const progress = clamp((transfer - seat * 0.82) / 2.3, 0, 1)
@@ -85,7 +85,7 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
       const walk = t > 0 && t < 1
       const stride = walk ? Math.sin(time * 12) : 0
       const x = 2.25 * Math.max(0, 1 - t / 0.56) + queue * (seat * 0.52 + (arriving ? 1 : 0)) + sit * side * 0.54
-      const z = queue * (arriving ? -1 : 1) * (0.75 + seat * 0.8) + row * aisle * 1.59
+      const z = queue * (arriving ? -1 : 1) * (0.75 + seat * 0.8) + row * aisle
       const place = walk ? '' : t === 1 ? 'seat' : arriving ? 'exit' : outside ? '' : 'queue'
       if (actor.place !== place) {
         actor.move = ''
@@ -101,11 +101,11 @@ export function passengers(world: T.Group, train: T.Group, pack: Parts['pack']) 
     for (const { actor: a, root, gesture, seat } of riders) {
       if (!root.visible) continue
       const b = a.partner
-      let yaw = a.place === 'seat' ? (seat % 2 ? -0.98 : 0.98) : -1.95
+      let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
       if (!a.place && stage === 'leaving') yaw = 1.65
       if (a.move && b && b.place === a.place)
         yaw = Math.atan2(b.x - a.x, b.z - a.z)
-      else if (a.move && !b) yaw = a.place === 'seat' ? (seat % 2 ? -0.55 : 0.55) : 2.02
+      else if (a.move && !b) yaw = a.place === 'seat' ? (seat % 2 ? -2.85 : 2.85) : 2.02
       root.rotation.y += Math.atan2(Math.sin(yaw - root.rotation.y), Math.cos(yaw - root.rotation.y)) *
         (1 - Math.exp(-dt * 8))
       gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))

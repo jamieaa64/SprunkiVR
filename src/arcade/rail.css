@@ -1,18 +1,144 @@
-[data-game='rail'] #game-bar {
-  max-width: 66vw;
-  gap: 1vw;
-  font-size: clamp(13px, 1.45vw, 22px);
+body[data-game='rail']:not(.picking) #game-bar {
+  top: max(2.2vh, env(safe-area-inset-top));
+  left: 2.3vw;
+  display: grid;
+  gap: 2px;
+  background: #162d46f5;
+  color: white;
+  padding: 10px 18px;
+  border: 0;
+  border-left: 6px solid #4de1bf;
+  border-radius: 12px;
+  box-shadow: 0 3px 10px #15213933;
+  max-width: 47vw;
+  font-size: clamp(14px, 1.38vw, 21px);
+}
+[data-game='rail'] #game-title {
+  color: #74ebd3;
+  font-size: .76em;
+  text-transform: uppercase;
+  letter-spacing: .13em;
 }
 [data-game='rail'] #score { white-space: normal }
+[data-game='rail'] #city-ledger { display: none }
+.picking #rail-hud { display: none }
+#rail-hud {
+  position: fixed;
+  inset: 0;
+  color: #fffefa;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#rail-wallet, #rail-speed, #rail-tips, #rail-todo {
+  position: absolute;
+  background: #162d46f2;
+  box-shadow: 0 3px 12px #10294038;
+  border-radius: 13px;
+}
+#rail-wallet, #rail-speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  padding: 7px 12px;
+}
+#rail-wallet {
+  right: 2.5vw;
+  top: calc(max(2.2vh, env(safe-area-inset-top)) + 66px);
+  font-size: clamp(16px, 1.5vw, 22px);
+}
+#rail-wallet b {
+  color: #694521;
+  background: #ffcf49;
+  border-radius: 50%;
+  border: 2px solid #ffed9f;
+  text-align: center;
+  width: 1.35em;
+  line-height: 1.15;
+}
+#rail-speed {
+  left: 2.3vw;
+  top: calc(max(2.2vh, env(safe-area-inset-top)) + 78px);
+  font-size: clamp(16px, 1.5vw, 23px);
+}
+#rail-speed strong { font-size: 1.95em; line-height: 1; min-width: 1.1em; text-align: center }
+#rail-speed span { font-size: .8em; color: #c9dce6 }
+#rail-speed b {
+  min-width: 2.25em;
+  height: 2.25em;
+  background: #fff;
+  border: .22em solid #ef3647;
+  border-radius: 50%;
+  color: #131b28;
+  text-align: center;
+  line-height: 1.8;
+}
+#rail-hud.over #rail-speed { background: #ae3346 }
+#rail-tips {
+  bottom: max(13px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
+  padding: 5px 13px;
+  font-size: clamp(12px, 1.22vw, 17px);
+}
+#rail-todo {
+  left: 50%;
+  top: 45%;
+  width: min(365px, 93vw);
+  transform: translate(-50%, -50%);
+  background: #fffbee;
+  color: #163051;
+  padding: 18px;
+  font-size: clamp(14px, 1.45vw, 18px);
+  border: 3px solid;
+}
+#rail-todo ul { padding-left: 22px; line-height: 1.5; margin: 8px 0 0 }
+#rail-aim { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+  border-radius: 50%; background: white; outline: 2px solid #162d46; transform: translate(-50%,-50%) }
+body[data-game='rail']:not(.picking) #tools {
+  bottom: max(56px, calc(44px + env(safe-area-inset-bottom)));
+  gap: 6px;
+}
 [data-game='rail'] #tools button {
   min-width: 0;
-  font-size: clamp(14px, 1.45vw, 22px);
-  padding-inline: 1.2vw;
+  height: clamp(40px, 6.3vh, 54px);
+  font-size: clamp(14px, 1.27vw, 20px);
+  padding: 0 clamp(10px, 1.15vw, 19px);
+  border-radius: 12px;
+  border-width: 2px;
+  box-shadow: 0 3px #142940;
+  gap: 7px;
 }
-[data-game='rail'] #tool-go, [data-game='rail'] #tool-dock { background: #83edbf }
-[data-game='rail'] #tool-brake { background: #ff98a3 }
-[data-game='rail'] #tool-view { background: #92e5ff }
-@media (max-width: 860px) {
+[data-game='rail'] #tools svg {
+  width: 1.28em; height: 1.28em; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+[data-game='rail'] #tools :is(#tool-doors,#tool-board,#tool-drive,#tool-dock) { background: #75ebce }
+[data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
+[data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
+[data-game='rail'] #tools #tool-cheats {
+  background: #ffde79;
+  position: fixed;
+  right: 2.5vw;
+  top: calc(max(2.2vh, env(safe-area-inset-top)) + 121px);
+}
+[data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
+[data-game='rail'] #move-stick { bottom: 57px }
+[data-game='rail'] #tools .rail-focus { outline: 4px solid #ffb72e }
+@media (max-width: 850px), (max-height: 490px) {
+  body[data-game='rail']:not(.picking) #game-bar { padding: 7px 10px; font-size: 13px; max-width: 49vw }
   [data-game='rail'] #game-title { display: none }
-  [data-game='rail'] #game-bar { max-width: 52vw; padding: 8px 12px }
+  #rail-speed { top: calc(2.2vh + 53px); font-size: 14px; padding: 4px 8px; gap: 5px }
+  #rail-wallet { top: calc(2.2vh + 51px); padding: 5px 8px; font-size: 15px }
+  [data-game='rail'] #tools button { padding: 0 9px; font-size: 13px; gap: 4px }
+  [data-game='rail'] #tools #tool-cheats { top: calc(2.2vh + 96px) }
+  #rail-todo { font-size: 13px; padding: 10px }
+}
+@media (max-height: 490px) {
+  #rail-tips { bottom: 4px }
+  body[data-game='rail']:not(.picking) #tools { bottom: 35px }
+  #rail-todo { top: 46%; width: min(390px, 66vw) }
 }

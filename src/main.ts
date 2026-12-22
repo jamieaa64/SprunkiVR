@@ -739,11 +739,14 @@ async function start() {
     canvas.style.cursor = 'default'
     refresh()
   }
+  let lookPointer: number | undefined
   let lastX = 0,
     lastY = 0
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || renderer.xr.isPresenting) return
-    if (e.isPrimary) {
+    // The first finger can be holding the walking stick outside the canvas.
+    if (lookPointer === undefined) {
+      lookPointer = e.pointerId
       lastX = e.clientX
       lastY = e.clientY
     }
@@ -755,11 +758,13 @@ async function start() {
     if (renderer.xr.isPresenting) return
     const ray = mouseRay(e)
     if (games.cityTouch(e, ray)) return
-    if (games.active && e.isPrimary && canvas.hasPointerCapture(e.pointerId)) {
+    if (games.active && lookPointer === e.pointerId && canvas.hasPointerCapture(e.pointerId)) {
       games.pan(
         e.pointerId,
         (e.clientX - lastX) / canvas.clientWidth,
         (e.clientY - lastY) / canvas.clientHeight,
+        lastX / canvas.clientWidth,
+        lastY / canvas.clientHeight,
       )
       lastX = e.clientX
       lastY = e.clientY
@@ -772,11 +777,13 @@ async function start() {
     if (!games.cityTouch(e, ray)) release(e.pointerId, ray)
   }
   canvas.onlostpointercapture = (e) => {
+    if (lookPointer === e.pointerId) lookPointer = undefined
+    if (games.mode === 'rail') games.up(e.pointerId, true)
     if (e.pointerType === 'touch') games.cityTouch(e, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {
     if (games.cityTouch(e, mouseRay(e))) return
-    games.up(e.pointerId)
+    games.up(e.pointerId, true)
     if (drag?.id === e.pointerId) cancel()
   }
   canvas.onpointerleave = () => {

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { atDoor, onPlatform, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
 import { branchX, conversations, fork, manifest, merge, service, span } from '../src/arcade/valley.mjs'
@@ -124,4 +125,76 @@ test('letting go of the thumbstick coasts even after a latched Go tap', () => {
   const before = train.speed
   train.update(0.05, 0)
   assert.ok(train.speed < before && train.speed > 0)
+})
+
+test('walking respects platform edges, furniture and the one open threshold even with large steps', () => {
+  const p = startWalk()
+  walk(p, -20, 0, false)
+  assert.ok(onPlatform(p) && p.x < 1.55)
+  walk(p, 0, 25, true)
+  assert.ok(p.z <= 8.55 && p.z > 8.45)
+  walk(p, -20, 0, true)
+  assert.ok(onPlatform(p))
+  walk(p, 12, 0, true)
+  assert.ok(p.x <= 4.65)
+  assert.equal(walkable(3.45, 6.3, true), false)
+  walk(p, 0, -25, true)
+  assert.ok(p.z >= -7.72 && p.z < -7.6)
+  Object.assign(p, { x: 1.5, z: 0 })
+  walk(p, -0.5, 0, true)
+  assert.ok(atDoor(p))
+  walk(p, 0, 3, true)
+  assert.ok(p.z <= 0.39)
+  walk(p, -1, 0, true)
+  assert.ok(!atDoor(p) && !onPlatform(p))
+  walk(p, 12, 0, false)
+  assert.ok(p.x <= 0.73)
+  walk(p, 3, 0, true)
+  assert.ok(onPlatform(p))
+})
+
+test('the aisle stops at the cab, seats, side walls and rear of the carriage', () => {
+  const p = { x: 0, z: 0 }
+  walk(p, 0, -5, true)
+  assert.ok(p.z >= -2.02 && p.z < -1.95)
+  walk(p, 7, 0, true)
+  assert.ok(p.x <= 0.25)
+  walk(p, 0, 9, false)
+  assert.ok(p.z <= 3.68 && p.z > 3.6)
+  walk(p, -7, 0, false)
+  assert.ok(p.x >= -0.25)
+  assert.equal(walkable(-0.81, 0, true), false)
+})
+
+test('autopilot waits for a clear doorway, respects limits and shuttles without manual stop bonuses', () => {
+  for (const dt of [0.05, 1 / 90]) {
+    const train = service()
+    train.action('doors')
+    until(train, () => train.stage === 'boarded')
+    train.action('pilot')
+    for (let i = 0; i < 1000; i++) train.update(dt, 0, false)
+    assert.equal(train.door, 1)
+    assert.equal(train.distance, 0)
+    for (let i = 0; i < 300 / dt && train.leg < 3; i++) {
+      train.update(dt)
+      assert.ok(train.mph <= train.limit)
+      if (train.speed) assert.equal(train.door, 0)
+    }
+    assert.equal(train.leg, 3)
+    assert.equal(train.money, 285)
+  }
+})
+
+test('reopening at the platform never repeats boarding or pays again', () => {
+  const train = service(18)
+  train.action('doors')
+  until(train, () => train.stage === 'boarded')
+  train.action('doors')
+  until(train, () => train.stage === 'ready')
+  train.action('doors')
+  until(train, () => train.stage === 'boarded')
+  assert.equal(train.money, 38)
+  assert.equal(train.door, 1)
+  train.credit(1000000)
+  assert.equal(train.money, 999999)
 })

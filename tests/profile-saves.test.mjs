@@ -279,3 +279,35 @@ test('Hop rejects invalid checkpoints independently of the record and reports de
   assert.deepEqual(temporary.current.run, run)
   assert.equal(profiles(doc).current.run, undefined)
 })
+
+test('Rail money, paint and unlocks follow one profile and reset independently in both players', () => {
+  for (const target of ['', 'rail']) {
+    const doc = browser()
+    const book = profiles(doc, target)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(48, 2, true))
+    book.select(1)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(100, 1, false))
+    assert.equal(book.saveRail(-1, 4, true), false)
+    book.select(0)
+    const next = profiles(doc, target)
+    assert.deepEqual(next.current.rail, { balance: 48, paint: 2, unlocked: true })
+    assert.ok(next.saveRail(0, 0, false))
+    const last = profiles(doc, target)
+    assert.deepEqual(last.current.rail, { balance: 0, paint: 0, unlocked: false })
+    assert.deepEqual(last.list[1].rail, { balance: 100, paint: 1, unlocked: false })
+    assert.ok(last.clearGameData())
+    assert.equal(profiles(doc, target).list[1].rail, undefined)
+  }
+})
+
+test('bad or blocked Rail saves cannot award unlocks on reload', () => {
+  const doc = browser()
+  doc.blocked = 'sprunkivr_p0_rail'
+  doc.jar.set(doc.blocked, encode({ balance: 1000000, paint: 2, unlocked: true }))
+  const book = profiles(doc)
+  assert.equal(book.current.rail, undefined)
+  assert.equal(book.saveRail(50, 1, true), false)
+  assert.equal(profiles(doc).current.rail, undefined)
+})
