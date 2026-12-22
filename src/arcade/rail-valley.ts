@@ -51,8 +51,11 @@ function platform(world: T.Group, name: string, id: number) {
   board(station, name, 2.46, 2.31, -8.3, 2.48).rotation.y = -0.51
   box(g, navy, 3.45, 1.34, rear + 6.3, 0.09, 2, 0.1)
   board(station, name, 3.45, 2.31, rear + 6.3, 3.4).rotation.y = Math.PI * 0.83
-  box(g, roofs[id], 6.52, 0.71, rear / 2, 0.12, 0.74, length)
-  for (const z of [4.3, 12.9]) {
+  if (id === 0) {
+    box(g, roofs[id], 6.52, 0.71, -5.4, 0.12, 0.74, 7.2)
+    box(g, roofs[id], 6.52, 0.71, 14, 0.12, 0.74, 24.4)
+  } else box(g, roofs[id], 6.52, 0.71, rear / 2, 0.12, 0.74, length)
+  for (const z of id ? [4.3, 12.9] : [12.9]) {
     box(g, roofs[id], 6.52, 1.55, z, 0.12, 1.8, 0.11)
     board(station, name, 6.42, 2.21, z, 3).rotation.y = -Math.PI / 2
   }
@@ -139,7 +142,7 @@ function cottage(g: T.Group, x: number, z: number, i: number) {
   box(g, '#257a80', x - 1.83 * Math.sign(x), 0.54, z, 0.12, 1.76, 0.74)
 }
 
-function track(g: T.Group, start: number, offset: number, route: number) {
+export function track(g: T.Group, start: number, offset: number, route: number) {
   for (let i = 0; i < 20; i += 2) {
     const a = branchX(start + i, route), b = branchX(start + i + 2, route)
     const part = group(g, offset + (a + b) / 2, 0, -i - 1)
@@ -207,7 +210,12 @@ function landscape(kind: number, variant: number) {
     return bake(g)
   }
   const coast = kind === 5
-  box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 32 : 0, -5.7, -10, coast ? 90 : 160, 10.6, 20)
+  if (kind === 0) {
+    // Leave the stairwell beside Central clear of the terrain below ground.
+    box(g, '#86cb69', -37, -5.7, -10, 87, 10.6, 20)
+    box(g, '#86cb69', 45.5, -5.7, -10, 70, 10.6, 20)
+    box(g, '#526a79', 8.5, -10.8, -10, 4, 0.5, 20)
+  } else box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 32 : 0, -5.7, -10, coast ? 90 : 160, 10.6, 20)
   if (coast) {
     box(g, '#38bbd8', -55, -5.77, -10, 84, 10.45, 20)
     for (let j = 0; j < 7; j++) box(g, '#bdfff4', -13.4 - (j % 3) * 6, -0.51, -j * 3, 0.19, 0.09, 3)
@@ -248,7 +256,7 @@ function landscape(kind: number, variant: number) {
   return bake(g)
 }
 
-function signal(world: T.Group, x: number, at: number) {
+export function signal(world: T.Group, x: number, at: number) {
   const pole = group(world, x)
   const frame = group(pole)
   box(frame, navy, 0, 0.85, 0, 0.1, 2.38, 0.1)

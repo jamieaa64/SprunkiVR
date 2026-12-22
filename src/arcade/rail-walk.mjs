@@ -14,7 +14,19 @@ export const seats = [
   { x: -0.61, z: -1.59 },
   { x: 0.61, z: -1.59 },
 ]
-export function walkable(x, z, open) {
+// Both levels share the same horizontal coordinates. The escalator runs
+// alongside the tracks between the first and last coach at Central.
+export const depth = 6.4
+export const landing = 2.6
+export const stairX = 8.7
+export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
+export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
+export function walkable(x, z, open, central = false, below = false) {
+  if (central && x > 6.12) {
+    if (x > 10) return false
+    if (x >= 7.4 && z >= -2.4 && z <= rear + 2.4) return true
+    return Math.abs(z - (below ? rear : 0)) <= 1.12
+  }
   if (x >= platformEdge)
     return x <= 6.12 && z >= -7.72 && z <= rear + 8.55 &&
       !(x > 4.65 && (z < -5.7 || z > rear + 4.62)) &&
@@ -26,11 +38,11 @@ export function walkable(x, z, open) {
   // aisle in the vestibule but never crossing the wall alongside a window.
   return Math.abs(x) <= 0.25 || Math.abs(local) < 0.51
 }
-export function walk(p, dx, dz, open) {
+export function walk(p, dx, dz, open, central = false, below = false) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
   for (let i = 0; i < steps; i++) {
-    if (walkable(p.x + dx / steps, p.z, open)) p.x += dx / steps
-    if (walkable(p.x, p.z + dz / steps, open)) p.z += dz / steps
+    if (walkable(p.x + dx / steps, p.z, open, central, below)) p.x += dx / steps
+    if (walkable(p.x, p.z + dz / steps, open, central, below)) p.z += dz / steps
   }
 }

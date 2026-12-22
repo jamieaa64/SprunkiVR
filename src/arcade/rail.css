@@ -344,3 +344,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-apply) {
 @media (max-height: 510px) {
   #rail-offer small { font-size: 11px }
 }
+[data-game='rail'] #tools #tool-transfer { color: white; background: #bf2347 }
+[data-game='rail'] #tools #tool-lift { background: #ffe5a4 }
+[data-game='rail'] #tools #tool-transfer[aria-label='Valley Line'] { background: #007262 }
+#rail-hud[data-mode='hall'] #rail-speed { display: none }

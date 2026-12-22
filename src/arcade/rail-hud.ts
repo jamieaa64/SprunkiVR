@@ -2,6 +2,10 @@ import { specification } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  transfer: 'M2 17h5l10-10h5M2 21h7l10-10h3M4 4v7h7M4 11l7-7',
+  lift: 'M3 3h18v18H3zM8 10l4-4 4 4M8 14l4 4 4-4',
+  platform: 'M4 4h16v13H4zM4 11h16M8 14h1m6 0h1M8 17l-4 5m12-5 4 5',
+  reverse: 'M7 3L2 8l5 5M2 8h12a6 6 0 0 1 0 12H9',
   doors: 'M5 4h14v16H5zM12 4v16M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3',
   cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
@@ -12,6 +16,7 @@ export const glyph: Record<string, string> = {
   dock: 'M12 2v20M2 12h20M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   cheats: 'M14 2 4 14h7l-1 8 10-12h-7z',
   lights: 'M12 5a6 6 0 0 0-4 10l1 2h6l1-2a6 6 0 0 0-4-10ZM10 21h4M12 1v1M3 4l1 1m16 0 1-1M1 11h2m18 0h2',
+  voice: 'M2 8h5l12-5v15L7 13H2zM5 13l2 7h4l-2-6M22 8v5',
   comfort: 'M2 8q0-3 3-3h14q3 0 3 3v8q0 3-4 3h-2l-3-4h-2l-3 4H6q-4 0-4-3zM7 11h1m8 0h1',
   fps: 'M3 20V4m0 16h18M6 15l4-6 4 3 6-8',
   go: 'M12 21V3M5 10l7-7 7 7',
@@ -97,7 +102,7 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 }
 
 export const todo = [
-  'Add Underground and Skyrail routes',
+  'Build the city Metro and Skyrail monorail',
   'Connect railways built in City',
   'Add train upgrades',
   'Add train separation and timetables',

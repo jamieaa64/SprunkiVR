@@ -122,13 +122,13 @@ export const targets = /** @type {const} */ ({
   },
   rail: {
     name: 'Sprunki Rail',
-    subtitle: 'Valley Line',
+    subtitle: 'Valley & Underground',
     covers: ['rail'],
     pack: 'equipped',
     guide: describe && {
       kind: 'Train simulator',
       animations: [...greetings, 'talk'],
-      intro: 'Ride the Valley Line from Sprunki Central to Starfish Bay.',
+      intro: 'Ride the Valley Line to Starfish Bay or head underground at Sprunki Central for Crystal Caverns.',
       detail:
         'Walk through three coaches or turn on Auto and choose a seat. Select the cab door to drive, close the doors and push the lever forward. Open the line map to choose Pine Hollow or Millbrook.',
       source: 'arcade/rail.ts',

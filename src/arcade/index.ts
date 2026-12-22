@@ -567,6 +567,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       fire: keys.has('Space') || trigger,
     }
     game.update(Math.min(0.05, dt), input)
+    if (mode === 'rail') {
+      if (title.textContent !== game.title) title.textContent = game.title
+      if (scene.background instanceof T.Color) scene.background.set(game.sky)
+      scene.fog?.color.set(game.sky)
+    }
     if (mode === 'hop' && scene.background instanceof T.Color) scene.background.set(game.sky)
     game.music?.()
     const result = game.result?.()

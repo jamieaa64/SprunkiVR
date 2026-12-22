@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { steamPowered } from './rail-engines.mjs'
 import { engine, fleet } from './railway.mjs'
-import { metres, span, stations, type service } from './valley.mjs'
+import { metres, type service } from './valley.mjs'
 
 const ink = '#102338', brass = '#ffbd55', cream = '#fff4d5'
 const analogue = (id: string) => steamPowered(id) || id === 'heritage'
@@ -79,10 +79,11 @@ export function instruments(train: T.Group) {
     }
     if (!active && last) return
     const { mph, limit, next, automatic, distance, stage, braking } = trip
+    const { stations, span } = trip.line
     const remaining = (span - distance) * metres
     const step = remaining > 100 ? 10 : 1
     const metresLeft = Math.round(remaining / step) * step
-    const key = [id, mph, limit, next, automatic, metresLeft, stage, braking].join('/')
+    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, braking].join('/')
     if (key === last) return
     last = key
     const classic = analogue(id)

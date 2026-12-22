@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, clamp, type Parts } from './common'
-import { conversations, manifest, span, type service } from './valley.mjs'
+import { conversations, manifest, redLine, type service } from './valley.mjs'
 import { spacing } from './rail-walk.mjs'
 
 type Rider = {
@@ -59,8 +59,10 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
 
   function update(trip: ReturnType<typeof service>, dt: number, time: number) {
     const { leg, stage, transfer, distance } = trip
+    const { span } = trip.line
+    const party = (leg + (trip.line === redLine ? 1 : 0)) % 3
     for (const { root, actor, groupId, seat, coach } of riders) {
-      const role = (groupId - leg % 3 + 3) % 3
+      const role = (groupId - party + 3) % 3
       const arriving = role === 2 && leg > 0
       const outside = role === 1
       const leaving = arriving && stage === 'leaving'

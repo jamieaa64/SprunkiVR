@@ -2,9 +2,12 @@ import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Parts } from './common'
 import { specification, steamPowered } from './rail-engines.mjs'
 import { depot, paints } from './rail-depot.mjs'
-import { branchX, fork, metres, service, span, stations } from './valley.mjs'
+import { branchX, fork, metres, network } from './valley.mjs'
 import { carriage, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
+import { central } from './rail-central'
+import { underground } from './rail-underground'
+import { engine } from './railway.mjs'
 import { valley } from './rail-valley'
 import { blinkers, trainPerformance } from './train-comfort'
 import { railHud, todo } from './rail-hud'
@@ -12,7 +15,7 @@ import { lineMap } from './rail-map'
 import { railInput } from './rail-input'
 import { steamEngine } from './rail-steam'
 import { cabControls } from './rail-cab'
-import { atDoor, coachAt, coaches, doorZ, onPlatform, spacing, startWalk, seats, walk } from './rail-walk.mjs'
+import { atDoor, coachAt, coaches, depth, doorZ, landing, level, onPlatform, onSteps, rear, spacing, stairX, startWalk, seats, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
 
@@ -29,7 +32,10 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const landscape = group(world)
   const stand = turntable(world)
   const crowd = passengers(landscape, train, pack)
-  const scenery = valley(landscape)
+  const surface = group(landscape), lower = group(landscape)
+  const scenery = valley(surface)
+  const subway = underground(lower)
+  const interchange = central(landscape)
   const shade = blinkers(world)
   const perf = trainPerformance(xr)
   const diagram = lineMap(train)
@@ -38,11 +44,33 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const inputs = railInput(controls, action)
   const saved = book.current.rail
   let store = depot(saved)
-  let trip = service(saved?.balance, store.selected[0])
+  let lines = network(saved?.balance, store.selected[0])
+  let trip = lines.valley
+  let escalator = 0, guided = false, loan = true
+  const below = () => trip === lines.underground
+  const currentTrain = () => below() && loan ? engine('tube') : store.selected
   let spin = 0, seatedAt = 0
   let mode: Mode = 'walk', seat = 0, view = 0, walker = startWalk()
   let yaw = -1.72, pitch = 0.09, radius = 16, time = 0, frame = 0
   let lights = true, comfort = true, fps = false, menu = '', confirm = false, task = 0
+  let spoken = false
+  let announcement: SpeechSynthesisUtterance | undefined
+  const voice = () => window.speechSynthesis?.getVoices().find(v => v.localService && /^en(-|$)/i.test(v.lang))
+  function silence() {
+    if (announcement) window.speechSynthesis.cancel()
+    announcement = undefined
+  }
+  function announce(text: string) {
+    if (band.muted || !spoken) return
+    const local = voice()
+    if (!local) return
+    silence()
+    const call = new SpeechSynthesisUtterance(text)
+    call.voice = local
+    call.onend = call.onerror = () => { if (announcement === call) announcement = undefined }
+    announcement = call
+    window.speechSynthesis.speak(call)
+  }
   let stopHorn: (() => void) | undefined
   let message = '', until = 0, trackside = 0
   let previousYaw = 0, cut = true, snapped = false, head = 0
@@ -54,6 +82,9 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const coarse = matchMedia('(any-pointer: coarse)')
   const dev = () => document.body.classList.contains('dev-unlocked')
   const outside = () => mode === 'walk' && onPlatform(walker)
+  const centralStop = () => outside() && trip.station === 0 && trip.distance === 0
+  const hall = () => centralStop() && walker.x > 6.12
+  const otherLine = () => below() ? 'Valley Line' : 'Underground'
   const crossing = () => mode === 'walk' && atDoor(walker)
   const aboard = () => !outside() && !crossing()
   const open = () => trip.door === 1 && trip.stage !== 'closing'
@@ -64,7 +95,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
   const offer = () => {
     const cost = store.cost()
-    if (!cost) return store.equipped ? 'In use' : 'Use train'
+    if (!cost) return store.equipped && currentTrain()[0] === store.example[0] ? 'In use' : 'Use train'
     return cost > trip.money ? 'Need £' + (cost - trip.money) + ' more' : 'Buy & use · £' + cost
   }
 
@@ -99,19 +130,25 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
     ]
     if (menu === 'line') {
-      if (!canChoose()) return [back]
-      return [['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
-        ['village', trip.junction ? 'Millbrook' : 'Village', trip.route > 0], back]
+      const options: Button[] = []
+      if (canChoose()) options.push(['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
+        ['village', trip.junction ? 'Millbrook' : 'Village', trip.route > 0])
+      if (centralStop() && !escalator) options.push(['lift', 'Lift to ' + otherLine()])
+      return [...options, back]
     }
     if (menu === 'options') {
       const options: Button[] = [['lights', 'Lights', lights],
         ['comfort', 'Comfort', comfort], ['fps', 'FPS', fps]]
+      if (voice()) options.push(['voice', 'Announcements', spoken])
       if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
       options.push(back)
       return options
     }
     const list: Button[] = []
+    if (escalator) return [['reverse', 'Turn back']]
+    if (hall()) return [['platform', 'To train'], ['transfer', otherLine()], ['lift', 'Lift']]
     if (!aboard()) {
+      if (centralStop()) list.push(['transfer', otherLine()])
       if (open()) list.push(['board', 'Step aboard'])
       else list.push(['doors', ['opening', 'reopening'].includes(trip.stage) ? 'Opening…' : 'Open doors'])
     } else {
@@ -121,7 +158,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
         list.push(['cameras', 'Camera · ' + cameraNames()[view]])
       }
       const driving = mode === 'drive'
-      if (driving && view) list.push(['horn', steamPowered(store.selected[0]) ? 'Whistle' : 'Horn'])
+      if (driving && view) list.push(['horn', steamPowered(currentTrain()[0]) ? 'Whistle' : 'Horn'])
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
       if ((!driving || view || xr?.isPresenting) && ['waiting', 'boarded', 'arrived', 'ready'].includes(trip.stage))
         list.push(['doors', trip.door ? 'Close doors' : 'Open doors'])
@@ -135,7 +172,9 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     return list
   }
   function status() {
+    if (escalator) return escalator > 0 ? '↓ Underground · Red Line' : '↑ Valley Line'
     if (time < until) return message
+    const { stations, span } = trip.line
     if (menu === 'cheats' && dev()) {
       if (confirm) return 'Clear this player’s Rail progress?'
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
@@ -146,6 +185,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
     if (menu === 'line') return 'Next stop · ' + stations[trip.next]
     if (menu === 'options') return 'Settings'
+    if (hall()) return 'Central · ' + otherLine() + ' connection'
     const { stage, distance, bonus } = trip
     const here = stations[trip.station], next = stations[trip.next]
     const left = Math.round((span - distance) * metres)
@@ -165,10 +205,14 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (menu === 'cameras') return 'Choose a view'
     if (menu === 'line') return canChoose() ? 'Choose a branch · Close to resume' : 'Close to resume'
     if (menu) return 'Train settings'
+    if (escalator) return 'Sprunki Central · Escalator'
+    if (hall()) return 'Follow the signs or use the lift'
     if (crossing()) return 'Clear the doorway before closing the doors'
     if (pad && mode === 'drive') return 'Left stick for power and brake · X doors · LT horn · RT camera'
     if (pad) return 'Left stick to move · Right to look · A to use · LB / RB to select'
     const touch = coarse.matches
+    if (centralStop() && !open()) return below() ? 'Red Line · Open the Tube doors or go upstairs' :
+      'Open the train doors or follow the Underground signs behind you'
     if (outside()) return open() ? 'Walk through the open door or tap Step aboard' :
       touch ? 'Move with the stick · Drag to look · Tap the doors' : 'WASD to walk · Drag to look · Click the doors'
     if (mode === 'walk') return coach() ? '0' + (coach() + 1) + ' · ' + coaches[coach()] + ' · Follow the signs to the cab'
@@ -205,22 +249,69 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     flash(trip.automatic ? 'Autopilot on' : 'Manual control')
   }
   function localKey(r: T.Ray) {
-    if (view) return ''
+    if (view || escalator) return ''
+    if (centralStop()) {
+      const hit = interchange.pick(r)
+      if (hit || hall()) return hit
+    }
     const i = coach()
     ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
     return cabs[i].pick(ray, mode === 'drive', outside())
   }
   function greet() {
+    if (hall()) return false
     const name = crowd.greet(aim)
     if (name) flash(name + ' waves back!')
     return !!name
   }
   function context() {
+    if (hall()) return 'transfer'
     if (!aboard()) return open() ? 'board' : 'doors'
     if (mode === 'drive') return trip.dock ? 'dock' : trip.stage === 'running' ? 'horn' : 'doors'
     return mode === 'seat' ? 'stand' : 'sit'
   }
-  function action(key: string) {
+  function switchLevel(down: boolean) {
+    silence()
+    trip = down ? lines.underground : lines.valley
+    trip.setEngine(currentTrain()[0])
+    until = 0
+    pending = ''
+    cut = true
+  }
+  function toPlatform() {
+    change('walk')
+    walker = startWalk(below() ? rear : 0)
+    yaw = -1.72
+    pitch = 0.09
+    sound(740, 1030, 0.28)
+  }
+  function action(key: string): void {
+    if (escalator) {
+      if (key === 'reverse' || key === 'back') escalator *= -1
+      return
+    }
+    if (!menu && key === 'aim') {
+      aim.set(eye, direction.subVectors(look, eye).normalize())
+      key = localKey(aim)
+      if (!key && greet()) return
+      if (!key) key = view ? 'return' : mode === 'walk' ? 'context' : 'stand'
+    }
+    if (!menu && key === 'context') key = context()
+    if (centralStop() && (key === 'lift' || key === 'transfer') && (!menu || menu === 'line')) {
+      if (key === 'lift') {
+        switchLevel(!below())
+        toPlatform()
+      } else {
+        guided = true
+        escalator = below() ? -1 : 1
+        walker = { x: stairX, z: below() ? rear - landing : landing }
+        change('walk')
+        yaw = below() ? 0 : Math.PI
+        pitch = below() ? -0.33 : 0.45
+      }
+      return
+    }
+    if (hall() && key === 'platform') return toPlatform()
     if (['back', 'options', 'cheats', 'depot', 'cameras', 'line'].includes(key)) {
       if (key === 'cameras' && mode === 'walk') return
       if (key === 'depot') {
@@ -251,10 +342,13 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
           return
         }
         stopHorn?.()
-        trip = service()
+        lines = network()
+        trip = lines.valley
+        loan = true
         walker = startWalk()
         store = depot(undefined)
-        fps = false
+        silence()
+        spoken = fps = false
         comfort = lights = true
         seat = task = 0
         radius = 16
@@ -284,6 +378,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     }
     if (menu === 'options') {
       if (key === 'lights') lights = !lights
+      if (key === 'voice') {
+        spoken = !spoken
+        if (spoken) announce('Next stop, ' + trip.line.stations[trip.next])
+        else silence()
+      }
       if (key === 'comfort') comfort = !comfort
       if (key === 'fps') { fps = !fps; perf.restart() }
       if (key === 'nearer' || key === 'farther') radius = clamp(radius + (key === 'nearer' ? -1 : 1), 7, 26)
@@ -295,6 +394,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       if (key === 'colour') store.preview((store.tint + 1) % paints.length)
       if (key === 'apply') {
         if (!store.apply(trip)) return flash(offer())
+        if (below()) loan = false
         trip.setEngine(store.selected[0])
         lock()
         cut = true
@@ -308,13 +408,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       if (/^angle[0-6]$/.test(key)) change(mode, Number(key.slice(5)))
       return
     }
-    if (key === 'aim') {
-      aim.set(eye, direction.subVectors(look, eye).normalize())
-      key = localKey(aim)
-      if (!key && greet()) return
-      if (!key) key = view ? 'return' : mode === 'walk' ? 'context' : 'stand'
-    }
-    if (key === 'context') key = context()
+    if (hall()) return
     if (key === 'threshold' && mode === 'seat') key = 'stand'
     if (key === 'threshold') key = !open() ? 'doors' : aboard() ? 'exitTrain' : 'board'
     if (key === 'board' && !aboard() && open()) {
@@ -357,8 +451,8 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (key === 'lights') lights = !lights
     if (key === 'horn') {
       stopHorn?.()
-      if (steamPowered(store.selected[0])) steam.whistle()
-      stopHorn = band.horn(store.selected[4], steamPowered(store.selected[0]))
+      if (steamPowered(currentTrain()[0])) steam.whistle()
+      stopHorn = band.horn(currentTrain()[4], steamPowered(currentTrain()[0]))
     }
   }
 
@@ -369,12 +463,14 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     inputs.cancel()
   }
   return {
-    world, sky: '#91d9ff', title: 'Valley Line',
-    help: 'Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Drive with the lever or W and S. Use H for the horn and X for doors.',
+    world,
+    get sky() { return below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
+    get title() { return trip.line.name },
+    help: 'At Sprunki Central, follow the Underground signs, press U, or open the map for the lift. Walk between all three coaches with WASD or the left stick. Drag to look or use Q and E. Open the doors, board and select a gold seat or the cab door. Tap the aisle or cab window to get up. R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Drive with the lever or W and S. Use H for the horn and X for doors.',
     controls, status, action,
     ledger: () => [trip.mph + ' mph', 'Limit ' + trip.limit, '£' + trip.money, trip.automatic ? 'Auto' : 'Manual'],
     railInput: {
-      get walking() { return mode === 'walk' && !menu },
+      get walking() { return mode === 'walk' && !menu && !escalator },
       get drag() { return lever },
       key: inputs.key, cancel,
       headset(viewer, turn) {
@@ -444,27 +540,46 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       const x = clamp(input.x + pad.x, -1, 1), z = clamp(input.z + pad.z, -1, 1)
       if (!z && !x) waitForNeutral = false
       if (mode === 'seat' && !menu && !waitForNeutral && (x || z)) action('stand')
-      if (mode === 'walk' && !menu) {
+      if (escalator) {
+        const end = guided ? landing : 0
+        walker.z = clamp(walker.z + escalator * dt * 2.4, end, rear - end)
+        const down = walker.z >= rear / 2
+        if (down !== below()) switchLevel(down)
+        if (walker.z <= end || walker.z >= rear - end) {
+          escalator = 0
+          if (guided) toPlatform()
+          guided = false
+        }
+      } else if (mode === 'walk' && !menu) {
         const heading = yaw + (vr ? head : 0)
         const c = Math.cos(heading), s = Math.sin(heading)
         const step = dt * 1.75 / Math.max(1, Math.hypot(x, z))
-        walk(walker, (x * c - z * s) * step, (x * s + z * c) * step, open())
+        walk(walker, (x * c - z * s) * step, (x * s + z * c) * step, open(), centralStop(), below())
+        if (centralStop() && onSteps(walker)) escalator = below() ? -1 : 1
       }
       // A stick held to walk up to the cab should never launch the train.
       const drive = mode === 'drive' && !menu ? (lever ? axis : waitForNeutral ? 0 : z) : 0
       if (drive && trip.automatic) togglePilot()
-      const leg = trip.leg, money = trip.money
+      if (band.muted && announcement) silence()
+      const leg = trip.leg, money = trip.money, previousDistance = trip.distance
       if (!shopping && menu !== 'line') trip.update(dt, drive, aboard())
       diagram.update(trip)
       if (money !== trip.money) save()
+      const approach = trip.line.span - 52
+      if (previousDistance < approach && trip.distance >= approach) {
+        const stop = trip.line.stations[trip.next]
+        sound(890, 660, 0.26)
+        flash('Arriving · ' + stop)
+        announce('Arriving at ' + stop + (trip.next === 0 ? '. Change here for the ' + otherLine() : ''))
+      }
       if (trip.leg !== leg) {
         sound(530, 910, 0.44)
-        if (view === 5) trackside -= span
+        if (view === 5) trackside -= trip.line.span
       }
       const d = trip.distance
       stand.rotation.y = shopping ? spin : 0
       const paint = shopping ? store.tint : store.paint
-      const design = shopping ? store.example : store.selected
+      const design = shopping ? store.example : currentTrain()
       for (let i = 0; i < train.length; i++) {
         const car = train[i]
         car.visible = !shopping || i === 0
@@ -479,10 +594,14 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
       cabs[0].update?.(design[0], trip, lights, inCab)
       if (!shopping) {
-        scenery(dt, time, trip)
+        surface.visible = !below()
+        lower.visible = below()
+        if (below()) subway.update(dt, time, trip)
+        else scenery(dt, time, trip)
+        interchange.update(dt, below(), trip, escalator || (below() ? -1 : 1), view >= 2)
         crowd.update(trip, dt, time)
       }
-      hud.update(mode, trip.money, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store, coach() + 1)
+      hud.update(hall() ? 'hall' : mode, trip.money, trip.mph, trip.limit, hint(pad.pad), menu, pad.pad, store, coach() + 1)
     },
     camera(aspect, vr) {
       diagram.floating.visible = vr && menu === 'line'
@@ -513,10 +632,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
           const s = trip.distance - walker.z
           offset.set(forward(s), 0, walker.z)
           rotation = headingAt(s)
-          eye.set(walker.x, 1.42, 0)
+          const rise = hall() ? depth * (Number(below()) - level(walker.z)) : 0
+          eye.set(walker.x, 1.42 + rise, 0)
           fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
         } else if (mode === 'drive') {
-          const raised = steamPowered(store.selected[0])
+          const raised = steamPowered(currentTrain()[0])
           eye.set(raised ? -0.12 : 0, raised ? 1.62 : 1.45, -2.57)
           down += raised ? 0.37 : 0.25
           fov = clamp(2 * Math.atan((raised ? 0.8 : 0.73) / aspect) * 180 / Math.PI, 75, 121)
@@ -547,6 +667,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       }
       eye.applyAxisAngle(up, rotation).add(offset)
       look.applyAxisAngle(up, rotation).add(offset)
+      if (below()) subway.camera(eye.x, view >= 2)
       const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
       if (diagram.floating.visible) {
         diagram.floating.rotation.y = -bearing
@@ -563,6 +684,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     close() {
       document.removeEventListener('sprunkivr:dev-off', lock)
       stopHorn?.()
+      silence()
       perf.reset()
       hud.close()
       return []

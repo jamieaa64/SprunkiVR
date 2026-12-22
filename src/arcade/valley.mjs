@@ -6,8 +6,26 @@ export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millb
 // The same junction serves both directions. Keep the stop we actually
 // reached separate from the points setting for the next departure.
 const calls = [0, 1, 2, 4, 5, 4, 2, 1]
-const stop = leg => calls[leg % calls.length]
 export const span = 600
+export const valleyLine = {
+  name: 'Valley Line', stations, calls, span, limit: 45, splits: [0, 1, 4, 5],
+  branch: 2, end: 5,
+}
+export const redLine = {
+  name: 'Underground · Red Line',
+  stations: ['Sprunki Central', 'Museum', 'Old Town', 'Deep End', 'Crystal Caverns'],
+  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 320, limit: 35, splits: [], branch: -1, end: 4,
+}
+
+// Each platform keeps its own service when the player changes floors.
+// Share fares and purchases, never the boarding state or train controls.
+export function network(balance = 0, style = 'electric') {
+  const wallet = { balance }
+  return {
+    valley: service(balance, style, valleyLine, wallet),
+    underground: service(balance, 'tube', redLine, wallet),
+  }
+}
 export const fork = 220
 export const merge = 400
 export const branchX = (s, route) =>
@@ -71,26 +89,29 @@ export function conversations(random = Math.random) {
 
 // Distances are measured from the current platform. Rebase at each arrival
 // so the scene can run indefinitely without accumulating large coordinates.
-export function service(balance = 0, style = 'electric') {
+export function service(balance = 0, style = 'electric', line = valleyLine, wallet = { balance }) {
+  const { span, calls } = line
+  const stop = leg => calls[leg % calls.length]
+  const split = () => line.splits.includes(leg % calls.length)
   let engine = handling(style)
   let effort = 0, travel = 0
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
-  let stage = 'waiting', door = 0, transfer = 0, money = balance
+  let stage = 'waiting', door = 0, transfer = 0
   let clean = true, accurate = false, bonus = 0
   let automatic = false, dwell = 0
   function credit(amount) {
-    money = Math.min(999999, money + amount)
+    wallet.balance = Math.min(999999, wallet.balance + amount)
   }
-  const limit = () => distance < 85 || distance > span - 100 ? 25 : 45
+  const limit = () => distance < 85 || distance > span - 100 ? 25 : line.limit
   const mph = () => speed / perMph
   const moving = () => stage === 'running'
   const canDock = () => moving() && Math.abs(span - distance) <= 20 && speed < 2
-  const junction = () => stop(leg + 1) === 2
-  const next = () => junction() && route > 0 ? 3 : stop(leg + 1)
+  const junction = () => stop(leg + 1) === line.branch
+  const next = () => junction() && route > 0 ? line.branch + 1 : stop(leg + 1)
   function arrive() {
     station = next()
     // Offer the other branch on the way home. Players can override this.
-    if (station === 5) route = -route
+    if (station === line.end && line.branch >= 0) route = -route
     bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
     credit(bonus)
     leg++
@@ -121,7 +142,7 @@ export function service(balance = 0, style = 'electric') {
         accurate = false
       }
     }
-    if (distance < fork && (key === 'tunnel' || key === 'village'))
+    if (split() && distance < fork && (key === 'tunnel' || key === 'village'))
       route = key === 'tunnel' ? -1 : 1
   }
   // Autopilot uses the same doors and docking rules as the driver. Slow
@@ -211,7 +232,7 @@ export function service(balance = 0, style = 'electric') {
     travel += (leg !== previousLeg ? span : distance) - before
   }
   return {
-    action, update, credit,
+    action, update, credit, line,
     setEngine(style) { engine = handling(style) },
     get effort() { return effort },
     get travel() { return travel },
@@ -225,16 +246,16 @@ export function service(balance = 0, style = 'electric') {
       return ''
     },
     spend(amount) {
-      if (!Number.isInteger(amount) || amount < 0 || amount > money) return false
-      money -= amount
+      if (!Number.isInteger(amount) || amount < 0 || amount > wallet.balance) return false
+      wallet.balance -= amount
       return true
     },
     get automatic() { return automatic },
     get station() { return station },
     get next() { return next() },
-    get split() { return leg % 4 < 2 },
+    get split() { return split() },
     get junction() { return junction() },
-    get terminus() { return leg % calls.length < 4 ? 5 : 0 },
+    get terminus() { return leg % calls.length < calls.length / 2 ? line.end : 0 },
     get leg() { return leg },
     get stage() { return stage },
     get door() { return door },
@@ -247,6 +268,6 @@ export function service(balance = 0, style = 'electric') {
     get limit() { return limit() },
     get dock() { return canDock() },
     get bonus() { return bonus },
-    get money() { return money },
+    get money() { return wallet.balance },
   }
 }
