@@ -75,6 +75,7 @@ try {
       assert.ok(files.includes('licences/' + licence + '.txt'))
     assert.ok(!files.some((f) => /emulator|dashboard|__dev|\.map$/.test(f)))
     assert.ok(!files.some(file => file.startsWith('oc-deluxe/')))
+    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all')
     const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))
     const unique = new Map()
     for (const source of recordings(id).sort()) {

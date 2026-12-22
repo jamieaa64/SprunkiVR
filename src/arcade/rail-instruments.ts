@@ -73,13 +73,15 @@ export function instruments(train: T.Group) {
     c.lineWidth = width
     c.stroke()
   }
-  let last = '', style = ''
+  let last = '', style = '', line = ''
   return (id: string, trip: ReturnType<typeof service>, active: boolean) => {
     if (style !== id) {
       style = id
       for (let i = 0; i < fleet.length; i++) surrounds[i].visible = fleet[i][0] === id
     }
-    if (!active && last) return
+    // The dial is visible through the cab door during a change of line.
+    if (!active && last && line === trip.line.name) return
+    line = trip.line.name
     const { mph, limit, next, automatic, distance, stage, braking } = trip
     const { stations, span } = trip.line
     const remaining = (span - distance) * metres
@@ -89,7 +91,7 @@ export function instruments(train: T.Group) {
     if (key === last) return
     last = key
     const classic = analogue(id)
-    const accent = classic ? brass : id === 'tube' ? '#ff9180' : id === 'metro' ? '#c8aeff' : '#73f3e4'
+    const accent = classic ? brass : id === 'tube' ? '#ffbf51' : id === 'metro' ? '#c8aeff' : '#73f3e4'
     const over = mph > limit
     const dial = classic ? cream : '#091d30'
     const type = classic ? ink : '#f9ffff'

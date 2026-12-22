@@ -225,7 +225,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     return list
   }
   function status() {
-    if (escalator) return escalator > 0 ? '↓ Underground · Red Line' : '↑ Valley Line'
+    if (escalator) return escalator > 0 ? '↓ Underground · Cavern Line' : '↑ Valley Line'
     if (time < until) return message
     const { stations, span } = trip.line
     if (menu === 'cheats' && dev()) {

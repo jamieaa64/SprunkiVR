@@ -5,6 +5,8 @@ import { fleet as city } from './railway.mjs'
 /** @type {typeof city} */
 export const fleet = [...city]
 fleet[1] = ['express', 'High Speed', '#eefaff', '#147dc5', 327]
+fleet[5] = ['tube', 'Echo', '#22435a', '#ffab3d', 294]
+fleet[6] = ['heritage', 'Lantern', '#ad2434', '#f6d090', 247]
 fleet.push(['electric', 'Electric', '#fafcf4', '#008168', 384])
 export const lastTrain = fleet.length - 1
 export const trainMask = (1 << fleet.length) - 1

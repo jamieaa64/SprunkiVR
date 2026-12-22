@@ -26,7 +26,7 @@ function wheels(b: Body, style: string) {
 }
 
 const doorColours: Record<string, string> = {
-  mono: '#19beba', metro: '#804bd9', tube: '#e42f45', heritage: '#8c2136',
+  mono: '#19beba', metro: '#804bd9', tube: '#ffad38', heritage: '#8c2136',
   brick: '#ffc929', express: '#195588', steam: '#a73137', wood: '#965029',
 }
 function door(parent: T.Group, style: string, side: number) {

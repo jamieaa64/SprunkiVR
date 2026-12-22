@@ -3,13 +3,14 @@ import { beam, glazing, gold, hull, ink, lamp, pane, sides, sill, snow, stripe, 
 
 const cherry = '#dc2541', ivory = '#ffedbb', wine = '#88223a', brass = '#f7b947'
 
-// Deep, circular end mask with inset lights and a narrow escape door.
+// The ribbed crown and amber equaliser repeat the Cavern station motif.
+const teal = '#106075', amber = '#ffb744'
 export function tube(b: Body) {
   const { shell: g, paint, glass, lead, last } = b
   sill(b, snow, 0.34, 1.088)
-  stripe(paint, snow, 1.004, 0.587, 0.37)
-  stripe(g, cherry, 1.008, 1, 0.065)
-  vault(g, '#dce5eb', -4.017, 4.017, 1.055, 1.94, 0.714)
+  stripe(paint, snow, 1.016, 0.587, 0.37)
+  stripe(g, amber, 1.016, 0.937, 0.073)
+  vault(g, '#b8c6ca', -4.017, 4.017, 1.055, 1.94, 0.714)
   for (const s of sides) {
     const end = s < 0 ? lead : last
     const z = s * 4
@@ -19,7 +20,7 @@ export function tube(b: Body) {
     for (const side of sides) {
       const x = side * 0.974
       box(g, snow, x, 1.38, s * 0.825, 0.094, 1.33, 0.335)
-      box(g, end ? cherry : snow, x, 1.28, s * 3.802, 0.096, 1.64, 0.405)
+      box(g, end ? teal : snow, x, 1.28, s * 3.802, 0.096, 1.64, 0.405)
       for (const j of [1.78, 2.69])
         box(g, snow, x, 1.521, s * j, 0.095, 1, 0.155)
       box(g, ink, x, 1.91, s * 2.3, 0.069, 0.077, 2.62)
@@ -29,23 +30,35 @@ export function tube(b: Body) {
       box(g, '#fffbd8', side * 0.593, 1.957, 2 * s, 0.079, 0.082, 3.8)
     }
     if (!end) continue
-    vault(g, cherry, z - 0.14, z + 0.14, 1.07, 1.93, 0.756)
-    hull(g, cherry, [z - 0.134, 1.05, 0.19, 1.119, 0.22], [z + 0.134, 1.05, 0.19, 1.119, 0.22])
-    box(g, ink, 0, 0.29, z + s * 0.139, 1.42, 0.165, 0.06)
+    vault(g, teal, z - 0.14, z + 0.14, 1.07, 1.93, 0.756)
+    hull(g, teal, [z - 0.16, 1.05, 0.19, 1.119, 0.22], [z + 0.16, 1.05, 0.19, 1.119, 0.22])
+    box(g, ink, 0, 0.34, z + s * 0.163, 1.45, 0.186, 0.082)
     for (const side of sides) {
-      const x = side * 0.666
-      box(g, cherry, side * 0.98, 1.51, z, 0.142, 0.95, 0.25)
-      box(g, cherry, side * 0.319, 1.475, z + s * 0.135, 0.089, 1.195, 0.08)
-      box(g, ink, x, 1.958, z + s * 0.121, 0.57, 0.088, 0.061)
-      disk(g, ink, x, 0.772, z + s * 0.14, 0.176, 0.082).rotation.x = Math.PI / 2
-      disk(s < 0 ? b.lights : g, s < 0 ? lamp : '#ff5466', x, 0.772, z + s * 0.19, 0.116, 0.042).rotation.x = Math.PI / 2
-      box(g, '#f64c56', side * 1.019, 1.29, s * 3.67, 0.047, 1.34, 0.56)
+      box(g, teal, side * 0.98, 1.51, z, 0.142, 0.95, 0.25)
+      beam(g, ink, [side * 0.92, 1.038, z + s * 0.13], [side * 0.713, 1.947, z + s * 0.13], 0.13, 0.093)
+      for (const top of [false, true]) {
+        const x = side * (top ? 0.793 : 0.614), y = top ? 0.939 : 0.748
+        const radius = top ? 0.079 : 0.124
+        disk(g, ink, x, y, z + s * 0.161, radius + 0.051, 0.078).rotation.x = Math.PI / 2
+        disk(s < 0 ? b.lights : g, s < 0 ? lamp : '#ff5466', x, y, z + s * 0.21, radius, 0.036).rotation.x = Math.PI / 2
+      }
+      box(g, amber, side * 1.025, 1.48, s * 3.777, 0.038, 1.13, 0.095)
+      // Keep the centre pane clear at the driver's eye position.
+      box(g, teal, side * 0.345, 1.512, z + s * 0.126, 0.081, 0.947, 0.103)
+      beam(g, ink, [side * 0.73, 1.117, z + s * 0.18], [side * 0.468, 1.63, z + s * 0.18], 0.035)
+      box(g, ink, side * 0.469, 1.63, z + s * 0.192, 0.032, 0.43, 0.031)
     }
-    windowPane(glass, '#0e2842', 0, 1.526, z + s * 0.069, 1.936, 0.88).rotation.y = s < 0 ? Math.PI : 0
-    box(g, ink, 0, 2.171, z + s * 0.139, 0.99, 0.18, 0.034)
-    for (let i = -4; i <= 4; i++) box(g, '#ffb637', i * 0.094, 2.17, z + s * 0.166, 0.067, 0.067, 0.025)
-    box(g, '#99132f', 0, 0.754, z + s * 0.149, 0.614, 0.814, 0.045)
-    box(g, cherry, 0, 0.755, z + s * 0.176, 0.533, 0.76, 0.039)
+    // Recessed end escape door, folding step and release handle.
+    box(g, ink, 0, 0.758, z + s * 0.17, 0.72, 0.791, 0.047)
+    box(g, teal, 0, 0.777, z + s * 0.202, 0.625, 0.708, 0.043)
+    box(g, amber, 0.151, 0.953, z + s * 0.236, 0.18, 0.042, 0.036)
+    box(g, '#c2d2d7', 0, 0.412, z + s * 0.219, 0.706, 0.066, 0.137)
+    for (const side of sides)
+      beam(g, amber, [0, 0.556, z + s * 0.233], [side * 0.252, 0.747, z + s * 0.233], 0.043)
+    windowPane(glass, '#0e2842', 0, 1.526, z + s * 0.068, 1.936, 0.88).rotation.y = s < 0 ? Math.PI : 0
+    box(g, ink, 0, 2.149, z + s * 0.14, 1.478, 0.385, 0.062)
+    for (const [i, height] of [1, 2, 4, 2, 3, 1, 2, 3, 1].entries())
+      box(g, i % 2 ? '#61f2dc' : amber, (i - 4) * 0.144, 2.15, z + s * 0.183, 0.081, 0.076 * height, 0.034)
   }
 }
 

@@ -13,6 +13,10 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 
 The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The web game adapts the characters into 3D, converts 44 tray icons to WebP and encodes the playable sounds as MP3s. It reuses the SprunkiVR Mr Black tile for the phase switch. The project archive, original recordings and reference costumes stay outside the repository and game builds.
 
+## Rail sound effects
+
+The [rail recording credits](public/licences/rail.txt) list the CC0 and public-domain sources for the edited door, motor, wheel and brake sounds. The game synthesises its own warning notes and mixes the recordings with speed-dependent sound effects.
+
 ## Project history
 
 The Sprunki project archive was downloaded from a listing on wolf-hal.itch.io on 1 December 2025. This identifies the download location only. The costumes, icons and sounds were organised for Sprunki Blaster that day. SprunkiVR later used the same material. The [import script](scripts/import-band.mjs) selects and renames files from the extracted project. The [asset notes](docs/development.md#assets-and-timing) describe how the game uses them.

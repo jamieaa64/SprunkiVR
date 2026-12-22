@@ -11,8 +11,8 @@ export const valleyLine = {
   name: 'Valley Line', stations, calls, span, limit: 45, splits: [0, 1, 4, 5],
   branch: 2, end: 5,
 }
-export const redLine = {
-  name: 'Underground · Red Line',
+export const cavernLine = {
+  name: 'Underground · Cavern Line',
   stations: ['Sprunki Central', 'Museum', 'Old Town', 'Deep End', 'Crystal Caverns'],
   calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 320, limit: 35, splits: [], branch: -1, end: 4,
 }
@@ -29,7 +29,7 @@ export function network(balance = 0, style = 'express') {
   const wallet = { balance }
   return {
     valley: service(balance, style, valleyLine, wallet),
-    underground: service(balance, 'tube', redLine, wallet),
+    underground: service(balance, 'tube', cavernLine, wallet),
     metro: service(balance, 'metro', metroLine, wallet),
   }
 }

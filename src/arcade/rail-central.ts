@@ -3,7 +3,7 @@ import { bake, box, group, vec } from './common'
 import { coaches, kioskX, kioskZ, spacing, depth, landing, level, rear, stairX } from './rail-walk.mjs'
 import type { service } from './valley.mjs'
 
-const ink = '#122039', red = '#d8264b', green = '#00816f', tile = '#fff4d8'
+const ink = '#122039', copper = '#ad531e', green = '#00816f', tile = '#fff4d8'
 
 // One canvas per sign. The departure boards change only at service events.
 export function sign(parent: T.Group, text: string, x: number, y: number, z: number,
@@ -64,7 +64,7 @@ export function central(world: T.Group) {
   const boards: ReturnType<typeof departureBoard>[] = []
   for (const below of [false, true]) {
     const y = below ? -depth : 0, z = below ? rear : 0
-    const colour = below ? green : red
+    const colour = below ? green : copper
     const label = below ? '↑  Valley Line' : '↓  Underground'
     const dir = below ? 1 : -1
     const base = group(shell, 0, y, z)
@@ -84,7 +84,7 @@ export function central(world: T.Group) {
     }
     box(base, ink, 6.42, 2.98, 0, 0.26, 1.21, 3.3)
     sign(hall, label, 6.273, y + 2.89, z, 3.16, colour, -Math.PI / 2, 0.72)
-    sign(hall, below ? '←  Up to Valley' : 'Red Line  →', 10.18, y + 1.66, z, 2.73, ink)
+    sign(hall, below ? '←  Up to Valley' : 'Cavern Line  →', 10.18, y + 1.66, z, 2.73, ink)
     // Step-free lift opposite the escalator. Its doors and platform sign
     // both accept a pointer, controller or hand ray.
     box(base, ink, stairX, 1.57, dir * 2.57, 2.14, 2.46, 0.12)
@@ -105,7 +105,7 @@ export function central(world: T.Group) {
     box(slope, '#c2e4ed', side * 1.63, 1.38, 0, 0.17, 3.7, length + 2.47)
     box(slope, '#527690', side * 1.46, 0.36, 0, 0.23, 0.92, length)
     box(slope, ink, side * 1.46, 0.82, 0, 0.25, 0.11, length)
-    box(slope, red, side * 1.52, 1.44, 0, 0.08, 0.22, length)
+    box(slope, copper, side * 1.52, 1.44, 0, 0.08, 0.22, length)
     box(slope, '#fff6bc', side * 1.03, 2.8, 0, 0.16, 0.1, length)
   }
   bake(shell)
@@ -155,7 +155,7 @@ export function terminals(world: T.Group) {
   box(shell, '#ffb431', 0, 1.43, 0, 0.81, 0.87, 0.29)
   box(shell, ink, 0, 1.44, 0.14, 0.73, 0.77, 0.05)
   box(shell, '#fff9df', 0, 1.45, 0.17, 0.64, 0.36, 0.02)
-  for (const [i, colour] of [green, red, '#7042cb'].entries()) {
+  for (const [i, colour] of [green, copper, '#7042cb'].entries()) {
     const y = 1.56 - i * 0.106
     box(shell, colour, 0, y, 0.184, 0.53, 0.04, 0.01)
     for (const x of [-0.21, 0, 0.21])

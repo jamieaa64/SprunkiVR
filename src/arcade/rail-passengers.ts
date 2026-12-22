@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, clamp, type Parts } from './common'
-import { conversations, manifest, redLine, type service } from './valley.mjs'
+import { conversations, manifest, cavernLine, type service } from './valley.mjs'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing } from './rail-walk.mjs'
 
@@ -85,7 +85,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const detached = trip.detached
     const approach = detached && trip.next === trip.away
     const waiting = detached && Math.abs(trip.offset) > 100
-    const shift = trip.line === redLine ? 1 : 0
+    const shift = trip.line === cavernLine ? 1 : 0
     const party = ((waiting && !approach ? platformLeg : leg) + shift) % 3
     for (const { root, actor, groupId, seat, row: pair } of riders) {
       // The first two pairs share the lounge on a steam train. Fill the

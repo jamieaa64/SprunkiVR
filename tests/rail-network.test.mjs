@@ -4,7 +4,7 @@ import { depot } from '../src/arcade/rail-depot.mjs'
 import { network } from '../src/arcade/valley.mjs'
 import { passengerLevel, landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 
-test('the Tube serves all five stations and shares fares with the parked Valley train', () => {
+test('Echo serves all five stations and shares fares with the parked Valley train', () => {
   const { valley, underground: tube } = network(50)
   valley.action('doors')
   for (let i = 0; i < 150; i++) valley.update(0.05)

@@ -13,8 +13,10 @@ try {
   const errors = []
   await p.addInitScript(() => {
     window.railLoops = []
+    window.railDoors = 0
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!this.loop && Math.abs(this.buffer?.duration - 1.444) < 0.002) window.railDoors++
       if (this.loop && this.buffer?.duration > 8) window.railLoops.push(this.buffer.duration / this.playbackRate.value)
       return start.apply(this, args)
     }
@@ -77,7 +79,12 @@ try {
   await p.click('#album-back')
   await p.click('#other')
   await p.locator('#rail img').evaluate(img => img.decode())
+  assert.equal(await p.textContent('#rail'), 'Sprunki Rail')
   await shot('picker')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.tap('#rail', { trial: true })
+  await shot('picker-mobile')
+  await p.setViewportSize({ width: 1100, height: 650 })
   await p.click('#rail')
   await p.click('#hero-J')
   const mode = id => p.waitForSelector('#rail-hud[data-mode="' + id + '"]')
@@ -145,9 +152,9 @@ try {
   await status('Need £450 more')
   await money('£0')
   await tool('kind2')
-  await p.waitForSelector('#rail-offer strong:text("Tube · Locked £250")')
+  await p.waitForSelector('#rail-offer strong:text("Echo · Locked £250")')
   await tool('next')
-  await p.waitForSelector('#rail-offer strong:text("Old Tube · Locked £350")')
+  await p.waitForSelector('#rail-offer strong:text("Lantern · Locked £350")')
   await tool('kind3')
   await p.waitForSelector('#rail-offer strong:text("Metro · Locked £300")')
   assert.equal(await p.locator('#tool-next').count(), 0)
@@ -438,7 +445,7 @@ try {
   await p.waitForSelector('#tool-unlock[aria-pressed=true]')
   await tool('cheats')
   await tool('depot')
-  for (const train of ['Wooden', 'Bricks', 'Tube', 'Old Tube', 'Metro', 'Monorail', 'Electric', 'High Speed']) {
+  for (const train of ['Wooden', 'Bricks', 'Echo', 'Lantern', 'Metro', 'Monorail', 'Electric', 'High Speed']) {
     await tool('next')
     await p.waitForSelector('#rail-offer strong:text("' + train + ' · Owned")')
     await shot(train)
@@ -509,7 +516,7 @@ try {
   const onLine = name => p.waitForFunction(n => document.querySelector('#game-title').textContent.includes(n), name)
   await xrTool('line')
   await xrTool('lift')
-  await onLine('Red Line')
+  await onLine('Cavern Line')
   await coach(3)
   await xrTool('line')
   await xrTool('lift')
@@ -571,7 +578,7 @@ try {
   await p.keyboard.press('u')
   await p.waitForSelector('#tool-reverse')
   await shot('escalator')
-  await onLine('Red Line')
+  await onLine('Cavern Line')
   await p.waitForSelector('#tool-line', { timeout: 45000 })
   await coach(3)
   await shot('red-platform')
@@ -582,8 +589,10 @@ try {
   await shot('red-map')
   await tool('back')
   const beforeBoarding = await wallet()
+  await p.evaluate(() => { window.railDoors = 0 })
   await p.keyboard.press('x')
   await board()
+  assert.ok(await p.evaluate(() => window.railDoors > 0), 'Cavern Line uses the door recording')
   await status('6 aboard')
   await coach(3)
   await exit()
@@ -594,10 +603,10 @@ try {
   assert.equal(await wallet(), beforeBoarding + 20)
   await tool('line')
   await tool('lift')
-  await onLine('Red Line')
+  await onLine('Cavern Line')
   await p.waitForSelector('#rail-hud[data-outside="true"]:is([data-stage="boarding"],[data-stage="boarded"])')
   assert.equal(await wallet(), beforeBoarding + 20)
-  // Leave the Tube at Museum and return via Central's physical connection.
+  // Leave Echo at Museum and return via Central's physical connection.
   await tool('line')
   await tool('stations')
   await tool('underground1')
@@ -609,7 +618,7 @@ try {
   await onLine('Valley Line')
   await tool('line')
   await tool('lift')
-  await onLine('Red Line')
+  await onLine('Cavern Line')
   await status('Sprunki Central')
   assert.equal(await wallet(), beforeBoarding + 20)
   await p.setViewportSize({ width: 1100, height: 650 })

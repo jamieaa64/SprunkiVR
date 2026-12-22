@@ -85,7 +85,7 @@ function pod(g: T.Group, s: number) {
 }
 
 function rapid(g: T.Group, s: number, metro: boolean) {
-  const rail = metro ? '#cc98ff' : '#e63b42'
+  const rail = metro ? '#cc98ff' : '#ffae47'
   const x = s * 0.656
   disk(g, rail, s * 0.5, 1.925, 0, 0.029, 7.71).rotation.x = Math.PI / 2
   for (const z of [-2.03, -0.86, 0.87, 1.94, 3.28]) {
@@ -107,8 +107,8 @@ function rapid(g: T.Group, s: number, metro: boolean) {
   }
   for (const [z, length] of [[-1.525, 1.138], [2.291, 2.692]]) {
     box(g, '#202d55', x, 0.5, z, 0.524, 0.16, length - 0.04)
-    box(g, seatColour(z, '#3257b8'), x, 0.646, z, 0.598, 0.116, length)
-    box(g, '#284283', s * 0.869, 0.908, z, 0.131, 0.555, length)
+    box(g, seatColour(z, '#159686'), x, 0.646, z, 0.598, 0.116, length)
+    box(g, '#175163', s * 0.869, 0.908, z, 0.131, 0.555, length)
     for (let i = 0.08; i < length; i += 0.143)
       box(g, i % 0.286 < 0.143 ? rail : ivory, s * 0.799, 0.929, z - length / 2 + i, 0.022, 0.316, 0.049)
   }

@@ -1,3 +1,4 @@
+import { railRecordings } from './rail-recordings'
 import { steamPowered } from './rail-engines.mjs'
 import type { service } from './valley.mjs'
 
@@ -19,6 +20,7 @@ export function runningSound(output: GainNode) {
   const ctx = output.context
   const bus = ctx.createGain()
   bus.connect(output)
+  const recordings = railRecordings(bus)
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -75,17 +77,19 @@ export function runningSound(output: GainNode) {
     update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean) {
       const [base, ratio, resonance, interval, slide, bell] = voices[id]
       const { speed, effort, travel } = trip
+      const sampled = recordings.update(id, trip, level > 0)
+      const synth = sampled ? 0.29 : 1
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)
       const pull = Math.max(0, effort), pitch = base + ratio * speed
       const joint = interval ? Math.floor(travel / interval) : 0
       const stroke = Math.floor(travel / (Math.PI * 0.38 / 2))
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
-        roll(resonance + speed * 8, moving * (interval ? 0.24 : 0.075))
+        roll(resonance + speed * 8, synth * moving * (interval ? 0.24 : 0.075))
         air(steam ? 2150 : 1350, 0.046 * moving + (steam ? 0.014 : 0))
-        motor(pitch, steam ? 0 : 0.065 * moving + pull * 0.041)
-        gear(pitch * (id === 'tube' ? 4.02 : 2.015), steam ? 0 : moving * (0.014 + pull * 0.022))
-        brake(900 + resonance + speed * 12, Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
+        motor(pitch, steam ? 0 : synth * (0.065 * moving + pull * 0.041))
+        gear(pitch * (id === 'tube' ? 4.02 : 2.015), steam ? 0 : synth * moving * (0.014 + pull * 0.022))
+        brake(900 + resonance + speed * 12, synth * Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
       }
       if (level > 0 && previous >= 0) {
         if (axle !== joint && speed > 0) {
@@ -102,10 +106,12 @@ export function runningSound(output: GainNode) {
             hit('sine', bell, bell, 0.09, 0.39)
             hit('sine', bell * 0.75, bell * 0.75, 0.079, 0.38, 0.19)
           }
-          hit('noise', slide * 8, slide * 2, 0.19, 0.91)
-          hit('triangle', slide * (shut ? 1.45 : 0.73), slide, 0.059, 0.82)
-          hit('noise', slide * 1.7, 84, shut ? 0.39 : 0.21, 0.23, 0.68)
-          hit('triangle', slide, 65, 0.12, 0.18, 0.7)
+          if (!recordings.doors(shut, id)) {
+            hit('noise', slide * 8, slide * 2, 0.19, 0.91)
+            hit('triangle', slide * (shut ? 1.45 : 0.73), slide, 0.059, 0.82)
+            hit('noise', slide * 1.7, 84, shut ? 0.39 : 0.21, 0.23, 0.68)
+            hit('triangle', slide, 65, 0.12, 0.18, 0.7)
+          }
         }
         if (door !== cabOpen) {
           hit('noise', 1300, 350, 0.08, 0.54)
@@ -119,6 +125,7 @@ export function runningSound(output: GainNode) {
       exhaust = stroke
     },
     close() {
+      recordings.close()
       for (const source of sources) source.stop()
       bus.disconnect()
     },

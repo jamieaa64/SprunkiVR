@@ -541,7 +541,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {
   border-radius: 22px;
   box-shadow: 0 14px 42px #09173666;
 }
-body[data-game='rail']:not(.picking) #tools:has(#tool-tab-underground[aria-pressed=true]) { --route: #bd2450 }
+body[data-game='rail']:not(.picking) #tools:has(#tool-tab-underground[aria-pressed=true]) { --route: #a24d1b }
 body[data-game='rail']:not(.picking) #tools:has(#tool-tab-metro[aria-pressed=true]) { --route: #6941bf }
 [data-game='rail'] #tools:has(#tool-tab-valley) button {
   height: clamp(34px, 7vh, 52px);

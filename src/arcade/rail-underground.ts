@@ -1,13 +1,13 @@
 import * as T from 'three'
-import { bake, box, ball, cone, disk, group } from './common'
+import { bake, box, ball, cone, group } from './common'
 import { trainCar } from './city-trains'
 import { departureBoard, sign } from './rail-central'
 import { signal, track } from './rail-valley'
 import { rear } from './rail-walk.mjs'
-import { redLine, type service } from './valley.mjs'
+import { cavernLine, type service } from './valley.mjs'
 
-const navy = '#142138', red = '#db2344', ivory = '#fff5d7'
-const colours = [red, '#bb641c', '#207a61', '#1466ae', '#7541ac']
+const navy = '#142138', copper = '#ad531e', ivory = '#fff5d7'
+const colours = [copper, '#bb641c', '#207a61', '#1466ae', '#7541ac']
 const highlights = ['#ffa681', '#ffdc61', '#81e7be', '#67e8ff', '#edaaff']
 
 // Keep the platform hall open on the approach. Lamps and cables continue
@@ -72,7 +72,7 @@ function mural(g: T.Group, id: number, z: number) {
     }
   } else {
     for (let i = -4; i <= 4; i++)
-      box(wall, i % 2 ? colour : red, 0.11, 0, i * 0.45, 0.12, 1.22 + Math.cos(i * 1.7), 0.27)
+      box(wall, i % 2 ? colour : copper, 0.11, 0, i * 0.45, 0.12, 1.22 + Math.cos(i * 1.7), 0.27)
   }
 }
 
@@ -126,9 +126,12 @@ function station(parent: T.Group, name: string, id: number) {
     sign(left, name, -5.55, 1.93, z - 6, 4.6, colour, Math.PI / 2)
   }
   for (const z of [-5, 3, 9, 21]) {
-    disk(nearWall, colour, 6.38, 1.97, z, 0.93, 0.1).rotation.z = Math.PI / 2
-    disk(nearWall, ivory, 6.31, 1.97, z, 0.63, 0.08).rotation.z = Math.PI / 2
-    sign(right, name, 6.25, 1.97, z, 3.12)
+    // Tiled station plaques carry a small equaliser in the mural colours.
+    box(nearWall, navy, 6.34, 1.97, z, 0.12, 1.01, 4.21)
+    box(nearWall, colour, 6.254, 1.538, z, 0.066, 0.146, 4.21)
+    for (const [i, height] of [0.24, 0.47, 0.68, 0.33, 0.52].entries())
+      box(nearWall, highlights[id], 6.25, 2.04, z - 1.909 + i * 0.152, 0.077, height, 0.094)
+    sign(right, name, 6.265, 2.04, z + 0.456, 3.01)
   }
   sign(root, name, 3.68, 2.91, -7.97, 3.7, colour, 0)
   const board = lower ? undefined : departureBoard(right, 16.75)
@@ -140,7 +143,7 @@ function station(parent: T.Group, name: string, id: number) {
 }
 
 export function underground(parent: T.Group) {
-  const { stations, span } = redLine
+  const { stations, span } = cavernLine
   const platforms = stations.map((name, i) => station(parent, name, i))
   const tunnel = bore()
   // Expose the train to exterior cameras while keeping the tunnel floor

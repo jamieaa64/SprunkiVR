@@ -1328,6 +1328,9 @@ body[data-game='dino'] #names.full .name {
   font-size: 1.86cqw;
   padding-inline: .36em;
 }
+#choices.with-simon.collection #rail span {
+  margin-block: auto;
+}
 #choices.with-simon.collection #simon {
   background: #fff4ae;
 }

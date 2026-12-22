@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { metroLine, redLine, type service } from './valley.mjs'
+import { metroLine, cavernLine, type service } from './valley.mjs'
 
 // The same diagram hangs opposite every doorway and opens full size from
 // the map shortcut. Only redraw the shared texture when the service changes.
@@ -35,7 +35,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
   function update(trip: ReturnType<typeof service>) {
     const { station, next, terminus, route } = trip
     const { stations } = trip.line
-    const underground = trip.line === redLine
+    const underground = trip.line === cavernLine
     const metro = trip.line === metroLine, linear = underground || metro
     const key = (metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
     if (key === last) return
@@ -45,7 +45,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     canvas.setAttribute('aria-label', title + '. Towards ' + stations[terminus] + '. ' + stations.join(', '))
     c.fillStyle = '#fff9ec'
     c.fillRect(0, 0, 1024, 520)
-    c.fillStyle = metro ? '#6742bb' : underground ? '#bf2347' : navy
+    c.fillStyle = metro ? '#6742bb' : underground ? '#a24d1b' : navy
     c.fillRect(0, 0, 1024, 100)
     c.textAlign = 'center'
     c.font = 'bold 52px Fredoka, sans-serif'
@@ -53,7 +53,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     c.fillText(title, 512, 68, 966)
     c.fillStyle = navy
     c.font = 'bold 34px Fredoka, sans-serif'
-    c.fillText((underground ? 'Red Line' : trip.line.name) + '   ·   Towards ' + stations[terminus], 512, 493)
+    c.fillText((underground ? 'Cavern Line' : trip.line.name) + '   ·   Towards ' + stations[terminus], 512, 493)
     c.lineCap = c.lineJoin = 'round'
     c.lineWidth = 18
     if (!linear) for (const id of [2, 3]) {
@@ -66,7 +66,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
       c.lineTo(742, 287)
       c.stroke()
     }
-    c.strokeStyle = metro ? '#7952de' : underground ? '#dc3154' : green
+    c.strokeStyle = metro ? '#7952de' : underground ? '#c56421' : green
     c.stroke(new Path2D(linear ? 'M100 287H924' : 'M92 287H282M742 287H932'))
     points.length = 0
     const stops = [[92, 287], [282, 287], [512, 218], [512, 356], [742, 287], [932, 287]]
