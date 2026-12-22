@@ -19,7 +19,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
-const hostRail = { balance: 900, style: 1, trains: 3, colours: 5, paint: 0, unlocked: false }
+const hostRail = { balance: 900, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
 const railSave = p => p.evaluate(() => {
   const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_rail='))
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
@@ -218,6 +218,9 @@ try {
   assert.match(await guest.textContent('#rail-role'), /You · Guest/)
   await click(guest, 'tool-line')
   await click(guest, 'tool-depot')
+  await offer('Electric · Owned')
+  await click(guest, 'tool-next')
+  await offer('High Speed · Owned')
   await click(guest, 'tool-next')
   await offer('Steam · Owned')
   await click(guest, 'tool-paint2')

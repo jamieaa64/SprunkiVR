@@ -319,6 +319,7 @@ test('Rail depot inventory persists separately by player on the web and in stand
     const inventory = { style: 0, trains: 3, colours: 33 }
     assert.ok(book.saveRail(50, 5, false, inventory))
     assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 256 }), false)
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 513 }), false)
     assert.equal(book.saveRail(0, 6, false, inventory), false)
     book.select(1)
     assert.equal(book.current.rail, undefined)
@@ -326,6 +327,10 @@ test('Rail depot inventory persists separately by player on the web and in stand
     const next = profiles(doc, target)
     assert.deepEqual(next.list[0].rail, { ...inventory, balance: 50, paint: 5, unlocked: false })
     assert.equal(next.current.rail.trains, 2)
+    const commuter = { style: 8, trains: 258, colours: 1 }
+    assert.ok(next.saveRail(0, 0, false, commuter))
+    assert.equal(next.saveRail(0, 0, false, { ...commuter, style: 9 }), false)
+    assert.deepEqual(profiles(doc, target).current.rail, { ...commuter, balance: 0, paint: 0, unlocked: false })
     assert.ok(next.clearGameData())
     assert.equal(profiles(doc, target).list[0].rail, undefined)
   }

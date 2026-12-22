@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { ball, box, disk } from './common'
 import { beam, sides, snow } from './rail-body'
-import { engine } from './railway.mjs'
+import { commuterSeats } from './rail-commuter'
+import { engine } from './rail-fleet.mjs'
 import { steamPowered } from './rail-engines.mjs'
 
 const iron = '#192637', brass = '#ffbe46', ivory = '#fff1c7'
@@ -191,7 +192,8 @@ export function fittings(g: T.Group, style: string, lead: boolean) {
   for (const s of sides) {
     box(g, trim, s * 0.31, 0.429, 0, 0.038, 0.006, 7.93)
     switch (style) {
-      case 'electric': express(g, s, lead); break
+      case 'express': express(g, s, lead); break
+      case 'electric': commuterSeats(g, s); break
       case 'mono': pod(g, s); break
       case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
       case 'wood': timber(g, s); break

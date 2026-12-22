@@ -4,7 +4,8 @@ import type { service } from './valley.mjs'
 // Motor fundamental, gearing, running noise resonance, rail joint spacing,
 // door actuator frequency and closing bell. A zero interval means rubber tyres.
 const voices: Record<string, number[]> = {
-  electric: [53, 13, 235, 8, 296, 880],
+  electric: [68, 16, 318, 6.8, 246, 932],
+  express: [53, 13, 235, 8, 296, 880],
   steam: [37, 2, 164, 6, 112, 0],
   wood: [56, 3, 328, 4.6, 178, 0],
   brick: [83, 7, 486, 3.5, 390, 660],

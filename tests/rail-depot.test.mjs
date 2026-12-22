@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { depot, paints } from '../src/arcade/rail-depot.mjs'
-import { fleet } from '../src/arcade/railway.mjs'
+import { fleet } from '../src/arcade/rail-fleet.mjs'
 import { service } from '../src/arcade/valley.mjs'
 
 test('category tabs filter train previews without changing ownership or selected paint', () => {
   const shop = depot()
   shop.preview(3)
-  for (const [i, ids] of [['electric', 'steam', 'wood', 'brick'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
+  for (const [i, ids] of [['express', 'steam', 'wood', 'brick', 'electric'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
     shop.browse(i + 1)
     assert.equal(shop.count, ids.length)
     for (const id of ids) {
@@ -16,7 +16,7 @@ test('category tabs filter train previews without changing ownership or selected
     }
     assert.equal(shop.example[0], ids[0])
     assert.equal(shop.tint, 3)
-    assert.equal(shop.selected[0], 'electric')
+    assert.equal(shop.selected[0], 'express')
     assert.equal(shop.paint, 0)
   }
   shop.browse(0)
@@ -26,6 +26,22 @@ test('category tabs filter train previews without changing ownership or selected
   assert.equal(shop.equipped, true)
 })
 
+test('the original train stays High Speed and the new Electric is free to equip and reload', () => {
+  const shop = depot({ style: 1, trains: 3, paint: 0, colours: 1 })
+  const trip = service(0)
+  assert.equal(shop.selected[1], 'High Speed')
+  shop.cycle(-1)
+  assert.equal(shop.example[1], 'Electric')
+  assert.equal(shop.cost(), 0)
+  assert.ok(shop.apply(trip))
+  assert.deepEqual(shop.stock(), [8, 259, 1])
+  const reload = depot({ ...shop.save(), paint: shop.paint })
+  assert.equal(reload.selected[0], 'electric')
+  reload.cycle(1)
+  assert.equal(reload.example[0], 'express')
+  assert.equal(reload.cost(), 0)
+})
+
 test('previews and declined purchases leave the active train and wallet alone', () => {
   const trip = service(449)
   const shop = depot()
@@ -33,7 +49,7 @@ test('previews and declined purchases leave the active train and wallet alone', 
   shop.cycle(1)
   shop.preview(2)
   assert.equal(shop.example[0], 'steam')
-  assert.equal(shop.selected[0], 'electric')
+  assert.equal(shop.selected[0], 'express')
   assert.equal(shop.paint, 0)
   assert.equal(shop.cost(), 450)
   assert.equal(shop.apply(trip), false)
@@ -58,7 +74,7 @@ test('purchases charge once and paint stays available across the fleet', () => {
   assert.equal(next.selected[0], 'steam')
   assert.equal(next.paint, 2)
   next.cycle(-1)
-  assert.equal(next.example[0], 'electric')
+  assert.equal(next.example[0], 'express')
   assert.ok(next.apply(trip))
   next.cycle(1)
   next.preview(0)

@@ -12,7 +12,7 @@ import { underground } from './rail-underground'
 import { angle, avatar, meetAt, meetYaw, partner, visitor, type Pose } from './rail-crew'
 import { destinations, railActions } from '../social/rail-wire.mjs'
 import type { Message } from '../social/link'
-import { engine, fleet } from './railway.mjs'
+import { engine, fleet } from './rail-fleet.mjs'
 import { valley } from './rail-valley'
 import { blinkers, trainPerformance } from './train-comfort'
 import { ownership, railHud, todo } from './rail-hud'
@@ -174,9 +174,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     ]
     if (menu === 'depot') {
       const swatches: Button[] = xr?.isPresenting
-        ? [['colour', 'Colour · ' + paints[store.tint][0]]]
-        : paints.map(([name], i): Button => ['paint' + i,
-          name + ownership(store.paintCost(i)), i === store.tint])
+        ? [['colour', 'Colour · ' + store.paintName()]]
+        : paints.map((_, i): Button => ['paint' + i,
+          store.paintName(i) + ownership(store.paintCost(i)), i === store.tint])
       const tabs = categories.map((label, i): Button => ['kind' + i, label, store.category === i])
       const browse: Button[] = store.count > 1 ? [['previous', 'Previous train'], ['next', 'Next train']] : []
       return [...tabs, ...browse, ...swatches, back, ...(guest ? [] : [['apply', offer()] as Button])]
@@ -235,9 +235,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     if (menu === 'depot') {
       if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / ' + store.count
       if (guest) {
-        return 'View only · ' + store.example[1] + ownership(store.trainCost()) + ' / ' + paints[store.tint][0] + ownership(store.paintCost())
+        return 'View only · ' + store.example[1] + ownership(store.trainCost()) + ' / ' + store.paintName() + ownership(store.paintCost())
       }
-      return store.example[1] + ' · ' + paints[store.tint][0] + ' · ' + specification(store.example[0]) + ownership(store.cost())
+      return store.example[1] + ' · ' + store.paintName() + ' · ' + specification(store.example[0]) + ownership(store.cost())
     }
     if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
     if (menu === 'stations') return names[routes.indexOf(destination)] + ' · Choose a station'
@@ -588,7 +588,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         lock()
         cut = true
         sound(680, 1020, 0.22)
-        flash(store.selected[1] + ' · ' + paints[store.paint][0])
+        flash(store.selected[1] + ' · ' + store.paintName())
         save()
       }
       return
@@ -993,7 +993,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         else car.position.set(forward(d - z), 0, z + shift)
         car.rotation.y = shopping ? spin : headingAt(d - z)
         car.updateMatrix()
-        models[i](shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping)
+        models[i](shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping, trip.line.stations[trip.next])
       }
       if (shopping) {
         const scale = depotScale(design[0])
@@ -1052,7 +1052,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(store.example[0])
         const elevation = vr ? 0.21 : 0.29
         look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, 0)
-        eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, 2.18).add(look)
+        eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, store.example[0] === 'electric' ? 2.49 : 2.18).add(look)
         if (vr) look.y = eye.y
         return { eye, look, fov: 47, ride: true, train: true }
       }

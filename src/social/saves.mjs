@@ -6,6 +6,7 @@ import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
+import { lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 import { fleet, railTypes, railType } from '../arcade/railway.mjs'
 import { area, types } from '../arcade/town.mjs'
 import { day, districts } from '../arcade/districts.mjs'
@@ -290,8 +291,8 @@ export function profiles(doc = document, target = '') {
   }
 
   function railInventory(data) {
-    if (!data || !integer(data.trains, 0, 255) || !integer(data.colours, 0, 63) ||
-        !integer(data.style, 0, 7)) return
+    if (!data || !integer(data.trains, 0, trainMask) || !integer(data.colours, 0, 63) ||
+        !integer(data.style, 0, lastTrain) || !(data.trains & (1 << data.style))) return
     return { style: data.style, trains: data.trains, colours: data.colours }
   }
   function loadProfile(i, raw, game) {

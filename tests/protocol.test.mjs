@@ -128,6 +128,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
+  const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   assert.ok(validMessage(waiting, 'host'))
   assert.equal(validMessage(waiting, 'guest'), false)
@@ -136,7 +137,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
   for (const sender of ['host', 'guest']) {
-    for (const packet of [frame, play, metro]) assert.equal(validMessage(packet, sender), sender === 'host')
+    for (const packet of [frame, play, metro, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
     for (const packet of [input, tap, coast]) assert.equal(validMessage(packet, sender), sender === 'guest')
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
@@ -150,7 +151,9 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...frame, data: data.with(8, service.with(12, -1)) },
       { ...frame, data: data.with(8, service.with(12, 0.5)) },
       { ...frame, data: data.with(8, service.with(12, 1000000)) },
-      ...[[1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+      { ...commuter, data: commuter.data.with(9, [8, 2, 3]) },
+      { ...commuter, data: commuter.data.with(4, 9) },
+      ...[[1, 514, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
         .map(stock => ({ ...frame, data: data.with(9, stock) })),
       { ...tap, data: tap.data.with(3, 'apply') },
       { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },

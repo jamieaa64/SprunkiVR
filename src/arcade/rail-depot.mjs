@@ -1,6 +1,6 @@
-import { fleet } from './railway.mjs'
+import { fleet } from './rail-fleet.mjs'
 
-// Fleet indexes match City. Keep the original three paint slots in order.
+// Keep the original three paint slots in order.
 /** @type {[string, string, number][]} */
 export const paints = [
   ['Coast blue', '#147dc5', 0],
@@ -10,10 +10,10 @@ export const paints = [
   ['Violet', '#7849d6', 150],
   ['Sunshine', '#ffbc18', 200],
 ]
-const prices = [200, 0, 80, 120, 450, 250, 350, 300]
+const prices = [200, 0, 80, 120, 450, 250, 350, 300, 0]
 // Keep browsing order independent of the fleet indexes stored in saves.
 export const categories = ['All', 'Trains', 'Underground', 'Metro', 'Monorail']
-const groups = [[1, 0, 2, 3], [5, 6], [7], [4]]
+const groups = [[8, 1, 0, 2, 3], [5, 6], [7], [4]]
 const catalogues = [groups.flat(), ...groups]
 const owns = (mask, i) => !!(mask & (1 << i))
 const all = n => (1 << n) - 1
@@ -70,6 +70,7 @@ export function depot(saved) {
     get number() { return catalogues[category].indexOf(candidate) + 1 },
     get paint() { return paint },
     get tint() { return tint },
+    paintName: (i = tint) => paints[i][0] + (fleet[candidate][0] === 'electric' ? ' stripe' : ''),
     stock: () => [style, trains, colours],
     follow(stock, colour) {
       // Keep the guest's preview on the train and paint they are inspecting.

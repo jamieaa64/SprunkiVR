@@ -6,6 +6,7 @@ import { fittings } from './rail-fittings'
 import { ink, steel, gold, snow, sides, type Body } from './rail-body'
 import { express, skyline, skyPod } from './rail-modern'
 import { excursion, tube, heritage } from './rail-classic'
+import { commuter, commuterDoors } from './rail-commuter'
 import { castle } from './rail-bricks'
 
 function wheels(b: Body, style: string) {
@@ -26,10 +27,11 @@ function wheels(b: Body, style: string) {
 
 const doorColours: Record<string, string> = {
   mono: '#19beba', metro: '#804bd9', tube: '#e42f45', heritage: '#8c2136',
-  brick: '#ffc929', electric: '#195588', steam: '#a73137', wood: '#965029',
+  brick: '#ffc929', express: '#195588', steam: '#a73137', wood: '#965029',
 }
 function door(parent: T.Group, style: string, side: number) {
   const panel = group(parent, 1.084)
+  if (style === 'electric') return commuterDoors(panel, side)
   const tint = doorColours[style]
   const trim = steamPowered(style) || style === 'heritage' ? gold : snow
   const tall = style === 'metro' || style === 'mono'
@@ -63,8 +65,10 @@ function vehicle(root: T.Group, style: string, index: number) {
   const car = { shell, paint, glass, lights, lead, last }
   frame.name = style + ' · ' + coaches[index]
   if (style !== 'mono' && style !== 'brick') wheels(car, style)
+  let display: ((stop: string) => void) | undefined
   switch (style) {
-    case 'electric': express(car); break
+    case 'electric': display = commuter(car, frame); break
+    case 'express': express(car); break
     case 'mono': skyPod(car); break
     case 'metro': skyline(car); break
     case 'steam': excursion(car, false); break
@@ -93,12 +97,12 @@ function vehicle(root: T.Group, style: string, index: number) {
   bake(lights)
   for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
   const panels = sides.map(s => bake(door(frame, style, s)))
-  return { frame, lights, finish, panels }
+  return { frame, lights, finish, panels, display }
 }
 
 // Balance the driving car about the spindle, including its overhang.
 const overhang: Record<string, number> = {
-  steam: 2.94, electric: 3.04, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
+  steam: 2.94, express: 3.04, electric: 0.69, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
 }
 export const depotOffset = (style: string) => overhang[style] / 2
 export const depotScale = (style: string) => Math.max(1, (8.4 + overhang[style]) / 10)
@@ -155,11 +159,11 @@ export function carriage(root: T.Group, index: number) {
     }
   }
   bake(shell)
-  return (door: number, lights: boolean, colour: string, style: string, preview: boolean) => {
+  return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string) => {
     connection.visible = !preview
     if (cap) cap.visible = preview
     // Build only the designs actually used during this visit. The depot
-    // can browse all eight cabs without building sixteen unused coaches.
+    // can browse the cabs without building unused coaches.
     if (!current || shown !== style) {
       if (current) current.frame.visible = false
       shown = style
@@ -167,6 +171,7 @@ export function carriage(root: T.Group, index: number) {
       designs.set(style, current)
       current.frame.visible = true
     }
+    current.display?.(stop)
     current.finish.color.set(colour)
     current.lights.visible = lights
     current.panels[1].position.z = 0.326 + door * 0.67

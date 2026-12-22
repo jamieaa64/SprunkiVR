@@ -199,7 +199,7 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '',
         }
         write(stats, specification(store.example[0]))
         write(train, store.example[1] + ownership(store.trainCost()))
-        write(paint, paints[store.tint][0] + ownership(store.paintCost()))
+        write(paint, store.paintName() + ownership(store.paintCost()))
       }
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu

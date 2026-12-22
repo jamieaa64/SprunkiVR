@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { steamPowered } from './rail-engines.mjs'
 import { glyph } from './rail-hud'
-import { engine, fleet } from './railway.mjs'
+import { engine, fleet } from './rail-fleet.mjs'
 import { metres, type service } from './valley.mjs'
 
 const ink = '#102338', brass = '#ffbd55', cream = '#fff4d5'

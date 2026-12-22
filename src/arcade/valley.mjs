@@ -25,7 +25,7 @@ export const metroLine = {
 
 // Each platform keeps its own service when the player changes floors.
 // Share fares and purchases, never the boarding state or train controls.
-export function network(balance = 0, style = 'electric') {
+export function network(balance = 0, style = 'express') {
   const wallet = { balance }
   return {
     valley: service(balance, style, valleyLine, wallet),
@@ -96,7 +96,7 @@ export function conversations(random = Math.random) {
 
 // Distances are measured from the current platform. Rebase at each arrival
 // so the scene can run indefinitely without accumulating large coordinates.
-export function service(balance = 0, style = 'electric', line = valleyLine, wallet = { balance }) {
+export function service(balance = 0, style = 'express', line = valleyLine, wallet = { balance }) {
   const { span, calls } = line
   const stop = leg => calls[leg % calls.length]
   const split = () => line.splits.includes(leg % calls.length)

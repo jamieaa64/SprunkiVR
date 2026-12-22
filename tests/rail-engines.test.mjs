@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fleet } from '../src/arcade/railway.mjs'
+import { fleet } from '../src/arcade/rail-fleet.mjs'
 import { handling, leverEffort, leverNotch, perMph, stopDistance } from '../src/arcade/rail-engines.mjs'
 import { service, span } from '../src/arcade/valley.mjs'
 
@@ -35,7 +35,9 @@ test('six lever settings give distinct speeds, coasting and two braking rates on
   }
 })
 
-test('all eight engines have distinct performance and the advertised braking distance', () => {
+test('all nine engines have distinct performance and the advertised braking distance', () => {
+  assert.ok(handling('express').mph > handling('electric').mph)
+  assert.ok(handling('electric').pull > handling('express').pull)
   const specifications = new Set()
   for (const [id] of fleet) {
     const engine = handling(id)
