@@ -4,7 +4,7 @@ import { steamPowered } from './rail-engines.mjs'
 
 const radius = 0.38
 const crank = 0.155
-const wheelY = 0.26
+const wheelY = radius - 0.22
 const gold = '#ffbe42', iron = '#162733', silver = '#e1e7e7'
 const axles = [-3.36, -2.56, -1.76]
 
@@ -55,23 +55,6 @@ function runningGear(parent: T.Group, side: number) {
 export function steamEngine(train: T.Group) {
   const root = group(train)
   const left = runningGear(root, -1), right = runningGear(root, 1)
-  const chimney = group(root)
-  disk(chimney, iron, 0, 1.25, -6.29, 0.22, 0.095)
-  disk(chimney, iron, 0, 1.51, -6.29, 0.146, 0.54)
-  disk(chimney, gold, 0, 1.8, -6.29, 0.214, 0.083)
-  disk(chimney, iron, 0, 1.844, -6.29, 0.144, 0.012)
-  disk(chimney, gold, 0, 1.12, -4.45, 0.16, 0.23)
-  ball(chimney, gold, 0, 1.24, -4.45, 0.16, 0.13, 0.16)
-  disk(chimney, gold, 0.38, 1.21, -4.39, 0.047, 0.56)
-  disk(chimney, gold, 0.38, 1.49, -4.39, 0.076, 0.073)
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6
-    ball(chimney, gold, Math.sin(a) * 0.295, 0.6 + Math.cos(a) * 0.295, -6.831, 0.026)
-  }
-  disk(chimney, iron, 0, 0.6, -6.855, 0.125, 0.044).rotation.x = Math.PI / 2
-  box(chimney, gold, 0, 0.6, -6.89, 0.32, 0.05, 0.043).rotation.z = 0.6
-  bake(chimney)
-
   // A small reusable pool avoids creating or disposing meshes in the frame loop.
   const puffs = Array.from({ length: 11 }, () => {
     const cloud = ball(root, '#fff8e7', 0, 0, 0, 0.1)
@@ -81,23 +64,24 @@ export function steamEngine(train: T.Group) {
     cloud.visible = false
     return { cloud, age: 2, whistle: false }
   })
-  let next = 0, timer = 0, burst = 0, demo = 0
-  function emit(whistle: boolean) {
+  let next = 0, timer = 0, burst = 0, demo = 0, previous = ''
+  function emit(whistle: boolean, wood: boolean) {
     const puff = puffs[next]
     next = (next + 1) % puffs.length
     puff.age = 0
     puff.whistle = whistle
-    puff.cloud.position.set(whistle ? 0.38 : 0, whistle ? 1.54 : 1.85, whistle ? -4.39 : -6.29)
+    puff.cloud.position.set(whistle ? 0.38 : 0, whistle ? 1.54 : wood ? 2.52 : 2, whistle ? -4.39 : wood ? -5.103 : -6.29)
   }
   return {
     whistle() { burst = 0.46; timer = 0 },
     update(style: string, travel: number, speed: number, dt: number, preview: boolean, inCab: boolean) {
       root.visible = steamPowered(style)
-      if (!root.visible) {
+      if (style !== previous) {
+        previous = style
         burst = timer = 0
         for (const p of puffs) p.age = 2
-        return
       }
+      if (!root.visible) return
       if (preview) demo += dt * 1.2
       // Forward travel is along negative Z, so the rim rolls back at rail height.
       const angle = -(preview ? demo : travel) / radius
@@ -106,7 +90,7 @@ export function steamEngine(train: T.Group) {
       const velocity = preview ? 1.2 : speed
       timer -= dt
       if (timer <= 0) {
-        emit(burst > 0)
+        emit(burst > 0, style === 'wood')
         timer = burst > 0 ? 0.067 : Math.max(0.125, 0.61 / (1 + velocity))
       }
       burst = Math.max(0, burst - dt)

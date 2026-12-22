@@ -4,7 +4,7 @@ import { leverEffort, leverNotch, specification, steamPowered } from './rail-eng
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network } from './valley.mjs'
 import { runningSound } from './rail-audio'
-import { carriage, turntable } from './rail-car'
+import { carriage, depotOffset, depotScale, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
 import { central, terminals } from './rail-central'
 import { cityMetro } from './rail-metro'
@@ -989,15 +989,16 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
         car.visible = shopping ? i === 0 : Math.abs(shift) < 102
         if (!car.visible) continue
         const z = i * spacing
-        car.position.set(shopping ? 0 : forward(d - z), 0, shopping ? z : z + shift)
+        if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, spin)
+        else car.position.set(forward(d - z), 0, z + shift)
         car.rotation.y = shopping ? spin : headingAt(d - z)
         car.updateMatrix()
         models[i](shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping)
       }
       if (shopping) {
-        const long = steamPowered(design[0])
-        stand.scale.setScalar(long ? 1.16 : 1)
-        stand.position.set(0, long ? 0.047 : 0, long ? -0.83 : 0).applyAxisAngle(up, spin)
+        const scale = depotScale(design[0])
+        stand.scale.setScalar(scale)
+        stand.position.y = (scale - 1) * 0.22
       }
       const inCab = mode === 'drive' && !view && !shopping
       steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
@@ -1048,9 +1049,9 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
       if (menu === 'depot') {
         // The same carriage is placed on the turntable, without moving the service.
         const short = !vr && innerHeight < 500
-        const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * (steamPowered(store.example[0]) ? 1.1 : 1)
+        const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(store.example[0])
         const elevation = vr ? 0.21 : 0.29
-        look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, steamPowered(store.example[0]) ? -1.2 : -0.4)
+        look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, 0)
         eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, 2.18).add(look)
         if (vr) look.y = eye.y
         return { eye, look, fov: 47, ride: true, train: true }
@@ -1095,8 +1096,13 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
           eye.set(5.9, 3.24 + 3.2 * portrait, -2.91 - portrait)
           fov = 68 + 33 * portrait
         } else if (view === 2) eye.set(3.2, 5.6, 19)
-        else if (view === 3) eye.set(0.87, 0.42, 0.49).multiplyScalar(radius)
-        else if (view === 4) eye.set(11, 23, 13)
+        else if (view === 3) {
+          // Start ahead of the train, clear of the station canopy. Bring
+          // the engine into the frame even on a narrow portrait display.
+          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
+          look.z = -5 - portrait * 4
+          eye.set(-0.77 + 0.39 * portrait, 0.39 + 0.11 * portrait, -0.64 - 0.27 * portrait).multiplyScalar(radius).add(look)
+        } else if (view === 4) eye.set(11, 23, 13)
         else {
           if (trip.distance - trackside - anchor.position.z > 14) trackside = trip.distance + 22
           eye.set(forward(trackside) + 4.2 - anchor.position.x, 1.63, trip.distance - trackside - anchor.position.z)
