@@ -13,10 +13,13 @@ type Rider = {
   partner?: Rider
 }
 
-export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']) {
+export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], paired = false) {
   const chat = conversations()
   const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
-  const parties = manifest(pack.cards.slice(0, pack.bossIndex), Math.random, count)
+  // Room players start with the same pack slots and boarding order.
+  let seed = 27
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const parties = manifest(pack.cards.slice(0, pack.bossIndex), paired ? random : Math.random, count)
   const riders = parties.flatMap((party, groupId) => party.map((index, seat) => {
     const root = group(world)
     const body = group(root)

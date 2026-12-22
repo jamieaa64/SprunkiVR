@@ -117,3 +117,30 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   assert.equal(burst(aim), null)
   assert.ok(next()(valid))
 })
+
+test('Rail accepts host service state and bounded guest requests without commands or inventory data', () => {
+  const play = { type: 'play', mode: 'rail', hero: 'J', pack: 'mixed', enabled: false }
+  const pose = [3.95, -1.55, -1, 'walk', false]
+  const service = [0, 0, 0, 0, 'waiting', 0, 0, -1, false, 0, 0, 0, 0]
+  const data = [true, 0, pose, pose, 5, 1, true, 1, service]
+  const frame = { type: 'rail', kind: 'frame', data }
+  const input = { type: 'rail', kind: 'input', data: [false, 0, 0, 1, -1] }
+  const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
+  for (const sender of ['host', 'guest']) {
+    for (const packet of [frame, play]) assert.equal(validMessage(packet, sender), sender === 'host')
+    for (const packet of [input, tap]) assert.equal(validMessage(packet, sender), sender === 'guest')
+    for (const packet of [
+      { ...play, pack: 'unknown' }, { ...play, enabled: true },
+      { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },
+      { ...frame, data: data.with(4, 8) }, { ...frame, data: data.with(5, -1) },
+      { ...frame, data: data.with(8, service.with(1, 5)) },
+      { ...frame, data: data.with(8, service.with(2, 500)) },
+      { ...frame, data: data.with(8, service.with(4, 'unknown')) },
+      { ...input, data: input.data.with(4, -2) }, { ...input, data: input.data.with(1, NaN) },
+      { ...tap, data: tap.data.with(3, 'reset') }, { ...tap, data: tap.data.with(3, 'unlock') },
+      { ...tap, data: tap.data.with(3, 'chat') }, { ...tap, data: [...tap.data, 99] },
+    ]) assert.equal(validMessage(packet, sender), false)
+    const read = receiver(sender, () => 0)
+    for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(sender === 'host' ? frame : input)))
+  }
+})

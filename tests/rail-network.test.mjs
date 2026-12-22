@@ -55,3 +55,29 @@ test('only Central has a passage, at the first coach above and last coach below'
   assert.equal(level(rear / 2), 0.5)
   assert.equal(level(rear - landing), 1)
 })
+
+test('the guest mirrors each service without copying the host wallet or replaying fares', () => {
+  const host = network(700)
+  const guest = network(15)
+  for (const line of ['valley', 'underground']) {
+    const train = host[line], copy = guest[line]
+    const before = train.frame()
+    train.action('pilot')
+    const cash = copy.money
+    for (let i = 0; i < 4000 && train.leg < 1; i++) {
+      train.update(0.05)
+      if (i % 2 === 0) copy.follow(train.frame())
+    }
+    const after = train.frame()
+    copy.follow(after)
+    assert.equal(copy.leg, 1)
+    assert.equal(copy.station, train.station)
+    assert.equal(copy.money, cash + 95)
+    copy.follow(before)
+    copy.follow(after)
+    assert.equal(copy.money, cash + 95)
+    assert.equal(copy.automatic, true)
+  }
+  assert.equal(host.valley.money, 890)
+  assert.equal(guest.valley.money, 205)
+})

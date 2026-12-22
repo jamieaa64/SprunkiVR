@@ -137,7 +137,7 @@ try {
       await page.click('#parent-done')
     }
     if (game === 'simon') await page.click('#hero-oren')
-    if (['hop', 'blaster'].includes(game)) await page.click('#hero-E')
+    if (['hop', 'blaster', 'rail'].includes(game)) await page.click('#hero-E')
     await page.waitForSelector('body[data-game="' + game + '"]:not(.picking)')
     if (['vanilla', 'dino'].includes(game)) await page.locator('.name').first().click()
     if (game === 'blaster') await page.click('#tool-auto')

@@ -1,3 +1,4 @@
+import { railMessage } from './rail-wire.mjs'
 import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, validHistory } from '../arcade/hop-course.mjs'
 import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
@@ -214,7 +215,12 @@ export function validMessage(m, sender) {
       return !host && keys(m)
     case 'says':
       return keys(m, 'moves') && validMoves(m.moves)
+    case 'rail':
+      return keys(m, 'kind', 'data') && railMessage(m.kind, m.data, host)
     case 'play':
+      if (m.mode === 'rail')
+        return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&
+          ['J', 'E'].includes(m.hero) && ['sprunki', 'dino', 'mixed'].includes(m.pack)
       if (m.mode === 'simon')
         return (
           host &&
@@ -296,6 +302,7 @@ export function receiver(sender, clock = () => performance.now()) {
       return null
     }
     const motion =
+      (m.type === 'rail' && m.kind !== 'action') ||
       m.type === 'walkers' ||
       m.type === 'motion' ||
       (m.type === 'arcade' && ['frame', 'input', 'point'].includes(m.kind))

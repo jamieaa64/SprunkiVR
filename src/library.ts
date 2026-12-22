@@ -287,7 +287,7 @@ export function library(
     night = (mode === 'vanilla' || mode === 'dino') && !!(allowed & mask),
   ) {
     if (!mask || ((night || requiresPhase(mode)) && (allowed & mask) !== mask)) return
-    if (room.live && (mode === 'city' || mode === 'rail' || mode === 'studio')) return
+    if (room.live && (mode === 'city' || mode === 'studio')) return
     unlock()
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
@@ -312,7 +312,7 @@ export function library(
         mode,
         hero: hero === 'oren' ? 'pinki' : hero === 'pinki' ? 'oren' : hero === 'E' ? 'J' : 'E',
         enabled: night,
-        ...(requiresPhase(mode)
+        ...(requiresPhase(mode) || mode === 'rail'
           ? { pack: mask === 3 ? 'mixed' : mask === 2 ? 'dino' : 'sprunki' }
           : {}),
       })
@@ -687,7 +687,8 @@ export function library(
       return [
         entry('blaster'),
         entry('hop'),
-        ...(room.live ? [] : [entry('city'), entry('rail')]),
+        ...(room.live ? [] : [entry('city')]),
+        entry('rail'),
         ...(full ? [entry('simon')] : []),
         ...(full
           ? [

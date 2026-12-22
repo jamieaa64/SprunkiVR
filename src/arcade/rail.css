@@ -348,3 +348,26 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-apply) {
 [data-game='rail'] #tools #tool-lift { background: #ffe5a4 }
 [data-game='rail'] #tools #tool-transfer[aria-label='Valley Line'] { background: #007262 }
 #rail-hud[data-mode='hall'] #rail-speed { display: none }
+
+[data-game='rail'] #tool-wave {
+  right: calc(var(--rail-edge) + var(--rail-step) * 2);
+  background: #ffda81;
+}
+[data-game='rail'] #tools:has(#tool-cameras) #tool-wave {
+  right: calc(var(--rail-edge) + var(--rail-step) * 3);
+}
+[data-game='rail'] #tools:not(:has(#tool-depot)) #tool-wave {
+  right: calc(var(--rail-edge) + var(--rail-step));
+}
+#rail-partner {
+  position: absolute;
+  right: var(--rail-edge);
+  top: calc(var(--rail-top) + var(--rail-step));
+  border-radius: 10px;
+  background: #162d46ed;
+  color: #ffde84;
+  font-size: clamp(13px, 1.2vw, 17px);
+  padding: 6px 11px;
+}
+#rail-hud:not([data-menu='']) #rail-partner { display: none }
+[data-game='rail'] #tool-wave[aria-pressed=true] { background: #75ebce }

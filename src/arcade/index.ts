@@ -166,6 +166,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || (mode === 'rail' && id === 'apply')) return
+          // Keep Space bound to the rail context action after a mouse tap.
+          // Buttons reached through Tab still accept normal keyboard clicks.
+          if (mode === 'rail') e.preventDefault()
           button.setPointerCapture(e.pointerId)
           if (id === 'pause' || id === 'start') stick.reset()
           const options =
@@ -382,7 +385,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts)
+            ? railway!.rail(parts, who)
             : m === 'bakery'
               ? counter!.bakeryGame(parts)
               : build!(parts, who)

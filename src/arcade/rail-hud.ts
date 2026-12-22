@@ -2,6 +2,7 @@ import { specification } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  wave: 'M6 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-13 4l-3-6q0-3 3-1l2 2M20 3l2 3',
   transfer: 'M2 17h5l10-10h5M2 21h7l10-10h3M4 4v7h7M4 11l7-7',
   lift: 'M3 3h18v18H3zM8 10l4-4 4 4M8 14l4 4 4-4',
   platform: 'M4 4h16v13H4zM4 11h16M8 14h1m6 0h1M8 17l-4 5m12-5 4 5',
@@ -70,7 +71,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
   const swatch = key.startsWith('paint')
   if (swatch) el.style.backgroundColor = paints[Number(key.slice(5))][1]
   if (key === 'apply') el.setAttribute('aria-disabled', String(label.startsWith('Need')))
-  const top = ['line', 'depot', 'cameras', 'cheats', 'options'].includes(key)
+  const top = ['line', 'depot', 'cameras', 'cheats', 'options', 'wave'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !['previous', 'next', 'back'].includes(key)) el.append(label)
@@ -113,6 +114,7 @@ export function railHud(diagram: HTMLCanvasElement) {
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
+    <div id="rail-partner" hidden></div>
     <div id="rail-wallet"><b aria-hidden="true">★</b><output></output></div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
@@ -121,6 +123,7 @@ export function railHud(diagram: HTMLCanvasElement) {
     <div id="rail-aim" hidden></div>`
   el.append(diagram)
   document.body.append(el)
+  const partner = el.querySelector<HTMLElement>('#rail-partner')!
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
@@ -140,6 +143,10 @@ export function railHud(diagram: HTMLCanvasElement) {
   }
   const price = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
   return {
+    partner(name: string, status: string) {
+      partner.hidden = false
+      write(partner, name + ' · ' + status)
+    },
     update(mode: string, amount: number, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number) {
       write(wallet, '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))

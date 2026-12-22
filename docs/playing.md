@@ -19,7 +19,7 @@ The launcher sets first-party cookies for up to a year. Browsers send them with 
 1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Open the same hosted site on both devices. For [local testing](development.md#start-a-development-server), use the servers on one computer over trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
 2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
-4. The host picks **Choose game**. For Blaster and Hop the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
+4. The host picks **Choose game**. For Blaster, Hop and Rail the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
@@ -167,13 +167,21 @@ Simon Says words stay on this device. The Cheat tools keypad sends the PIN to th
 
 ## Sprunki Rail
 
+Choose **Play as J** or **Play as E**. Use an exterior camera to see your own avatar.
+
+**Two players.** [Join a room](#play-together) and have the host pick **Other Sprunki Games → Sprunki Rail**. The guest gets the other character. Find each other by the letter above your heads, or check the coach number under the hand icon. Use the hand to wave. You each control your own camera and can sit opposite one another.
+
+Both players must be aboard before the doors can close. Either player can take the empty cab. Leave it to swap drivers, or switch on **Auto** to ride together. When the cab is occupied, the driver controls Auto, the lights and the route. Step off together at Central to use the lift or escalator. Both players change lines together.
+
+The host chooses the train and passenger packs. Both players earn the same fares and bonuses in their own wallets. Depot purchases stay with the host. Cheat tools are for solo play. The train keeps moving while either player looks at a menu in a room.
+
 Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or choose **Step aboard**. The yellow line, platform ends, seats, windows and cab partition limit walking. The train waits if you are outside or in the doorway. All three coaches open onto the platform at every station. Walk down the aisle through the gangways even when the train is moving. Follow the signs to the cab in coach 01, the lounge in 02 and the lookout in 03.
 
 **Change trains at Sprunki Central.** Step off and follow the red signs through the gates behind you. Walk onto the moving escalator or choose **Underground** (U) for a guided ride. **Turn back** reverses the ride. For a step-free transfer, select the lift doors in the hall or choose **Lift** on the line map. Use the green Valley Line signs to come back.
 
 **Underground.** A Tube train is ready to use free of charge. Board coach 03 and walk forward to drive from coach 01, or turn on Auto from any coach. The Red Line runs through Museum, Old Town and Deep End to Crystal Caverns and back. Watch for the fossil, houses, fish and crystals in the station walls. Both lines share your wallet and purchases. The other train waits for you at Central.
 
-**Valley Line.** Open the **Line map** to see the next stop in gold. The train calls at Sprunki Central, Valley Park, either Pine Hollow or Millbrook, Highbridge and Starfish Bay, then heads back. On the approach to the branch stop, choose **Pine Hollow** for the tunnel or **Millbrook** for the village. The points lock as you reach the fork. You can choose while riding on Auto too. The map pauses the journey until you close it.
+**Valley Line.** Open the **Line map** to see the next stop in gold. The train calls at Sprunki Central, Valley Park, either Pine Hollow or Millbrook, Highbridge and Starfish Bay, then heads back. On the approach to the branch stop, choose **Pine Hollow** for the tunnel or **Millbrook** for the village. The points lock as you reach the fork. You can choose while riding on Auto too. In solo play the map pauses the journey until you close it.
 
 - Choose a gold seat to sit. Turn the red **Auto** switch on the cab door green to let the train handle departures, speed limits, stops and boarding. Tap a passenger to wave.
 - Select **Drive** on the cab door to take over. After boarding, close the doors, then drag the gold lever up for power or down to brake. Let go to coast. Choose the tunnel or village before the fork. Slow down near the platform and choose **Auto Dock** if you stop a little early or late.
