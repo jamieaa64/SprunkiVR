@@ -184,6 +184,11 @@ export function service(balance = 0) {
   }
   return {
     action, update, credit,
+    spend(amount) {
+      if (!Number.isInteger(amount) || amount < 0 || amount > money) return false
+      money -= amount
+      return true
+    },
     get automatic() { return automatic },
     get leg() { return leg },
     get stage() { return stage },

@@ -311,3 +311,22 @@ test('bad or blocked Rail saves cannot award unlocks on reload', () => {
   assert.equal(book.saveRail(50, 1, true), false)
   assert.equal(profiles(doc).current.rail, undefined)
 })
+
+test('Rail depot inventory persists separately by player on the web and in standalone builds', () => {
+  for (const target of ['', 'rail']) {
+    const doc = browser()
+    const book = profiles(doc, target)
+    const inventory = { style: 0, trains: 3, colours: 33 }
+    assert.ok(book.saveRail(50, 5, false, inventory))
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 256 }), false)
+    assert.equal(book.saveRail(0, 6, false, inventory), false)
+    book.select(1)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(0, 0, false, { style: 1, trains: 2, colours: 1 }))
+    const next = profiles(doc, target)
+    assert.deepEqual(next.list[0].rail, { ...inventory, balance: 50, paint: 5, unlocked: false })
+    assert.equal(next.current.rail.trains, 2)
+    assert.ok(next.clearGameData())
+    assert.equal(profiles(doc, target).list[0].rail, undefined)
+  }
+})

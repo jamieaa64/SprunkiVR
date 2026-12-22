@@ -1,33 +1,101 @@
-const glyph: Record<string, string> = {
-  doors: 'M4 5h16v14H4z M12 5v14 M9 12H2m0 0 3-3m-3 3 3 3m10-3h7m0 0-3-3m3 3-3 3',
-  view: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-  stand: 'M14 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M7 12l4-3 4 3 4 1M12 9l-2 6 5 2 1 5M10 15l-4 6',
-  sit: 'M5 4v11h14v6M6 16v5M9 12h10M9 5v4',
-  drive: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
+import { paints, type depot } from './rail-depot.mjs'
+
+export const glyph: Record<string, string> = {
+  doors: 'M5 4h14v16H5zM12 4v16M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3',
+  cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
   board: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
-  options: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h5m4 0h9M8 4v4h4V4zm6 6v4h4v-4zm-6 6v4h4v-4z',
+  exitTrain: 'M11 4H4v16h7M9 12h13m-5-5 5 5-5 5',
+  options: 'M10 2h4l.6 2.7 1.9.8 2.4-1.3 2.7 3-1.5 2.3.6 1.9 2.2 1.3-1.1 3.8-2.7.1-1.5 1.8.2 2.4-3.5 1.4-1.7-2-2.4-.1L8 22l-3.2-2.2.6-2.5-1.5-1.9-2.4-.3-.4-4 2.3-1 .9-2.2L3 5.9l3.2-2.4 2.2 1.4 1.2-.5ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   pilot: 'M12 2v4M4 6h16v13H4z M9 11v2m6-2v2M9 16h6M1 10v5m22-5v5',
   dock: 'M12 2v20M2 12h20M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  cheats: 'M14 2 4 14h7l-1 8 10-12h-7z',
+  lights: 'M12 5a6 6 0 0 0-4 10l1 2h6l1-2a6 6 0 0 0-4-10ZM10 21h4M12 1v1M3 4l1 1m16 0 1-1M1 11h2m18 0h2',
+  comfort: 'M2 8q0-3 3-3h14q3 0 3 3v8q0 3-4 3h-2l-3-4h-2l-3 4H6q-4 0-4-3zM7 11h1m8 0h1',
+  fps: 'M3 20V4m0 16h18M6 15l4-6 4 3 6-8',
+  go: 'M12 21V3M5 10l7-7 7 7',
+  brake: 'M12 3v18M5 14l7 7 7-7',
+  horn: 'M3 9h5l7-5v16l-7-5H3zM18 9q3 3 0 6m2-9q6 6 0 12',
+  route: 'M12 21v-7L4 5m0 6V5h6m2 9 8-9m-6 0h6v6',
+  back: 'M5 5l14 14M5 19 19 5',
+  previous: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  add: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 8v8m-4-4h8',
+  unlock: 'M5 10h14v11H5zM9 10V7a5 5 0 0 1 10 0M12 15v2',
+  reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+  tick: 'M4 12l5 5L20 6',
+  buy: 'M2 4h3l3 12h11l3-9H6M10 20h.2m7.8 0h.2',
+  nearer: 'M10 6v8m-4-4h8M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  farther: 'M6 10h8M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  angle0: 'M5 4v11h14v6M6 16v5M9 12h10M9 5v4',
+  angle1: 'M3 4h18v16H3zM4 15l5-5 4 4 3-3 4 4M3 17h18',
+  angle2: 'M7 14V4h10v10zM8 9h8M7 18l-3 4m13-4 3 4M10 19h4',
+  angle3: 'M4 15C-4 3 24 1 21 13q-2 7-14 5m3-3-3 3 3 4M15 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  angle4: 'M3 4h18v16H3zM8 7v10M16 7v10M6 9h12M6 15h12',
+  angle5: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
+  angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
+
+function icon(key: string, label: string) {
+  if (key.startsWith('paint')) return label.includes('Locked') ? 'lock' : 'tick'
+  if (key === 'apply') return label.startsWith('Need') ? 'lock' : label.startsWith('Buy') ? 'buy' : 'tick'
+  if (key === 'angle0' && label === 'Cab') return 'depot'
+  return key
+}
+
 export function railButton(el: HTMLButtonElement, key: string, label: string) {
   el.replaceChildren()
-  if (glyph[key]) {
+  el.title = label
+  el.setAttribute('aria-label', label)
+  const path = glyph[icon(key, label)]
+  if (path) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     svg.setAttribute('viewBox', '0 0 24 24')
     svg.setAttribute('aria-hidden', 'true')
-    const path = document.createElementNS(svg.namespaceURI, 'path')
-    path.setAttribute('d', glyph[key])
-    svg.append(path)
+    const shape = document.createElementNS(svg.namespaceURI, 'path')
+    shape.setAttribute('d', path)
+    svg.append(shape)
     el.append(svg)
   }
-  el.append(label)
+  const swatch = key.startsWith('paint')
+  if (swatch) el.style.backgroundColor = paints[Number(key.slice(5))][1]
+  if (key === 'apply') el.setAttribute('aria-disabled', String(label.startsWith('Need')))
+  const top = ['depot', 'cameras', 'cheats', 'options'].includes(key)
+  if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
+  if (!top && !swatch && !['previous', 'next', 'back'].includes(key)) el.append(label)
+}
+
+// Reuse the screen icons on the WebXR action strip.
+export function railTile(c: CanvasRenderingContext2D, key: string, label: string, x: number, w: number, on = false) {
+  const path = glyph[icon(key, label)]
+  c.save()
+  c.beginPath()
+  c.roundRect(x, 126, w, 100, 20)
+  c.fillStyle = on ? '#75ebce' : '#fffdf5'
+  c.fill()
+  c.lineWidth = 6
+  c.strokeStyle = c.fillStyle = '#162d46'
+  c.stroke()
+  if (path) {
+    c.save()
+    c.translate(x + w / 2 - 20, 135)
+    c.scale(1.7, 1.7)
+    c.lineJoin = c.lineCap = 'round'
+    c.lineWidth = 2
+    c.stroke(new Path2D(path))
+    c.restore()
+  }
+  c.font = '700 33px Fredoka, sans-serif'
+  c.fillText(label, x + w / 2, path ? 201 : 177, w - 18)
+  c.restore()
 }
 
 export const todo = [
   'Add Underground and Skyrail routes',
   'Connect railways built in City',
-  'Expand the depot and train upgrades',
+  'Add train upgrades',
   'Add signals and train separation',
   'Check comfort on Quest hardware',
 ]
@@ -39,6 +107,7 @@ export function railHud() {
     <div id="rail-wallet"><b aria-hidden="true">★</b><output></output></div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
+    <section id="rail-offer" aria-live="polite"><strong></strong><span></span></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-aim" hidden></div>`
   document.body.append(el)
@@ -46,6 +115,8 @@ export function railHud() {
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
   const tips = el.querySelector('#rail-tips')!
+  const train = el.querySelector('#rail-offer strong')!
+  const paint = el.querySelector('#rail-offer span')!
   const aim = el.querySelector<HTMLElement>('#rail-aim')!
   const list = el.querySelector('aside')!
   for (const text of todo) {
@@ -56,16 +127,22 @@ export function railHud() {
   const write = (node: Element, value: string) => {
     if (node.textContent !== value) node.textContent = value
   }
+  const price = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
   return {
-    update(mode: string, amount: number, mph: number, max: number, hint: string, cheats: boolean, pad: boolean) {
+    update(mode: string, amount: number, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>) {
       write(wallet, '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
       write(tips, hint)
-      list.hidden = !cheats
-      aim.hidden = !pad
+      if (menu === 'depot') {
+        write(train, store.example[1] + price(store.trainCost()))
+        write(paint, paints[store.tint][0] + price(store.paintCost()))
+      }
+      list.hidden = menu !== 'cheats'
+      aim.hidden = !pad || !!menu
       el.classList.toggle('over', mph > max)
       if (el.dataset.mode !== mode) el.dataset.mode = mode
+      if (el.dataset.menu !== menu) el.dataset.menu = menu
     },
     close: () => el.remove(),
   }

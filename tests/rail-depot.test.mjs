@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { depot, paints } from '../src/arcade/rail-depot.mjs'
+import { fleet } from '../src/arcade/railway.mjs'
+import { service } from '../src/arcade/valley.mjs'
+
+test('previews and declined purchases leave the active train and wallet alone', () => {
+  const trip = service(449)
+  const shop = depot()
+  const original = shop.save()
+  shop.cycle(1)
+  shop.preview(2)
+  assert.equal(shop.example[0], 'steam')
+  assert.equal(shop.selected[0], 'electric')
+  assert.equal(shop.paint, 0)
+  assert.equal(shop.cost(), 450)
+  assert.equal(shop.apply(trip), false)
+  assert.deepEqual(shop.save(), original)
+  assert.equal(trip.money, 449)
+  shop.begin()
+  assert.equal(shop.equipped, true)
+  assert.equal(shop.cost(), 0)
+  assert.equal(trip.spend(-1), false)
+  assert.equal(trip.spend(0.5), false)
+})
+
+test('purchases charge once and paint stays available across the fleet', () => {
+  const trip = service(450)
+  const shop = depot()
+  shop.cycle(1)
+  shop.preview(2)
+  assert.ok(shop.apply(trip))
+  assert.equal(trip.money, 0)
+  assert.ok(shop.apply(trip))
+  const next = depot({ ...shop.save(), paint: shop.paint, balance: trip.money })
+  assert.equal(next.selected[0], 'steam')
+  assert.equal(next.paint, 2)
+  next.cycle(-1)
+  assert.equal(next.example[0], 'electric')
+  assert.ok(next.apply(trip))
+  next.cycle(1)
+  next.preview(0)
+  assert.ok(next.apply(trip))
+  assert.equal(trip.money, 0)
+})
+
+test('honour previously earned colours and distinguish new balances from ownership', () => {
+  const shop = depot({ balance: 250, paint: 2 })
+  assert.equal(shop.paint, 2)
+  assert.equal(shop.paintCost(1), 0)
+  assert.equal(shop.paintCost(2), 0)
+  assert.equal(shop.paintCost(3), 75)
+  const fresh = depot({ ...depot().save(), balance: 1000, paint: 0 })
+  assert.equal(fresh.paintCost(2), 250)
+  fresh.preview(99)
+  assert.equal(fresh.tint, 0)
+})
+
+test('unlock everything covers every design and paint, reset restores only the starter', () => {
+  const shop = depot()
+  const ids = new Set()
+  shop.unlock()
+  for (const _ of fleet) {
+    shop.cycle(-1)
+    ids.add(shop.example[0])
+    for (const i of paints.keys()) {
+      shop.preview(i)
+      assert.equal(shop.cost(), 0)
+    }
+  }
+  assert.deepEqual(ids, new Set(fleet.map(([id]) => id)))
+  const reset = depot()
+  assert.equal(reset.unlocked, false)
+  reset.cycle(1)
+  assert.equal(reset.trainCost(), 200)
+})

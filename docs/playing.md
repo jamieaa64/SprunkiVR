@@ -171,10 +171,11 @@ Start on the platform at Sprunki Central. Select the yellow door button or the r
 
 - Choose a gold seat to sit. Turn the red **Auto** switch on the cab door green to let the train handle departures, speed limits, stops and boarding. Tap a passenger to wave.
 - Select **Drive** on the cab door to take over. After boarding, close the doors, then drag the gold lever up for power or down to brake. Let go to coast. Choose the tunnel or village before the fork. Slow down near the platform and choose **Auto Dock** if you stop a little early or late.
-- Select the camera while seated or driving to change views. Drag the scenery to look around. Dragging right turns your view left, just like inside a City shop. Choose **Stand up** to walk again.
-- On a keyboard use WASD or arrows to walk, Q/E to turn, F to use what you face and Space for the suggested action. Use R for Auto, C for camera, B to stand, X for doors, H for horn, V for the fork and W/S for power and brake.
+- Open the purple camera while seated or driving to select a view. Tap the scenery to return to your seat or cab. Drag the scenery to look around. Dragging right turns your view left, just like inside a City shop. Tap the aisle to get up or the windscreen to leave the cab.
+- On a keyboard use WASD or arrows to walk, Q/E to turn, F to use what you face and Space for the suggested action. Use R for Auto, C for camera, B to stand, X for doors, H for horn, V for the fork, T for the depot, M for settings and W/S for power and brake.
 - On touchscreens use the movement stick and drag elsewhere to look. On a standard controller use the left stick for walking or driving, right stick to look, A to select, B to go back and the shoulder buttons to browse actions. In VR use the left stick, right stick snap turns and point and select with the controller.
-- Earn fares and bonuses for keeping to speed limits and stopping accurately. Choose **Options → Train colour** to change the paint. With Cheat tools unlocked, expand **Cheats** to see planned features, add £1,000 or unlock all colours. **Reset everything** asks for confirmation and clears only this player’s Rail progress.
+- Earn fares and bonuses for keeping to speed limits and stopping accurately. Open the green train icon for the **Train depot**. Browse with the arrows and pick a colour. Drag to turn the model. Locked trains and paints show separate prices. **Buy & use** spends the total shown from your Rail wallet. Owned colours work on every train. Close with × to leave without buying.
+- The cog opens lights, comfort and FPS settings, plus zoom in Orbit view. With Cheat tools unlocked, open the lightning bolt to see planned features, add £1,000 or unlock all trains and colours. **Reset everything** asks for confirmation and clears only this player’s Rail progress.
 
 ## Sprunki City
 

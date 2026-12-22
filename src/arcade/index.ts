@@ -165,7 +165,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         button.id = 'tool-' + id
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
-          if (pickingGear) return
+          if (pickingGear || (mode === 'rail' && id === 'apply')) return
           button.setPointerCapture(e.pointerId)
           if (id === 'pause' || id === 'start') stick.reset()
           const options =
@@ -180,7 +180,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           if (id === 'left' || id === 'right') game?.release?.()
         }
         button.onclick = (e) => {
-          if (pickingGear || e.detail === 0) {
+          if (pickingGear || e.detail === 0 || (mode === 'rail' && id === 'apply')) {
             game?.action(
               mode === 'city' && id === 'auto' && button.getAttribute('aria-pressed') === 'true'
                 ? 'actions'
@@ -275,6 +275,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       el.setAttribute('aria-pressed', String(!!selected))
       const x = 900 + (i - actions.length / 2) * w + 7
       if (mode === 'city') town!.paintCityButton(c, el, x, w - 14, title, selected)
+      else if (mode === 'rail') railway!.railTile(c, id, title, x, w - 14, selected)
       else pill(x, 126, w - 14, title, selected)
     })
     map.needsUpdate = true

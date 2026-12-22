@@ -1,0 +1,63 @@
+import { fleet } from './railway.mjs'
+
+// Fleet indexes match City. Keep the original three paint slots in order.
+/** @type {[string, string, number][]} */
+export const paints = [
+  ['Coast blue', '#147dc5', 0],
+  ['Berry red', '#ae326e', 100],
+  ['Forest green', '#008269', 250],
+  ['Tangerine', '#ec641c', 75],
+  ['Violet', '#7849d6', 150],
+  ['Sunshine', '#ffbc18', 200],
+]
+const prices = [200, 0, 80, 120, 450, 250, 350, 300]
+const order = [1, 0, 2, 3, 5, 6, 7, 4]
+const owns = (mask, i) => !!(mask & (1 << i))
+const all = n => (1 << n) - 1
+
+export function depot(saved) {
+  // Honour colours earned by reaching a balance before the depot existed.
+  const old = saved?.balance >= 250 ? 7 : saved?.balance >= 100 ? 3 : 1
+  let trains = (saved?.trains ?? 2) | 2
+  let colours = (saved?.colours ?? old) | 1
+  let style = owns(trains, saved?.style ?? 1) ? saved?.style ?? 1 : 1
+  let paint = owns(colours, saved?.paint ?? 0) ? saved?.paint ?? 0 : 0
+  let candidate = style, tint = paint
+  const unlock = () => {
+    trains = all(fleet.length)
+    colours = all(paints.length)
+  }
+  if (saved?.unlocked) {
+    unlock()
+    paint = tint = saved.paint
+  }
+  const trainCost = () => owns(trains, candidate) ? 0 : prices[candidate]
+  const paintCost = (i = tint) => owns(colours, i) ? 0 : paints[i][2]
+  const cost = () => trainCost() + paintCost()
+  return {
+    begin() { candidate = style; tint = paint },
+    cycle(direction) {
+      candidate = order[(order.indexOf(candidate) + direction + order.length) % order.length]
+    },
+    preview(i) {
+      if (Number.isInteger(i) && paints[i]) tint = i
+    },
+    apply(trip) {
+      if (!trip.spend(cost())) return false
+      trains |= 1 << candidate
+      colours |= 1 << tint
+      style = candidate
+      paint = tint
+      return true
+    },
+    unlock, trainCost, paintCost, cost,
+    get unlocked() { return trains === all(fleet.length) && colours === all(paints.length) },
+    get equipped() { return style === candidate && paint === tint },
+    get selected() { return fleet[style] },
+    get example() { return fleet[candidate] },
+    get number() { return order.indexOf(candidate) + 1 },
+    get paint() { return paint },
+    get tint() { return tint },
+    save: () => ({ style, trains, colours }),
+  }
+}

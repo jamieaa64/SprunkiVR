@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
+import { glyph } from './rail-hud'
 import { seats } from './rail-walk.mjs'
 
 const navy = '#142a44'
@@ -19,7 +20,19 @@ function sign(parent: T.Group, text: string, x: number, y: number, z: number,
   c.fillStyle = fg
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  c.fillText(text, 256, face.height * 0.53, 455)
+  const symbol = text === 'DRIVE' ? 'depot' : text.startsWith('AUTO') ? 'pilot' : text.toLowerCase()
+  const size = glyph[symbol] ? Math.min(134, face.height * 0.66) : 0
+  if (size) {
+    c.save()
+    c.translate(22, (face.height - size) / 2)
+    c.scale(size / 24, size / 24)
+    c.strokeStyle = fg
+    c.lineWidth = 2.5
+    c.lineCap = c.lineJoin = 'round'
+    c.stroke(new Path2D(glyph[symbol]))
+    c.restore()
+  }
+  c.fillText(text, 256 + size / 2, face.height * 0.53, 455 - size)
   const map = new T.CanvasTexture(face)
   map.colorSpace = T.SRGBColorSpace
   map.minFilter = T.LinearMipmapLinearFilter
@@ -54,7 +67,6 @@ export function cabControls(train: T.Group) {
   const on = sign(train, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
   for (const [i, seat] of seats.entries()) {
-    sign(train, 'SIT', seat.x, 0.59, seat.z + 0.57, 0.41, 0.14)
     target('seat' + i, seat.x, 0.88, seat.z, 0.7, 0.85, 1.2)
   }
   sign(train, 'VALLEY LINE', 1.066, 2.084, -1.98, 1.28, 0.15, navy, '#fff4b8', Math.PI / 2)

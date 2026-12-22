@@ -835,9 +835,6 @@ h2 {
   .picking h1 {
     top: 10vh;
   }
-  .picking nav button:not(#vr):not(#sound):not(#settings) {
-    display: none;
-  }
 }
 @media (max-width: 640px), (max-height: 470px) {
   .arcade:not(.picking) #help,

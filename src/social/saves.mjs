@@ -289,6 +289,11 @@ export function profiles(doc = document, target = '') {
     return write(key(i, section), data)
   }
 
+  function railInventory(data) {
+    if (!data || !integer(data.trains, 0, 255) || !integer(data.colours, 0, 63) ||
+        !integer(data.style, 0, 7)) return
+    return { style: data.style, trains: data.trains, colours: data.colours }
+  }
   function loadProfile(i, raw, game) {
     const vanilla = game('vanilla')
     const dino = game('dino')
@@ -296,6 +301,7 @@ export function profiles(doc = document, target = '') {
     const blaster = game('blaster')
     const city = game('city')
     const rail = game('rail')
+    const inventory = railInventory(rail)
     return {
       album: readAlbum({ ...raw?.album, xp: blaster.xp }),
       gold: integer(blaster.gold, 0, 999999) ? blaster.gold : 0,
@@ -304,8 +310,8 @@ export function profiles(doc = document, target = '') {
       dinoMix: validMix(dino.dinoMix) ? dino.dinoMix : cast.map(() => home),
       sound: soundModes.includes(dino.sound) ? dino.sound : soundModes[0],
       town: readTown(i, city.city),
-      ...(integer(rail.balance, 0, 999999) && integer(rail.paint, 0, 2)
-        ? { rail: { balance: rail.balance, paint: rail.paint, unlocked: rail.unlocked === true } }
+      ...(integer(rail.balance, 0, 999999) && integer(rail.paint, 0, inventory ? 5 : 2)
+        ? { rail: { balance: rail.balance, paint: rail.paint, unlocked: rail.unlocked === true, ...inventory } }
         : {}),
       hop: integer(hop.hop, 0, campaignDistance) ? hop.hop : 0,
       ...(validRun(hop.run) ? { run: hop.run } : {}),
@@ -541,9 +547,12 @@ export function profiles(doc = document, target = '') {
       else delete list[active].run
       return persist('hop')
     },
-    saveRail(balance, paint, unlocked) {
-      if (!integer(balance, 0, 999999) || !integer(paint, 0, 2)) return false
-      list[active].rail = { balance, paint, unlocked: unlocked === true }
+    /** @param {{style: number, trains: number, colours: number}} [inventory] */
+    saveRail(balance, paint, unlocked, inventory) {
+      const items = railInventory(inventory)
+      if (inventory && !items) return false
+      if (!integer(balance, 0, 999999) || !integer(paint, 0, items ? 5 : 2)) return false
+      list[active].rail = { balance, paint, unlocked: unlocked === true, ...items }
       return persist('rail')
     },
     best(mode, n) {
