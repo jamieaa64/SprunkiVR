@@ -1,0 +1,18 @@
+[data-game='rail'] #game-bar {
+  max-width: 66vw;
+  gap: 1vw;
+  font-size: clamp(13px, 1.45vw, 22px);
+}
+[data-game='rail'] #score { white-space: normal }
+[data-game='rail'] #tools button {
+  min-width: 0;
+  font-size: clamp(14px, 1.45vw, 22px);
+  padding-inline: 1.2vw;
+}
+[data-game='rail'] #tool-go, [data-game='rail'] #tool-dock { background: #83edbf }
+[data-game='rail'] #tool-brake { background: #ff98a3 }
+[data-game='rail'] #tool-view { background: #92e5ff }
+@media (max-width: 860px) {
+  [data-game='rail'] #game-title { display: none }
+  [data-game='rail'] #game-bar { max-width: 52vw; padding: 8px 12px }
+}

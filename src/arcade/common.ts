@@ -8,7 +8,7 @@ import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'bakery' | 'simon' | 'studio'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'bakery' | 'simon' | 'studio'
 export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]

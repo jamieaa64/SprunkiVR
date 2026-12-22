@@ -93,7 +93,7 @@ try {
       for (const { guide } of Object.values(targets))
         assert.ok(!source.includes(guide.intro), 'Game guide in ' + f)
     }
-    for (const mode of ['hop', 'blaster', 'city', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
+    for (const mode of ['hop', 'blaster', 'city', 'rail', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
       assert.equal(
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
         id === 'all' ||

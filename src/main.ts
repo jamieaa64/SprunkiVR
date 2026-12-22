@@ -186,7 +186,7 @@ async function start() {
     const sky = games.select(mode, who, cast)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
-    scene.fog = sky ? null : stageFog
+    scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 25, 77) : sky ? null : stageFog
     view.reset()
     layout()
   }

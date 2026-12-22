@@ -1311,21 +1311,25 @@ body[data-game='dino'] #names.full .name {
   background: #ffe266;
 }
 #choices.with-simon.collection {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1.7cqw;
 }
 #choices.with-simon.collection.paired {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 #choices.with-simon.collection button:not(#cards) {
-  font-size: 2.86cqw;
+  font-size: 2.37cqw;
   padding: 1cqw 1cqw 2.1cqw;
 }
 #choices.with-simon.collection img {
-  height: 24cqw;
+  height: 23cqw;
 }
 #choices.with-simon.collection small {
   font-size: 2.05cqw;
+}
+#choices.with-simon.collection .phase-locked small {
+  font-size: 1.86cqw;
+  padding-inline: .36em;
 }
 #choices.with-simon.collection #simon {
   background: #fff4ae;
@@ -1335,6 +1339,24 @@ body[data-game='dino'] #names.full .name {
   #choices.with-simon.collection.paired {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 3.3cqw;
+  }
+  #choices.with-simon.collection:has(#rail) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2cqw;
+  }
+  #choices.with-simon.collection:has(#rail) button:is(#blaster, #hop, #city, #simon, #rail) {
+    grid-column: span 2;
+    font-size: 3.65cqw;
+    padding: 1.5cqw;
+  }
+  #choices.with-simon.collection:has(#rail) button#rail {
+    grid-column: 2 / span 2;
+  }
+  #choices.with-simon.collection:has(#rail) .phase-locked small {
+    font-size: 2.82cqw;
+  }
+  #choices.with-simon.collection:has(#rail) img {
+    height: 29cqw;
   }
   #choices.with-simon.collection button:not(#cards) {
     display: flex;
@@ -1346,7 +1368,8 @@ body[data-game='dino'] #names.full .name {
     height: 23cqw;
     object-position: center 38%;
   }
-  #choices.with-simon.collection small {
+  #choices.with-simon.collection small,
+  #choices.with-simon.collection .phase-locked small {
     font-size: 3.6cqw;
   }
 }

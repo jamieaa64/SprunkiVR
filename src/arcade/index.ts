@@ -29,6 +29,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   let feedback: ReturnType<typeof import('./city').cityFeedback> | undefined
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
+  let railway: typeof import('./rail') | undefined
   let counter: typeof import('./bakery-game') | undefined
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
@@ -47,6 +48,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
       platform ??= await import('./hop')
+    } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
+      railway ??= await import('./rail')
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
@@ -370,14 +373,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       game =
         m === 'city'
           ? town!.city(parts, zoom!)
-          : m === 'bakery'
-            ? counter!.bakeryGame(parts)
-            : build!(parts, who)
+          : m === 'rail'
+            ? railway!.rail(parts)
+            : m === 'bakery'
+              ? counter!.bakeryGame(parts)
+              : build!(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
       game.title +
-      (m === 'city' ? '' : ' · ' + who) +
+      (m === 'city' || m === 'rail' ? '' : ' · ' + who) +
       (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()

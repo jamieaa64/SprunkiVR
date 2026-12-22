@@ -4,7 +4,18 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { writeFile } from 'node:fs/promises'
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 5197 } })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5197 },
+  plugins: [{
+    name: 'cover-page',
+    configureServer(server) {
+      server.middlewares.use('/arcade-covers.html', (_, res) => {
+        res.setHeader('Content-Type', 'text/html')
+        res.end('<!doctype html><link rel="icon" href="data:,"><body></body>')
+      })
+    },
+  }],
+})
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -13,9 +24,6 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 300))
   })
-  await page.route('**/arcade-covers.html', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
-  )
   await page.goto(server.resolvedUrls.local[0] + 'arcade-covers.html')
   const images = await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
@@ -116,11 +124,32 @@ try {
     j.root.scale.setScalar(1.28)
     scene.add(j.root)
     const blaster = capture()
+    scene.clear()
+    scene.background = new T.Color('#7fe1ff')
+    scene.add(sun, fill)
+    const { carriage } = await import('/src/arcade/rail-car.ts')
+    const train = new T.Group()
+    carriage(train)(0, 0, 0, true)
+    train.rotation.y = Math.PI + 0.44
+    train.scale.setScalar(0.246)
+    train.position.set(0.48, 0.36, 0)
+    scene.add(train)
+    for (const s of [-1, 1]) {
+      ball(scene, '#6bca74', s * 0.46, 0.23, -2, 0.86, 0.76, 0.7)
+      pine(scene, s * 0.45, 0.35, -1, 0.57)
+      for (let i = -1; i <= 1; i++)
+        ball(scene, '#fffee9', 0.38 * s + i * 0.1, 1.21 - 0.04 * s, -3, 0.12, i ? 0.058 : 0.096, 0.1)
+    }
+    box(scene, '#56836e', 0, 0, -1.65, 1.4, 0.69, 0.5)
+    friend('simon', -0.274, -0.22, 1.08, 0.23)
+    friend('oren', 0.256, -0.17, 0.93, -0.32)
+    const rail = capture()
     renderer.dispose()
-    return { hop, city: cityCover, blaster }
+    return { hop, city: cityCover, blaster, rail }
   })
   if (errors.length) throw Error(errors.join('\n'))
   for (const [name, image] of Object.entries(images)) {
+    if (process.argv.includes('--rail-only') && name !== 'rail') continue
     if (process.argv.includes('--city-only') && name !== 'city') continue
     await writeFile('public/covers/' + name + '.webp', Buffer.from(image.split(',')[1], 'base64'))
   }

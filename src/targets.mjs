@@ -120,6 +120,21 @@ export const targets = /** @type {const} */ ({
       test: 'city',
     },
   },
+  rail: {
+    name: 'Sprunki Rail',
+    subtitle: 'Valley Line',
+    covers: ['rail'],
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Train simulator',
+      animations: [...greetings, 'talk'],
+      intro: 'Open the doors and take your passengers through the valley.',
+      detail:
+        'Close the doors to depart. Choose the tunnel or the village, brake at the platform and use Auto Dock to line up. Switch cameras to meet the passengers.',
+      source: 'arcade/rail.ts',
+      test: 'rail',
+    },
+  },
   bakery: {
     name: 'Bakery',
     covers: [],
