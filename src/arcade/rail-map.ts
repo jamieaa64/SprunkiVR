@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { redLine, type service } from './valley.mjs'
+import { metroLine, redLine, type service } from './valley.mjs'
 
 // The same diagram hangs opposite every doorway and opens full size from
 // the map shortcut. Only redraw the shared texture when the service changes.
@@ -28,7 +28,8 @@ export function lineMap(train: T.Group[]) {
     const { station, next, terminus, route } = trip
     const { stations } = trip.line
     const underground = trip.line === redLine
-    const key = (underground ? 1000 : 0) + station * 100 + next * 10 + route
+    const metro = trip.line === metroLine, linear = underground || metro
+    const key = (metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
     if (key === last) return
     last = key
     const branch = [station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)
@@ -36,7 +37,7 @@ export function lineMap(train: T.Group[]) {
     canvas.setAttribute('aria-label', title + '. Towards ' + stations[terminus] + '. ' + stations.join(', '))
     c.fillStyle = '#fff9ec'
     c.fillRect(0, 0, 1024, 520)
-    c.fillStyle = underground ? '#bf2347' : navy
+    c.fillStyle = metro ? '#6742bb' : underground ? '#bf2347' : navy
     c.fillRect(0, 0, 1024, 100)
     c.textAlign = 'center'
     c.font = 'bold 52px Fredoka, sans-serif'
@@ -44,10 +45,10 @@ export function lineMap(train: T.Group[]) {
     c.fillText(title, 512, 68, 966)
     c.fillStyle = navy
     c.font = 'bold 34px Fredoka, sans-serif'
-    c.fillText((underground ? 'Red Line' : 'Valley Line') + '   ·   Towards ' + stations[terminus], 512, 493)
+    c.fillText((underground ? 'Red Line' : trip.line.name) + '   ·   Towards ' + stations[terminus], 512, 493)
     c.lineCap = c.lineJoin = 'round'
     c.lineWidth = 18
-    if (!underground) for (const id of [2, 3]) {
+    if (!linear) for (const id of [2, 3]) {
       const y = id === 2 ? 218 : 356
       c.strokeStyle = branch === id ? green : '#a6b8c5'
       c.beginPath()
@@ -57,13 +58,13 @@ export function lineMap(train: T.Group[]) {
       c.lineTo(742, 287)
       c.stroke()
     }
-    c.strokeStyle = underground ? '#dc3154' : green
-    c.stroke(new Path2D(underground ? 'M100 287H924' : 'M92 287H282M742 287H932'))
+    c.strokeStyle = metro ? '#7952de' : underground ? '#dc3154' : green
+    c.stroke(new Path2D(linear ? 'M100 287H924' : 'M92 287H282M742 287H932'))
     const stops = [[92, 287], [282, 287], [512, 218], [512, 356], [742, 287], [932, 287]]
     for (const [i, name] of stations.entries()) {
-      const pos = underground ? 100 + i * 206 : stops[i][0]
+      const pos = linear ? 100 + i * 206 : stops[i][0]
       const x = terminus ? pos : 1024 - pos
-      const y = underground ? 287 : stops[i][1]
+      const y = linear ? 287 : stops[i][1]
       c.lineWidth = 8
       c.strokeStyle = navy
       c.fillStyle = i === next ? gold : i === station ? '#58dfc0' : '#ffffff'
@@ -73,10 +74,10 @@ export function lineMap(train: T.Group[]) {
       c.stroke()
       c.fillStyle = navy
       c.font = 'bold 39px Fredoka, sans-serif'
-      const lines = i === 0 || i === trip.line.end ? name.split(' ') : [name]
+      const lines = linear || i === 0 || i === trip.line.end ? name.split(' ') : [name]
       for (const [j, text] of lines.entries()) {
-        const baseline = underground ? (i % 2 ? 220 : 359) : i === 1 || i === 4 ? 187 : i === 2 ? 168 : y + 70
-        c.fillText(text, x, baseline + 41 * j, i === 2 || i === 3 ? 248 : 184)
+        const baseline = linear ? (i % 2 ? 190 : 354) : i === 1 || i === 4 ? 187 : i === 2 ? 168 : y + 70
+        c.fillText(text, x, baseline + 41 * j, linear ? 194 : i === 2 || i === 3 ? 248 : 184)
       }
     }
     map.needsUpdate = true

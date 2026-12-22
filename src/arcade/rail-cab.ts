@@ -62,6 +62,12 @@ export function cabControls(train: T.Group, coach: number) {
   sign(train, 'DOORS', 1.066, 0.77, -1.04, 0.61, 0.16, navy, '#ffffff', Math.PI / 2)
   disk(trim, navy, 1.08, 1.25, -0.72, 0.145, 0.105).rotation.z = Math.PI / 2
   disk(trim, '#ffda35', 1.15, 1.25, -0.72, 0.11, 0.08).rotation.z = Math.PI / 2
+  // The same yellow switch is reachable from both sides of every doorway.
+  disk(trim, navy, 0.811, 1.25, -0.78, 0.135, 0.06).rotation.z = Math.PI / 2
+  disk(trim, '#ffda35', 0.765, 1.25, -0.78, 0.102, 0.055).rotation.z = Math.PI / 2
+  sign(train, 'DOORS', 0.783, 1, -0.92, 0.48, 0.12, navy, '#ffffff', -Math.PI / 2)
+  target('doors', 0.788, 1.18, -0.83, 0.12, 0.64, 0.43)
+  target('line', -0.914, 1.47, 0, 0.06, 0.6, 1.18)
   target('doors', 1.12, 1.15, -0.83, 0.16, 1.0, 0.53)
   target('threshold', 1, 1.25, 0, 0.15, 1.76, 1.28)
 

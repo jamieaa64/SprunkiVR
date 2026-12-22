@@ -163,9 +163,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
+        // Wait for release before opening the depot. A touch click can
+        // otherwise land on the newly created purchase button below it.
+        const onClick = mode === 'rail' && (id === 'apply' || id === 'depot')
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
-          if (pickingGear || (mode === 'rail' && id === 'apply')) return
+          if (pickingGear || onClick) return
           // Keep Space bound to the rail context action after a mouse tap.
           // Buttons reached through Tab still accept normal keyboard clicks.
           if (mode === 'rail') e.preventDefault()
@@ -183,7 +186,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           if (id === 'left' || id === 'right') game?.release?.()
         }
         button.onclick = (e) => {
-          if (pickingGear || e.detail === 0 || (mode === 'rail' && id === 'apply')) {
+          if (pickingGear || e.detail === 0 || onClick) {
             game?.action(
               mode === 'city' && id === 'auto' && button.getAttribute('aria-pressed') === 'true'
                 ? 'actions'

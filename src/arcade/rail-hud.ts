@@ -1,3 +1,4 @@
+import type { service } from './valley.mjs'
 import { specification } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
@@ -23,6 +24,7 @@ export const glyph: Record<string, string> = {
   go: 'M12 21V3M5 10l7-7 7 7',
   brake: 'M12 3v18M5 14l7 7 7-7',
   horn: 'M3 9h5l7-5v16l-7-5H3zM18 9q3 3 0 6m2-9q6 6 0 12',
+  stations: 'M5 5h14M5 12h14M5 19h14M2 5h.1M2 12h.1M2 19h.1',
   line: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   tunnel: 'M10 5l-7 7 7 7M3 12h18',
   village: 'M14 5l7 7-7 7M21 12H3',
@@ -71,7 +73,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
   const swatch = key.startsWith('paint')
   if (swatch) el.style.backgroundColor = paints[Number(key.slice(5))][1]
   if (key === 'apply') el.setAttribute('aria-disabled', String(label.startsWith('Need')))
-  const top = ['line', 'depot', 'cameras', 'cheats', 'options', 'wave'].includes(key)
+  const top = ['line', 'cameras', 'cheats', 'options', 'wave'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !['previous', 'next', 'back'].includes(key)) el.append(label)
@@ -103,7 +105,7 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 }
 
 export const todo = [
-  'Build the city Metro and Skyrail monorail',
+  'Build the Skyrail monorail',
   'Connect railways built in City',
   'Add train upgrades',
   'Add train separation and timetables',
@@ -151,7 +153,7 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
       partner.hidden = false
       write(partner, name + ' · ' + status)
     },
-    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number) {
+    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean) {
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
@@ -164,6 +166,11 @@ export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '')
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu
       el.classList.toggle('over', mph > max)
+      if (el.dataset.stage !== trip.stage) el.dataset.stage = trip.stage
+      if (el.dataset.line !== trip.line.name) el.dataset.line = trip.line.name
+      if (el.dataset.pilot !== String(trip.automatic)) el.dataset.pilot = String(trip.automatic)
+      if (el.dataset.aboard !== String(aboard)) el.dataset.aboard = String(aboard)
+      if (el.dataset.outside !== String(outside)) el.dataset.outside = String(outside)
       if (el.dataset.coach !== String(coach)) el.dataset.coach = String(coach)
       if (el.dataset.mode !== mode) el.dataset.mode = mode
       if (el.dataset.menu !== menu) el.dataset.menu = menu

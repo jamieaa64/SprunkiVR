@@ -111,3 +111,50 @@ test('host unlocks update a guest depot without changing the preview or unlockin
   assert.equal(guest.unlocked, true)
   assert.equal(guest.cost(), 0)
 })
+
+test('City Metro runs both ways, respects its speed boards and shares the network wallet', () => {
+  const { metro, valley, underground } = network(30)
+  metro.action('pilot')
+  const stops = [], limits = new Set()
+  for (let i = 0; i < 18000 && metro.leg < 8; i++) {
+    const leg = metro.leg
+    metro.update(0.05)
+    limits.add(metro.limit)
+    if (metro.leg !== leg) {
+      stops.push(metro.line.stations[metro.station])
+      assert.equal(metro.bonus, 75)
+    }
+  }
+  assert.deepEqual(stops, ['Music Square', 'Rainbow Towers', 'Harbour Bridge', 'Star Park',
+    'Harbour Bridge', 'Rainbow Towers', 'Music Square', 'Sprunki Central'])
+  assert.deepEqual([...limits], [25, 40])
+  assert.equal(valley.money, 790)
+  assert.equal(underground.money, 790)
+})
+
+test('station travel preserves the direction of the destination service and never farms fares', () => {
+  const lines = network(80)
+  for (const train of Object.values(lines)) {
+    assert.equal(train.visit(-1), false)
+    assert.equal(train.visit(train.line.end + 1), false)
+    for (const id of [...train.line.stations.keys(), 0]) {
+      const before = train.leg
+      assert.equal(train.visit(id), true)
+      assert.equal(train.station, id)
+      if (!id && !before) continue
+      assert.ok(train.leg > before)
+      assert.equal(train.terminus, id === train.line.end ? 0 : train.line.end)
+      assert.equal(train.stage, 'waiting')
+      train.action('doors')
+      for (let i = 0; i < 140; i++) train.update(0.05)
+      assert.equal(train.stage, 'boarded')
+      assert.equal(train.money, 80)
+      assert.equal(train.visit(id), true)
+      assert.equal(train.stage, 'boarded')
+    }
+    train.action('pilot')
+    for (let i = 0; i < 100; i++) train.update(0.05)
+    assert.equal(train.stage, 'running')
+    assert.equal(train.visit(1), false)
+  }
+})

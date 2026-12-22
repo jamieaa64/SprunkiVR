@@ -66,7 +66,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const party = (leg + (trip.line === redLine ? 1 : 0)) % 3
     for (const { root, actor, groupId, seat, coach } of riders) {
       const role = (groupId - party + 3) % 3
-      const arriving = role === 2 && leg > 0
+      const arriving = role === 2 && trip.bonus > 0
       const outside = role === 1
       const leaving = arriving && stage === 'leaving'
       const boarding = role === 0 && stage === 'boarding'

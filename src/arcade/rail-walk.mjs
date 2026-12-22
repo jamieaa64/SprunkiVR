@@ -5,6 +5,7 @@ export const spacing = 8.6
 export const rear = (coaches.length - 1) * spacing
 export const coachAt = z => Math.max(0, Math.min(coaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing
+export const kioskX = 1.68, kioskZ = -1.83
 export const platformEdge = 1.48
 export const insideEdge = 0.73
 export const atDoor = p => p.x > insideEdge && p.x < platformEdge
@@ -28,7 +29,8 @@ export function walkable(x, z, open, central = false, below = false) {
     return Math.abs(z - (below ? rear : 0)) <= 1.12
   }
   if (x >= platformEdge)
-    return x <= 6.12 && z >= -7.72 && z <= rear + 8.55 &&
+    return !(x < kioskX + 0.48 && Math.abs(z - doorZ(z) - kioskZ) < 0.49) &&
+      x <= 6.12 && z >= -7.72 && z <= rear + 8.55 &&
       !(x > 4.65 && (z < -5.7 || z > rear + 4.62)) &&
       !(Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
   const local = z - doorZ(z)

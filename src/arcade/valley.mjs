@@ -17,6 +17,12 @@ export const redLine = {
   calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 320, limit: 35, splits: [], branch: -1, end: 4,
 }
 
+export const metroLine = {
+  name: 'City Metro',
+  stations: ['Sprunki Central', 'Music Square', 'Rainbow Towers', 'Harbour Bridge', 'Star Park'],
+  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 360, limit: 40, splits: [], branch: -1, end: 4,
+}
+
 // Each platform keeps its own service when the player changes floors.
 // Share fares and purchases, never the boarding state or train controls.
 export function network(balance = 0, style = 'electric') {
@@ -24,6 +30,7 @@ export function network(balance = 0, style = 'electric') {
   return {
     valley: service(balance, style, valleyLine, wallet),
     underground: service(balance, 'tube', redLine, wallet),
+    metro: service(balance, 'metro', metroLine, wallet),
   }
 }
 export const fork = 220
@@ -98,7 +105,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0
   let clean = true, accurate = false, bonus = 0
-  let automatic = false, dwell = 0
+  let automatic = false, dwell = 0, express = false
   function credit(amount) {
     wallet.balance = Math.min(999999, wallet.balance + amount)
   }
@@ -117,6 +124,25 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     leg++
     distance = speed = power = transfer = 0
     stage = 'arrived'
+    express = false
+  }
+  // A station jump starts a fresh outbound service without awarding a
+  // stop bonus or another boarding fare. Keep leg numbers increasing so
+  // that old requests cannot control the new departure.
+  function visit(id) {
+    if (!Number.isInteger(id) || !line.stations[id] || distance || moving() || stage === 'docking') return false
+    if (station === id) return true
+    const alternate = line.branch >= 0 && id === line.branch + 1
+    const index = calls.indexOf(alternate ? line.branch : id)
+    if (index < 0) return false
+    leg += (calls.length + index - leg % calls.length) % calls.length || calls.length
+    station = id
+    route = alternate ? 1 : -1
+    speed = power = effort = door = transfer = dwell = bonus = 0
+    automatic = accurate = false
+    express = true
+    stage = 'waiting'
+    return true
   }
   function action(key) {
     if (key === 'pilot') {
@@ -185,7 +211,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     if (axis && moving()) power = 0
     if (stage === 'opening' || stage === 'reopening') {
       door = Math.min(1, door + dt * 1.4)
-      if (door === 1) stage = stage === 'reopening' ? 'boarded' : leg ? 'leaving' : 'boarding'
+      if (door === 1) stage = stage === 'reopening' ? 'boarded' : bonus ? 'leaving' : 'boarding'
     } else if (stage === 'boarding' || stage === 'leaving') {
       transfer += dt
       if (transfer >= 4.8) {
@@ -193,7 +219,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
         if (stage === 'leaving') stage = 'boarding'
         else {
           stage = 'boarded'
-          credit(20)
+          if (!express) credit(20)
         }
       }
     } else if (stage === 'closing') {
@@ -241,7 +267,7 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance] = data
   }
   return {
-    action, update, credit, line, frame, follow,
+    action, update, credit, line, frame, follow, visit,
     setEngine(style) { engine = handling(style) },
     get effort() { return effort },
     get travel() { return travel },

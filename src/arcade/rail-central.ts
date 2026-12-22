@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, group, vec } from './common'
-import { depth, landing, level, rear, stairX } from './rail-walk.mjs'
+import { coaches, kioskX, kioskZ, spacing, depth, landing, level, rear, stairX } from './rail-walk.mjs'
 import type { service } from './valley.mjs'
 
 const ink = '#122039', red = '#d8264b', green = '#00816f', tile = '#fff4d8'
@@ -120,6 +120,7 @@ export function central(world: T.Group) {
   hall.add(steps)
   let phase = 0
   return {
+    hall,
     pick(source: T.Ray) {
       const ray = source.clone()
       ray.origin.sub(hall.position)
@@ -140,6 +141,45 @@ export function central(world: T.Group) {
         steps.setMatrixAt(i, matrix.makeTranslation(stairX, 0.4 - level(s) * depth, s))
       }
       steps.instanceMatrix.needsUpdate = true
+    },
+  }
+}
+
+// Each platform has a ticket machine opposite the queue at each doorway.
+export function terminals(world: T.Group) {
+  const bank = group(world)
+  const unit = new T.Group()
+  const shell = group(unit)
+  box(shell, ink, 0, 0.54, 0, 0.58, 0.23, 0.43)
+  box(shell, '#14798c', 0, 0.89, 0, 0.46, 0.62, 0.29)
+  box(shell, '#ffb431', 0, 1.43, 0, 0.81, 0.87, 0.29)
+  box(shell, ink, 0, 1.44, 0.14, 0.73, 0.77, 0.05)
+  box(shell, '#fff9df', 0, 1.45, 0.17, 0.64, 0.36, 0.02)
+  for (const [i, colour] of [green, red, '#7042cb'].entries()) {
+    const y = 1.56 - i * 0.106
+    box(shell, colour, 0, y, 0.184, 0.53, 0.04, 0.01)
+    for (const x of [-0.21, 0, 0.21])
+      box(shell, colour, x, y, 0.19, 0.066, 0.069, 0.013)
+  }
+  box(shell, ink, 0, 0.87, 0.15, 0.31, 0.055, 0.012)
+  box(shell, tile, 0, 0.86, 0.19, 0.21, 0.015, 0.1)
+  bake(shell)
+  sign(unit, 'STATIONS', 0, 1.728, 0.172, 0.67, ink, 0, 0.16)
+  sign(unit, 'TAP  →', 0, 1.164, 0.172, 0.61, green, 0, 0.148)
+  const boxes = coaches.map((_, i) => {
+    const panel = unit.clone()
+    panel.scale.setScalar(0.88)
+    panel.position.set(kioskX, 0.05, kioskZ + spacing * i)
+    panel.rotation.y = 0.84
+    bank.add(panel)
+    return new T.Box3().setFromCenterAndSize(vec(kioskX, 1.16, panel.position.z), vec(0.68, 1.36, 0.68))
+  })
+  const hit = vec()
+  return {
+    pick: (ray: T.Ray) => boxes.some(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6),
+    update(trip: ReturnType<typeof service>) {
+      bank.position.z = trip.distance > trip.line.span / 2 ? trip.distance - trip.line.span : trip.distance
+      bank.visible = Math.abs(bank.position.z) < 75
     },
   }
 }

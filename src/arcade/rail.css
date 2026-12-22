@@ -121,7 +121,7 @@ body[data-game='rail']:not(.picking) #tools {
   width: 1.28em; height: 1.28em; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-[data-game='rail'] #tools :is(#tool-doors,#tool-board,#tool-drive,#tool-dock) { background: #75ebce }
+[data-game='rail'] #tools :is(#tool-stations,#tool-dock) { background: #75ebce }
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
@@ -158,21 +158,18 @@ body[data-game='rail']:not(.picking) #tools {
 }
 [data-game='rail'] #tools .rail-shortcut svg { width: 55%; height: 55% }
 [data-game='rail'] #tool-options { right: var(--rail-edge) }
-[data-game='rail'] #tool-depot {
-  right: calc(var(--rail-edge) + var(--rail-step));
-  background: #75ebce;
-}
+[data-game='rail'] #tool-depot { background: #b3f0ff }
 [data-game='rail'] #tool-cameras {
-  right: calc(var(--rail-edge) + var(--rail-step) * 2);
+  right: calc(var(--rail-edge) + var(--rail-step));
   color: white;
   background: #6543d3;
 }
 [data-game='rail'] #tool-cheats {
-  right: calc(var(--rail-edge) + var(--rail-step) * 2);
+  right: calc(var(--rail-edge) + var(--rail-step));
   background: #ffde79;
 }
 [data-game='rail'] #tools:has(#tool-cameras) #tool-cheats {
-  right: calc(var(--rail-edge) + var(--rail-step) * 3);
+  right: calc(var(--rail-edge) + var(--rail-step) * 2);
 }
 [data-game='rail'] #tools #tool-cheats[aria-expanded=true] { right: var(--rail-edge) }
 body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort)) {
@@ -341,7 +338,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-previous) {
 #rail-hud[data-menu='line'] :is(#rail-wallet, #rail-speed) { display: none }
 [data-game='rail'] #tools :is(#tool-tunnel,#tool-village)[aria-pressed=true] { background: #ffda81 }
 @media (max-height: 480px) {
-  [data-game='rail'] #tools #tool-line { left: 150px; top: calc(2.2vh + 53px) }
   #rail-map { width: min(72vw, 80vh); top: 43% }
 }
 #rail-offer small {
@@ -354,17 +350,15 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-previous) {
 @media (max-height: 510px) {
   #rail-offer small { font-size: 11px }
 }
-[data-game='rail'] #tools #tool-transfer { color: white; background: #bf2347 }
 [data-game='rail'] #tools #tool-lift { background: #ffe5a4 }
-[data-game='rail'] #tools #tool-transfer[aria-label='Valley Line'] { background: #007262 }
 #rail-hud[data-mode='hall'] #rail-speed { display: none }
 
 [data-game='rail'] #tool-wave {
-  right: calc(var(--rail-edge) + var(--rail-step) * 2);
+  right: calc(var(--rail-edge) + var(--rail-step));
   background: #ffda81;
 }
 [data-game='rail'] #tools:has(#tool-cameras) #tool-wave {
-  right: calc(var(--rail-edge) + var(--rail-step) * 3);
+  right: calc(var(--rail-edge) + var(--rail-step) * 2);
 }
 #rail-partner {
   position: absolute;
@@ -378,3 +372,85 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-previous) {
 }
 #rail-hud:not([data-menu='']) #rail-partner { display: none }
 [data-game='rail'] #tool-wave[aria-pressed=true] { background: #75ebce }
+
+/* The destination board only opens at a platform. Its stops double as
+   ordinary action buttons for keyboard, touch and controller focus. */
+body:has(#rail-hud[data-outside='true']) #tools #tool-line { top: calc(max(2.2vh, env(safe-area-inset-top)) + 73px) }
+#rail-hud[data-outside='true'] #rail-speed,
+#rail-hud[data-menu='stations'] :is(#rail-wallet, #rail-speed) { display: none }
+body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {
+  --route: #087962;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 42px;
+  position: fixed;
+  top: 52%;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: min(92vw, 538px);
+  gap: 5px;
+  padding: 13px;
+  background: #152c47;
+  border-radius: 22px;
+  box-shadow: 0 14px 42px #09173666;
+}
+body[data-game='rail']:not(.picking) #tools:has(#tool-tab-underground[aria-pressed=true]) { --route: #bd2450 }
+body[data-game='rail']:not(.picking) #tools:has(#tool-tab-metro[aria-pressed=true]) { --route: #6941bf }
+[data-game='rail'] #tools:has(#tool-tab-valley) button {
+  height: clamp(34px, 7vh, 52px);
+  padding: 0 4px;
+  box-shadow: none;
+  border: none;
+  border-radius: 10px;
+}
+[data-game='rail'] #tools:has(#tool-tab-valley) #tool-back { grid-area: 1 / 4 }
+[data-game='rail'] #tools button[id^=tool-tab-] {
+  font-size: clamp(11px, 3vw, 16px);
+  background: #344d66;
+  color: #fff;
+}
+[data-game='rail'] #tools button[id^=tool-tab-][aria-pressed=true] {
+  background: var(--route);
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back) {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-left: 56px;
+  background: linear-gradient(to right, transparent 26px, var(--route) 26px 33px, transparent 33px), #fffbee;
+  color: #172d45;
+  position: relative;
+}
+[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back)::after {
+  content: '';
+  position: absolute;
+  left: 19px;
+  border-radius: 50%;
+  background: #fff;
+  border: 5px solid var(--route);
+  width: 11px;
+  height: 11px;
+}
+[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::after { background: #ffc332 }
+[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::before {
+  display: block;
+  content: 'You are here';
+  position: absolute;
+  right: 16px;
+  font-size: 12px;
+  color: var(--route);
+}
+@media (max-height: 510px) {
+  body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {
+    top: 56%;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 40px;
+    width: min(92vw, 625px);
+  }
+  [data-game='rail'] #tools:has(#tool-tab-valley) button[id^=tool-tab-] { grid-column: span 2 }
+  [data-game='rail'] #tools:has(#tool-tab-valley) #tool-back { grid-area: 1 / 7 }
+  [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back) { grid-column: span 3 }
+  [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::before { display: none }
+}
