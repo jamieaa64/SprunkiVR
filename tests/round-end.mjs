@@ -49,6 +49,19 @@ try {
   // Wait until the lazy chunk has installed the new round before sending input.
   await page.waitForSelector('#tool-jump')
   await page.keyboard.down('ArrowRight')
+  // Act 1 now starts with a solid crate. Jump early on each life to
+  // land on the crate, then walk into the patrol instead of bouncing on it.
+  for (let hearts = 10; hearts > 0; hearts--) {
+    await page.waitForFunction(
+      (lives) => {
+        const score = document.querySelector('#score').textContent
+        return score.includes('♥ ' + lives + ' ') && score.includes(' 1 / 43 m')
+      },
+      hearts,
+      { timeout: 5000 },
+    )
+    await page.keyboard.press('Space', { delay: 80 })
+  }
   await lost(/Game over! .*rescued.*note/)
   await page.keyboard.up('ArrowRight')
   await shot('hop')
