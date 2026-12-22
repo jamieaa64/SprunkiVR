@@ -1,3 +1,4 @@
+import { specification } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
@@ -110,7 +111,7 @@ export function railHud(diagram: HTMLCanvasElement) {
     <div id="rail-wallet"><b aria-hidden="true">★</b><output></output></div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
-    <section id="rail-offer" aria-live="polite"><strong></strong><span></span></section>
+    <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-aim" hidden></div>`
   el.append(diagram)
@@ -121,6 +122,7 @@ export function railHud(diagram: HTMLCanvasElement) {
   const tips = el.querySelector('#rail-tips')!
   const train = el.querySelector('#rail-offer strong')!
   const paint = el.querySelector('#rail-offer span')!
+  const stats = el.querySelector('#rail-offer small')!
   const aim = el.querySelector<HTMLElement>('#rail-aim')!
   const list = el.querySelector('aside')!
   for (const text of todo) {
@@ -139,6 +141,7 @@ export function railHud(diagram: HTMLCanvasElement) {
       write(limit, String(max))
       write(tips, hint)
       if (menu === 'depot') {
+        write(stats, specification(store.example[0]))
         write(train, store.example[1] + price(store.trainCost()))
         write(paint, paints[store.tint][0] + price(store.paintCost()))
       }

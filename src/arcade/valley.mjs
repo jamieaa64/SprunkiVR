@@ -1,4 +1,6 @@
 import { relationships } from '../characters/catalog.mjs'
+import { handling, metres, perMph, stopDistance } from './rail-engines.mjs'
+export { metres }
 
 export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millbrook', 'Highbridge', 'Starfish Bay']
 // The same junction serves both directions. Keep the stop we actually
@@ -8,7 +10,6 @@ const stop = leg => calls[leg % calls.length]
 export const span = 600
 export const fork = 220
 export const merge = 400
-export const metres = 1.55
 export const branchX = (s, route) =>
   s <= fork || s >= merge ? 0 : route * 10 * Math.sin(Math.PI * (s - fork) / (merge - fork)) ** 2
 
@@ -70,7 +71,9 @@ export function conversations(random = Math.random) {
 
 // Distances are measured from the current platform. Rebase at each arrival
 // so the scene can run indefinitely without accumulating large coordinates.
-export function service(balance = 0) {
+export function service(balance = 0, style = 'electric') {
+  let engine = handling(style)
+  let effort = 0, travel = 0
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0, money = balance
   let clean = true, accurate = false, bonus = 0
@@ -79,7 +82,7 @@ export function service(balance = 0) {
     money = Math.min(999999, money + amount)
   }
   const limit = () => distance < 85 || distance > span - 100 ? 25 : 45
-  const mph = () => speed * metres / 0.44704
+  const mph = () => speed / perMph
   const moving = () => stage === 'running'
   const canDock = () => moving() && Math.abs(span - distance) <= 20 && speed < 2
   const junction = () => stop(leg + 1) === 2
@@ -137,15 +140,20 @@ export function service(balance = 0) {
       action('dock')
       return 0
     }
-    const restricted = 24 * 0.44704 / metres
+    const restricted = 24 * perMph
+    // Reserve braking headroom for a long-coasting locomotive and for
+    // frame-to-frame changes when approaching the 25 mph board.
+    const deceleration = engine.brake * 0.6
     const target = Math.min(
-      (limit() - 1) * 0.44704 / metres,
-      Math.sqrt(restricted ** 2 + Math.max(0, left - 105) * 2.5),
-      Math.sqrt(Math.max(0, left - 1) * 2.6),
+      Math.min(limit() - 1, engine.mph) * perMph,
+      Math.sqrt(restricted ** 2 + Math.max(0, left - 105) * 2 * deceleration),
+      Math.sqrt(Math.max(0, left - 1) * 2 * deceleration),
     )
     return Math.max(-1, Math.min(1, (speed - target) * 3))
   }
   function update(dt, axis = 0, aboard = true) {
+    const before = distance, previousLeg = leg
+    effort = 0
     if (automatic && aboard) axis = pilot(dt)
     // Keyboard and thumbstick power lasts only as long as the input.
     if (stage === 'ready' && axis < -0.2) {
@@ -171,13 +179,21 @@ export function service(balance = 0) {
       door = Math.max(0, door - dt * 1.4)
       if (!door) stage = 'ready'
     } else if (moving()) {
-      const drive = axis ? -axis : power
-      const acceleration = drive > 0 ? drive * 1.25 : drive < 0 ? drive * 2.1 : -0.12
-      speed = Math.min(15, Math.max(0, speed + acceleration * dt))
+      effort = axis ? -axis : power
+      const top = engine.mph * perMph
+      // A slower train can be selected on the move. Ease down to its
+      // top speed while preserving manual braking and the current position.
+      const acceleration = effort > 0 ? effort * engine.pull : effort < 0 ? effort * engine.brake : -engine.coast
+      const cap = Math.max(top, speed - engine.brake * dt)
+      speed = Math.min(cap, Math.max(0, speed + acceleration * dt))
       distance += speed * dt
       if (mph() > limit() + 0.01) clean = false
       // Catch a missed stop gently enough to keep the train within dock range.
-      if (distance > span - 42) speed = Math.min(speed, Math.sqrt(Math.max(0, (span + 17 - distance) * 3.9)))
+      const safe = Math.sqrt(Math.max(0, (span + 17 - distance) * 2 * engine.brake))
+      if (speed > safe) {
+        speed = safe
+        effort = -1
+      }
       if (!speed) {
         power = 0
         if (Math.abs(distance - span) * metres <= 2) {
@@ -190,9 +206,24 @@ export function service(balance = 0) {
       distance += Math.sign(delta) * Math.min(Math.abs(delta), dt * Math.min(4, 0.7 + Math.abs(delta)))
       if (distance === span) arrive()
     }
+    // Keep the wheel angle continuous across the distance reset at a stop,
+    // including the short reverse motion when docking after an overshoot.
+    travel += (leg !== previousLeg ? span : distance) - before
   }
   return {
     action, update, credit,
+    setEngine(style) { engine = handling(style) },
+    get effort() { return effort },
+    get travel() { return travel },
+    get braking() {
+      if (!moving() || !speed) return ''
+      const left = span - distance
+      const stop = stopDistance(speed, engine.brake) + speed * 1.25
+      if (left <= stop) return 'Stop'
+      if (mph() > limit() + 0.01) return limit() + ' mph'
+      if (left > 100 && mph() > 25 && left - 100 <= stop - stopDistance(25 * perMph, engine.brake)) return '25 mph'
+      return ''
+    },
     spend(amount) {
       if (!Number.isInteger(amount) || amount < 0 || amount > money) return false
       money -= amount

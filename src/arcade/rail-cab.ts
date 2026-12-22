@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
+import { instruments } from './rail-instruments'
+import { steamPowered } from './rail-engines.mjs'
+import type { service } from './valley.mjs'
 import { glyph } from './rail-hud'
 import { coaches, seats } from './rail-walk.mjs'
 
@@ -20,7 +23,8 @@ function sign(parent: T.Group, text: string, x: number, y: number, z: number,
   c.fillStyle = fg
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  const symbol = text === 'DRIVE' ? 'depot' : text.startsWith('AUTO') ? 'pilot' : text.toLowerCase()
+  const symbol = text === 'DRIVE' ? 'depot' : text.startsWith('AUTO') ? 'pilot' :
+    text === 'CLOSE' ? 'doors' : text === 'WHISTLE' ? 'horn' : text.toLowerCase()
   const size = glyph[symbol] ? Math.min(134, face.height * 0.66) : 0
   if (size) {
     c.save()
@@ -107,12 +111,17 @@ function driver(train: T.Group, trim: T.Group,
   const on = sign(train, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
   // One physical control surface for the mouse, fingers and tracked rays.
-  box(trim, navy, 0, 1.012, -3.64, 1.47, 0.48, 0.1)
+  const display = instruments(train)
+  const horn = sign(train, 'HORN', -0.44, 1.15, -3.505, 0.35, 0.153, '#ffd352', navy)
+  const whistle = sign(train, 'WHISTLE', -0.44, 1.15, -3.505, 0.35, 0.153, '#ffd352', navy)
+  const open = sign(train, 'CLOSE', -0.44, 0.94, -3.505, 0.35, 0.153, '#ffac72', navy)
+  const shut = sign(train, 'DOORS', -0.44, 0.94, -3.505, 0.35, 0.153, '#68eddb', navy)
+  const lit = sign(train, 'LIGHTS', -0.44, 0.775, -3.485, 0.315, 0.105, '#fff4b1', navy)
+  const dark = sign(train, 'LIGHTS', -0.44, 0.775, -3.485, 0.315, 0.105, '#50627b')
+  target('lights', -0.44, 0.775, -3.485, 0.36, 0.117, 0.073)
   for (const [index, key] of ['horn', 'doors'].entries()) {
     const y = 1.15 - index * 0.21
     box(trim, '#0c1a30', -0.44, y, -3.55, 0.38, 0.19, 0.07)
-    sign(train, key === 'horn' ? 'HORN' : 'DOORS', -0.44, y, -3.505, 0.35, 0.153,
-      index ? '#68eddb' : '#ffd352', navy)
     target(key, -0.44, y, -3.5, 0.4, 0.2, 0.09)
   }
   const lever = group(train)
@@ -129,10 +138,18 @@ function driver(train: T.Group, trim: T.Group,
   lever.position.set(0.43, 1.07, -3.45)
   target('lever', 0.43, 1.07, -3.45, 0.4, 0.62, 0.105)
   bake(lever)
-  return (auto: boolean, axis: number) => {
+  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean) => {
+    const auto = trip.automatic
+    display(style, trip, active)
+    whistle.visible = steamPowered(style)
+    horn.visible = !whistle.visible
+    open.visible = trip.door === 1 && trip.stage === 'boarded'
+    shut.visible = !open.visible
+    lit.visible = lights
+    dark.visible = !lights
     on.visible = auto
     off.visible = !auto
     lamp.material.color.set(auto ? '#18ee83' : '#f13e50')
-    lever.position.y = 1.07 - axis * 0.16
+    lever.position.y = 1.07 + trip.effort * 0.16
   }
 }

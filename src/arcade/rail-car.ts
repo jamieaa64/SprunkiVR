@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, disk, group, ball } from './common'
-import { instruments } from './city-trains'
+import { steamPowered } from './rail-engines.mjs'
 import { coaches, spacing } from './rail-walk.mjs'
 import { engine, fleet } from './railway.mjs'
 
@@ -14,7 +14,7 @@ const blue = engine('electric')[3]
 function exterior(root: T.Group, style: string, lead: boolean) {
   const g = group(root)
   const [, , body, accent] = engine(style)
-  const steam = style === 'steam' || style === 'wood'
+  const steam = steamPowered(style)
   const tube = style === 'tube' || style === 'heritage'
   const mono = style === 'mono'
   for (const side of [-1, 1]) {
@@ -34,13 +34,12 @@ function exterior(root: T.Group, style: string, lead: boolean) {
       box(g, accent, side * 0.96, 0.11, 0, 0.04, 0.08, 7.72)
     } else {
       for (const z of [-3.24, -2.45, 2.45, 3.24]) {
+        if (steam && lead && z < 0) continue
         const r = steam ? 0.35 : 0.245
         disk(g, ink, side * 0.75, r - 0.22, z, r, 0.25).rotation.z = Math.PI / 2
         disk(g, steam ? accent : '#7a8694', side * 0.89, r - 0.22, z, r * 0.69, 0.04).rotation.z = Math.PI / 2
         if (steam) disk(g, ink, side * 0.92, 0.13, z, 0.08, 0.03).rotation.z = Math.PI / 2
       }
-      if (steam) for (const end of [-1, 1])
-        box(g, '#d4d7df', side * 0.96, 0.15, end * 2.84, 0.05, 0.08, 0.92)
     }
     box(g, body, 0, 2, side * 4.04, 2.025, 0.24, 0.08)
     box(g, ink, 0, 0.34, side * 4.08, 2, 0.12, 0.14)
@@ -51,8 +50,6 @@ function exterior(root: T.Group, style: string, lead: boolean) {
     for (const z of [-4.17, -4.77, -5.29])
       disk(g, accent, 0, 0.6, z, 0.565, 0.085).rotation.x = Math.PI / 2
     disk(g, body, 0, 0.6, -5.37, 0.36, 0.09).rotation.x = Math.PI / 2
-    disk(g, ink, 0, 1.42, -5.03, 0.16, 0.72)
-    disk(g, accent, 0, 1.8, -5.03, 0.23, 0.11)
     box(g, '#dd3847', 0, 0.12, -5.35, 1.78, 0.19, 0.36)
   } else if (tube) {
     disk(g, style === 'tube' ? '#dde6ee' : '#ffe2a7', 0, 2.21, 0, 1.04, 8.12, 0.33).rotation.x = Math.PI / 2
@@ -172,16 +169,11 @@ export function carriage(root: T.Group, index: number) {
     box(panel, ink, 0, 1.21, -s * 0.315, 0.08, 1.69, 0.023)
     return bake(panel)
   })
-  const cab = group(root, 0, 1.385, -2.94)
-  cab.rotation.y = Math.PI
-  cab.scale.setScalar(1.73)
-  const gauge = lead ? instruments(cab) : undefined
-  return (dt: number, speed: number, door: number, lights: boolean, colour: string, style: string, preview: boolean) => {
+  return (door: number, lights: boolean, colour: string, style: string, preview: boolean) => {
     connection.visible = !preview
     if (cap) cap.visible = preview
     for (let i = 0; i < designs.length; i++) designs[i].visible = fleet[i][0] === style
     paint.color.set(colour)
-    gauge?.(style, speed / 15, lights, door > 0, dt)
     lamps.visible = lights
     doors[1].position.z = 0.326 + door * 0.67
     doors[0].position.z = -doors[1].position.z

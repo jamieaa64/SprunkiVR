@@ -334,3 +334,13 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-apply) {
   [data-game='rail'] #tools #tool-line { left: 150px; top: calc(2.2vh + 53px) }
   #rail-map { width: min(72vw, 80vh); top: 43% }
 }
+#rail-offer small {
+  background: #162d46;
+  color: #effffe;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: clamp(11px, 1.18vw, 16px);
+}
+@media (max-height: 510px) {
+  #rail-offer small { font-size: 11px }
+}

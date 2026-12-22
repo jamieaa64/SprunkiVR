@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Parts } from './common'
+import { specification, steamPowered } from './rail-engines.mjs'
 import { depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, service, span, stations } from './valley.mjs'
 import { carriage, turntable } from './rail-car'
@@ -9,6 +10,7 @@ import { blinkers, trainPerformance } from './train-comfort'
 import { railHud, todo } from './rail-hud'
 import { lineMap } from './rail-map'
 import { railInput } from './rail-input'
+import { steamEngine } from './rail-steam'
 import { cabControls } from './rail-cab'
 import { atDoor, coachAt, coaches, doorZ, onPlatform, spacing, startWalk, seats, walk } from './rail-walk.mjs'
 import './rail.css'
@@ -23,6 +25,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const train = coaches.map(() => group(world))
   const models = train.map(carriage)
   const cabs = train.map(cabControls)
+  const steam = steamEngine(train[0])
   const landscape = group(world)
   const stand = turntable(world)
   const crowd = passengers(landscape, train, pack)
@@ -34,8 +37,8 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
   const hud = railHud(diagram.canvas)
   const inputs = railInput(controls, action)
   const saved = book.current.rail
-  let trip = service(saved?.balance)
   let store = depot(saved)
+  let trip = service(saved?.balance, store.selected[0])
   let spin = 0, seatedAt = 0
   let mode: Mode = 'walk', seat = 0, view = 0, walker = startWalk()
   let yaw = -1.72, pitch = 0.09, radius = 16, time = 0, frame = 0
@@ -118,7 +121,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
         list.push(['cameras', 'Camera · ' + cameraNames()[view]])
       }
       const driving = mode === 'drive'
-      if (driving && view) list.push(['horn', 'Horn'])
+      if (driving && view) list.push(['horn', steamPowered(store.selected[0]) ? 'Whistle' : 'Horn'])
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
       if ((!driving || view || xr?.isPresenting) && ['waiting', 'boarded', 'arrived', 'ready'].includes(trip.stage))
         list.push(['doors', trip.door ? 'Close doors' : 'Open doors'])
@@ -138,7 +141,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
     if (menu === 'depot') return xr?.isPresenting
-      ? store.example[1] + ' · ' + paints[store.tint][0] + (store.cost() ? ' · Locked £' + store.cost() : ' · Owned')
+      ? store.example[1] + ' · ' + paints[store.tint][0] + ' · ' + specification(store.example[0]) + (store.cost() ? ' · Locked £' + store.cost() : ' · Owned')
       : 'Train depot · ' + store.number + ' / 8'
     if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
     if (menu === 'line') return 'Next stop · ' + stations[trip.next]
@@ -180,7 +183,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (trip.stage === 'boarded') return 'Close the doors to depart'
     if (trip.stage === 'arrived' || trip.stage === 'waiting') return 'Open the doors for passengers'
     if (trip.dock) return 'Use Auto Dock to line up with the platform'
-    if (trip.distance > span - 85) return 'Brake for the platform'
+    if (trip.braking) return trip.braking === 'Stop' ? 'Brake for the platform' : 'Slow to ' + trip.braking
     return touch ? 'Drag the lever up for power, down to brake' : 'Lever or W / S to drive · Release to coast'
   }
   function change(next: Mode, camera = 0) {
@@ -292,6 +295,7 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
       if (key === 'colour') store.preview((store.tint + 1) % paints.length)
       if (key === 'apply') {
         if (!store.apply(trip)) return flash(offer())
+        trip.setEngine(store.selected[0])
         lock()
         cut = true
         sound(680, 1020, 0.22)
@@ -350,9 +354,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
     if (key === 'dock' && trip.dock) trip.action('dock')
     if (key === 'route' && canChoose()) trip.action(trip.route < 0 ? 'village' : 'tunnel')
     if (mode !== 'drive') return
+    if (key === 'lights') lights = !lights
     if (key === 'horn') {
       stopHorn?.()
-      stopHorn = band.horn(store.selected[4], store.selected[0] === 'steam')
+      if (steamPowered(store.selected[0])) steam.whistle()
+      stopHorn = band.horn(store.selected[4], steamPowered(store.selected[0]))
     }
   }
 
@@ -467,9 +473,11 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
         car.position.set(shopping ? 0 : forward(d - z), 0, z)
         car.rotation.y = shopping ? spin : headingAt(d - z)
         car.updateMatrix()
-        models[i](dt, trip.speed, shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping)
+        models[i](shopping ? 0 : trip.door, lights, paints[paint][1], design[0], shopping)
       }
-      cabs[0].update?.(trip.automatic, drive)
+      const inCab = mode === 'drive' && !view && !shopping
+      steam.update(design[0], trip.travel, trip.speed, menu === 'line' ? 0 : dt, shopping, inCab)
+      cabs[0].update?.(design[0], trip, lights, inCab)
       if (!shopping) {
         scenery(dt, time, trip)
         crowd.update(trip, dt, time)
@@ -508,9 +516,10 @@ export function rail({ pack, book, band, sound, xr }: Parts): Game {
           eye.set(walker.x, 1.42, 0)
           fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
         } else if (mode === 'drive') {
-          eye.set(0, 1.45, -2.57)
-          down += 0.25
-          fov = clamp(2 * Math.atan(0.73 / aspect) * 180 / Math.PI, 75, 121)
+          const raised = steamPowered(store.selected[0])
+          eye.set(raised ? -0.12 : 0, raised ? 1.62 : 1.45, -2.57)
+          down += raised ? 0.37 : 0.25
+          fov = clamp(2 * Math.atan((raised ? 0.8 : 0.73) / aspect) * 180 / Math.PI, 75, 121)
         } else {
           eye.set(seats[seat].x, 1.23, seats[seat].z)
           dir += seat ? -2.5 : 2.5
