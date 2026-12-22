@@ -179,13 +179,13 @@ function throne(g: T.Group, s: number) {
     box(g, i % 2 ? '#dc3936' : '#ffcf29', s * 0.673, 1.986, i * 0.58, 0.053, 0.285, 0.285).rotation.x = Math.PI / 4
 }
 
-export function fittings(g: T.Group, style: string, lead: boolean) {
+export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: boolean) {
   const classic = style === 'heritage' || steamPowered(style)
   const floor = style === 'mono' ? '#193657' : style === 'brick' ? '#3682d5' : '#546578'
   if (classic) {
     for (let i = -5; i <= 5; i++)
       box(g, i % 2 ? '#af673e' : '#c6844d', i * 0.173, 0.413, 0, 0.17, 0.018, 7.94)
-  } else box(g, floor, 0, 0.413, 0, 1.94, 0.018, 7.94)
+  } else if (!glassFloor) box(g, floor, 0, 0.413, 0, 1.94, 0.018, 7.94)
   if (lead && steamPowered(style)) return engineRoom(g, style === 'wood')
   const trim = classic ? brass : style === 'mono' ? '#51fff5' : engine(style)[3]
   if (style === 'heritage') box(g, '#75304a', 0, 0.424, 0, 0.655, 0.006, 7.94)

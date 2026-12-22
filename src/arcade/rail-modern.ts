@@ -1,5 +1,5 @@
 import { box, disk } from './common'
-import { beam, glazing, windscreen, gold, hull, ice, ink, lampPair, pane, sides, sill, snow, steel, stripe, vault, type Body } from './rail-body'
+import { windowPane, beam, glazing, windscreen, gold, hull, ice, ink, lampPair, pane, sides, sill, snow, steel, stripe, vault, type Body } from './rail-body'
 
 // Long tapered driving car. The stripe drops with the bonnet, and the
 // high-voltage equipment is confined to the powered end of the set.
@@ -56,8 +56,21 @@ export function skyPod(b: Body) {
   const { shell: g, paint, lead, glass, last } = b
   const start = lead ? -5.11 : -3.99
   const end = last ? 4.76 : 3.99
-  hull(g, '#113249', [start, 0.4, 0.08, 0.48], [-3.35, 0.96, -0.165, 0.57, 0.2],
-    [3.35, 0.96, -0.165, 0.57, 0.2], [end, 0.44, 0.11, 0.48])
+  if (lead || last) {
+    hull(g, '#113249', [start, 0.4, 0.08, 0.48], [-3.35, 0.96, -0.165, 0.57, 0.2],
+      [3.35, 0.96, -0.165, 0.57, 0.2], [end, 0.44, 0.11, 0.48])
+  } else {
+    // The lounge has two rows of skylights either side of the guide beam.
+    box(g, ink, 0, 0.114, 0, 0.24, 0.607, 7.99)
+    for (const side of sides) {
+      box(g, ink, side * 0.914, 0.19, 0, 0.113, 0.457, 7.99)
+      windowPane(glass, '#80e7ef', side * 0.495, 0.411, 0, 0.753, 7.98).rotation.x = -Math.PI / 2
+    }
+    for (let i = -4; i <= 4; i++) {
+      box(g, '#193657', 0, 0.308, i * 0.98, 1.84, 0.22, 0.115)
+      box(g, ice, 0, 0.419, i * 0.98, 1.83, 0.012, 0.032)
+    }
+  }
   for (const s of sides) {
     box(g, ice, s * 0.964, 0.184, 0, 0.045, 0.069, 6.81)
     box(paint, snow, s * 0.988, 0.29, 0, 0.046, 0.128, 6.76)

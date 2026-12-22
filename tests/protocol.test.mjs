@@ -128,6 +128,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
+  const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   assert.ok(validMessage(waiting, 'host'))
@@ -137,8 +138,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
   for (const sender of ['host', 'guest']) {
-    for (const packet of [frame, play, metro, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
-    for (const packet of [input, tap, coast]) assert.equal(validMessage(packet, sender), sender === 'guest')
+    for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
+    for (const packet of [input, tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
       { ...frame, data: data.slice(0, 9) },
@@ -146,6 +147,10 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...metro, data: metro.data.with(8, service.with(1, 5)) },
       { ...metro, data: metro.data.with(0, true) },
       { ...metro, data: metro.data.with(0, 'unknown') },
+      { ...skyrail, data: skyrail.data.with(8, service.with(2, 421)) },
+      { ...skyrail, data: skyrail.data.with(4, 1) },
+      { ...skyrail, data: skyrail.data.with(8, service.with(1, 5)) },
+      { ...tap, data: tap.data.with(3, 'skyrail5') },
       { ...tap, data: tap.data.with(3, 'metro5') },
       { ...frame, data: data.with(0, false) }, // Free loan on the surface
       { ...frame, data: data.with(8, service.with(12, -1)) },

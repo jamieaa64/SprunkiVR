@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { depot } from '../src/arcade/rail-depot.mjs'
-import { network } from '../src/arcade/valley.mjs'
+import { network, skyX, skyrailLine } from '../src/arcade/valley.mjs'
 import { passengerLevel, landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 
 test('Echo serves all five stations and shares fares with the parked Valley train', () => {
@@ -160,7 +160,7 @@ test('station travel preserves the direction of the destination service and neve
 })
 
 test('map travel leaves a live Auto train, including both forks, without paying unattended fares', () => {
-  for (const [line, id] of [['valley', 2], ['valley', 3], ['underground', 4], ['metro', 0]]) {
+  for (const [line, id] of [['valley', 2], ['valley', 3], ['underground', 4], ['metro', 0], ['skyrail', 3]]) {
     const train = network(150)[line], copy = network()[line]
     train.action('doors')
     for (let i = 0; i < 120; i++) train.update(0.05)
@@ -214,4 +214,36 @@ test('passenger volume is local, smooth and silent before releasing the loop', (
   assert.ok(passengerLevel(1.94) < 0.001)
   assert.equal(passengerLevel(2), 0)
   assert.equal(passengerLevel(2.2), -1)
+})
+
+test('Skyrail runs a complete return journey with straight platforms, curves and a shared wallet', () => {
+  const { skyrail: train, valley } = network(30)
+  const { span } = skyrailLine
+  assert.equal(skyX(span / 2), 26)
+  for (let i = -30; i <= 30; i++) {
+    assert.equal(skyX(i), 0)
+    assert.equal(skyX(span + i), 0)
+  }
+  for (let i = 0; i <= span; i++) {
+    assert.equal(skyX(i - span), skyX(i))
+    assert.equal(skyX(i + span), skyX(i))
+    assert.ok(Math.abs(skyX(i + 1) - skyX(i)) < 0.26)
+    assert.ok(Math.abs(skyX(i + 1) + skyX(i - 1) - 2 * skyX(i)) < 0.006)
+  }
+  train.action('pilot')
+  const calls = [], limits = new Set()
+  for (let i = 0; i < 18000 && train.leg < 8; i++) {
+    const leg = train.leg
+    train.update(0.05)
+    limits.add(train.limit)
+    assert.equal(train.split, false)
+    if (leg !== train.leg) {
+      calls.push(train.line.stations[train.station])
+      assert.equal(train.bonus, 75)
+    }
+  }
+  assert.deepEqual(calls, ['Neon Square', 'Sky Gardens', 'Crystal Lake', 'Cloud Tower',
+    'Crystal Lake', 'Sky Gardens', 'Neon Square', 'Sprunki Central'])
+  assert.deepEqual([...limits], [25, 50])
+  assert.equal(valley.money, 790)
 })

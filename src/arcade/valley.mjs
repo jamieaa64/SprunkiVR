@@ -23,6 +23,21 @@ export const metroLine = {
   calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 360, limit: 40, splits: [], branch: -1, end: 4,
 }
 
+export const skyrailLine = {
+  name: 'Skyrail',
+  stations: ['Sprunki Central', 'Neon Square', 'Sky Gardens', 'Crystal Lake', 'Cloud Tower'],
+  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 400, limit: 50, splits: [], branch: -1, end: 4,
+}
+
+// Flat approaches leave the whole train straight at either platform.
+// Both beams, the coaches and the walking camera sample this same curve.
+export function skyX(s) {
+  // The previous approach remains visible behind a stopped train.
+  s -= Math.floor(s / skyrailLine.span) * skyrailLine.span
+  if (s <= 40 || s >= skyrailLine.span - 40) return 0
+  return 26 * Math.sin(Math.PI * (s - 40) / (skyrailLine.span - 80)) ** 2
+}
+
 // Each platform keeps its own service when the player changes floors.
 // Share fares and purchases, never the boarding state or train controls.
 export function network(balance = 0, style = 'express') {
@@ -31,6 +46,7 @@ export function network(balance = 0, style = 'express') {
     valley: service(balance, style, valleyLine, wallet),
     underground: service(balance, 'tube', cavernLine, wallet),
     metro: service(balance, 'metro', metroLine, wallet),
+    skyrail: service(balance, 'mono', skyrailLine, wallet),
   }
 }
 export const fork = 220

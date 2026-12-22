@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { metroLine, cavernLine, type service } from './valley.mjs'
+import { skyrailLine, metroLine, cavernLine, type service } from './valley.mjs'
 
 // The same diagram hangs opposite every doorway and opens full size from
 // the map shortcut. Only redraw the shared texture when the service changes.
@@ -36,8 +36,9 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     const { station, next, terminus, route } = trip
     const { stations } = trip.line
     const underground = trip.line === cavernLine
-    const metro = trip.line === metroLine, linear = underground || metro
-    const key = (metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
+    const sky = trip.line === skyrailLine, metro = trip.line === metroLine
+    const linear = underground || metro || sky
+    const key = (sky ? 3000 : metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
     if (key === last) return
     last = key
     const branch = [station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)
@@ -45,7 +46,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     canvas.setAttribute('aria-label', title + '. Towards ' + stations[terminus] + '. ' + stations.join(', '))
     c.fillStyle = '#fff9ec'
     c.fillRect(0, 0, 1024, 520)
-    c.fillStyle = metro ? '#6742bb' : underground ? '#a24d1b' : navy
+    c.fillStyle = sky ? '#006482' : metro ? '#6742bb' : underground ? '#a24d1b' : navy
     c.fillRect(0, 0, 1024, 100)
     c.textAlign = 'center'
     c.font = 'bold 52px Fredoka, sans-serif'
@@ -66,7 +67,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
       c.lineTo(742, 287)
       c.stroke()
     }
-    c.strokeStyle = metro ? '#7952de' : underground ? '#c56421' : green
+    c.strokeStyle = sky ? '#049cba' : metro ? '#7952de' : underground ? '#c56421' : green
     c.stroke(new Path2D(linear ? 'M100 287H924' : 'M92 287H282M742 287H932'))
     points.length = 0
     const stops = [[92, 287], [282, 287], [512, 218], [512, 356], [742, 287], [932, 287]]

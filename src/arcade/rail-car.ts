@@ -85,7 +85,12 @@ function vehicle(root: T.Group, style: string, index: number) {
     fixed.rotation.y = Math.PI
     fixed.position.set(-1.055, 0, -s * 0.326)
   }
-  fittings(shell, style, lead)
+  const glassFloor = style === 'mono' && !lead && !last
+  if (!glassFloor) {
+    box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
+    box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
+  }
+  fittings(shell, style, lead, glassFloor)
   bake(shell)
   bake(paint)
   const finish = new T.MeshLambertMaterial()
@@ -141,8 +146,6 @@ export function carriage(root: T.Group, index: number) {
   }
   const cap = lead ? box(root, ink, 0, 0.71, 4, 1, 0.66, 0.13) : undefined
   const shell = group(root)
-  box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
-  box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
   box(shell, ink, -0.97, 1.2, 0, 0.097, 1.75, 1.33)
   for (const s of sides) {
     if (s < 0 ? lead : last) continue

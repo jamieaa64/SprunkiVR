@@ -155,8 +155,8 @@ export function terminals(world: T.Group) {
   box(shell, '#ffb431', 0, 1.43, 0, 0.81, 0.87, 0.29)
   box(shell, ink, 0, 1.44, 0.14, 0.73, 0.77, 0.05)
   box(shell, '#fff9df', 0, 1.45, 0.17, 0.64, 0.36, 0.02)
-  for (const [i, colour] of [green, copper, '#7042cb'].entries()) {
-    const y = 1.56 - i * 0.106
+  for (const [i, colour] of [green, copper, '#7042cb', '#009cc2'].entries()) {
+    const y = 1.57 - i * 0.082
     box(shell, colour, 0, y, 0.184, 0.53, 0.04, 0.01)
     for (const x of [-0.21, 0, 0.21])
       box(shell, colour, x, y, 0.19, 0.066, 0.069, 0.013)
@@ -180,6 +180,57 @@ export function terminals(world: T.Group) {
     update(trip: ReturnType<typeof service>) {
       bank.position.z = trip.distance > trip.line.span / 2 ? trip.distance - trip.line.span : trip.distance
       bank.visible = Math.abs(bank.position.z) < 75
+    },
+  }
+}
+
+// A platform-side call point shared by all levels of Central.
+export function skyLift(parent: T.Group) {
+  const level = group(parent)
+  const root = group(level, 6.22, 0, -3.49)
+  const shell = group(root)
+  const blue = '#00688e'
+  box(shell, ink, 0.87, 1.88, 0, 1.79, 3.19, 2.65)
+  for (const side of [-1, 1]) {
+    box(shell, '#94cddd', -0.059, 1.55, side * 0.539, 0.074, 2.27, 1.025)
+    box(shell, blue, -0.106, 1.88, side * 0.54, 0.032, 0.74, 0.65)
+    box(shell, '#67fff0', -0.055, 1.65, side * 1.193, 0.067, 2.55, 0.05)
+  }
+  bake(shell)
+  const write = sign(root, '↑  Skyrail', -0.091, 3.05, 0, 2.42, blue, -Math.PI / 2, 0.58)
+  // Give the player facing the train a shortcut on top of the first terminal.
+  const marker = group(level, kioskX - 0.13, 1.86, kioskZ + 0.14)
+  marker.rotation.y = 0.84
+  box(marker, ink, 0.12, -0.075, 0, 0.064, 0.24, 0.05)
+  box(marker, ink, 0, 0.07, 0, 0.69, 0.294, 0.052)
+  const shortcut = sign(marker, '↑ Skyrail', 0, 0.07, 0.03, 0.66, blue, 0, 0.246)
+  // The labelled floors go straight to the other Central platforms.
+  const floors = [
+    ['skyrail', 'Skyrail', blue], ['metro', 'City Metro', '#6742bb'],
+    ['valley', 'Valley Line', green], ['underground', 'Underground', copper],
+  ]
+  box(root, ink, -0.135, 1.55, 0, 0.048, 1.93, 1.75)
+  floors.forEach(([, label, colour], i) =>
+    sign(root, label, -0.165, 2.24 - i * 0.46, 0, 1.68, colour, -Math.PI / 2, 0.409))
+  const area = new T.Box3(vec(6.05, 0.37, -4.82), vec(6.4, 3.52, -2.16))
+  const button = new T.Box3().setFromCenterAndSize(vec(marker.position.x, 1.93, marker.position.z), vec(0.5, 0.29, 0.54))
+  const hit = vec()
+  return {
+    pick(ray: T.Ray) {
+      if (!level.visible) return ''
+      if (ray.intersectBox(button, hit) && hit.distanceTo(ray.origin) < 6) return 'skyLift'
+      if (!ray.intersectBox(area, hit) || hit.distanceTo(ray.origin) >= 6) return ''
+      const floor = floors[Math.round((2.24 - hit.y) / 0.46)]
+      return floor && Math.abs(hit.z + 3.49) < 0.86 ? 'floor-' + floor[0] : 'skyLift'
+    },
+    update(trip: ReturnType<typeof service>, sky: boolean, cutaway: boolean) {
+      const z = trip.distance - (trip.station === 0 ? 0 : trip.line.span)
+      level.visible = !cutaway && (trip.station === 0 || trip.next === 0) && Math.abs(z) < 75
+      level.position.z = z
+      if (level.visible) {
+        write(sky ? '↓  Valley Line' : '↑  Skyrail')
+        shortcut(sky ? '↓ Valley' : '↑ Skyrail')
+      }
     },
   }
 }

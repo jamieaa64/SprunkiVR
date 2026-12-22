@@ -3,8 +3,8 @@ import { lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 // Guest actions are requests. Only a host can place a rider, allocate the
 // driving seat, choose rolling stock or advance the service.
 // Keep the Valley and Underground wire identifiers stable.
-const line = v => typeof v === 'boolean' || v === 'metro'
-export const destinations = ['valley', 'underground', 'metro'].flatMap((name, i) =>
+const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
+export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const railActions = [
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
@@ -27,7 +27,7 @@ function pose(p) {
 function service(a, route) {
   return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
     index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
-    number(a[2], 0, route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, 17) && stages.includes(a[4]) &&
+    number(a[2], 0, route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, 17) && stages.includes(a[4]) &&
     number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
     flag(a[8]) && [0, 50, 75, 150, 175].includes(a[9]) && number(a[10], -1, 1) &&
     number(a[11], 0, 1e9) && index(a[12], 999999)
@@ -39,7 +39,7 @@ function stock(a, active, paint, route) {
   // High Speed and blue are always available. Each urban line can lend its own train.
   return index(style, lastTrain) && index(trains, trainMask) && index(colours, 63) &&
     !!(trains & 2) && !!(trains & (1 << style)) && !!(colours & 1) && !!(colours & (1 << paint)) &&
-    (active === style || (route === true && active === 5) || (route === 'metro' && active === 7))
+    (route === 'skyrail' ? active === 4 : active === style || (route === true && active === 5) || (route === 'metro' && active === 7))
 }
 
 export function railMessage(kind, a, host) {

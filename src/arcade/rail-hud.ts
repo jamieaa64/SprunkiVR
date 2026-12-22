@@ -5,6 +5,7 @@ import { paints, type depot } from './rail-depot.mjs'
 export const glyph: Record<string, string> = {
   wave: 'M6 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-13 4l-3-6q0-3 3-1l2 2M20 3l2 3',
   transfer: 'M2 17h5l10-10h5M2 21h7l10-10h3M4 4v7h7M4 11l7-7',
+  skyLift: 'M3 21h18M12 17V3m-7 7 7-7 7 7',
   lift: 'M3 3h18v18H3zM8 10l4-4 4 4M8 14l4 4 4-4',
   platform: 'M4 4h16v13H4zM4 11h16M8 14h1m6 0h1M8 17l-4 5m12-5 4 5',
   reverse: 'M7 3L2 8l5 5M2 8h12a6 6 0 0 1 0 12H9',
@@ -60,6 +61,7 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['previous', 'next', 'back', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'skyLift' && label.includes('Valley')) return 'lift'
   if (key.startsWith('paint')) return label.includes('Locked') ? 'lock' : 'tick'
   if (key === 'lights' && label === 'Lights off') return 'dark'
   if (key === 'apply') return label.startsWith('Need') ? 'lock' : label.startsWith('Buy') ? 'buy' : 'tick'
@@ -120,7 +122,6 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 }
 
 export const todo = [
-  'Build the Skyrail monorail',
   'Connect railways built in City',
   'Add train upgrades',
   'Add timetables and passing trains',

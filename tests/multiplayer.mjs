@@ -260,6 +260,15 @@ try {
     await wallet(p, 800)
   }
   await shot(guest, 'metro')
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-stations')
+  await click(guest, 'tool-tab-skyrail')
+  await click(guest, 'tool-skyrail4')
+  for (const p of [host, guest]) {
+    await wait(p, '#rail-hud[data-line="Skyrail"]')
+    await status(p, 'Cloud Tower')
+    await wallet(p, 800)
+  }
   await click(host, 'tool-line')
   await click(host, 'tool-stations')
   await click(host, 'tool-tab-valley')
