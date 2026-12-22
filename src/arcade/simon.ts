@@ -24,6 +24,9 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'Watch TV') return time < 1.6 ? 'TV time!' : 'More popcorn?'
+  if (action === 'go to the cinema') return time < 1.6 ? 'Lights down…' : 'Pass the popcorn!'
+  if (action === 'Christmas TV') return time < 1.6 ? 'A Christmas special!' : 'Let it snow!'
   if (action === 'play golf') {
     if (time < golf.hit) return 'Line it up…'
     if (time < golf.land) return 'Fore!'

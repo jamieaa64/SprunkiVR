@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { group, bake, ball, disk, box, vec } from './common'
 import { createPerformer, type Star, type ActionAudio } from '../characters/actions'
-import { golf, golfBall } from '../characters/actions/clips.mjs'
+import { movieNights } from '../characters/actions/movie-night'
+import { clips, golf, golfBall } from '../characters/actions/clips.mjs'
 import { musician } from '../characters'
 
 const ink = '#2a2051'
@@ -142,10 +143,12 @@ export function showStage(audio: ActionAudio) {
   const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
   let pair = false
   let golfTime = 0
+  let wideSet = 0
   let golfer = cast.oren
   function arrange(star: Star, both: boolean) {
     pair = both
     golfTime = 0
+    wideSet = 0
     golfer = cast[star]
     for (const id of ['oren', 'simon', 'pinki'] as const) {
       const actor = cast[id]
@@ -166,7 +169,16 @@ export function showStage(audio: ActionAudio) {
   function act(id: Star, clock: number, cmd: string, elapsed: number) {
     const actor = cast[id]
     // Only Pinki plays at the far right in a duet.
-    if (pair ? id === 'pinki' : actor === golfer) golfTime = cmd === 'play golf' ? elapsed : 0
+    if (pair ? id === 'pinki' : actor === golfer) {
+      golfTime = cmd === 'play golf' ? elapsed : 0
+      const { smoothstep } = T.MathUtils
+      if (Object.hasOwn(movieNights, cmd)) {
+        const p = elapsed / clips.get(cmd)!.duration
+        wideSet = smoothstep(p, 0, 0.14) - smoothstep(p, 0.81, 1)
+      } else {
+        wideSet = smoothstep(golfTime, 0, 0.45) - smoothstep(golfTime, 7.48, 8)
+      }
+    }
     actor.performer.sample(cmd, elapsed, clock, (pair && id === 'oren' ? 1 : -1) * 0.106)
     actor.label.paint(
       cmd === 'die' ? actor.name : cmd ? cmd[0].toUpperCase() + cmd.slice(1) + '!' : actor.name,
@@ -177,9 +189,7 @@ export function showStage(audio: ActionAudio) {
     // A tall desktop view backs out further than the ring of hills.
     rear.visible = xr
     const split = dev && !xr && aspect > 1.12
-    const green =
-      T.MathUtils.smoothstep(golfTime, 0, 0.45) - T.MathUtils.smoothstep(golfTime, 7.48, 8)
-    const w = pair ? 7.18 + (xr ? 0 : 0.94 * green) : 5.45
+    const w = pair ? 7.18 + (xr ? 0 : 0.94 * wideSet) : 5.45
     // The thumb pads overlay the stage. A phone's changing visual viewport
     // must not zoom the camera while a player is spelling.
     const viewport = !xr && !dev && !splitKeys ? window.visualViewport : null
@@ -208,11 +218,11 @@ export function showStage(audio: ActionAudio) {
           : 1.09 + (offset - lift) * height,
       0,
     )
+    // Leave a margin beside the flag or screen on portrait phones.
+    if (!xr && !pair) look.x += wideSet * Math.max(0, 3.22 - height * aspect * 0.5)
     // Keep both players on screen in duets and never pull the headset along.
     if (golfTime > 0 && !xr && !dev && !pair) {
       const { smoothstep, lerp } = T.MathUtils
-      // Leave a margin beside the flag on portrait phones.
-      look.x += green * Math.max(0, 3.22 - height * aspect * 0.5)
       const zoom =
         smoothstep(golfTime, golf.hit - 0.48, golf.hit + 0.9) -
         smoothstep(golfTime, golf.drop + 0.1, golf.jump)

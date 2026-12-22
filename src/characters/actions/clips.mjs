@@ -19,6 +19,10 @@ export const energeticDuration = clips.get('energetic').duration
 export const loveDuration = clips.get('love').duration
 export const rexDuration = clips.get('t-rex').duration
 
+// Each crunch coincides with the popcorn reaching the mouth.
+export const popcornBites = [2.15, 3.92, 5.98]
+export const rocketLaunch = 4.6
+
 // The same clock drives the footsteps, double heartbeats and character poses.
 export const lapTimes = [0.46, 1.95, 3.17, 4.16]
 export const heartbeats = [0.74, 1.9, 2.94, 4]

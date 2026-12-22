@@ -2,6 +2,8 @@ import { flushTime } from './bathroom'
 import {
   clips,
   golf,
+  popcornBites,
+  rocketLaunch,
   melody,
   heartbeats,
   lapTimes,
@@ -31,7 +33,41 @@ function beats(name: string, ...notes: [number, number, number, number?][]): Tun
   return notes.map(([p, from, to, length = 0.16]) => [p * seconds, from, to, length])
 }
 const bars = [392, 440, 523, 587, 659, 784]
+const movieTune = (theme: Tune): Tune => {
+  const crunches = popcornBites.flatMap((at): Tune => [
+    [at, 430, 100, 0.055],
+    [at + 0.105, 280, 85, 0.08],
+  ])
+  return [...theme, ...crunches].sort((a, b) => a[0] - b[0])
+}
 export const tunes: Record<string, Tune> = {
+  'Watch TV': movieTune([
+    [0.94, 205, 735, 0.12],
+    [1.28, 392, 784, 0.2],
+    [2.85, 415, 830, 0.2],
+    [4.42, 494, 988, 0.2],
+    [5.66, 495, 1080, 0.18],
+  ]),
+  'go to the cinema': movieTune([
+    [0.6, 196, 196, 0.26],
+    [0.86, 294, 294, 0.26],
+    [1.12, 392, 392, 0.48],
+    [rocketLaunch, 90, 875, 0.63],
+    [5.68, 690, 1035, 0.22],
+  ]),
+  'Christmas TV': movieTune([
+    [1, 784, 784, 0.22],
+    [1.32, 784, 784, 0.22],
+    [1.64, 784, 784, 0.4],
+    [2.6, 784, 784, 0.22],
+    [2.92, 784, 784, 0.22],
+    [3.24, 784, 784, 0.4],
+    [4.2, 784, 784, 0.26],
+    [4.52, 932, 932, 0.26],
+    [4.84, 622, 622, 0.26],
+    [5.16, 698, 698, 0.26],
+    [5.48, 784, 784, 0.44],
+  ]),
   'play golf': [
     [golf.hit - 0.22, 110, 580, 0.22],
     [golf.hit, 1320, 350, 0.09],

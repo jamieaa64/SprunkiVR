@@ -34,6 +34,7 @@ export type Motion = {
   hz?: number
   step?: number
   stride?: number
+  forward?: number
   spread?: number
   lift?: number
   roll?: number

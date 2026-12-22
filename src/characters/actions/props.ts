@@ -12,6 +12,7 @@ import { snacks } from './snacks'
 import { sweets } from './gummy'
 import { underground } from './underground'
 import { geology } from './geology'
+import { movieNights } from './movie-night'
 import { golfScene } from './golf'
 import { railway } from './commuter'
 import { engines } from './engines'
@@ -285,6 +286,7 @@ const toys: Record<string, Build> = {
   ...geology,
   ...railway,
   ...golfScene,
+  ...movieNights,
   ...engines,
   ...animals,
   ...professions,

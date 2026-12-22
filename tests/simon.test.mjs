@@ -44,6 +44,15 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
     assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
 })
+test('TV and cinema phrases take precedence over watch, Christmas and pop', () => {
+  assert.deepEqual(names('watch TV then go to the cinema then Christmas TV'), [
+    'Watch TV', 'go to the cinema', 'Christmas TV',
+  ])
+  assert.deepEqual(names('Simon says watch Christmas TV and eat popcorn'), ['Christmas TV'])
+  assert.deepEqual(names('go to the cinema and eat popcorn'), ['go to the cinema'])
+  assert.deepEqual(names('watch tv with popcorn then watch a movie'), ['Watch TV', 'go to the cinema'])
+  assert.deepEqual(names('watch then Christmas then popcorn'), ['watch', 'decorate', 'pop'])
+})
 test('golf flies off the tee, bounces, rolls into the cup and leaves time to celebrate', () => {
   assert.deepEqual(names('Simon says play golf then wave'), ['play golf', 'wave'])
   assert.deepEqual(names('golf then play mini golf'), ['play golf', 'play golf'])

@@ -3133,5 +3133,96 @@
     "related": [
       "birdie"
     ]
+  },
+  {
+    "id": 154,
+    "name": "Watch TV",
+    "group": "Arts & media",
+    "duration": 7.8,
+    "description": "A cartoon at home",
+    "purpose": "Settle into an armchair for a cartoon",
+    "action": "Switches on a retro television, follows a bouncing star, eats two handfuls of popcorn and tosses the last bite into the air.",
+    "synonyms": [
+      "tv",
+      "television",
+      "telly",
+      "watch television",
+      "watch the tv",
+      "watch telly",
+      "watch the telly",
+      "watching tv",
+      "watch cartoons",
+      "watch a cartoon",
+      "turn on the tv",
+      "watch tv and eat popcorn",
+      "watch tv with popcorn",
+      "watch tv and have popcorn"
+    ],
+    "related": [
+      "cartoons"
+    ]
+  },
+  {
+    "id": 155,
+    "name": "go to the cinema",
+    "group": "Arts & media",
+    "duration": 7.8,
+    "description": "A trip to the cinema",
+    "purpose": "See a film on the big screen",
+    "action": "Takes a red seat with a tub of popcorn. Curtains open on a rocket racing past a planet. The launch makes the viewer jump and spill popcorn before catching a piece.",
+    "synonyms": [
+      "cinema",
+      "go to cinema",
+      "going to the cinema",
+      "go to the movies",
+      "go to the pictures",
+      "see a movie",
+      "see a film",
+      "watch a movie",
+      "watch a film",
+      "watch a movie at the cinema",
+      "movie",
+      "movies",
+      "movie theatre",
+      "movie theater",
+      "watch a movie and eat popcorn",
+      "go to the cinema and eat popcorn",
+      "go to the cinema with popcorn",
+      "cinema with popcorn"
+    ],
+    "related": [
+      "multiplex"
+    ]
+  },
+  {
+    "id": 156,
+    "name": "Christmas TV",
+    "group": "Arts & media",
+    "duration": 7.8,
+    "description": "A snowy Christmas special",
+    "purpose": "Watch a Christmas programme by a decorated tree",
+    "action": "Settles beside a Christmas tree with a striped tub of popcorn. A snowman dances in falling snow on the television while the viewer sways along and catches popcorn.",
+    "synonyms": [
+      "watch christmas tv",
+      "christmas television",
+      "watch christmas television",
+      "christmas telly",
+      "watch christmas telly",
+      "christmas movie",
+      "christmas film",
+      "watch a christmas film",
+      "watch a christmas movie",
+      "watch christmas movies",
+      "watch christmas special",
+      "xmas tv",
+      "watch xmas tv",
+      "watch christmas tv and eat popcorn",
+      "christmas tv and eat popcorn",
+      "watch christmas tv with popcorn",
+      "christmas tv with popcorn"
+    ],
+    "related": [
+      "festive special"
+    ]
   }
 ]

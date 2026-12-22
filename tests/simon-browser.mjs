@@ -45,6 +45,13 @@ try {
       (expected) => document.querySelector('#says-live').textContent === expected,
       text,
     )
+  const checkShows = async (actor) => {
+    for (const cmd of ['Watch TV', 'go to the cinema', 'Christmas TV']) {
+      assert.equal(await enter(cmd.toLowerCase()), cmd)
+      await hear(actor + ' ' + cmd)
+      await wait(1400)
+    }
+  }
   const game = () => page.getAttribute('body', 'data-game')
   await page.goto(server.resolvedUrls.local[0])
   await click('other')
@@ -59,6 +66,7 @@ try {
   assert.deepEqual(await page.locator('#says form button:visible').allTextContents(), ['Clear', 'Go!'])
   assert.equal(await game(), 'simon')
   assert.equal(await page.textContent('#says label'), 'Oren')
+  await checkShows('Oren')
   assert.equal(await enter('play golf'), 'play golf')
   await hear('Oren play golf')
   await wait(2350)
@@ -246,6 +254,7 @@ try {
     await wait(4490)
     await shot('love-phone')
   }
+  await checkShows('Pinki')
   assert.equal(await enter('golf'), 'play golf')
   await hear('Pinki play golf')
   await wait(5100)

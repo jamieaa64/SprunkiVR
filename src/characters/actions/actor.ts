@@ -1208,6 +1208,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hz = 0,
         step = 0,
         stride = 0,
+        forward = 0,
         spread = 0,
         lift = 0,
         roll = 0,
