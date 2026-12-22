@@ -104,7 +104,7 @@ Phase 2 uses steady lighting and a stationary VR backdrop. `npm run test:night` 
 
 ## Static hosting and Vercel
 
-For solo play, serve `dist/` over HTTPS. The [hosting guide](hosting.md) explains what runs on the server, how to switch the shared preview and how to release or roll back.
+For solo play, serve `dist/` over HTTPS. The [hosting guide](hosting.md) explains what runs on the server, how to test feature branches and how to release or roll back.
 
 ## Verify
 
@@ -122,8 +122,6 @@ Run `npm test` for the Node tests and `npm run build` for TypeScript and the com
 | Dashboard, startup or packaging | [Release checks](releases.md#verification) |
 
 The City test compares draw calls before and after paving the nine-district map from one viewpoint. Use [the performance report](releases.md#local-performance-checks) to check repeated visits to a game.
-
-Run `npm run test:city:quest` for two complete stereo train rides in the Quest 3 emulator. It checks both eye viewports, all three views, controller and pinch input, turn shading and station stops on the starter loop and in a nine-district city with twelve trains. Set `ARCADE_PREVIEW` to an output directory to save stereo screenshots. The log shows median draws per eye and triangles across both eyes. The measured FPS comes from the host browser. Check the 90 Hz target and ride comfort on a physical Quest.
 
 The relay test requires Docker and the `redis:7` image. It runs two Chrome clients against separate servers with WebRTC disabled. The multiplayer test checks room approval, handoffs, arcade play and a simulated controller. To test the Mac's Wi-Fi addresses, start the tablet and Quest servers, then run
 

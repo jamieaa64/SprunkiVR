@@ -281,8 +281,7 @@ try {
   assert.ok(await page.locator('#tool-rideTrain').count())
   await buildTool('rideTrain')
   assert.match(await score(), /Train ride/)
-  await press(2.46 * 1.12 * 3.5 / 8, 1.325, -1.427)
-  assert.ok(await page.locator('#tool-auto').count(), 'Leave ride returns to the map')
+  await press(0, 2.12, -1.42)
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
   await menuTap(451, 460) // Meadow Hop is the second of four games.

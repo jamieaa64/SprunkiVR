@@ -1,18 +1,16 @@
 import * as T from 'three'
 import { bake, box, ball, cone, disk, pine, group } from './common'
-import { elevated, profile } from './railway.mjs'
-import { structure } from './city-trains'
 import { col, row, neighbors, cols, rows } from './town.mjs'
 
 const terrain = new Map<string, T.Group>()
-export function tile(type: string, links: number, gravel = true) {
-  const id = [type, links, gravel].join('-')
+export function tile(type: string, links: number) {
+  const id = [type, links].join('-')
   const cached = terrain.get(id)
   if (cached) return cached.clone()
   const g = new T.Group()
   if (type === 'road' || type === 'track') {
     const rail = type === 'track'
-    if (gravel) box(g, rail ? '#a58c82' : '#52657a', 0, 0.016, 0, 0.99, 0.03, 0.99)
+    box(g, rail ? '#a58c82' : '#52657a', 0, 0.016, 0, 0.99, 0.03, 0.99)
     const corner = [3, 6, 12, 9].indexOf(links)
     if (rail && corner !== -1) {
       const bend = group(g)
@@ -176,13 +174,13 @@ export function tile(type: string, links: number, gravel = true) {
   return g.clone()
 }
 
-export function carBody() {
+export function vehicle(rail: boolean) {
   const g = new T.Group()
   box(g, '#222843', 0, 0.165, 0, 0.55, 0.14, 0.79)
-  const tint = '#ffb622'
+  const tint = rail ? '#fe414e' : '#ffb622'
   box(g, tint, 0, 0.285, 0, 0.54, 0.2, 0.79)
   box(g, '#a0eeff', 0, 0.451, -0.09, 0.47, 0.22, 0.45)
-  box(g, '#ffbe24', 0, 0.587, -0.09, 0.57, 0.085, 0.566)
+  box(g, rail ? '#373458' : '#ffbe24', 0, 0.587, -0.09, 0.57, 0.085, 0.566)
   for (const s of [-1, 1]) {
     box(g, tint, s * 0.234, 0.46, 0.13, 0.04, 0.25, 0.05)
     ball(g, '#fff6ac', s * 0.17, 0.291, 0.39, 0.064)
@@ -191,12 +189,17 @@ export function carBody() {
       disk(g, '#ceddea', s * 0.318, 0.16, z, 0.062, 0.013).rotation.z = Math.PI / 2
     }
   }
+  if (rail) {
+    disk(g, '#452e54', 0, 0.462, 0.267, 0.074, 0.162)
+    disk(g, '#ffb535', 0, 0.546, 0.267, 0.105, 0.065)
+    box(g, '#ffaf49', 0, 0.145, 0.417, 0.65, 0.103, 0.097)
+  }
   return bake(g)
 }
 
 // One draw per connection pattern, independent of the length of a road.
 // Each bucket holds packed plot IDs so a removal needs at most one matrix copy.
-export function routeTiles(world: T.Group, cells: { type: string; rail?: string }[]) {
+export function routeTiles(world: T.Group, cells: { type: string }[]) {
   type Bucket = { mesh: T.InstancedMesh; ids: number[] }
   const batches = new Map<string, Bucket>()
   const entries = new Map<number, { bucket: Bucket; slot: number }>()
@@ -228,13 +231,10 @@ export function routeTiles(world: T.Group, cells: { type: string; rail?: string 
       (mask, j, k) => (cells[j]?.type === type ? mask | (1 << k) : mask),
       0,
     )
-    const kind = cells[i].rail
-    const mask = elevated(cells[i]) ? profile(cells, neighbors(i)) : 0
-    const key = kind ? [kind, links, mask].join('-') : type + links
+    const key = type + links
     let bucket = batches.get(key)
     if (!bucket) {
-      const track = tile(type, links, kind !== 'bridge')
-      const sample = (kind ? structure(track, kind, links, mask) : track).children[0] as T.Mesh
+      const sample = tile(type, links).children[0] as T.Mesh
       const mesh = new T.InstancedMesh(sample.geometry, sample.material, cells.length)
       mesh.name = key
       world.add(mesh)

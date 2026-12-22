@@ -1,5 +1,4 @@
 import { cityGestures } from '../characters/actions/social.mjs'
-import { elevated, engine, grade, junction, profile, railType, railTypes } from './railway.mjs'
 import { transit } from './city-transit.mjs'
 import { arrivalGesture, happiness, nextStop, setPersonalities } from './resident-life.mjs'
 import { cityGoals } from './city-goals.mjs'
@@ -51,17 +50,9 @@ export const neighbors = (i) =>
   ].map(([x, z]) => index(col(i) + x, row(i) + z))
 const zone = (t) =>
   t === 'home' || t === 'shop' || t === 'pizza' || t === 'station' || Object.hasOwn(attractions, t)
-function newCell(type = '', progress = 0, rail = 'track') {
-  return type === 'track' && railType(rail) !== 'track'
-    ? { type, progress, rail }
-    : { type, progress }
-}
-function vehicle(kind, at, style = 'steam') {
-  return {
-    kind, at, to: at, prev: -1, fraction: 0, turn: 0, dwell: 0, history: [],
-    style: engine(style)[0], signal: '', backward: false, stopped: false,
-    doors: false, lights: true, slow: false, turnaround: 0, platform: -1,
-  }
+const newCell = (type = '', progress = 0) => ({ type, progress })
+function vehicle(kind, at) {
+  return { kind, at, to: at, prev: -1, fraction: 0, turn: 0, dwell: 0, history: [] }
 }
 /** @param {string | string[]} [pack] Bank name or ordered character IDs for a custom town. */
 export function town(saved, pack = 'sprunki') {
@@ -94,7 +85,7 @@ export function town(saved, pack = 'sprunki') {
         c.progress <= 1,
     )
   ) {
-    saved.plots.forEach((c, i) => (cells[i] = newCell(c.type, c.progress, c.rail)))
+    saved.plots.forEach((c, i) => (cells[i] = newCell(c.type, c.progress)))
     if (saved.version >= 2) {
       if (Number.isInteger(saved.money) && saved.money >= 0 && saved.money <= 999999)
         money = saved.money
@@ -108,15 +99,13 @@ export function town(saved, pack = 'sprunki') {
     if (Array.isArray(saved.units))
       for (const v of saved.units.slice(0, 12)) {
         if (valid(v?.at) && ['road', 'track'].includes(v.kind) && cells[v.at].type === v.kind)
-          units.push(vehicle(v.kind, v.at, v.style))
+          units.push(vehicle(v.kind, v.at))
       }
     if (Number.isInteger(saved.people)) people = Math.min(cast.length, Math.max(3, saved.people))
   } else {
     for (let z = 1; z <= 9; z++)
       for (let x = 1; x <= 11; x++)
         if (x === 1 || x === 11 || z === 1 || z === 9) cells[index(x, z)] = newCell('track')
-    for (let z = 3; z <= 7; z++) cells[index(11, z)] = newCell('track', 0, 'bridge')
-    for (let x = 3; x <= 5; x++) cells[index(x, 1)] = newCell('track', 0, 'tunnel')
     for (let x = 2; x <= 10; x++) cells[index(x, 5)] = newCell('road')
     for (const [x, z, t] of [
       [4, 4, 'home'],
@@ -182,15 +171,6 @@ export function town(saved, pack = 'sprunki') {
     motion: motion(),
   }))
   setPersonalities(workers, pack, options.mixed)
-  const slopes = new Uint8Array(cells.length)
-  function refreshSlope(i) {
-    if (i >= 0) slopes[i] = elevated(cells[i]) ? profile(cells, neighbors(i)) : 0
-  }
-  cells.forEach((_, i) => refreshSlope(i))
-  function refreshLine(i) {
-    refreshSlope(i)
-    neighbors(i).forEach(refreshSlope)
-  }
   const trains = transit({ cells, units, workers, neighbors, col, row, visit, interrupt, react })
   trains.rebuild()
   const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b))
@@ -249,7 +229,7 @@ export function town(saved, pack = 'sprunki') {
     land++
     return true
   }
-  function paint(i, tool, style = 'steam') {
+  function paint(i, tool) {
     reason = ''
     if (!valid(i)) return false
     if (!owned(i)) {
@@ -257,11 +237,8 @@ export function town(saved, pack = 'sprunki') {
       return false
     }
     const type = cells[i].type
-    const rail = railTypes.includes(tool)
-    const refit = rail && type === 'track'
-    if (refit && (cells[i].rail ?? 'track') === tool) return false
     const vehicleTool = tool === 'train' || tool === 'car'
-    if (!rail && !vehicleTool && tool !== 'erase' && !types.includes(tool)) return false
+    if (!vehicleTool && tool !== 'erase' && !types.includes(tool)) return false
     if (vehicleTool) {
       if (
         type !== (tool === 'train' ? 'track' : 'road') ||
@@ -271,7 +248,7 @@ export function town(saved, pack = 'sprunki') {
         reason = 'Pick a free ' + (tool === 'train' ? 'rail' : 'road') + ' · 12 vehicles max'
         return false
       }
-    } else if (!refit) {
+    } else {
       if (type === tool || (!type && tool === 'erase')) return false
       if (type && tool !== 'erase') {
         reason = 'Erase the old tile first'
@@ -282,25 +259,20 @@ export function town(saved, pack = 'sprunki') {
       reason = 'Place a station beside a rail'
       return false
     }
-    const price = tool === 'erase' ? 0 : prices[tool] - (refit ? prices.track : 0)
+    const price = tool === 'erase' ? 0 : prices[tool]
     if (money < price) {
       reason = 'Save ' + (price - money) + ' more coins'
       return false
     }
     money -= price
-    if (refit) {
-      cells[i] = newCell('track', 0, tool)
-      refreshLine(i)
-      return true
-    }
     if (vehicleTool) {
-      units.push(vehicle(type, i, style))
+      units.push(vehicle(type, i))
       if (tool === 'train') trains.rebuild()
       return true
     }
     // Resolve the Jobs tool once. Never reinterpret bakeries or offices in old saves.
     const pizzeria = tool === 'shop' && (col(i) + row(i)) % 3 === 0
-    cells[i] = rail ? newCell('track', 0, tool) : newCell(tool === 'erase' ? '' : pizzeria ? 'pizza' : tool)
+    cells[i] = newCell(tool === 'erase' ? '' : pizzeria ? 'pizza' : tool)
     if (zone(tool)) construction.add(i)
     else construction.delete(i)
     for (let k = units.length - 1; k >= 0; k--) {
@@ -314,8 +286,7 @@ export function town(saved, pack = 'sprunki') {
         v.fraction = 0
       }
     }
-    if (rail || type === 'track') refreshLine(i)
-    if (rail || type === 'track' || type === 'station') trains.rebuild()
+    if (tool === 'track' || type === 'track' || type === 'station') trains.rebuild()
     // Roads and rails do not change home, job or leisure assignments.
     if (!zone(type) && !zone(tool)) return true
     for (const w of workers) {
@@ -331,8 +302,6 @@ export function town(saved, pack = 'sprunki') {
   }
   // Sample a quarter circle through a bend instead of snapping through its centre.
   function travel(v) {
-    if (v.at === v.to && v.history.length)
-      return { x: col(v.at), z: row(v.at), dx: col(v.at) - col(v.history[0]), dz: row(v.at) - row(v.history[0]) }
     const a = v.fraction < 0.5 ? v.at : v.to
     const adj = neighbors(a).filter((j) => cells[j]?.type === v.kind)
     const dx = col(v.to) - col(v.at),
@@ -361,50 +330,13 @@ export function town(saved, pack = 'sprunki') {
     }
     return { x: col(v.at) + dx * v.fraction, z: row(v.at) + dz * v.fraction, dx, dz }
   }
-  function heightAt(x, z) {
-    const a = Math.round(x), b = Math.round(z)
-    const i = index(a, b)
-    if (!elevated(cells[i])) return 0
-    return grade(slopes[i], x - a, z - b)
-  }
-
   function drive(v, dt) {
-    if (trains.exchange(v, dt) || v.stopped || v.doors) return
-    if (v.turnaround > 0) {
-      v.turnaround -= dt
-      return
-    }
-    const distance = dt * (v.kind === 'track' ? (v.slow ? 0.58 : 1.24) : 0.98)
-    // Roll the same path backwards under the wheels. Never spin the cab or
-    // swap the engine with a passenger when the direction button changes.
-    if (v.backward && (v.at !== v.to || v.history.length)) {
-      v.fraction -= distance
-      if (v.fraction >= 0) return
-      const tail = v.history.at(-1) ?? v.at
-      const front = v.history.at(-2) ?? (v.history.length ? v.at : v.to)
-      const adjacent = neighbors(tail)
-      const routes = adjacent.filter((j) => j !== front && cells[j]?.type === 'track')
-      if (v.at !== v.to) trains.arrive(v)
-      // The last coach has reached the buffer. Pull away with everyone
-      // still on board instead of swallowing a carriage at each square.
-      if (!v.history.length || (!routes.length && v.at !== v.to && v.history.length === 2)) {
-        v.backward = false
-        v.fraction = 0
-        v.turnaround = 0.4
-        return
-      }
-      v.to = v.at
-      v.at = v.history.shift()
-      v.prev = v.history[0] ?? -1
-      v.fraction += 1
-      if (routes.length) v.history.push(junction(v, adjacent, front, routes))
-      return
-    }
+    if (trains.exchange(v, dt)) return
     if (v.at !== v.to) {
-      v.fraction += distance
+      v.fraction += dt * (v.kind === 'track' ? 1.24 : 0.98)
       if (v.fraction >= 1) {
         v.history.unshift(v.at)
-        v.history.length = Math.min(v.history.length, 2)
+        v.history.length = Math.min(v.history.length, 3)
         v.prev = v.at
         v.at = v.to
         v.fraction -= 1
@@ -412,17 +344,10 @@ export function town(saved, pack = 'sprunki') {
       }
     }
     if (v.to === v.at) {
-      const adjacent = neighbors(v.at)
-      const next = adjacent.filter((j) => cells[j]?.type === v.kind)
+      const next = neighbors(v.at).filter((j) => cells[j]?.type === v.kind)
       if (!next.length) return
       const routes = next.length === 1 ? next : next.filter((j) => j !== v.prev)
-      if (v.kind === 'track' && next.length === 1 && next[0] === v.prev && v.history.length) {
-        v.backward = true
-        v.turnaround = 0.4
-        v.fraction = 0
-        return
-      }
-      v.to = junction(v, adjacent, v.prev, routes)
+      v.to = routes[v.turn++ % routes.length]
       // Populate the coaches immediately when loading a train on a continuous track.
       if (v.kind === 'track' && !v.history.length) {
         let front = v.to,
@@ -575,7 +500,7 @@ export function town(saved, pack = 'sprunki') {
       if (w.ride) {
         const v = w.ride
         const coach = v.history[w.seat - 1]
-        if (w.seat && (coach === undefined || coach === v.to)) {
+        if (w.seat && (coach === undefined || coach === v.to || v.at === v.to)) {
           // The coach disappears at a reversal or if its track is erased.
           trains.leave(w)
         } else {
@@ -747,7 +672,6 @@ export function town(saved, pack = 'sprunki') {
     queueSize: trains.queueSize,
     platformSide: trains.platformSide,
     travel,
-    heightAt,
     get people() {
       return people
     },
@@ -761,9 +685,7 @@ export function town(saved, pack = 'sprunki') {
       clock,
       arrival,
       plots: cells,
-      units: units.map(({ kind, at, style }) =>
-        kind === 'track' && style !== 'steam' ? { kind, at, style } : { kind, at },
-      ),
+      units: units.map(({ kind, at }) => ({ kind, at })),
       people,
     }),
   }

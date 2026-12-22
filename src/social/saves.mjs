@@ -6,7 +6,6 @@ import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
-import { fleet, railTypes, railType } from '../arcade/railway.mjs'
 import { area, types } from '../arcade/town.mjs'
 import { day, districts } from '../arcade/districts.mjs'
 
@@ -36,8 +35,7 @@ export function packTown(save) {
     save.people,
     save.plots
       .slice(0, (save.land + 1) * area)
-      .map(({ type, progress, rail }) => {
-        if (type === 'track' && railType(rail) !== 'track') return 'D' + railTypes.indexOf(rail)
+      .map(({ type, progress }) => {
         // A twelfth plot type no longer fits 101 progress values in two base36
         // digits. Uppercase prefixes extend the grid without growing old saves.
         const percent = Math.round(progress * 100)
@@ -45,10 +43,7 @@ export function packTown(save) {
         return pair((types.indexOf(type) + 1) * 101 + percent)
       })
       .join(''),
-    save.units.map(({ kind, at, style }) => {
-      const design = fleet.findIndex(([id]) => id === style)
-      return kind === 'track' && design > 0 ? [types.indexOf(kind), at, design] : [types.indexOf(kind), at]
-    }),
+    save.units.map(({ kind, at }) => [types.indexOf(kind), at]),
     [save.money, save.land, Math.floor(save.clock * 1000), Math.floor(save.arrival * 1000)],
     // Reserve 00 for no preference. The last plot is 1287, below 36².
     [save.mixed, save.info, save.homes?.map((i) => pair(i + 1)).join(''), prizeMask(save.earned)],
@@ -87,10 +82,7 @@ function readCity(save) {
       (plots.length >= owned && plot.type !== '')
     )
       return
-    const rail = railType(plot.rail)
-    plots.push(plot.type === 'track' && rail !== 'track'
-      ? { type: 'track', progress: 0, rail }
-      : { type: plot.type, progress: plot.progress })
+    plots.push({ type: plot.type, progress: plot.progress })
   }
   while (plots.length < maxPlots) plots.push({ type: '', progress: 0 })
   const units = []
@@ -99,11 +91,8 @@ function readCity(save) {
       integer(unit?.at, 0, owned - 1) &&
       (unit.kind === 'track' || unit.kind === 'road') &&
       plots[unit.at].type === unit.kind
-    ) {
-      const { kind, at, style } = unit
-      units.push(kind === 'track' && fleet.some(([id]) => id === style)
-        ? { kind, at, style } : { kind, at })
-    }
+    )
+      units.push({ kind: unit.kind, at: unit.at })
   }
   const homes = Array.from({ length: cast.length }, (_, i) => {
     const id = Array.isArray(save.homes) ? save.homes[i] : -1
@@ -134,7 +123,7 @@ export function unpackTown(data) {
     data.length > 5 ||
     typeof data[1] !== 'string' ||
     data[1].length > maxPlots * 2 ||
-    !/^(?:[0-9a-zA-C][0-9a-z]|D[1-3])+$/.test(data[1]) ||
+    !/^(?:[0-9a-zA-C][0-9a-z])+$/.test(data[1]) ||
     !Array.isArray(data[2])
   )
     return
@@ -148,10 +137,6 @@ export function unpackTown(data) {
   if (data[1].length !== (data.length === 5 ? land + 1 : 1) * area * 2) return
   const plots = []
   for (let i = 0; i < data[1].length; i += 2) {
-    if (data[1][i] === 'D') {
-      plots.push({ type: 'track', progress: 0, rail: railTypes[Number(data[1][i + 1])] })
-      continue
-    }
     const prefix = 'ABC'.indexOf(data[1][i])
     if (prefix >= 0) {
       const percent = prefix * 36 + parseInt(data[1][i + 1], 36)
@@ -170,9 +155,8 @@ export function unpackTown(data) {
       : []
   const units = data[2]
     .slice(0, 12)
-    .filter((u) => Array.isArray(u) && integer(u[0], 0, types.length - 1) &&
-      (u.length === 2 || (u.length === 3 && types[u[0]] === 'track' && integer(u[2], 1, fleet.length - 1))))
-    .map(([kind, at, design]) => ({ kind: types[kind], at, style: fleet[design]?.[0] }))
+    .filter((u) => Array.isArray(u) && u.length === 2 && integer(u[0], 0, types.length - 1))
+    .map(([kind, at]) => ({ kind: types[kind], at }))
   return readCity({
     version: data.length - 2,
     mixed,

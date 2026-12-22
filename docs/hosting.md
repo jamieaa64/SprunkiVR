@@ -8,60 +8,60 @@ The full site uses the repository root, Vercel’s Vite preset, `npm run build` 
 
 `main` holds the finished games. The public site runs the last successful production deployment from GitHub’s `main`. A local merge reaches players only after the push and deployment succeed.
 
-1. **Start from main.** Compare the local and GitHub commits first. Check for unpublished work and coordinate with anyone using that checkout. Create one short-lived `codex/<feature>` branch for the work in progress. Keep unrelated features in separate worktrees.
-2. **Test one feature at a time on the shared site.** Publish a tested revision to the permanent `staging` branch using [the preview checklist](#switch-the-shared-preview). Feature pushes alone leave the shared site unchanged.
-3. **Merge promptly when the feature is ready.** Bring in newer changes from `main`, settle conflicts and retest the combined build. Follow [the release steps](#release-to-production) and check the deployed commit before retiring the branch.
-4. **Retire the branch.** Keep `staging` and its domain in place. Confirm the local headset bookmark still redirects. Then [clean up the finished branch](#clean-up-a-finished-branch) and start the next feature from the updated `main`.
+1. Start a short-lived `codex/<feature>` branch from the latest verified `main`. Use short names like `codex/city-rail`. Check local work and GitHub before branching.
+2. [Test the feature](#test-a-feature) on its own URL. Other branches stay available at the same time.
+3. Bring in newer changes from `main`, resolve conflicts and retest. When the feature is approved for release, [publish it](#release-to-production), check production and [retire its branch](#clean-up-a-finished-branch).
 
 ## Choose the right address
 
 | Address | Purpose |
 | --- | --- |
-| [sprunkivr.org](https://sprunkivr.org/) | Production, built from `main` |
-| [dev.sprunkivr.org](https://dev.sprunkivr.org/) | PIN-protected test site built from `staging` |
-| [local.sprunkivr.org](https://local.sprunkivr.org/) | A [redirect](../vercel.json) to a specific private HTTPS server on port 4443. Elsewhere, use the address printed by `npm run quest`. |
+| [sprunkivr.org](https://sprunkivr.org/) | Public games from `main`. The `www` address redirects here. |
+| [dev.sprunkivr.org](https://dev.sprunkivr.org/) | Sign in with the PIN and choose a feature. The picker runs on `staging`. |
+| Branch preview | The latest successful build of one feature. Bookmark this URL. |
+| Deployment URL | One specific build for reproducing a problem. |
+| [local.sprunkivr.org](https://local.sprunkivr.org/) | A [redirect](../vercel.json) to the private Quest server on port 4443. Elsewhere use the address printed by `npm run quest`. |
 
-Vercel connects the dev domain to the Preview environment for `staging`. Switching features needs no DNS or Vercel settings changes.
+The picker lists published branches from [GitHub](https://docs.github.com/en/rest/branches/branches) except `main` and `staging`. The list refreshes on demand and can be about a minute behind. A branch stays disabled until its PIN endpoint reports the expected branch and commit. Selecting a game sends a single-use pass to that exact build. It expires in 45 seconds. Direct visits to a preview ask for the PIN the first time. Each hostname keeps its own saves and seven-day session. Signing out of the picker leaves other host sessions intact.
 
 ## Configure the server
 
-Set the following variables in the intended environment before deploying. Keep them out of Git, build logs and `VITE_*` variables. Use separate Redis databases for production and previews. Give secrets only to trusted branches.
+Use server environment variables. Keep secrets out of source files, browser bundles, logs and `VITE_*` variables. Only allow trusted code to run with Preview secrets. Review fork deployments first. Use separate production and preview credentials and Redis stores. All preview instances participating in the picker must share the preview store.
 
-| Variable | Where it is used |
+| Variable | Purpose |
 | --- | --- |
-| `SPRUNKI_PREVIEW_PASSWORD` | Set a five-digit PIN for the in-game Cheat tools on production and the selected preview. The preview form also accepts a configured four-digit PIN, but the game keypad takes five digits. |
-| `SPRUNKI_PREVIEW_SIGNING_KEY` | The preview needs a private key of at least 32 characters to sign seven-day sessions. |
-| `REDIS_URL` | The multiplayer service and PIN attempt counter need Redis. Prefer `rediss://`. |
+| `SPRUNKI_PUBLIC_HOSTS` | Comma-separated exact public hostnames, without scheme, paths or wildcards. Empty means every game host needs the PIN. Vercel Preview deployments and the picker always require it. |
+| `SPRUNKI_PREVIEW_PASSWORD` | Five-digit PIN for sign-in and the in-game Cheat tools. The website also accepts a configured four-digit PIN. |
+| `SPRUNKI_PREVIEW_SIGNING_KEY` | Private random signing key of at least 32 characters. |
+| `REDIS_URL` | Redis for the shared PIN attempt limit, picker and hosted rooms. Prefer `rediss://`. |
+| `SPRUNKI_PICKER_HOST` | Exact hostname serving the optional picker. Set it on the hub and the game previews. |
+| `SPRUNKI_PREVIEW_REPO` | Public GitHub repository in `owner/repo` format for the picker. |
+| `SPRUNKI_PREVIEW_TEMPLATE` | Trusted HTTPS hostname pattern, such as `{branch}.preview.example.org`. A branch like `codex/city-rail` becomes `codex-city-rail`. |
+| `SPRUNKI_BRANCH` and `SPRUNKI_REVISION` | Branch and full Git SHA on each game deployment. Vercel supplies these via its [system variables](https://vercel.com/docs/environment-variables/system-environment-variables). |
 
-Both PIN forms share ten attempts per minute per address. The game keypad unlocks the Simon Says tools only. Neither PIN grants access to the local dashboard.
+Protected hosts serve a public `robots.txt` asking crawlers to skip every path. The PIN discourages casual access. Keep private data and secrets out of preview builds.
 
-## Switch the shared preview
+The [Vercel adapter](../middleware.js) supplies the project’s non-secret defaults. Set the PIN, signing key and Redis connection for Production and for Preview. Use the Preview environment scope across branches. Missing PIN or signing key leaves protected sites closed. Both PIN forms share ten tries per minute per address. The in-game keypad grants no access to the picker or local dashboard.
 
-### One-time setup
+## Host without Vercel
 
-Create `staging` from a tested commit that includes the [preview guard](../server/preview-access.mjs). Its generated URL returns HTTP 503 until both credentials exist. Scope the PIN and signing key to the `staging` branch in Preview and confirm `REDIS_URL` is available. Redeploy after setting variables. Check the generated URL asks for a PIN when signed out, then connect `dev.sprunkivr.org` to Preview → `staging`. Leave the production and local domains untouched.
+For protected solo play, use Node 22.13 or later and Redis. Run `npm ci` and `npm run build`. Set the environment variables above in the hosting service. For example, set `SPRUNKI_PUBLIC_HOSTS=games.example.org` to make only that hostname public. Omit the picker settings if you only need PIN-protected games.
 
-### Publish a tested revision
+Run `npm run serve:hosted` behind an HTTPS reverse proxy on the same machine. It listens on `127.0.0.1` at `PORT` (default 3000). Accept only your configured domains at the proxy. Replace the upstream Host header with the validated hostname and X-Real-IP with the client address. Pass every path through the server, disable proxy caching and keep `dist/` private. Verify the public page opens and a different host prompts for the PIN. Check that a direct asset request without a cookie gets 401.
 
-Run the [local checks](development.md#verify) and `npm run test:hosts` from a clean feature checkout. Check the current GitHub staging commit and record its working Vercel deployment. Only publish trusted code because it receives the preview credentials. Other branches can have publicly accessible generated URLs.
+For an existing Node application, call [siteAccess](../server/site-access.mjs) with a Fetch Request, server environment and trusted client IP before routing. Return any response immediately. The standalone server handles solo play and the picker. Multiplayer also needs the room and WebSocket services below. Static hosting alone provides public files.
 
-For a normal update, run these commands in the feature checkout. They leave its upstream unchanged.
+## Test a feature
 
-```sh
-git fetch origin staging
-git log -1 --oneline origin/staging
-git push origin HEAD:refs/heads/staging
-```
+Run the [local checks](development.md#verify) and `npm run test:hosts`. Check the trusted feature includes the shared guard. Push to its matching branch and wait for a ready deployment at that commit. Keep working on that branch. No domain change is needed.
 
-If the push would discard history, check who last updated staging before replacing the shared build. For a deliberate switch to a different feature, publish a new commit with the exact tested files and the previous staging commit as its parent. This keeps earlier previews in Git without combining unrelated features. Keep the original feature commit on its own branch.
+Get both URLs from Vercel’s deployment details. [Generated aliases](https://vercel.com/docs/deployments/generated-urls) can be shortened. Open both signed out and verify the PIN prompt and protected assets. Share the branch URL with testers. If a card stays unavailable, check the deployment status, alias template and the revision and ref headers on a signed-out HEAD request to `/preview-unlock`. Old fixed deployments retain the code and settings they were built with.
 
-```sh
-candidate=$(git rev-parse HEAD) &&
-snapshot=$(git commit-tree "${candidate}^{tree}" -p origin/staging -m "Stage tested revision $candidate") &&
-git push origin "${snapshot}:refs/heads/staging"
-```
+## Publish the picker
 
-Check that Vercel’s ready deployment matches the pushed staging commit and owns the dev domain. Open dev signed out to confirm the PIN prompt, then sign in and launch the game. Confirm production still opens without a PIN and the headset bookmark redirects. To roll back, redeploy the recorded working staging deployment and verify the alias again.
+Keep `dev.sprunkivr.org` connected to Preview on `staging`. Record the previous working deployment. Publish the tested feature branch first. For a requested shared dev update, also publish a revision containing the tested picker to `staging`. If histories diverge, create a forward-only snapshot from the tested tree with the previous staging tip as parent. Preserve existing history and leave the feature branch’s upstream intact. Never force-push.
+
+Verify the GitHub staging commit, ready deployment and dev alias agree. Check the PIN before the list appears, open a branch from the picker and check that the public launcher and local redirect still work. Restore the previous working staging deployment if the picker fails.
 
 ## Release to production
 

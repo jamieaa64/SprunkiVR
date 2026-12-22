@@ -80,10 +80,12 @@ export function library(
   const output = byId('output')
   const full = players.length > 3
   const localDev = __LOCAL_DEV__ && dashboardAddress(location.hostname)
+  const preview = import.meta.env.SPRUNKI_FEATURE_PREVIEW === true
   const devSite =
     full &&
     !__ITCH__ &&
-    (localDev ||
+    (preview ||
+      localDev ||
       ['staging.sprunkivr.org', 'dev.sprunkivr.org', 'local.sprunkivr.org'].includes(
         location.hostname,
       ) ||
@@ -457,7 +459,8 @@ export function library(
     const ok = book.clearGameData()
     if (
       !ok ||
-      (['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(location.hostname) && message)
+      ((preview || ['dev.sprunkivr.org', 'staging.sprunkivr.org'].includes(location.hostname)) &&
+        message)
     ) {
       settingsMessage = !ok
         ? 'Some saves could not be cleared. Check browser storage.'

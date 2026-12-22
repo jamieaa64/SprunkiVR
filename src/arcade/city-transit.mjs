@@ -98,6 +98,7 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
       seat &&
       (v.kind !== 'track' ||
         v.history[seat - 1] === undefined ||
+        v.at === v.to ||
         v.history[seat - 1] === v.to)
     )
       return false
@@ -133,7 +134,6 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
     const here = stops.get(v.at)
     if (!here) return
     for (const w of workers) if (w.ride === v && w.seat) leave(w, here[0])
-    v.platform = v.at
     v.dwell = 2
   }
 
@@ -141,7 +141,7 @@ export function transit({ cells, units, workers, neighbors, col, row, visit, int
     if (!v.dwell) return false
     v.dwell = Math.max(0, v.dwell - dt)
     // Let passengers step off first, then board in order with a small gap.
-    for (const platform of stops.get(v.platform) ?? []) {
+    for (const platform of stops.get(v.at) ?? []) {
       const passenger = platform.queue[0]
       if (!passenger || passenger.route.length) continue
       const seat = vacant(v, 1) ? 1 : vacant(v, 2) ? 2 : 0

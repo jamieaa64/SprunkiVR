@@ -128,7 +128,6 @@ async function start() {
     receive,
   })
   const games = arcade(scene, camera, {
-    xr: renderer.xr,
     book,
     room,
     band,

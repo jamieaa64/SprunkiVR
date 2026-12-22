@@ -204,15 +204,4 @@ A new city starts with three Sprunkis, $135, a car and a train. The top bar show
 - Use **Click** or **Grab** to pick up a neighbour and drop them on a house with a free bed to move them in. Drop them on an empty car or engine to drive for 12 seconds, or onto a free carriage to ride as a passenger. Release gently elsewhere to put them down or flick to throw. On Quest, hold A, X, the trigger or a pinch, then let go.
 - **Transit** has roads, rails, stations, cars and trains. New towns start with two stations. Build an $18 station beside a track served by a train. Watch neighbours queue, board and hop off at another stop. Drag to lay a route and put a vehicle on a matching tile. A train pulls two coaches as it travels. Tap a vehicle in **Click** or choose **Ride** to pick a car or train. Turn your head in VR, drag on the screen or use the left and right arrow keys to look around. **Leave ride** takes you back to building.
 
-### Drive a train
-
-1. Choose **Transit → Ride train** or tap a train on the map. A new town has a bridge on the right and a tunnel at the far side. Try **Chase** to fly behind the train, then **Side** to watch the wheels and **Cab** to drive again.
-2. Choose **Controls → Trains** to change this train for free. Try Steam, Electric, Wooden, Bricks, Monorail, Tube, Old Tube or Metro. The design stays with that train when you reload. Choose **Drive** to return.
-3. Use **Stop**, **Forward**, **Reverse** and **Horn**. Choose **Points** to request left, straight or right at the next fork. If that exit is missing, the train prefers straight ahead. **Auto** cancels the request.
-4. **Controls → Doors** stops the train and opens the doors. Close them and choose a direction to set off. Stations handle their own doors while neighbours get on and off. **Lights** toggles the headlamps. **Leave ride** hands driving back to the town.
-
-To build a line, drag **Transit → Rail** across empty land. Under **Rail works**, lay a **Bridge** ($9), **Tunnel** ($8) or monorail **Beam** ($7). Replacing existing rail costs $4 less. Drag **Rail** back over a special section to flatten it for free. Use at least three tiles for a raised span. All trains can use all track pieces. Tunnels are covered sections on the same grid. To make a junction, connect a branch to the side of a line. Choose **Transit → Train**, pick a design and tap a free rail to spend $24.
-
-On Quest, start with **Slow** and **Comfort** enabled. Comfort shades the edges during turns. Outside views follow the train while keeping a steady compass direction. **Controls → FPS** shows the game frame count per second and the headset session rate when available. The game requests 90 Hz on supported sessions during train rides. Check the counter on a busy line as well as in the starter town.
-
 Each profile saves edits, home choices, view preferences, money, land, construction progress and the tax timer. The town also saves every five seconds during play. Older towns keep the centre district and receive a full district for each previous land purchase. Slot 1 imports the original local storage town and keeps that copy up to date.
