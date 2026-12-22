@@ -113,6 +113,14 @@ export function library(
   const code = konami()
   const credits = byId('credits')
   const creditsPanel = byId('credits-panel') as HTMLDialogElement
+  if (__GAME__ === 'all' || __GAME__ === 'rail') {
+    const sounds = document.createElement('a')
+    sounds.href = './licences/rail.txt'
+    sounds.target = '_blank'
+    sounds.rel = 'noopener noreferrer'
+    sounds.textContent = 'Sprunki Rail · Sound credits'
+    creditsPanel.append(sounds)
+  }
   credits.onclick = () => creditsPanel.showModal()
   const version = byId('version')
   if (__LOCAL_DEV__ && localDev) {

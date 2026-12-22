@@ -15,7 +15,7 @@ The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitch
 
 ## Rail sound effects
 
-The [rail recording credits](public/licences/rail.txt) list the CC0 and public-domain sources for the edited door, motor, wheel and brake sounds. The game synthesises its own warning notes and mixes the recordings with speed-dependent sound effects.
+The [rail recording credits](public/licences/rail.txt) list the CC0 and public-domain mechanical recordings and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) recordings by Work With Sounds and PascalHD. These include the [steam whistle](https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg) by Work With Sounds, recorded by Konrad Gutkowski and Julian Blaschke. We trimmed, layered and retuned the whistle for Steam and Wooden. The game synthesises its own warning notes and mixes the recordings with speed-dependent sound effects.
 
 ## Project history
 

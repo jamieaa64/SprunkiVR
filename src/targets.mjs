@@ -1,3 +1,4 @@
+import { samplesFor, timbres } from './arcade/rail-timbres.mjs'
 import { band, cast, soundURL } from './characters/catalog.mjs'
 import { greetings, cityGestures } from './characters/actions/social.mjs'
 
@@ -166,7 +167,7 @@ export function recordings(id) {
     }
   }
   if (id === 'rail' || id === 'all')
-    for (const effect of ['open', 'close', 'pull', 'brake', 'roll']) files.push('rail/' + effect + '.wav')
+    for (const effect of new Set(Object.values(timbres).flatMap(samplesFor))) files.push('rail/' + effect + '.wav')
   return files
 }
 

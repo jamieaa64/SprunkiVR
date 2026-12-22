@@ -61,8 +61,9 @@ try {
   await checkOutput(join(cwd, 'dist'))
   const files = await readdir(join(cwd, 'dist'), { recursive: true })
   // Two OC takes are already in the built-in bank.
-  assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65 + 129 + 5)
-  assert.equal(files.filter(path => path.startsWith('rail/') && path.endsWith('.mp3')).length, 5)
+  const effects = (await readdir('public/rail')).filter(f => f.endsWith('.wav')).length
+  assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65 + 129 + effects)
+  assert.equal(files.filter(path => path.startsWith('rail/') && path.endsWith('.mp3')).length, effects)
   assert.ok(files.includes('licences/rail.txt'))
   const pack = files.filter((path) => path.startsWith('oc-deluxe/'))
   assert.equal(pack.filter((path) => path.endsWith('.webp')).length, 44)

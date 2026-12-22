@@ -386,7 +386,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero): G
     stopHorn?.()
     const design = currentTrain()
     if (steamPowered(design[0])) steam.whistle()
-    stopHorn = band.horn(design[4], steamPowered(design[0]))
+    stopHorn = audio?.horn() ?? band.horn(design[4], steamPowered(design[0]))
   }
   function request(key: string) {
     room.send({ type: 'rail', kind: 'action', data: [routeId(), trip.leg, trip.stage, key] })

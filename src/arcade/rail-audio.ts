@@ -74,11 +74,14 @@ export function runningSound(output: GainNode) {
   const motor = continuous('triangle'), gear = continuous('sine'), brake = continuous('noise', 14)
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
+    horn: recordings.horn,
     update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean) {
       const [base, ratio, resonance, interval, slide, bell] = voices[id]
       const { speed, effort, travel } = trip
       const sampled = recordings.update(id, trip, level > 0)
       const synth = sampled ? 0.29 : 1
+      const glide = id === 'mono'
+      const wind = id === 'express' ? 0.118 : glide ? 0.085 : 0.046
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)
       const pull = Math.max(0, effort), pitch = base + ratio * speed
       const joint = interval ? Math.floor(travel / interval) : 0
@@ -86,19 +89,22 @@ export function runningSound(output: GainNode) {
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
         roll(resonance + speed * 8, synth * moving * (interval ? 0.24 : 0.075))
-        air(steam ? 2150 : 1350, 0.046 * moving + (steam ? 0.014 : 0))
+        air(steam ? 2150 : 790 + speed * 57, wind * moving ** 2 + (steam ? 0.014 * synth : 0))
         motor(pitch, steam ? 0 : synth * (0.065 * moving + pull * 0.041))
-        gear(pitch * (id === 'tube' ? 4.02 : 2.015), steam ? 0 : synth * moving * (0.014 + pull * 0.022))
-        brake(900 + resonance + speed * 12, synth * Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
+        const regen = glide ? 0.035 * Math.max(0, -effort) : 0
+        gear(pitch * (id === 'tube' ? 4.02 : 2.015), steam ? 0 : moving * (synth * (0.014 + pull * 0.022) + regen))
+        brake(900 + resonance + speed * 12, glide ? 0 : synth * Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
       }
       if (level > 0 && previous >= 0) {
-        if (axle !== joint && speed > 0) {
+        if (interval && axle !== joint && speed > 0 && !recordings.joint(speed)) {
           hit('noise', resonance * 2, 80, 0.24, 0.14)
           hit('triangle', base * 2, base, 0.076, 0.12, Math.min(0.18, 0.78 / speed))
         }
         if (steam && stroke !== exhaust && speed > 0) {
+          const recorded = recordings.stroke(stroke, speed, pull)
           const pressure = (stroke % 2 ? 0.29 : 0.4) * (0.45 + pull)
-          hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed))
+          if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed))
+          else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed))
         }
         if (stage !== trip.stage && ['opening', 'reopening', 'closing'].includes(trip.stage)) {
           const shut = trip.stage === 'closing'
@@ -106,7 +112,7 @@ export function runningSound(output: GainNode) {
             hit('sine', bell, bell, 0.09, 0.39)
             hit('sine', bell * 0.75, bell * 0.75, 0.079, 0.38, 0.19)
           }
-          if (!recordings.doors(shut, id)) {
+          if (!recordings.doors(shut)) {
             hit('noise', slide * 8, slide * 2, 0.19, 0.91)
             hit('triangle', slide * (shut ? 1.45 : 0.73), slide, 0.059, 0.82)
             hit('noise', slide * 1.7, 84, shut ? 0.39 : 0.21, 0.23, 0.68)

@@ -13,10 +13,29 @@ try {
   const errors = []
   await p.addInitScript(() => {
     window.railLoops = []
-    window.railDoors = 0
+    window.railSounds = []
+    // Identify the actual compiled asset, even if a sound is edited to a
+    // different duration or another effect happens to have the same length.
+    const recorded = new WeakMap()
+    const read = Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer = async function () {
+      const bytes = await read.call(this)
+      const name = this.url.match(/\/rail\/([^/]+)\.mp3$/)?.[1]
+      if (name) recorded.set(bytes, name)
+      return bytes
+    }
+    const decode = BaseAudioContext.prototype.decodeAudioData
+    BaseAudioContext.prototype.decodeAudioData = function (bytes, ...rest) {
+      const result = decode.call(this, bytes, ...rest)
+      if (!recorded.has(bytes)) return result
+      return result.then(buffer => {
+        recorded.set(buffer, recorded.get(bytes))
+        return buffer
+      })
+    }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (!this.loop && Math.abs(this.buffer?.duration - 1.444) < 0.002) window.railDoors++
+      if (recorded.has(this.buffer)) window.railSounds.push(recorded.get(this.buffer))
       if (this.loop && this.buffer?.duration > 8) window.railLoops.push(this.buffer.duration / this.playbackRate.value)
       return start.apply(this, args)
     }
@@ -263,6 +282,7 @@ try {
   const mph = await p.innerText('#rail-speed strong')
   await p.waitForFunction(before => +document.querySelector('#rail-speed strong').textContent > +before + 3, mph)
   await shot('traction')
+  assert.ok(await p.evaluate(() => ['fan', 'slide', 'seal', 'inverter', 'roll'].every(n => window.railSounds.includes(n))), 'High Speed uses the electric recordings')
   await p.keyboard.press('x')
   await status('Doors locked')
   await noArrows()
@@ -273,6 +293,7 @@ try {
   await p.waitForFunction(() => +document.querySelector('#rail-speed strong').textContent === 0)
   assert.equal(await p.innerText('#tool-tunnel'), 'Tunnel')
   assert.equal(await p.innerText('#tool-village'), 'Village')
+  assert.ok(await p.evaluate(() => window.railSounds.includes('regen')), 'High Speed uses regenerative braking')
   await shot('fork')
   await p.click('#tool-village')
   await branch(1)
@@ -436,6 +457,7 @@ try {
   await tool('angle3')
   await p.waitForSelector('#rail-horn[aria-label="Whistle"]')
   await p.tap('#rail-horn')
+  assert.ok(await p.evaluate(() => window.railSounds.includes('pump') && window.railSounds.filter(n => n === 'whistle').length >= 2), 'Steam uses the air pump and both whistle controls')
   await shot('steam-orbit')
   await tool('stand')
   await mode('walk')
@@ -589,10 +611,10 @@ try {
   await shot('red-map')
   await tool('back')
   const beforeBoarding = await wallet()
-  await p.evaluate(() => { window.railDoors = 0 })
+  await p.evaluate(() => { window.railSounds = [] })
   await p.keyboard.press('x')
   await board()
-  assert.ok(await p.evaluate(() => window.railDoors > 0), 'Cavern Line uses the door recording')
+  assert.ok(await p.evaluate(() => window.railSounds.includes('open')), 'Cavern Line uses the door recording')
   await status('6 aboard')
   await coach(3)
   await exit()

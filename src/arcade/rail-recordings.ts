@@ -1,16 +1,17 @@
+import { handling, steamPowered } from './rail-engines.mjs'
+import { samplesFor, timbres } from './rail-timbres.mjs'
 import { cavernLine, type service } from './valley.mjs'
 
-const names = ['open', 'close', 'pull', 'brake', 'roll'] as const
-type Sound = typeof names[number]
 type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
-// Short mechanical excerpts only. The service owns timing, including
-// door reversals, coasting and stops shorter than a recording.
+// Keep one decoded copy per clip for this game. Switching trains silences
+// the previous vehicle even when its recordings are still loading.
 export function railRecordings(bus: GainNode) {
   const ctx = bus.context
   const controller = new AbortController()
-  const clips = new Map<Sound, AudioBuffer>()
-  const playing = new Map<Sound, Playing>()
+  const requested = new Set<string>()
+  const clips = new Map<string, AudioBuffer>()
+  const playing = new Map<string, Playing>()
   const output = ctx.createGain()
   output.connect(bus)
   const tunnel = ctx.createGain()
@@ -24,31 +25,33 @@ export function railRecordings(bus: GainNode) {
     tunnel.connect(delay).connect(bus)
   }
 
-  async function load(name: Sound) {
+  async function load(name: string) {
+    if (requested.has(name)) return
+    requested.add(name)
     const path = './rail/' + name + '.wav'
     const url = typeof __AUDIO_FILES__ === 'undefined' ? path : __AUDIO_FILES__[path]
     try {
       const response = await fetch(url, { signal: controller.signal })
-      if (!response.ok) return
+      if (!response.ok) throw Error('Recording unavailable')
       const clip = await ctx.decodeAudioData(await response.arrayBuffer())
       if (!controller.signal.aborted) clips.set(name, clip)
     } catch {
-      // The synthesized layers continue on offline or interrupted loads.
+      // Keep the synth live. A later train selection can retry the load.
+      requested.delete(name)
     }
   }
-  for (const name of names) void load(name)
 
-  function start(name: Sound, level: number, rate: number, offset = 0) {
+  function start(name: string, level: number, rate: number, offset = 0, loop = false) {
     const clip = clips.get(name)
-    if (!clip || offset >= clip.duration) return
+    if (!clip || offset >= clip.duration) return false
     stop(name)
     const node = ctx.createBufferSource()
     const gain = ctx.createGain()
     node.buffer = clip
-    node.loop = name === 'roll'
+    node.loop = loop
     node.playbackRate.value = rate
     gain.gain.value = 0
-    gain.gain.setTargetAtTime(level, ctx.currentTime, offset ? 0.066 : 0.009)
+    gain.gain.setTargetAtTime(level, ctx.currentTime, offset || loop ? 0.066 : 0.009)
     node.connect(gain).connect(output)
     node.onended = () => {
       if (playing.get(name)?.node === node) playing.delete(name)
@@ -57,55 +60,104 @@ export function railRecordings(bus: GainNode) {
     }
     playing.set(name, { node, gain })
     node.start(0, offset)
+    return true
   }
-  function stop(name: Sound) {
+
+  function stop(name: string, fade = 0.032) {
     const voice = playing.get(name)
     if (!voice) return
     playing.delete(name)
-    voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.038)
-    voice.node.stop(ctx.currentTime + 0.2)
+    voice.gain.gain.setTargetAtTime(0, ctx.currentTime, fade)
+    voice.node.stop(ctx.currentTime + 5 * fade)
   }
 
-  let previous = '', power = false, slowing = false
+  function loop(name: string, level: number, rate: number) {
+    if (level <= 0) return stop(name)
+    const voice = playing.get(name)
+    if (!voice) return start(name, level, rate, 0, true)
+    voice.node.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.1)
+    voice.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.08)
+  }
+
+  let previous = '', powered = false, slowing = false, moving = false
+  let voice: typeof timbres[keyof typeof timbres] = timbres.express
   return {
     update(id: string, trip: ReturnType<typeof service>, audible: boolean) {
-      const active = audible && (id === 'tube' || id === 'heritage')
-      const train = active ? id : ''
+      const train = audible ? id : ''
       if (train !== previous) {
-        for (const name of names) stop(name)
-        power = slowing = false
+        for (const name of playing.keys()) stop(name)
+        powered = slowing = moving = false
         previous = train
+        if (audible) {
+          voice = timbres[id as keyof typeof timbres]
+          for (const name of samplesFor(voice)) void load(name)
+        }
       }
-      if (!active) return false
+      if (!audible) return false
       const { speed, effort } = trip
-      const rate = id === 'heritage' ? 0.81 : 1
-      const now = ctx.currentTime
-      tunnel.gain.setTargetAtTime(trip.line === cavernLine ? 0.19 : 0, now, 0.15)
-      if (speed <= 0.04) stop('roll')
-      else if (!playing.has('roll')) start('roll', 0, 1)
-      const wheels = playing.get('roll')
-      if (wheels) {
-        wheels.node.playbackRate.setTargetAtTime(0.48 + speed * 0.056, now, 0.1)
-        wheels.gain.gain.setTargetAtTime(0.185 * Math.min(1, speed / 9), now, 0.08)
-      }
+      const { drive, rate, idle, brake, brakeRate } = voice
+      const engine = handling(id)
+      const pace = Math.min(1, speed / 10)
+      const steam = steamPowered(id)
+      tunnel.gain.setTargetAtTime(trip.line === cavernLine ? 0.19 : 0, ctx.currentTime, 0.15)
+      loop(idle, (idle === 'pump' ? 0.125 : steam ? 0.067 : 0.034) * (1 - 0.72 * pace), rate * (0.9 + pace * 0.17))
+      if (voice.joints) loop('roll', 0.18 * pace, (0.53 + speed * 0.052) * (steam ? 0.86 : 1))
+
+      // Cutting power leaves the running gear audible. Reapplying power
+      // partway through a run skips the stationary part of the motor ramp.
       const pulling = effort > 0.18 && speed > 0
-      if (pulling && !power && speed < 8)
-        start('pull', 0.29, rate * (0.65 + 0.39 * effort), speed / 1.85)
-      if (!pulling) stop('pull')
-      power = pulling
-      const braking = effort < -0.12 && speed > 0.05
-      if (braking && !slowing && speed > 0.6)
-        start('brake', 0.34, rate, Math.max(0, 5.85 - speed / (2.5 * -effort)))
-      if (!braking) stop('brake')
-      slowing = braking
-      return clips.has('pull')
+      if (drive === 'gear') {
+        loop(drive, pace * (pulling ? 0.23 : 0.069), 0.48 + speed * 0.104)
+      } else if (!steam) {
+        if (!pulling) stop(drive, 0.105)
+        if (pulling && !powered && clips.has(drive)) {
+          const rpm = rate * (0.59 + 0.41 * effort)
+          start(drive, (id === 'mono' ? 0.16 : 0.29) * Math.sqrt(effort), rpm, speed * rate / engine.pull)
+          powered = true
+        }
+        if (!pulling) powered = false
+      }
+
+      // Place the final squeal near the actual stop even with a light
+      // brake setting. Release the air valve once, never on every idle frame.
+      if (brake && effort < -0.12 && speed > 0.05) {
+        const remaining = speed / (-effort * engine.brake)
+        const clip = clips.get(brake)
+        if (!slowing && clip && remaining > 0.17 && remaining * brakeRate <= clip.duration + 0.2) {
+          const level = brake === 'regen' ? 0.22 : 0.19 + 0.14 * -effort
+          slowing = start(brake, level, brakeRate, Math.max(0, clip.duration - remaining * brakeRate))
+        }
+      } else {
+        if (brake) stop(brake)
+        slowing = false
+      }
+      if (speed > 0.65) moving = true
+      if (moving && speed <= 0.04) {
+        if (id === 'brick') start('latch', 0.26, 1.73)
+        start('vent', steam ? 0.24 : !brake || id === 'mono' ? 0.07 : 0.16, rate)
+        moving = false
+      }
+      return clips.has(drive)
     },
-    doors(shut: boolean, id: string) {
-      const name = shut ? 'close' : 'open'
-      if ((id !== 'tube' && id !== 'heritage') || !clips.has(name)) return false
-      stop(shut ? 'open' : 'close')
-      start(name, shut ? 0.48 : 0.42, id === 'heritage' ? 0.93 : 1)
-      return true
+    joint(speed: number) {
+      return !!voice.joints && start('joint', 0.22 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
+    },
+    stroke(stroke: number, speed: number, pull: number) {
+      const beat = stroke % 4
+      const stress = beat === 0 ? 1 : beat === 2 ? 0.88 : 0.72
+      const rate = voice.rate * (1 + speed * 0.052 + beat * 0.022 + 0.033 * Math.sin(stroke * 2.12))
+      return start(voice.drive, stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)
+    },
+    doors(shut: boolean) {
+      const [open, close] = voice.doors
+      stop(shut ? open : close)
+      const name = shut ? close : open
+      const level = name === 'shut' ? 0.65 : name === 'seal' ? 0.31 : 0.45
+      return start(name, level, voice.doorRate)
+    },
+    horn() {
+      const { horn, hornRate } = voice
+      if (start(horn, horn === 'reed' ? 0.34 : 0.48, hornRate)) return () => stop(horn)
     },
     close() {
       controller.abort()
