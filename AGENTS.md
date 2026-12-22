@@ -20,6 +20,20 @@ Follow [the branch workflow](docs/hosting.md#branch-workflow). Keep finished wor
 
 Check `git status -sb`, `git worktree list` and the latest GitHub `main` commit before branching. Local `main` may contain unpublished changes. Leave other chats’ checkouts, uncommitted work and servers intact. If the active checkout is busy, create a separate worktree at the verified commit. Run commands from the intended repository root and check the branch before committing.
 
+## When the user says “merge”
+
+Treat “merge” as a request to integrate the work. The user may be describing the outcome without choosing a Git command. Respect an explicitly requested strategy. Otherwise choose the method yourself. Ask about the intended destination only if the context leaves it unclear. A request to merge alone does not authorise deploying, force-pushing or deleting a branch.
+
+Before acting, check the source and destination, local and GitHub tips, ancestry and whether anyone else or another checkout uses the work. Briefly tell the user which way the changes will flow, which method you chose, why it fits and whether commit IDs will change. For example, “I’ll fast-forward main to the tested feature commit because main has no newer changes. The commit ID you tested stays the same.”
+
+- **Already integrated.** If the destination contains the source commit, skip the integration step and report that it is up to date.
+- **Fast-forward when possible.** If the destination is an ancestor of the source, use `git merge --ff-only` in the destination checkout. This moves the branch to the existing commit without creating a merge commit.
+- **Diverged feature and main.** Update the feature first. Rebase the feature onto the latest verified `main` only when its commits are private, unpublished and unused elsewhere. Rebasing replays those commits with new IDs. If the work has been pushed, shared, deployed to staging or is in use elsewhere, merge `main` into the feature to preserve existing IDs. If unsure whether the work is private, prefer the merge.
+- **Finish the integration.** After a rebase or merge, resolve any conflicts and retest the combined feature revision. If the requested destination is `main`, recheck both tips and fast-forward `main` to that exact commit. If `main` moved again, reassess before proceeding.
+- **When staging is the destination.** Fast-forward to the tested feature commit when possible. If histories diverge, follow [the shared preview checklist](#switch-the-shared-preview) for a forward-only snapshot. Never rebase `main` or `staging`, or merge staging history back into a feature or `main`.
+
+Afterwards, report the resulting branch and commit, what was tested and what remains local. Give the user the exact push command for any requested publication.
+
 ## Find the right owner
 
 Read the instructions along the path to each file you edit. Use [the developer guide](docs/development.md) for the code map and [the play guide](docs/playing.md) for player-visible behaviour. Keep automation instructions in `AGENTS.md` and human guides in `docs/`.
@@ -58,7 +72,7 @@ Follow [the hosting checklist](docs/hosting.md#switch-the-shared-preview). Keep 
 
 ## Release and retire
 
-Only release when requested. If `main` advanced, merge it into the feature branch and retest. Avoid rewriting published history. Merge the tested revision into `main` in its checkout, fast-forwarding when possible. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
+Only release when requested. Follow the integration strategy above to fast-forward `main` to the tested feature revision in its checkout. Have the user run `git push origin main`. Verify the GitHub and production commits and smoke-test the public site. For itch.io, use the [ZIP workflow](docs/releases.md). Upload confirmation is a local record.
 
 Use the [cleanup checklist](docs/hosting.md#clean-up-a-finished-branch). Retain `staging` and its domain when retiring a feature. Keep the previous working preview available for rollback.
 
