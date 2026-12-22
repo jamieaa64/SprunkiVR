@@ -628,6 +628,11 @@ h2 {
   grid-template-columns: repeat(2, 1fr);
   padding-inline: 9%;
 }
+#choices.heroes:has(#rail-career) { grid-template-rows: auto 1fr; gap: 2cqw }
+#choices.heroes:has(#rail-career) img { max-height: 29cqw; object-fit: contain }
+#choices.heroes :is(#rail-free,#rail-career) { padding: 1.4cqw; background: #fffdf5 }
+#choices.heroes :is(#rail-free,#rail-career) span { background: none; border: none; padding: 0 }
+#choices.heroes :is(#rail-free,#rail-career)[aria-pressed=true] { background: #84edbf }
 #choices.keypad {
   grid-template-columns: repeat(3, 1fr);
   padding-inline: 14%;

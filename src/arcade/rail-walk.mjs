@@ -22,7 +22,7 @@ export const landing = 2.6
 export const stairX = 8.7
 export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
 export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
-export function walkable(x, z, open, central = false, below = false) {
+export function walkable(x, z, open, central = false, below = false, cars = coaches.length) {
   if (central && x > 6.12) {
     if (x > 10) return false
     if (x >= 7.4 && z >= -2.4 && z <= rear + 2.4) return true
@@ -34,18 +34,19 @@ export function walkable(x, z, open, central = false, below = false) {
       !(x > 4.65 && (z < -5.7 || z > rear + 4.62)) &&
       !(Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
   const local = z - doorZ(z)
+  if (z > (cars - 1) * spacing + 3.68) return false
   if (x > insideEdge) return open && Math.abs(local) <= 0.39
-  if (x < -insideEdge || z < -2.02 || z > rear + 3.68) return false
+  if (x < -insideEdge || z < -2.02) return false
   // Clear the seat backs, riders and the grab rails. Allow crossing the
   // aisle in the vestibule but never crossing the wall alongside a window.
   return Math.abs(x) <= 0.25 || Math.abs(local) < 0.51
 }
-export function walk(p, dx, dz, open, central = false, below = false) {
+export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
   for (let i = 0; i < steps; i++) {
-    if (walkable(p.x + dx / steps, p.z, open, central, below)) p.x += dx / steps
-    if (walkable(p.x, p.z + dz / steps, open, central, below)) p.z += dz / steps
+    if (walkable(p.x + dx / steps, p.z, open, central, below, cars)) p.x += dx / steps
+    if (walkable(p.x, p.z + dz / steps, open, central, below, cars)) p.z += dz / steps
   }
 }
 

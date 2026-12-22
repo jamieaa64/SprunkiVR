@@ -117,6 +117,9 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   const stop = leg => calls[leg % calls.length]
   const split = () => line.splits.includes(leg % calls.length)
   let engine = handling(style)
+  /** @type {ReturnType<typeof import('./rail-career.mjs').career> | undefined} */
+  let run
+  let smooth = true, attended = true, arriving = false
   let effort = 0, travel = 0
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0
@@ -135,11 +138,17 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   const junction = () => stop(leg + 1) === line.branch
   const next = () => junction() && route > 0 ? line.branch + 1 : stop(leg + 1)
   function arrive() {
+    arriving = true
     station = next()
     // Offer the other branch on the way home. Players can override this.
     if (station === line.end && line.branch >= 0) route = -route
-    bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
-    if (away < 0) credit(bonus)
+    if (run) {
+      run.rewards = Number(clean) + 2 * Number(accurate) + 4 * Number(smooth)
+      run.delivered = bonus = 0
+    } else {
+      bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
+      if (away < 0) credit(bonus)
+    }
     leg++
     distance = speed = power = transfer = 0
     express = station === away
@@ -157,6 +166,8 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (index < 0) return false
     leg += (calls.length + index - leg % calls.length) % calls.length || calls.length
     station = id
+    arriving = false
+    run?.resetTrip(leg)
     route = alternate ? 1 : -1
     speed = power = effort = door = transfer = dwell = bonus = 0
     automatic = accurate = false
@@ -167,6 +178,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   function leaveAt(id) {
     if (!Number.isInteger(id) || !line.stations[id]) return false
     away = id
+    attended = false
     if (!automatic) action('pilot')
     return true
   }
@@ -183,7 +195,8 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (key === 'go' && stage === 'ready') {
       stage = 'running'
       bonus = 0
-      clean = true
+      smooth = clean = true
+      attended = away < 0
     }
     if (moving()) {
       if (key === 'go') power = power === 1 ? 0 : 1
@@ -230,24 +243,32 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (away >= 0 && junction() && distance < fork && (away === line.branch || away === line.branch + 1))
       route = away === line.branch ? -1 : 1
     if (automatic && (aboard || away >= 0)) axis = pilot(dt)
+    if (run && away >= 0) attended = false
     // The driver supplies the selected lever setting continuously.
     if (stage === 'ready' && axis < -0.2) {
       stage = 'running'
       bonus = 0
-      clean = true
+      smooth = clean = true
+      attended = away < 0
     }
     if (axis && moving()) power = 0
     if (stage === 'opening' || stage === 'reopening') {
       door = Math.min(1, door + dt * 1.4)
-      if (door === 1) stage = stage === 'reopening' ? 'boarded' : bonus ? 'leaving' : 'boarding'
+      if (door === 1) stage = stage === 'reopening' ? 'boarded' : (run ? arriving : bonus) ? 'leaving' : 'boarding'
     } else if (stage === 'boarding' || stage === 'leaving') {
       transfer += dt
       if (transfer >= 4.8) {
         transfer = 0
-        if (stage === 'leaving') stage = 'boarding'
-        else {
+        if (stage === 'leaving') {
+          if (run) {
+            bonus = run.settle(leg, attended && away < 0)
+            credit(bonus)
+          }
+          arriving = false
+          stage = 'boarding'
+        } else {
           stage = 'boarded'
-          if (!express && away < 0) credit(20)
+          if (!run && !express && away < 0) credit(20)
         }
       }
     } else if (stage === 'closing') {
@@ -255,6 +276,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       if (!door) stage = 'ready'
     } else if (moving()) {
       effort = axis ? -axis : power
+      if (effort <= -0.95 && mph() > 5 && !automatic) smooth = false
       const top = (automatic ? engine.mph : manualLimit(engine.mph, effort)) * perMph
       // A slower train can be selected on the move. Ease down to its
       // top speed while preserving manual braking and the current position.
@@ -267,6 +289,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       // Catch a missed stop gently enough to keep the train within dock range.
       const safe = Math.sqrt(Math.max(0, (span + 17 - distance) * 2 * engine.brake))
       if (speed > safe) {
+        smooth = false
         speed = safe
         effort = -1
       }
@@ -308,7 +331,12 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       if (station === away) return -distance
       return next() === away ? span - distance : Infinity
     },
-    setEngine(style) { engine = handling(style) },
+    useCareer(profile) {
+      run = profile
+      engine = profile.engine
+    },
+    get career() { return run },
+    setEngine(style) { engine = run?.engine ?? handling(style) },
     get effort() { return effort },
     get travel() { return travel },
     get braking() {

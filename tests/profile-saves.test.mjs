@@ -335,3 +335,26 @@ test('Rail depot inventory persists separately by player on the web and in stand
     assert.equal(profiles(doc, target).list[0].rail, undefined)
   }
 })
+
+test('Rail careers stay separate from Free Play, the other slots and standalone builds', () => {
+  const doc = browser()
+  for (const target of ['', 'rail']) {
+    const book = profiles(doc, target)
+    for (let slot = 0; slot < 3; slot++) {
+      book.select(slot)
+      assert.equal(book.current.career, undefined)
+      assert.ok(book.saveRail(90 + slot, 1, false))
+      assert.ok(book.saveCareer([45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0]))
+      assert.equal(book.saveCareer([132, 10, [1, 0, 0, 0, 0, 0, 0], 4, 0]), false)
+      assert.equal(book.saveCareer([123, -1, [0, 0, 0, 0, 0, 0, 0], 0, 0]), false)
+      assert.equal(book.saveCareer([1, 1, [], 1, 1]), false)
+    }
+    const restored = profiles(doc, target)
+    restored.list.forEach(({ rail, career }, slot) => {
+      assert.equal(rail.balance, 90 + slot)
+      assert.deepEqual(career, [45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0])
+    })
+    assert.ok(restored.clearGameData())
+    assert.equal(profiles(doc, target).current.career, undefined)
+  }
+})

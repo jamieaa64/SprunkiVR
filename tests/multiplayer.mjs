@@ -20,6 +20,12 @@ const browser = await chromium.launch({
 const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
 const hostRail = { balance: 900, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
+const guestCareer = [300, 15, [2, 0, 1, 1, 0, 0, 0], 0, 0]
+const hostCareer = [140, 8, [0, 0, 0, 0, 0, 0, 0], 0, 0]
+const careerSave = p => p.evaluate(() => {
+  const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_career='))
+  return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
+})
 const railSave = p => p.evaluate(() => {
   const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_rail='))
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
@@ -89,6 +95,10 @@ try {
       if (!document.cookie.split('; ').some(c => c.startsWith('sprunkivr_p0_rail=')))
         document.cookie = 'sprunkivr_p0_rail=' + encodeURIComponent(JSON.stringify(save)) + '; Path=/'
     }, p === host ? hostRail : homeRail)
+    await p.addInitScript(save => {
+      if (!document.cookie.split('; ').some(c => c.startsWith('sprunkivr_p0_career=')))
+        document.cookie = 'sprunkivr_p0_career=' + encodeURIComponent(JSON.stringify(save)) + '; Path=/'
+    }, p === host ? hostCareer : guestCareer)
     await p.goto(
       lan
         ? p === host
@@ -339,6 +349,50 @@ try {
   await click(guest, 'games')
   await wait(host, '#hop')
   console.log('Shared Rail transfers, waves, seats, driver handover, fares and guest driving passed')
+  await click(host, 'rail')
+  await click(host, 'rail-career')
+  await click(host, 'hero-J')
+  for (const p of [host, guest]) {
+    await wait(p, '#rail-hud[data-career][data-cars="1"][data-served="8"]')
+    await wallet(p, 140)
+    await click(p, 'tool-line')
+    await click(p, 'tool-depot')
+    await click(p, 'tool-tune3')
+  }
+  assert.equal(await guest.locator('#tool-apply').count(), 0)
+  await click(host, 'tool-apply')
+  for (const p of [host, guest]) {
+    await wallet(p, 40)
+    await wait(p, '#rail-hud[data-cars="2"]')
+    await click(p, 'tool-back')
+  }
+  await guest.keyboard.press('x')
+  await wait(host, '#rail-hud[data-stage="boarding"]')
+  await host.keyboard.press('Space')
+  await guest.keyboard.press('Space')
+  await wait(guest, '#rail-hud[data-aboard="true"]')
+  await takeCab(guest)
+  await railMode(guest, 'drive')
+  for (const p of [host, guest]) await status(p, '5/8 aboard')
+  await wallet(guest, 40)
+  await guest.keyboard.press('x')
+  await status(guest, 'Ready for')
+  await guest.keyboard.press('w')
+  await wait(host, '#rail-hud[data-stage="running"]')
+  assert.deepEqual(await careerSave(host), [40, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+  assert.deepEqual(await careerSave(guest), guestCareer)
+  if (process.env.RAIL_JOURNEY) {
+    await guest.keyboard.press('r')
+    await wait(host, '#rail-hud[data-pilot="true"]')
+    await host.waitForSelector('#rail-hud[data-served="10"]', { timeout: 300000 })
+    for (const p of [host, guest]) await wallet(p, 65)
+    assert.deepEqual(await careerSave(host), [65, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+    assert.deepEqual(await careerSave(guest), guestCareer)
+    console.log('First Career drop-off paid the host and preserved the guest save')
+  }
+  await click(guest, 'games')
+  await wait(host, '#hop')
+  console.log('Guest drove the upgraded Career train while only the host spent money')
   await click(host, 'simon')
   await click(host, 'hero-pinki')
   await wait(guest, '#says-input')
@@ -504,6 +558,7 @@ try {
   await wait(guest, '#tool-apply')
   await click(guest, 'games')
   await click(guest, 'players')
+  assert.deepEqual(await careerSave(guest), guestCareer)
   console.log('Guest returned to their own Rail balance, train and colours')
   await click(host, 'regular')
   await click(host, 'vanilla')

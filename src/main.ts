@@ -167,7 +167,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, career = false) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -183,7 +183,7 @@ async function start() {
     const cast = selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection)
-    const sky = games.select(mode, who, cast)
+    const sky = games.select(mode, who, cast, career)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 25, 77) : sky ? null : stageFog

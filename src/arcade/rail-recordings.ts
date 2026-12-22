@@ -155,9 +155,9 @@ export function railRecordings(bus: GainNode) {
       const level = name === 'shut' ? 0.65 : name === 'seal' ? 0.31 : 0.45
       return start(name, level, voice.doorRate)
     },
-    horn() {
+    horn(pitch = 1) {
       const { horn, hornRate } = voice
-      if (start(horn, horn === 'reed' ? 0.34 : 0.48, hornRate)) return () => stop(horn)
+      if (start(horn, horn === 'reed' ? 0.34 : 0.48, hornRate * pitch)) return () => stop(horn)
     },
     close() {
       controller.abort()

@@ -59,7 +59,7 @@ export function library(
   players: Cast,
   reset: () => void,
   prepare: (mode: Mode, night: boolean) => Promise<void>,
-  start: (mode: Mode, hero: Player, mask: number, night: boolean) => void,
+  start: (mode: Mode, hero: Player, mask: number, night: boolean, career: boolean) => void,
   enable: (mask: number) => void,
   book: ReturnType<typeof profiles>,
   room: Link,
@@ -108,6 +108,7 @@ export function library(
     openGallery = false,
     requestId = 0
   type PickerMode = Exclude<Mode, 'studio'>
+  let career = false
   let choose: { id: PickerMode; players: readonly Player[] } | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
@@ -342,7 +343,7 @@ export function library(
     choose = undefined
     challenge = editing = false
     selected = mode
-    start(mode, hero, mask, night)
+    start(mode, hero, mask, night, mode === 'rail' && career && (!room.live || room.role === 'host'))
     reflect()
   }
   function category(alt: boolean) {
@@ -596,6 +597,7 @@ export function library(
       action() {
         if (!('players' in game)) play(id)
         else {
+          career = false
           choose = { id, players: game.players }
           if (requiresPhase(id) && !allowed) gate()
           else reflect()
@@ -672,12 +674,18 @@ export function library(
       ]
     if (choose) {
       const { id, players } = choose
-      return players.map((hero) => ({
+      const heroes: Item[] = players.map((hero) => ({
         id: 'hero-' + hero,
         label: id === 'simon' ? hero[0].toUpperCase() + hero.slice(1) : 'Play as ' + hero,
         picture: hero,
         action: () => play(id, hero),
       }))
+      if (id !== 'rail') return heroes
+      return [
+        { id: 'rail-free', label: 'Free Play', lit: !career, action: () => { career = false; reflect() } },
+        { id: 'rail-career', label: 'Career', lit: career, action: () => { career = true; reflect() } },
+        ...heroes,
+      ]
     }
     if (__GAME__ !== 'all') {
       const item = entry(__GAME__)
@@ -866,10 +874,11 @@ export function library(
             y = 278 + i * step
             h = step - 15
           } else if (choose) {
-            x += i * 594
-            y = 282
+            const rail = choose.id === 'rail'
+            x += (i % 2) * 594
+            y = rail && picture ? 413 : 282
             w = 570
-            h = 591
+            h = rail ? (picture ? 460 : 107) : 591
           } else if (single) {
             if (i === 0) h = 560
             else {
@@ -1027,7 +1036,7 @@ export function library(
               : editing
                 ? 'Parental Controls'
                 : choose
-                  ? 'Choose your character'
+                  ? choose.id === 'rail' && career ? 'Career · Valley Line' : 'Choose your character'
                   : ''
     prompt.hidden = !prompt.textContent
     const explain = byId('explain')

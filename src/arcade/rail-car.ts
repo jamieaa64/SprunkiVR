@@ -58,7 +58,7 @@ function door(parent: T.Group, style: string, side: number) {
 
 // Keep the working controls, seat anchors and platform gap stable. Each
 // vehicle owns its shell, interior, doors, glazing and paintable surfaces.
-function vehicle(root: T.Group, style: string, index: number) {
+function vehicle(root: T.Group, style: string, index: number, stars: number) {
   const frame = group(root)
   const lead = index === 0, last = index === coaches.length - 1
   const shell = group(frame), paint = group(frame), glass = group(frame), lights = group(frame)
@@ -90,7 +90,29 @@ function vehicle(root: T.Group, style: string, index: number) {
     box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
     box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
   }
-  fittings(shell, style, lead, glassFloor)
+  if (stars) {
+    // A simple local railcar. Keep both gold player seats clear of the
+    // four ticketed places in the two rows behind the doors.
+    for (const s of sides) {
+      const x = s * 0.635
+      for (const z of [-1.59, 1.59, 2.94]) {
+        const trim = z < 0 ? gold : stars >= 4 ? '#922055' : stars >= 2 ? '#168684' : '#95603b'
+        const back = z + (z < 2 ? -0.396 : 0.396)
+        box(shell, steel, x, 0.5, z, 0.44, 0.18, 0.46)
+        box(shell, trim, x, 0.63, z, 0.59, 0.13, 0.69)
+        box(shell, trim, x, 0.9, back, 0.59, stars > 1 ? 0.72 : 0.51, 0.13)
+        if (stars >= 2) box(shell, snow, x, 1.18, back, 0.5, 0.14, 0.164)
+        if (stars >= 4) box(shell, gold, s * 0.362, 0.77, z, 0.052, 0.077, 0.49)
+      }
+      box(paint, snow, s * 1.034, 0.71, 0, 0.026, 0.19, 7.94)
+      if (stars >= 3) box(lights, '#ffe28c', x, 1.909, 0, 0.167, 0.046, 7.86)
+      if (stars >= 5) {
+        box(shell, gold, s * 0.298, 0.425, 0, 0.038, 0.009, 7.94)
+        box(lights, '#ffb9de', s * 0.929, 1.823, 0, 0.049, 0.065, 7.9)
+      }
+    }
+    if (stars >= 4) box(shell, '#771439', 0, 0.414, 0, 0.562, 0.016, 7.96)
+  } else fittings(shell, style, lead, glassFloor)
   bake(shell)
   bake(paint)
   const finish = new T.MeshLambertMaterial()
@@ -144,7 +166,13 @@ export function carriage(root: T.Group, index: number) {
     }
     bake(connection)
   }
-  const cap = lead ? box(root, ink, 0, 0.71, 4, 1, 0.66, 0.13) : undefined
+  const cap = group(root)
+  if (!last) {
+    box(cap, ink, 0, 1.194, 4, 1.972, 1.68, 0.13)
+    box(cap, '#80b6c3', 0, 1.41, 4, 1.66, 0.74, 0.15)
+    for (const s of sides) box(cap, '#ff4947', s * 0.692, 0.72, 4.082, 0.22, 0.12, 0.04)
+    bake(cap)
+  }
   const shell = group(root)
   box(shell, ink, -0.97, 1.2, 0, 0.097, 1.75, 1.33)
   for (const s of sides) {
@@ -162,16 +190,17 @@ export function carriage(root: T.Group, index: number) {
     }
   }
   bake(shell)
-  return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string) => {
-    connection.visible = !preview
-    if (cap) cap.visible = preview
+  return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
+    connection.visible = !preview && index < cars - 1
+    cap.visible = !last && (preview || index === cars - 1)
+    const key = stars ? style + stars : style
     // Build only the designs actually used during this visit. The depot
     // can browse the cabs without building unused coaches.
-    if (!current || shown !== style) {
+    if (!current || shown !== key) {
       if (current) current.frame.visible = false
-      shown = style
-      current = designs.get(style) ?? vehicle(root, style, index)
-      designs.set(style, current)
+      shown = key
+      current = designs.get(key) ?? vehicle(root, style, index, stars)
+      designs.set(key, current)
       current.frame.visible = true
     }
     current.display?.(stop)

@@ -56,6 +56,8 @@ Games read the active player from [profile storage](../src/social/saves.mjs). A 
 | `sprunkivr_p0_dino` | Dinosaur placements and sound mode |
 | `sprunkivr_p0_hop` | Best distance and optional solo checkpoint with the course seed, act, flag, lives, score, rescues and power-ups. Version 2 adds a rescue mask per completed act and a Friends Meadow flag. Version 1 only counted earlier rescues, so it restores guardians first and fills patrol slots in order. Both use the current permitted lineup. |
 | `sprunkivr_p0_blaster` | Best score, XP, gold, friends, equipment and progression mode |
+| `sprunkivr_p0_rail` | Rail Free Play balance, trains and colours |
+| `sprunkivr_p0_career` | Rail Career balance, passengers delivered, train upgrades, livery and horn |
 | `sprunkivr_p0_city` | Name display and a packed town or a reference to `sprunkivr.save.city.0` in local storage |
 | `sprunkivr.bakery.2.0` | Up to three Bakery designs in local storage |
 

@@ -77,8 +77,8 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   target('threshold', 1, 1.25, 0, 0.15, 1.76, 1.28)
 
   if (coach > 0) sign(train, '↑  CAB  ·  01', 0, 1.99, -3.88, 1.14, 0.19)
-  if (coach < coaches.length - 1)
-    sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI)
+  const nextCoach = coach < coaches.length - 1 ?
+    sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI) : undefined
   const update = coach === 0 ? driver(train, trim, art, target) : undefined
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
@@ -100,7 +100,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
     notch(ray: T.Ray) {
       return ray.intersectPlane(plane, hit) ? Math.round(clamp((hit.y - neutral) / step, -2, 3)) : undefined
     },
-    update,
+    nextCoach, update,
   }
 }
 

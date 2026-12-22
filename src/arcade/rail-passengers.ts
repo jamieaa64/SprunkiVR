@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
-import { group, vec, clamp, type Parts } from './common'
+import { group, disk, vec, clamp, type Parts } from './common'
 import { conversations, manifest, cavernLine, type service } from './valley.mjs'
+import { actorId, origin, destination } from './rail-career.mjs'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing } from './rail-walk.mjs'
 
@@ -39,11 +40,17 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
     return { root, actor, gesture, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
   }))
+  const coins = Array.from({ length: 12 }, () => {
+    const coin = disk(world, '#ffc52c', 0, 0, 0, 0.114, 0.035)
+    coin.rotation.z = Math.PI / 2
+    coin.visible = false
+    return coin
+  })
   const actors = riders.map(r => r.actor)
   const centre = vec()
   const sphere = new T.Sphere(centre, 0.39)
   const hit = vec()
-  function greet(ray: T.Ray) {
+  function greet(ray: T.Ray, trip: ReturnType<typeof service>) {
     let nearest = Infinity
     let selected
     for (const r of riders) {
@@ -63,6 +70,14 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       a.partner = undefined
       a.move = 'wave'
       a.time = 1.8
+      const ticket = trip.career?.tickets.find(t => t && riders[actorId(t)] === selected)
+      if (ticket) {
+        const { line, leg, route } = trip
+        const inbound = leg % 8 >= 4
+        const stop = line.calls[((inbound ? 4 : 0) + destination(ticket)) % 8]
+        const name = line.stations[stop === line.branch && route > 0 ? stop + 1 : stop]
+        return selected.name + ' → ' + name
+      }
       return selected.name
     }
   }
@@ -79,6 +94,53 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     return levels
   }
 
+  function careerRiders(trip: ReturnType<typeof service>, time: number) {
+    const { stage, leg, transfer, career: run } = trip
+    if (!run) return
+    const alighting = stage === 'arrived' || stage === 'opening' || stage === 'leaving'
+    for (const rider of riders) rider.root.visible = false
+    for (const coin of coins) coin.visible = false
+    for (let i = 0; i < run.tickets.length; i++) {
+      const ticket = run.tickets[i]
+      if (!ticket) continue
+      const rider = riders[actorId(ticket)]
+      const { actor, root } = rider
+      const coach = Math.floor(i / 4), seat = i % 4
+      const leaving = alighting && destination(ticket) === (leg % 4 || 4)
+      const newRider = !alighting && origin(ticket) === leg % 4 && (stage === 'waiting' || stage === 'boarding')
+      const order = leaving ? seat : (seat + 2) % 4
+      const progress = clamp((transfer - order * 0.65) / 2.25, 0, 1)
+      const t = leaving && stage === 'leaving' ? 1 - progress : newRider ? progress : 1
+      const side = seat % 2 ? 1 : -1
+      const sit = T.MathUtils.smoothstep(t, 0.83, 1)
+      const stride = t > 0 && t < 1 ? Math.sin(time * 12) : 0
+      const x = (2.22 + seat % 2 * 0.82) * Math.max(0, 1 - t / 0.52) + sit * side * 0.59
+      const z = (seat < 2 ? 1.59 : 2.94) * T.MathUtils.smoothstep(t, 0.48, 0.85) +
+        (leaving ? -1 : 1) * (0.85 + Math.floor(seat / 2) * 0.85) * clamp(1 - t * 4, 0, 1)
+      const parent = t === 1 ? train[coach] : world
+      if (parent !== root.parent) parent.add(root)
+      const place = t === 1 ? 'seat' : t > 0 ? '' : leaving ? 'exit' : 'queue'
+      if (actor.place !== place) {
+        actor.move = ''
+        actor.partner = undefined
+      }
+      actor.place = place
+      actor.x = x
+      actor.z = z + coach * spacing
+      root.visible = !trip.detached || Math.abs(trip.offset) < 100
+      root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? actor.z + trip.offset : z)
+      root.rotation.z = stride * 0.05
+      rider.seat = seat % 2
+      if (leaving && t < 0.09 && trip.away < 0) {
+        const coin = coins[i]
+        coin.visible = true
+        coin.position.set(x, 1.7 + Math.sin(time * 5) * 0.08, actor.z)
+        coin.rotation.y = time * 4
+      }
+    }
+    for (const rider of riders) if (!rider.root.visible) rider.actor.place = ''
+  }
+
   function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
@@ -87,7 +149,8 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const waiting = detached && Math.abs(trip.offset) > 100
     const shift = trip.line === cavernLine ? 1 : 0
     const party = ((waiting && !approach ? platformLeg : leg) + shift) % 3
-    for (const { root, actor, groupId, seat, row: pair } of riders) {
+    if (trip.career) careerRiders(trip, time)
+    else for (const { root, actor, groupId, seat, row: pair } of riders) {
       // The first two pairs share the lounge on a steam train. Fill the
       // far bench first so nobody has to walk through another passenger.
       const coach = locomotive ? Math.max(1, pair) : pair

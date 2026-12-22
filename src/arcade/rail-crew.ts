@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coachAt, depth, doorZ, level, onPlatform, rear, seats, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, rear, seats, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
 export type Pose = [number, number, number, Role, boolean]
@@ -17,7 +17,7 @@ export const meetYaw = (guest: boolean) => guest ? -0.69 : 0.69 - Math.PI
 
 // The host applies stick input in train coordinates, using the same bounds
 // and doorway checks as the local walker. A lost input stream coasts to rest.
-export function visitor() {
+export function visitor(cars = () => coaches.length) {
   let p = meetAt(false, true)
   let role: Role = 'walk', yaw = meetYaw(true), wave = 0, remaining = 0
   let dx = 0, dz = 0, drive = 0
@@ -58,14 +58,14 @@ export function visitor() {
       remaining -= dt
       if (role !== 'walk' || remaining <= 0) return
       const step = dt * 1.75 / Math.max(1, Math.hypot(dx, dz))
-      walk(p, dx * step, dz * step, open, central, below)
+      walk(p, dx * step, dz * step, open, central, below, cars())
     },
     act(key: string, open: boolean) {
       if (key === 'wave') wave = 1.8
       if (key === 'stand' && role !== 'walk')
         place(0, role === 'drive' ? -1.42 : doorZ(p.z) - 0.46, 'walk')
       if (role !== 'walk') return
-      if (open && key === 'board' && !this.aboard) place(0, doorZ(p.z) + 0.18, 'walk')
+      if (open && key === 'board' && !this.aboard && this.coach < cars()) place(0, doorZ(p.z) + 0.18, 'walk')
       if (open && key === 'exitTrain' && this.aboard) platformAtDoor()
       if (!this.aboard) return
       if (key === 'drive' && !this.coach) place(0, -1.42, 'drive')

@@ -352,7 +352,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack']) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -388,7 +388,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts, who)
+            ? railway!.rail(parts, who, career)
             : m === 'bakery'
               ? counter!.bakeryGame(parts)
               : build!(parts, who)

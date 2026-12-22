@@ -606,3 +606,51 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tab-metro[aria-pressed=tru
   [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back) { grid-column: span 4 }
   [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::before { display: none }
 }
+
+/* Workshop actions use the same buttons on touch, gamepad and the XR strip. */
+body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr)) 48px;
+  width: min(96vw, 830px);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  margin: auto;
+  gap: 5px;
+  padding: 9px;
+  border-radius: 18px;
+  background: #162d46;
+}
+[data-game='rail'] #tools:has(#tool-tune0) button {
+  font-size: clamp(12px, 1.35vw, 16px);
+  border: none;
+  height: clamp(43px, 8vh, 64px);
+  padding: 2px;
+  gap: 3px;
+  flex-direction: column;
+  box-shadow: none;
+}
+[data-game='rail'] #tools:has(#tool-tune0) button[aria-pressed=true] { background: #77eed0 }
+[data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 1 / 8 }
+[data-game='rail'] #tools:has(#tool-tune0) #tool-apply {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  background: #ffdb73;
+  height: 40px;
+}
+#rail-hud[data-career][data-menu='depot'] #rail-offer {
+  background: #fff9ec;
+  border-radius: 16px;
+  padding: 8px 20px;
+  box-shadow: 0 4px #162d46;
+}
+@media(max-width: 680px) {
+  body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  [data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 2 / 4 }
+  #rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 21vh }
+}
+@media(max-height: 510px) {
+  #rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 14vh; font-size: 11px; padding: 4px 10px }
+  body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { bottom: 3px; padding: 4px }
+  [data-game='rail'] #tools:has(#tool-tune0) button { height: 36px; font-size: 11px }
+}
