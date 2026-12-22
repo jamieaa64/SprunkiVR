@@ -173,7 +173,7 @@ Choose **Play as J** or **Play as E**. Use an exterior camera to see your own av
 
 Both players must be aboard before the doors can close. Either player can take the empty cab. Leave it to swap drivers, or switch on **Auto** to ride together. When the cab is occupied, the driver controls Auto, the lights and the route. Step off together at Central to use the lift or escalator. Both players change lines together.
 
-The host chooses the train and passenger packs. Both players earn the same fares and bonuses in their own wallets. Depot purchases stay with the host. Cheat tools are for solo play. The train keeps moving while either player looks at a menu in a room.
+The room shows who is **Host** and who is **Guest**. In Rail, both players see the host’s wallet. Fares and bonuses go into it even when the guest drives. The host chooses the train and passenger packs and can spend money in the depot. As a guest, open **Host’s depot** to preview trains and colours and see what the host has unlocked. Leave the room and start Rail again to return to your own money and unlocks. Cheat tools are for solo play. The train keeps moving while either player looks at a menu in a room.
 
 Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or choose **Step aboard**. The yellow line, platform ends, seats, windows and cab partition limit walking. The train waits if you are outside or in the doorway. All three coaches open onto the platform at every station. Walk down the aisle through the gangways even when the train is moving. Follow the signs to the cab in coach 01, the lounge in 02 and the lookout in 03.
 

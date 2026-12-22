@@ -110,12 +110,17 @@ export const todo = [
   'Check comfort on Quest hardware',
 ]
 
-export function railHud(diagram: HTMLCanvasElement) {
+export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
+
+export function railHud(diagram: HTMLCanvasElement, role: 'Host' | 'Guest' | '') {
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
     <div id="rail-partner" hidden></div>
-    <div id="rail-wallet"><b aria-hidden="true">★</b><output></output></div>
+    <div id="rail-wallet">
+      ${role ? '<span id="rail-role">You · ' + role + '<br>Host’s wallet</span>' : '<b aria-hidden="true">★</b>'}
+      <output></output>
+    </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
     <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
@@ -141,21 +146,20 @@ export function railHud(diagram: HTMLCanvasElement) {
   const write = (node: Element, value: string) => {
     if (node.textContent !== value) node.textContent = value
   }
-  const price = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
   return {
     partner(name: string, status: string) {
       partner.hidden = false
       write(partner, name + ' · ' + status)
     },
-    update(mode: string, amount: number, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number) {
-      write(wallet, '£' + amount.toLocaleString('en-GB'))
+    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number) {
+      write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
       write(tips, hint)
       if (menu === 'depot') {
         write(stats, specification(store.example[0]))
-        write(train, store.example[1] + price(store.trainCost()))
-        write(paint, paints[store.tint][0] + price(store.paintCost()))
+        write(train, store.example[1] + ownership(store.trainCost()))
+        write(paint, paints[store.tint][0] + ownership(store.paintCost()))
       }
       list.hidden = menu !== 'cheats'
       aim.hidden = !pad || !!menu

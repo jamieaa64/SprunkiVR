@@ -58,6 +58,12 @@ export function depot(saved) {
     get number() { return order.indexOf(candidate) + 1 },
     get paint() { return paint },
     get tint() { return tint },
+    stock: () => [style, trains, colours],
+    follow(stock, colour) {
+      // Keep the guest's preview on the train and paint they are inspecting.
+      ;[style, trains, colours] = stock
+      paint = colour
+    },
     save: () => ({ style, trains, colours }),
   }
 }

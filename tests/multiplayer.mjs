@@ -18,6 +18,12 @@ const browser = await chromium.launch({
   ],
 })
 const errors = []
+const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
+const hostRail = { balance: 900, style: 1, trains: 3, colours: 5, paint: 0, unlocked: false }
+const railSave = p => p.evaluate(() => {
+  const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_rail='))
+  return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
+})
 // Reproduce the brief missing records observed between Vercel requests.
 // The second session and the two Wi-Fi previews run without simulated misses.
 const misses = new Set(lan ? [] : ['check', 'join', 'poll', 'accept', 'reject'])
@@ -79,6 +85,10 @@ try {
     p.on('console', (m) => {
       if (m.type() === 'error') console.log(m.text().slice(0, 140))
     })
+    await p.addInitScript(save => {
+      if (!document.cookie.split('; ').some(c => c.startsWith('sprunkivr_p0_rail=')))
+        document.cookie = 'sprunkivr_p0_rail=' + encodeURIComponent(JSON.stringify(save)) + '; Path=/'
+    }, p === host ? hostRail : homeRail)
     await p.goto(
       lan
         ? p === host
@@ -130,6 +140,8 @@ try {
   await click(host, 'accept')
   await wait(host, '#choose-game')
   await wait(guest, '#leave-room')
+  assert.match(await host.textContent('#room-title'), /Host J \(you\).*Guest E/)
+  assert.match(await guest.textContent('#room-title'), /Host J.*Guest E \(you\)/)
   assert.equal(misses.size, 0)
   if (!lan) console.log('Fresh invitation, polling and approval recovered after transient misses')
   console.log(
@@ -195,9 +207,34 @@ try {
   await shot(host, 'picker')
   await click(host, 'rail')
   await click(host, 'hero-J')
-  await teammate(host, 'E · Platform')
-  await teammate(guest, 'J · Platform')
-  assert.equal(await guest.locator('#tool-depot,#tool-cheats').count(), 0)
+  await teammate(host, 'Guest E · Platform')
+  await teammate(guest, 'Host J · Platform')
+  const wallet = (p, amount) => p.waitForFunction(expected =>
+    document.querySelector('#rail-wallet output')?.textContent === expected, '£' + amount)
+  const offer = pattern => guest.waitForFunction(expected =>
+    document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
+  await wallet(guest, 900)
+  assert.match(await host.textContent('#rail-role'), /You · Host/)
+  assert.match(await guest.textContent('#rail-role'), /You · Guest/)
+  await click(guest, 'tool-depot')
+  await click(guest, 'tool-next')
+  await offer('Steam · Owned')
+  await click(guest, 'tool-paint2')
+  await offer('Forest green · Owned')
+  await click(guest, 'tool-next')
+  await offer('Wooden · Locked £80')
+  await click(guest, 'tool-paint1')
+  await offer('Berry red · Locked £100')
+  assert.equal(await guest.locator('#tool-apply,#tool-cheats').count(), 0)
+  await shot(guest, 'guest-depot')
+  await click(host, 'tool-depot')
+  await click(host, 'tool-paint1')
+  await click(host, 'tool-apply')
+  await wallet(guest, 800)
+  await offer('Berry red · Owned')
+  await offer('Wooden · Locked £80')
+  await click(guest, 'tool-back')
+  assert.deepEqual(await railSave(guest), homeRail)
   await click(guest, 'tool-wave')
   await teammate(host, 'E · Waving')
   await shot(host, 'wave')
@@ -215,7 +252,9 @@ try {
   await status(host, 'Both players')
   await click(guest, 'tool-board')
   await teammate(host, 'E · Coach 1')
-  for (const p of [host, guest]) assert.equal(await p.textContent('#rail-wallet output'), '£20')
+  for (const p of [host, guest]) await wallet(p, 820)
+  assert.deepEqual(await railSave(host), { ...hostRail, balance: 820, paint: 1, colours: 7 })
+  assert.deepEqual(await railSave(guest), homeRail)
   await host.mouse.click(478, 469)
   await railMode(host, 'seat')
   await teammate(guest, 'J · Seated')
@@ -406,6 +445,21 @@ try {
   await click(guest, 'games')
   await click(guest, 'leave-room')
   await wait(host, '#create')
+  await wait(guest, '#join')
+  assert.deepEqual(await railSave(guest), homeRail)
+  await click(guest, 'other')
+  await click(guest, 'rail')
+  await click(guest, 'hero-J')
+  await wallet(guest, 137)
+  await click(guest, 'tool-depot')
+  await offer('Wooden · Owned')
+  await offer('Berry red · Owned')
+  await click(guest, 'tool-paint2')
+  await offer('Forest green · Locked £250')
+  await wait(guest, '#tool-apply')
+  await click(guest, 'games')
+  await click(guest, 'players')
+  console.log('Guest returned to their own Rail balance, train and colours')
   await click(host, 'regular')
   await click(host, 'vanilla')
   await mix(host, 1, 'stage')

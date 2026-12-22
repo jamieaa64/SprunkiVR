@@ -97,7 +97,6 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
   let effort = 0, travel = 0
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0
-  let fares = 0
   let clean = true, accurate = false, bonus = 0
   let automatic = false, dwell = 0
   function credit(amount) {
@@ -114,7 +113,6 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     // Offer the other branch on the way home. Players can override this.
     if (station === line.end && line.branch >= 0) route = -route
     bonus = 50 + (clean ? 25 : 0) + (accurate ? 100 : 0)
-    fares += bonus
     credit(bonus)
     leg++
     distance = speed = power = transfer = 0
@@ -195,7 +193,6 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
         if (stage === 'leaving') stage = 'boarding'
         else {
           stage = 'boarded'
-          fares += 20
           credit(20)
         }
       }
@@ -234,16 +231,14 @@ export function service(balance = 0, style = 'electric', line = valleyLine, wall
     // including the short reverse motion when docking after an overshoot.
     travel += (leg !== previousLeg ? span : distance) - before
   }
-  // Only the host runs physics. The guest mirrors service events and earns
-  // the same fares without receiving the host's wallet or inventory.
+  // The guest mirrors the host's wallet across both lines. Send the balance
+  // directly so purchases and missed frames need no special handling.
   function frame() {
-    return [leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, fares]
+    return [leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance]
   }
   function follow(data) {
-    if (data[0] < leg || data[12] < fares) return
-    const earned = data[12] - fares
-    if (earned > 0 && earned <= 195) credit(earned)
-    ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, fares] = data
+    if (data[0] < leg) return
+    ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance] = data
   }
   return {
     action, update, credit, line, frame, follow,

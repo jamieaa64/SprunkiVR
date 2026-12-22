@@ -997,7 +997,7 @@ export function library(
     byId('regular').setAttribute('aria-pressed', String(!settings && !social && !other))
     byId('other').setAttribute('aria-pressed', String(!settings && !social && other))
     byId('players').textContent = room.live
-      ? book.current.name + ' + ' + room.peer
+      ? (room.role === 'host' ? 'Host · ' : 'Guest · ') + book.current.name
       : 'Players · ' + book.current.name
     byId('players').setAttribute('aria-pressed', String(social))
     byId('social').hidden = !social

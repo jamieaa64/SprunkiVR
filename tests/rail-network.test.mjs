@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { depot } from '../src/arcade/rail-depot.mjs'
 import { network } from '../src/arcade/valley.mjs'
 import { landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 
@@ -56,14 +57,16 @@ test('only Central has a passage, at the first coach above and last coach below'
   assert.equal(level(rear - landing), 1)
 })
 
-test('the guest mirrors each service without copying the host wallet or replaying fares', () => {
+test('the guest mirrors the host wallet across lines, including purchases and repeated frames', () => {
   const host = network(700)
-  const guest = network(15)
+  const guest = network()
   for (const line of ['valley', 'underground']) {
     const train = host[line], copy = guest[line]
     const before = train.frame()
     train.action('pilot')
-    const cash = copy.money
+    copy.follow(before)
+    const cash = train.money
+    assert.equal(copy.money, cash)
     for (let i = 0; i < 4000 && train.leg < 1; i++) {
       train.update(0.05)
       if (i % 2 === 0) copy.follow(train.frame())
@@ -79,5 +82,32 @@ test('the guest mirrors each service without copying the host wallet or replayin
     assert.equal(copy.automatic, true)
   }
   assert.equal(host.valley.money, 890)
-  assert.equal(guest.valley.money, 205)
+  assert.equal(guest.valley.money, 890)
+  assert.ok(host.underground.spend(250))
+  guest.underground.follow(host.underground.frame())
+  assert.equal(guest.valley.money, 640)
+})
+
+test('host unlocks update a guest depot without changing the preview or unlocking a loan', () => {
+  const host = depot(), guest = depot()
+  const trip = network(500).valley
+  guest.cycle(1)
+  guest.preview(1)
+  assert.equal(guest.cost(), 300)
+  host.cycle(1)
+  assert.ok(host.apply(trip))
+  guest.follow(host.stock(), host.paint)
+  assert.equal(guest.trainCost(), 0)
+  assert.equal(guest.paintCost(), 100)
+  assert.equal(guest.tint, 1)
+  guest.begin()
+  assert.equal(guest.tint, 0)
+  assert.equal(guest.selected[0], 'steam')
+  for (let n = 0; n < 3; n++) guest.cycle(1)
+  assert.equal(guest.example[0], 'tube')
+  assert.equal(guest.trainCost(), 250)
+  host.unlock()
+  guest.follow(host.stock(), host.paint)
+  assert.equal(guest.unlocked, true)
+  assert.equal(guest.cost(), 0)
 })

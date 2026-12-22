@@ -118,11 +118,11 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   assert.ok(next()(valid))
 })
 
-test('Rail accepts host service state and bounded guest requests without commands or inventory data', () => {
+test('Rail accepts only host-owned stock and balances and bounded guest requests', () => {
   const play = { type: 'play', mode: 'rail', hero: 'J', pack: 'mixed', enabled: false }
   const pose = [3.95, -1.55, -1, 'walk', false]
   const service = [0, 0, 0, 0, 'waiting', 0, 0, -1, false, 0, 0, 0, 0]
-  const data = [true, 0, pose, pose, 5, 1, true, 1, service]
+  const data = [true, 0, pose, pose, 5, 1, true, 1, service, [1, 2, 3]]
   const frame = { type: 'rail', kind: 'frame', data }
   const input = { type: 'rail', kind: 'input', data: [false, 0, 0, 1, -1] }
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
@@ -131,6 +131,14 @@ test('Rail accepts host service state and bounded guest requests without command
     for (const packet of [input, tap]) assert.equal(validMessage(packet, sender), sender === 'guest')
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
+      { ...frame, data: data.slice(0, 9) },
+      { ...frame, data: data.with(0, false) }, // Free loan on the surface
+      { ...frame, data: data.with(8, service.with(12, -1)) },
+      { ...frame, data: data.with(8, service.with(12, 0.5)) },
+      { ...frame, data: data.with(8, service.with(12, 1000000)) },
+      ...[[1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+        .map(stock => ({ ...frame, data: data.with(9, stock) })),
+      { ...tap, data: tap.data.with(3, 'apply') },
       { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },
       { ...frame, data: data.with(4, 8) }, { ...frame, data: data.with(5, -1) },
       { ...frame, data: data.with(8, service.with(1, 5)) },
