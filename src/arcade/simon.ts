@@ -5,6 +5,7 @@ import { commands, matchRoutine, validMoves } from './commands.mjs'
 import { nurrs } from '../characters/actions/greeting'
 import {
   clips,
+  golf,
   heartbeats,
   lapTimes,
   quakeLevel,
@@ -23,6 +24,11 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'play golf') {
+    if (time < golf.hit) return 'Line it up…'
+    if (time < golf.land) return 'Fore!'
+    return time < golf.drop ? 'Go on…' : 'Hole in one!'
+  }
   if (action === 'Earthquake') {
     const level = quakeLevel(time)
     if (time >= quakeLeap) return 'Back up!'
