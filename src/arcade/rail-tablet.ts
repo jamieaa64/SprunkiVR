@@ -9,7 +9,7 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
   const root = document.createElement('section')
   root.id = 'rail-tablet'
   root.hidden = true
-  root.setAttribute('aria-label', 'Orbit driving controls')
+  root.setAttribute('aria-label', 'Driving controls')
   const canvas = document.createElement('canvas')
   canvas.width = 480
   canvas.height = 672

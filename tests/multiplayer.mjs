@@ -384,7 +384,10 @@ try {
   await click(host, 'tool-cameras')
   await click(host, 'tool-angle6')
   await shot(host, 'platform')
-  await guest.keyboard.press('x')
+  assert.equal(await host.isVisible('#rail-tablet'), false)
+  await click(guest, 'tool-cameras')
+  await click(guest, 'tool-angle6')
+  await click(guest, 'rail-doors')
   await status(guest, 'Ready for')
   await guest.keyboard.press('w')
   for (const p of [host, guest]) {

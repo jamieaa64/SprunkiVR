@@ -69,7 +69,7 @@ function leverScale() {
   return face
 }
 
-// The cab and Orbit tablet use the same artwork for every switch state.
+// The cab and driving tablet use the same artwork for every switch state.
 export function panelArt() {
   const caps = Object.fromEntries(Object.keys(inks).map(key => [key, rocker(key)]))
   return { caps, scale: leverScale() }

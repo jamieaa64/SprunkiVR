@@ -123,7 +123,7 @@ body[data-game='rail']:not(.picking) #tools {
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 [data-game='rail'] #tools :is(#tool-stations,#tool-dock) { background: #75ebce }
-[data-game='rail'] #tools :is(#tool-tunnel, #tool-village, #tool-horn, #tool-lights) { min-width: 54px }
+[data-game='rail'] #tools :is(#tool-tunnel, #tool-village, #tool-lights) { min-width: 54px }
 [data-game='rail'] #tools :is(#tool-tunnel, #tool-village, #tool-lights)[aria-pressed=true] {
   background: #75ebce;
   color: #142a44;
@@ -135,8 +135,7 @@ body[data-game='rail']:not(.picking) #tools {
   gap: 5px;
 }
 [data-game='rail'] #tools :is(#tool-tunnel, #tool-village) svg { width: 1.45em; height: 1.45em; stroke-width: 3 }
-/* The two choices share the lower action row in every camera. Leave room
-   for the horn on exterior views and keep the full map menu compact. */
+/* The two choices share the lower action row in every camera. */
 [data-game='rail'] #tools:has(#tool-line) :is(#tool-tunnel, #tool-village) {
   width: clamp(125px, 16vw, 185px);
   height: clamp(45px, 7.5vh, 58px);
@@ -150,9 +149,6 @@ body[data-game='rail']:not(.picking) #tools {
     font-size: 14px;
     padding: 0 3px;
     gap: 3px;
-  }
-  [data-game='rail'] #tools:has(#tool-horn) :is(#tool-tunnel, #tool-village) {
-    width: min(calc(50% - 34px), 130px);
   }
 }
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
