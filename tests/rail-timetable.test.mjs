@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callingAt, clock, connection, connectionStage, interchange, passengerService, routes, schedule, scheduledTransfers, serviceId, validRailClock } from '../src/arcade/rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, interchange, passengerService, routes, schedule, scheduledTransfers, serviceId, throughService, validRailClock } from '../src/arcade/rail-timetable.mjs'
+import { meeting } from '../src/arcade/rail-meeting.mjs'
 import { platformCall } from '../src/arcade/rail-voice.mjs'
 import { network } from '../src/arcade/valley.mjs'
 
@@ -151,4 +152,41 @@ test('each station connects to a real platform and a reachable departure with ti
   assert.ok(scheduledTransfers(66).some(([from, , start, stop]) => from === 0 && start === 66 && stop === 1))
   assert.ok(validRailClock([66000, [0, 1, 66000, 5]]))
   assert.ok(!validRailClock([66000, [1, 1, 66000, 5]]))
+})
+
+test('Non-stop trains clear the local and its platform throughout each timetable cycle', () => {
+  for (const line of routes) {
+    const { period } = schedule(line, 0)
+    let last = throughService(line, 0)
+    for (let tick = 1; tick <= period * 60; tick++) {
+      const time = tick / 30
+      const local = schedule(line, time)
+      const run = throughService(line, time)
+      const forward = (run.position - last.position + line.span) % line.span
+      assert.ok(Math.abs(forward - run.speed / 30) < 1e-8)
+      const gap = Math.abs(run.position - local.distance) % line.span
+      assert.ok(Math.min(gap, line.span - gap) > 45)
+      if (Math.abs(run.position) < 23) assert.ok(run.passing)
+      if (run.passing) assert.ok(!local.stopped)
+      assert.ok(Math.abs(throughService(line, run.at).position) < 1e-8)
+      last = run
+    }
+  }
+})
+
+test('Platform friends stay between doors, take turns and turn to watch the through service', () => {
+  for (const pair of [0, 1]) {
+    const actions = new Set()
+    for (let i = 0; i < 220; i++) {
+      const a = meeting(i / 10, 4, pair, -1, 100)
+      const b = meeting(i / 10, 4, pair, 1, 100)
+      assert.ok(a.x >= 2.25 && b.x < 5.5 && b.x - a.x > 1.2)
+      assert.ok(Math.abs(a.z) < 1 && Math.abs(b.z) < 1)
+      actions.add(a.move + '/' + b.move)
+      const wave = meeting(i / 10, 4, pair, 1, 0)
+      assert.equal(wave.move, 'wave')
+      assert.ok(Math.sin(wave.yaw) < 0)
+    }
+    for (const move of ['dance/clap', 'clap/dance', 'wave/happy', 'talk/wave']) assert.ok(actions.has(move))
+  }
 })

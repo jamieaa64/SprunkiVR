@@ -4,6 +4,7 @@ import { group, disk, vec, clamp, type Parts } from './common'
 import { conversations, manifest, cavernLine, type service } from './valley.mjs'
 import { actorId, origin, destination } from './rail-career.mjs'
 import { connection, labels, routes } from './rail-timetable.mjs'
+import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing } from './rail-walk.mjs'
 
@@ -41,6 +42,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
     return { root, actor, gesture, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
   }))
+  const friends = platformFriends(world, pack, riders)
   const coins = Array.from({ length: 12 }, () => {
     const coin = disk(world, '#ffc52c', 0, 0, 0, 0.114, 0.035)
     coin.rotation.z = Math.PI / 2
@@ -96,6 +98,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const stop = arrival || a.place === 'exit' ? trip.station : trip.next
       return selected.name + ' waves back! → ' + onward(stop, !selected.row && !selected.seat)
     }
+    return friends.greet(ray)
   }
 
   function music(eye: T.Vector3) {
@@ -107,6 +110,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       centre.y += 0.67
       levels[index] = passengerLevel(centre.distanceTo(eye))
     }
+    friends.music(eye, levels)
     return levels
   }
 
@@ -263,5 +267,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { count, connector, greet, update, pilot, music, hide }
+  return { friends, count, connector, greet, update, pilot, music, hide }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skyHall, platformCanopy } from './rail-architecture'
 import { bake, ball, box, cone, disk, group, pine } from './common'
 import { beam, gold, ice, ink, sides, snow } from './rail-body'
 import { departureBoard, sign } from './rail-central'
@@ -57,6 +58,8 @@ function station(parent: T.Group, name: string, id: number) {
     sign(root, name, -5.71, 1.89, z, 4.31, tint, Math.PI / 2)
   }
   const board = departureBoard(root, 13.55)
+  platformCanopy(cover, 'sky', id, tint)
+  skyHall(g, id, tint)
   bake(g)
   bake(cover)
   bake(glass)

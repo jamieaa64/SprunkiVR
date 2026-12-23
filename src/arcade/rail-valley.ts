@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { valleyHall, platformCanopy } from './rail-architecture'
 import { group, bake, box, ball, pine, disk, cone } from './common'
 import { branchX, fork, merge, span, stations, type service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
@@ -58,9 +59,13 @@ function platform(world: T.Group, name: string, id: number) {
     box(g, roofs[id], 6.52, 1.55, z, 0.12, 1.8, 0.11)
     board(station, name, 6.42, 2.21, z, 3).rotation.y = -Math.PI / 2
   }
+  const roof = group(station)
+  platformCanopy(roof, 'valley', id, roofs[id])
+  valleyHall(g, roof, id, roofs[id])
   landmark(g, id)
   bake(g)
-  return station
+  bake(roof)
+  return { station, roof }
 }
 
 // Place the main landmark across the tracks, visible through the windows
@@ -302,10 +307,11 @@ export function valley(world: T.Group) {
   const approach = signal(world, 1.74, span + 13)
   const left = signal(world, -4.8, fork + 36)
   const right = signal(world, 4.8, fork + 36)
-  return (trip: ReturnType<typeof service>) => {
+  return (trip: ReturnType<typeof service>, cutaway = false) => {
     const { distance, station, next, split, route, stage } = trip
     for (let i = 0; i < platforms.length; i++) {
-      const stop = platforms[i]
+      const { station: stop, roof } = platforms[i]
+      roof.visible = !cutaway
       stop.position.z = distance - (i === station ? 0 : span)
       stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
     }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
-import { callingAt, clock, connection, connectionStage, interchange, labels, routes, schedule } from './rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, interchange, labels, routes, schedule, throughService } from './rail-timetable.mjs'
 import type { service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
 
@@ -66,6 +66,7 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     last = key
     const train = schedule(line, Math.floor(now))
     const { status, departure, period } = train
+    const fast = throughService(line, Math.floor(now), train)
     const here = line.stations[station], next = line.stations[opposite]
     const own = riding ? (trip.station === station && !trip.detached ? 'Parked' : 'Away') : trip.detached ? (trip.next === station ? 'On approach' : 'On route') :
       trip.station !== station ? 'Arriving' : trip.stage === 'running' ? 'Departed' :
@@ -75,7 +76,7 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     small.rect(0, 0, 640, 78, '#245270')
     small.text('Departures', 18, 56, 48, white, 320)
     small.text(clock(now), 396, 56, 46, mint, 224)
-    for (const [i, name, state] of [[1, line.stations[onward], own], [2, next, status]] as const) {
+    for (const [i, name, state] of [[1, line.stations[onward], own], [2, fast.passing ? fast.name : next, fast.passing ? 'Stand back' : status]] as const) {
       const y = 58 + i * 87
       small.text(String(i), 18, y, 52, mint, 48)
       small.text(name, 71, y, 47, white, 320)
@@ -88,14 +89,18 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     text(here, 32, 66, 54, white, 655)
     text(clock(now), 746, 66, 49, mint, 251)
     text('TIME', 32, 143, 27, mint, 175)
-    text('NEXT STOP', 260, 143, 27, mint, 290)
+    text('SERVICE', 260, 143, 27, mint, 290)
     text('PLATFORM', 614, 143, 27, mint, 155)
     text('STATUS', 786, 143, 27, mint, 206)
     const rows = [['Your train', riding ? line.stations[trip.station] : line.stations[onward], '1', own],
       [clock(departure), next, '2', status], [clock(departure + period), next, '2', 'On time']]
+    if (fast.at >= now - 3 && fast.at < departure + period) {
+      const i = fast.at < departure ? 1 : 2
+      rows.splice(i, 0, [clock(fast.at), fast.name, '2', fast.passing ? 'Stand back' : 'Non-stop'])
+    }
     rows.forEach(([when, stop, side, state], i) => {
-      const y = 211 + i * 77
-      rect(18, y - 51, 988, 70, i % 2 ? '#17354e' : '#1d4059')
+      const y = 196 + i * 61
+      rect(18, y - 41, 988, 57, state === 'Stand back' ? '#933822' : i % 2 ? '#17354e' : '#1d4059')
       text(when, 32, y, 39, i ? yellow : mint, 200)
       text(stop, 260, y, 41, white, 336)
       text(side, 668, y, 42, mint, 60)

@@ -129,6 +129,7 @@ try {
   assert.match(await timetable(), /Sprunki Central.*Your train.*Valley Park.*08:00:18/)
   await p.waitForFunction(() => document.querySelector('#rail-departures').getAttribute('aria-label').includes('Museum'),
     null, { timeout: 45000 })
+  assert.match(await timetable(), /08:00:42 · Freight · 2 · Non-stop/)
   await shot('connection')
   await tool('ride')
   await p.waitForSelector('#rail-hud[data-mode=passenger]', { timeout: 95000 })

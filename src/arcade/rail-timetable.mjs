@@ -37,6 +37,21 @@ export function schedule(line, time) {
   return { index, period, cycle, phase, departure, remaining, status, doors, distance, speed, stopped }
 }
 
+// A through train passes midway between a departure and the next arrival.
+// Measure its centre relative to the platform midpoint. The same train
+// continues through the next station when the clock wraps by one period.
+export function throughService(line, time, local = schedule(line, time)) {
+  const { period, phase, index } = local
+  const since = phase - (period + dwell) / 2
+  const speed = line.span / period
+  const passing = since >= -6 && since <= 3
+  return {
+    name: ['Freight', 'Night Mail', 'City Express', 'Sky Express'][index],
+    position: since * speed, speed, passing,
+    at: time - since + (since > 3 ? period : 0),
+  }
+}
+
 export function callingAt(trip) {
   const { line, leg, station, next, distance } = trip
   const ahead = distance > line.span / 2

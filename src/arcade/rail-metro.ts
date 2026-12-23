@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { metroHall, platformCanopy } from './rail-architecture'
 import { bake, ball, box, disk, group, pine } from './common'
 import { departureBoard, sign } from './rail-central'
 import { signal, track } from './rail-valley'
@@ -136,6 +137,8 @@ function stop(parent: T.Group, id: number) {
   sign(root, 'M   ' + stations[id], 3.8, 2.63, rear + 8.4, 4, plum, Math.PI)
   sign(root, 'M   ' + stations[id], -5.8, 1.99, 1, 4, plum, Math.PI / 2)
   for (const z of [-0.6, 2.6]) box(g, ink, -5.85, 0.74, z, 0.12, 2.9, 0.12)
+  platformCanopy(roof, 'metro', id, colour)
+  metroHall(g, id, colour)
   bake(g)
   bake(roof)
   return { root, roof, board: departureBoard(root, rear / 2) }

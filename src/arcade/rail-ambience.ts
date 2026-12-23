@@ -1,5 +1,5 @@
 import { platformCall } from './rail-voice.mjs'
-import { callingAt, clamp01, schedule } from './rail-timetable.mjs'
+import { callingAt, clamp01, schedule, throughService } from './rail-timetable.mjs'
 import type { service } from './valley.mjs'
 
 export function ambience(output: GainNode) {
@@ -63,7 +63,9 @@ export function ambience(output: GainNode) {
     if (muted) return
     const now = ctx.currentTime
     const { station: id, z, opposite } = callingAt(trip)
-    const { index, phase, speed, remaining, stopped } = schedule(trip.line, time)
+    const local = schedule(trip.line, time)
+    const { index, phase, speed, remaining, stopped } = local
+    const fast = throughService(trip.line, time, local)
     const distance = Math.abs(z)
     const level = outside ? 1 : trip.door ? 0.67 : 0.31
     station.gain.setTargetAtTime(level * clamp01(1 - distance / 32), now, 0.13)
@@ -74,6 +76,10 @@ export function ambience(output: GainNode) {
     previous = second
     location = index * 10 + id
     if (distance > 30) return
+    if (fast.at - second === 5 && outside) {
+      note(622, 622, now, 0.072, 0.27)
+      note(466, 466, now + 0.25, 0.064, 0.36)
+    }
     if (spoken && distance < 14 && (remaining === 16 || (stopped && remaining === 7)))
       announce(index, remaining === 16 ? id : opposite, remaining === 16)
     if (remaining === 2) {

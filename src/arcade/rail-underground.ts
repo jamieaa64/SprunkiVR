@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cavernHall } from './rail-architecture'
 import { bake, box, ball, cone, group } from './common'
 import { departureBoard, sign } from './rail-central'
 import { signal, track } from './rail-valley'
@@ -134,6 +135,7 @@ function station(parent: T.Group, name: string, id: number) {
   }
   sign(root, name, 3.68, 2.91, -7.97, 3.7, colour, 0)
   const board = lower ? undefined : departureBoard(right, 16.75)
+  cavernHall(roof, id, colour)
   bake(g)
   bake(roof)
   bake(nearWall)

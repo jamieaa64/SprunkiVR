@@ -3,8 +3,9 @@ import { bake, box, group, vec, type Parts } from './common'
 import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
 import { passengerLevel, rear, spacing } from './rail-walk.mjs'
 import { carriage } from './rail-car'
+import { throughTrains } from './rail-through'
 import { sign } from './rail-central'
-import { callingAt, clamp01, connection, dwell, schedule, throughActor } from './rail-timetable.mjs'
+import { callingAt, clamp01, connection, dwell, schedule, throughActor, throughService } from './rail-timetable.mjs'
 import type { Transfer } from './rail-board'
 
 type Trip = ReturnType<typeof service>
@@ -34,9 +35,10 @@ function walk(root: T.Group, progress: number, time: number, side: number) {
 }
 
 export function traffic(world: T.Group, pack: Parts['pack']) {
+  const express = throughTrains(world)
   const platform = group(world)
-  box(platform, '#41546b', 0, 0, rear / 2, 1.33, 0.71, 32)
-  box(platform, '#f3e3c9', 0, 0.36, rear / 2, 1.33, 0.08, 32)
+  box(platform, '#41546b', -0.27, 0, rear / 2, 1.87, 0.71, 32)
+  box(platform, '#f3e3c9', -0.27, 0.36, rear / 2, 1.87, 0.08, 32)
   box(platform, '#ffb832', 0.46, 0.41, rear / 2, 0.12, 0.018, 32)
   for (let i = -6; i < 25; i++) box(platform, '#fffdf2', 0.61, 0.41, i, 0.078, 0.021, 0.77)
   bake(platform)
@@ -92,7 +94,8 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
   function update(trip: Trip, time: number, transfers: Transfer[], passengerTrain?: Trip, requested = false) {
     const aboardService = !!passengerTrain
     const { line, distance, leg } = trip
-    const { phase, cycle, distance: progress, index, doors } = schedule(line, time)
+    const local = schedule(line, time)
+    const { phase, cycle, distance: progress, index, doors } = local
     const sky = line === skyrailLine, gap = sky ? 3.8 : 3
     const track = (s: number) => (sky ? skyX(s) : trip.split ? branchX(s, -1) : 0) - gap
     for (const [i, p] of platforms.entries()) {
@@ -104,7 +107,8 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     const approach = phase >= dwell && progress > line.span / 2
     const serviceAtStop = aboardService ? Number(phase >= dwell) :
       Number(distance > line.span / 2) + Number(approach)
-    let nearest = Infinity
+    const fast = throughService(line, time, local)
+    let nearest = express(trip, index, fast, track)
     for (let k = 0; k <= 2; k++) {
       const front = distance + rear + progress - k * line.span
       if (front < -212 || front > 226) continue
@@ -161,10 +165,14 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
         if (!approach && !boarding && moving < 0.5) rider.rotation.y = 1.57
       } else {
         const exit = waiting ? 0 : elapsed - 4.2
-        rider.position.set(-gap - 1.82, 0.4 + 0.024 * Math.sin(time * 5 + i),
-          z + rear - coach * spacing + (boarding ? 1 : -1 - 1.42 * exit))
+        // Arrive from the rear of the platform and keep away from the
+        // yellow line until the through train has passed.
+        const standBack = approach && waiting ? 1 - T.MathUtils.smoothstep(fast.position, 22, 42) : 0
+        const join = approach && boarding ? T.MathUtils.smoothstep(fast.position, 0, 15) : 1
+        rider.position.set(-gap - 1.82 - 0.47 * standBack, 0.4 + 0.024 * Math.sin(time * 5 + i),
+          z + rear - coach * spacing + (boarding ? 1 + 1.5 * (1 - join) : -1 - 1.42 * exit))
         rider.rotation.y = boarding ? 1.65 : Math.PI
-        rider.scale.setScalar(boarding ? 1 : clamp01((7 - elapsed) * 2))
+        rider.scale.setScalar(boarding ? join : clamp01((7 - elapsed) * 2))
       }
       if (riding) rider.scale.setScalar(1)
     }

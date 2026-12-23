@@ -7,7 +7,7 @@ import { career, careerName, upgrades } from './rail-career.mjs'
 import { ambience } from './rail-ambience'
 import { stationBoards, type Transfer } from './rail-board'
 import { traffic } from './rail-traffic'
-import { callingAt, clock, connection, interchange as walkway, labels, passengerService, schedule, scheduledTransfers, serviceId } from './rail-timetable.mjs'
+import { callingAt, clock, connection, interchange as walkway, labels, passengerService, schedule, scheduledTransfers, serviceId, throughService } from './rail-timetable.mjs'
 import { runningSound } from './rail-audio'
 import { carriage, depotOffset, depotScale, turntable } from './rail-car'
 import { passengers } from './rail-passengers'
@@ -425,6 +425,8 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
     if (menu === 'departures') {
       if (reserved) {
         const platform = trip.detached ? platforms[activeLine()] : trip
+        const fast = throughService(trip.line, railwayTime)
+        if (fast.passing) return fast.name + ' · Stand back · Your train is next'
         return 'Boarding automatically → ' + trip.line.stations[callingAt(platform).opposite]
       }
       if (ride) return 'Riding on Platform 2'
@@ -1530,11 +1532,12 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
           updateMetro ??= cityMetro(city)
           updateMetro(time, platformTrip, view >= 2)
         } else if (below()) subway.update(platformTrip)
-        else scenery(platformTrip)
+        else scenery(platformTrip, view >= 2)
         if (run || metro() || sky()) interchange.hall.visible = false
         else interchange.update(below(), platformTrip, view >= 2)
         if (ride) crowd.hide()
         else crowd.update(trip, dt, time, locomotive(), platformTrip.leg)
+        crowd.friends.update(platformTrip, railwayTime, dt)
       }
       if (paired) {
         const location = peer[3] === 'drive' ? 'Driving' : peer[0] > 6.12 ? 'Station' :
