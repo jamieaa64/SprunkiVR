@@ -186,6 +186,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     </button>
     <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
+    <div id="rail-highlight" aria-hidden="true" hidden></div>
     <div id="rail-aim" hidden></div>`
   el.append(diagram, departures, tablet)
   document.body.append(el)
@@ -212,6 +213,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     if (node.textContent !== value) node.textContent = value
   }
   return {
+    focus: el.querySelector<HTMLElement>('#rail-highlight')!,
     activity(key: string) {
       if (el.dataset.visit !== key) el.dataset.visit = key
       if (el.hidden !== !!key) el.hidden = !!key

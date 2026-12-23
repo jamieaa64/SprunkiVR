@@ -117,9 +117,12 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
       pickup = time
       shop = Number(key === 'pizza')
     },
-    pick(ray: T.Ray) {
+    pick(ray: T.Ray, bounds?: T.Box3) {
       if (stalls.visible) for (const { key, target } of bays)
-        if (ray.intersectBox(target, hit) && hit.distanceTo(ray.origin) < 6.5) return key
+        if (ray.intersectBox(target, hit) && hit.distanceTo(ray.origin) < 6.5) {
+          bounds?.copy(target)
+          return key
+        }
     },
     update(trip: ReturnType<typeof service>, time: number) {
       const { station, z } = callingAt(trip)

@@ -83,7 +83,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
   return {
-    pick(ray: T.Ray, driving: boolean, outside: boolean) {
+    pick(ray: T.Ray, driving: boolean, outside: boolean, bounds?: T.Box3) {
       let closest = Infinity, key = ''
       for (const item of targets) {
         const dashboard = item.box.max.z < -3
@@ -93,6 +93,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
         if (distance < closest) {
           closest = distance
           key = item.key
+          bounds?.copy(item.box)
         }
       }
       return key

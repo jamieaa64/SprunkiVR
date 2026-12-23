@@ -60,6 +60,7 @@ export function central(world: T.Group) {
     box(pavement, '#86cb69', 8.5, -0.56, (start + end) / 2, 4.02, 0.32, end - start)
   bake(pavement)
   const hit = vec()
+  const local = new T.Ray()
   const buttons: { box: T.Box3; key: string }[] = []
   const boards: ReturnType<typeof departureBoard>[] = []
   for (const below of [false, true]) {
@@ -120,11 +121,14 @@ export function central(world: T.Group) {
   bake(shell)
   return {
     hall,
-    pick(source: T.Ray) {
-      const ray = source.clone()
+    pick(source: T.Ray, bounds?: T.Box3) {
+      const ray = local.copy(source)
       ray.origin.sub(hall.position)
       for (const { box, key } of buttons)
-        if (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < 5.8) return key
+        if (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < 5.8) {
+          bounds?.copy(box).translate(hall.position)
+          return key
+        }
       return ''
     },
     update(below: boolean, trip: ReturnType<typeof service>, cutaway: boolean) {
@@ -174,7 +178,11 @@ export function terminals(world: T.Group) {
   })
   const hit = vec()
   return {
-    pick: (ray: T.Ray) => boxes.some(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6),
+    pick(ray: T.Ray, bounds?: T.Box3) {
+      const box = boxes.find(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6)
+      if (box) bounds?.copy(box)
+      return !!box
+    },
     update(trip: ReturnType<typeof service>) {
       bank.position.z = trip.distance > trip.line.span / 2 ? trip.distance - trip.line.span : trip.distance
       bank.visible = Math.abs(bank.position.z) < 214
@@ -214,10 +222,14 @@ export function skyLift(parent: T.Group) {
   const button = new T.Box3().setFromCenterAndSize(vec(marker.position.x, 1.93, marker.position.z), vec(0.5, 0.29, 0.54))
   const hit = vec()
   return {
-    pick(ray: T.Ray) {
+    pick(ray: T.Ray, bounds?: T.Box3) {
       if (!level.visible) return ''
-      if (ray.intersectBox(button, hit) && hit.distanceTo(ray.origin) < 6) return 'skyLift'
+      if (ray.intersectBox(button, hit) && hit.distanceTo(ray.origin) < 6) {
+        bounds?.copy(button)
+        return 'skyLift'
+      }
       if (!ray.intersectBox(area, hit) || hit.distanceTo(ray.origin) >= 6) return ''
+      bounds?.copy(area)
       const floor = floors[Math.round((2.24 - hit.y) / 0.46)]
       return floor && Math.abs(hit.z + 3.49) < 0.86 ? 'floor-' + floor[0] : 'skyLift'
     },

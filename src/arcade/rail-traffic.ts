@@ -80,8 +80,8 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
   const occupants = [...commuters, changing]
   const actors = [-1, 7, -1, 15, -1]
   const stops = ['', '', '', '', '']
-  function nearby(eye: T.Vector3, ray?: T.Ray) {
-    levels.fill(-1)
+  function nearby(eye: T.Vector3, ray?: T.Ray, bounds?: T.Box3) {
+    if (!ray) levels.fill(-1)
     let name = '', nearest = 5
     for (const [i, root] of occupants.entries()) {
       if (!root.visible || !root.parent!.visible) continue
@@ -89,10 +89,11 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
       if (root.parent !== world) centre.applyMatrix4(root.parent!.matrix)
       centre.y += 0.51
       const actor = actors[i]
-      levels[actor] = passengerLevel(centre.distanceTo(eye))
+      if (!ray) levels[actor] = passengerLevel(centre.distanceTo(eye))
       if (ray?.intersectSphere(sphere, hit) && hit.distanceTo(eye) < nearest) {
         nearest = hit.distanceTo(eye)
-        name = pack.cards[actor].name + ' → ' + stops[i]
+        if (bounds) sphere.getBoundingBox(bounds)
+        name = bounds ? 'passenger' : pack.cards[actor].name + ' → ' + stops[i]
       }
     }
     return name
@@ -222,6 +223,7 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     update,
     cars: (id: number) => vehicles[id % 2],
     style: (line: number, id: number) => styles[line][id % 2],
+    focus: (ray: T.Ray, bounds: T.Box3) => !!nearby(ray.origin, ray, bounds),
     greet: (ray: T.Ray) => nearby(ray.origin, ray),
     music(eye: T.Vector3) { nearby(eye); return levels },
   }

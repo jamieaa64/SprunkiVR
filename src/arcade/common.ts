@@ -29,6 +29,8 @@ export interface Game {
   }
   readonly railInput?: {
     walking: boolean
+    swipe: (dx: number, dy: number) => void
+    focus: (camera?: T.PerspectiveCamera) => void
     key: (code: string, down: boolean) => void
     headset: (viewer: T.Matrix4, turn: number) => void
     cancel: () => void

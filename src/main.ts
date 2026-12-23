@@ -763,7 +763,8 @@ async function start() {
     const ray = mouseRay(e)
     if (games.cityTouch(e, ray)) return
     if (games.active && lookPointer === e.pointerId && canvas.hasPointerCapture(e.pointerId)) {
-      games.pan(
+      const swiping = e.pointerType === 'touch' && games.railSwipe(e.pointerId, e.clientX - lastX, e.clientY - lastY)
+      if (!swiping) games.pan(
         e.pointerId,
         (e.clientX - lastX) / canvas.clientWidth,
         (e.clientY - lastY) / canvas.clientHeight,
@@ -778,6 +779,9 @@ async function start() {
   canvas.onpointerup = (e) => {
     if (renderer.xr.isPresenting) return
     const ray = mouseRay(e)
+    // A fast swipe can finish between the last two pointermove events.
+    if (e.pointerType === 'touch' && lookPointer === e.pointerId && (lastX !== e.clientX || lastY !== e.clientY))
+      games.railSwipe(e.pointerId, e.clientX - lastX, e.clientY - lastY)
     if (!games.cityTouch(e, ray)) release(e.pointerId, ray)
   }
   canvas.onlostpointercapture = (e) => {

@@ -651,6 +651,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     }
     table.updateMatrixWorld()
     if (game.cityInput) feedback?.update()
+    game.railInput?.focus(xr ? undefined : camera)
     if (!game.panel) draw()
   }
   function distance(r: T.Ray) {
@@ -685,6 +686,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       const handled = zoom?.touch(e, ray, hold)
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
+    },
+    railSwipe(id: number, dx: number, dy: number) {
+      if (pointer !== id || !game?.railInput?.walking) return false
+      game.railInput.swipe(dx, dy)
+      return true
     },
     pan(id: number, dx: number, dy: number, x: number, y: number) {
       if (pointer === id) game?.pan?.(dx, dy, x, y)

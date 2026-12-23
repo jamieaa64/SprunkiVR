@@ -84,7 +84,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       v.gesture(move, progress)
     }
   }
-  function greet(ray: T.Ray) {
+  function find(ray: T.Ray, bounds?: T.Box3) {
     let nearest = 5, target = -1
     for (const [i, v] of visitors.entries()) {
       if (!v.root.visible) continue
@@ -93,7 +93,12 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       if (!ray.intersectSphere(sphere, hit) || ray.origin.distanceTo(hit) >= nearest) continue
       nearest = ray.origin.distanceTo(hit)
       target = i
+      if (bounds) sphere.getBoundingBox(bounds)
     }
+    return target
+  }
+  function greet(ray: T.Ray) {
+    const target = find(ray)
     if (target < 0) return
     viewer.copy(ray.origin)
     selected = target
@@ -108,5 +113,5 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       levels[index] = Math.max(levels[index], passengerLevel(eye.distanceTo(sphere.center)))
     }
   }
-  return { update, greet, music }
+  return { update, find, greet, music }
 }

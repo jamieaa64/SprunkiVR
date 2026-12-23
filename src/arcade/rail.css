@@ -154,7 +154,34 @@ body[data-game='rail']:not(.picking) #tools {
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
-[data-game='rail'] #move-stick { bottom: 57px }
+[data-game='rail'] #move-stick {
+  bottom: max(54px, calc(env(safe-area-inset-bottom) + 24px));
+  background: #10294360;
+  border: 2px solid #fff9;
+  box-shadow: 0 2px 7px #10234042, inset 0 0 0 1px #10234040;
+  opacity: .72;
+  transition: opacity .12s;
+}
+[data-game='rail'] #move-stick.held { opacity: 1 }
+[data-game='rail'] #move-stick span {
+  background: #f2fffbce;
+  border: 2px solid white;
+  box-shadow: 0 2px 6px #122e4c52;
+}
+[data-game='rail'] #move-stick.held span { background: #75ffdfdf }
+[data-game='rail'] #move-stick i::before { width: 12%; height: 9%; left: 44% }
+#rail-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border: 2px solid #a1ffe9;
+  border-radius: 8px;
+  --ends: #000 0 12px, transparent 12px calc(100% - 12px), #000 0;
+  mask: linear-gradient(to right, var(--ends)), linear-gradient(to bottom, var(--ends));
+  mask-composite: intersect;
+  box-shadow: inset 0 0 3px #163d57a6;
+}
 [data-game='rail'] #tools .rail-focus { outline: 4px solid #ffb72e }
 @media (max-width: 850px), (max-height: 490px) {
   body[data-game='rail']:not(.picking) #game-bar { padding: 7px 10px; font-size: 13px; max-width: 49vw }

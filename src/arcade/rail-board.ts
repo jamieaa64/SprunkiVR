@@ -131,7 +131,10 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     canvas.setAttribute('aria-label', [here, clock(now), ...rows.flat(), detail, sub].join(' · '))
     large.map.needsUpdate = true
   }
-  return { canvas, floating, update, pick(ray: T.Ray) {
-    return bank.visible && panels.some(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6)
+  return { canvas, floating, update, pick(ray: T.Ray, bounds?: T.Box3) {
+    if (!bank.visible) return false
+    const panel = panels.find(b => ray.intersectBox(b, hit) && hit.distanceTo(ray.origin) < 6)
+    if (panel) bounds?.copy(panel)
+    return !!panel
   } }
 }

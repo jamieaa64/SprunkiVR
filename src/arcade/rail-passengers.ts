@@ -63,11 +63,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const party = (trip.leg + (trip.line === cavernLine ? 1 : 0) + 2) % 3
     return riders[party * count].index
   }
-  function greet(ray: T.Ray, trip: ReturnType<typeof service>) {
+  function find(ray: T.Ray, bounds?: T.Box3) {
     let nearest = Infinity
     let selected
     for (const r of riders) {
-      if (!r.actor.place) continue
+      if (!r.actor.place || !r.root.visible || !r.root.parent!.visible) continue
       centre.copy(r.root.position)
       if (r.root.parent !== world) centre.applyMatrix4(r.root.parent!.matrix)
       centre.y += 0.5
@@ -76,8 +76,16 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       if (distance < nearest) {
         nearest = distance
         selected = r
+        if (bounds) sphere.getBoundingBox(bounds)
       }
     }
+    return selected
+  }
+  function focus(ray: T.Ray, bounds: T.Box3) {
+    return !!find(ray, bounds) || friends.find(ray, bounds) >= 0
+  }
+  function greet(ray: T.Ray, trip: ReturnType<typeof service>) {
+    const selected = find(ray)
     if (selected) {
       const a = selected.actor
       a.partner = undefined
@@ -269,5 +277,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { friends, count, connector, greet, update, pilot, music, hide }
+  return { friends, count, connector, focus, greet, update, pilot, music, hide }
 }

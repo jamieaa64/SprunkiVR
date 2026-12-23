@@ -3,6 +3,7 @@ import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { stationVisits } from './rail-stations.mjs'
+import { walkingControls } from './rail-walking.mjs'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
 const pin = String(randomInt(10000, 100000))
@@ -10,6 +11,7 @@ process.env.SPRUNKI_PREVIEW_PASSWORD = pin
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
+  await walkingControls(browser, server.resolvedUrls.local[0])
   const p = await browser.newPage({ viewport: { width: 1100, height: 650 }, hasTouch: true })
   const errors = []
   await p.addInitScript(() => {

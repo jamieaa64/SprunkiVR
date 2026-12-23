@@ -46,8 +46,12 @@ export function passageEntry(parent: T.Group) {
       title(labels[to] + '\n' + routes[to].stations[platform] + '  ↑')
       for (const marker of markers) marker.write('Change  →\n' + labels[to])
     },
-    pick(ray: T.Ray) {
-      return root.visible && (ray.intersectBox(area, hit) || markers.some(m => ray.intersectBox(m.target, hit))) && hit.distanceTo(ray.origin) < 6
+    pick(ray: T.Ray, bounds?: T.Box3) {
+      if (!root.visible) return false
+      const target = ray.intersectBox(area, hit) ? area : markers.find(m => ray.intersectBox(m.target, hit))?.target
+      if (!target || hit.distanceTo(ray.origin) >= 6) return false
+      bounds?.copy(target)
+      return true
     },
     entered(p: { x: number; z: number }) {
       return root.visible && p.x > 5.68 && Math.abs(p.z - gateZ) < 0.95
@@ -222,8 +226,9 @@ export function concourse(parent: T.Group, pack: Parts['pack']) {
       exit.doors.forEach((door, i) => { door.position.x = (i ? 1 : -1) * (0.56 + 1.08 * slide) })
     }
   }
-  return { root, update, pick(ray: T.Ray) {
+  return { root, update, pick(ray: T.Ray, bounds?: T.Box3) {
     const i = exits.findIndex(exit => !!ray.intersectBox(exit.target, hit))
+    if (i >= 0) bounds?.copy(exits[i].target)
     return i === 0 ? 'cross' : i === 1 ? 'reverse' : ''
   } }
 }
