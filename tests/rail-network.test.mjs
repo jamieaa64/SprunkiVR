@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { depot } from '../src/arcade/rail-depot.mjs'
 import { network, skyX, skyrailLine } from '../src/arcade/valley.mjs'
-import { passengerLevel, landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { passageLength, passageStep, passageX, passengerLevel, spacing, landing, level, onSteps, rear, stairX, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 
 test('Echo serves all five stations and shares fares with the parked Valley train', () => {
   const { valley, underground: tube } = network(50)
@@ -246,4 +246,32 @@ test('Skyrail runs a complete return journey with straight platforms, curves and
     'Crystal Lake', 'Sky Gardens', 'Neon Square', 'Sprunki Central'])
   assert.deepEqual([...limits], [25, 50])
   assert.equal(valley.money, 790)
+})
+
+test('Scheduled trains have two connected coaches and no walk-through doors', () => {
+  const p = { x: 0, z: -0.46 }
+  walk(p, 0, 30, false, false, false, 2)
+  assert.ok(p.z > spacing + 3.6 && p.z <= spacing + 3.68)
+  walk(p, 0, spacing - p.z, false, false, false, 2)
+  walk(p, 5, 0, false, false, false, 2)
+  assert.ok(p.x > 0.65 && p.x <= 0.73)
+  walk(p, -p.x, 0, false, false, false, 2)
+  walk(p, 0, -30, false, false, false, 2)
+  assert.ok(p.z >= -2.02 && p.z < -1.94)
+})
+
+test('Connecting concourses keep walkers clear of benches and funnel both exits through the doors', () => {
+  const p = { x: passageX, z: 10.45 }
+  passageStep(p, 0, 6 - p.z)
+  passageStep(p, 10, 0)
+  assert.ok(p.x > passageX + 1.47 && p.x <= passageX + 1.55)
+  passageStep(p, -10, 0)
+  assert.ok(p.x < passageX - 1.47 && p.x >= passageX - 1.55)
+  passageStep(p, 0, -20)
+  assert.ok(p.z >= 0.58 && p.z < 0.65)
+  passageStep(p, passageX - p.x, 0)
+  passageStep(p, 0, -2)
+  assert.ok(p.z >= 0 && p.z < 0.2)
+  passageStep(p, 0, 20)
+  assert.ok(p.z > passageLength - 0.2 && p.z <= passageLength)
 })

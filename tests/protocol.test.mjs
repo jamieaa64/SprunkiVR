@@ -132,8 +132,19 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
+  const concourse = { ...timed, passage: 1, data: data.with(8, service.with(1, 1)) }
+  assert.ok(validMessage(concourse, 'host'))
+  assert.ok(!validMessage(concourse, 'guest'))
+  assert.ok(!validMessage({ ...concourse, ride: 0 }, 'host'))
+  assert.ok(!validMessage({ ...timed, passage: 0 }, 'host'))
+  for (const passage of [-1, 0, 2, 5, 1.5, '1', null])
+    assert.ok(!validMessage({ ...concourse, passage }, 'host'))
   assert.ok(validMessage({ ...timed, ride: 0 }, 'host'))
   assert.ok(!validMessage({ ...timed, ride: 0 }, 'guest'))
+  assert.ok(validMessage({ ...timed, ride: 0, requested: true }, 'host'))
+  assert.ok(!validMessage({ ...timed, ride: 0, requested: true }, 'guest'))
+  assert.ok(!validMessage({ ...timed, ride: 0, requested: 1 }, 'host'))
+  assert.ok(!validMessage({ ...timed, requested: true }, 'host'))
   for (const ride of [-1, 1.5, 16, Infinity, '3', null])
     assert.ok(!validMessage({ ...timed, ride }, 'host'))
   assert.ok(!validMessage({ ...metro, clock: [5000], ride: 8 }, 'host'))

@@ -50,6 +50,26 @@ export function walk(p, dx, dz, open, central = false, below = false, cars = coa
   }
 }
 
+// The centre lane runs between two sets of sliding doors. Keep both
+// players clear of the columns, benches and planters along the walls.
+export const passageX = 3.8
+export const passageLength = 12
+export function passageStep(p, dx, dz) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
+  const fits = (x, z) => {
+    const side = Math.abs(x - passageX)
+    if (z < 0 || z > passageLength || side > 2.02) return false
+    if (z < 0.58 || z > passageLength - 0.58) return side < 0.95
+    if (Math.abs(z - 6) < 1.59 || Math.abs(z - 6) > 3.35) return side < 1.55
+    return true
+  }
+  for (let i = 0; i < steps; i++) {
+    if (fits(p.x + dx / steps, p.z)) p.x += dx / steps
+    if (fits(p.x, p.z + dz / steps)) p.z += dz / steps
+  }
+}
+
 // Prime the loop just outside earshot. Smoothstep has a flat derivative
 // at both ends, including the point where the band releases a silent voice.
 export function passengerLevel(distance) {

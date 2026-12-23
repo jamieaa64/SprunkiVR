@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, rear, seats, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, seats, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
 export type Pose = [number, number, number, Role, boolean]
@@ -44,6 +44,7 @@ export function visitor(cars = () => coaches.length) {
     get position() { return p },
     pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
     platform,
+    passage() { place(passageX + 0.52, 10.45, 'walk') },
     rejoin() { place(0, 1.04, 'walk') },
     handover() { place(0, 0.42, 'walk') },
     input(heading: number, x: number, z: number, power: number) {
@@ -53,12 +54,13 @@ export function visitor(cars = () => coaches.length) {
       drive = power
       remaining = 0.35
     },
-    update(dt: number, open: boolean, central: boolean, below: boolean) {
+    update(dt: number, open: boolean, central: boolean, below: boolean, passage = false, scheduled = false) {
       wave -= dt
       remaining -= dt
       if (role !== 'walk' || remaining <= 0) return
       const step = dt * 1.75 / Math.max(1, Math.hypot(dx, dz))
-      walk(p, dx * step, dz * step, open, central, below, cars())
+      if (passage) passageStep(p, dx * step, dz * step)
+      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars())
     },
     act(key: string, open: boolean) {
       if (key === 'wave') wave = 1.8
@@ -103,7 +105,7 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     const rise = stairs ? depth * (Number(below) - level(z)) : 0
     if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
     else if (role === 'drive') target.set(0, 0.48, -2.74)
-    else target.set(x, 0.4 + rise, parent === world ? z : z - doorZ(z))
+    else target.set(x, 0.4 + rise, onPlatform({ x }) ? z : z - doorZ(z))
     const direction = role === 'drive' ? Math.PI : seated ? (seat.x < 0 ? 1 : -1) * 1.31 : Math.PI - yaw
     if (node.parent !== parent || previous !== role || target.distanceToSquared(node.position) > 1) {
       if (node.parent !== parent) parent.add(node)

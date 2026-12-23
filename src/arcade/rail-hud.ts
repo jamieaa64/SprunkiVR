@@ -73,6 +73,7 @@ function icon(key: string, label: string) {
   if (key === 'finishRide') return 'rejoin'
   if (key === 'alight') return label === 'Cancel stop' ? 'back' : 'exitTrain'
   if (key === 'walkway') return 'transfer'
+  if (key === 'cross') return label === 'Pause' ? 'neutral' : 'go'
   if (key === 'trains' || (key === 'apply' && label.startsWith('Drive'))) return 'depot'
   if (key === 'tune6') return 'horn'
   if (key === 'skyLift' && label.includes('Valley')) return 'lift'

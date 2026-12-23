@@ -3,6 +3,7 @@ import { bake, box, group, vec, type Parts } from './common'
 import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
 import { passengerLevel, rear, spacing } from './rail-walk.mjs'
 import { carriage } from './rail-car'
+import { sign } from './rail-central'
 import { callingAt, clamp01, connection, dwell, schedule, throughActor } from './rail-timetable.mjs'
 import type { Transfer } from './rail-board'
 
@@ -46,7 +47,15 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
   // even as the player crosses a station or fast-travels to another line.
   const trains = [0, 1].map(() => [0, 1].map(i => {
     const root = group(world)
-    return { root, draw: carriage(root, i) }
+    const coach = i ? '01  ↑' : '02  ↑'
+    sign(root, coach, 0, 1.93, i ? -3.88 : 3.88, 0.78, '#12324d', i ? 0 : Math.PI, 0.19)
+    const write = sign(root, '', -0.9, 1.41, 0, 1.21, '#12324d', Math.PI / 2, 0.42)
+    const lamp = box(root, '#68ffb8', 0.792, 1.23, -0.785, 0.063, 0.21, 0.18)
+    const button = group(root)
+    box(button, '#122039', 0.863, 1.23, -0.785, 0.06, 0.33, 0.26)
+    box(button, '#ffc333', 0.807, 1.23, -0.785, 0.065, 0.21, 0.18)
+    bake(button)
+    return { root, write, lamp, draw: carriage(root, i) }
   }))
   const commuters = [-1, 7, -1, 15].map(id => {
     const root = group(world)
@@ -80,7 +89,8 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     }
     return name
   }
-  function update(trip: Trip, time: number, transfers: Transfer[], aboardService = false) {
+  function update(trip: Trip, time: number, transfers: Transfer[], passengerTrain?: Trip, requested = false) {
+    const aboardService = !!passengerTrain
     const { line, distance, leg } = trip
     const { phase, cycle, distance: progress, index, doors } = schedule(line, time)
     const sky = line === skyrailLine, gap = sky ? 3.8 : 3
@@ -100,7 +110,7 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
       if (front < -212 || front > 226) continue
       nearest = Math.min(nearest, Math.abs(front - rear * 0.75))
       const variant = (cycle + leg + k + 2) % 2
-      const destination = k === serviceAtStop ? opposite :
+      const destination = k === serviceAtStop ? passengerTrain?.next ?? opposite :
         line.calls[(leg + k + line.calls.length - 1) % line.calls.length]
       for (const [i, car] of trains[variant].entries()) {
         const local = front - spacing * i, s = distance - local
@@ -108,6 +118,11 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
         car.root.position.set(track(s), 0, local)
         car.root.rotation.y = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
         car.root.updateMatrix()
+        car.lamp.visible = doors === 1 || (aboardService && k === serviceAtStop && requested)
+        if (aboardService && k === serviceAtStop) {
+          car.write('0' + (i + 1) + '  ·  ' + (doors === 1 ? 'Doors open' : requested ? 'Stop requested' : 'Next stop') +
+            '\n' + line.stations[destination])
+        } else car.write('Platform 2\n' + line.stations[destination])
         car.draw(doors, true, colours[index][variant], styles[index][variant], false, line.stations[destination], 2)
       }
     }
