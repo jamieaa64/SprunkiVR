@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callingAt, clock, connection, connectionStage, firstTransfer, routes, schedule, validRailClock } from '../src/arcade/rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, interchange, passengerService, routes, schedule, scheduledTransfers, serviceId, validRailClock } from '../src/arcade/rail-timetable.mjs'
 import { platformCall } from '../src/arcade/rail-voice.mjs'
 import { network } from '../src/arcade/valley.mjs'
 
@@ -35,13 +35,14 @@ test('on all four lines the service arrives at rest, opens, closes and runs exac
 })
 
 test('the first connection changes at Central, catches the Underground and gets off at Museum', () => {
-  assert.equal(firstTransfer(5), undefined)
-  const [from, , start] = firstTransfer(6)
+  const first = time => scheduledTransfers(time).find(([line, , , stop]) => line === 0 && stop === 0)
+  assert.equal(first(5), undefined)
+  const [from, , start] = first(6)
   const link = connection(from, start)
   assert.equal(link.destination, 'Museum')
   assert.equal(link.departure, 25)
   assert.equal(link.arrival, 55)
-  assert.equal(firstTransfer(62), undefined)
+  assert.equal(first(62), undefined)
   for (const [time, expected] of [[6, 'Changing'], [15, 'Waiting'], [20, 'Boarding'], [25, 'On board'], [55, 'Arrived']])
     assert.equal(connectionStage(from, start, time), expected)
   for (let i = 0; i < 4; i++) {
@@ -88,4 +89,66 @@ test('the platform voice is bounded, distinct per station and consistent at shar
     }
   }
   assert.equal(sounds.size, 17)
+})
+
+test('a Platform 2 seat stays with its train through both termini and leaves the personal service untouched', () => {
+  for (const trip of Object.values(network(193))) {
+    const { line } = trip
+    const { departure, period } = schedule(line, 0)
+    for (const stop of line.stations.keys()) {
+      trip.visit(stop)
+      const saved = trip.frame()
+      const id = serviceId(trip, departure - 4)
+      const ride = passengerService(trip, id, departure - 4)
+      assert.equal(ride.train.station, stop)
+      assert.equal(ride.train.next, callingAt(trip).opposite)
+      for (let i = 0; i < line.calls.length; i++) {
+        const t = departure + period * i
+        ride.update(t - 3)
+        const next = ride.train.next
+        assert.equal(ride.train.stage, 'boarding')
+        assert.equal(ride.train.door, 1)
+        assert.equal(ride.train.speed, 0)
+        for (const second of [t, t + 5, t + period - 12.001]) {
+          ride.update(second)
+          assert.equal(ride.train.door, 0)
+          assert.equal(ride.train.stage, 'running')
+          assert.equal(ride.platform.station, next)
+          assert.equal(ride.platform.next, ride.train.station)
+          assert.equal(ride.platform.distance + ride.train.distance, line.span)
+          const current = schedule(line, second)
+          assert.equal((current.cycle + ride.platform.leg + 1) % 2, id % 2)
+        }
+        ride.update(t + period - 12)
+        assert.equal(ride.train.station, next)
+        assert.equal(ride.train.speed, 0)
+        assert.equal(ride.train.distance, 0)
+      }
+      assert.equal(ride.train.station, stop)
+      assert.deepEqual(trip.frame(), saved)
+    }
+  }
+})
+
+test('each station connects to a real platform and a reachable departure with time to change', () => {
+  assert.deepEqual(interchange(1, 1), [2, 1])
+  assert.deepEqual(interchange(2, 1), [1, 1])
+  const lines = Object.values(network())
+  for (const [from, line] of routes.entries()) {
+    for (const stop of line.stations.keys()) {
+      const { to, platform, departure, target, arrival } = connection(from, 43, stop)
+      assert.notEqual(from, to)
+      assert.ok(departure >= 59)
+      const trip = lines[to]
+      trip.visit(platform)
+      const ride = passengerService(trip, serviceId(trip, departure - 4), departure - 4)
+      assert.equal(ride.train.next, target)
+      ride.update(arrival)
+      assert.equal(ride.train.station, target)
+      assert.equal(connectionStage(from, 43, arrival, stop), 'Arrived')
+    }
+  }
+  assert.ok(scheduledTransfers(66).some(([from, , start, stop]) => from === 0 && start === 66 && stop === 1))
+  assert.ok(validRailClock([66000, [0, 1, 66000, 5]]))
+  assert.ok(!validRailClock([66000, [1, 1, 66000, 5]]))
 })

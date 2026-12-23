@@ -55,7 +55,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   // Carry the real pack slot across to the other platform at Central.
   function connector(trip: ReturnType<typeof service>) {
     const ticket = trip.career?.tickets[0]
-    if (trip.career) return ticket ? riders[actorId(ticket)].index : undefined
+    if (trip.career) return ticket && destination(ticket) === (trip.leg % 4 || 4) ? riders[actorId(ticket)].index : undefined
     const party = (trip.leg + (trip.line === cavernLine ? 1 : 0) + 2) % 3
     return riders[party * count].index
   }
@@ -81,9 +81,9 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       a.time = 1.8
       const onward = (stop: number, first: boolean) => {
         const name = trip.line.stations[stop]
-        if (stop !== 0 || !first) return name
-        const link = connection(routes.indexOf(trip.line), 0)
-        return name + ' → ' + link.destination + ' (' + labels[link.to] + ')'
+        if (!first) return name
+        const link = connection(routes.indexOf(trip.line), 0, stop)
+        return name + ' → ' + labels[link.to] + ' at ' + routes[link.to].stations[link.platform] + ' → ' + link.destination
       }
       const ticket = trip.career?.tickets.find(t => t && riders[actorId(t)] === selected)
       if (ticket) {
@@ -156,7 +156,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? actor.z + trip.offset : z)
       root.rotation.z = stride * 0.05
       rider.seat = seat % 2
-      if (i === 0 && trip.station === 0 && stage === 'leaving' && t === 0)
+      if (i === 0 && leaving && stage === 'leaving' && t === 0)
         changePlatforms(root, transfer, time)
       if (leaving && t < 0.09 && trip.away < 0) {
         const coin = coins[i]
@@ -237,7 +237,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.z = z + coach * spacing
       root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
-      if (arriving && trip.station === 0 && !pair && !seat) {
+      if (arriving && !pair && !seat) {
         if (leaving && t === 0) changePlatforms(root, transfer, time)
         else if (!seated && !leaving) {
           root.visible = false
@@ -259,5 +259,9 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
     }
   }
-  return { count, connector, greet, update, pilot, music }
+  function hide() {
+    for (const { root } of riders) root.visible = false
+    for (const coin of coins) coin.visible = false
+  }
+  return { count, connector, greet, update, pilot, music, hide }
 }

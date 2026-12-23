@@ -481,7 +481,11 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   box-shadow: 0 8px 30px #162d4666;
 }
 #rail-departures { pointer-events: none }
-#rail-hud[data-menu='departures'] #rail-departures { display: block }
+[data-game='rail'] #tools :is(#tool-ride, #tool-alight) { background: #75ebce }
+[data-game='rail'] #tools :is(#tool-ride, #tool-alight)[aria-pressed=true] { background: #ffda81 }
+[data-game='rail'] #tools #tool-walkway { background: #9aebfa }
+#rail-hud[data-mode='passenger'] #rail-speed { display: none }
+#rail-hud[data-menu='departures']:not([data-mode='reserved']) #rail-departures { display: block }
 #rail-hud[data-menu='departures'] :is(#rail-wallet, #rail-speed) { display: none }
 #rail-hud[data-menu='line'] #rail-map { display: block }
 #rail-hud[data-menu='line'] :is(#rail-wallet, #rail-speed) { display: none }

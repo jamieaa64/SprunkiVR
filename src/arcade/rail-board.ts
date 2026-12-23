@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
-import { callingAt, clock, connection, connectionStage, labels, routes, schedule } from './rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, interchange, labels, routes, schedule } from './rail-timetable.mjs'
 import type { service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
 
 type Trip = ReturnType<typeof service>
-export type Transfer = [number, number, number]
+export type Transfer = [number, number, number, number]
 
 const ink = '#11283e', white = '#f7f9ea', yellow = '#ffcf57', mint = '#7af3ce'
 function screen(width: number, height: number) {
@@ -54,20 +54,20 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
   bake(mount)
   const hit = vec()
   let last = ''
-  function update(trip: Trip, platform: Trip, now: number, transfers: Transfer[], expanded: boolean) {
+  function update(trip: Trip, platform: Trip, now: number, transfers: Transfer[], expanded: boolean, riding = false) {
     const { station, z, onward, opposite } = callingAt(platform)
     bank.position.z = z
     bank.visible = Math.abs(z) < 205
     if (!bank.visible && !expanded) return
     const { line } = platform
     const id = routes.indexOf(line)
-    const key = [id, station, onward, opposite, trip.stage, trip.away, Math.floor(now), expanded, transfers.length].join('/')
+    const key = [id, station, onward, opposite, trip.stage, trip.away, Math.floor(now), expanded, transfers.length, riding].join('/')
     if (key === last) return
     last = key
     const train = schedule(line, Math.floor(now))
     const { status, departure, period } = train
     const here = line.stations[station], next = line.stations[opposite]
-    const own = trip.detached ? (trip.next === station ? 'On approach' : 'On route') :
+    const own = riding ? (trip.station === station && !trip.detached ? 'Parked' : 'Away') : trip.detached ? (trip.next === station ? 'On approach' : 'On route') :
       trip.station !== station ? 'Arriving' : trip.stage === 'running' ? 'Departed' :
         trip.stage === 'leaving' ? 'Alighting' : trip.stage === 'closing' || trip.stage === 'ready' ? 'Ready' :
           trip.door ? 'Boarding' : 'At platform'
@@ -91,7 +91,7 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     text('NEXT STOP', 260, 143, 27, mint, 290)
     text('PLATFORM', 614, 143, 27, mint, 155)
     text('STATUS', 786, 143, 27, mint, 206)
-    const rows = [['Your train', line.stations[onward], '1', own],
+    const rows = [['Your train', riding ? line.stations[trip.station] : line.stations[onward], '1', own],
       [clock(departure), next, '2', status], [clock(departure + period), next, '2', 'On time']]
     rows.forEach(([when, stop, side, state], i) => {
       const y = 211 + i * 77
@@ -101,21 +101,25 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
       text(side, 668, y, 42, mint, 60)
       text(state, 786, y, 39, yellow, 201)
     })
-    const transfer = transfers.find(([from]) => from === id) ??
-      transfers.find(([from, , start]) => connection(from, start).to === id)
+    const transfer = transfers.find(([from, , start, stop]) => {
+      const c = connection(from, start, stop)
+      return c.to === id && ((station === c.platform && now < c.departure) ||
+        (station === c.target && now >= c.departure))
+    }) ?? transfers.find(([from, , , stop]) => from === id && stop === station)
     let detail: string, sub: string
     if (transfer) {
-      const [from, actor, start] = transfer
-      const c = connection(from, start)
-      detail = pack.cards[actor].name + '  →  ' + c.destination + '  ·  ' + connectionStage(from, start, now)
-      sub = 'Central  ·  ' + labels[c.to] + '  ·  ' + clock(c.departure) + '  →  ' + clock(c.arrival)
+      const [from, actor, start, stop] = transfer
+      const c = connection(from, start, stop)
+      detail = pack.cards[actor].name + '  →  ' + c.destination + '  ·  ' + connectionStage(from, start, now, stop)
+      sub = routes[c.to].stations[c.platform] + '  ·  ' + labels[c.to] + '  ·  ' + clock(c.departure) + '  →  ' + clock(c.arrival)
     } else if (station === 0) {
       detail = 'Change at Central'
       sub = routes.map((r, i) => i === id ? '' : labels[i] + ' ' + clock(schedule(r, now).departure))
         .filter(Boolean).join('     ')
     } else {
-      detail = labels[id] + '  ·  ' + here
-      sub = 'Change at Sprunki Central for ' + labels.filter((_, i) => i !== id).join('  ·  ')
+      const [to, stop] = interchange(id, station)
+      detail = 'Walk to ' + routes[to].stations[stop] + '  ·  ' + labels[to]
+      sub = 'Platform 2  ·  ' + clock(schedule(routes[to], now).departure)
     }
     text(detail, 32, 452, 40, mint, 960)
     text(sub, 32, 511, 35, white, 960)

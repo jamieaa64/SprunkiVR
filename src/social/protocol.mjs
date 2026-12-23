@@ -218,7 +218,9 @@ export function validMessage(m, sender) {
       return keys(m, 'moves') && validMoves(m.moves)
     case 'rail':
       return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
-        keys(m, 'kind', 'data', 'clock') && validRailClock(m.clock))) && railMessage(m.kind, m.data, host)
+        validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock') ||
+          (keys(m, 'kind', 'data', 'clock', 'ride') && Number.isInteger(m.ride) &&
+            m.ride >= 0 && m.ride < (m.data?.[0] === false ? 16 : 8))))) && railMessage(m.kind, m.data, host)
     case 'play':
       if (m.mode === 'rail')
         return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&

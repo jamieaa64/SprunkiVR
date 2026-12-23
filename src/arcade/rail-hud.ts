@@ -69,6 +69,10 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['previous', 'next', 'back', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'ride') return label === 'Cancel ride' ? 'back' : 'board'
+  if (key === 'finishRide') return 'rejoin'
+  if (key === 'alight') return label === 'Cancel stop' ? 'back' : 'exitTrain'
+  if (key === 'walkway') return 'transfer'
   if (key === 'trains' || (key === 'apply' && label.startsWith('Drive'))) return 'depot'
   if (key === 'tune6') return 'horn'
   if (key === 'skyLift' && label.includes('Valley')) return 'lift'

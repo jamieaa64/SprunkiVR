@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
 import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
-import { rear, spacing } from './rail-walk.mjs'
+import { passengerLevel, rear, spacing } from './rail-walk.mjs'
 import { carriage } from './rail-car'
-import { callingAt, clamp01, connection, dwell, schedule } from './rail-timetable.mjs'
+import { callingAt, clamp01, connection, dwell, schedule, throughActor } from './rail-timetable.mjs'
 import type { Transfer } from './rail-board'
 
 type Trip = ReturnType<typeof service>
@@ -48,16 +48,39 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     const root = group(world)
     return { root, draw: carriage(root, i) }
   }))
-  const commuters = [2, 7, 11, 15].map(id => {
+  const commuters = [-1, 7, -1, 15].map(id => {
     const root = group(world)
-    root.add(visitor(pack, id))
-    if (id === 11) root.add(visitor(pack, 8))
+    if (id >= 0) root.add(visitor(pack, id))
     return root
   })
+  const regulars = new Map<number, T.Group>()
+  const vehicles = trains.map(pair => pair.map(c => c.root))
   const changing = group(world)
   const figures = new Map<number, T.Group>()
   let card = -1
-  return (trip: Trip, time: number, transfers: Transfer[]) => {
+  const levels = Array<number>(pack.bossIndex).fill(-1)
+  const centre = vec(), hit = vec(), sphere = new T.Sphere(centre, 0.4)
+  const occupants = [...commuters, changing]
+  const actors = [-1, 7, -1, 15, -1]
+  const stops = ['', '', '', '', '']
+  function nearby(eye: T.Vector3, ray?: T.Ray) {
+    levels.fill(-1)
+    let name = '', nearest = 5
+    for (const [i, root] of occupants.entries()) {
+      if (!root.visible || !root.parent!.visible) continue
+      centre.copy(root.position)
+      if (root.parent !== world) centre.applyMatrix4(root.parent!.matrix)
+      centre.y += 0.51
+      const actor = actors[i]
+      levels[actor] = passengerLevel(centre.distanceTo(eye))
+      if (ray?.intersectSphere(sphere, hit) && hit.distanceTo(eye) < nearest) {
+        nearest = hit.distanceTo(eye)
+        name = pack.cards[actor].name + ' → ' + stops[i]
+      }
+    }
+    return name
+  }
+  function update(trip: Trip, time: number, transfers: Transfer[], aboardService = false) {
     const { line, distance, leg } = trip
     const { phase, cycle, distance: progress, index, doors } = schedule(line, time)
     const sky = line === skyrailLine, gap = sky ? 3.8 : 3
@@ -67,44 +90,60 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
       p.visible = Math.abs(p.position.z) < 214
     }
     for (const cars of trains) for (const car of cars) car.root.visible = false
-    const { z, opposite, station } = callingAt(trip)
-    const approach = phase > dwell && progress > line.span / 2
-    const serviceAtStop = Number(distance > line.span / 2) + Number(approach)
+    const { z, opposite, station, onward } = callingAt(trip)
+    const approach = phase >= dwell && progress > line.span / 2
+    const serviceAtStop = aboardService ? Number(phase >= dwell) :
+      Number(distance > line.span / 2) + Number(approach)
     let nearest = Infinity
     for (let k = 0; k <= 2; k++) {
       const front = distance + rear + progress - k * line.span
       if (front < -212 || front > 226) continue
       nearest = Math.min(nearest, Math.abs(front - rear * 0.75))
       const variant = (cycle + leg + k + 2) % 2
+      const destination = k === serviceAtStop ? opposite :
+        line.calls[(leg + k + line.calls.length - 1) % line.calls.length]
       for (const [i, car] of trains[variant].entries()) {
         const local = front - spacing * i, s = distance - local
         car.root.visible = true
         car.root.position.set(track(s), 0, local)
         car.root.rotation.y = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
-        car.draw(doors, true, colours[index][variant], styles[index][variant], false, line.stations[opposite], 2)
+        car.root.updateMatrix()
+        car.draw(doors, true, colours[index][variant], styles[index][variant], false, line.stations[destination], 2)
       }
     }
 
     const nearby = Math.abs(z) < 80
     const cars = trains[(cycle + leg + serviceAtStop + 2) % 2]
+    const arrivalCycle = cycle + Number(approach)
     for (const [i, rider] of commuters.entries()) {
-      if (i === 2) {
-        rider.children[0].visible = index === 0
-        rider.children[1].visible = index !== 0
-      }
-      const boarding = i < 2
+      // The same two riders stay seated through the approach, then get off.
+      const boarding = (i < 2) === (arrivalCycle % 2 === 0)
+      const target = boarding ? opposite : station
       const coach = i % 2
+      stops[i] = line.stations[target]
+      if (!coach) {
+        const n = arrivalCycle + Number(boarding)
+        const actor = throughActor(index, n)
+        if (actor !== actors[i]) {
+          if (!regulars.has(actor)) regulars.set(actor, visitor(pack, actor))
+          rider.clear()
+          rider.add(regulars.get(actor)!)
+          actors[i] = actor
+        }
+        if (target === (n + index) % line.stations.length)
+          stops[i] += ' → ' + connection(index, time, target).destination
+      }
       const elapsed = phase - coach * 0.55
       const moving = boarding ? clamp01((elapsed - 5.1) / 3.6) : 1 - clamp01((elapsed - 1) / 3.2)
       const waiting = approach || (boarding && moving === 0)
       const riding = boarding ? !approach && moving > 0 : approach || moving > 0
       const parent = riding ? cars[coach].root : world
       if (rider.parent !== parent) parent.add(rider)
-      rider.visible = nearby && (boarding || approach || elapsed < 7)
+      rider.visible = (nearby || (riding && aboardService)) && (boarding || approach || elapsed < 7)
       if (!rider.visible) continue
       if (riding) {
-        walk(rider, approach && !boarding ? 1 : moving, time, boarding ? 1 : -1)
-        if (!boarding && moving < 0.5) rider.rotation.y = 1.57
+        walk(rider, approach && !boarding ? 1 : moving, time, i < 2 ? 1 : -1)
+        if (!approach && !boarding && moving < 0.5) rider.rotation.y = 1.57
       } else {
         const exit = waiting ? 0 : elapsed - 4.2
         rider.position.set(-gap - 1.82, 0.4 + 0.024 * Math.sin(time * 5 + i),
@@ -116,28 +155,44 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     }
 
     changing.visible = false
-    for (const [from, actor, start] of transfers) {
-      const { to, departure, arrival } = connection(from, start)
-      if (to !== index || !nearby || time < start + 8 || time >= arrival + 6) continue
+    for (const [from, actor, start, stop] of transfers) {
+      const { to, platform, target, destination, departure, arrival } = connection(from, start, stop)
+      if (to !== index || time < start + 8 || time >= arrival + 6) continue
+      const board = station === platform && time < departure
+      const moving = time >= departure && time < arrival
+      const arriving = station === target && time >= arrival
+      const sameLeg = approach ? station === target && onward === platform : station === platform && opposite === target
+      if (!board && !arriving && !(moving && sameLeg)) continue
+      if (!nearby && !(aboardService && moving)) continue
+      if (board && time >= departure - 6 && opposite !== target) continue
+      actors[4] = actor
+      stops[4] = destination
       if (card !== actor) {
         card = actor
         changing.clear()
         if (!figures.has(actor)) figures.set(actor, visitor(pack, actor))
         changing.add(figures.get(actor)!)
       }
-      const board = station === 0 && time < departure + 12
-      const exit = station === 1 && time >= arrival - 12
-      if (!board && !exit) continue
-      const t = board ? (time - departure + 6) / 4 : 1 - (time - arrival - 1.2) / 3.7
+      const t = moving ? 1 : board ? (time - departure + 6) / 4 : 1 - (time - arrival - 1.2) / 3.7
       const parent = t > 0 ? cars[0].root : world
       if (changing.parent !== parent) parent.add(changing)
       changing.visible = true
-      if (t > 0) walk(changing, t, time, -1)
-      else {
+      if (t > 0) {
+        walk(changing, t, time, -1)
+        changing.position.z += 1.35 * T.MathUtils.smoothstep(t, 0.5, 1)
+      } else {
         changing.position.set(-gap - 2.14, 0.4, z + rear - 1.33)
         changing.rotation.y = 1.5
       }
+      break
     }
     return nearest
+  }
+  return {
+    update,
+    cars: (id: number) => vehicles[id % 2],
+    style: (line: number, id: number) => styles[line][id % 2],
+    greet: (ray: T.Ray) => nearby(ray.origin, ray),
+    music(eye: T.Vector3) { nearby(eye); return levels },
   }
 }
