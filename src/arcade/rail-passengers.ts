@@ -113,7 +113,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
       const arrival = ['arrived', 'opening', 'leaving'].includes(trip.stage) && trip.bonus > 0
       const stop = arrival || a.place === 'exit' ? trip.station : trip.next
-      return selected.name + ' waves back! → ' + onward(stop, !selected.row && !selected.seat)
+      return selected.name + ' → ' + onward(stop, !selected.row && !selected.seat)
     }
     return friends.greet(ray)
   }

@@ -94,7 +94,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   let cabDoor = false, slide = 0, wasAuto = false
   const platforms = network()
   world.add(diagram.floating)
-  const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, () => action('apply'))
+  const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, action)
   const inputs = railInput(controls, action)
   const swipe = walkingSwipe()
   const highlight = railFocus(hud.focus)
@@ -139,7 +139,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (!band.muted && spoken) pa?.announce(lineNumber(), stop, arriving)
   }
   let stopHorn: (() => void) | undefined
-  let message = '', until = 0
+  let message = '', until = 0, destinationHint = '', destinationUntil = 0
   let snapped = false, head = 0
   let waitForNeutral = false
   let lever = false, notch = 0, pending = '', movement = 0
@@ -371,6 +371,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (showFork()) list.push(...arrows())
     }
     list.push(['line', 'Map & depot'])
+    if (synced) list.push(['yard', depotTitle])
     if (paired) list.push(['wave', 'Wave to ' + other, time < waveUntil])
     list.push(['options', 'Settings'])
     if (dev()) list.push(['cheats', 'Cheats ▸'])
@@ -457,6 +458,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (!canRide()) return paired ? 'Both players must be on the platform' : 'Step onto the platform to ride'
       return 'Ride the next service · Your own train stays here'
     }
+    if (!menu && time < destinationUntil) return destinationHint
     if (ride && menu === 'line') return 'Platform 2 · ' + labels[lineNumber()]
     if (ride && !menu) {
       if (mode === 'walk') return '0' + (coach() + 1) + ' · Gold seats · ' + (coach() ? 'Forward to 01' : 'Back to 02')
@@ -501,9 +503,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         'Choose a gold seat or the cab door · Walk back for more seats'
     if (showTablet()) return ''
     if (view) return 'Tap the scenery to return to ' + (mode === 'drive' ? 'the cab' : 'your seat')
-    if (mode === 'seat' && driver() === other) return other + ' is driving · Tap the aisle to get up'
-    if (mode === 'seat') return (trip.automatic ? 'Drag to look around' : 'Auto drives for you') + ' · Tap the aisle to get up'
-    if (time < seatedAt + 3.5) return 'Tap the windscreen to leave the cab'
+    if (mode === 'seat') return time < seatedAt + 3.5 ? 'Tap × to leave your seat' : ''
     if (trip.automatic) return 'Autopilot is driving · Move the lever to take over'
     if (trip.stage === 'boarding' || trip.stage === 'leaving') return 'Wait for passengers to finish boarding'
     if (trip.stage === 'boarded') return 'Close the doors to depart'
@@ -514,6 +514,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   }
   function change(next: Mode, nextView = 0) {
     if (next !== mode) {
+      destinationUntil = 0
       waitForNeutral = next !== 'walk'
       notch = 0
       seatedAt = time
@@ -561,9 +562,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   }
   function greet() {
     if (hall() || passage >= 0) return false
-    const name = ride ? passing.greet(aim) : crowd.greet(aim, trip)
-    if (name) flash(name)
-    return !!name
+    const destination = ride ? passing.greet(aim) : crowd.greet(aim, trip)
+    if (typeof destination === 'string' && destination) {
+      destinationHint = destination
+      destinationUntil = time + 2.5
+    }
+    return !!destination
   }
   function context() {
     return contextAction(mode, hall(), aboard(), open(), trip)
@@ -685,6 +689,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   function action(key: string): void {
     if (visit.busy || visit.activity) return visit.action(key)
     if (key === 'monitor') return
+    if (key === 'yard') key = run ? 'trains' : 'depot'
     if (key === 'turn') {
       if (mode === 'walk' && !menu && !stairs && !reserved) {
         yaw = angle(yaw + Math.PI)
@@ -1256,7 +1261,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     get station() { return visit.counter },
     get sky() { return visit.activity ? visit.counter ? '#ffe5bd' : '#77d9ff' : below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return visit.activity ? visit.title : who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
-    get help() { return 'At Sprunki Central open Map & depot → Station shops or tap Help wanted at either counter. In solo play choose Drive in City to visit your saved tracks. ' + (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Tap Change above a station terminal to walk to the connecting line. Tap a platform board or open Map & depot → Departures. Choose Ride to wait on Platform 2 and board automatically. Move or tap the aisle to stand. Tap a gold seat, or press Space. Choose Next stop to get off automatically, or stay aboard. Use the map to return to your own platform. While walking, swipe to look or use Q and E. Tap the U-turn arrow or press Z to face the other way. Tap objects to interact. Open the doors, board and select a gold seat or the cab door. Tap × to leave your seat or the exit icon to leave the cab. When driving, use the tablet in any camera view outside the cab. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
+    get help() { return 'At Sprunki Central open Map & depot → Station shops or tap Help wanted at either counter. In solo play choose Drive in City to visit your saved tracks. ' + (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Tap Change above a station terminal to walk to the connecting line. Tap a platform board or open Map & depot → Departures. Choose Ride to wait on Platform 2 and board automatically. Move or tap the aisle to stand. Tap a gold seat, or press Space. Choose Next stop to get off automatically, or stay aboard. Use the map to return to your own platform. While walking, swipe to look or use Q and E. Tap the U-turn arrow or press Z to face the other way. Tap objects to interact. Open the doors, board and select a gold seat or the cab door. Use the bottom-right × to leave your seat or the arrow to leave the cab. The twin trains beside the map open the depot. When driving, use the tablet in any camera view outside the cab. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
     controls, status, action, receive,
     music(stop) {
       const now = band.effectsOutput?.context.currentTime
@@ -1476,8 +1481,6 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
             const from = lineNumber()
             transfers = transfers.filter(row => row[0] !== from)
             transfers.unshift([from, actor, railwayTime, trip.station])
-            const link = connection(from, railwayTime, trip.station)
-            flash(pack.cards[actor].name + ' → ' + labels[link.to] + ' · ' + clock(link.departure))
           }
         }
         if (transfers.length) transfers = transfers.filter(([from, , start, stop]) => railwayTime < connection(from, start, stop).arrival + 8)

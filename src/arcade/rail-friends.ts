@@ -27,7 +27,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     const gesture = crowdGestures(body, card.color, card.id)
     root.name = 'Platform · ' + card.name
     root.visible = false
-    return { root, gesture, name: card.name, index }
+    return { root, gesture, index }
   }
   type Friend = ReturnType<typeof make>
   const figures = new Map<number, Friend>()
@@ -103,7 +103,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     viewer.copy(ray.origin)
     selected = target
     elapsed = 0
-    return visitors[target].name + ' waves back! · With ' + visitors[target ^ 1].name
+    return true
   }
   function music(eye: T.Vector3, levels: number[]) {
     for (const { root, index } of visitors) {

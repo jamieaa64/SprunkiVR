@@ -165,7 +165,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         button.id = 'tool-' + id
         // Wait for release before opening the depot. A touch click can
         // otherwise land on the newly created purchase button below it.
-        const onClick = mode === 'rail' && (id === 'apply' || id === 'depot')
+        const onClick = mode === 'rail' && (id === 'apply' || id === 'depot' || id === 'yard')
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return

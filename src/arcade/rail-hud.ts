@@ -31,7 +31,8 @@ export const glyph: Record<string, string> = {
   faster: 'M5 11l7-6 7 6M5 19l7-6 7 6',
   fastest: 'M5 8l7-5 7 5M5 15l7-5 7 5M5 22l7-5 7 5',
   doors: 'M5 4h14v16H5zM12 4v16M9 12H2l3-3m-3 3 3 3m10-3h7l-3-3m3 3-3 3',
-  cameras: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  cameras: 'M3 10h13v9H3zM16 13l6-3v9l-6-3M9 6.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M16 6.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19v3',
+  yard: 'M1 8l11-6 11 6M2 8v10m20-10v10M5 17v-6q0-2 3-2t3 2v6zM13 17v-6q0-2 3-2t3 2v6zM5 13h6m2 0h6M7 17l-2 4m4-4 2 4m4-4-2 4m4-4 2 4',
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
   rejoin: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
   board: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
@@ -71,7 +72,7 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['previous', 'next', 'back', 'turn', 'stand', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
   if (key === 'stand' && label === 'Leave seat') return 'back'
@@ -101,6 +102,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
     svg.setAttribute('aria-hidden', 'true')
     const shape = document.createElementNS(svg.namespaceURI, 'path')
     shape.setAttribute('d', path)
+    if (key === 'cameras') shape.setAttribute('transform', 'rotate(-15 12 12)')
     svg.append(shape)
     el.append(svg)
   }
@@ -110,7 +112,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'turn', 'stand'].includes(key)
+  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
@@ -132,6 +134,11 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
     const size = iconOnly(key) ? Math.min(62, w - 12) : 41
     c.translate(x + (w - size) / 2, iconOnly(key) ? 176 - size / 2 : 135)
     c.scale(size / 24, size / 24)
+    if (key === 'cameras') {
+      c.translate(12, 12)
+      c.rotate(-Math.PI / 12)
+      c.translate(-12, -12)
+    }
     c.lineJoin = c.lineCap = 'round'
     c.lineWidth = 2
     c.stroke(new Path2D(path))
@@ -171,7 +178,26 @@ type HudState = {
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
 }
 
-export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, purchase: () => void) {
+export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, action: (key: string) => void) {
+  const nav = document.querySelector('header nav')!
+  const settings = document.createElement('button')
+  settings.id = 'rail-settings'
+  railButton(settings, 'options', 'Rail settings')
+  settings.onclick = () => action('options')
+  const fold = document.createElement('button')
+  fold.id = 'rail-fold'
+  fold.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>'
+  function expand(open: boolean) {
+    fold.setAttribute('aria-expanded', String(open))
+    fold.title = open ? 'Hide top menu' : 'Show top menu'
+    fold.setAttribute('aria-label', fold.title)
+  }
+  expand(true)
+  fold.onclick = () => expand(fold.getAttribute('aria-expanded') !== 'true')
+  // Keep Space available for boarding after a tap. Tab and keyboard
+  // activation still work for players navigating the toolbar itself.
+  for (const button of [settings, fold]) button.onpointerdown = e => e.preventDefault()
+  nav.append(settings, fold)
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
@@ -200,7 +226,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const lock = el.querySelector<HTMLButtonElement>('#rail-lock')!
   const price = lock.querySelector('b')!
   lock.disabled = role === 'Guest'
-  lock.onclick = purchase
+  lock.onclick = () => action('apply')
   const train = el.querySelector('#rail-offer strong')!
   const paint = el.querySelector('#rail-offer span')!
   const stats = el.querySelector('#rail-offer small')!
@@ -296,6 +322,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       if (el.dataset.mode !== mode) el.dataset.mode = mode
       if (el.dataset.menu !== menu) el.dataset.menu = menu
     },
-    close: () => el.remove(),
+    close() {
+      settings.remove()
+      fold.remove()
+      el.remove()
+    },
   }
 }

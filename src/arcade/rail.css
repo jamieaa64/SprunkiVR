@@ -43,10 +43,12 @@ body[data-game='rail']:not(.picking) #game-bar {
   padding: 7px 12px;
 }
 #rail-wallet {
-  right: 2.5vw;
-  top: calc(var(--rail-top) + var(--rail-step));
+  right: var(--rail-edge);
+  top: calc(var(--rail-top) + var(--rail-size) / 2);
+  transform: translateY(-50%);
   font-size: clamp(16px, 1.5vw, 22px);
 }
+body:has(#tool-cameras) #rail-wallet { right: calc(var(--rail-edge) + var(--rail-step)) }
 #rail-role {
   color: #74ebd3;
   font-size: 12px;
@@ -197,7 +199,34 @@ body[data-game='rail']:not(.picking) #tools {
   #rail-todo { top: 46%; width: min(390px, 66vw) }
 }
 
-/* The shortcut row sits between the launcher controls and wallet. */
+/* Rail borrows the launcher row while playing. The same settings action
+   remains on the tracked strip and in the controller action order. */
+.picking :is(#rail-fold, #rail-settings),
+[data-game='rail'] #tools #tool-options,
+body:not(:has(#tool-options)) #rail-settings,
+body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
+#rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
+body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]) {
+  outline: 4px solid #ffb72e;
+}
+@media (max-width: 720px), (max-height: 580px) {
+  body[data-game='rail']:not(.picking) header { padding-top: max(2.2vh, env(safe-area-inset-top)) }
+  body[data-game='rail']:not(.picking) nav { gap: 5px }
+  body[data-game='rail']:not(.picking) #vr { width: 38px; padding: 0; font-size: 0; gap: 0 }
+  body[data-game='rail']:not(.picking) #vr svg { display: block; width: 22px }
+}
+@media (max-width: 500px) {
+  body[data-game='rail']:not(.picking) #game-bar {
+    max-width: min(49vw, 100vw - 235px);
+    padding: 6px 8px;
+    line-height: 1.12;
+  }
+}
+@media (max-width: 410px) {
+  body[data-game='rail']:not(.picking) #game-bar { max-width: calc(100vw - 211px) }
+  body[data-game='rail']:not(.picking) #vr { width: 32px }
+}
+
 [data-game='rail'] {
   --rail-size: clamp(44px, 5vw, 54px);
   --rail-top: calc(max(2.2vh, env(safe-area-inset-top)) + 66px);
@@ -215,18 +244,38 @@ body[data-game='rail']:not(.picking) #tools {
   padding: 0;
 }
 [data-game='rail'] #tools .rail-shortcut svg { width: 55%; height: 55% }
-[data-game='rail'] #tool-options { right: var(--rail-edge) }
-[data-game='rail'] #tools :is(#tool-stand, #tool-turn) {
+[data-game='rail'] #tools #tool-yard {
   left: calc(2.3vw + var(--rail-step));
+  top: var(--rail-left-top);
+  background: #94e5ff;
+}
+[data-game='rail'] #tools #tool-yard svg { width: 70%; height: 70%; stroke-width: 1.55 }
+[data-game='rail'] #tools #tool-turn {
+  left: calc(2.3vw + 2 * var(--rail-step));
   top: var(--rail-left-top);
   background: #ffddaf;
 }
+[data-game='rail'] #tools:not(:has(#tool-yard)) #tool-turn { left: calc(2.3vw + var(--rail-step)) }
+[data-game='rail'] #tools #tool-stand {
+  top: auto;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: var(--rail-edge);
+  width: calc(var(--rail-size) + 8px);
+  height: calc(var(--rail-size) + 8px);
+  border-radius: 50%;
+  background: #c33743;
+  color: white;
+  border: 3px solid white;
+  box-shadow: 0 3px 0 2px #162d46, 0 5px 14px #162d4655;
+}
+[data-game='rail'] #tools #tool-stand svg { width: 63%; height: 63%; stroke-width: 2.6 }
+body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge) + var(--rail-step) + 10px)) }
 #rail-hud[data-menu='market'] #rail-wallet,
 #rail-hud[data-menu='options'] #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
 #rail-tablet {
   position: absolute;
   right: var(--rail-edge);
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--rail-step) + 12px);
   height: var(--tablet-height);
   width: calc(var(--tablet-height) * 5 / 7);
   filter: drop-shadow(0 5px 8px #07142555);
@@ -265,19 +314,19 @@ body[data-game='rail']:not(.picking) #tools {
   [data-game='rail'] #tools:has(#tool-line):has(#tool-stand) :is(#tool-tunnel,#tool-village) { min-width: 120px }
 }
 [data-game='rail'] #tool-depot { background: #b3f0ff }
+[data-game='rail'] #tools #tool-cameras svg { width: 67%; height: 67%; stroke-width: 1.8 }
 [data-game='rail'] #tool-cameras {
-  right: calc(var(--rail-edge) + var(--rail-step));
+  right: var(--rail-edge);
   color: white;
   background: #6543d3;
 }
-[data-game='rail'] #tool-cheats {
-  right: calc(var(--rail-edge) + var(--rail-step));
+[data-game='rail'] #tools :is(#tool-cheats, #tool-wave) {
+  top: calc(var(--rail-top) + var(--rail-step));
+  right: var(--rail-edge);
   background: #ffde79;
 }
-[data-game='rail'] #tools:has(#tool-cameras) #tool-cheats {
-  right: calc(var(--rail-edge) + var(--rail-step) * 2);
-}
-[data-game='rail'] #tools #tool-cheats[aria-expanded=true] { right: var(--rail-edge) }
+[data-game='rail'] #tools #tool-cheats[aria-expanded=true] { top: var(--rail-top) }
+#rail-hud[data-menu='cheats'] #rail-wallet { display: none }
 body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort)) {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -476,9 +525,9 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   #rail-hud[data-menu='depot'] #rail-tips { top: calc(2.2vh + 53px) }
 }
 @media (max-width: 360px) {
-  body[data-game='rail']:not(.picking) #game-bar { max-width: 44vw }
-  [data-game='rail'] #vr { padding: 0 6px }
-  [data-game='rail'] nav { gap: 4px }
+  body[data-game='rail']:not(.picking) nav { gap: 4px }
+  body[data-game='rail']:not(.picking) #game-bar { font-size: 12px; padding: 4px 5px }
+  #rail-role { line-height: 1 }
 }
 @media (max-height: 640px) and (min-height: 511px) and (min-width: 541px) {
   [data-game='rail'] { --rail-size: 41px }
@@ -530,17 +579,10 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 [data-game='rail'] #tools #tool-lift { background: #ffe5a4 }
 #rail-hud[data-mode='hall'] #rail-speed { display: none }
 
-[data-game='rail'] #tool-wave {
-  right: calc(var(--rail-edge) + var(--rail-step));
-  background: #ffda81;
-}
-[data-game='rail'] #tools:has(#tool-cameras) #tool-wave {
-  right: calc(var(--rail-edge) + var(--rail-step) * 2);
-}
 #rail-partner {
   position: absolute;
-  right: var(--rail-edge);
-  top: calc(var(--rail-top) + 2 * var(--rail-step));
+  right: calc(var(--rail-edge) + var(--rail-step));
+  top: calc(var(--rail-top) + var(--rail-step) + 5px);
   border-radius: 10px;
   background: #162d46ed;
   color: #ffde84;
@@ -550,9 +592,23 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 #rail-hud:not([data-menu='']) #rail-partner { display: none }
 [data-game='rail'] #tool-wave[aria-pressed=true] { background: #75ebce }
 
+/* Short screens have space beside the exit, but little above it. */
+@media (max-height: 490px) {
+  #rail-tablet {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: calc(var(--rail-edge) + var(--rail-step) + 12px);
+  }
+  body[data-game='rail']:not(.picking):has(#rail-tablet:not([hidden])) #tools {
+    right: calc(var(--rail-edge) + var(--tablet-height) * 5 / 7 + var(--rail-step) + 20px);
+  }
+}
+@media (max-width: 410px) {
+  #rail-wallet:has(#rail-role) { padding: 4px 6px; gap: 4px; font-size: 13px }
+  #rail-role { font-size: 10px }
+}
 /* The destination board only opens at a platform. Its stops double as
    ordinary action buttons for keyboard, touch and controller focus. */
-body:has(#rail-hud[data-outside='true']) #tools :is(#tool-line, #tool-turn) {
+body:has(#rail-hud[data-outside='true']) #tools :is(#tool-line, #tool-yard, #tool-turn) {
   top: calc(max(2.2vh, env(safe-area-inset-top)) + 73px);
 }
 #rail-hud[data-outside='true'] #rail-speed,
