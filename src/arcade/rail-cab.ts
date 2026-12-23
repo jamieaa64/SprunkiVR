@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
+import { inspectorKit } from './rail-kit'
 import { instruments } from './rail-instruments'
 import type { service } from './valley.mjs'
 import { step, type PanelArt } from './rail-panel'
@@ -79,6 +80,16 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   if (coach > 0) sign(train, '↑  CAB  ·  01', 0, 1.99, -3.88, 1.14, 0.19)
   const nextCoach = coach < coaches.length - 1 ?
     sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI) : undefined
+  const kit = coach === 0 ? inspectorKit(train) : undefined
+  if (kit) {
+    kit.position.set(0.72, 1.48, -2.05)
+    box(trim, '#332640', 0.72, 1.54, -2.192, 0.47, 0.88, 0.05)
+    target('inspector', 0.72, 1.54, -2.053, 0.44, 0.74, 0.25)
+  }
+  const signal: T.Mesh = disk(train, '#ff7435', 0.781, 1.25, -0.78, 0.164, 0.034)
+  signal.rotation.z = Math.PI / 2
+  signal.material = new T.MeshBasicMaterial({ color: '#ff613a' })
+  signal.visible = false
   const update = coach === 0 ? driver(train, trim, art, target) : undefined
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
@@ -90,6 +101,13 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
         if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
         if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
         const distance = hit.distanceTo(ray.origin)
+        // The tall seat hit area extends above its backrest. Aiming at the
+        // visible kit directly behind it should pick up the kit instead.
+        if (item.key === 'inspector' && kit?.visible && key !== 'doors') {
+          bounds?.copy(item.box)
+          return item.key
+        }
+        if (item.key === 'inspector') continue
         if (distance < closest) {
           closest = distance
           key = item.key
@@ -101,7 +119,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
     notch(ray: T.Ray) {
       return ray.intersectPlane(plane, hit) ? Math.round(clamp((hit.y - neutral) / step, -2, 3)) : undefined
     },
-    nextCoach, update,
+    nextCoach, update, kit, signal,
   }
 }
 
@@ -194,8 +212,8 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     }
     warning.visible = warn
     open.visible = !warn && trip.door === 1
-    shut.visible = trip.door === 0
-    moving.visible = trip.door > 0 && trip.door < 1
+    shut.visible = !warn && trip.door === 0
+    moving.visible = !warn && trip.door > 0 && trip.door < 1
     lit.visible = lights
     dark.visible = !lights
     door.scale.x = 1 - slide * 0.975

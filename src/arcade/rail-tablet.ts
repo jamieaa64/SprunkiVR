@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, vec } from './common'
-import type { PanelArt } from './rail-panel'
+import { stoppingGuide, type PanelArt } from './rail-panel'
 
 // Share one face between the accessible screen controls and the tracked
 // surface. Coordinates below are in the tablet's 160 by 224 design space.
@@ -62,9 +62,9 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
   const ray = new T.Ray(), inverse = new T.Matrix4(), hit = vec()
   const plane = new T.Plane(vec(0, 0, 1))
   let last = ''
-  function paint(notch: number, door: number, lights: boolean, auto: boolean, steam: boolean, warn: boolean) {
+  function paint(notch: number, door: number, lights: boolean, auto: boolean, steam: boolean, warn: boolean, inspector: boolean, margin?: number) {
     const state = door === 1 ? 'open' : door === 0 ? 'shut' : 'doors'
-    const id = [notch, state, lights, auto, steam, warn].join('/')
+    const id = [notch, state, lights, auto, steam, warn, inspector, margin].join('/')
     if (last === id) return
     last = id
     const rect = (x: number, y: number, w: number, h: number, r: number, colour: string) => {
@@ -78,7 +78,7 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
     rect(3, 3, 154, 216, 18, '#667a8b')
     rect(5, 5, 150, 212, 16, '#203347')
     const faces = ['horn', warn ? 'warning' : state, lights ? 'lights' : 'dark', auto ? 'pilot' : 'manual']
-    const labels = [steam ? 'Whistle' : 'Horn', warn ? 'Doors open · Close to depart' : 'Doors ' + (state === 'doors' ? 'moving' : state === 'open' ? 'open' : 'closed'),
+    const labels = [steam ? 'Whistle' : 'Horn', inspector ? 'Call inspector for doors' : warn ? 'Doors open · Close to depart' : 'Doors ' + (state === 'doors' ? 'moving' : state === 'open' ? 'open' : 'closed'),
       lights ? 'Lights on' : 'Lights off', auto ? 'Autopilot on' : 'Autopilot off']
     buttons.forEach((button, i) => {
       button.title = labels[i]
@@ -94,6 +94,7 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
     for (const x of [95, 101, 107]) rect(x, y - 5, 2, 9, 1, '#975322')
     slider.setAttribute('aria-valuenow', String(notch))
     slider.setAttribute('aria-valuetext', ['Hard brake', 'Brake', 'Neutral', 'Go', 'Faster', 'Very fast'][notch + 2])
+    if (margin !== undefined) stoppingGuide(c, margin, 80, 9, 122)
     texture.needsUpdate = true
   }
   return {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { inspectorKit } from './rail-kit'
 import { createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
@@ -90,10 +91,11 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
   badge.visible = true
   badge.scale.multiplyScalar(0.45)
   node.add(root, badge)
+  const kit = inspectorKit(root, true)
   root.scale.setScalar(1.38)
   const target = vec()
   let previous = '', stride = 0
-  return (pose: Pose, show: boolean, below: boolean, dt: number, time: number, coach?: T.Group) => {
+  return (pose: Pose, show: boolean, below: boolean, dt: number, time: number, coach?: T.Group, inspector = false) => {
     node.visible = show
     if (!show) { previous = ''; return }
     const [x, z, yaw, role, waving] = pose
@@ -117,7 +119,8 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     stride = T.MathUtils.damp(stride, target.distanceToSquared(node.position) > 0.001 ? 1 : 0, 12, dt)
     node.position.lerp(target, smoothing)
     root.rotation.y += angle(direction - root.rotation.y) * smoothing
-    badge.position.y = 1.25
+    kit.visible = inspector
+    badge.position.y = inspector ? 1.4 : 1.25
     animate(time, role === 'walk' ? stride * Math.sin(time * 11) : 0, waving, false, false, 0, seated)
   }
 }

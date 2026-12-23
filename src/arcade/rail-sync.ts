@@ -28,6 +28,7 @@ export function hostFrame(state: HostState): Message {
   if (run) data.push(run.frame(trip.money))
   return {
     type: 'rail', kind: 'frame', data,
+    ...(trip.duty.owner ? { duty: trip.duty.frame() } : {}),
     ...(ride !== undefined ? { ride, requested } : passage >= 0 ? { passage } : {}),
     clock: [Math.round(railwayTime * 1000), ...transfers.map(([from, actor, start, stop]) =>
       [from, actor, Math.round(start * 1000), stop])],
@@ -43,5 +44,5 @@ export function readHostFrame(message: Message) {
     clock = { time: ms / 1000, transfers: changes.map(([from, actor, start, stop = 0]) => [from, actor, start / 1000, stop]) }
   }
   return { line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame,
-    clock, service: message.ride, crossingAt: message.passage, requested: message.requested === true }
+    duty: message.duty as number[] | undefined, clock, service: message.ride, crossingAt: message.passage, requested: message.requested === true }
 }

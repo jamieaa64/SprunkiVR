@@ -8,6 +8,7 @@ const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
 export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const railActions = [
+  'takeKit', 'returnKit', ...Array.from({ length: 12 }, (_, seat) => 'check' + seat),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
   'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
@@ -19,6 +20,11 @@ const index = (v, max) => Number.isInteger(v) && number(v, 0, max)
 const flag = v => typeof v === 'boolean'
 const vector = (v, n) => Array.isArray(v) && v.length === n
 const yaw = a => number(a, -Math.PI, Math.PI)
+
+export function validDuty(a) {
+  return vector(a, 5) && index(a[0], 2) && index(a[1], 4095) && index(a[2], 4095) &&
+    index(a[3], 4095) && !(a[3] & ~a[2]) && index(a[4], 255)
+}
 
 function pose(p) {
   return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&

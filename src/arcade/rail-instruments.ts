@@ -3,6 +3,7 @@ import { bake, box, disk, group } from './common'
 import { steamPowered } from './rail-engines.mjs'
 import { cabAspect } from './rail-signalling.mjs'
 import { aspects } from './rail-signals'
+import { stoppingGuide } from './rail-panel'
 import { glyph } from './rail-hud'
 import { engine, fleet } from './rail-fleet.mjs'
 import { metres, type service } from './valley.mjs'
@@ -91,7 +92,8 @@ export function instruments(train: T.Group) {
     const step = remaining > 100 ? 10 : 1
     const metresLeft = Math.round(remaining / step) * step
     const aspect = cabAspect(trip)
-    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, !!trip.door, braking, aspect].join('/')
+    const margin = trip.guide
+    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, !!trip.door, braking, aspect, margin].join('/')
     if (key === last) return
     last = key
     const classic = analogue(id)
@@ -153,8 +155,9 @@ export function instruments(train: T.Group) {
     c.lineCap = c.lineJoin = 'round'
     c.stroke(automatic ? pilot : manual)
     c.restore()
-    text(stations[next], 192, 348, 55, '#fff8e4', 370)
-    const notice = trip.dock ? 'Dock' : braking === 'Stop' ? 'Brake' : braking ? '↓ ' + braking :
+    text(stations[next], 192, margin === undefined ? 348 : 330, margin === undefined ? 55 : 44, '#fff8e4', 370)
+    if (margin !== undefined) stoppingGuide(c, margin, 192, 355, 324)
+    const notice = trip.dock ? 'Dock' : margin !== undefined && margin <= 2 && mph > 0 ? 'Brake' : braking === 'Stop' ? 'Brake' : braking ? '↓ ' + braking :
       stage === 'boarding' ? 'Boarding' : stage === 'leaving' ? 'Alighting' : stage === 'docking' ? 'Docking' :
         trip.door ? 'Doors open' : Math.abs(metresLeft) + ' m' + (metresLeft < 0 ? ' past' : '')
     text(notice, 192, 421, 56, braking ? '#ff9965' : accent, 358)

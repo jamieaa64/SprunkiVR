@@ -1,3 +1,4 @@
+import { inspection } from './rail-inspection.mjs'
 import { relationships } from '../characters/catalog.mjs'
 import { handling, manualLimit, metres, perMph, stopDistance } from './rail-engines.mjs'
 export { metres }
@@ -133,6 +134,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   // A map jump leaves the service running. Its platform stays fixed while
   // the actual train is out on the line. Rejoin it or wait for its return.
   let away = -1
+  const duty = inspection()
   let automatic = false, dwell = 0, express = false
   function credit(amount) {
     wallet.balance = Math.min(999999, wallet.balance + amount)
@@ -174,6 +176,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     leg += (calls.length + index - leg % calls.length) % calls.length || calls.length
     station = id
     arriving = false
+    duty.reset()
     run?.resetTrip(leg)
     route = alternate ? 1 : -1
     resetDoors()
@@ -234,6 +237,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   // down before the speed restriction, then approach the stop at walking pace.
   function pilot(dt) {
     if (stage === 'waiting' || stage === 'arrived' || stage === 'boarded') {
+      if (duty.owner) { dwell = 0; return 0 }
       dwell += dt
       if (dwell >= (stage === 'boarded' ? 3 : 0.85)) action('doors')
       return 0
@@ -257,6 +261,11 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     )
     return Math.max(-1, Math.min(1, (speed - target) * 3))
   }
+  function startBoarding() {
+    // Clear the departing riders' marks before rendering their replacements.
+    duty.board(leg, run)
+    stage = 'boarding'
+  }
   function update(dt, axis = 0, aboard = true) {
     const before = distance, previousLeg = leg
     effort = 0
@@ -274,7 +283,13 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (axis && moving()) power = 0
     if (stage === 'opening' || stage === 'reopening') {
       door = Math.min(1, door + dt * 1.4)
-      if (door === 1) stage = stage === 'reopening' ? 'boarded' : (run ? arriving : bonus) ? 'leaving' : 'boarding'
+      if (door === 1) {
+        if (stage === 'reopening') stage = 'boarded'
+        else if (run ? arriving : bonus) {
+          stage = 'leaving'
+          duty.open(leg, run)
+        } else startBoarding()
+      }
     } else if (stage === 'boarding' || stage === 'leaving') {
       transfer += dt
       if (transfer >= 4.8) {
@@ -285,7 +300,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
             credit(bonus)
           }
           arriving = false
-          stage = 'boarding'
+          startBoarding()
         } else {
           stage = 'boarded'
           if (!run && !express && away < 0) credit(20)
@@ -346,7 +361,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance] = data
   }
   return {
-    action, update, credit, line, frame, follow, visit, leaveAt,
+    action, update, credit, line, frame, follow, visit, leaveAt, duty,
     rejoin() { away = -1 },
     get away() { return away },
     get detached() { return away >= 0 && (station !== away || moving() || stage === 'docking') },
@@ -363,6 +378,18 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     setEngine(style) { engine = run?.engine ?? handling(style) },
     get effort() { return effort },
     get travel() { return travel },
+    // Positive distance means that ordinary braking now would stop short.
+    // Negative distance means the train needs a stronger brake application.
+    get stopMargin() {
+      return (span - distance - stopDistance(speed, engine.brake * 0.5)) * metres
+    },
+    get guide() {
+      if (automatic || !moving() || (span - distance) * metres >= 160) return
+      // Allow half a metre for discrete brake steps. Rounding 2.4 m to
+      // 2 m here used to show green just outside the manual stop window.
+      const margin = this.stopMargin
+      return Math.sign(margin) * Math.min(36, Math.ceil(Math.abs(margin) + 0.5))
+    },
     get braking() {
       if (!moving() || !speed) return ''
       const left = span - distance

@@ -1,4 +1,5 @@
 import type { service } from './valley.mjs'
+import { fine } from './rail-inspection.mjs'
 import { careerLine, careerName, driverRank, upgrades, type career } from './rail-career.mjs'
 import { fleet } from './rail-fleet.mjs'
 import { steamPowered, specification, perMph, stopDistance, metres } from './rail-engines.mjs'
@@ -17,6 +18,7 @@ export const glyph: Record<string, string> = {
   tune3: 'M2 6h20v11H2zM6 17v2m12-2v2M6 10h2m3 0h2m3 0h2',
   tune4: 'm12 2 3 7 7 .5-5 5 1 7.5-6-4-6 4 1-7.5-5-5L9 9Z',
   tune5: 'm14 4-8 8 6 6 8-8zM5 14l-2 6 6-2M11 3l10 10',
+  inspector: 'M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM8 6v2m0 3v2m0 3v2m4-6 2 2 4-5',
   wave: 'M6 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-13 4l-3-6q0-3 3-1l2 2M20 3l2 3',
   transfer: 'M2 17h5l10-10h5M2 21h7l10-10h3M4 4v7h7M4 11l7-7',
   skyLift: 'M3 21h18M12 17V3m-7 7 7-7 7 7',
@@ -153,7 +155,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand'].includes(key)
+  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
@@ -280,6 +282,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
+    <div id="rail-stub" role="status"></div>
     <button id="rail-lock" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph.lock}"/></svg>
       <b></b>
@@ -295,6 +298,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
+  const stub = el.querySelector<HTMLElement>('#rail-stub')!
   const tips = el.querySelector('#rail-tips')!
   const lock = el.querySelector<HTMLButtonElement>('#rail-lock')!
   const price = lock.querySelector('b')!
@@ -320,6 +324,14 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       if (el.dataset.visit !== key) el.dataset.visit = key
       if (el.hidden !== !!key) el.hidden = !!key
     },
+    print(penalty: boolean) {
+      stub.textContent = penalty ? '✕  Fine  +£' + fine : '✓  Ticket valid'
+      stub.classList.toggle('penalty', penalty)
+      const start = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'translateY(24px) rotate(-5deg)'
+      for (const animation of stub.getAnimations()) animation.cancel()
+      stub.animate([{ opacity: 0, transform: start }, { opacity: 1, offset: 0.15, transform: 'none' },
+        { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: 1900 })
+    },
     declined() {
       for (const node of [lock, price, document.getElementById('tool-apply')]) {
         node?.animate([{ backgroundColor: '#ff837c', color: '#48161f' }, {}], { duration: 470 })
@@ -337,6 +349,15 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       write(speed, String(mph))
       write(limit, String(max))
       write(tips, hint)
+      const inspector = trip.duty?.owner === 2 ? 'guest' : trip.duty?.owner ? 'host' : ''
+      if (el.dataset.inspector !== inspector) el.dataset.inspector = inspector
+      if (inspector) {
+        if (el.dataset.checked !== String(trip.duty.checked)) el.dataset.checked = String(trip.duty.checked)
+        if (el.dataset.call !== String(trip.duty.bell)) el.dataset.call = String(trip.duty.bell)
+      } else if (el.dataset.checked !== undefined) {
+        delete el.dataset.checked
+        delete el.dataset.call
+      }
       const run = trip.career
       if (el.hasAttribute('data-career') !== !!run) el.toggleAttribute('data-career', !!run)
       if (run) {

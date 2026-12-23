@@ -1,5 +1,5 @@
 import { validRailClock } from '../arcade/rail-timetable.mjs'
-import { railMessage } from './rail-wire.mjs'
+import { railMessage, validDuty } from './rail-wire.mjs'
 import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, validHistory } from '../arcade/hop-course.mjs'
 import { gear, frameStatsOffset, totalTags } from '../arcade/blaster-rules.mjs'
 import { orbSlots, xpGoal } from '../arcade/blaster-xp.mjs'
@@ -219,6 +219,7 @@ export function validMessage(m, sender) {
     case 'rail':
       return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
         validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock') ||
+          (keys(m, 'kind', 'data', 'clock', 'duty') && validDuty(m.duty)) ||
           ((keys(m, 'kind', 'data', 'clock', 'ride') ||
             (keys(m, 'kind', 'data', 'clock', 'ride', 'requested') && bool(m.requested))) && Number.isInteger(m.ride) &&
             m.ride >= 0 && m.ride < (m.data?.[0] === false ? 16 : 8)) ||

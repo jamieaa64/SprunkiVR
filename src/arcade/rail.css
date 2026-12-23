@@ -870,3 +870,31 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
 @media (max-width: 680px) and (min-height: 511px) {
   [data-game='rail'] #tools:has(#tool-tune0) #tool-tune0 { font-size: clamp(10px, 3.1vw, 14px) }
 }
+
+/* Portable punch and printed stub appear only during an inspection. */
+[data-game='rail'] #tools #tool-inspector {
+  right: var(--rail-edge);
+  top: auto;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  background: #145e54;
+  color: #ffedbc;
+  border: 3px solid #ffce66;
+  box-shadow: 0 3px 0 2px #182b41;
+}
+[data-game='rail'] #tools #tool-inspector svg { width: 78%; height: 78% }
+body:has(#tool-inspector) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge) + var(--rail-step))) }
+#rail-stub {
+  position: absolute;
+  right: 2.3vw;
+  bottom: calc(24px + var(--rail-step));
+  opacity: 0;
+  color: #10624c;
+  background: #fff7df;
+  border-block: 3px dashed currentColor;
+  padding: 10px 14px;
+  font-size: clamp(14px, 1.4vw, 20px);
+  font-weight: bold;
+  box-shadow: 0 3px 8px #17223b44;
+}
+#rail-stub.penalty { color: #b03830 }
+body:not(:has(#tool-inspector)) #rail-stub { display: none }

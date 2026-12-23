@@ -1,5 +1,20 @@
 import { glyph } from './rail-hud'
 
+// The cursor predicts where the first door will stop with one notch of
+// braking. Share its scale and colour cues between the cab and tablet.
+export function stoppingGuide(c: CanvasRenderingContext2D, margin: number, x: number, y: number, width: number) {
+  c.save()
+  c.translate(x, y)
+  c.scale(width / 324, width / 324)
+  c.fillStyle = '#53718d'
+  c.fillRect(-162, -5, 324, 10)
+  c.fillStyle = '#61ffa2'
+  c.fillRect(-11, -11, 22, 22)
+  c.fillStyle = margin < -2 ? '#ff8e63' : '#fff7ce'
+  c.fillRect(-5 - margin * 4.35, -17, 10, 34)
+  c.restore()
+}
+
 const settings = ['fastBrake', 'brake', 'neutral', 'go', 'faster', 'fastest']
 const colours = ['#ff9089', '#ffbd85', '#edf2f8', '#9ae3d1', '#81dfbf', '#6eeab4']
 
