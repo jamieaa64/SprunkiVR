@@ -1,5 +1,5 @@
 import { entryRing } from './city-feedback'
-import { instruments, trainCar } from './city-trains'
+import { trainCab, trainCar, moveVehicle } from './city-trains'
 import { engine } from './railway.mjs'
 import { trainDriver, fleetButtons } from './city-driver'
 import { tile, carBody, routeTiles } from './city-tiles'
@@ -515,15 +515,6 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   model.cells.forEach((c, i) => {
     if (c.type) redraw(i)
   })
-  // Use the heights at the two wheelsets for the body pitch. The camera
-  // follows the centre of the line and never inherits pitch or banking.
-  function onRails(body: T.Group, { x, z, dx, dz }: ReturnType<typeof model.travel>) {
-    const front = model.heightAt(x + 0.26 * dx, z + 0.26 * dz)
-    const back = model.heightAt(x - 0.26 * dx, z - 0.26 * dz)
-    body.position.set(x - halfX, 0.105 + (front + back) * 0.5, z - halfZ)
-    body.rotation.order = 'YXZ'
-    body.rotation.x = Math.atan2(back - front, 0.52)
-  }
   const coaches = new Map<T.Group, T.Group[]>()
   const rolling = new Map<T.Group, ReturnType<typeof trainCar>[]>()
   const driver = trainDriver(world, band, xr)
@@ -563,18 +554,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     nextSave = 5
   let onboard: (typeof model.units)[number] | undefined
   let lookAround = 0
-  const cab = group(world)
-  box(cab, '#ffd036', 0, -0.287, 0.474, 1.13, 0.024, 0.112)
-  for (const s of [-1, 1]) {
-    box(cab, '#37435e', s * 0.437, 0.11, 0.41, 0.026, 0.74, 0.051)
-    box(cab, '#f9ca46', s * 0.16, -0.235, 0.396, 0.17, 0.023, 0.06)
-  }
-  box(cab, '#33415f', 0, -0.33, 0.301, 1.08, 0.14, 0.385)
-  box(cab, '#d53e51', 0, -0.32, 0.487, 1.1, 0.12, 0.21)
-  box(cab, '#273a5a', 0, 0.48, 0.38, 1.07, 0.093, 0.29)
-  bake(cab)
-  const gauge = instruments(cab)
-  cab.visible = false
+  const { cab, gauge } = trainCab(world)
   // A pool of light on the track is cheaper than a shadow-casting spotlight.
   const beam = new T.Mesh(new T.PlaneGeometry(0.84, 1.75), new T.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -1335,29 +1315,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       })
       for (const v of model.units) {
         const m = vehicles.get(v)!
-        const position = model.travel(v)
-        const { x, z, dx, dz } = position
-        if (v.kind === 'track') onRails(m, position)
-        else m.position.set(x - halfX, 0.044, z - halfZ)
-        let turn = 0
-        if (dx || dz) {
-          const d = Math.atan2(dx, dz) - m.rotation.y
-          turn = Math.atan2(Math.sin(d), Math.cos(d))
-          const delta = turn * (1 - Math.exp(-dt * 6.5))
-          m.rotation.y += v === onboard && v.kind === 'track' && xr?.isPresenting
-            ? clamp(delta, -1.45 * dt, 1.45 * dt) : delta
-        }
-        // Bank the vehicle body only. Keep the rider's horizon level.
-        m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
-        coaches.get(m)?.forEach((car, n) => {
-          const at = v.history[n],
-            to = n ? v.history[n - 1] : v.at
-          car.visible = at !== undefined && at !== v.to
-          if (!car.visible) return
-          const sample = model.travel({ ...v, at, to })
-          onRails(car, sample)
-          car.rotation.y = Math.atan2(sample.dx, sample.dz)
-        })
+        moveVehicle(model, v, m, coaches.get(m), dt, v === onboard && v.kind === 'track' && xr?.isPresenting)
         rolling.get(m)?.forEach((part) => part.update(v.doors || v.dwell > 0.3, v.lights, dt, time))
         m.visible = v !== onboard || driver.outside
         if (onboard === v) {

@@ -123,6 +123,7 @@ function primitive(geo: T.BufferGeometry) {
 export const box = primitive(boxGeo),
   ball = primitive(ballGeo),
   disk = primitive(diskGeo),
+  smallDisk = primitive(new T.CylinderGeometry(1, 1, 1, 12)),
   cone = primitive(coneGeo)
 const flat = new T.MeshLambertMaterial({ vertexColors: true })
 // Collapse static scenery, and share tile geometries between all identical plots.

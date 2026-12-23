@@ -54,13 +54,13 @@ export function visitor(cars = () => coaches.length) {
       drive = power
       remaining = 0.35
     },
-    update(dt: number, open: boolean, central: boolean, below: boolean, passage = false, scheduled = false) {
+    update(dt: number, open: boolean, central: boolean, below: boolean, passage = false, scheduled = false, shops = false) {
       wave -= dt
       remaining -= dt
       if (role !== 'walk' || remaining <= 0) return
       const step = dt * 1.75 / Math.max(1, Math.hypot(dx, dz))
       if (passage) passageStep(p, dx * step, dz * step)
-      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars())
+      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops)
     },
     act(key: string, open: boolean) {
       if (key === 'wave') wave = 1.8

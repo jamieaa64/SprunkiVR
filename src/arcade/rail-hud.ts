@@ -4,6 +4,10 @@ import { specification, perMph, stopDistance, metres } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  market: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10q3 5 7 0 3 5 6 0 4 5 7 0M9 21v-6h6v6',
+  bakery: 'M5 12h14l-2 9H7zM5 12C1 8 6 5 8 6c1-6 7-6 8 0 4-1 7 3 3 6M10 15l1 4m3-4-1 4',
+  pizza: 'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.2m3.8 2h.2',
+  local: 'M3 19V9h6v10m0 0V4h6v15m0-12h6v12M1 20h22M6 12v2m6-7v2m6 1v2',
   departures: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2',
   tune0: 'M14 2 4 14h7l-1 8 10-12h-7z',
   tune1: 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M12 6a6 6 0 1 1 0 12 6 6 0 1 1 0-12M12 10v4',
@@ -137,7 +141,7 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
 }
 
 export const todo = [
-  'Connect railways built in City',
+  'Share City railway visits in multiplayer',
   'Check comfort on Quest hardware',
 ]
 
@@ -202,6 +206,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     if (node.textContent !== value) node.textContent = value
   }
   return {
+    activity(key: string) {
+      if (el.dataset.visit !== key) el.dataset.visit = key
+      if (el.hidden !== !!key) el.hidden = !!key
+    },
     declined() {
       for (const node of [lock, price, document.getElementById('tool-apply')]) {
         node?.animate([{ backgroundColor: '#ff837c', color: '#48161f' }, {}], { duration: 470 })

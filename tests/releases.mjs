@@ -99,7 +99,7 @@ try {
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
         id === 'all' ||
           id === mode ||
-          (id === 'city' && (mode === 'bakery' || mode === 'pizza')) ||
+          ((id === 'city' || id === 'rail') && (mode === 'bakery' || mode === 'pizza')) ||
           (id === 'vanilla' && mode === 'nightscape') ||
           (id === 'dino' && mode === 'moonlight'),
         mode + ' in ' + id,

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain, groundBatch } from './rail-terrain'
 import { valleyHall, platformCanopy } from './rail-architecture'
 import { group, bake, box, ball, pine, disk, cone } from './common'
 import { branchX, fork, merge, span, stations, type service } from './valley.mjs'
@@ -149,6 +150,17 @@ function cottage(g: T.Group, x: number, z: number, i: number) {
 }
 
 export function track(g: T.Group, start: number, offset: number, route: number, forked = false) {
+  // Straight sections share continuous rails and ballast. Keep each
+  // sleeper, and only subdivide the rails where they follow a curve.
+  if (start === 0 && !forked) {
+    box(g, '#8e8391', offset, -0.34, -10, 2.34, 0.19, 20.02)
+    for (let i = 0; i < 20; i++) box(g, '#77574c', offset, -0.224, -i - 0.5, 1.73, 0.08, 0.21)
+    for (const s of [-1, 1]) {
+      box(g, '#404456', offset + s * 0.54, -0.17, -10, 0.093, 0.096, 20.02)
+      box(g, '#d0dbe4', offset + s * 0.54, -0.113, -10, 0.11, 0.027, 20.02)
+    }
+    return
+  }
   for (let i = 0; i < 20; i += 2) {
     const a = branchX(start + i, route), b = branchX(start + i + 2, route)
     const part = group(g, offset + (a + b) / 2, 0, -i - 1)
@@ -170,9 +182,9 @@ export function track(g: T.Group, start: number, offset: number, route: number, 
   }
 }
 
-function bridge(g: T.Group, stone: boolean) {
+function bridge(g: T.Group, ground: T.Group, stone: boolean) {
   const paint = stone ? '#bd8570' : '#217897'
-  box(g, '#46cce6', 0, -10.3, -10, 426, 0.53, 20)
+  box(ground, '#46cce6', 0, -10.3, -10, 426, 0.53, 20)
   box(g, paint, -1.5, -0.72, -10, 6.6, 0.74, 20)
   // Each span has a curved arch and a half pier at either end.
   const shape = new T.Shape()
@@ -217,20 +229,20 @@ function tunnel(g: T.Group) {
 
 // Short, shared scenery tiles keep distant towns and bridges out of the draw list.
 function landscape(kind: number, variant: number) {
-  const g = new T.Group()
+  const g = new T.Group(), ground = new T.Group()
   if (kind === 6 || kind === 7) {
-    bridge(g, kind === 7)
-    return bake(g)
+    bridge(g, ground, kind === 7)
+    return terrain(g, ground)
   }
   const coast = kind === 5
   if (kind === 0) {
     // Leave the stairwell beside Central clear of the terrain below ground.
-    box(g, '#86cb69', -101.75, -5.7, -10, 216.5, 10.6, 20)
-    box(g, '#86cb69', 110.25, -5.7, -10, 199.5, 10.6, 20)
+    box(ground, '#86cb69', -101.75, -5.7, -10, 216.5, 10.6, 20)
+    box(ground, '#86cb69', 110.25, -5.7, -10, 199.5, 10.6, 20)
     box(g, '#526a79', 8.5, -10.8, -10, 4, 0.5, 20)
-  } else box(g, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 98.5 : 0, -5.7, -10, coast ? 223 : 420, 10.6, 20)
+  } else box(ground, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 98.5 : 0, -5.7, -10, coast ? 223 : 420, 10.6, 20)
   if (coast) {
-    box(g, '#38bbd8', -111.5, -5.77, -10, 197, 10.45, 20)
+    box(ground, '#38bbd8', -111.5, -5.77, -10, 197, 10.45, 20)
     for (let j = 0; j < 7; j++) box(g, '#bdfff4', -13.4 - (j % 3) * 6, -0.51, -j * 3, 0.19, 0.09, 3)
     if (variant === 1) {
       box(g, '#ab4637', -29, -0.32, -10, 2.3, 1.15, 5.6)
@@ -266,14 +278,15 @@ function landscape(kind: number, variant: number) {
     ball(g, side > 0 ? '#5baf82' : '#63ac90', side * 42, -2, -10, 17, 10 + 4 * Math.cos(variant), 17)
     ball(g, '#fffbf2', side * 29, 16 + side * variant * 2, -8, 7, 1.5, 3)
   }
-  return bake(g)
+  return terrain(g, ground)
 }
 
 export function valley(world: T.Group) {
   const platforms = stations.map((name, i) => platform(world, name, i))
   const tiles = Array.from({ length: 9 }, (_, kind) =>
     Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
-  const sections: { start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group[] }[] = []
+  const floor = groundBatch(world, 2 * ((span + 440) / 20))
+  const sections: { variant: number; start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group }[] = []
   const straight = new T.Group()
   track(straight, 0, 0, -1)
   track(straight, 0, -3, -1)
@@ -291,9 +304,8 @@ export function valley(world: T.Group) {
       bake(split)
     }
     const variant = ((start + span) / 20) % 3
-    const scenery = tiles.map(options => options[variant % options.length].clone())
-    g.add(...scenery)
-    sections.push({ start, g, main, split, scenery })
+    const scenery = group(g)
+    sections.push({ variant, start, g, main, split, scenery })
   }
   const signals = lineSignals(world, span, 1.74, 13)
   const points = junction(world)
@@ -305,10 +317,11 @@ export function valley(world: T.Group) {
       stop.position.z = distance - (i === station ? 0 : span)
       stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
     }
-    for (const { start, g, main, split: branch, scenery } of sections) {
+    const changed = floor.begin(distance, station, next, split)
+    for (const { variant, start, g, main, split: branch, scenery } of sections) {
       g.position.z = distance - start
       g.visible = Math.abs(g.position.z - 10) < 208
-      if (!g.visible) continue
+      if (!changed) continue
       const forked = !!branch && split
       main.visible = !forked
       if (branch) branch.visible = forked
@@ -317,8 +330,9 @@ export function valley(world: T.Group) {
       else if (start >= 120 && start < 200 && split) kind = 6
       else if (!split && start >= 180 && start < 380) kind = 7
       else if (start >= 100 && start < 500 && kind === 0) kind = 1
-      for (let i = 0; i < scenery.length; i++) scenery[i].visible = i === kind
+      floor.put(tiles[kind][variant % tiles[kind].length], scenery, start)
     }
+    floor.end()
     signals(trip)
     points(trip, dt)
   }

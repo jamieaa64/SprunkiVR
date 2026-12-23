@@ -198,6 +198,7 @@ body[data-game='rail']:not(.picking) #tools {
   top: var(--rail-left-top);
   background: #ffddaf;
 }
+#rail-hud[data-menu='market'] #rail-wallet,
 #rail-hud[data-menu='options'] #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
 #rail-tablet {
   position: absolute;

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ball, box, disk } from './common'
+import { ball, box, smallDisk as disk } from './common'
 import { beam, sides, snow } from './rail-body'
 import { commuterSeats } from './rail-commuter'
 import { engine } from './rail-fleet.mjs'

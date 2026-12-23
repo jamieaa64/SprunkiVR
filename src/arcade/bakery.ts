@@ -353,6 +353,7 @@ export function bakery(
   }
   return {
     start,
+    leave: () => action('back'),
     point,
     update,
     release,

@@ -361,6 +361,7 @@ export function pizza(
   }
   return {
     start,
+    leave: close,
     point,
     update,
     release,

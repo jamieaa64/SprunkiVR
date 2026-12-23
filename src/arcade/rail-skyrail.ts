@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain, groundBatch } from './rail-terrain'
 import { skyHall, platformCanopy } from './rail-architecture'
 import { bake, ball, box, cone, disk, group, pine } from './common'
 import { beam, gold, ice, ink, sides, snow } from './rail-body'
@@ -72,9 +73,9 @@ function station(parent: T.Group, name: string, id: number) {
 // Reuse small, baked city blocks. Keep the road directly under the beam
 // clear so the view through the lounge floor moves across lanes and cars.
 function block(id: number, variant: number) {
-  const g = new T.Group()
+  const g = new T.Group(), ground = new T.Group()
   const lake = id === 3, garden = id === 2
-  box(g, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
+  box(ground, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
   for (const side of sides) {
     const n = ([0, 3, 1, 4][variant] + id + (side > 0 ? 2 : 0)) % 6
     const accent = [mint, '#ff668e', '#ffd254', '#b697ff', '#64d9ff', '#ff945d'][n]
@@ -126,7 +127,7 @@ function block(id: number, variant: number) {
       box(g, ['#6598c5', '#81b5d8', '#98b9e0'][j], side * (39 + 11 * j), floor + h / 2, j * 6 - 6, 10, h, 9)
     }
   }
-  return bake(g)
+  return terrain(g, ground)
 }
 
 // Each 20 m tile contains two single beams. Short chords follow the same
@@ -207,30 +208,27 @@ export function skyrail(parent: T.Group) {
   const bridge = crossing()
   parent.add(bridge)
   const blocks = stations.map((_, id) => Array.from({ length: 4 }, (_, i) => block(id, i)))
-  const tiles: { tile: T.Group; s: number; streets: T.Group[] }[] = []
+  const ground = groundBatch(parent, (span + 440) / 20)
+  const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
   for (let s = -190; s < span + 220; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
-    const variant = (s + 190) / 20 % 4
-    const streets = blocks.map(set => {
-      const street = set[variant].clone()
-      street.position.x = skyX(s) - gap / 2
-      tile.add(street)
-      return street
-    })
+    const streets = group(tile, skyX(s) - gap / 2)
     tiles.push({ tile, s, streets })
   }
   const signals = lineSignals(parent, span, 1.82, 13, skyX)
   return (trip: ReturnType<typeof service>, cutaway: boolean) => {
     const { station, distance, next } = trip
     const lake = Math.min(station, next) === 2
+    const changed = ground.begin(distance, station, next)
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
       tile.visible = Math.abs(tile.position.z) < 208
-      if (!tile.visible) continue
+      if (!changed) continue
       const id = lake && s > 70 && s < span - 70 ? 3 : s < span / 2 ? station : next
-      for (let i = 0; i < streets.length; i++) streets[i].visible = i === id
+      ground.put(blocks[id][(s + 190) / 20 % 4], streets, s)
     }
+    ground.end()
     bridge.visible = lake
     bridge.position.z = distance
     for (const [id, stop] of stops.entries()) {

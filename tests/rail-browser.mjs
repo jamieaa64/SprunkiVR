@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { stationVisits } from './rail-stations.mjs'
 import { questControls, questRuntime } from './quest-controls.mjs'
 
 const pin = String(randomInt(10000, 100000))
@@ -904,7 +905,8 @@ try {
   await mode('walk')
   assert.equal(await wallet(), freeBalance)
   assert.deepEqual(errors, [])
-  console.log('Rail terminals, Metro, Skyrail, Underground, walking, boarding, cab lever, views, saves, cheats, touch, gamepad and emulated stereo Quest passed')
+  await stationVisits(browser, server.resolvedUrls.local[0])
+  console.log('Station shops, City excursions, Rail terminals, Metro, Skyrail, Underground, walking, boarding, cab lever, views, saves, cheats, touch, gamepad and emulated stereo Quest passed')
 } finally {
   await browser.close()
   await server.close()

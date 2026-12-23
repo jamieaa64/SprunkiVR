@@ -61,6 +61,7 @@ export function railInput(controls: () => Button[], action: (id: string) => void
       if (pressed.has(i)) return
       pressed.add(i)
       if (i === 4 || i === 5) {
+        if (!items.length) return
         const index = items.findIndex(([id]) => id === focus)
         const step = i === 4 ? -1 : 1
         clear()

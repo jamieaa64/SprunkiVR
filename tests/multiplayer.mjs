@@ -224,6 +224,20 @@ try {
   const offer = pattern => guest.waitForFunction(expected =>
     document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
   await wallet(guest, 900)
+  // The guest can use the counter without moving the host, loading a
+  // private City snapshot or changing either player's save.
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-market')
+  assert.equal(await guest.locator('#tool-local').count(), 0)
+  await click(guest, 'tool-bakery')
+  await guest.waitForSelector('#rail-hud[data-visit="bakery"]', { state: 'attached' })
+  await railMode(host, 'walk')
+  await wallet(host, 900)
+  await guest.keyboard.press('Escape')
+  await wait(guest, '#rail-hud[data-visit=""]')
+  await click(guest, 'tool-back')
+  await wallet(guest, 900)
+  assert.deepEqual(await railSave(guest), homeRail)
   for (const p of [host, guest]) {
     await click(p, 'tool-line')
     await click(p, 'tool-departures')

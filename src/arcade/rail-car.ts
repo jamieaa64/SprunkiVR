@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bake, box, disk, group } from './common'
+import { bake, box, disk, group, smallDisk } from './common'
 import { steamPowered } from './rail-engines.mjs'
 import { coaches, spacing } from './rail-walk.mjs'
 import { fittings } from './rail-fittings'
@@ -20,7 +20,7 @@ function wheels(b: Body, style: string) {
     for (const z of [axle - 0.42, axle + 0.42]) {
       disk(g, ink, s * 0.762, radius - 0.22, z, radius, 0.251).rotation.z = Math.PI / 2
       disk(g, steam ? gold : steel, s * 0.893, radius - 0.22, z, radius * 0.714, 0.049).rotation.z = Math.PI / 2
-      disk(g, ink, s * 0.928, radius - 0.22, z, radius * 0.32, 0.038).rotation.z = Math.PI / 2
+      smallDisk(g, ink, s * 0.928, radius - 0.22, z, radius * 0.32, 0.038).rotation.z = Math.PI / 2
     }
   }
 }
@@ -48,7 +48,7 @@ function door(parent: T.Group, style: string, side: number) {
     box(panel, trim, 0.036, 0.678, 0, 0.026, 0.426, 0.472)
     box(panel, tint, 0.053, 0.678, 0, 0.02, 0.37, 0.419)
   } else if (style === 'brick') {
-    for (const y of [0.546, 0.877]) disk(panel, '#ef412b', 0.044, y, 0, 0.119, 0.058).rotation.z = Math.PI / 2
+    for (const y of [0.546, 0.877]) smallDisk(panel, '#ef412b', 0.044, y, 0, 0.119, 0.058).rotation.z = Math.PI / 2
   } else {
     box(panel, trim, 0, 0.471, 0, 0.077, 0.041, 0.602)
     if (tall) box(panel, tint, 0, 1.12, 0, 0.057, 0.042, 0.62)
@@ -157,8 +157,8 @@ export function carriage(root: T.Group, index: number) {
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
         const z = spacing / 2 + end * 0.29
-        disk(connection, '#192332', side * 0.79, 0.29, z, 0.085, 0.4).rotation.x = Math.PI / 2
-        disk(connection, '#89919d', side * 0.79, 0.29, z - end * 0.19, 0.123, 0.067).rotation.x = Math.PI / 2
+        smallDisk(connection, '#192332', side * 0.79, 0.29, z, 0.085, 0.4).rotation.x = Math.PI / 2
+        smallDisk(connection, '#89919d', side * 0.79, 0.29, z - end * 0.19, 0.123, 0.067).rotation.x = Math.PI / 2
       }
       box(connection, '#384361', side * 0.55, 1.2, spacing / 2, 0.12, 1.68, length)
       for (let i = -3; i <= 3; i++)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain, groundBatch } from './rail-terrain'
 import { metroHall, platformCanopy } from './rail-architecture'
 import { bake, ball, box, disk, group, pine } from './common'
 import { departureBoard, sign } from './rail-central'
@@ -14,10 +15,10 @@ const { stations, span } = metroLine
 // Scenery tiles share baked meshes. The rails stay level as streets give
 // way to the viaduct, so looking out of the windows works in seated VR.
 function district(id: number, variant: number) {
-  const g = new T.Group()
+  const g = new T.Group(), ground = new T.Group()
   const street = id < 2 ? -0.58 : -6.8
   const park = id === 4
-  box(g, park ? '#83ce76' : '#62728d', -1.5, street - 0.24, 0, 420, 0.44, 20.04)
+  box(ground, park ? '#83ce76' : '#62728d', -1.5, street - 0.24, 0, 420, 0.44, 20.04)
   for (const side of [-1, 1]) {
     const x = (d: number) => -1.5 + side * d
     if (park) {
@@ -77,12 +78,12 @@ function district(id: number, variant: number) {
       box(g, '#b2cfed', x(32 + j * 10), street + h, j * 6 - 6, 9, 1, 8)
     }
   }
-  return bake(g)
+  return terrain(g, ground)
 }
 
 function crossing() {
-  const g = new T.Group()
-  box(g, '#19a5cb', -1.5, -7.18, 0, 420, 0.6, 20.05)
+  const g = new T.Group(), ground = new T.Group()
+  box(ground, '#19a5cb', -1.5, -7.18, 0, 420, 0.6, 20.05)
   for (const side of [-1, 1]) {
     const x = -1.5 + side * 3.5
     for (let j = 0; j < 8; j++)
@@ -93,7 +94,7 @@ function crossing() {
       box(g, '#ff795b', x, 3.1, z, 0.27, 0.33, 12.21).rotation.x = Math.sign(z) * 0.61
   }
   box(g, '#c63853', -1.5, 7.27, 0, 7.35, 0.47, 0.6)
-  return bake(g)
+  return terrain(g, ground)
 }
 
 function underpass() {
@@ -176,15 +177,16 @@ export function cityMetro(parent: T.Group) {
   bake(rail)
   const bridge = crossing(), tunnel = underpass()
   const blocks = stations.map((_, id) => [0, 1, 2].map(n => district(id, n)))
-  const sections: { s: number; root: T.Group; tiles: T.Group[]; river: T.Group; bore: T.Group }[] = []
+  const floor = groundBatch(parent, (span + 440) / 20)
+  const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group }[] = []
   for (let s = -220; s < span + 220; s += 20) {
     const root = group(parent)
     root.add(rail.clone())
-    const tiles = blocks.map(row => row[((s + span) / 20) % 3].clone())
-    const river = bridge.clone(), bore = tunnel.clone()
-    const ground = group(root, 0, 0, -10)
-    ground.add(...tiles, river, bore)
-    sections.push({ s, root, tiles, river, bore })
+    const scenery = group(root, 0, 0, -10)
+    const bore = tunnel.clone()
+    bore.position.z -= 10
+    root.add(bore)
+    sections.push({ s, root, scenery, bore })
   }
   const signals = lineSignals(parent, span, 1.74, 13)
   return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
@@ -199,15 +201,17 @@ export function cityMetro(parent: T.Group) {
     park.root.position.z = distance - (station === 4 ? 0 : span)
     park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
     park.ring.rotation.x = time * 0.13
-    for (const { s, root, tiles, river, bore } of sections) {
+    const changed = floor.begin(distance, station, next)
+    for (const { s, root, scenery, bore } of sections) {
       root.position.z = distance - s
       root.visible = Math.abs(root.position.z - 10) < 208
-      if (!root.visible) continue
-      river.visible = sector === 2 && s >= 100 && s < 260
       bore.visible = !cutaway && sector === 0 && s >= 120 && s < 240
+      if (!changed) continue
+      const river = sector === 2 && s >= 100 && s < 260
       const district = s < span / 2 ? station : next
-      for (let i = 0; i < tiles.length; i++) tiles[i].visible = !river.visible && i === district
+      floor.put(river ? bridge : blocks[district][((s + span) / 20) % 3], scenery, s)
     }
+    floor.end()
     signals(trip)
   }
 }
