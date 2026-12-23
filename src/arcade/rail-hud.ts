@@ -1,6 +1,7 @@
 import type { service } from './valley.mjs'
-import { careerLine, careerName, upgrades, type career } from './rail-career.mjs'
-import { specification, perMph, stopDistance, metres } from './rail-engines.mjs'
+import { careerLine, careerName, driverRank, upgrades, type career } from './rail-career.mjs'
+import { fleet } from './rail-fleet.mjs'
+import { steamPowered, specification, perMph, stopDistance, metres } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
@@ -9,6 +10,7 @@ export const glyph: Record<string, string> = {
   pizza: 'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.2m3.8 2h.2',
   local: 'M3 19V9h6v10m0 0V4h6v15m0-12h6v12M1 20h22M6 12v2m6-7v2m6 1v2',
   departures: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2',
+  workshop: 'M14 4a6 6 0 0 0-5 8L2 19l3 3 7-7a6 6 0 0 0 8-7l-4 4-4-4 4-4z',
   tune0: 'M14 2 4 14h7l-1 8 10-12h-7z',
   tune1: 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M12 6a6 6 0 1 1 0 12 6 6 0 1 1 0-12M12 10v4',
   tune2: 'M3 18a10 10 0 1 1 18 0M12 15l5-6M5 11l2 1M12 6v2',
@@ -91,10 +93,49 @@ function icon(key: string, label: string) {
   return key
 }
 
-export function railButton(el: HTMLButtonElement, key: string, label: string) {
+// Small depot doors show the whole collection without building nine 3D models.
+function bayIcon(id: number, locked: boolean) {
+  const [style, , body, stripe] = fleet[id]
+  const steam = steamPowered(style)
+  const round = ['tube', 'express', 'mono'].includes(style)
+  const face = steam ?
+    '<path fill="' + body + '" d="M4 21V8H1V5H23V8H20V21Z"/><path d="M10 10V4H9V2H15V4H14V10" fill="#435471"/>' +
+    '<circle cx="12" cy="14" r="7" fill="#243951"/><circle cx="12" cy="14" r="4.5" stroke="#ffce55"/>' :
+    '<rect x="3" y="2" width="18" height="19" rx="' + (round ? 8 : 4) + '" fill="' + body + '"/>' +
+    '<path d="M4 13H20V17H4Z" fill="' + stripe + '" stroke="none"/>' +
+    '<rect x="5" y="5" width="14" height="7" rx="' + (round ? 3.5 : 1) + '" fill="#243951"/>' +
+    '<path d="M7 8L9 6M11 10L14 7" stroke="#94dffc"/>'
+  const front = face + '<path d="M7 17H8M16 17H17" stroke="#ffed99" stroke-width="2"/>'
+  const padlock = '<path d="' + glyph.lock + '" stroke="#a0b4cc" stroke-width="2"/>'
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19L5 23M16 19L19 23"/>' +
+    (locked ? padlock : front) + '</svg>'
+}
+
+function pips(meter: HTMLElement, level: number, limit: number) {
+  const key = level + '/' + limit
+  if (meter.dataset.level === key) return
+  const gained = meter.dataset.level === (level - 1) + '/' + limit
+  meter.dataset.level = key
+  meter.replaceChildren()
+  for (let i = 0; i < limit; i++) {
+    const pip = document.createElement('i')
+    if (i < level) pip.className = 'filled'
+    if (gained && i === level - 1) pip.classList.add('fitted')
+    meter.append(pip)
+  }
+}
+
+export function railButton(el: HTMLButtonElement, key: string, title: string) {
+  const [label, levels] = title.split('\n')
   el.replaceChildren()
-  el.title = label
-  el.setAttribute('aria-label', label)
+  el.title = levels ? label + ' · ' + levels : label
+  el.setAttribute('aria-label', el.title)
+  if (key.startsWith('bay')) {
+    const locked = label.includes('Locked')
+    el.classList.toggle('locked', locked)
+    el.innerHTML = bayIcon(Number(key.slice(3)), locked)
+    return
+  }
   const path = glyph[icon(key, label)]
   if (path) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -116,10 +157,19 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
+  if (levels) {
+    const meter = document.createElement('span')
+    const [level, max] = levels.split('/').map(Number)
+    meter.className = 'rail-pips'
+    meter.setAttribute('aria-hidden', 'true')
+    pips(meter, level, max)
+    el.append(meter)
+  }
 }
 
 // Reuse the screen icons on the WebXR action strip.
-export function railTile(c: CanvasRenderingContext2D, key: string, label: string, x: number, w: number, on = false) {
+export function railTile(c: CanvasRenderingContext2D, key: string, title: string, x: number, w: number, on = false) {
+  const [label, levels] = title.split('\n')
   const path = glyph[icon(key, label)]
   c.save()
   c.beginPath()
@@ -132,7 +182,7 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
   if (path) {
     c.save()
     const size = iconOnly(key) ? Math.min(62, w - 12) : 41
-    c.translate(x + (w - size) / 2, iconOnly(key) ? 176 - size / 2 : 135)
+    c.translate(x + (w - size) / 2, iconOnly(key) ? 176 - size / 2 : levels ? 129 : 135)
     c.scale(size / 24, size / 24)
     if (key === 'cameras') {
       c.translate(12, 12)
@@ -144,8 +194,17 @@ export function railTile(c: CanvasRenderingContext2D, key: string, label: string
     c.stroke(new Path2D(path))
     c.restore()
   }
+  if (levels) {
+    const [level, max] = levels.split('/').map(Number)
+    const step = Math.min(21, (w - 18) / max)
+    for (let i = 0; i < max; i++) {
+      c.fillStyle = i < level ? '#007867' : '#a2afc2'
+      c.fillRect(x + w / 2 + (i - max / 2) * step, 211, step - 3, 9)
+    }
+    c.fillStyle = '#162d46'
+  }
   c.font = '700 33px Fredoka, sans-serif'
-  if (!iconOnly(key)) c.fillText(label, x + w / 2, path ? 201 : 177, w - 18)
+  if (!iconOnly(key)) c.fillText(label, x + w / 2, levels ? 191 : path ? 201 : 177, w - 18)
   c.restore()
 }
 
@@ -157,11 +216,15 @@ export const todo = [
 export function upgradeInfo(run: ReturnType<typeof career>, i: number) {
   const { mph, pull, brake } = run.engine
   const speed = 25 * perMph
+  const next = run.nextEngine(i)
+  const step = (from: number | string, to: number | string) => from === to ? String(from) : from + ' → ' + to
+  const seconds = (rate: number) => (speed / rate).toFixed(1)
+  const distance = (rate: number) => Math.round(stopDistance(speed, rate) * metres)
   return [
-    '0–25 mph in ' + (speed / pull).toFixed(1) + ' s',
-    Math.round(stopDistance(speed, brake) * metres) + ' m to stop from 25 mph',
-    mph + ' mph top speed',
-    (run.cars - run.firstCoach) + (run.cars - run.firstCoach === 1 ? ' coach' : ' coaches') + ' · ' + run.capacity + ' fare seats',
+    '0–25 mph in ' + step(seconds(pull), seconds(next.pull)) + ' s',
+    step(distance(brake), distance(next.brake)) + ' m to stop from 25 mph',
+    step(mph, next.mph) + ' mph top speed',
+    step(run.capacity, run.capacity + (run.price(3) ? 4 : 0)) + ' fare seats',
     '★'.repeat(run.stars) + ' · ' + ['Wooden benches', 'Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim'][run.stars - 1],
     paints[run.paint][0] + ' stripe',
     ['Classic', 'Deep', 'High'][run.horn] + ' horn',
@@ -202,6 +265,15 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   el.id = 'rail-hud'
   el.innerHTML = `
     <div id="rail-partner" hidden></div>
+    <div id="rail-rank" hidden>
+      <svg viewBox="0 0 32 38" aria-hidden="true">
+        <path fill="#5bd5cb" d="M2 4h28v21L16 36 2 25Z"/>
+        <path fill="#1b3955" d="M5 7h22v16l-11 9-11-9Z"/>
+        <path fill="#ffce56" d="m16 7 2.5 5 5.5 1-4 4 1 5-5-2.5-5 2.5 1-5-4-4 5.5-1Z"/>
+        <path stroke="#ffce56" stroke-width="2" fill="none" d="m10 24 6 4 6-4"/>
+      </svg>
+      <strong></strong><span></span><progress></progress>
+    </div>
     <div id="rail-wallet">
       ${role ? '<span id="rail-role">You · ' + role + '<br>Host’s wallet</span>' : '<b aria-hidden="true">★</b>'}
       <output></output>
@@ -212,13 +284,14 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph.lock}"/></svg>
       <b></b>
     </button>
-    <section id="rail-offer" aria-live="polite"><strong></strong><span></span><small></small></section>
+    <section id="rail-offer" aria-live="polite"><strong></strong><div class="rail-pips" hidden></div><span></span><small></small></section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-highlight" aria-hidden="true" hidden></div>
     <div id="rail-aim" hidden></div>`
   el.append(diagram, departures, tablet)
   document.body.append(el)
   const partner = el.querySelector<HTMLElement>('#rail-partner')!
+  const badge = el.querySelector<HTMLElement>('#rail-rank')!
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
@@ -230,6 +303,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const train = el.querySelector('#rail-offer strong')!
   const paint = el.querySelector('#rail-offer span')!
   const stats = el.querySelector('#rail-offer small')!
+  const meter = el.querySelector<HTMLElement>('#rail-offer .rail-pips')!
   const aim = el.querySelector<HTMLElement>('#rail-aim')!
   const list = el.querySelector('aside')!
   for (const text of todo) {
@@ -270,9 +344,30 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         if (el.dataset.served !== String(run.total)) el.dataset.served = String(run.total)
       }
       const workshop = run && upgrade >= 0
+      const ranking = menu === 'depot' && run && !workshop
+      if (badge.hidden === !!ranking) badge.hidden = !ranking
+      if (ranking && run && badge.dataset.served !== String(run.total)) {
+        badge.dataset.served = String(run.total)
+        const rank = driverRank(run.total)
+        const name = (role === 'Guest' ? 'Host · ' : '') + rank.title
+        write(badge.querySelector('strong')!, name)
+        write(badge.querySelector('span')!, run.total + (rank.goal ? ' / ' + rank.goal : '') + ' served')
+        badge.querySelector('svg path')!.setAttribute('fill', ['#5bd5cb', '#73bfff', '#a697ff', '#ff97cc', '#ff9d61', '#ffce56'][rank.level])
+        const progress = badge.querySelector('progress')!
+        progress.setAttribute('aria-label', 'Passengers to next rank')
+        progress.max = rank.goal ? rank.goal - rank.start : 1
+        progress.value = rank.goal ? run.total - rank.start : 1
+      }
       const cost = menu !== 'depot' || workshop ? 0 : run ? run.cost(store.candidate) : store.cost()
       if (lock.hidden !== !cost) lock.hidden = !cost
-      if (menu === 'depot' && run && workshop) {
+      const fitting = menu === 'depot' && !!workshop
+      if (meter.hidden === fitting) meter.hidden = !fitting
+      if (fitting && run) {
+        if (meter.dataset.part !== String(upgrade)) {
+          meter.dataset.part = String(upgrade)
+          delete meter.dataset.level
+        }
+        pips(meter, run.levels[upgrade], run.limit(upgrade))
         const price = run.price(upgrade)
         const label = price ? ' · £' + price : upgrade < 5 ? ' · Max' : ' · Owned'
         write(train, upgrades[upgrade] + label)
@@ -291,12 +386,12 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         }
         if (run) {
           const id = store.candidate
-          const { seats, mph, stars } = run.preview(id)
+          const { seats, mph, maxMph, stars } = run.preview(id)
           const line = careerLine(id)
           const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail' }[line]
           write(train, careerName(id) + ownership(cost))
           write(paint, (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
-          write(stats, mph + ' mph · ' + seats + ' fare seats · ' + stars + '★')
+          write(stats, mph + ' mph · ' + maxMph + ' max · ' + seats + ' seats · ' + stars + '★')
         } else {
           write(stats, specification(store.example[0]))
           write(train, store.example[1] + ownership(store.trainCost()))

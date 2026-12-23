@@ -54,6 +54,11 @@ export function depot(saved) {
       const items = lists[id]
       if (!items.includes(candidate)) candidate = items.includes(initial) ? initial : items[0]
     },
+    inspect(id) {
+      if (!lists[0].includes(id)) return
+      if (!lists[category].includes(id)) category = 0
+      candidate = id
+    },
     cycle(direction) {
       const items = lists[category]
       candidate = items[(items.indexOf(candidate) + direction + items.length) % items.length]

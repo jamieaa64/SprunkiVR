@@ -419,8 +419,13 @@ try {
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-career][data-cars="1"][data-served="8"]')
     await wallet(p, 840)
-    await click(p, 'tool-line')
-    await click(p, 'tool-depot')
+    if (p === host) {
+      await wait(p, '#tool-bay8[aria-pressed=true]')
+      await click(p, 'tool-workshop')
+    } else {
+      await click(p, 'tool-line')
+      await click(p, 'tool-depot')
+    }
     await click(p, 'tool-tune3')
   }
   assert.equal(await guest.locator('#tool-apply').count(), 0)

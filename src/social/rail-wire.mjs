@@ -1,4 +1,4 @@
-import { careerLine, validRun } from '../arcade/rail-career.mjs'
+import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 
 // Guest actions are requests. Only a host can place a rider, allocate the
@@ -28,7 +28,7 @@ function pose(p) {
 function service(a, route, career) {
   return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
     index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
-    number(a[2], 0, route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? 21.1 : 17) && stages.includes(a[4]) &&
+    number(a[2], 0, route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? maxCareerSpeed : 17) && stages.includes(a[4]) &&
     number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
     flag(a[8]) && (career ? index(a[9], 280) && a[9] % 5 === 0 : [0, 50, 75, 150, 175].includes(a[9])) && number(a[10], -1, 1) &&
     number(a[11], 0, 1e9) && index(a[12], 999999)

@@ -370,7 +370,7 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
   white-space: nowrap;
 }
 #rail-offer strong { font-size: 1.5em }
-body:has(#rail-hud[data-menu='depot'] #rail-lock:not([hidden])) #scene canvas {
+body:has(#rail-hud:not([data-career])[data-menu='depot'] #rail-lock:not([hidden])) #scene canvas {
   filter: saturate(.14);
 }
 #rail-lock {
@@ -735,19 +735,129 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
 #rail-hud[data-career][data-menu='depot'] #rail-offer {
   background: #fff9ec;
   border-radius: 16px;
-  padding: 8px 20px;
+  top: max(10vh, 76px);
+  padding: 7px 12px;
+  font-size: clamp(12px, 1.5vw, 17px);
   box-shadow: 0 4px #162d46;
 }
 @media(max-width: 680px) {
   body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { grid-template-columns: repeat(4,minmax(0,1fr)) }
   [data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 2 / 4 }
   [data-game='rail'] #tools:has(#tool-tune0) #tool-trains { grid-row: 3 }
-  #rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 21vh }
 }
 @media(max-height: 510px) {
-  #rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 14vh; font-size: 11px; padding: 4px 10px }
   body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { bottom: 3px; padding: 4px }
   [data-game='rail'] #tools:has(#tool-tune0) button { height: 36px; font-size: 11px }
+}
+
+/* The nine permanent bays stay in price order even when filtering the carousel. */
+body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
+  grid-template-columns: repeat(90, minmax(0, 1fr));
+  width: min(96vw, 590px);
+  padding: 8px 8px 12px;
+  gap: 6px 0 !important;
+}
+[data-game='rail'] #tools:has(#tool-bay8) button { grid-column: span 15; font-size: clamp(12px, 3.6vw, 17px) }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-kind0 { grid-column: span 12 }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-kind2 { grid-column: span 27 }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-kind4 { grid-column: span 21 }
+[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] {
+  grid-column: span 10;
+  margin: 0 1px;
+  height: clamp(39px, 7vh, 60px);
+  border-radius: 11px 11px 5px 5px;
+  background: #bdefff;
+  border: 2px solid transparent;
+  box-shadow: inset 0 -4px #50d6b7;
+}
+[data-game='rail'] #tools button[id^=tool-bay] svg { width: 86%; height: 80%; stroke-width: 1.35 }
+[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay].locked {
+  background: repeating-linear-gradient(#233950 0 4px, #2b425c 4px 6px);
+  box-shadow: inset 0 -4px #48617b;
+}
+[data-game='rail'] #tools button[id^=tool-bay].locked svg { width: 56%; stroke: transparent }
+[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay][aria-pressed=true] {
+  border-color: #ffda65;
+  box-shadow: inset 0 -4px #ffda65;
+}
+[data-game='rail'] #tools:has(#tool-bay8) #tool-workshop { grid-column: span 32; margin: 0 4px; background: #ffda65 }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-back { grid-column: 1 / 16 }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-apply { grid-column: 16 / -1 }
+[data-game='rail'] #tools:has(#tool-bay8) #tool-workshop ~ #tool-apply { grid-column: 48 / -1 }
+[data-game='rail'] #tools:has(#tool-bay8):not(:has(#tool-apply)) #tool-workshop { grid-column: 16 / -1 }
+#rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
+.rail-pips:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  height: 8px;
+  width: 94%;
+  margin: 2px auto;
+}
+.rail-pips i {
+  flex: 0 1 12px;
+  background: #c1cddd;
+  border-radius: 3px;
+  box-shadow: inset 0 2px #132a452b;
+}
+.rail-pips i.filled { background: #008473; box-shadow: inset 0 -2px #004e53 }
+#rail-offer .rail-pips { height: 12px }
+#rail-offer .rail-pips i { flex-basis: 25px }
+@media (prefers-reduced-motion: no-preference) {
+  .rail-pips i.fitted { animation: rail-fit .55s ease-out }
+}
+@keyframes rail-fit {
+  0% { transform: scale(.5) }
+  35% { transform: scale(1.35); background: #ffc23f }
+}
+[data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] { height: clamp(56px, 9vh, 74px); gap: 1px }
+[data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] svg { height: 1.28em }
+@media(max-width: 680px) {
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: max(113px, 16vh) }
+  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous, #tool-next) { top: 57% }
+}
+@media(max-height: 600px) {
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { font-size: 11px; padding: 4px 8px }
+  body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) { bottom: max(4px, env(safe-area-inset-bottom)); padding: 4px 6px 7px; row-gap: 3px !important }
+  [data-game='rail'] #tools:has(#tool-bay8) button { height: 36px }
+  [data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] { height: 45px; font-size: 11px }
+  [data-game='rail'] #tools:has(#tool-tune0) .rail-pips { height: 6px }
+}
+@media(max-height: 510px) and (min-width: 520px) {
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 18%; left: 2.3vw; transform: none }
+  body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { grid-template-columns: repeat(7,minmax(0,1fr)) 42px }
+  [data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 1 / 8 }
+  [data-game='rail'] #tools:has(#tool-tune0) #tool-trains { grid-row: 2 }
+  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous,#tool-next) { top: 47% }
+}
+
+#rail-rank:not([hidden]) {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 1px 8px;
+  top: calc(var(--rail-top) + var(--rail-size) / 2);
+  transform: translateY(-50%);
+  left: 2.3vw;
+  padding: 6px 10px;
+  background: #162d46f5;
+  color: #fff;
+  border-radius: 12px;
+  font-size: clamp(12px, 1.45vw, 17px);
+}
+#rail-rank svg { grid-row: span 3; width: 2em; height: 2.4em }
+#rail-rank span { font-size: .84em; color: #a8f9e3 }
+#rail-rank progress { width: 100%; height: 5px; border: none; border-radius: 5px; overflow: hidden; accent-color: #ffcf52 }
+#rail-rank progress::-webkit-progress-bar { background: #435974 }
+#rail-rank progress::-webkit-progress-value { background: #ffcf52 }
+@media(max-height: 510px) {
+  #rail-rank:not([hidden]) { display: none }
+}
+@media(max-height: 355px) and (min-width: 520px) {
+  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 52px; font-size: 10px }
+  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous,#tool-next) { top: 46% }
+  #rail-hud[data-career] #rail-lock { --lock-size: 55px; top: 44% }
+  [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] { height: 32px }
+  [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-kind] { height: 31px }
 }

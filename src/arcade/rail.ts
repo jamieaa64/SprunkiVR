@@ -7,7 +7,8 @@ import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Pa
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network, skyX } from './valley.mjs'
-import { career, careerName, upgrades } from './rail-career.mjs'
+import { engineShed } from './rail-shed'
+import { career, careerName, careerOrder, driverRank, upgrades } from './rail-career.mjs'
 import { ambience } from './rail-ambience'
 import { stationBoards, type Transfer } from './rail-board'
 import { traffic } from './rail-traffic'
@@ -69,6 +70,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const steam = steamEngine(train[0])
   const landscape = group(world)
   const stand = turntable(world)
+  const shed = engineShed(world, train[0])
+  let reveal = 0
   const crowd = passengers(landscape, train, pack, paired)
   const self = avatar(landscape, train, who)
   const friend = paired ? avatar(landscape, train, other) : undefined
@@ -206,6 +209,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     confirm = false
   }
   document.addEventListener('sprunkivr:dev-off', lock)
+  // The host picks the service. Joining players start at the platform.
+  if (run) action('trains')
   function arrows(): Button[] {
     return [
       ['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
@@ -285,7 +290,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       ['cheats', 'Cheats ▾'],
     ]
     if (menu === 'depot' && run && workshop()) {
-      const list = upgrades.map((name, i): Button => ['tune' + i, name, upgrade === i])
+      const active = run
+      const list = upgrades.map((name, i): Button =>
+        ['tune' + i, name + '\n' + active.levels[i] + '/' + active.limit(i), upgrade === i])
       if (!guest) {
         const cost = run.price(upgrade)
         if (cost) list.push(['apply', cost > trip.money ? 'Need £' + (cost - trip.money) + ' more' : 'Buy · £' + cost])
@@ -300,7 +307,14 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           store.paintName(i) + ownership(store.paintCost(i)), i === store.tint])
       const tabs = categories.map((label, i): Button => ['kind' + i, label, store.category === i])
       const browse: Button[] = store.count > 1 ? [['previous', 'Previous train'], ['next', 'Next train']] : []
-      return [...tabs, ...browse, ...swatches, back, ...(guest ? [] : [['apply', offer()] as Button])]
+      // The tracked strip uses the same carousel without duplicate bay shortcuts.
+      const active = run
+      const bays = active && !xr?.isPresenting ? careerOrder.map((id): Button =>
+        ['bay' + id, careerName(id) + ownership(active.cost(id)), store.candidate === id]) : []
+      const actions: Button[] = [back]
+      if (run && equipped()) actions.push(['workshop', 'Workshop'])
+      if (!guest) actions.push(['apply', offer()])
+      return [...tabs, ...browse, ...bays, ...swatches, ...actions]
     }
     if (menu === 'cameras') return [
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
@@ -397,7 +411,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
     if (menu === 'depot') {
-      if (run && !workshop()) return depotTitle + ' · ' + careerName(store.candidate) + ownership(run.cost(store.candidate))
+      if (run && !workshop()) {
+        if (xr?.isPresenting) return driverRank(run.total).title + ' · ' + run.total + ' served · ' +
+          careerName(store.candidate) + ownership(run.cost(store.candidate))
+        const active = run
+        return depotTitle + ' · ' + careerOrder.filter(id => active.owns(id)).length + ' / ' + fleet.length
+      }
       if (run) return (guest ? 'Host’s workshop' : careerName(run.style)) + ' · ' + run.stars + '★ · ' + run.total + ' served' +
         (xr?.isPresenting ? ' · ' + upgradeInfo(run, upgrade) : '')
       if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / ' + store.count
@@ -835,6 +854,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (guest) request(key)
       return
     }
+    if (key === 'workshop' && menu === 'depot' && run && equipped()) {
+      upgrade = 0
+      until = spin = 0
+      camera.state.cut = true
+      return
+    }
     if (key === 'trains' && run && synced) {
       menu = 'depot'
       upgrade = -1
@@ -970,6 +995,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         return
       }
       if (key !== 'apply') until = 0
+      if (run && /^bay[0-9]$/.test(key)) store.inspect(Number(key.slice(3)))
       if (key.startsWith('kind')) store.browse(Number(key.slice(4)))
       if (key === 'previous' || key === 'next') store.cycle(key === 'next' ? 1 : -1)
       if (/^paint[0-9]$/.test(key)) store.preview(Number(key.slice(5)))
@@ -978,6 +1004,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         if (equipped()) return driveNow()
         if (run) {
           const category = store.category
+          const purchased = !run.owns(store.candidate)
           if (!selectTrain(store.candidate)) {
             hud.declined()
             sound(310, 125, 0.25)
@@ -985,6 +1012,10 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           }
           store.begin(run.style)
           store.browse(category)
+          if (purchased) {
+            reveal = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1
+            sound(480, 1180, 0.38)
+          }
           menu = 'depot'
           return flash(careerName(run.style) + ' · ' + trip.line.name)
         }
@@ -1261,7 +1292,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     get station() { return visit.counter },
     get sky() { return visit.activity ? visit.counter ? '#ffe5bd' : '#77d9ff' : below() && menu !== 'depot' ? '#0e1324' : '#91d9ff' },
     get title() { return visit.activity ? visit.title : who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
-    get help() { return 'At Sprunki Central open Map & depot → Station shops or tap Help wanted at either counter. In solo play choose Drive in City to visit your saved tracks. ' + (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose Train depot to buy trains and open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Map & depot → Workshop upgrades your train. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Tap Change above a station terminal to walk to the connecting line. Tap a platform board or open Map & depot → Departures. Choose Ride to wait on Platform 2 and board automatically. Move or tap the aisle to stand. Tap a gold seat, or press Space. Choose Next stop to get off automatically, or stay aboard. Use the map to return to your own platform. While walking, swipe to look or use Q and E. Tap the U-turn arrow or press Z to face the other way. Tap objects to interact. Open the doors, board and select a gold seat or the cab door. Use the bottom-right × to leave your seat or the arrow to leave the cab. The twin trains beside the map open the depot. When driving, use the tablet in any camera view outside the cab. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
+    get help() { return 'At Sprunki Central open Map & depot → Station shops or tap Help wanted at either counter. In solo play choose Drive in City to visit your saved tracks. ' + (paired ? 'The host owns the wallet and depot. Guests can browse and drive. Wave with the hand icon. Both players travel together. Leave the cab to swap drivers. ' : '') + (run ? 'Choose a bay in the depot. Drive train takes you to the cab. Open Workshop to fit upgrades. Buy trains to open lines. Open the doors at each stop to collect fares. Tap a passenger to see their destination. Gold seats are for you. ' : 'Use a yellow station terminal or open Map & depot → Stations to travel on any line. Tap a map stop to leave the train running on Auto. Use Back aboard to return. At Sprunki Central, tap the blue lift to Skyrail or press U for the Underground. Both lifts are on the map. Walk between all three coaches with WASD or the left stick. ') + 'Tap Change above a station terminal to walk to the connecting line. Tap a platform board or open Map & depot → Departures. Choose Ride to wait on Platform 2 and board automatically. Move or tap the aisle to stand. Tap a gold seat, or press Space. Choose Next stop to get off automatically, or stay aboard. Use the map to return to your own platform. While walking, swipe to look or use Q and E. Tap the U-turn arrow or press Z to face the other way. Tap objects to interact. Open the doors, board and select a gold seat or the cab door. Use the bottom-right × to leave your seat or the arrow to leave the cab. The twin trains beside the map open the depot. When driving, use the tablet in any camera view outside the cab. Tap the dashboard robot to hand over, G slides the cab door, R toggles autopilot, C changes view, B stands up and T opens the depot. L opens the line map. Use V to switch branches before the fork. Tap a lever position or drag to it. W and S step up and down. N selects neutral to coast. Use H for the horn and X for doors.' },
     controls, status, action, receive,
     music(stop) {
       const now = band.effectsOutput?.context.currentTime
@@ -1535,7 +1566,10 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       gate.update(lineNumber(), atStation(), platform() && !reserved)
       const nearest = shopping ? Infinity : passing.update(platformTrip, railwayTime, changes, ride?.train, requested)
       boards.update(trip, platformTrip, railwayTime, changes, menu === 'departures', !!ride)
-      stand.rotation.y = shopping ? spin : 0
+      if (!shopping || workshop() || store.candidate !== run?.style) reveal = 0
+      reveal = Math.max(0, reveal - dt * 1.35)
+      const turn = spin - reveal ** 2 * 0.87
+      stand.rotation.y = shopping ? turn : 0
       const previewLuxury = shopping && run && upgrade === 4 && !guest && run.price(4) > 0
       const sample = shopping && run && !workshop() ? run.preview(store.candidate) : undefined
       const paint = sample?.paint ?? run?.paint ?? (shopping ? store.tint : store.paint)
@@ -1545,9 +1579,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         car.visible = shopping ? i === previewCoach() : i < cars() && Math.abs(shift) < 208
         if (!car.visible) continue
         const z = i * spacing
-        if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, spin)
+        if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, turn)
         else car.position.set(ride ? 0 : forward(d - z), 0, z + shift)
-        car.rotation.y = shopping ? spin : ride ? 0 : headingAt(d - z)
+        car.rotation.y = shopping ? turn : ride ? 0 : headingAt(d - z)
         car.updateMatrix()
         const sign = cabs[i].nextCoach
         if (sign) sign.visible = !shopping && i + 1 < cars()
@@ -1570,6 +1604,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       slide = clamp(slide + dt * (opening ? 3 : -3), 0, 1)
       const warn = waitingForDoors()
       cabs[0].update?.(design[0], trip, lights, inCab, position, slide, warn)
+      const locked = shopping && !workshop() && (run ? !run.owns(store.candidate) : store.trainCost() > 0)
+      shed.update(shopping && !!run, locked ? design[0] : '')
       if (band.effectsOutput) {
         audio ??= runningSound(band.effectsOutput)
         pa ??= ambience(band.effectsOutput)
@@ -1629,6 +1665,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     },
     renderInset: monitor.render,
     close() {
+      shed.close()
       monitor.close()
       visit.leave()
       document.removeEventListener('sprunkivr:dev-off', lock)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { career, careerOrder, validCareer, validRun } from '../src/arcade/rail-career.mjs'
+import { career, careerOrder, driverRank, validCareer, validRun } from '../src/arcade/rail-career.mjs'
+import { perMph } from '../src/arcade/rail-engines.mjs'
 import { network } from '../src/arcade/valley.mjs'
 import { spacing, walk } from '../src/arcade/rail-walk.mjs'
 import { railMessage } from '../src/social/rail-wire.mjs'
@@ -162,6 +163,51 @@ test('legacy upgrades stay with the Valley Local, including after reload and cha
     assert.equal(validCareer(save.with(6, bad)), false)
 })
 
+test('driver badges count actual deliveries and survive reload and train changes', () => {
+  const { run, train } = start(900)
+  assert.equal(driverRank(run.total).goal, 10)
+  run.total = 9
+  run.settle(1, false)
+  assert.equal(driverRank(run.total).title, 'Trainee')
+  run.settle(2, true)
+  assert.equal(driverRank(run.total).title, 'Driver')
+  assert.ok(run.select(5, train))
+  assert.equal(driverRank(career(run.save(train.money)).total).goal, 50)
+  assert.equal(driverRank(1000).title, 'Rail legend')
+  assert.equal(driverRank(999999).goal, undefined)
+})
+
+test('each train has its own ceiling and the workshop previews actual handling', () => {
+  const { train, run } = start(999999)
+  for (const id of careerOrder) {
+    if (id !== run.style) assert.ok(run.select(id, train))
+    const forecast = run.preview(id)
+    for (let i = 0; i < 3; i++) {
+      const limit = run.limit(i)
+      for (let n = 0; n < limit; n++) {
+        const next = run.nextEngine(i)
+        assert.ok(run.buy(i, train))
+        assert.deepEqual(run.engine, next)
+      }
+      const balance = train.money
+      assert.equal(run.price(i), 0)
+      assert.equal(run.buy(i, train), false)
+      assert.equal(train.money, balance)
+      const save = run.save(balance)
+      assert.ok(validCareer(save))
+      assert.equal(validCareer(save.with(2, save[2].with(i, limit + 1))), false)
+    }
+    assert.equal(run.engine.mph, forecast.maxMph)
+  }
+  assert.equal(run.preview(8).mph, 45)
+  assert.equal(run.preview(1).mph, 88)
+  const copy = career(run.save(train.money))
+  assert.ok(copy.select(1, train))
+  assert.equal(copy.engine.mph, 88)
+  assert.ok(copy.select(5, train))
+  assert.equal(copy.levels[1], 7)
+})
+
 test('every upgraded train carries passengers on its own line and only sends valid host frames', () => {
   const run = career()
   run.unlock()
@@ -179,6 +225,9 @@ test('every upgraded train carries passengers on its own line and only sends val
     const route = run.line === 'valley' ? false : run.line === 'underground' ? true : run.line
     const frame = [route, 0, pose, pose, id, run.paint, true, 0, trip.frame(), [id, run.mask, 1], false, run.frame(before)]
     assert.ok(railMessage('frame', frame, true))
+    const atSpeed = mph => frame.with(8, frame[8].with(3, mph * perMph))
+    assert.ok(railMessage('frame', atSpeed(run.engine.mph), true))
+    assert.equal(railMessage('frame', atSpeed(89), true), false)
     assert.equal(railMessage('frame', frame.with(0, !route), true), false)
     assert.equal(railMessage('frame', frame.with(9, [id, 256, 1]), true), false)
     const guest = career()

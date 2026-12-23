@@ -163,9 +163,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
-        // Wait for release before opening the depot. A touch click can
-        // otherwise land on the newly created purchase button below it.
-        const onClick = mode === 'rail' && (id === 'apply' || id === 'depot' || id === 'yard')
+        // Wait for release on both paths between depot and workshop.
+        // Otherwise one tap can also activate a newly exposed button.
+        const onClick = mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -267,7 +267,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
-        else if (mode === 'rail') railway!.railButton(el, id, label)
+        else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
           if (price) {
