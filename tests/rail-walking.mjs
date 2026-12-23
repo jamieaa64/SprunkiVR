@@ -15,6 +15,11 @@ export async function walkingControls(browser, url) {
     for (const id of ['other', 'rail', 'hero-J']) await page.tap('#' + id)
     await focus('threshold')
     const door = await highlight.boundingBox()
+    await page.tap('#tool-turn')
+    await page.waitForSelector('#rail-highlight[data-target="threshold"]', { state: 'hidden' })
+    await page.keyboard.press('z')
+    await focus('threshold')
+    assert.deepEqual(await highlight.boundingBox(), door)
     const base = await stick.boundingBox()
     const rest = { x: base.x + base.width / 2, y: base.y + base.height / 2, id: 1 }
     const look = { x: 422, y: 190, id: 2 }
@@ -80,6 +85,9 @@ export async function walkingControls(browser, url) {
     await page.waitForSelector('#rail-hud[data-mode=seat]')
     assert.equal(await highlight.isVisible(), false)
     assert.equal(await stick.isVisible(), false)
+    await page.tap('#tool-stand[aria-label="Leave seat"]')
+    await page.waitForSelector('#rail-hud[data-mode=walk]')
+    await page.waitForSelector('#tool-turn')
     assert.deepEqual(errors, [])
   } finally {
     await cd.detach()

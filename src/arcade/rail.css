@@ -216,7 +216,7 @@ body[data-game='rail']:not(.picking) #tools {
 }
 [data-game='rail'] #tools .rail-shortcut svg { width: 55%; height: 55% }
 [data-game='rail'] #tool-options { right: var(--rail-edge) }
-[data-game='rail'] #tools #tool-stand {
+[data-game='rail'] #tools :is(#tool-stand, #tool-turn) {
   left: calc(2.3vw + var(--rail-step));
   top: var(--rail-left-top);
   background: #ffddaf;
@@ -552,7 +552,9 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 
 /* The destination board only opens at a platform. Its stops double as
    ordinary action buttons for keyboard, touch and controller focus. */
-body:has(#rail-hud[data-outside='true']) #tools #tool-line { top: calc(max(2.2vh, env(safe-area-inset-top)) + 73px) }
+body:has(#rail-hud[data-outside='true']) #tools :is(#tool-line, #tool-turn) {
+  top: calc(max(2.2vh, env(safe-area-inset-top)) + 73px);
+}
 #rail-hud[data-outside='true'] #rail-speed,
 #rail-hud[data-menu='stations'] :is(#rail-wallet, #rail-speed) { display: none }
 body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {

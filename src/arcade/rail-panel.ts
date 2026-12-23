@@ -10,8 +10,8 @@ const inks: Record<string, string> = {
   lights: '#fff1a3', dark: '#465466', pilot: '#79ebbc', manual: '#a5b4c4',
 }
 
-function rocker(key: string) {
-  const colour = inks[key]
+function rocker(key: string, warn = false) {
+  const colour = warn ? '#ffffff' : inks[key]
   const face = document.createElement('canvas')
   face.width = 252
   face.height = 132
@@ -23,11 +23,11 @@ function rocker(key: string) {
     c.fill()
   }
   cap(0, '#08121f')
-  cap(6, '#637486')
+  cap(6, warn ? '#ffada0' : '#637486')
   const finish = c.createLinearGradient(0, 9, 0, 123)
-  finish.addColorStop(0, '#475a70')
-  finish.addColorStop(0.8, '#26394d')
-  finish.addColorStop(1, '#152334')
+  finish.addColorStop(0, warn ? '#ff4436' : '#475a70')
+  finish.addColorStop(0.8, warn ? '#d50d23' : '#26394d')
+  finish.addColorStop(1, warn ? '#940d26' : '#152334')
   cap(9, finish)
   c.lineCap = c.lineJoin = 'round'
   c.lineWidth = 11
@@ -72,6 +72,7 @@ function leverScale() {
 // The cab and driving tablet use the same artwork for every switch state.
 export function panelArt() {
   const caps = Object.fromEntries(Object.keys(inks).map(key => [key, rocker(key)]))
+  caps.warning = rocker('open', true)
   return { caps, scale: leverScale() }
 }
 export type PanelArt = ReturnType<typeof panelArt>

@@ -72,6 +72,7 @@ export function runningSound(output: GainNode) {
   }
   const roll = continuous('noise', 1.35), axleTone = continuous('sine')
   const motor = continuous('triangle'), gear = continuous('sine'), brake = continuous('noise', 14)
+  let aperture = 0
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
     horn: recordings.horn,
@@ -109,8 +110,9 @@ export function runningSound(output: GainNode) {
           if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed))
           else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed))
         }
-        if (stage !== trip.stage && ['opening', 'reopening', 'closing'].includes(trip.stage)) {
-          const shut = trip.stage === 'closing'
+        const sliding = trip.stage === 'running' && (aperture === 0 || aperture === 1) && trip.door !== aperture
+        if (sliding || (stage !== trip.stage && ['opening', 'reopening', 'closing'].includes(trip.stage))) {
+          const shut = sliding ? aperture === 1 : trip.stage === 'closing'
           if (bell && shut) {
             hit('sine', bell, bell, 0.09, 0.39)
             hit('sine', bell * 0.75, bell * 0.75, 0.079, 0.38, 0.19)
@@ -128,6 +130,7 @@ export function runningSound(output: GainNode) {
         }
       }
       previous = level
+      aperture = trip.door
       stage = trip.stage
       door = cabOpen
       axle = joint

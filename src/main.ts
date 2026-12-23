@@ -127,7 +127,7 @@ async function start() {
     },
     receive,
   })
-  const games = arcade(scene, camera, {
+  const games = arcade(scene, camera, renderer, {
     xr: renderer.xr,
     book,
     room,

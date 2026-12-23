@@ -18,6 +18,7 @@ export interface Game {
   world: T.Group
   // Finish the session and include any detached scenes in graphics cleanup.
   close?(): T.Object3D[]
+  renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void
   sky: string
   title: string
   help: string

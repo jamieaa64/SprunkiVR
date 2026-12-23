@@ -1,7 +1,7 @@
 import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
-import { group, disk, vec, clamp, type Parts } from './common'
+import { bake, box, group, disk, vec, clamp, type Parts } from './common'
 import { conversations, manifest, cavernLine, type service } from './valley.mjs'
 import { actorId, origin, destination } from './rail-career.mjs'
 import { connection, labels, routes } from './rail-timetable.mjs'
@@ -30,6 +30,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   const slots = pack.cards.slice(0, pack.bossIndex).map((_, i) => i).filter(i => i !== driver)
   const parties = manifest(slots.map(i => pack.cards[i]), paired ? random : Math.random, count)
   const levels = Array<number>(pack.bossIndex).fill(-1)
+  const alert = new T.Group()
+  box(alert, '#ff592c', 0, 0.12, 0, 0.065, 0.13, 0.065)
+  box(alert, '#ffbb1b', 0, 0, 0, 0.056)
+  bake(alert)
+  alert.visible = false
   const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => {
     const index = slots[slot]
     const root = group(world)
@@ -40,9 +45,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const size = new T.Box3().setFromObject(body).getSize(vec())
     body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
     passengerDetail(root, body)
+    const mark = alert.clone()
+    root.add(mark)
     const gesture = crowdGestures(body, card.color, card.id)
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
-    return { root, actor, gesture, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
+    return { root, actor, gesture, mark, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
   }))
   const friends = platformFriends(world, pack, riders)
   const coins = Array.from({ length: 12 }, () => {
@@ -260,7 +267,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
     }
     chat(dt, actors)
-    for (const { actor: a, root, gesture, seat } of riders) {
+    for (const { actor: a, root, gesture, seat, index, mark } of riders) {
       if (!root.visible) continue
       const b = a.partner
       let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
@@ -268,9 +275,29 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       if (a.move && b && b.place === a.place)
         yaw = Math.atan2(b.x - a.x, b.z - a.z)
       else if (a.move && !b) yaw = a.place === 'seat' ? (seat % 2 ? -2.85 : 2.85) : 2.02
+      // Leave the tickets and conversation partners intact. The door slide
+      // blends each frightened rider back to their own seat as it closes.
+      const alarm = stage === 'running' && a.place === 'seat' ? trip.door : 0
+      mark.visible = alarm > 0
+      if (alarm) {
+        const rush = T.MathUtils.smoothstep(alarm, 0, 1)
+        const side = seat ? 1 : -1
+        const rear = root.position.z > 2
+        const phase = time * 3.9 + side * 0.95 + index * 0.21
+        const stride = Math.sin(phase * 5)
+        const centre = rear ? 2.22 : 0.23
+        const z = centre + Math.sin(phase) * (rear ? 0.68 : 1.02)
+        root.position.x += (side * 0.21 - root.position.x) * rush
+        root.position.z += (z - root.position.z) * rush
+        root.position.y += (0.1 * Math.abs(stride) - 0.24) * rush
+        root.rotation.z = 0.17 * stride * rush
+        yaw = Math.atan2(-0.26 * side, Math.cos(phase))
+        mark.position.y = 1.17 + 0.04 * stride
+        mark.scale.setScalar(rush)
+        gesture('cheer', 0.5 + 0.31 * stride)
+      } else gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
       root.rotation.y += Math.atan2(Math.sin(yaw - root.rotation.y), Math.cos(yaw - root.rotation.y)) *
-        (1 - Math.exp(-dt * 8))
-      gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
+        (1 - Math.exp(-dt * (alarm ? 19 : 8)))
     }
   }
   function hide() {

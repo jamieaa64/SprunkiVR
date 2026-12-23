@@ -123,6 +123,12 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   let effort = 0, travel = 0
   let station = 0, leg = 0, distance = 0, speed = 0, power = 0, route = -1
   let stage = 'waiting', door = 0, transfer = 0
+  // Running doors only affect the animation. Never enter a station transfer
+  // or allow a platform crossing on the strength of a door position alone.
+  let taps = 0, gap = 0, hold = 0
+  function resetDoors() {
+    taps = gap = hold = door = 0
+  }
   let clean = true, accurate = false, bonus = 0
   // A map jump leaves the service running. Its platform stays fixed while
   // the actual train is out on the line. Rejoin it or wait for its return.
@@ -170,7 +176,8 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     arriving = false
     run?.resetTrip(leg)
     route = alternate ? 1 : -1
-    speed = power = effort = door = transfer = dwell = bonus = 0
+    resetDoors()
+    speed = power = effort = transfer = dwell = bonus = 0
     automatic = accurate = false
     express = true
     stage = 'waiting'
@@ -192,6 +199,17 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       if (stage === 'waiting' || stage === 'arrived') stage = 'opening'
       else if (stage === 'ready') stage = 'reopening'
       else if (stage === 'boarded') stage = 'closing'
+      else if (moving() && speed > 0) {
+        if (door === 1 && hold < 4.5) hold = 0
+        if (!door && !hold) {
+          gap = 0.9
+          if (++taps === 8) {
+            taps = 0
+            hold = 6
+          }
+        }
+        return hold > 0 || door > 0
+      }
     }
     if (key === 'go' && stage === 'ready') {
       stage = 'running'
@@ -203,6 +221,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       if (key === 'go') power = power === 1 ? 0 : 1
       if (key === 'brake') power = power === -1 ? 0 : -1
       if (key === 'dock' && canDock()) {
+        resetDoors()
         stage = 'docking'
         speed = power = 0
         accurate = false
@@ -294,7 +313,11 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
         speed = safe
         effort = -1
       }
+      if (gap > 0 && (gap -= dt) <= 0) taps = 0
+      hold = Math.max(0, hold - dt)
+      door = hold ? Math.min(1, door + dt * 1.4) : Math.max(0, door - dt * 1.4)
       if (!speed) {
+        resetDoors()
         power = 0
         if (Math.abs(distance - span) * metres <= 2) {
           accurate = !automatic
@@ -368,6 +391,9 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     get leg() { return leg },
     get stage() { return stage },
     get door() { return door },
+    get platformOpen() {
+      return door === 1 && (stage === 'boarding' || stage === 'leaving' || stage === 'boarded')
+    },
     get transfer() { return transfer },
     get distance() { return distance },
     get route() { return route },

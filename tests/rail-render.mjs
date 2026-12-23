@@ -35,8 +35,11 @@ const probe = {
   window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
     trip = lines[line]
     const { calls, span } = trip.line
+    // A completed Free Play leg always earns a stop bonus. Without it
+    // the service looks like a map jump and its riders vanish on the CCTV.
+    const bonus = !distance && leg ? 50 : 0
     trip.follow([leg, calls[leg % calls.length], distance, 0, distance ? 'docking' : 'arrived',
-      0, 0, -1, false, 0, 0, leg * span + distance, 0])
+      0, 0, -1, false, bonus, 0, leg * span + distance, bonus])
     change('drive', view)
     yaw = angle
     pitch = tilt
@@ -44,6 +47,12 @@ const probe = {
     window.firstUpdate = undefined
   }
   function cancel() {`)
+    }
+    if (id.endsWith('/arcade/rail-monitor.ts')) {
+      return inject(source, 'renderer.render(scene, camera)', `
+        renderer.render(scene, camera)
+        const { calls, triangles } = renderer.info.render
+        window.inset = { calls, triangles, frames: (window.inset?.frames ?? 0) + 1 }`)
     }
     if (id.endsWith('/runtime.ts')) {
       source = inject(source, '      update(dt,', '      const start = performance.now(); update(dt,')
@@ -121,6 +130,15 @@ try {
   assert.ok(prepared > 30, 'Expected incremental line preparation')
   const cab = await view('Central cab', 'valley', 0, 0)
   assert.ok(cab.calls < 95 && cab.triangles < 80000)
+  const inset = await page.evaluate(() => window.inset)
+  console.log('Cab monitor', inset)
+  assert.ok(inset.calls > 0 && inset.calls < 65 && inset.triangles > 5000 && inset.triangles < 75000)
+  await frames(4)
+  assert.equal(await page.evaluate(() => window.inset.frames), inset.frames, 'Frozen monitor redrew')
+  await view('Outside cab', 'valley', 0, 0, 3)
+  assert.equal(await page.evaluate(() => window.inset.frames), inset.frames, 'Monitor ran outside cab')
+  await view('Cab again', 'valley', 0, 0)
+  assert.equal(await page.evaluate(() => window.inset.frames), inset.frames + 1)
   const writes = await page.evaluate(async () => {
     let count = 0
     const observer = new MutationObserver(records => { count += records.length })

@@ -62,9 +62,9 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
   const ray = new T.Ray(), inverse = new T.Matrix4(), hit = vec()
   const plane = new T.Plane(vec(0, 0, 1))
   let last = ''
-  function paint(notch: number, door: number, lights: boolean, auto: boolean, steam: boolean) {
+  function paint(notch: number, door: number, lights: boolean, auto: boolean, steam: boolean, warn: boolean) {
     const state = door === 1 ? 'open' : door === 0 ? 'shut' : 'doors'
-    const id = [notch, state, lights, auto, steam].join('/')
+    const id = [notch, state, lights, auto, steam, warn].join('/')
     if (last === id) return
     last = id
     const rect = (x: number, y: number, w: number, h: number, r: number, colour: string) => {
@@ -77,8 +77,8 @@ export function drivingTablet(art: PanelArt, action: (key: string) => void,
     rect(0, 0, 160, 224, 21, '#0c1d2e')
     rect(3, 3, 154, 216, 18, '#667a8b')
     rect(5, 5, 150, 212, 16, '#203347')
-    const faces = ['horn', state, lights ? 'lights' : 'dark', auto ? 'pilot' : 'manual']
-    const labels = [steam ? 'Whistle' : 'Horn', 'Doors ' + (state === 'doors' ? 'moving' : state === 'open' ? 'open' : 'closed'),
+    const faces = ['horn', warn ? 'warning' : state, lights ? 'lights' : 'dark', auto ? 'pilot' : 'manual']
+    const labels = [steam ? 'Whistle' : 'Horn', warn ? 'Doors open · Close to depart' : 'Doors ' + (state === 'doors' ? 'moving' : state === 'open' ? 'open' : 'closed'),
       lights ? 'Lights on' : 'Lights off', auto ? 'Autopilot on' : 'Autopilot off']
     buttons.forEach((button, i) => {
       button.title = labels[i]

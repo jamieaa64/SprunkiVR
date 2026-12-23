@@ -35,6 +35,7 @@ export const glyph: Record<string, string> = {
   depot: 'M4 17V6q0-4 8-4t8 4v11H4z M4 10h16M12 3v7M7 14h1m8 0h1M8 17l-4 5m12-5 4 5M6 20h12',
   rejoin: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
   board: 'M13 4h7v16h-7M2 12h13m-5-5 5 5-5 5',
+  turn: 'M19 20v-9a7 7 0 0 0-14 0v7m-4-4 4 4 5-5',
   stand: 'M11 3H4v18h7M10 12h12m-5-5 5 5-5 5',
   exitTrain: 'M11 4H4v16h7M9 12h13m-5-5 5 5-5 5',
   options: 'M10 2h4l.6 2.7 1.9.8 2.4-1.3 2.7 3-1.5 2.3.6 1.9 2.2 1.3-1.1 3.8-2.7.1-1.5 1.8.2 2.4-3.5 1.4-1.7-2-2.4-.1L8 22l-3.2-2.2.6-2.5-1.5-1.9-2.4-.3-.4-4 2.3-1 .9-2.2L3 5.9l3.2-2.4 2.2 1.4 1.2-.5ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -70,9 +71,10 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['previous', 'next', 'back', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['previous', 'next', 'back', 'turn', 'stand', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'stand' && label === 'Leave seat') return 'back'
   if (key === 'ride') return label === 'Cancel ride' ? 'back' : 'board'
   if (key === 'finishRide') return 'rejoin'
   if (key === 'alight') return label === 'Cancel stop' ? 'back' : 'exitTrain'
@@ -108,7 +110,7 @@ export function railButton(el: HTMLButtonElement, key: string, label: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'stand'].includes(key)
+  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'turn', 'stand'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
@@ -283,6 +285,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       if (el.dataset.cabDoor !== cabDoor) el.dataset.cabDoor = cabDoor
       if (el.dataset.notch !== String(notch)) el.dataset.notch = String(notch)
       if (el.dataset.route !== String(trip.route)) el.dataset.route = String(trip.route)
+      const doors = trip.door === 1 ? 'open' : trip.door ? 'moving' : 'closed'
+      if (el.dataset.doors !== doors) el.dataset.doors = doors
       if (el.dataset.stage !== trip.stage) el.dataset.stage = trip.stage
       if (el.dataset.line !== trip.line.name) el.dataset.line = trip.line.name
       if (el.dataset.pilot !== String(trip.automatic)) el.dataset.pilot = String(trip.automatic)

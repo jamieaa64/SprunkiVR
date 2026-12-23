@@ -7,7 +7,7 @@ import type { blasterBoard } from './blaster-menu'
 import { duo } from './duo'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
-export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
+export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
   let cards: Parts['pack']['cards'] = []
   const table = new T.Group()
@@ -650,6 +650,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.updateMatrixWorld()
     }
     table.updateMatrixWorld()
+    game.renderInset?.(renderer, scene)
     if (game.cityInput) feedback?.update()
     game.railInput?.focus(xr ? undefined : camera)
     if (!game.panel) draw()

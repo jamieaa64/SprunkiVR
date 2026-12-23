@@ -133,6 +133,8 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)
   // One physical control surface for the mouse, fingers and tracked rays.
   const display = instruments(train)
+  // Taps on the monitor must not count as windscreen exit taps.
+  target('monitor', -0.4, 1.43, -3.48, 0.405, 0.27, 0.02)
   for (const x of [-0.455, 0.455]) {
     box(trim, '#101e2b', x, 1, -3.551, 0.37, 0.548, 0.034)
     box(trim, '#283b4e', x, 1, -3.532, 0.352, 0.53, 0.008)
@@ -144,6 +146,7 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
   const robot = cap('pilot', switches.handover)
   const manual = cap('manual', switches.handover)
   cap('horn', switches.horn)
+  const warning = cap('warning', switches.doors)
   const open = cap('open', switches.doors)
   const moving = cap('doors', switches.doors)
   const shut = cap('shut', switches.doors)
@@ -165,12 +168,13 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     box(lever, '#ad6723', x, 0.003, 0.062, 0.007, 0.03, 0.006)
   target('lever', 0.45, mid, faceZ, 0.39, 0.56, 0.08)
   bake(lever)
-  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number, slide: number) => {
+  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number, slide: number, warn: boolean) => {
     const auto = trip.automatic
     display(style, trip, active)
-    open.visible = trip.door === 1
+    warning.visible = warn
+    open.visible = !warn && trip.door === 1
     shut.visible = trip.door === 0
-    moving.visible = !open.visible && !shut.visible
+    moving.visible = trip.door > 0 && trip.door < 1
     lit.visible = lights
     dark.visible = !lights
     door.scale.x = 1 - slide * 0.975

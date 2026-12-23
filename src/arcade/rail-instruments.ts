@@ -91,7 +91,7 @@ export function instruments(train: T.Group) {
     const step = remaining > 100 ? 10 : 1
     const metresLeft = Math.round(remaining / step) * step
     const aspect = cabAspect(trip)
-    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, braking, aspect].join('/')
+    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, !!trip.door, braking, aspect].join('/')
     if (key === last) return
     last = key
     const classic = analogue(id)
