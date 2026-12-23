@@ -1532,7 +1532,7 @@ export function rail({ pack, book, band, sound, xr, room }: Parts, who: Hero, ca
           updateMetro ??= cityMetro(city)
           updateMetro(time, platformTrip, view >= 2)
         } else if (below()) subway.update(platformTrip)
-        else scenery(platformTrip, view >= 2)
+        else scenery(platformTrip, view >= 2, dt)
         if (run || metro() || sky()) interchange.hall.visible = false
         else interchange.update(below(), platformTrip, view >= 2)
         if (ride) crowd.hide()

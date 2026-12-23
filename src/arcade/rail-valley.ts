@@ -2,6 +2,8 @@ import * as T from 'three'
 import { valleyHall, platformCanopy } from './rail-architecture'
 import { group, bake, box, ball, pine, disk, cone } from './common'
 import { branchX, fork, merge, span, stations, type service } from './valley.mjs'
+import { bladeLength, junction } from './rail-points'
+import { lineSignals } from './rail-signals'
 import { rear } from './rail-walk.mjs'
 
 const navy = '#243957'
@@ -146,15 +148,22 @@ function cottage(g: T.Group, x: number, z: number, i: number) {
   box(g, '#257a80', x - 1.83 * Math.sign(x), 0.54, z, 0.12, 1.76, 0.74)
 }
 
-export function track(g: T.Group, start: number, offset: number, route: number) {
+export function track(g: T.Group, start: number, offset: number, route: number, forked = false) {
   for (let i = 0; i < 20; i += 2) {
     const a = branchX(start + i, route), b = branchX(start + i + 2, route)
     const part = group(g, offset + (a + b) / 2, 0, -i - 1)
     part.rotation.y = -Math.atan2(b - a, 2)
     const length = Math.hypot(2, b - a) + 0.02
-    box(part, '#8e8391', 0, -0.34, 0, 2.34, 0.19, length)
+    const moving = forked && (start + i < fork + bladeLength || start + i >= merge - bladeLength)
+    // One bed across both sets of blades avoids coplanar sleepers at the tips.
+    if (!moving || route < 0) {
+      const bed = moving ? group(g, 0, 0, -i - 1) : part
+      const spread = moving ? Math.abs(a + b) : 0
+      box(bed, '#8e8391', 0, -0.34, 0, 2.34 + spread, 0.19, length)
+      for (const s of [-1, 1]) box(bed, '#77574c', 0, -0.224, s * 0.5, 1.73 + spread, 0.08, 0.21)
+    }
     for (const s of [-1, 1]) {
-      box(part, '#77574c', 0, -0.224, s * 0.5, 1.73, 0.08, 0.21)
+      if (moving && s === -route) continue
       box(part, '#404456', s * 0.54, -0.17, 0, 0.093, 0.096, length)
       box(part, '#d0dbe4', s * 0.54, -0.113, 0, 0.11, 0.027, length)
     }
@@ -260,23 +269,6 @@ function landscape(kind: number, variant: number) {
   return bake(g)
 }
 
-export function signal(world: T.Group, x: number, at: number) {
-  const pole = group(world, x)
-  const frame = group(pole)
-  box(frame, navy, 0, 0.85, 0, 0.1, 2.38, 0.1)
-  box(frame, navy, 0, 1.98, 0, 0.5, 0.91, 0.19)
-  for (const y of [1.79, 2.17]) ball(frame, '#101c30', 0, y, 0.11, 0.15)
-  bake(frame)
-  const lamp = ball(pole, '#192234', 0, 0, 0.13, 0.153)
-  lamp.material = lamp.material.clone()
-  return (distance: number, clear: boolean, active = true) => {
-    pole.position.z = distance - at
-    pole.visible = active && Math.abs(pole.position.z) < 203
-    lamp.position.y = clear ? 1.79 : 2.17
-    lamp.material.emissive.set(clear ? '#47ff92' : '#ff3348')
-  }
-}
-
 export function valley(world: T.Group) {
   const platforms = stations.map((name, i) => platform(world, name, i))
   const tiles = Array.from({ length: 9 }, (_, kind) =>
@@ -292,9 +284,9 @@ export function valley(world: T.Group) {
     g.add(main)
     const split = start >= fork && start < merge ? group(g) : null
     if (split) {
-      track(split, start, 0, -1)
+      track(split, start, 0, -1, true)
       track(split, start, -3, -1)
-      track(split, start, 0, 1)
+      track(split, start, 0, 1, true)
       if (start >= 280 && start < 340) tunnel(split)
       bake(split)
     }
@@ -303,12 +295,10 @@ export function valley(world: T.Group) {
     g.add(...scenery)
     sections.push({ start, g, main, split, scenery })
   }
-  const departure = signal(world, 1.74, 13)
-  const approach = signal(world, 1.74, span + 13)
-  const left = signal(world, -4.8, fork + 36)
-  const right = signal(world, 4.8, fork + 36)
-  return (trip: ReturnType<typeof service>, cutaway = false) => {
-    const { distance, station, next, split, route, stage } = trip
+  const signals = lineSignals(world, span, 1.74, 13)
+  const points = junction(world)
+  return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number) => {
+    const { distance, station, next, split } = trip
     for (let i = 0; i < platforms.length; i++) {
       const { station: stop, roof } = platforms[i]
       roof.visible = !cutaway
@@ -329,9 +319,7 @@ export function valley(world: T.Group) {
       else if (start >= 100 && start < 500 && kind === 0) kind = 1
       for (let i = 0; i < scenery.length; i++) scenery[i].visible = i === kind
     }
-    departure(distance, stage === 'ready' || stage === 'running')
-    approach(distance, false)
-    left(distance, route < 0, split)
-    right(distance, route > 0, split)
+    signals(trip)
+    points(trip, dt)
   }
 }

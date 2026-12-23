@@ -2,7 +2,8 @@ import * as T from 'three'
 import { metroHall, platformCanopy } from './rail-architecture'
 import { bake, ball, box, disk, group, pine } from './common'
 import { departureBoard, sign } from './rail-central'
-import { signal, track } from './rail-valley'
+import { track } from './rail-valley'
+import { lineSignals } from './rail-signals'
 import { metroLine, type service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
 
@@ -185,9 +186,9 @@ export function cityMetro(parent: T.Group) {
     ground.add(...tiles, river, bore)
     sections.push({ s, root, tiles, river, bore })
   }
-  const departure = signal(parent, 1.74, 13), approach = signal(parent, 1.74, span + 13)
+  const signals = lineSignals(parent, span, 1.74, 13)
   return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
-    const { distance, station, next, stage } = trip
+    const { distance, station, next } = trip
     const sector = Math.min(station, next)
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
@@ -207,7 +208,6 @@ export function cityMetro(parent: T.Group) {
       const district = s < span / 2 ? station : next
       for (let i = 0; i < tiles.length; i++) tiles[i].visible = !river.visible && i === district
     }
-    departure(distance, stage === 'ready' || stage === 'running')
-    approach(distance, false)
+    signals(trip)
   }
 }

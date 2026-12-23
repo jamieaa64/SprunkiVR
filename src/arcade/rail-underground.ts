@@ -2,7 +2,8 @@ import * as T from 'three'
 import { cavernHall } from './rail-architecture'
 import { bake, box, ball, cone, group } from './common'
 import { departureBoard, sign } from './rail-central'
-import { signal, track } from './rail-valley'
+import { track } from './rail-valley'
+import { lineSignals } from './rail-signals'
 import { rear } from './rail-walk.mjs'
 import { cavernLine, type service } from './valley.mjs'
 
@@ -186,10 +187,9 @@ export function underground(parent: T.Group) {
     }
     sections.push({ tile, shell, edge, walls, start })
   }
-  const departure = signal(parent, 1.83, 14)
-  const arrival = signal(parent, 1.83, span + 14)
+  const signals = lineSignals(parent, span, 1.83, 14)
   function update(trip: ReturnType<typeof service>) {
-    const { station, distance, next, stage } = trip
+    const { station, distance, next } = trip
     for (const { tile, start } of sections) {
       tile.position.z = distance - start
       tile.visible = Math.abs(tile.position.z - 10) < 208
@@ -199,8 +199,7 @@ export function underground(parent: T.Group) {
       p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 226
       if (p.root.visible) p.board?.(trip, next === id)
     }
-    departure(distance, stage === 'ready' || stage === 'running')
-    arrival(distance, false)
+    signals(trip)
   }
   // Apply after the camera has moved, including the first frame of
   // a change of view. Never cut through the walls in first person.

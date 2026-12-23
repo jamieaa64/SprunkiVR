@@ -1,10 +1,13 @@
 import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { steamPowered } from './rail-engines.mjs'
+import { cabAspect } from './rail-signalling.mjs'
+import { aspects } from './rail-signals'
 import { glyph } from './rail-hud'
 import { engine, fleet } from './rail-fleet.mjs'
 import { metres, type service } from './valley.mjs'
 
+const lampOrder = Object.keys(aspects)
 const ink = '#102338', brass = '#ffbd55', cream = '#fff4d5'
 const analogue = (id: string) => steamPowered(id) || id === 'heritage'
 
@@ -87,7 +90,8 @@ export function instruments(train: T.Group) {
     const remaining = (span - distance) * metres
     const step = remaining > 100 ? 10 : 1
     const metresLeft = Math.round(remaining / step) * step
-    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, braking].join('/')
+    const aspect = cabAspect(trip)
+    const key = [id, trip.line.name, mph, limit, next, automatic, metresLeft, stage, braking, aspect].join('/')
     if (key === last) return
     last = key
     const classic = analogue(id)
@@ -121,6 +125,16 @@ export function instruments(train: T.Group) {
     c.lineTo(11, -87)
     c.fill()
     c.restore()
+    c.fillStyle = '#203448'
+    c.beginPath()
+    c.roundRect(7, 9, 40, 108, 18)
+    c.fill()
+    for (const [i, colour] of lampOrder.entries()) {
+      c.fillStyle = colour === aspect ? aspects[aspect] : '#091827'
+      c.beginPath()
+      c.arc(27, 30 + i * 33, 13, 0, Math.PI * 2)
+      c.fill()
+    }
     text(String(mph), 192, 176, 108, over ? '#ed413e' : type, 177)
     text('mph', 192, 216, 39, type, 100)
     c.fillStyle = 'white'

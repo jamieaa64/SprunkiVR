@@ -4,7 +4,7 @@ import { bake, ball, box, cone, disk, group, pine } from './common'
 import { beam, gold, ice, ink, sides, snow } from './rail-body'
 import { departureBoard, sign } from './rail-central'
 import { rear } from './rail-walk.mjs'
-import { signal } from './rail-valley'
+import { lineSignals } from './rail-signals'
 import { skyrailLine, skyX, type service } from './valley.mjs'
 
 const { stations, span } = skyrailLine
@@ -220,10 +220,9 @@ export function skyrail(parent: T.Group) {
     })
     tiles.push({ tile, s, streets })
   }
-  const departure = signal(parent, 1.82, 13)
-  const arrival = signal(parent, 1.82, span + 13)
+  const signals = lineSignals(parent, span, 1.82, 13, skyX)
   return (trip: ReturnType<typeof service>, cutaway: boolean) => {
-    const { station, distance, next, stage } = trip
+    const { station, distance, next } = trip
     const lake = Math.min(station, next) === 2
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
@@ -241,7 +240,6 @@ export function skyrail(parent: T.Group) {
       stop.cover.visible = stop.glass.visible = !cutaway
       stop.board(trip, id === next)
     }
-    departure(distance, stage === 'ready' || stage === 'running')
-    arrival(distance, false)
+    signals(trip)
   }
 }
