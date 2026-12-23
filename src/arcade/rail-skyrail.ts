@@ -1,3 +1,5 @@
+import { sectionAt } from './rail-landscape.mjs'
+import { pieces } from './rail-prepare'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { skyHall, platformCanopy } from './rail-architecture'
@@ -202,35 +204,41 @@ function tower(parent: T.Group) {
   bake(g)
 }
 
-export function skyrail(parent: T.Group) {
-  const stops = stations.map((name, i) => station(parent, name, i))
+export function* skyrail(parent: T.Group) {
+  const stops = yield* pieces(stations.length, i => station(parent, stations[i], i))
   tower(stops[4].root)
   const bridge = crossing()
-  parent.add(bridge)
-  const blocks = stations.map((_, id) => Array.from({ length: 4 }, (_, i) => block(id, i)))
+  const crossings = [bridge.clone(), bridge, bridge.clone()]
+  parent.add(...crossings)
+  const blocks = yield* pieces(stations.length, id => Array.from({ length: 4 }, (_, i) => block(id, i)))
   const ground = groundBatch(parent, (span + 440) / 20)
   const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
   for (let s = -190; s < span + 220; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
     const streets = group(tile, skyX(s) - gap / 2)
+    if (tiles.length % 4 === 0) yield
     tiles.push({ tile, s, streets })
   }
   const signals = lineSignals(parent, span, 1.82, 13, skyX)
   return (trip: ReturnType<typeof service>, cutaway: boolean) => {
     const { station, distance, next } = trip
-    const lake = Math.min(station, next) === 2
     const changed = ground.begin(distance, station, next)
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
       tile.visible = Math.abs(tile.position.z) < 208
       if (!changed) continue
-      const id = lake && s > 70 && s < span - 70 ? 3 : s < span / 2 ? station : next
+      const { sector, local, district } = sectionAt(trip, s)
+      const id = sector === 2 && local > 70 && local < span - 70 ? 3 : district
       ground.put(blocks[id][(s + 190) / 20 % 4], streets, s)
     }
     ground.end()
-    bridge.visible = lake
-    bridge.position.z = distance
+    for (let i = 0; i < crossings.length; i++) {
+      const start = (i - 1) * span
+      const crossing = crossings[i]
+      if (changed) crossing.visible = sectionAt(trip, start).sector === 2
+      crossing.position.z = distance - start
+    }
     for (const [id, stop] of stops.entries()) {
       stop.root.position.z = distance - (station === id ? 0 : span)
       stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 226

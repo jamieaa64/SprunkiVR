@@ -1,3 +1,4 @@
+import { passengerDetail, coachDetail } from './rail-detail'
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
 import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
@@ -19,7 +20,11 @@ function visitor(pack: Parts['pack'], id: number) {
   const scale = Math.min(0.95 / size.y, 0.86 / size.x, 0.73 / size.z)
   body.scale.multiplyScalar(scale)
   body.position.y -= bounds.min.y * scale
-  return body
+  const root = new T.Group()
+  const figure = new T.Group()
+  figure.add(body)
+  passengerDetail(root, figure)
+  return root
 }
 
 // The train faces back along the line. Its opening doors face the far platform.
@@ -49,15 +54,16 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
   // even as the player crosses a station or fast-travels to another line.
   const trains = [0, 1].map(() => [0, 1].map(i => {
     const root = group(world)
+    const detail = group(root)
     const coach = i ? '01  ↑' : '02  ↑'
-    sign(root, coach, 0, 1.93, i ? -3.88 : 3.88, 0.78, '#12324d', i ? 0 : Math.PI, 0.19)
-    const write = sign(root, '', -0.9, 1.41, 0, 1.21, '#12324d', Math.PI / 2, 0.42)
-    const lamp = box(root, '#68ffb8', 0.792, 1.23, -0.785, 0.063, 0.21, 0.18)
-    const button = group(root)
+    sign(detail, coach, 0, 1.93, i ? -3.88 : 3.88, 0.78, '#12324d', i ? 0 : Math.PI, 0.19)
+    const write = sign(detail, '', -0.9, 1.41, 0, 1.21, '#12324d', Math.PI / 2, 0.42)
+    const lamp = box(detail, '#68ffb8', 0.792, 1.23, -0.785, 0.063, 0.21, 0.18)
+    const button = group(detail)
     box(button, '#122039', 0.863, 1.23, -0.785, 0.06, 0.33, 0.26)
     box(button, '#ffc333', 0.807, 1.23, -0.785, 0.065, 0.21, 0.18)
     bake(button)
-    return { root, write, lamp, draw: carriage(root, i) }
+    return { root, write, lamp, paint: coachDetail(root, detail, !i), draw: carriage(detail, i) }
   }))
   const commuters = [-1, 7, -1, 15].map(id => {
     const root = group(world)
@@ -122,6 +128,7 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
         car.root.position.set(track(s), 0, local)
         car.root.rotation.y = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
         car.root.updateMatrix()
+        car.paint.set(colours[index][variant])
         car.lamp.visible = doors === 1 || (aboardService && k === serviceAtStop && requested)
         if (aboardService && k === serviceAtStop) {
           car.write('0' + (i + 1) + '  ·  ' + (doors === 1 ? 'Doors open' : requested ? 'Stop requested' : 'Next stop') +
@@ -131,7 +138,7 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
       }
     }
 
-    const nearby = Math.abs(z) < 80
+    const nearby = Math.abs(z) < 192
     const cars = trains[(cycle + leg + serviceAtStop + 2) % 2]
     const arrivalCycle = cycle + Number(approach)
     for (const [i, rider] of commuters.entries()) {

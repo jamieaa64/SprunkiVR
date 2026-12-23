@@ -1,3 +1,4 @@
+import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, disk, vec, clamp, type Parts } from './common'
@@ -38,6 +39,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     body.add(pack.figure(index))
     const size = new T.Box3().setFromObject(body).getSize(vec())
     body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
+    passengerDetail(root, body)
     const gesture = crowdGestures(body, card.color, card.id)
     const actor: Rider = { place: '', move: '', time: 0, x: 0, z: 0 }
     return { root, actor, gesture, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
@@ -210,7 +212,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const riding = role === 0 && ['boarded', 'closing', 'ready', 'reopening', 'running', 'docking'].includes(stage)
       const seated = riding || (arriving && (stage === 'arrived' || stage === 'opening'))
       const gone = role === 2 && !seated && !leaving
-      root.visible = outside ? span - distance < 55 : !gone || (arriving && distance < 35)
+      root.visible = outside ? span - distance < 206 : !gone || (arriving && distance < 35)
       if (!root.visible) {
         actor.place = actor.move = ''
         continue

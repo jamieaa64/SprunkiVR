@@ -1,3 +1,4 @@
+import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { bake, ball, box, disk, group, smallDisk, vec, type Parts } from './common'
 import { sign } from './rail-central'
@@ -73,7 +74,9 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
     sign(bay, pizza ? 'Platform Pizza' : 'Star Bakery', 0, 2.045, 1.18, 2.66, trim, 0, 0.43)
     sign(bay, 'Help\nwanted', 0.98, 1.22, 0.966, 0.92, chocolate, 0, 0.64)
     const chef = group(bay, -0.28, 0, 0.425)
-    const figure = pack.figure(cook(pack, key))
+    const body = group(chef)
+    const id = cook(pack, key)
+    const figure = pack.figure(id)
     const bounds = new T.Box3().setFromObject(figure)
     const size = bounds.getSize(vec())
     // Align the chef's hat above the food even on a short, long-tailed character.
@@ -81,26 +84,29 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
     const chefBase = 1.595 - size.y * scale
     figure.scale.multiplyScalar(scale)
     figure.position.y -= bounds.min.y * scale
-    chef.add(figure)
-    const hat = group(chef, 0, size.y * scale - 0.025)
+    body.add(figure)
+    const hat = group(body, 0, size.y * scale - 0.025)
     disk(hat, cream, 0, 0.06, 0, 0.165, 0.16)
     for (let j = -1; j <= 1; j++) ball(hat, '#ffffff', j * 0.105, 0.15, 0, 0.115)
     bake(hat)
-    const hand = ball(chef, cream, 0.4, 0.52, 0.21, 0.088)
+    const hand = ball(body, cream, 0.4, 0.52, 0.21, 0.088)
+    passengerDetail(chef, body)
     const target = new T.Box3(vec(5, 0.41, z - 1.58), vec(6.2, 3.02, z + 1.58))
     return { key, chef, chefBase, hand, target }
   })
   // A customer comes up to the counter, collects a parcel and heads back
   // down the platform. A completed shift brings the next collection forward.
   const customer = group(stalls)
-  const shopper = pack.figure(pack.cards.findIndex((_, i) =>
-    i !== cook(pack, 'bakery') && i !== cook(pack, 'pizza')))
+  const id = pack.cards.findIndex((_, i) => i !== cook(pack, 'bakery') && i !== cook(pack, 'pizza'))
+  const shopper = pack.figure(id)
   const bounds = new T.Box3().setFromObject(shopper)
   const scale = 1.08 / bounds.getSize(vec()).y
   shopper.scale.multiplyScalar(scale)
   shopper.position.y -= bounds.min.y * scale
-  customer.add(shopper)
-  const parcel = group(customer, 0, 0.49, 0.37)
+  const body = group(customer)
+  body.add(shopper)
+  passengerDetail(customer, body)
+  const parcel = group(body, 0, 0.49, 0.37)
   box(parcel, cream, 0, 0, 0, 0.42, 0.21, 0.31)
   box(parcel, '#ef6158', 0, 0, 0, 0.063, 0.22, 0.32)
   box(parcel, '#ef6158', 0, 0, 0, 0.43, 0.22, 0.046)
@@ -117,13 +123,13 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
     },
     update(trip: ReturnType<typeof service>, time: number) {
       const { station, z } = callingAt(trip)
-      stalls.visible = hasShops(trip.line, station) && Math.abs(z) < 78
+      stalls.visible = hasShops(trip.line, station) && Math.abs(z) < 192
       if (!stalls.visible) return
       stalls.position.z = z
       const served = time - pickup < 6
       const phase = served ? time - pickup + 4 : time % 16
       const side = (served ? shop : Math.floor(time / 16) % 2) ? 1 : -1
-      customer.visible = Math.abs(z) < 23 && phase < 10
+      customer.visible = phase < 10
       if (customer.visible) {
         const away = T.MathUtils.smoothstep(phase, 4.5, 10) + 1 - T.MathUtils.smoothstep(phase, 0, 3.5)
         const walk = Math.sin(time * 11) * Math.min(1, away * 5)
@@ -134,8 +140,6 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
         parcel.visible = phase >= 4
       }
       for (const [i, { chef, chefBase, hand }] of bays.entries()) {
-        chef.visible = Math.abs(z) < 25
-        if (!chef.visible) continue
         const t = time + i * 4
         const wave = t % 8 < 2
         chef.rotation.y = 0.34 * Math.sin(t * 1.45)

@@ -39,6 +39,7 @@
     "test:bakery": "node tests/bakery.mjs",
     "test:city": "node tests/city-browser.mjs && node tests/city-world.mjs && node tests/city-camera.mjs && node tests/city-controls.mjs && node tests/city-visitors.mjs && node tests/city-house.mjs && node tests/city-homes.mjs && node tests/city-cost.mjs && node tests/city-rail.mjs",
     "test:rail": "node tests/rail-browser.mjs",
+    "test:rail-render": "node tests/rail-render.mjs",
     "test:city:quest": "node tests/city-quest.mjs",
     "test:render": "node tests/render-cost.mjs",
     "test:rescue": "node tests/rescue.mjs && node tests/hop-audio.mjs",

@@ -1,3 +1,5 @@
+import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
+import { pieces } from './rail-prepare'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { valleyHall, platformCanopy } from './rail-architecture'
@@ -281,9 +283,9 @@ function landscape(kind: number, variant: number) {
   return terrain(g, ground)
 }
 
-export function valley(world: T.Group) {
-  const platforms = stations.map((name, i) => platform(world, name, i))
-  const tiles = Array.from({ length: 9 }, (_, kind) =>
+export function* valley(world: T.Group) {
+  const platforms = yield* pieces(stations.length, i => platform(world, stations[i], i))
+  const tiles = yield* pieces(9, kind =>
     Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
   const floor = groundBatch(world, 2 * ((span + 440) / 20))
   const sections: { variant: number; start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group }[] = []
@@ -305,6 +307,7 @@ export function valley(world: T.Group) {
     }
     const variant = ((start + span) / 20) % 3
     const scenery = group(g)
+    if (sections.length % 5 === 0) yield
     sections.push({ variant, start, g, main, split, scenery })
   }
   const signals = lineSignals(world, span, 1.74, 13)
@@ -325,11 +328,7 @@ export function valley(world: T.Group) {
       const forked = !!branch && split
       main.visible = !forked
       if (branch) branch.visible = forked
-      let kind = start < 300 ? station : next
-      if (forked) kind = 8
-      else if (start >= 120 && start < 200 && split) kind = 6
-      else if (!split && start >= 180 && start < 380) kind = 7
-      else if (start >= 100 && start < 500 && kind === 0) kind = 1
+      const kind = valleyTerrain(sectionAt(trip, start))
       floor.put(tiles[kind][variant % tiles[kind].length], scenery, start)
     }
     floor.end()

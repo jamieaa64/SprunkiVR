@@ -163,6 +163,12 @@ const benefits = ['Accelerate faster', 'Stop in less space', 'Raise top speed by
 
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
 
+type HudState = {
+  mode: string; amount?: number; hint: string; menu: string; pad: boolean
+  store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
+  outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
+}
+
 export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, purchase: () => void) {
   const el = document.createElement('div')
   el.id = 'rail-hud'
@@ -216,10 +222,13 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       }
     },
     partner(name: string, status: string) {
-      partner.hidden = false
+      if (partner.hidden) partner.hidden = false
       write(partner, name + ' · ' + status)
     },
-    update(mode: string, amount: number | undefined, mph: number, max: number, hint: string, menu: string, pad: boolean, store: ReturnType<typeof depot>, coach: number, trip: ReturnType<typeof service>, outside: boolean, aboard: boolean, notch: number, slide: number, upgrade: number) {
+    update(state: HudState) {
+      const { mode, amount, hint, menu, pad, store, coach, trip, outside, aboard, notch, slide, upgrade } = state
+      const mph = mode === 'concourse' ? 0 : trip.mph
+      const max = mode === 'concourse' ? 0 : trip.limit
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
@@ -264,8 +273,9 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           write(paint, store.paintName() + ownership(store.paintCost()))
         }
       }
-      list.hidden = menu !== 'cheats'
-      aim.hidden = !pad || !!menu
+      const hideList = menu !== 'cheats', hideAim = !pad || !!menu
+      if (list.hidden !== hideList) list.hidden = hideList
+      if (aim.hidden !== hideAim) aim.hidden = hideAim
       el.classList.toggle('over', mph > max)
       const cabDoor = slide === 1 ? 'open' : slide === 0 ? 'closed' : 'moving'
       if (el.dataset.cabDoor !== cabDoor) el.dataset.cabDoor = cabDoor

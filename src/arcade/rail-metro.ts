@@ -1,3 +1,5 @@
+import { sectionAt } from './rail-landscape.mjs'
+import { pieces } from './rail-prepare'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { metroHall, platformCanopy } from './rail-architecture'
@@ -165,8 +167,8 @@ function wheel(parent: T.Group) {
   return { root, ring }
 }
 
-export function cityMetro(parent: T.Group) {
-  const platforms = stations.map((_, i) => stop(parent, i))
+export function* cityMetro(parent: T.Group) {
+  const platforms = yield* pieces(stations.length, i => stop(parent, i))
   const park = wheel(parent)
   const rail = new T.Group()
   track(rail, 0, 0, 1)
@@ -176,9 +178,9 @@ export function cityMetro(parent: T.Group) {
   for (const x of [-4.73, 1.73]) box(rail, ink, x, -0.38, -10, 0.29, 0.32, 20.01)
   bake(rail)
   const bridge = crossing(), tunnel = underpass()
-  const blocks = stations.map((_, id) => [0, 1, 2].map(n => district(id, n)))
+  const blocks = yield* pieces(stations.length, id => [0, 1, 2].map(n => district(id, n)))
   const floor = groundBatch(parent, (span + 440) / 20)
-  const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group }[] = []
+  const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group; tunnel: boolean }[] = []
   for (let s = -220; s < span + 220; s += 20) {
     const root = group(parent)
     root.add(rail.clone())
@@ -186,12 +188,12 @@ export function cityMetro(parent: T.Group) {
     const bore = tunnel.clone()
     bore.position.z -= 10
     root.add(bore)
-    sections.push({ s, root, scenery, bore })
+    if (sections.length % 5 === 0) yield
+    sections.push({ s, root, scenery, bore, tunnel: false })
   }
   const signals = lineSignals(parent, span, 1.74, 13)
   return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
     const { distance, station, next } = trip
-    const sector = Math.min(station, next)
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
       stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 226
@@ -202,14 +204,17 @@ export function cityMetro(parent: T.Group) {
     park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
     park.ring.rotation.x = time * 0.13
     const changed = floor.begin(distance, station, next)
-    for (const { s, root, scenery, bore } of sections) {
+    for (const section of sections) {
+      const { s, root, scenery, bore } = section
       root.position.z = distance - s
       root.visible = Math.abs(root.position.z - 10) < 208
-      bore.visible = !cutaway && sector === 0 && s >= 120 && s < 240
-      if (!changed) continue
-      const river = sector === 2 && s >= 100 && s < 260
-      const district = s < span / 2 ? station : next
-      floor.put(river ? bridge : blocks[district][((s + span) / 20) % 3], scenery, s)
+      if (changed) {
+        const { sector, local, district } = sectionAt(trip, s)
+        section.tunnel = sector === 0 && local >= 120 && local < 240
+        const river = sector === 2 && local >= 100 && local < 260
+        floor.put(river ? bridge : blocks[district][local / 20 % 3], scenery, s)
+      }
+      bore.visible = !cutaway && section.tunnel
     }
     floor.end()
     signals(trip)

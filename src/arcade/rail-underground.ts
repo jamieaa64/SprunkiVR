@@ -1,3 +1,4 @@
+import { pieces } from './rail-prepare'
 import * as T from 'three'
 import { cavernHall } from './rail-architecture'
 import { bake, box, ball, cone, group } from './common'
@@ -144,9 +145,9 @@ function station(parent: T.Group, name: string, id: number) {
   return { root, roof, left, right, board }
 }
 
-export function underground(parent: T.Group) {
+export function* underground(parent: T.Group) {
   const { stations, span } = cavernLine
-  const platforms = stations.map((name, i) => station(parent, name, i))
+  const platforms = yield* pieces(stations.length, i => station(parent, stations[i], i))
   const tunnel = bore()
   // Expose the train to exterior cameras while keeping the tunnel floor
   // and the low cable runs in view.
@@ -185,6 +186,7 @@ export function underground(parent: T.Group) {
       tile.add(shell, edge)
       edge.add(...walls)
     }
+    if (sections.length % 5 === 0) yield
     sections.push({ tile, shell, edge, walls, start })
   }
   const signals = lineSignals(parent, span, 1.83, 14)
@@ -203,19 +205,23 @@ export function underground(parent: T.Group) {
   }
   // Apply after the camera has moved, including the first frame of
   // a change of view. Never cut through the walls in first person.
+  function retract(wall: T.Group, clearance: number) {
+    wall.scale.y = T.MathUtils.smoothstep(clearance, -0.9, 1.1)
+    wall.visible = wall.scale.y > 0
+  }
   function camera(x: number, exterior: boolean) {
     for (const p of platforms) {
       if (!p.root.visible) continue
       p.roof.visible = !exterior
-      p.left.visible = !exterior || x > -5.1
-      p.right.visible = !exterior || x < 6
+      retract(p.left, exterior ? x + 5.1 : 2)
+      retract(p.right, exterior ? 6 - x : 2)
     }
     for (const { tile, shell, edge, walls } of sections) {
       if (!tile.visible || !shell || !edge) continue
       shell.visible = !exterior
       edge.visible = exterior
-      walls[0].visible = x > -5.1
-      walls[1].visible = x < 2.2
+      retract(walls[0], x + 5.1)
+      retract(walls[1], 2.2 - x)
     }
   }
   return { update, camera }

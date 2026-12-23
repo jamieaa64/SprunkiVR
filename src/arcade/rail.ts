@@ -1,3 +1,7 @@
+import { contextAction, moveToStation, platformView } from './rail-navigation.mjs'
+import { hostFrame, readHostFrame } from './rail-sync'
+import { railTargets } from './rail-targets'
+import { railCamera, views } from './rail-camera'
 import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Parts } from './common'
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
@@ -28,11 +32,10 @@ import { steamEngine } from './rail-steam'
 import { cabControls } from './rail-cab'
 import { panelArt } from './rail-panel'
 import { drivingTablet } from './rail-tablet'
-import { hasShops, atDoor, coachAt, coaches, depth, doorZ, insideEdge, landing, level, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, seats, walk } from './rail-walk.mjs'
+import { hasShops, atDoor, coachAt, coaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
 
-const views = ['Seat', 'Window', 'Chase', 'Orbit', 'Aerial', 'Trackside', 'Platform']
 const up = vec(0, 1, 0)
 type Mode = 'walk' | 'seat' | 'drive'
 
@@ -98,7 +101,6 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   if (run) trip.useCareer(run)
   type Line = keyof typeof lines
   const routes: Line[] = ['valley', 'underground', 'metro', 'skyrail']
-  const names = ['Valley Line', 'Underground', 'City Metro', 'Skyrail']
   let destination: Line = 'valley'
   let stairs = 0, guided = false, loan = true, metroLoan = true
   const metro = () => trip === lines.metro
@@ -131,13 +133,15 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (!band.muted && spoken) pa?.announce(lineNumber(), stop, arriving)
   }
   let stopHorn: (() => void) | undefined
-  let message = '', until = 0, trackside = 0
-  let previousYaw = 0, cut = true, snapped = false, head = 0
-  let screenAspect = 1, screenFov = 76
+  let message = '', until = 0
+  let snapped = false, head = 0
   let waitForNeutral = false
   let lever = false, notch = 0, pending = '', movement = 0
-  const eye = vec(), look = vec(), offset = vec(), direction = vec()
-  const ray = new T.Ray(), aim = new T.Ray(), inverse = new T.Matrix4()
+  const camera = railCamera(tablet.panel, shade)
+  const { eye, look } = camera
+  const direction = vec()
+  const aim = new T.Ray()
+  const { pick, ray } = railTargets({ cabs, train, passing, market, gate, lift, boards, kiosks, interchange })
   const dev = () => !paired && document.body.classList.contains('dev-unlocked')
   const outside = () => mode === 'walk' && onPlatform(walker)
   const platform = () => outside() && (trip.detached || (trip.distance === 0 && trip.stage !== 'running' && trip.stage !== 'docking'))
@@ -320,7 +324,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     }
     if (menu === 'stations') {
       const choices = routes.map((id, i): Button => ['tab-' + id,
-        (run && run.forLine(id) === undefined ? '🔒 ' : '') + names[i], destination === id])
+        (run && run.forLine(id) === undefined ? '🔒 ' : '') + labels[i], destination === id])
       lines[destination].line.stations.forEach((name, i) =>
         choices.push([destination + i, name, trip === lines[destination] && (trip.away >= 0 ? trip.away : trip.station) === i]))
       return [...choices, back]
@@ -397,7 +401,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return 'Platform 2 · ' + clock(service.departure) + ' · ' + service.status
     }
     if (menu === 'departures') return 'Departures · ' + clock(railwayTime)
-    if (menu === 'stations') return names[routes.indexOf(destination)] + ' · Choose a station'
+    if (menu === 'stations') return labels[routes.indexOf(destination)] + ' · Choose a station'
     if (menu === 'line') return 'Next stop · ' + stations[trip.next]
     if (menu === 'options') return 'Settings'
     if (trip.away >= 0) {
@@ -496,17 +500,17 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (trip.braking) return trip.braking === 'Stop' ? 'Brake for the platform' : 'Slow to ' + trip.braking
     return ''
   }
-  function change(next: Mode, camera = 0) {
+  function change(next: Mode, nextView = 0) {
     if (next !== mode) {
       waitForNeutral = next !== 'walk'
       notch = 0
       seatedAt = time
     }
-    view = camera
+    view = nextView
     mode = next
     yaw = pitch = 0
-    cut = true
-    trackside = (ride ? ride.train.travel : trip.distance) + 12
+    camera.state.cut = true
+    camera.state.trackside = (ride ? ride.train.travel : trip.distance) + 12
     lever = false
     lock()
   }
@@ -530,36 +534,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     notch = next
   }
   function localKey(r: T.Ray) {
-    if (view || stairs) return ''
-    if (ride) {
-      const i = coach()
-      const car = passing.cars(ride.id)[i]
-      ray.copy(r).applyMatrix4(inverse.copy(car.matrix).invert())
-      const key = cabs[i].pick(ray, false, false)
-      if (key === 'threshold' || key === 'doors') return 'alight'
-      return ['seat0', 'seat1', 'line'].includes(key) ? key : ''
-    }
-    if (passage >= 0) return corridor!.pick(r)
-    if (hasMarket()) {
-      const counter = market.pick(r)
-      if (counter) return counter
-    }
-    if (platform() && gate.pick(r)) return 'walkway'
-    const floor = atLift() && lift.pick(r)
-    if (floor) return floor
-    if (platform() && boards.pick(r)) return 'departures'
-    if (platform() && kiosks.pick(r)) return 'stations'
-    if (trip.detached) return ''
-    if (centralStop()) {
-      const hit = interchange.pick(r)
-      if (hit || hall()) return hit
-    }
-    const i = coach()
-    if (i >= cars()) return ''
-    ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
-    const hit = cabs[i].pick(ray, mode === 'drive', outside())
-    if (hit === 'pilot' && slide > 0.2) return 'drive'
-    return hit
+    return pick(r, { view, stairs, ride: ride?.id, coach: coach(), corridor: passage >= 0 ? corridor : undefined,
+      hasMarket: hasMarket(), platform: platform(), atLift: atLift(), detached: trip.detached,
+      centralStop: centralStop(), hall: hall(), cars: cars(), driving: mode === 'drive', outside: outside(), slide })
   }
   function greet() {
     if (hall() || passage >= 0) return false
@@ -568,10 +545,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     return !!name
   }
   function context() {
-    if (hall()) return 'transfer'
-    if (!aboard()) return open() ? 'board' : 'doors'
-    if (mode === 'drive') return trip.dock ? 'dock' : trip.stage === 'running' ? 'horn' : 'doors'
-    return mode === 'seat' ? 'stand' : 'sit'
+    return contextAction(mode, hall(), aboard(), open(), trip)
   }
   function switchLevel(route: ReturnType<typeof routeId>) {
     silence()
@@ -579,7 +553,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     trip.setEngine(currentTrain()[0])
     until = 0
     pending = ''
-    cut = true
+    camera.state.cut = true
   }
   // The lift and stairs always connect the two Central platforms,
   // even when fast travel left the other service at a different stop.
@@ -655,14 +629,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return
     }
     const stop = Number(key.at(-1))
-    const target = lines[line]
-    if (!outside() || (paired && !rider.outside)) {
-      // Keep this line advancing while players are on another platform.
-      trip.leaveAt(target === trip ? stop : trip.next)
-      rider.releasePower()
-    }
-    if (target.away >= 0) target.leaveAt(stop)
-    else if (!target.visit(stop)) return
+    const leaveTrain = !outside() || (paired && !rider.outside)
+    if (leaveTrain) rider.releasePower()
+    if (!moveToStation(trip, lines[line], stop, leaveTrain)) return
     switchLevel(line === 'metro' || line === 'skyrail' ? line : line === 'underground')
     toPlatform()
     rider.platform(below())
@@ -717,7 +686,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return
     }
     if (key === 'ride' && menu === 'departures' && canRide()) {
-      cut = true
+      camera.state.cut = true
       reserved = !reserved
       if (reserved) boardService()
       return
@@ -776,14 +745,14 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (hasMarket() && (menu === 'line' || !menu || menu === 'market')) {
       if (key === 'market') {
         menu = 'market'
-        cut = true
+        camera.state.cut = true
         until = 0
         return
       }
       if (key === 'bakery' || key === 'pizza' || (key === 'local' && canVisitCity())) {
         cancel()
         menu = menu === 'market' ? 'market' : ''
-        cut = true
+        camera.state.cut = true
         until = 0
         pa?.update(trip, railwayTime, Infinity, true, true, false)
         audio?.update(currentTrain()[0], trip, 0, false)
@@ -838,7 +807,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       store.begin(run.style)
       spin = until = 0
       lever = false
-      cut = true
+      camera.state.cut = true
       return
     }
     if (['back', 'options', 'cheats', 'depot', 'cameras', 'line', 'departures'].includes(key)) {
@@ -851,7 +820,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       }
       pending = ''
       lever = false
-      cut = true
+      camera.state.cut = true
       if (key === 'cheats' && !dev()) return
       if (key === 'back' && !menu) {
         if (view) change(mode)
@@ -997,7 +966,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           if (!coach() && mode === 'seat') change('walk')
           if (!rider.coach && rider.role.startsWith('seat')) rider.act('stand', open())
         }
-        cut = true
+        camera.state.cut = true
         sound(680, 1020, 0.22)
         flash((sky() && store.selected[0] !== 'mono' ? 'Valley Line · ' : '') + store.selected[1] + ' · ' + store.paintName())
         save()
@@ -1165,15 +1134,14 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   }
   function follow() {
     if (!incoming) return
-    if (Array.isArray(incoming.clock)) {
-      const [ms, ...changes] = incoming.clock
-      railwayTime = ms / 1000
-      transfers = changes.map(([from, actor, start, stop = 0]) => [from, actor, start / 1000, stop])
+    const frame = readHostFrame(incoming)
+    const { line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door,
+      careerFrame, service, crossingAt } = frame
+    if (frame.clock) {
+      railwayTime = frame.clock.time
+      transfers = frame.clock.transfers
     }
-    const [line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame] = incoming.data as
-      [ReturnType<typeof routeId>, number, Pose, Pose, number, number, boolean, number, ReturnType<typeof trip.frame>, ReturnType<typeof store.stock>, boolean?, ReturnType<ReturnType<typeof career>['frame']>?]
-    const service = incoming.ride, crossingAt = incoming.passage
-    requested = incoming.requested === true
+    requested = frame.requested
     incoming = undefined
     const wasOutside = outside(), previousStop = trip.away
     const switched = routeId() !== line
@@ -1240,14 +1208,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       room.send({ type: 'rail', kind: 'input',
         data: [routeId(), angle(yaw + head), moving ? clamp(dx, -1, 1) : 0, moving ? clamp(dz, -1, 1) : 0, power] })
     } else {
-      room.send({ type: 'rail', kind: 'frame',
-        ...(ride ? { ride: ride.id, requested } : passage >= 0 ? { passage } : {}),
-        clock: [Math.round(railwayTime * 1000), ...transfers.map(([from, actor, start, stop]) =>
-          [from, actor, Math.round(start * 1000), stop])], data: [
-        routeId(), stairs, localPose(), peer, fleet.indexOf(currentTrain()), run?.paint ?? store.paint, lights, horn,
-        trip.frame(), run ? [run.style, run.mask, 1 | (1 << run.paint)] : store.stock(), cabDoor,
-        ...(run ? [run.frame(trip.money)] : []),
-      ] })
+      room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: fleet.indexOf(currentTrain()),
+        lights, horn, trip, store, cabDoor, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
   }
   function cancel() {
@@ -1301,7 +1263,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         if (!snapped && Math.abs(turn) > 0.65 && !menu) {
           snapped = true
           yaw += Math.sign(turn) * Math.PI / 6
-          cut = true
+          camera.state.cut = true
         }
       },
     },
@@ -1362,7 +1324,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (menu === 'depot') spin += dx * Math.PI * 2
       if (lever || menu) return
       movement += Math.hypot(dx, dy)
-      const drag = dragLook(dx, dy, x, y, screenAspect, screenFov)
+      const drag = dragLook(dx, dy, x, y, camera.state.aspect, camera.state.fov)
       yaw += drag.yaw
       pitch = clamp(pitch - drag.pitch, -0.95, 1.1)
     },
@@ -1493,17 +1455,10 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       }
       if (!trip.detached && line === trip.line && trip.leg !== leg) {
         sound(530, 910, 0.44)
-        if (view === 5) trackside -= trip.line.span
+        if (view === 5) camera.state.trackside -= trip.line.span
       }
       const d = trip.distance
-      const platformTrip = ride?.platform ?? (trip.detached ? platforms[activeLine()] : trip)
-      if (!ride && trip.detached && platformTrip.station !== trip.away) platformTrip.visit(trip.away)
-      let shift = trip.offset
-      if (ride) {
-        shift = Infinity
-        if (!trip.detached && trip.station === platformTrip.station) shift = platformTrip.distance
-        if (!trip.detached && trip.station === platformTrip.next) shift = platformTrip.distance - trip.line.span
-      }
+      const { focus: platformTrip, shift } = platformView(trip, ride, platforms[activeLine()])
       if (lastSecond !== Math.floor(railwayTime)) {
         lastSecond = Math.floor(railwayTime)
         publicChanges = scheduledTransfers(railwayTime) as Transfer[]
@@ -1526,7 +1481,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         corridor.update(lineNumber(), passage, railwayTime, walker.z, changes)
         friend?.(peer, Math.hypot(walker.x - peer[0], walker.z - peer[1]) > 0.5, false, dt, time, corridor.root)
         if (paired) hud.partner(partnerRole + ' ' + other, peer[4] ? 'Waving' : 'Concourse')
-        hud.update('concourse', trip.money, 0, 0, hint(pad.pad), '', pad.pad, store, 1, trip, true, false, 0, 0, upgrade)
+        hud.update({ mode: 'concourse', amount: trip.money, hint: hint(pad.pad), menu: '', pad: pad.pad,
+          store, coach: 1, trip, outside: true, aboard: false, notch: 0, slide: 0, upgrade })
         return
       }
       gate.update(lineNumber(), atStation(), platform() && !reserved)
@@ -1600,140 +1556,27 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         hud.partner(partnerRole + ' ' + other, peer[4] ? 'Waving' : location)
       }
       const activity = reserved ? 'reserved' : ride ? (mode === 'walk' ? 'aisle' : 'passenger') : hall() ? 'hall' : mode
-      hud.update(activity, synced ? trip.money : undefined, shown().mph, shown().limit, hint(pad.pad), menu, pad.pad, store, coach() + 1, shown(), outside(), aboard(), position, slide, upgrade)
+      hud.update({ mode: activity, amount: synced ? trip.money : undefined, hint: hint(pad.pad), menu, pad: pad.pad,
+        store, coach: coach() + 1, trip: shown(), outside: outside(), aboard: aboard(), notch: position, slide, upgrade })
     },
     camera(aspect, vr) {
       if (visit.activity) return visit.camera(aspect, vr)
       diagram.floating.visible = vr && menu === 'line'
       boards.floating.visible = vr && !reserved && menu === 'departures'
-      if (menu === 'market') {
-        eye.set(2.11, 1.94, spacing)
-        look.set(5.38, vr ? 1.94 : 1.78, spacing)
-        const fov = Math.max(66, T.MathUtils.radToDeg(2 * Math.atan(1.23 / aspect)))
-        return { eye, look, fov, ride: true, train: true }
-      }
+      if (menu === 'market') return camera.market(aspect, vr)
       if (menu === 'depot') {
-        // The same carriage is placed on the turntable, without moving the service.
-        if (run && upgrade === 4) {
-          eye.set(0, 1.45, -0.15).applyAxisAngle(up, spin).add(train[previewCoach()].position)
-          look.set(0, vr ? 1.45 : 1.1, 2.2).applyAxisAngle(up, spin).add(train[previewCoach()].position)
-          return { eye, look, fov: aspect < 1 ? 95 : 69, ride: true, train: true }
-        }
-        const short = !vr && innerHeight < 500
-        const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(workshop() ? currentTrain()[0] : store.example[0])
-        const elevation = vr ? 0.21 : 0.29
-        look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, 0)
-        eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, store.example[0] === 'electric' ? 2.49 : 2.18).add(look)
-        if (vr) look.y = eye.y
-        return { eye, look, fov: 47, ride: true, train: true }
+        const design = workshop() ? currentTrain()[0] : store.example[0]
+        return camera.depot(aspect, vr, design, spin, run && upgrade === 4 ? train[previewCoach()] : undefined)
       }
-      const angle = yaw
-      const tilt = vr ? 0 : pitch
-      let fov = 76
-      const vehicles = ride ? passing.cars(ride.id) : train
-      const count = ride ? 2 : cars()
-      const anchor = vehicles[Math.min(count - 1, view >= 2 && view <= 4 ? 1 : coach())]
-      let rotation = view === 5 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
-      offset.copy(anchor.position)
-      if (passage >= 0) {
-        rotation = 0
-        offset.set(0, 0, 0)
-        eye.set(walker.x, 1.55, walker.z)
-        look.copy(eye).add(direction.set(Math.sin(angle), -Math.tan(tilt), -Math.cos(angle)))
-        fov = aspect < 1 ? 96 : 77
-      } else if (reserved) {
-        // Clear the queue and look along the incoming track. The viewpoint
-        // stays fixed while the train approaches, including in WebXR.
-        rotation = 0
-        offset.set(0, 0, 0)
-        eye.set((sky() ? -3.8 : -3) - 2.13, 1.53, rear + 4.68)
-        look.copy(eye).add(direction.set(0.38, vr ? 0 : -0.13, -1))
-        fov = aspect < 1 ? 93 : 74
-      } else if (!view || view === 1) {
-        let dir = angle, down = tilt
-        if (view === 1) {
-          eye.set(0.73, 1.34, -0.47)
-          dir += 2.21
-          down += 0.22
-        } else if (mode === 'walk') {
-          // Follow the continuous centreline through the flexible gangways.
-          if (ride) {
-            const s = ride.platform.distance - rear + walker.z
-            const track = (n: number) => sky() ? skyX(n) : ride!.platform.split ? branchX(n, -1) : 0
-            offset.set(track(s) - (sky() ? 3.8 : 3), 0, rear - walker.z)
-            rotation = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
-          } else {
-            const s = (trip.detached ? 0 : trip.distance) - walker.z
-            offset.set(forward(s), 0, walker.z)
-            rotation = headingAt(s)
-          }
-          const rise = hall() ? depth * (Number(below()) - level(walker.z)) : 0
-          eye.set(walker.x, 1.42 + rise, 0)
-          fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
-        } else if (mode === 'drive') {
-          const raised = steamPowered(currentTrain()[0])
-          eye.set(raised ? -0.12 : 0, raised ? 1.62 : 1.45, -2.57)
-          down += raised ? 0.37 : 0.25
-          fov = clamp(2 * Math.atan((raised ? 0.8 : 0.73) / aspect) * 180 / Math.PI, 75, 121)
-        } else {
-          eye.set(seats[seat].x, 1.23, seats[seat].z)
-          dir += (seat ? -1 : 1) * (paired ? 1.93 : 2.5)
-          if (paired && !vr) down += 0.15
-          fov = 85
-        }
-        look.set(Math.sin(dir), -Math.tan(down), -Math.cos(dir)).add(eye)
-      } else {
-        look.set(0, 1.03, 0)
-        if (view === 6) {
-          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
-          look.set(1.65, 0.93, 0.46)
-          eye.set(5.9, 3.24 + 3.2 * portrait, -2.91 - portrait)
-          fov = 68 + 33 * portrait
-        } else if (view === 2) eye.set(3.2, 5.6, 19)
-        else if (view === 3) {
-          // Start ahead of the train, clear of the station canopy. Bring
-          // the engine into the frame even on a narrow portrait display.
-          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
-          look.z = (count === 1 ? 0 : -5) - portrait * 4
-          eye.set((ride ? 1 : -1) * (0.77 - 0.39 * portrait), 0.39 + 0.11 * portrait, -0.64 - 0.27 * portrait).multiplyScalar(count === 1 ? radius * 0.61 : radius).add(look)
-        } else if (view === 4) eye.set(11, 23, 13)
-        else {
-          if (ride) {
-            const travel = ride.train.travel
-            if (travel - trackside > 14 || trackside - travel > 22) trackside = travel + 22
-            eye.set(4.2, 1.63, travel - trackside)
-          } else {
-            if (trip.distance - trackside - anchor.position.z > 14) trackside = trip.distance + 22
-            eye.set(forward(trackside) + 4.2 - anchor.position.x, 1.63, trip.distance - trackside - anchor.position.z)
-          }
-        }
-        direction.copy(eye).sub(look)
-        const bearing = Math.atan2(direction.x, direction.z) + angle
-        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, 0.02, 1.48)
-        eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
-      }
-      eye.applyAxisAngle(up, rotation).add(offset)
-      look.applyAxisAngle(up, rotation).add(offset)
+      const result = camera.place({
+        aspect, vr, yaw, pitch, radius, view, mode, walker, seat, paired, trip, ride,
+        vehicles: ride ? passing.cars(ride.id) : train, count: ride ? 2 : cars(), coach: coach(),
+        locomotive: locomotive(), corridor: passage >= 0, reserved, hall: hall(), sky: sky(),
+        underground: below(), forward, headingAt, comfort, frame,
+        display: boards.floating.visible ? boards.floating : diagram.floating,
+      })
       if (below()) surroundings.camera(eye.x, view >= 2)
-      const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
-      if (tablet.panel.visible) {
-        // Anchor beside the train, independent of head motion, above the XR action strip.
-        tablet.panel.rotation.y = -bearing - 0.38
-        tablet.panel.position.set(0.5, -0.26, -1.02).applyAxisAngle(up, -bearing).add(eye)
-        tablet.panel.updateMatrix()
-      }
-      const display = boards.floating.visible ? boards.floating : diagram.floating
-      if (display.visible) {
-        display.rotation.y = -bearing
-        display.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
-      }
-      const delta = Math.abs(Math.sin(bearing - previousYaw))
-      shade(vr && comfort && !cut ? Math.min(0.91, 0.62 * delta / Math.max(frame, 0.001)) : 0, frame)
-      previousYaw = bearing
-      cut = false
-      screenAspect = aspect
-      screenFov = fov
-      return { eye, look, fov, ride: true, train: true }
+      return result
     },
     close() {
       visit.leave()

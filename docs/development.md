@@ -125,6 +125,8 @@ Run `npm test` for the Node tests and `npm run build` for TypeScript and the com
 
 The City test compares draw calls before and after paving the nine-district map from one viewpoint. Use [the performance report](releases.md#local-performance-checks) to check repeated visits to a game.
 
+Run `npm run test:rail` for Rail controls, station visits, career and simulated WebXR. Use `npm run test:rail-render` to compare matching Chrome views across stops, platform approaches and tunnel cutaways. It builds an isolated copy with a fixed passenger list and clock. Compare draw calls and triangle counts at the same resolution. First-visit timings are diagnostic and vary by machine.
+
 Run `npm run test:city:quest` for two complete stereo train rides in the Quest 3 emulator. It checks both eye viewports, all three views, controller and pinch input, turn shading and station stops on the starter loop and in a nine-district city with twelve trains. Set `ARCADE_PREVIEW` to an output directory to save stereo screenshots. The log shows median draws per eye and triangles across both eyes. The measured FPS comes from the host browser. Check the 90 Hz target and ride comfort on a physical Quest.
 
 The relay test requires Docker and the `redis:7` image. It runs two Chrome clients against separate servers with WebRTC disabled. The multiplayer test checks room approval, handoffs, arcade play and a simulated controller. To test the Mac's Wi-Fi addresses, start the tablet and Quest servers, then run

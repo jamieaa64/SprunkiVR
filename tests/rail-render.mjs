@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build, preview } from 'vite'
+import { chromium } from 'playwright'
+
+// Only this temporary build can seek a service or read renderer statistics.
+// Freeze simulation time so a passing train can't hide a scenery regression.
+function inject(source, anchor, replacement) {
+  assert.equal(source.split(anchor).length, 2, 'Update Rail test anchor ' + anchor)
+  return source.replace(anchor, replacement)
+}
+const probe = {
+  name: 'rail-render-test',
+  enforce: 'pre',
+  transform(source, id) {
+    if (id.endsWith('/arcade/rail-terrain.ts')) {
+      return source + `
+        const peak = new T.ConeGeometry(1, 1, 8)
+        if (distantShape(peak) !== peak) throw Error('A distant peak lost its tip')
+      `
+    }
+    if (id.endsWith('/arcade/rail-passengers.ts'))
+      return inject(source, 'paired ? random : Math.random', 'random')
+    if (id.endsWith('/arcade/rail-scenery.ts')) {
+      source = inject(source, 'const step = steps.next()', 'window.steps++; const step = steps.next()')
+      return inject(source, 'if (!queue.length) return', 'if (!queue.length) { window.prepared = true; return }')
+    }
+    if (id.endsWith('/arcade/rail.ts')) {
+      source = inject(source, '      frame = dt', '      dt = 0; frame = dt')
+      return inject(source, '  function cancel() {', `
+  window.steps = 0
+  window.prepared = false
+  window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
+    trip = lines[line]
+    const { calls, span } = trip.line
+    trip.follow([leg, calls[leg % calls.length], distance, 0, distance ? 'docking' : 'arrived',
+      0, 0, -1, false, 0, 0, leg * span + distance, 0])
+    change('drive', view)
+    yaw = angle
+    pitch = tilt
+    menu = ''
+    window.firstUpdate = undefined
+  }
+  function cancel() {`)
+    }
+    if (id.endsWith('/runtime.ts')) {
+      source = inject(source, '      update(dt,', '      const start = performance.now(); update(dt,')
+      return inject(source, '      renderer.render(scene, camera)', `
+      window.firstUpdate ??= performance.now() - start
+      renderer.render(scene, camera)
+      window.renderStats = renderer.info`)
+    }
+  },
+}
+
+const outDir = await mkdtemp(join(tmpdir(), 'rail-render-'))
+let server, browser
+try {
+  await build({ logLevel: 'error', build: { outDir }, plugins: [probe] })
+  server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+  const page = await browser.newPage({ viewport: { width: 1152, height: 648 }, hasTouch: true })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const frames = (n = 3) => page.evaluate(async count => {
+    while (count-- > 0) await new Promise(resolve => requestAnimationFrame(resolve))
+  }, n)
+  const tap = id => page.tap('#' + id)
+  async function enter() {
+    await tap('rail')
+    await tap('hero-J')
+    await page.waitForSelector('#rail-hud[data-mode=walk]')
+  }
+  async function view(label, ...position) {
+    await page.evaluate(args => window.seek(...args), position)
+    await frames()
+    const stats = await page.evaluate(() => {
+      const { calls, triangles } = window.renderStats.render
+      return { calls, triangles, updateMs: +window.firstUpdate.toFixed(1), steps: window.steps }
+    })
+    assert.equal(stats.steps, prepared, 'Switching rebuilt scenery at ' + label)
+    assert.ok(stats.calls > 10 && stats.triangles > 5000, 'Empty frame at ' + label)
+    console.log(label, stats)
+    return stats
+  }
+  // Compare the bridge and skyline, excluding the station name, controls
+  // and boarding areas. Allow small raster differences from subpixel motion.
+  async function compare(label, clip, before, after, tolerance) {
+    await view(label + ' approaching', ...before)
+    const a = await page.screenshot({ clip })
+    await view(label + ' stopped', ...after)
+    const b = await page.screenshot({ clip })
+    const changed = await page.evaluate(async images => {
+      const [left, right] = await Promise.all(images.map(async data => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        ctx.drawImage(image, 0, 0)
+        return ctx.getImageData(0, 0, image.width, image.height).data
+      }))
+      let total = 0
+      for (let i = 0; i < left.length; i += 4) {
+        const delta = Math.abs(left[i] - right[i]) + Math.abs(left[i + 1] - right[i + 1]) +
+          Math.abs(left[i + 2] - right[i + 2])
+        if (delta > 50) total++
+      }
+      return total
+    }, [a, b].map(image => image.toString('base64')))
+    console.log(label, changed, 'changed pixels')
+    assert.ok(changed < tolerance, label + ' scenery changed abruptly')
+  }
+
+  await page.goto(server.resolvedUrls.local[0])
+  await tap('other')
+  await enter()
+  await page.waitForFunction(() => window.prepared)
+  const prepared = await page.evaluate(() => window.steps)
+  assert.ok(prepared > 30, 'Expected incremental line preparation')
+  const cab = await view('Central cab', 'valley', 0, 0)
+  assert.ok(cab.calls < 95 && cab.triangles < 80000)
+  const writes = await page.evaluate(async () => {
+    let count = 0
+    const observer = new MutationObserver(records => { count += records.length })
+    for (const node of document.querySelectorAll('#rail-aim, #rail-hud aside'))
+      observer.observe(node, { attributeFilter: ['hidden'] })
+    for (let i = 0; i < 6; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+    observer.disconnect()
+    return count
+  })
+  assert.equal(writes, 0, 'Idle HUD repeatedly changed visibility')
+  for (const [label, at, camera, yaw, pitch] of [
+    ['shops', 522, 2, 0, 0], ['queue', 545, 3, 3.11, -0.1], ['friends', 550, 0, 0.08, -0.18],
+    ['chefs', 575, 0, 0.27, -0.2],
+  ]) {
+    const sample = d => view(label, 'valley', 0, d, camera, yaw, pitch)
+    const a = await sample(at - 0.001), b = await sample(at + 0.001)
+    assert.ok(Math.abs(a.triangles - b.triangles) < 2500 && Math.abs(a.calls - b.calls) < 4, label)
+    if (label === 'chefs') assert.ok(b.triangles < 190000)
+  }
+  const left = await view('Tunnel', 'underground', 0, 125, 3, -1.013)
+  const right = await view('Tunnel turn', 'underground', 0, 125, 3, -1.026)
+  assert.ok(Math.abs(left.calls - right.calls) < 5)
+  await compare('Metro', { x: 300, y: 180, width: 500, height: 170 },
+    ['metro', 0, 359.999, 0, 0, -0.22], ['metro', 1, 0, 0, 0, -0.22], 500)
+  const chase = await view('Sky Gardens Chase', 'skyrail', 1, 399.99, 2)
+  assert.ok(chase.calls < 190 && chase.triangles < 240000)
+  await compare('Sky Gardens', { x: 313, y: 180, width: 482, height: 180 },
+    ['skyrail', 1, 399.999, 0, 0.11, -0.27], ['skyrail', 2, 0, 0, 0.11, -0.27], 450)
+  await compare('Crystal Lake', { x: 904, y: 178, width: 92, height: 100 },
+    ['skyrail', 2, 399.999, 3, 0.04, -0.18], ['skyrail', 3, 0, 3, 0.04, -0.18], 75)
+  await view('Central return', 'valley', 8, 0)
+
+  async function leave() {
+    await tap('games')
+    await frames(6)
+    return page.evaluate(() => ({ ...window.renderStats.memory }))
+  }
+  const initial = await leave()
+  await enter()
+  const final = await leave()
+  const stopped = await page.evaluate(() => window.steps)
+  await page.waitForTimeout(250)
+  assert.equal(await page.evaluate(() => window.steps), stopped, 'Line preparation continued after exit')
+  assert.ok(final.geometries <= initial.geometries + 2 && final.textures <= initial.textures + 2,
+    'Rail resources grew across visits ' + JSON.stringify({ initial, final }))
+  assert.deepEqual(errors, [])
+  console.log('Rail rendering passed', { initial, final })
+} finally {
+  await browser?.close()
+  await server?.close()
+  await rm(outDir, { recursive: true, force: true })
+}

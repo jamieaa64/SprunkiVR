@@ -1,3 +1,4 @@
+import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, type Parts } from './common'
@@ -22,6 +23,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     figure.position.y -= bounds.min.y * scale
     body.add(figure)
     const card = pack.cards[index]
+    passengerDetail(root, body)
     const gesture = crowdGestures(body, card.color, card.id)
     root.name = 'Platform · ' + card.name
     root.visible = false
@@ -53,7 +55,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     const { z, station } = callingAt(platform)
     const line = platform.line
     const key = routes.indexOf(line) * 7 + station
-    if (Math.abs(z) > 50) {
+    if (Math.abs(z) > 192) {
       for (const v of visitors) v.root.visible = false
       last = -1
       return
