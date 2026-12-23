@@ -230,7 +230,7 @@ export function upgradeInfo(run: ReturnType<typeof career>, i: number) {
     ['Classic', 'Deep', 'High'][run.horn] + ' horn',
   ][i]
 }
-const benefits = ['Accelerate faster', 'Stop in less space', 'Raise top speed by 5 mph',
+const benefits = ['Reach 25 mph sooner', 'Stop in less space', 'Raise the maximum by 5 mph',
   'Add 4 seats and extra weight', 'Attract more passengers', 'Unlock all six colours', 'Unlock three pitches']
 
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
@@ -390,7 +390,9 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           const line = careerLine(id)
           const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail' }[line]
           write(train, careerName(id) + ownership(cost))
-          write(paint, (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
+          const starting = !run.total && id === 8 && !role
+          write(paint, starting ? name + ' · Earn fares to buy trains' :
+            (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
           write(stats, mph + ' mph · ' + maxMph + ' max · ' + seats + ' seats · ' + stars + '★')
         } else {
           write(stats, specification(store.example[0]))

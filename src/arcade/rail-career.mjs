@@ -12,9 +12,9 @@ const fresh = () => [upgrades.map(() => 0), 0, 0]
 
 // Career saves contain permanent improvements only. Start a fresh service
 // at Central on every visit so in-flight tickets can never be redeemed twice.
-export const upgrades = ['Motor', 'Brakes', 'Speed', 'Carriages', 'Luxury', 'Livery', 'Horn']
+export const upgrades = ['Acceleration', 'Brakes', 'Top speed', 'Carriages', 'Luxury', 'Livery', 'Horn']
 const prices = [45, 40, 60, 100, 50, 35, 30]
-// Motor, brakes and speed by permanent ID. Retain every previously
+// Acceleration, brakes and top speed by permanent ID. Retain every previously
 // purchasable level. Trains with a dedicated engine fit one less trailer.
 const tuning = [
   [5, 5, 4], // Steam

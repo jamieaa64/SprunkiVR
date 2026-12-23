@@ -861,3 +861,12 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
   [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] { height: 32px }
   [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-kind] { height: 31px }
 }
+
+/* Keep the full acceleration label on narrow workshop tiles. */
+[data-game='rail'] #tools:has(#tool-tune0) #tool-tune0 {
+  font-size: clamp(10px, 1.45vw, 14px);
+  letter-spacing: -.02em;
+}
+@media (max-width: 680px) and (min-height: 511px) {
+  [data-game='rail'] #tools:has(#tool-tune0) #tool-tune0 { font-size: clamp(10px, 3.1vw, 14px) }
+}

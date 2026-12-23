@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
 
 // Reserve one performer from the equipped cast for the driving shift.
-export function reliefDriver(train: T.Group, pack: Parts['pack'], index: number) {
+function uniform(train: T.Group, pack: Parts['pack'], index: number) {
   const driver = group(train)
   const body = pack.figure(index)
   const bounds = new T.Box3().setFromObject(body)
@@ -22,6 +22,40 @@ export function reliefDriver(train: T.Group, pack: Parts['pack'], index: number)
   box(cap, gold, 0, 0.053, 0.335, 0.32, 0.028, 0.03)
   bake(cap)
   const hands = [-1, 1].map(side => ball(driver, '#f7eada', side * 0.38, 0.5, 0.42, 0.086))
+  return { driver, hands }
+}
+
+export function welcomeDriver(parent: T.Group, pack: Parts['pack'], index: number) {
+  const stand = group(parent)
+  const step = group(stand)
+  disk(step, '#223950', 0, 0.28, 0, 0.62, 0.56)
+  disk(step, '#ffbc39', 0, 0.46, 0, 0.63, 0.08)
+  disk(step, '#7fc7d6', 0, 0.58, 0, 0.61, 0.04)
+  bake(step)
+  const { driver, hands } = uniform(stand, pack, index)
+  driver.position.y = 0.6
+  driver.scale.setScalar(1.2)
+  const pole = group(driver)
+  box(pole, '#ffce61', 0, 0.21, 0, 0.035, 0.72, 0.035)
+  box(pole, '#0d6f54', 0.23, 0.43, 0, 0.46, 0.3, 0.03)
+  box(pole, '#50f5a2', 0.23, 0.43, 0.02, 0.42, 0.26, 0.018)
+  bake(pole)
+  driver.rotation.y = 2.95
+  return (visible: boolean, time: number, reduced: boolean, short: boolean) => {
+    stand.visible = visible
+    if (!visible) return
+    // Short landscape screens need clear space for the three rows of bays.
+    stand.position.set(short ? 6.53 : 5.81, -0.74, short ? 1.4 : -1.95)
+    const wave = reduced ? 0 : Math.sin(time * 4)
+    driver.rotation.z = 0.045 * wave
+    hands[1].position.set(0.47 + wave * 0.04, 0.72 - wave * 0.065, 0.29)
+    pole.position.copy(hands[1].position)
+    pole.rotation.z = -0.32 + wave * 0.28
+  }
+}
+
+export function reliefDriver(train: T.Group, pack: Parts['pack'], index: number) {
+  const { driver, hands } = uniform(train, pack, index)
   const puff = group(train, 0, 1, -1.16)
   const clouds = Array.from({ length: 12 }, (_, i) => {
     const a = i * Math.PI / 6

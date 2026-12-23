@@ -7,6 +7,8 @@ import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Pa
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network, skyX } from './valley.mjs'
+import { sendOff } from './rail-departure'
+import { welcomeDriver } from './rail-driver'
 import { engineShed } from './rail-shed'
 import { career, careerName, careerOrder, driverRank, upgrades } from './rail-career.mjs'
 import { ambience } from './rail-ambience'
@@ -73,6 +75,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const shed = engineShed(world, train[0])
   let reveal = 0
   const crowd = passengers(landscape, train, pack, paired)
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let welcome: ReturnType<typeof welcomeDriver> | undefined
+  let departure: ReturnType<typeof sendOff> | undefined
   const self = avatar(landscape, train, who)
   const friend = paired ? avatar(landscape, train, other) : undefined
   const surroundings = scenery(landscape)
@@ -175,6 +180,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const showFork = () => trip.forkAhead > 0 && driver() !== other
   const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
   const workshop = () => !!run && upgrade >= 0
+  // Reuse delivered fares so a driver can retry the first trip after quitting.
+  const firstTrip = () => run?.style === 8 && !run.total && trip.leg === 0 && trip.away < 0 && !ride
   const previewCoach = () => run && upgrade === 4 ? run.firstCoach : 0
   const equipped = () => run ? store.candidate === run.style :
     store.equipped && (sky() || currentTrain()[0] === store.example[0])
@@ -210,7 +217,10 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   }
   document.addEventListener('sprunkivr:dev-off', lock)
   // The host picks the service. Joining players start at the platform.
-  if (run) action('trains')
+  if (run) {
+    action('trains')
+    if (firstTrip() && !motion.matches) reveal = 1
+  }
   function arrows(): Button[] {
     return [
       ['tunnel', trip.junction ? 'Pine Hollow' : 'Tunnel', trip.route < 0],
@@ -490,6 +500,11 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const { rewards } = run
       const awards = ['Limit £10', 'Stop £10', 'Smooth £5', 'Full £15']
       return ['Fares £' + run.fares, ...awards.filter((_, i) => rewards & (1 << i))].join(' · ')
+    }
+    if (!menu && firstTrip() && mode === 'drive' && !view && !trip.automatic && !waitingForDoors()) {
+      if (trip.stage === 'waiting') return pad ? 'X · Open the doors' : 'Open the doors for your first passengers'
+      if (trip.stage === 'boarded') return pad ? 'X · Close the doors' : 'Everyone’s aboard · Close the doors'
+      if (trip.stage === 'ready') return pad ? 'Nudge the left stick forward' : 'Move the gold lever up one notch'
     }
     if (run && !menu && !trip.detached && trip.stage === 'waiting') return 'Open the doors · Earn £5 per stop when each passenger gets off'
     if (menu === 'depot' && sky()) return 'Free on Skyrail · Buy trains to use on the Valley Line'
@@ -1013,7 +1028,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           store.begin(run.style)
           store.browse(category)
           if (purchased) {
-            reveal = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1
+            reveal = motion.matches ? 0 : 1
             sound(480, 1180, 0.38)
           }
           menu = 'depot'
@@ -1536,6 +1551,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         if (view === 5) camera.state.trackside -= trip.line.span
       }
       const d = trip.distance
+      const maiden = firstTrip()
+      if (maiden && !shopping) departure ??= sendOff(landscape)
+      departure?.(maiden, d, trip.stage === 'running', dt, motion.matches)
       const { focus: platformTrip, shift } = platformView(trip, ride, platforms[activeLine()])
       if (lastSecond !== Math.floor(railwayTime)) {
         lastSecond = Math.floor(railwayTime)
@@ -1603,9 +1621,14 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const opening = cabDoor || entering
       slide = clamp(slide + dt * (opening ? 3 : -3), 0, 1)
       const warn = waitingForDoors()
-      cabs[0].update?.(design[0], trip, lights, inCab, position, slide, warn)
+      const guiding = inCab && maiden && !menu
+      const pulse = guiding && !motion.matches ? 0.75 + 0.25 * Math.sin(time * 4) : 1
+      cabs[0].update?.(design[0], trip, lights, inCab, position, slide, warn, guiding, pulse)
       const locked = shopping && !workshop() && (run ? !run.owns(store.candidate) : store.trainCost() > 0)
       shed.update(shopping && !!run, locked ? design[0] : '')
+      const greeting = shopping && maiden && !workshop() && equipped()
+      if (greeting) welcome ??= welcomeDriver(world, pack, crowd.driver)
+      welcome?.(greeting, time, motion.matches, !vr && innerHeight < 520)
       if (band.effectsOutput) {
         audio ??= runningSound(band.effectsOutput)
         pa ??= ambience(band.effectsOutput)
@@ -1633,7 +1656,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         else interchange.update(below(), platformTrip, view >= 2)
         if (ride) crowd.hide()
         else crowd.update(trip, dt, time, locomotive(), platformTrip.leg)
-        crowd.friends.update(platformTrip, railwayTime, dt)
+        crowd.friends.update(platformTrip, railwayTime, dt, maiden && !motion.matches)
       }
       if (paired) {
         const location = peer[3] === 'drive' ? 'Driving' : peer[0] > 6.12 ? 'Station' :

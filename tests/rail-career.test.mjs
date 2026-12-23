@@ -66,6 +66,22 @@ test('walking cannot cross a missing gangway or board thin air', () => {
   }
 })
 
+test('acceleration and top speed have independent prices, levels and effects', () => {
+  const { run, train } = start(200)
+  const base = run.engine
+  const price = run.price(2)
+  assert.ok(run.buy(0, train))
+  const quicker = run.engine
+  assert.ok(quicker.pull > base.pull)
+  assert.equal(quicker.mph, base.mph)
+  assert.equal(run.price(2), price)
+  const acceleration = run.price(0)
+  assert.ok(run.buy(2, train))
+  assert.equal(run.engine.pull, quicker.pull)
+  assert.equal(run.engine.mph, base.mph + 5)
+  assert.equal(run.price(0), acceleration)
+})
+
 test('upgrades charge once per level and real handling, weight and demand change', () => {
   const { train, run } = start(2000)
   const old = run.engine

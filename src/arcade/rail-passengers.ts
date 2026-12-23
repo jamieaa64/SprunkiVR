@@ -304,5 +304,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { friends, count, connector, focus, greet, update, pilot, music, hide }
+  return { friends, driver, count, connector, focus, greet, update, pilot, music, hide }
 }

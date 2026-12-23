@@ -168,9 +168,30 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
     box(lever, '#ad6723', x, 0.003, 0.062, 0.007, 0.03, 0.006)
   target('lever', 0.45, mid, faceZ, 0.39, 0.56, 0.08)
   bake(lever)
-  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number, slide: number, warn: boolean) => {
+  // Highlight the physical control in the cab, including in tracked views.
+  const guide = group(train)
+  const gold = '#ffd455'
+  for (const side of [-1, 1]) {
+    box(guide, gold, 0, side * 0.059, 0, 0.234, 0.009, 0.004)
+    box(guide, gold, side * 0.116, 0, 0, 0.009, 0.118, 0.004)
+  }
+  bake(guide)
+  const glow = new T.MeshBasicMaterial({ color: gold, transparent: true, depthWrite: false })
+  const rim = guide.children[0] as T.Mesh
+  rim.material = glow
+  guide.visible = false
+  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number,
+    slide: number, warn: boolean, lesson: boolean, pulse: number) => {
     const auto = trip.automatic
     display(style, trip, active)
+    const ready = trip.stage === 'ready'
+    guide.visible = active && lesson && !auto && !warn &&
+      (ready || trip.stage === 'waiting' || trip.stage === 'boarded')
+    if (guide.visible) {
+      guide.position.set(ready ? 0.466 : -0.455, ready ? neutral + step : switches.doors, faceZ + 0.004)
+      guide.scale.set(ready ? 1.13 : 1, ready ? 0.66 : 1, 1)
+      glow.opacity = pulse
+    }
     warning.visible = warn
     open.visible = !warn && trip.door === 1
     shut.visible = trip.door === 0
