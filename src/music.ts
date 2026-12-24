@@ -34,7 +34,7 @@ function synth(ctx: AudioContext, part: number) {
   return buffer
 }
 
-async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = false) {
+export async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = false) {
   const duration = night ? nightPhrase : phrase
   const url = (take: number) => {
     const path = soundURL(band[index].id, take, night)

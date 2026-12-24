@@ -38,6 +38,8 @@ try {
       window.started.push([
         b.duration,
         data.subarray(data.length / 2).some((x) => Math.abs(x) > 0.0001),
+        this.loop,
+        args[1],
       ])
       return start.apply(this, args)
     }
@@ -224,7 +226,7 @@ try {
     return count
   })
   assert.equal(performances, 89)
-  // Semi Hemi turns as a single unit around the face, even between notes.
+  // Semi Hemi nods through each phrase, then swaps the singing mouth.
   await page.evaluate(async () => {
     const { resources } = await import('/src/characters/resources.ts')
     const bank = resources('oc-deluxe')
@@ -234,18 +236,44 @@ try {
     const near = (value, expected, context) => {
       if (!(Math.abs(value - expected) < 1e-6)) throw Error(context + ': ' + value)
     }
+    const { phrase } = await import('/src/mix.mjs')
+    const pink = head.getObjectByName('pink-smile')
+    const cyan = head.getObjectByName('cyan-smile')
+    const singer = head.getObjectByName('singing-mouth')
     for (const xr of [false, true]) {
       rig.animate(-1, 0, xr)
       const y = head.position.y
       const pitch = head.rotation.x
-      for (const beat of [0, 1, 2, 3, 4, 17, 32, 1]) {
-        rig.animate(beat * 0.3, beat % 2, xr)
-        near(Math.sin(head.rotation.z), -Math.sin(beat * Math.PI / 2), 'spin direction')
-        near(Math.cos(head.rotation.z), Math.cos(beat * Math.PI / 2), 'spin phase')
-        near(head.position.y, y, 'steady centre')
-        near(head.rotation.x, pitch, 'steady pitch')
+      for (const beat of [0, 1, 2.5, 14, 16, 18, 29, 32, 1]) {
+        rig.animate(beat * phrase / 16, 1, xr)
+        const inverted = beat >= 16 && beat < 32
+        near(Math.cos(head.rotation.z), inverted ? -1 : 1, 'held half-turn')
         near(head.parent.rotation.z, 0, 'upright body')
+        if (beat === 1 && head.rotation.x >= pitch) throw Error('Missing nod')
+        if (beat === 2.5 && head.position.y <= y) throw Error('Missing lift')
+        if (pink.visible !== inverted || cyan.visible === inverted || !singer.children[0].visible)
+          throw Error('Wrong singing mouth at beat ' + beat)
+        near(Math.cos(head.rotation.z + singer.rotation.z), 1, 'lower mouth sings')
       }
+      // Check each recording against its first and last audible spin clicks.
+      for (const [offset, first, last, start] of [
+        [0, 4.226, 4.674, 0],
+        [phrase, 4.262, 4.710, -Math.PI],
+      ]) {
+        rig.animate(offset + first - 0.01, 1, xr)
+        near(head.rotation.z, start, 'hold before first click')
+        rig.animate(offset + first + 0.09, 1, xr)
+        if (head.rotation.z > start - 0.2) throw Error('Spin lagged behind the sound')
+        rig.animate(offset + (first + last) / 2, 1, xr)
+        near(head.rotation.z, start - Math.PI / 2, 'clockwise handoff')
+        if (!pink.visible || !cyan.visible || singer.children[0].visible)
+          throw Error('Both mouths should close for the turn')
+        rig.animate(offset + last, 0, xr)
+        near(head.rotation.z, start - Math.PI, 'land on last click')
+      }
+      rig.animate(phrase * 1.5, 0, xr)
+      near(head.rotation.z, -Math.PI, 'hold through silence')
+      if (!pink.visible || !cyan.visible || singer.children[0].visible) throw Error('Resting mouths')
       rig.animate(-1, 0, xr)
       near(head.rotation.z, 0, 'waiting')
       rig.animate(0.3, 0, xr, { talking: true, kiss: 0 })
@@ -276,13 +304,13 @@ try {
   await click('reset-pose')
   if (originals) {
     await click('compare-costume')
-    assert.equal(await page.innerText('#freeze'), 'Play')
+    assert.equal(await page.innerText('#freeze'), 'Play with sound')
     assert(await page.locator('#artwork figure:last-child').isHidden())
     await shot('deluxe-compare')
     await page.click('#phases a:last-child')
     await page.locator('#cast a[href="#characters/oc-deluxe/oc-5/2"]').click()
     await page.waitForSelector('#character-name:text-is("lily")')
-    assert.equal(await page.innerText('#freeze'), 'Play')
+    assert.equal(await page.innerText('#freeze'), 'Play with sound')
     assert.equal(await page.getAttribute('#compare-costume', 'aria-pressed'), 'true')
     assert.match(await page.innerText('#changes'), /keypad/)
     await shot('lily-compare')
@@ -290,17 +318,55 @@ try {
     await page.click('#phases a:first-child')
     await page.waitForSelector('#cast a[aria-current][href="#characters/oc-deluxe/oc-22"]')
     await click('compare-costume')
-    assert(await page.locator('#artwork figure:last-child').isVisible())
+    assert.equal(await page.locator('#artwork figure:last-child').isVisible(), !originals[21].motion)
   } else {
     assert.ok(await page.locator('#compare-costume').isHidden())
     assert.equal(await page.locator('#artwork .portrait-tile').count(), 1)
+  }
+  // Scrub across the phrase boundary, then start the real loop from that
+  // position. The Scratch drawing and the 3D rig share this playhead.
+  const seek = (seconds) => page.locator('#song-position').evaluate((input, t) => {
+    input.value = t
+    input.dispatchEvent(new Event('input'))
+  }, seconds)
+  if (originals?.[21].motion) {
+    assert.equal(await page.locator('#cast [data-motion]').count(), 5)
+    const canvas = page.locator('#artwork canvas')
+    await canvas.waitFor()
+    await seek(1.9)
+    const frame = await canvas.getAttribute('data-frame')
+    const pixels = await canvas.evaluate((c) => c.toDataURL())
+    await seek(6.7)
+    assert.notEqual(await canvas.getAttribute('data-frame'), frame)
+    assert.notEqual(await canvas.evaluate((c) => c.toDataURL()), pixels)
+    await click('freeze')
+    await page.waitForSelector('#loop-sound:has-text("Mute")')
+    await page.waitForFunction(() => document.querySelector('#song-position').valueAsNumber > 6.8)
+    const [length, audible, looped, offset] = await page.evaluate(() => window.started.at(-1))
+    assert.ok(looped && audible && Math.abs(length - 9.6) < 0.001)
+    assert.equal(offset, 6.7)
+    await click('freeze')
+    const held = await page.inputValue('#song-position')
+    await page.waitForTimeout(150)
+    assert.equal(await page.inputValue('#song-position'), held)
+    await page.locator('#cast a[href$="/oc-31"]').click()
+    await page.waitForSelector('#reference-note:has-text("still only")')
+    assert.equal(await canvas.count(), 0)
+    await click('loop-sound')
+    await page.waitForSelector('#loop-sound:has-text("Mute")')
+    await page.waitForFunction(() => document.querySelector('#song-position').valueAsNumber > 0.1)
+    await page.locator('#cast a[href$="/oc-22"]').click()
+    await page.waitForSelector('#loop-sound:has-text("Play with sound")')
+    await click('compare-costume')
   }
   await page.evaluate(() => (window.started = []))
   await page.locator('#audition button').first().click()
   await page.waitForSelector('#audition button:has-text("Stop")')
   await page.waitForFunction(() => window.started.length === 1)
+  assert.equal(await page.innerText('#freeze'), 'Pause')
   await page.click('#phases a:last-child')
   await page.waitForSelector('#changes:has-text("140 BPM")')
+  if (originals?.[21].motion) assert.equal(await page.locator('#cast [data-motion]').count(), 4)
   await page.evaluate(() => (window.started = []))
   await page.locator('#audition button').first().click()
   await page.waitForSelector('#audition button:has-text("Stop")')

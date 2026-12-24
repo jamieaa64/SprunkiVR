@@ -1355,7 +1355,7 @@ export function deluxeRig(number: number, night: boolean) {
             halfEye(s < 0 ? '#00a9a7' : '#bd3481', s * 82, -5, 211, 74, 68, false)
           }
         }
-        line(ink, 3, [-122, 121, 114], [-86, night ? 109 : 135, night ? 153 : 132], [-51, night ? 107 : 132, night ? 170 : 150])
+        if (night) line(ink, 3, [-122, 121, 114], [-86, 109, 153], [-51, 107, 170])
         for (const j of [0, 1])
           tip(black, 159 - 11 * j, -30 - 26 * j, 179, 8, 19, 0.65 + Math.PI)
         break
@@ -1909,16 +1909,35 @@ export function deluxeRig(number: number, night: boolean) {
     }
     if (vowel && n === 29) vowel.position.set(0, -132, 161)
     if (vowel && n === 33) vowel.position.set(-60, -118, 158)
+    // Semi Hemi has a smile on each half. Only the one currently at
+    // the bottom opens, so both sides can share the same singing mesh.
+    const upperLip = n === 31 && !night && mouth ? mouth.clone() : null
+    const singer = upperLip ? new T.Group() : null
+    if (upperLip && singer && vowel) {
+      upperLip.rotation.z = Math.PI
+      upperLip.name = 'cyan-smile'
+      mouth!.name = 'pink-smile'
+      singer.name = 'singing-mouth'
+      vowel.position.set(82, -130, 139)
+      vowel.rotation.set(0.75, 0.41, 0)
+      singer.add(vowel)
+      head.add(upperLip, singer)
+    }
     const perform = deluxeMotion(n, night, side, face, joints, reels, neon)
     actors.push((time, energy, xr, walker) => {
       const pose = perform(time, energy, xr, walker)
       pair?.pose(pose.lid, pose.squint, night)
-      if (mouth) mouth.visible = !pose.sideways && pose.open <= 0.05
+      if (upperLip && singer && mouth) {
+        const inverted = Math.cos(face.rotation.z) < 0
+        singer.rotation.z = inverted ? Math.PI : 0
+        upperLip.visible = !inverted || pose.open <= 0.05
+        mouth.visible = inverted || pose.open <= 0.05
+      } else if (mouth) mouth.visible = !pose.sideways && pose.open <= 0.05
       if (sideways) sideways.visible = pose.sideways
       if (vowel) {
         vowel.visible = pose.open > 0.05
-        vowel.scale.x = (n === 31 ? 31 : 38) * pose.width
-        vowel.scale.y = 7 + 32 * pose.open
+        vowel.scale.x = (singer ? 22 : n === 31 ? 31 : 38) * pose.width
+        vowel.scale.y = singer ? 12 + 17 * pose.open : 7 + 32 * pose.open
       }
     })
   }
