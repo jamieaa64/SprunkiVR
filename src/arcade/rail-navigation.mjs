@@ -10,13 +10,13 @@ export function platformView(trip, ride, platform) {
   return { focus, shift }
 }
 
-// Presentation only. The train rolls 20 track units under constant
-// braking, then stands for half a second. Never advance tickets or fares.
+// Approach the platform without advancing a journey, tickets or fares.
+// Keep the speed and position in sync until the doors become available.
 export const arrivalSeconds = 4.5
 export function pullIn(remaining) {
-  const braking = Math.max(0, Math.min(4, remaining - 0.5))
-  const shift = 1.25 * braking * braking
-  return { shift, speed: 2.5 * braking, travel: 20 - shift, effort: braking ? -0.85 : 0 }
+  const fraction = Math.max(0, Math.min(1, remaining / arrivalSeconds))
+  const shift = 20 * fraction * fraction
+  return { shift, speed: 40 * fraction / arrivalSeconds, travel: 20 - shift, effort: fraction ? -0.85 : 0 }
 }
 
 export function moveToStation(trip, target, stop, leaveTrain) {

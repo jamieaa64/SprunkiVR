@@ -5,7 +5,7 @@ import { network, valleyLine, skyrailLine } from '../src/arcade/valley.mjs'
 import { sectionAt, valleyTerrain } from '../src/arcade/rail-landscape.mjs'
 import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from '../src/arcade/rail-navigation.mjs'
 
-test('depot arrivals brake to the platform and stop before the cab handover', () => {
+test('the selected train keeps moving until it stops for boarding', () => {
   let previous = pullIn(arrivalSeconds)
   assert.equal(previous.shift, 20)
   for (let ticks = 1; ticks <= 270; ticks++) {
@@ -15,8 +15,9 @@ test('depot arrivals brake to the platform and stop before the cab handover', ()
     assert.equal(current.travel + current.shift, 20)
     previous = current
   }
-  assert.deepEqual(pullIn(0.5), { shift: 0, speed: 0, travel: 20, effort: 0 })
-  assert.deepEqual(previous, pullIn(0.5))
+  assert.ok(pullIn(0.5).speed > 0)
+  assert.deepEqual(pullIn(0), { shift: 0, speed: 0, travel: 20, effort: 0 })
+  assert.deepEqual(previous, pullIn(0))
 })
 
 function legAt(line, leg, alternate = false) {

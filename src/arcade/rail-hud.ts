@@ -64,7 +64,7 @@ export const glyph: Record<string, string> = {
   unlock: 'M5 10h14v11H5zM9 10V7a5 5 0 0 1 10 0M12 15v2',
   reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
-  skipArrival: 'M5 5l10 7-10 7zM19 5v14',
+  guide: 'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M8.8 9a3.2 3.2 0 1 1 5.1 2.6Q12 12.6 12 14M12 17h.1',
   tick: 'M4 12l5 5L20 6',
   buy: 'M2 4h3l3 12h11l3-9H6M10 20h.2m7.8 0h.2',
   nearer: 'M10 6v8m-4-4h8M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
@@ -78,9 +78,12 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['skipArrival', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'guidePrev') return 'previous'
+  if (key === 'guideNext') return 'next'
+  if (key === 'guideSettings' || (key === 'cheats' && label === 'Settings')) return 'options'
   if (key === 'stand' && label === 'Leave seat') return 'back'
   if (key === 'ride') return label === 'Cancel ride' ? 'back' : 'board'
   if (key === 'finishRide') return 'rejoin'
@@ -157,9 +160,9 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['wish', 'line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
-  if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
+  if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
   if (levels) {
     const meter = document.createElement('span')
@@ -241,16 +244,19 @@ export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · 
 
 type HudState = {
   pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
+  page: number; arriving?: boolean
   mode: string; amount?: number; hint: string; menu: string; pad: boolean
   store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
 }
 
-export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, action: (key: string) => void) {
+export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, action: (key: string) => void, guide: string[][]) {
   const nav = document.querySelector('header nav')!
   const settings = document.createElement('button')
   settings.id = 'rail-settings'
   railButton(settings, 'options', 'Rail settings')
+  settings.setAttribute('aria-controls', 'tools')
+  settings.setAttribute('aria-expanded', 'false')
   settings.onclick = () => action('options')
   const fold = document.createElement('button')
   fold.id = 'rail-fold'
@@ -292,6 +298,11 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       <b></b>
     </button>
     <section id="rail-offer" aria-live="polite"><strong></strong><div class="rail-pips" hidden></div><span></span><small></small></section>
+    <section id="rail-guide" aria-live="polite" aria-labelledby="rail-topic" hidden>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span></div>
+      <h2 id="rail-topic"></h2>
+      <ol><li></li><li></li><li></li></ol>
+    </section>
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-highlight" aria-hidden="true" hidden></div>
     <div id="rail-aim" hidden></div>`
@@ -315,6 +326,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const stats = el.querySelector('#rail-offer small')!
   const meter = el.querySelector<HTMLElement>('#rail-offer .rail-pips')!
   const aim = el.querySelector<HTMLElement>('#rail-aim')!
+  const card = el.querySelector<HTMLElement>('#rail-guide')!
   const list = el.querySelector('aside')!
   for (const text of todo) {
     const item = document.createElement('li')
@@ -437,6 +449,23 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           write(train, store.example[1] + ownership(store.trainCost()))
           write(paint, store.paintName() + ownership(store.paintCost()))
         }
+      }
+      const expanded = menu === 'options' || menu === 'cheats' || menu === 'guide'
+      if (settings.getAttribute('aria-expanded') !== String(expanded)) {
+        settings.setAttribute('aria-expanded', String(expanded))
+        settings.title = expanded ? 'Close Rail settings' : 'Rail settings'
+        settings.setAttribute('aria-label', settings.title)
+      }
+      if (el.hasAttribute('data-arriving') !== !!state.arriving) el.toggleAttribute('data-arriving', !!state.arriving)
+      if (card.hidden !== (menu !== 'guide')) card.hidden = menu !== 'guide'
+      if (!card.hidden && card.dataset.page !== String(state.page)) {
+        card.dataset.page = String(state.page)
+        const [symbol, title, ...steps] = guide[state.page]
+        card.querySelector('path')!.setAttribute('d', glyph[symbol])
+        write(card.querySelector('span')!, 'How to play · ' + (state.page + 1) + ' / ' + guide.length)
+        write(card.querySelector('h2')!, title)
+        card.querySelectorAll('li').forEach((item, i) => write(item, steps[i]))
+        card.scrollTop = 0
       }
       const hideList = menu !== 'cheats', hideAim = !pad || !!menu
       if (list.hidden !== hideList) list.hidden = hideList

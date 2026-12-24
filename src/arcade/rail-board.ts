@@ -54,14 +54,14 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
   bake(mount)
   const hit = vec()
   let last = ''
-  function update(trip: Trip, platform: Trip, now: number, transfers: Transfer[], expanded: boolean, riding = false) {
+  function update(trip: Trip, platform: Trip, now: number, transfers: Transfer[], expanded: boolean, riding = false, arriving = false) {
     const { station, z, onward, opposite } = callingAt(platform)
     bank.position.z = z
     bank.visible = Math.abs(z) < 205
     if (!bank.visible && !expanded) return
     const { line } = platform
     const id = routes.indexOf(line)
-    const key = [id, station, onward, opposite, trip.stage, trip.away, Math.floor(now), expanded, transfers.length, riding].join('/')
+    const key = [id, station, onward, opposite, trip.stage, trip.away, Math.floor(now), expanded, transfers.length, riding, arriving].join('/')
     if (key === last) return
     last = key
     const train = schedule(line, Math.floor(now))
@@ -69,7 +69,7 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
     const fast = throughService(line, Math.floor(now), train)
     const here = line.stations[station], next = line.stations[opposite]
     const own = riding ? (trip.station === station && !trip.detached ? 'Parked' : 'Away') : trip.detached ? (trip.next === station ? 'On approach' : 'On route') :
-      trip.station !== station ? 'Arriving' : trip.stage === 'running' ? 'Departed' :
+      arriving || trip.station !== station ? 'Arriving' : trip.stage === 'running' ? 'Departed' :
         trip.stage === 'leaving' ? 'Alighting' : trip.stage === 'closing' || trip.stage === 'ready' ? 'Ready' :
           trip.door ? 'Boarding' : 'At platform'
     small.rect(0, 0, 640, 258, ink)

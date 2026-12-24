@@ -203,8 +203,10 @@ body[data-game='rail']:not(.picking) #tools {
    remains on the tracked strip and in the controller action order. */
 .picking :is(#rail-fold, #rail-settings),
 [data-game='rail'] #tools #tool-options,
-body:not(:has(#tool-options)) #rail-settings,
+body:has(#rail-hud:not([hidden])) #help,
+body:has(#rail-hud[hidden]) #rail-settings,
 body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
+#rail-settings[aria-expanded=true] { background: #75ebce }
 #rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
 body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]) {
   outline: 4px solid #ffb72e;
@@ -320,12 +322,14 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
   color: white;
   background: #6543d3;
 }
-[data-game='rail'] #tools :is(#tool-cheats, #tool-wave) {
+[data-game='rail'] #tools #tool-wave {
   top: calc(var(--rail-top) + var(--rail-step));
   right: var(--rail-edge);
   background: #ffde79;
 }
-[data-game='rail'] #tools #tool-cheats[aria-expanded=true] { top: var(--rail-top) }
+[data-game='rail'] #tools #tool-cheats { background: #ffde79 }
+[data-game='rail'] #tools #tool-guide { background: #94e5ff }
+[data-game='rail'] #tools:has(#tool-guide) #tool-back:last-child:nth-child(odd) { grid-column: 1 / -1; width: 100% }
 #rail-hud[data-menu='cheats'] #rail-wallet { display: none }
 body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort)) {
   display: grid;
@@ -343,7 +347,7 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
 }
 [data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort)) button {
   height: clamp(48px, 9vh, 74px);
-  width: clamp(96px, 13vw, 135px);
+  width: clamp(110px, 13vw, 135px);
   flex-direction: column;
   gap: 3px;
   padding: 0 6px;
@@ -356,8 +360,47 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
 [data-game='rail'] #tools #tool-reset { background: #ffbdaf }
 [data-game='rail'] #tools #tool-add { background: #ffde79 }
 [data-game='rail'] #tools #tool-unlock { background: #96edc2 }
-#rail-hud[data-menu='arrival'] :is(#rail-wallet, #rail-speed) { display: none }
-[data-game='rail'] #tools #tool-skipArrival { background: #162d46; color: #fff4d8; border: 2px solid #fff4d8 }
+#rail-hud[data-menu='guide'] :is(#rail-wallet, #rail-speed, #rail-tips) { display: none }
+#rail-guide {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 14px);
+  transform: translate(-50%, -50%);
+  width: min(440px, 92vw);
+  max-height: calc(100dvh - 205px);
+  padding: clamp(16px, 3vh, 25px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+  border-radius: 22px;
+  background: #fffbee;
+  color: #162d46;
+  box-shadow: 0 0 0 4px #162d46, 0 9px 30px #0b223665;
+  font-size: clamp(16px, 2.3vh, 19px);
+  line-height: 1.33;
+}
+#rail-guide div { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #076959 }
+#rail-guide svg {
+  width: 38px; height: 38px; padding: 7px; background: #75ebce; border-radius: 12px;
+  fill: none; stroke: #162d46; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+#rail-guide h2 { margin: 12px 0; font-size: 1.45em; line-height: 1.1 }
+#rail-guide ol { margin: 0; padding-left: 1.3em }
+#rail-guide li { padding-left: .25em }
+#rail-guide li + li { margin-top: 10px }
+#rail-guide li::marker { color: #076959; font-weight: 700 }
+body[data-game='rail']:not(.picking) #tools:has(#tool-guideNext) {
+  bottom: max(6px, calc(50dvh - 259px), env(safe-area-inset-bottom));
+}
+[data-game='rail'] #tools:has(#tool-guideNext) button { width: 56px; height: 46px }
+[data-game='rail'] #tools #tool-guideNext { background: #75ebce }
+@media (max-height: 510px) {
+  [data-game='rail'] #tools:has(#tool-guide) #tool-back:last-child:nth-child(7) { grid-column: span 2 }
+  #rail-guide { top: 50%; max-height: calc(100dvh - 145px); width: min(650px, 93vw); font-size: 15px; padding: 12px 18px }
+  #rail-guide div, #rail-guide h2 { display: inline-flex; vertical-align: middle; margin: 0 12px 5px 0 }
+  #rail-guide li + li { margin-top: 4px }
+}
 #rail-offer, #rail-hud[data-menu='depot'] #rail-speed { display: none }
 #rail-hud[data-menu='depot'] #rail-offer {
   display: grid;
@@ -486,7 +529,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   [data-game='rail'] { --rail-size: 40px }
   body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort)) {
     grid-template-columns: repeat(4, 1fr);
-    top: 32%;
+    top: 26%;
   }
   #rail-hud[data-menu='depot'] #rail-offer { top: 5vh; font-size: 12px }
   body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {

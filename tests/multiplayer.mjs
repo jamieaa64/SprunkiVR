@@ -501,13 +501,15 @@ try {
   await click(host, 'tool-apply')
   await wait(host, '#tool-apply:text("Drive train")')
   await click(host, 'tool-apply')
-  await wait(host, '#rail-hud[data-menu="arrival"][data-outside="true"]')
-  await wait(guest, '#rail-hud[data-line*="Cavern Line"][data-outside="true"]')
+  for (const p of [host, guest]) {
+    await wait(p, '#rail-hud[data-arriving][data-line*="Cavern Line"][data-outside="true"][data-mode="walk"]')
+    await wait(p, '#tool-turn')
+  }
   // A guest cannot start boarding while the train is still approaching.
   await guest.keyboard.press('x')
-  await railMode(host, 'drive')
+  await host.keyboard.press('Space')
   for (const p of [host, guest]) {
-    await wait(p, '#rail-hud[data-stage="waiting"][data-doors="closed"]')
+    await wait(p, '#rail-hud:not([data-arriving])[data-mode="walk"][data-outside="true"][data-stage="waiting"][data-doors="closed"]')
     await wait(p, '#rail-hud[data-cars="1"][data-line*="Cavern Line"]')
     await wallet(p, process.env.RAIL_JOURNEY ? 75 : 50)
   }
