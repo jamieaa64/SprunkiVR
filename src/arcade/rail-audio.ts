@@ -20,7 +20,7 @@ export function runningSound(output: GainNode) {
   const ctx = output.context
   const bus = ctx.createGain()
   bus.connect(output)
-  const recordings = railRecordings(bus)
+  const recordings = railRecordings(bus, output)
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -76,6 +76,7 @@ export function runningSound(output: GainNode) {
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
     horn: recordings.horn,
+    prepare: recordings.prepare, preview: recordings.preview, stopPreview: recordings.stopPreview,
     update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean) {
       const [base, ratio, resonance, interval, slide, bell] = voices[id]
       const { speed, effort, travel } = trip

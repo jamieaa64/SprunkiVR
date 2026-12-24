@@ -6,6 +6,7 @@ import { steamPowered, specification, perMph, stopDistance, metres } from './rai
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  wish: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.9l-6.2 3.2L7 14.2 2 9.3l6.9-1Z',
   market: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10q3 5 7 0 3 5 6 0 4 5 7 0M9 21v-6h6v6',
   bakery: 'M5 12h14l-2 9H7zM5 12C1 8 6 5 8 6c1-6 7-6 8 0 4-1 7 3 3 6M10 15l1 4m3-4-1 4',
   pizza: 'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.2m3.8 2h.2',
@@ -155,7 +156,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'cheats', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label.includes('▾')))
   if (!top && !swatch && !iconOnly(key)) el.append(label)
@@ -238,6 +239,7 @@ const benefits = ['Reach 25 mph sooner', 'Stop in less space', 'Raise the maximu
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
 
 type HudState = {
+  pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
   mode: string; amount?: number; hint: string; menu: string; pad: boolean
   store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
@@ -267,6 +269,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   el.id = 'rail-hud'
   el.innerHTML = `
     <div id="rail-partner" hidden></div>
+    <div id="rail-goal" hidden><strong></strong><span></span><progress aria-label="Savings"></progress></div>
     <div id="rail-rank" hidden>
       <svg viewBox="0 0 32 38" aria-hidden="true">
         <path fill="#5bd5cb" d="M2 4h28v21L16 36 2 25Z"/>
@@ -294,6 +297,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   el.append(diagram, departures, tablet)
   document.body.append(el)
   const partner = el.querySelector<HTMLElement>('#rail-partner')!
+  const savings = el.querySelector<HTMLElement>('#rail-goal')!
+  const funds = savings.querySelector('progress')!
   const badge = el.querySelector<HTMLElement>('#rail-rank')!
   const wallet = el.querySelector('output')!
   const speed = el.querySelector('#rail-speed strong')!
@@ -364,7 +369,18 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         if (el.dataset.cars !== String(run.cars)) el.dataset.cars = String(run.cars)
         if (el.dataset.served !== String(run.total)) el.dataset.served = String(run.total)
       }
+      if (el.hasAttribute('data-unlocked') !== !!state.openMap) el.toggleAttribute('data-unlocked', !!state.openMap)
       const workshop = run && upgrade >= 0
+      const goal = menu === 'depot' ? state.goal : undefined
+      if (savings.hidden === !!goal) savings.hidden = !goal
+      if (goal && run && amount !== undefined) {
+        const cost = run.goalPrice(goal)
+        const name = careerName(goal[0]) + (goal[1] < 0 ? '' : ' · ' + upgrades[goal[1]])
+        write(savings.querySelector('strong')!, '★ ' + name)
+        write(savings.querySelector('span')!, amount >= cost ? 'Ready · £' + cost : '£' + amount + ' / £' + cost)
+        if (funds.max !== cost) funds.max = cost
+        if (funds.value !== Math.min(amount, cost)) funds.value = amount
+      }
       const ranking = menu === 'depot' && run && !workshop
       if (badge.hidden === !!ranking) badge.hidden = !ranking
       if (ranking && run && badge.dataset.served !== String(run.total)) {
@@ -394,7 +410,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         write(train, upgrades[upgrade] + label)
         write(paint, upgradeInfo(run, upgrade))
         const luxury = ['Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim']
-        write(stats, price && upgrade === 4 && role !== 'Guest' ? 'Preview · ' + luxury[run.stars - 1] :
+        write(stats, price && upgrade === 4 && !state.fittedLuxury && role !== 'Guest' ? 'Preview · ' + luxury[run.stars - 1] :
           price ? benefits[upgrade] : run.capacity + ' fare seats · ' + run.engine.mph + ' mph')
       } else if (menu === 'depot') {
         if (cost) {
@@ -412,7 +428,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail' }[line]
           write(train, careerName(id) + ownership(cost))
           const starting = !run.total && id === 8 && !role
-          write(paint, starting ? name + ' · Earn fares to buy trains' :
+          write(paint, state.openMap ? name + ' unlocked' : starting ? name + ' · Earn fares to buy trains' :
             (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
           write(stats, mph + ' mph · ' + maxMph + ' max · ' + seats + ' seats · ' + stars + '★')
         } else {
@@ -433,6 +449,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       if (el.dataset.doors !== doors) el.dataset.doors = doors
       if (el.dataset.stage !== trip.stage) el.dataset.stage = trip.stage
       if (el.dataset.line !== trip.line.name) el.dataset.line = trip.line.name
+      const relief = trip.automatic && state.pilot !== undefined ? String(state.pilot) : ''
+      if (el.dataset.driver !== relief) el.dataset.driver = relief
       if (el.dataset.pilot !== String(trip.automatic)) el.dataset.pilot = String(trip.automatic)
       if (el.dataset.aboard !== String(aboard)) el.dataset.aboard = String(aboard)
       if (el.dataset.outside !== String(outside)) el.dataset.outside = String(outside)

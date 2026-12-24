@@ -11,8 +11,9 @@ import { fine } from './rail-inspection.mjs'
 import { stopMarker } from './rail-kit'
 import { sendOff } from './rail-departure'
 import { welcomeDriver } from './rail-driver'
+import { workshopScene } from './rail-workshop'
 import { engineShed } from './rail-shed'
-import { career, careerName, careerOrder, driverRank, upgrades } from './rail-career.mjs'
+import { career, careerLine, careerName, careerOrder, driverRank, upgrades } from './rail-career.mjs'
 import { ambience } from './rail-ambience'
 import { stationBoards, type Transfer } from './rail-board'
 import { traffic } from './rail-traffic'
@@ -76,7 +77,25 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const marker = stopMarker(landscape)
   const stand = turntable(world)
   const shed = engineShed(world, train[0])
-  let reveal = 0
+  let reveal = 0, zoom = 1, openingLine = 0, fittedLuxury = false
+  let scene: ReturnType<typeof workshopScene> | undefined
+  function celebrate(part: number, paint = 0) {
+    let testSound: (() => void) | undefined
+    if (part === 2 || part === 6) {
+      const [id, , , , hz] = currentTrain()
+      const pitch = part === 6 ? [1, 0.73, 1.38][run?.horn ?? 0] : undefined
+      const clip = audio?.prepare(id, part === 6)
+      testSound = () => {
+        if (band.muted || (clip && audio?.preview(clip, pitch))) return
+        if (pitch) stopHorn = band.horn(hz * pitch, steamPowered(id))
+        else sound(92, 392, 0.55)
+      }
+    }
+    if (motion.matches) return testSound?.()
+    spin = 0
+    scene ??= workshopScene(world, pack, sound)
+    scene.start(part, paint, testSound)
+  }
   const crowd = passengers(landscape, train, pack, paired)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let welcome: ReturnType<typeof welcomeDriver> | undefined
@@ -102,6 +121,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   })
   let audio: ReturnType<typeof runningSound> | undefined
   let musicStart: number | undefined
+  let goal: number[] | undefined = run?.goalPrice(book.current.railGoal) ? book.current.railGoal : undefined
+  let pilot = crowd.driver
   let cabDoor = false, slide = 0, wasAuto = false
   const platforms = network()
   world.add(diagram.floating)
@@ -208,10 +229,19 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     message = text
     until = time + 2
   }
+  function pin(value?: number[]) {
+    goal = value
+    if (!book.saveRailGoal(value)) flash('Could not save goal')
+  }
+  function goalButton(list: Button[], id: number, part: number) {
+    const pinned = goal?.[0] === id && goal[1] === part
+    list.push(['wish', pinned ? 'Remove savings goal' : 'Save for this', pinned])
+  }
   function save() {
     if (guest) return
     if (run) {
       if (!book.saveCareer(run.save(trip.money))) flash('Career could not be saved')
+      else if (goal && !run.goalPrice(goal)) pin()
       return
     }
     if (!book.saveRail(trip.money, store.paint, store.unlocked, store.save())) flash('Rail progress could not be saved')
@@ -311,6 +341,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         ['tune' + i, name + '\n' + active.levels[i] + '/' + active.limit(i), upgrade === i])
       if (!guest) {
         const cost = run.price(upgrade)
+        if (cost) goalButton(list, run.style, upgrade)
         if (cost) list.push(['apply', cost > trip.money ? 'Need £' + (cost - trip.money) + ' more' : 'Buy · £' + cost])
         else if (upgrade >= 5) list.push(['apply', upgrade === 5 ? 'Change colour' : 'Change horn'])
       }
@@ -328,6 +359,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const bays = active && !xr?.isPresenting ? careerOrder.map((id): Button =>
         ['bay' + id, careerName(id) + ownership(active.cost(id)), store.candidate === id]) : []
       const actions: Button[] = [back]
+      if (run && !guest && run.cost(store.candidate)) goalButton(actions, store.candidate, -1)
       if (run && equipped()) actions.push(['workshop', 'Workshop'])
       if (!guest) actions.push(['apply', offer()])
       return [...tabs, ...browse, ...bays, ...swatches, ...actions]
@@ -428,6 +460,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
     if (menu === 'depot') {
+      if (run && goal && xr?.isPresenting) return '★ ' + careerName(goal[0]) +
+        (goal[1] < 0 ? '' : ' · ' + upgrades[goal[1]]) + ' · £' + trip.money + ' / £' + run.goalPrice(goal)
       if (run && !workshop()) {
         if (xr?.isPresenting) return driverRank(run.total).title + ' · ' + run.total + ' served · ' +
           careerName(store.candidate) + ownership(run.cost(store.candidate))
@@ -804,6 +838,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   function action(key: string): void {
     if (visit.busy || visit.activity) return visit.action(key)
     if (key === 'monitor') return
+    if (menu === 'depot' && key !== 'wish') {
+      scene?.cancel()
+      audio?.stopPreview()
+      openingLine = 0
+      if (key !== 'apply') fittedLuxury = false
+    }
     if (key === 'yard') key = run ? 'trains' : 'depot'
     if (key === 'turn') {
       if (mode === 'walk' && !menu && !stairs && !reserved) {
@@ -1007,6 +1047,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         trip = lines.valley
         if (run) {
           run = career()
+          pin()
           trip.useCareer(run)
         }
         loan = metroLoan = true
@@ -1072,12 +1113,22 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return
     }
     if (menu === 'depot') {
+      if (key === 'wish' && run && !guest) {
+        const id = workshop() ? run.style : store.candidate
+        const target = [id, upgrade, run.levels[upgrade] ?? 0]
+        if (run.goalPrice(target)) {
+          pin(goal && goal[0] === id && goal[1] === upgrade ? undefined : target)
+          sound(550, goal ? 880 : 350, 0.12)
+        }
+        return
+      }
       if (run && workshop()) {
         if (/^tune[0-6]$/.test(key)) {
           upgrade = Number(key.slice(4))
           until = 0
         }
         if (key !== 'apply' || guest) return
+        const oldPaint = run.paint
         if (run.price(upgrade)) {
           if (!run.buy(upgrade, trip)) {
             hud.declined()
@@ -1090,7 +1141,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         } else if (upgrade === 5) run.paint = (run.paint + 1) % paints.length
         else if (upgrade === 6) run.horn = (run.horn + 1) % 3
         else return
-        if (upgrade === 6) ringHorn()
+        fittedLuxury = upgrade === 4
+        celebrate(upgrade, oldPaint)
         save()
         return
       }
@@ -1105,6 +1157,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         if (run) {
           const category = store.category
           const purchased = !run.owns(store.candidate)
+          const newLine = run.forLine(careerLine(store.candidate)) === undefined
           if (!selectTrain(store.candidate)) {
             hud.declined()
             sound(310, 125, 0.25)
@@ -1113,7 +1166,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           store.begin(run.style)
           store.browse(category)
           if (purchased) {
-            reveal = motion.matches ? 0 : 1
+            celebrate(-1)
+            if (newLine) openingLine = time + 5
             sound(480, 1180, 0.38)
           }
           menu = 'depot'
@@ -1337,6 +1391,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       railwayTime = frame.clock.time
       transfers = frame.clock.transfers
     }
+    if (frame.pilot !== undefined && frame.pilot !== pilot) pilot = crowd.changeDriver(frame.pilot)
     requested = frame.requested
     incoming = undefined
     const wasOutside = outside(), previousStop = trip.away
@@ -1407,7 +1462,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         data: [routeId(), angle(yaw + head), moving ? clamp(dx, -1, 1) : 0, moving ? clamp(dz, -1, 1) : 0, power] })
     } else {
       room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: fleet.indexOf(currentTrain()),
-        lights, horn, trip, store, cabDoor, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
+        lights, horn, trip, store, cabDoor, pilot, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
   }
   function cancel() {
@@ -1654,8 +1709,14 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (reserved) boardService()
       ride?.update(railwayTime)
       if (requested && canExit()) leaveService()
+      if (!guest && trip.automatic !== wasAuto) {
+        if (trip.automatic) pilot = crowd.changeDriver()
+        cabDoor = trip.automatic
+      }
+      wasAuto = trip.automatic
       publish(dx, dz, trip.leg === leg ? localPower : 0)
-      diagram.update(shown())
+      const openMap = shopping && time < openingLine
+      diagram.update(shown(), openMap && !motion.matches ? Math.floor(Math.max(0, time + 4 - openingLine) * 2) : 5)
       if (!guest && money !== trip.money) save()
       if (paired && time < until && bothAboard() && message === 'Both players need to board') until = 0
       const approach = trip.line.span - 52
@@ -1707,25 +1768,34 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       boards.update(trip, platformTrip, railwayTime, changes, menu === 'departures', !!ride)
       if (!shopping || workshop() || store.candidate !== run?.style) reveal = 0
       reveal = Math.max(0, reveal - dt * 1.35)
-      const turn = spin - reveal ** 2 * 0.87
-      stand.rotation.y = shopping ? turn : 0
-      const previewLuxury = shopping && run && upgrade === 4 && !guest && run.price(4) > 0
       const sample = shopping && run && !workshop() ? run.preview(store.candidate) : undefined
-      const paint = sample?.paint ?? run?.paint ?? (shopping ? store.tint : store.paint)
       const design = shopping && !workshop() ? store.example : currentTrain()
+      const tint = sample?.paint ?? run?.paint ?? (shopping ? store.tint : store.paint)
+      const offset = depotOffset(design[0])
+      const show = scene?.update(dt, shopping && !motion.matches ? upgrade : -2, offset, spin, paints[tint][1])
+      const paint = show?.before && upgrade === 5 ? show.oldPaint : tint
+      const turn = show?.angle ?? spin - reveal ** 2 * 0.87
+      zoom = show?.zoom ?? 1
+      stand.rotation.y = shopping ? turn : 0
+      const previewLuxury = shopping && run && upgrade === 4 && !guest && !fittedLuxury && run.price(4) > 0
+      const stars = sample?.stars ?? (run ? run.stars + Number(previewLuxury) - Number(upgrade === 4 && show?.before) : 0)
+      const coupled = show?.coach && !show.gap
+      const lead = show?.coach ? cars() - 2 : previewCoach()
       for (let i = 0; i < train.length; i++) {
         const car = train[i]
-        car.visible = shopping ? i === previewCoach() : i < cars() && Math.abs(shift) < 208
+        car.visible = shopping ? i === lead || (!!show?.coach && i === lead + 1) : i < cars() && Math.abs(shift) < 208
         if (!car.visible) continue
         const z = i * spacing
-        if (shopping) car.position.set(0, 0, depotOffset(design[0])).applyAxisAngle(up, turn)
-        else car.position.set(ride ? 0 : forward(d - z), 0, z + shift)
+        if (shopping) {
+          const trailer = i === lead ? 0 : spacing + (show?.gap ?? 0)
+          car.position.set(0, 0, offset + (show?.travel ?? 0) + trailer).applyAxisAngle(up, turn)
+        } else car.position.set(ride ? 0 : forward(d - z), 0, z + shift)
         car.rotation.y = shopping ? turn : ride ? 0 : headingAt(d - z)
         car.updateMatrix()
         const sign = cabs[i].nextCoach
         if (sign) sign.visible = !shopping && i + 1 < cars()
-        models[i](shopping ? 0 : trip.door, lights || shopping, paints[paint][1], design[0], shopping,
-          trip.line.stations[trip.next], cars(), sample?.stars ?? (run ? run.stars + Number(previewLuxury) : 0))
+        models[i](shopping ? 0 : trip.door, lights || shopping, paints[paint][1], design[0], shopping && !coupled,
+          trip.line.stations[trip.next], cars(), stars)
       }
       if (shopping) {
         const scale = depotScale(design[0])
@@ -1736,9 +1806,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       monitor.update(inCab && !menu && !visit.activity, trip, locomotive(), time)
       steam.update(design[0], trip.travel, trip.speed, reading ? 0 : dt, shopping, inCab)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
-      if (!guest && trip.automatic !== wasAuto) cabDoor = trip.automatic
-      wasAuto = trip.automatic
-      const entering = crowd.pilot(trip.automatic, dt, time, shopping || inCab)
+      const entering = crowd.pilot(trip.automatic ? pilot : -1, dt, time, shopping || inCab)
       const opening = cabDoor || entering
       slide = clamp(slide + dt * (opening ? 3 : -3), 0, 1)
       const call = callingUntil > time && (motion.matches || Math.cos((callingUntil - time) * 12) > -0.1)
@@ -1791,7 +1859,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       }
       const activity = reserved ? 'reserved' : ride ? (mode === 'walk' ? 'aisle' : 'passenger') : hall() ? 'hall' : mode
       hud.update({ mode: activity, amount: synced ? trip.money : undefined, hint: hint(pad.pad), menu, pad: pad.pad,
-        store, coach: coach() + 1, trip: shown(), outside: outside(), aboard: aboard(), notch: position, slide, upgrade })
+        pilot, goal, openMap, fittedLuxury, store, coach: coach() + 1, trip: shown(), outside: outside(), aboard: aboard(), notch: position, slide, upgrade })
     },
     camera(aspect, vr) {
       if (visit.activity) return visit.camera(aspect, vr)
@@ -1800,7 +1868,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (menu === 'market') return camera.market(aspect, vr)
       if (menu === 'depot') {
         const design = workshop() ? currentTrain()[0] : store.example[0]
-        return camera.depot(aspect, vr, design, spin, run && upgrade === 4 ? train[previewCoach()] : undefined)
+        return camera.depot(aspect, vr, design, spin, run && upgrade === 4 ? train[previewCoach()] : undefined, zoom)
       }
       const result = camera.place({
         aspect, vr, yaw, pitch, radius, view, mode, walker, seat, paired, trip, ride,

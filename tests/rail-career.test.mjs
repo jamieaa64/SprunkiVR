@@ -82,6 +82,31 @@ test('acceleration and top speed have independent prices, levels and effects', (
   assert.equal(run.price(0), acceleration)
 })
 
+test('a goal tracks one purchase on the right train even while parked', () => {
+  const { train, run } = start(2000)
+  const part = [8, 0, 0], trainGoal = [5, -1, 0]
+  assert.equal(run.goalPrice(trainGoal), 700)
+  assert.equal(run.goalPrice([5, 0, 0]), 0)
+  assert.ok(run.select(5, train))
+  assert.equal(run.goalPrice(trainGoal), 0)
+  assert.equal(run.goalPrice(part), 45)
+  assert.ok(run.buy(0, train))
+  assert.equal(run.goalPrice(part), 45)
+  assert.ok(run.select(8, train))
+  assert.ok(run.buy(0, train))
+  assert.equal(run.goalPrice(part), 0)
+  assert.equal(run.goalPrice([8, 0, 1]), 90)
+})
+
+test('the first extra carriage can earn the full train bonus without buying luxury', () => {
+  const { train, run } = start(100)
+  assert.ok(run.buy(3, train))
+  run.resetTrip(2)
+  assert.equal(run.count, 8)
+  run.settle(3, true)
+  assert.ok(run.rewards & 8)
+})
+
 test('upgrades charge once per level and real handling, weight and demand change', () => {
   const { train, run } = start(2000)
   const old = run.engine

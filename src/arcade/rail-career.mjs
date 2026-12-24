@@ -13,6 +13,10 @@ const fresh = () => [upgrades.map(() => 0), 0, 0]
 // Career saves contain permanent improvements only. Start a fresh service
 // at Central on every visit so in-flight tickets can never be redeemed twice.
 export const upgrades = ['Acceleration', 'Brakes', 'Top speed', 'Carriages', 'Luxury', 'Livery', 'Horn']
+// Pin a specific next level, even when the owner parks this train.
+export const validGoal = data => Array.isArray(data) && data.length === 3 &&
+  bounded(data[0], fleet.length - 1) && (data[1] === -1 ? data[2] === 0 :
+    bounded(data[1], upgrades.length - 1) && bounded(data[2], limits[data[0]][data[1]] - 1))
 const prices = [45, 40, 60, 100, 50, 35, 30]
 // Acceleration, brakes and top speed by permanent ID. Retain every previously
 // purchasable level. Trains with a dedicated engine fit one less trailer.
@@ -142,10 +146,20 @@ export function career(saved) {
       if (run.price(i)) next[i]++
       return performanceFor(run.style, next)
     },
-    price(i) {
-      if (!bounded(i, upgrades.length - 1) || run.levels[i] >= run.limit(i)) return 0
-      const multiplier = 1 + trainPrices[run.style] / 2500
-      return 5 * Math.round(prices[i] * multiplier * (1 + run.levels[i]) / 5)
+    /** @param {number} [id] */
+    price(i, id) {
+      id ??= run.style
+      const parts = id === run.style ? run.levels : garage.get(id)?.[0]
+      if (!parts || !bounded(i, upgrades.length - 1) || parts[i] >= limits[id][i]) return 0
+      const multiplier = 1 + trainPrices[id] / 2500
+      return 5 * Math.round(prices[i] * multiplier * (1 + parts[i]) / 5)
+    },
+    goalPrice(goal) {
+      if (!validGoal(goal)) return 0
+      const [id, part, level] = goal
+      if (part === -1) return run.cost(id)
+      const parts = id === run.style ? run.levels : garage.get(id)?.[0]
+      return parts?.[part] === level ? run.price(part, id) : 0
     },
     buy(i, trip) {
       const price = run.price(i)
@@ -175,9 +189,10 @@ export function career(saved) {
     board(leg) {
       const start = leg % 4
       const occupied = new Set(run.tickets.filter(Boolean).map(actorId))
-      // Keep through passengers in their seats. Busier stations and nicer
-      // interiors fill more of the available places.
-      const demand = Math.min(run.capacity, 2 * (run.cars - run.firstCoach) + 1 + (leg % 3) + run.stars - 1)
+      // A busy stop can fill the first trailer without buying luxury.
+      // Better seats attract riders at quieter stops as well.
+      const busy = leg % 3
+      const demand = Math.min(run.capacity, 3 + busy + (busy ? 3 : 2) * run.levels[3] + run.levels[4])
       let id = (leg * 5) % 18
       for (let seat = 0; seat < run.capacity && occupied.size < demand; seat++) {
         if (run.tickets[seat]) continue

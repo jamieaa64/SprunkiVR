@@ -216,16 +216,20 @@ export function validMessage(m, sender) {
       return !host && keys(m)
     case 'says':
       return keys(m, 'moves') && validMoves(m.moves)
-    case 'rail':
+    case 'rail': {
+      const pilot = Object.hasOwn(m, 'pilot') ? ['pilot'] : []
+      if (pilot.length && (!Number.isInteger(m.pilot) || m.pilot < 0 || m.pilot >= 19 || m.data?.[8]?.[8] !== true))
+        return false
       return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
-        validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock') ||
-          (keys(m, 'kind', 'data', 'clock', 'duty') && validDuty(m.duty)) ||
-          ((keys(m, 'kind', 'data', 'clock', 'ride') ||
-            (keys(m, 'kind', 'data', 'clock', 'ride', 'requested') && bool(m.requested))) && Number.isInteger(m.ride) &&
+        validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock', ...pilot) ||
+          (keys(m, 'kind', 'data', 'clock', 'duty', ...pilot) && validDuty(m.duty)) ||
+          ((keys(m, 'kind', 'data', 'clock', 'ride', ...pilot) ||
+            (keys(m, 'kind', 'data', 'clock', 'ride', 'requested', ...pilot) && bool(m.requested))) && Number.isInteger(m.ride) &&
             m.ride >= 0 && m.ride < (m.data?.[0] === false ? 16 : 8)) ||
-          (keys(m, 'kind', 'data', 'clock', 'passage') && Number.isInteger(m.passage) &&
+          (keys(m, 'kind', 'data', 'clock', 'passage', ...pilot) && Number.isInteger(m.passage) &&
             m.passage >= 1 && m.passage <= (m.data?.[0] === false ? 5 : 4) &&
             m.passage === (m.data?.[8]?.[13] ?? m.data?.[8]?.[1]))))) && railMessage(m.kind, m.data, host)
+    }
     case 'play':
       if (m.mode === 'rail')
         return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&

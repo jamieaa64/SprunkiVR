@@ -6,7 +6,7 @@ type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
 // Keep one decoded copy per clip for this game. Switching trains silences
 // the previous vehicle even when its recordings are still loading.
-export function railRecordings(bus: GainNode) {
+export function railRecordings(bus: GainNode, effects: GainNode) {
   const ctx = bus.context
   const controller = new AbortController()
   const requested = new Set<string>()
@@ -85,9 +85,50 @@ export function railRecordings(bus: GainNode) {
     voice.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.08)
   }
 
+  // Depot previews share decoded clips and the effects volume, while
+  // the running train and tunnel remain silent behind the workshop.
+  let preview: Playing | undefined
+  function stopPreview() {
+    if (!preview) return
+    preview.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
+    preview.node.stop(ctx.currentTime + 0.06)
+    preview = undefined
+  }
+  function prepare(id: string, horn: boolean) {
+    const v = timbres[id as keyof typeof timbres]
+    const name = horn ? v.horn : v.drive
+    void load(name)
+    return { name, rate: horn ? v.hornRate : v.rate }
+  }
   let previous = '', powered = false, slowing = false, moving = false
   let voice: typeof timbres[keyof typeof timbres] = timbres.express
   return {
+    prepare, stopPreview,
+    preview(clip: ReturnType<typeof prepare>, pitch?: number) {
+      const { name, rate } = clip
+      const buffer = clips.get(name)
+      if (!buffer) return false
+      stopPreview()
+      const node = ctx.createBufferSource(), gain = ctx.createGain()
+      node.buffer = buffer
+      const now = ctx.currentTime
+      const duration = Math.min(buffer.duration / (rate * (pitch ?? 1.3)), pitch ? 1.3 : 0.92)
+      node.playbackRate.setValueAtTime(rate * (pitch ?? 0.68), now)
+      if (!pitch) node.playbackRate.linearRampToValueAtTime(rate * 1.3, now + duration)
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(pitch ? 0.37 : 0.31, now + 0.024)
+      gain.gain.setTargetAtTime(0, now + duration * 0.76, duration * 0.045)
+      node.connect(gain).connect(effects)
+      node.onended = () => {
+        if (preview?.node === node) preview = undefined
+        node.disconnect()
+        gain.disconnect()
+      }
+      preview = { node, gain }
+      node.start(now, pitch ? 0 : Math.min(1.5, buffer.duration * 0.16))
+      node.stop(now + duration)
+      return true
+    },
     update(id: string, trip: ReturnType<typeof service>, audible: boolean) {
       const train = audible ? id : ''
       if (train !== previous) {
@@ -172,6 +213,7 @@ export function railRecordings(bus: GainNode) {
       if (start(horn, horn === 'reed' ? 0.34 : 0.48, hornRate * pitch)) return () => stop(horn)
     },
     close() {
+      stopPreview()
       controller.abort()
       for (const voice of playing.values()) voice.node.stop()
       playing.clear()

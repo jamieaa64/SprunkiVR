@@ -27,7 +27,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const preferred = pack.cards.findIndex(card => card.id === 'gray')
   const driver = preferred >= 0 && preferred < pack.bossIndex ? preferred : 0
-  const pilot = reliefDriver(train[0], pack, driver)
+  const pilot = reliefDriver(train[0], pack)
   const slots = pack.cards.slice(0, pack.bossIndex).map((_, i) => i).filter(i => i !== driver)
   const parties = manifest(slots.map(i => pack.cards[i]), paired ? random : Math.random, count)
   const levels = Array<number>(pack.bossIndex).fill(-1)
@@ -36,9 +36,9 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   box(alert, '#ffbb1b', 0, 0, 0, 0.056)
   bake(alert)
   alert.visible = false
-  const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => {
-    const index = slots[slot]
+  function makeRider(index: number) {
     const root = group(world)
+    root.visible = false
     const body = group(root)
     const card = pack.cards[index]
     root.name = 'Passenger · ' + card.name
@@ -49,7 +49,6 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const mark = alert.clone()
     root.add(mark)
     const gesture = crowdGestures(body, card.color, card.id)
-    const actor: Rider = { ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 }
     const stamp = group(root, 0, 1.04, 0)
     box(stamp, '#082b36', 0, 0, 0, 0.25, 0.16, 0.022)
     for (const side of [-1, 1]) {
@@ -58,8 +57,33 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
     bake(stamp)
     stamp.visible = false
-    return { root, actor, gesture, mark, stamp, index, seat: seat % 2, row: Math.floor(seat / 2), groupId, name: card.name }
-  }))
+    return { root, gesture, mark, stamp, index, name: card.name }
+  }
+  const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => ({
+    ...makeRider(slots[slot]), actor: { ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
+    seat: seat % 2, row: Math.floor(seat / 2), groupId,
+  })))
+  // Swap the reserve with an offstage performer. The ticket, conversation
+  // and seat belong to the role, so nobody disappears mid-journey.
+  let reserve = makeRider(driver)
+  let first = true
+  function changeDriver(index?: number) {
+    if (index === undefined) {
+      const offstage = riders.filter(r => !r.root.visible)
+      const choices = (offstage.length ? offstage : riders.filter(r => r.actor.place !== 'seat')).map(r => r.index)
+      if (first || !choices.length) choices.push(reserve.index)
+      index = choices[Math.floor(Math.random() * choices.length)]
+    }
+    first = false
+    const rider = riders.find(r => r.index === index)
+    if (rider) {
+      const { root, gesture, mark, stamp, index, name } = rider
+      root.visible = false
+      Object.assign(rider, reserve)
+      reserve = { root, gesture, mark, stamp, index, name }
+    }
+    return reserve.index
+  }
   const friends = platformFriends(world, pack, riders)
   const coins = Array.from({ length: 12 }, () => {
     const coin = disk(world, '#ffc52c', 0, 0, 0, 0.114, 0.035)
@@ -354,5 +378,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { friends, driver, count, connector, focus, ticket, greet, update, pilot, music, hide }
+  return { friends, driver, changeDriver, count, connector, focus, ticket, greet, update, pilot, music, hide }
 }

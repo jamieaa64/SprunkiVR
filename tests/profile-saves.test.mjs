@@ -336,6 +336,17 @@ test('Rail depot inventory persists separately by player on the web and in stand
   }
 })
 
+test('a blocked savings goal stays temporary and malformed goals are ignored', () => {
+  const doc = browser()
+  doc.cookie = 'sprunkivr_p0_railGoal=' + encodeURIComponent(JSON.stringify([5, 12, 0]))
+  const book = profiles(doc)
+  assert.equal(book.current.railGoal, undefined)
+  doc.blocked = 'sprunkivr_p0_railGoal'
+  assert.equal(book.saveRailGoal([5, -1, 0]), false)
+  assert.deepEqual(book.current.railGoal, [5, -1, 0])
+  assert.equal(profiles(doc).current.railGoal, undefined)
+})
+
 test('Rail careers stay separate from Free Play, the other slots and standalone builds', () => {
   const doc = browser()
   for (const target of ['', 'rail']) {
@@ -343,6 +354,10 @@ test('Rail careers stay separate from Free Play, the other slots and standalone 
     for (let slot = 0; slot < 3; slot++) {
       book.select(slot)
       assert.equal(book.current.career, undefined)
+      assert.equal(book.current.railGoal, undefined)
+      assert.ok(book.saveRailGoal([8, slot, 1]))
+      assert.equal(book.saveRailGoal([8, 3, 2]), false)
+      assert.equal(book.saveRailGoal([9, -1, 0]), false)
       assert.ok(book.saveRail(90 + slot, 1, false))
       assert.ok(book.saveCareer([45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0]))
       assert.equal(book.saveCareer([132, 10, [1, 0, 0, 0, 0, 0, 0], 4, 0]), false)
@@ -350,11 +365,13 @@ test('Rail careers stay separate from Free Play, the other slots and standalone 
       assert.equal(book.saveCareer([1, 1, [], 1, 1]), false)
     }
     const restored = profiles(doc, target)
-    restored.list.forEach(({ rail, career }, slot) => {
+    restored.list.forEach(({ rail, career, railGoal }, slot) => {
+      assert.deepEqual(railGoal, [8, slot, 1])
       assert.equal(rail.balance, 90 + slot)
       assert.deepEqual(career, [45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0])
     })
     assert.ok(restored.clearGameData())
     assert.equal(profiles(doc, target).current.career, undefined)
+    assert.equal(profiles(doc, target).current.railGoal, undefined)
   }
 })

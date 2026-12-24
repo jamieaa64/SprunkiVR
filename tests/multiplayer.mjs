@@ -396,6 +396,8 @@ try {
   }
   await guest.keyboard.press('r')
   await wait(host, '#rail-hud[data-pilot="true"]')
+  const firstDriver = await host.getAttribute('#rail-hud', 'data-driver')
+  assert.match(firstDriver, /^(?:[0-9]|1[0-8])$/)
   await shot(guest, 'driving')
   // Take over as soon as the host engages Auto, even before the guest
   // receives the next frame. Choosing neutral twice must keep Auto off.
@@ -407,9 +409,15 @@ try {
   await click(guest, 'tool-stations')
   await click(guest, 'tool-valley1')
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-pilot="true"][data-outside="true"]')
+  const secondDriver = await host.getAttribute('#rail-hud', 'data-driver')
+  assert.notEqual(secondDriver, firstDriver)
+  assert.equal(await guest.getAttribute('#rail-hud', 'data-driver'), secondDriver)
   await click(host, 'tool-line')
   await click(host, 'tool-rejoin')
-  for (const p of [host, guest]) await wait(p, '#rail-hud[data-pilot="true"][data-aboard="true"]')
+  for (const p of [host, guest]) {
+    await wait(p, '#rail-hud[data-pilot="true"][data-aboard="true"]')
+    assert.equal(await p.getAttribute('#rail-hud', 'data-driver'), secondDriver)
+  }
   await click(guest, 'games')
   await wait(host, '#hop')
   console.log('Shared Rail transfers, waves, seats, driver handover, fares and guest driving passed')

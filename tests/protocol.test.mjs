@@ -132,6 +132,11 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
+  const relief = { ...timed, pilot: 18, data: data.with(8, service.with(8, true)) }
+  assert.ok(validMessage(relief, 'host'))
+  assert.ok(!validMessage(relief, 'guest'))
+  assert.ok(!validMessage({ ...timed, pilot: 3 }, 'host'))
+  for (const pilot of [-1, 19, 1.5, '0', null]) assert.ok(!validMessage({ ...relief, pilot }, 'host'))
   const duty = { ...timed, duty: [2, 1, 1, 0, 5] }
   assert.ok(validMessage(duty, 'host'))
   assert.ok(!validMessage(duty, 'guest'))

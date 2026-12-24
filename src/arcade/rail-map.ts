@@ -32,13 +32,13 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     if (stop >= 0) travel(stop)
   }
   let last = -1
-  function update(trip: ReturnType<typeof service>) {
+  function update(trip: ReturnType<typeof service>, lit = 5) {
     const { station, next, terminus, route } = trip
     const { stations } = trip.line
     const underground = trip.line === cavernLine
     const sky = trip.line === skyrailLine, metro = trip.line === metroLine
     const linear = underground || metro || sky
-    const key = (sky ? 3000 : metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
+    const key = Math.min(5, lit) * 10000 + (sky ? 3000 : metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
     if (key === last) return
     last = key
     const branch = [station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)
@@ -69,6 +69,10 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     }
     c.strokeStyle = sky ? '#049cba' : metro ? '#7952de' : underground ? '#c56421' : green
     c.stroke(new Path2D(linear ? 'M100 287H924' : 'M92 287H282M742 287H932'))
+    if (linear && lit < 5) {
+      c.strokeStyle = gold
+      c.stroke(new Path2D('M100 287H' + (100 + 206 * lit)))
+    }
     points.length = 0
     const stops = [[92, 287], [282, 287], [512, 218], [512, 356], [742, 287], [932, 287]]
     for (const [i, name] of stations.entries()) {
@@ -78,7 +82,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
       points.push({ x, y: !linear && i === 2 ? 182 : !linear && i === 3 ? 393 : y })
       c.lineWidth = 8
       c.strokeStyle = navy
-      c.fillStyle = i === next ? gold : i === station ? '#58dfc0' : '#ffffff'
+      c.fillStyle = linear && lit < 5 && i <= lit ? gold : i === next ? gold : i === station ? '#58dfc0' : '#ffffff'
       c.beginPath()
       c.arc(x, y, i === next || i === station ? 26 : 17, 0, Math.PI * 2)
       c.fill()

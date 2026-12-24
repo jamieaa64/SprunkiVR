@@ -33,7 +33,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       const fov = Math.max(66, T.MathUtils.radToDeg(2 * Math.atan(1.23 / aspect)))
       return { eye, look, fov, ride: true, train: true }
     },
-    depot(aspect: number, vr: boolean, design: string, spin: number, interior?: T.Group) {
+    depot(aspect: number, vr: boolean, design: string, spin: number, interior?: T.Group, zoom = 1) {
       // The same carriage is placed on the turntable, without moving the service.
       if (interior) {
         eye.set(0, 1.45, -0.15).applyAxisAngle(up, spin).add(interior.position)
@@ -41,7 +41,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         return { eye, look, fov: aspect < 1 ? 95 : 69, ride: true, train: true }
       }
       const short = !vr && innerHeight < 500
-      const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect)) * depotScale(design)
+      const distance = (vr ? 10 : Math.max(short ? 18 : 14.4, 14.6 / aspect) * zoom) * depotScale(design)
       const elevation = vr ? 0.21 : 0.29
       look.set(0, vr ? 1.1 : short ? 0.12 : 0.32, 0)
       eye.setFromSphericalCoords(distance, Math.PI / 2 - elevation, design === 'electric' ? 2.49 : 2.18).add(look)

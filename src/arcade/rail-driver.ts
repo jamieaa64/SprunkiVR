@@ -54,24 +54,33 @@ export function welcomeDriver(parent: T.Group, pack: Parts['pack'], index: numbe
   }
 }
 
-export function reliefDriver(train: T.Group, pack: Parts['pack'], index: number) {
-  const { driver, hands } = uniform(train, pack, index)
+export function reliefDriver(train: T.Group, pack: Parts['pack']) {
+  const crew = new Map<number, ReturnType<typeof uniform>>()
+  let current: ReturnType<typeof uniform> | undefined
   const puff = group(train, 0, 1, -1.16)
   const clouds = Array.from({ length: 12 }, (_, i) => {
     const a = i * Math.PI / 6
     const cloud = ball(puff, i % 2 ? '#fff5dc' : '#ddfaff', Math.cos(a), Math.sin(a), Math.sin(a * 3) * 0.42, 1)
     return cloud
   })
-  let age = 0, active = false
-  return (auto: boolean, dt: number, time: number, hidden: boolean) => {
-    if (auto !== active) {
+  let age = 0
+  return (index: number, dt: number, time: number, hidden: boolean) => {
+    if (index >= 0 && !crew.has(index)) crew.set(index, uniform(train, pack, index))
+    const next = crew.get(index)
+    if (next !== current) {
+      if (current) current.driver.visible = false
+      current = next
       age = 0
-      active = auto
     }
+    if (!current) {
+      puff.visible = false
+      return false
+    }
+    const { driver, hands } = current
     age += dt
     const walk = T.MathUtils.smoothstep(age, 0.47, 2.18)
     const stride = Math.sin(walk * Math.PI * 8)
-    driver.visible = auto && !hidden
+    driver.visible = !hidden
     driver.scale.setScalar(T.MathUtils.smoothstep(age, 0, 0.32))
     driver.position.set(stride * 0.036, 0.42 + Math.abs(stride) * 0.067 + walk * 0.1, -1.16 - 1.78 * walk)
     driver.rotation.y = Math.PI * T.MathUtils.smoothstep(age, 0.32, 0.98) + Math.sin(time * 1.7) * 0.12
@@ -87,6 +96,6 @@ export function reliefDriver(train: T.Group, pack: Parts['pack'], index: number)
       puff.scale.setScalar(0.24 + t * 0.58)
       for (const cloud of clouds) cloud.scale.setScalar(0.26 * (1 - t * t) / puff.scale.x)
     }
-    return auto && age < 2.15
+    return age < 2.15
   }
 }
