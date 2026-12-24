@@ -172,7 +172,7 @@ export function showStage(audio: ActionAudio) {
     if (pair ? id === 'pinki' : actor === golfer) {
       golfTime = cmd === 'play golf' ? elapsed : 0
       const { smoothstep } = T.MathUtils
-      if (Object.hasOwn(movieNights, cmd)) {
+      if (cmd === 'unicorn' || Object.hasOwn(movieNights, cmd)) {
         const p = elapsed / clips.get(cmd)!.duration
         wideSet = smoothstep(p, 0, 0.14) - smoothstep(p, 0.81, 1)
       } else {

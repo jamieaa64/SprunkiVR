@@ -44,6 +44,13 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
     assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
 })
+test('a unicorn visits independently of the existing rainbow', () => {
+  assert.deepEqual(names('Simon says unicorn then rainbow'), ['unicorn', 'rainbow'])
+  assert.deepEqual(names('pet the unicorn and wave'), ['unicorn', 'wave'])
+  assert.deepEqual(names('rainbow unicorn'), ['unicorn'])
+  assert.deepEqual(names('make a rainbow'), ['rainbow'])
+  assert.deepEqual(matchRoutine('unicron', true), { kind: 'close', moves: routine('unicorn') })
+})
 test('TV and cinema phrases take precedence over watch, Christmas and pop', () => {
   assert.deepEqual(names('watch TV then go to the cinema then Christmas TV'), [
     'Watch TV', 'go to the cinema', 'Christmas TV',

@@ -19,7 +19,7 @@ export function heartbeat(t: number) {
   return pulse
 }
 
-function cartoonHeart(g: T.Group) {
+export function cartoonHeart(g: T.Group) {
   const heart = group(g)
   const shape = new T.Shape()
   shape.moveTo(0, 0.46)

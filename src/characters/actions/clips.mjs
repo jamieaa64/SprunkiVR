@@ -19,6 +19,8 @@ export const energeticDuration = clips.get('energetic').duration
 export const loveDuration = clips.get('love').duration
 export const rexDuration = clips.get('t-rex').duration
 
+export const unicornVisit = { spin: 1.12, land: 3.28, pats: [3.87, 4.72], turn: 5.38, fly: 6.12, gone: 7.62 }
+
 // Each crunch coincides with the popcorn reaching the mouth.
 export const popcornBites = [2.15, 3.92, 5.98]
 export const rocketLaunch = 4.6

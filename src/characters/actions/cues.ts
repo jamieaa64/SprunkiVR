@@ -2,6 +2,7 @@ import { flushTime } from './bathroom'
 import {
   clips,
   golf,
+  unicornVisit,
   popcornBites,
   rocketLaunch,
   melody,
@@ -41,6 +42,19 @@ const movieTune = (theme: Tune): Tune => {
   return [...theme, ...crunches].sort((a, b) => a[0] - b[0])
 }
 export const tunes: Record<string, Tune> = {
+  unicorn: [
+    [0.22, 440, 660, 0.22],
+    [0.48, 660, 880, 0.24],
+    ...[523, 659, 784, 1047, 1319, 1568, 1319, 1047].map(
+      (hz, i): Tune[number] => [unicornVisit.spin + i * 0.22, hz, hz * 1.02, 0.19],
+    ),
+    [unicornVisit.land, 440, 330, 0.13],
+    ...unicornVisit.pats.map((at): Tune[number] => [at, 587, 784, 0.2]),
+    [unicornVisit.fly, 523, 659, 0.18],
+    [unicornVisit.fly + 0.22, 659, 784, 0.22],
+    [unicornVisit.fly + 0.47, 784, 1047, 0.22],
+    [unicornVisit.fly + 0.73, 1047, 1568, 0.4],
+  ],
   'Watch TV': movieTune([
     [0.94, 205, 735, 0.12],
     [1.28, 392, 784, 0.2],

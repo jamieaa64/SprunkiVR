@@ -52,6 +52,12 @@ try {
       await wait(1400)
     }
   }
+  const visitUnicorn = async (actor) => {
+    assert.equal(await enter('unicorn'), 'unicorn')
+    await hear(actor + ' unicorn')
+    await wait(actor === 'Oren' ? 2100 : 4200)
+    await shot('unicorn-' + actor)
+  }
   const game = () => page.getAttribute('body', 'data-game')
   await page.goto(server.resolvedUrls.local[0])
   await click('other')
@@ -67,6 +73,7 @@ try {
   assert.equal(await game(), 'simon')
   assert.equal(await page.textContent('#says label'), 'Oren')
   await checkShows('Oren')
+  await visitUnicorn('Oren')
   assert.equal(await enter('play golf'), 'play golf')
   await hear('Oren play golf')
   await wait(2350)
@@ -255,6 +262,7 @@ try {
     await shot('love-phone')
   }
   await checkShows('Pinki')
+  await visitUnicorn('Pinki')
   assert.equal(await enter('golf'), 'play golf')
   await hear('Pinki play golf')
   await wait(5100)

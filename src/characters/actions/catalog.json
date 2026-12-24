@@ -897,8 +897,7 @@
       "colours",
       "colors",
       "colour",
-      "color",
-      "unicorn"
+      "color"
     ],
     "related": [
       "spectrum"
@@ -3223,6 +3222,31 @@
     ],
     "related": [
       "festive special"
+    ]
+  },
+  {
+    "id": 157,
+    "name": "unicorn",
+    "group": "Animals",
+    "duration": 8,
+    "description": "A flying unicorn visit",
+    "purpose": "Meet and pet a friendly unicorn",
+    "action": "A winged unicorn flies in and twirls through a trail of rainbows and stars. It bows for two gentle strokes. The smiling performer waves as it flaps away.",
+    "synonyms": [
+      "a unicorn",
+      "pet a unicorn",
+      "pet the unicorn",
+      "stroke a unicorn",
+      "stroke the unicorn",
+      "meet a unicorn",
+      "flying unicorn",
+      "rainbow unicorn",
+      "unicorns",
+      "unicorn spin",
+      "magic unicorn"
+    ],
+    "related": [
+      "alicorn"
     ]
   }
 ]
