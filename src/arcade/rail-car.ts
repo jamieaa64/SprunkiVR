@@ -7,6 +7,7 @@ import { ink, steel, gold, snow, sides, type Body } from './rail-body'
 import { express, skyline, skyPod } from './rail-modern'
 import { excursion, tube, heritage } from './rail-classic'
 import { commuter, commuterDoors } from './rail-commuter'
+import { valleyLocal } from './rail-valley-local'
 import { castle } from './rail-bricks'
 
 function wheels(b: Body, style: string) {
@@ -26,7 +27,7 @@ function wheels(b: Body, style: string) {
 }
 
 const doorColours: Record<string, string> = {
-  mono: '#19beba', metro: '#804bd9', tube: '#ffad38', heritage: '#8c2136',
+  local: '#d59b39', mono: '#19beba', metro: '#804bd9', tube: '#ffad38', heritage: '#8c2136',
   brick: '#ffc929', express: '#195588', steam: '#a73137', wood: '#965029',
 }
 function door(parent: T.Group, style: string, side: number) {
@@ -67,6 +68,7 @@ function vehicle(root: T.Group, style: string, index: number, stars: number) {
   if (style !== 'mono' && style !== 'brick') wheels(car, style)
   let display: ((stop: string) => void) | undefined
   switch (style) {
+    case 'local': valleyLocal(car); break
     case 'electric': display = commuter(car, frame); break
     case 'express': express(car); break
     case 'mono': skyPod(car); break
@@ -129,7 +131,7 @@ function vehicle(root: T.Group, style: string, index: number, stars: number) {
 
 // Balance the driving car about the spindle, including its overhang.
 const overhang: Record<string, number> = {
-  steam: 2.94, express: 3.04, electric: 0.69, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
+  local: 0.3, steam: 2.94, express: 3.04, electric: 0.69, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
 }
 export const depotOffset = (style: string) => overhang[style] / 2
 export const depotScale = (style: string) => Math.max(1, (8.4 + overhang[style]) / 10)

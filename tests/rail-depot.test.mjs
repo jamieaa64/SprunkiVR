@@ -62,6 +62,21 @@ test('previews and declined purchases leave the active train and wallet alone', 
   assert.equal(trip.spend(0.5), false)
 })
 
+test('Free Play keeps Electric at 8 while Career has two distinct railcars', () => {
+  const shop = depot({ style: 8, trains: 258 })
+  shop.begin()
+  assert.equal(shop.example[0], 'electric')
+  shop.begin(8)
+  assert.equal(shop.example[0], 'local')
+  shop.browse(1)
+  assert.equal(shop.count, 6)
+  shop.inspect(9)
+  assert.equal(shop.category, 1)
+  assert.equal(shop.example[0], 'electric')
+  shop.begin()
+  assert.equal(shop.example[0], 'electric')
+})
+
 test('purchases charge once and paint stays available across the fleet', () => {
   const trip = service(450)
   const shop = depot()

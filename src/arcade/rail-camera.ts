@@ -14,7 +14,7 @@ type View = {
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
   trip: ReturnType<typeof service>; ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; locomotive: boolean
-  corridor: boolean; reserved: boolean; hall: boolean; sky: boolean; underground: boolean
+  corridor: boolean; arriving: boolean; reserved: boolean; hall: boolean; sky: boolean; underground: boolean
   forward: (distance: number) => number; headingAt: (distance: number) => number
   comfort: boolean; frame: number; display: T.Object3D
 }
@@ -63,6 +63,14 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         eye.set(walker.x, 1.55, walker.z)
         look.copy(eye).add(direction.set(Math.sin(angle), -Math.tan(tilt), -Math.cos(angle)))
         fov = aspect < 1 ? 96 : 77
+      } else if (options.arriving) {
+        // Stand at the end of the platform. Only the train moves, leaving
+        // head tracking untouched and the platform edge in view.
+        rotation = 0
+        offset.set(0, 0, 0)
+        eye.set(walker.x, 1.66, walker.z)
+        look.copy(eye).add(direction.set(-0.23, vr ? 0 : -0.115, 1))
+        fov = aspect < 1 ? 99 : 64
       } else if (reserved) {
         // Clear the queue and look along the incoming track. The viewpoint
         // stays fixed while the train approaches, including in WebXR.

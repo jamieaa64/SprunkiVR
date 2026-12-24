@@ -9,6 +9,10 @@ export const timbres = /** @type {const} */ ({
     idle: 'boiler', drive: 'puff', rate: 1.17, brake: 'shoes', brakeRate: 1.12, joints: 1.22,
     doors: ['latch', 'shut'], doorRate: 1.16, horn: 'whistle', hornRate: 0.94,
   },
+  local: {
+    idle: 'fan', drive: 'gear', rate: 0.84, brake: 'shoes', brakeRate: 1.04, joints: 1,
+    doors: ['latch', 'shut'], doorRate: 1.04, horn: 'reed', hornRate: 0.8,
+  },
   electric: {
     idle: 'fan', drive: 'traction', rate: 0.94, brake: 'regen', brakeRate: 0.98, joints: 0.76,
     doors: ['slide', 'close'], doorRate: 1.12, horn: 'reed', hornRate: 1.08,

@@ -12,7 +12,7 @@ import { excursion } from './rail-excursion.mjs'
 // Load the track, trains and streets without the City editor or its save loop.
 export function localRailway(parent: T.Group, { book, band, pack, xr }: Parts, style: string) {
   const visit = excursion(book.city().load(), pack.custom ? pack.cards.map(c => c.id) : pack.key,
-    style === 'express' ? 'electric' : style)
+    style === 'express' || style === 'local' ? 'electric' : style)
   if (!visit) return
   const { model, trains } = visit
   const root = group(parent)

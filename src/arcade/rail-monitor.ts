@@ -32,14 +32,25 @@ export function doorMonitor(train: T.Group[]) {
   unit.visible = false
   const camera = new T.PerspectiveCamera(56, 1.6)
   const aim = vec()
+  let hideAt = 0
   let next = 0, coach = 0, due = false, lastStage = '', lastDoor = 0
   return {
+    get visible() { return unit.visible },
     update(active: boolean, trip: ReturnType<typeof service>, locomotive: boolean, time: number) {
       due = false
-      if (!active) {
+      const watching = trip.door > 0 || trip.stage === 'opening' || trip.stage === 'reopening'
+      if (!active || (!watching && !unit.visible)) {
         unit.visible = false
+        hideAt = 0
         return
       }
+      // Capture the shut doors once. Hold that final frame briefly without
+      // running another camera pass while the train pulls away.
+      if (watching) hideAt = 0
+      else if (hideAt) {
+        if (time >= hideAt) unit.visible = false
+        return
+      } else hideAt = time + 1
       const changed = lastStage !== trip.stage || !!lastDoor !== !!trip.door
       if (unit.visible && !changed && time < next) return
       unit.visible = due = true

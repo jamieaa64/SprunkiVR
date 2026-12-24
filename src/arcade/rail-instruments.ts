@@ -5,7 +5,7 @@ import { cabAspect } from './rail-signalling.mjs'
 import { aspects } from './rail-signals'
 import { stoppingGuide } from './rail-panel'
 import { glyph } from './rail-hud'
-import { engine, fleet } from './rail-fleet.mjs'
+import { engine, careerFleet as fleet } from './rail-fleet.mjs'
 import { metres, type service } from './valley.mjs'
 
 const lampOrder = Object.keys(aspects)

@@ -3,7 +3,21 @@ import test from 'node:test'
 import { routes } from '../src/arcade/rail-timetable.mjs'
 import { network, valleyLine, skyrailLine } from '../src/arcade/valley.mjs'
 import { sectionAt, valleyTerrain } from '../src/arcade/rail-landscape.mjs'
-import { contextAction, moveToStation, platformView } from '../src/arcade/rail-navigation.mjs'
+import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from '../src/arcade/rail-navigation.mjs'
+
+test('depot arrivals brake to the platform and stop before the cab handover', () => {
+  let previous = pullIn(arrivalSeconds)
+  assert.equal(previous.shift, 20)
+  for (let ticks = 1; ticks <= 270; ticks++) {
+    const current = pullIn(arrivalSeconds - ticks / 60)
+    assert.ok(current.shift <= previous.shift && current.speed <= previous.speed)
+    assert.ok(Math.abs(previous.shift - current.shift - (previous.speed + current.speed) / 120) < 1e-8)
+    assert.equal(current.travel + current.shift, 20)
+    previous = current
+  }
+  assert.deepEqual(pullIn(0.5), { shift: 0, speed: 0, travel: 20, effort: 0 })
+  assert.deepEqual(previous, pullIn(0.5))
+})
 
 function legAt(line, leg, alternate = false) {
   function station(n) {

@@ -357,7 +357,7 @@ test('Rail careers stay separate from Free Play, the other slots and standalone 
       assert.equal(book.current.railGoal, undefined)
       assert.ok(book.saveRailGoal([8, slot, 1]))
       assert.equal(book.saveRailGoal([8, 3, 2]), false)
-      assert.equal(book.saveRailGoal([9, -1, 0]), false)
+      assert.equal(book.saveRailGoal([10, -1, 0]), false)
       assert.ok(book.saveRail(90 + slot, 1, false))
       assert.ok(book.saveCareer([45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0]))
       assert.equal(book.saveCareer([132, 10, [1, 0, 0, 0, 0, 0, 0], 4, 0]), false)

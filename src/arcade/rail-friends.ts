@@ -74,7 +74,8 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       root.rotation.z = plan.lean
       let { yaw, move, progress } = plan
       if (sendOff && station === 0) {
-        root.position.set(2.03 + 0.38 * pair, 0.4, z - 4.15 - i * 1.03)
+        // Keep the end of the platform clear for the arrival view.
+        root.position.set(2.78 + 0.38 * pair, 0.4, z - 3.4 - i * 0.91)
         yaw = Math.atan2(-root.position.x, -2.57 - root.position.z)
         move = i % 2 ? 'happy' : 'wave'
         progress = (time * 0.45 + i * 0.28) % 1

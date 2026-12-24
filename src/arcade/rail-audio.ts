@@ -5,6 +5,7 @@ import type { service } from './valley.mjs'
 // Motor fundamental, gearing, running noise resonance, rail joint spacing,
 // door actuator frequency and closing bell. A zero interval means rubber tyres.
 const voices: Record<string, number[]> = {
+  local: [56, 10, 268, 5.2, 175, 0],
   electric: [68, 16, 318, 6.8, 246, 932],
   express: [53, 13, 235, 8, 296, 880],
   steam: [37, 2, 164, 6, 112, 0],
@@ -77,10 +78,11 @@ export function runningSound(output: GainNode) {
   return {
     horn: recordings.horn,
     prepare: recordings.prepare, preview: recordings.preview, stopPreview: recordings.stopPreview,
-    update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean) {
+    update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean,
+      motion: Pick<ReturnType<typeof service>, 'speed' | 'effort' | 'travel'> = trip) {
       const [base, ratio, resonance, interval, slide, bell] = voices[id]
-      const { speed, effort, travel } = trip
-      const sampled = recordings.update(id, trip, level > 0)
+      const { speed, effort, travel } = motion
+      const sampled = recordings.update(id, trip, level > 0, motion)
       const synth = sampled ? 0.29 : 1
       const glide = id === 'mono'
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)

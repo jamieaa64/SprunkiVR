@@ -1,5 +1,5 @@
 import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
-import { lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
+import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 
 // Guest actions are requests. Only a host can place a rider, allocate the
 // driving seat, choose rolling stock or advance the service.
@@ -64,7 +64,7 @@ export function railMessage(kind, a, host) {
           balance !== a[8][12] || paint !== a[5]) return false
     }
     return kind === 'frame' && (vector(a, 10) || ((vector(a, 11) || career) && flag(a[10]))) && line(a[0]) && [-1, 0, 1].includes(a[1]) &&
-      pose(a[2]) && pose(a[3]) && index(a[4], lastTrain) && index(a[5], 5) && flag(a[6]) &&
+      pose(a[2]) && pose(a[3]) && index(a[4], career ? careerFleet.length - 1 : lastTrain) && index(a[5], 5) && flag(a[6]) &&
       index(a[7], 255) && service(a[8], a[0], career) && (career || stock(a[9], a[4], a[5], a[0]))
   }
   if (kind === 'input')

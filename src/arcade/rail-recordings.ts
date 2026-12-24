@@ -129,7 +129,8 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
       node.stop(now + duration)
       return true
     },
-    update(id: string, trip: ReturnType<typeof service>, audible: boolean) {
+    update(id: string, trip: ReturnType<typeof service>, audible: boolean,
+      motion: Pick<ReturnType<typeof service>, 'speed' | 'effort'>) {
       const train = audible ? id : ''
       if (train !== previous) {
         for (const name of playing.keys()) stop(name)
@@ -141,7 +142,7 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
         }
       }
       if (!audible) return false
-      const { speed, effort } = trip
+      const { speed, effort } = motion
       const { drive, rate, idle, brake, brakeRate } = voice
       const engine = trip.career?.engine ?? handling(id)
       const pace = Math.min(1, speed / 10)

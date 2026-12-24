@@ -30,6 +30,15 @@ const probe = {
     if (id.endsWith('/arcade/rail.ts')) {
       source = inject(source, '      frame = dt', '      dt = 0; frame = dt')
       return inject(source, '  function cancel() {', `
+  window.doorState = (stage, amount, seconds = 0) => {
+    const data = trip.frame()
+    data[3] = stage === 'running' ? 1 : 0
+    data[4] = stage
+    data[5] = amount
+    trip.follow(data)
+    time += seconds
+  }
+  window.monitorVisible = () => monitor.visible
   window.steps = 0
   window.prepared = false
   window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
@@ -130,6 +139,13 @@ try {
   assert.ok(prepared > 30, 'Expected incremental line preparation')
   const cab = await view('Central cab', 'valley', 0, 0)
   assert.ok(cab.calls < 95 && cab.triangles < 80000)
+  assert.equal(await page.evaluate(() => window.inset), undefined, 'Closed cab drew an inset')
+  async function doors(stage, amount, seconds = 0) {
+    await page.evaluate(args => window.doorState(...args), [stage, amount, seconds])
+    await frames()
+    return page.evaluate(() => [window.monitorVisible(), window.inset?.frames])
+  }
+  assert.deepEqual(await doors('opening', 0), [true, 1])
   const inset = await page.evaluate(() => window.inset)
   console.log('Cab monitor', inset)
   assert.ok(inset.calls > 0 && inset.calls < 65 && inset.triangles > 5000 && inset.triangles < 75000)
@@ -138,7 +154,19 @@ try {
   await view('Outside cab', 'valley', 0, 0, 3)
   assert.equal(await page.evaluate(() => window.inset.frames), inset.frames, 'Monitor ran outside cab')
   await view('Cab again', 'valley', 0, 0)
-  assert.equal(await page.evaluate(() => window.inset.frames), inset.frames + 1)
+  assert.equal(await page.evaluate(() => window.inset.frames), inset.frames)
+  assert.deepEqual(await doors('boarding', 1), [true, 2])
+  assert.deepEqual(await doors('closing', 0.5), [true, 3])
+  assert.deepEqual(await doors('ready', 0), [true, 4])
+  assert.deepEqual(await doors('running', 0, 0.7), [true, 4])
+  assert.deepEqual(await doors('running', 0, 0.4), [false, 4])
+  assert.deepEqual(await doors('running', 0, 10), [false, 4])
+  assert.deepEqual(await doors('running', 0.45), [true, 5])
+  assert.deepEqual(await doors('running', 0), [true, 6])
+  assert.deepEqual(await doors('reopening', 0, 0.2), [true, 7])
+  assert.deepEqual(await doors('boarded', 1, 2), [true, 8])
+  await view('Closed cab', 'valley', 0, 0)
+  assert.deepEqual(await doors('ready', 0, 1.2), [false, 9])
   const writes = await page.evaluate(async () => {
     let count = 0
     const observer = new MutationObserver(records => { count += records.length })

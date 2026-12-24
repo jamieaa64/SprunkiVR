@@ -356,6 +356,8 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
 [data-game='rail'] #tools #tool-reset { background: #ffbdaf }
 [data-game='rail'] #tools #tool-add { background: #ffde79 }
 [data-game='rail'] #tools #tool-unlock { background: #96edc2 }
+#rail-hud[data-menu='arrival'] :is(#rail-wallet, #rail-speed) { display: none }
+[data-game='rail'] #tools #tool-skipArrival { background: #162d46; color: #fff4d8; border: 2px solid #fff4d8 }
 #rail-offer, #rail-hud[data-menu='depot'] #rail-speed { display: none }
 #rail-hud[data-menu='depot'] #rail-offer {
   display: grid;
@@ -777,7 +779,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
   [data-game='rail'] #tools:has(#tool-tune0) button { height: 36px; font-size: 11px }
 }
 
-/* The nine permanent bays stay in price order even when filtering the carousel. */
+/* The permanent bays stay in price order even when filtering the carousel. */
 body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
   grid-template-columns: repeat(90, minmax(0, 1fr));
   width: min(96vw, 590px);
@@ -789,7 +791,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
 [data-game='rail'] #tools:has(#tool-bay8) #tool-kind2 { grid-column: span 27 }
 [data-game='rail'] #tools:has(#tool-bay8) #tool-kind4 { grid-column: span 21 }
 [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] {
-  grid-column: span 10;
+  grid-column: span 9;
   margin: 0 1px;
   height: clamp(39px, 7vh, 60px);
   border-radius: 11px 11px 5px 5px;

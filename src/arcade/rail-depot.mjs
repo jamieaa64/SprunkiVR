@@ -1,5 +1,5 @@
-import { careerOrder } from './rail-career.mjs'
-import { fleet } from './rail-fleet.mjs'
+import { careerLine, careerOrder } from './rail-career.mjs'
+import { careerFleet, fleet } from './rail-fleet.mjs'
 
 // Keep the original three paint slots in order.
 /** @type {[string, string, number][]} */
@@ -16,7 +16,7 @@ const prices = [200, 0, 80, 120, 450, 250, 350, 300, 0]
 export const categories = ['All', 'Trains', 'Underground', 'Metro', 'Monorail']
 const groups = [[8, 1, 0, 2, 3], [5, 6], [7], [4]]
 const catalogues = [groups.flat(), ...groups]
-const careers = [careerOrder, careerOrder.slice(0, 5), ...groups.slice(1)]
+const careers = [careerOrder, careerOrder.filter(id => careerLine(id) === 'valley'), ...groups.slice(1)]
 const owns = (mask, i) => !!(mask & (1 << i))
 const all = n => (1 << n) - 1
 
@@ -78,7 +78,7 @@ export function depot(saved) {
     get unlocked() { return trains === all(fleet.length) && colours === all(paints.length) },
     get equipped() { return style === candidate && paint === tint },
     get selected() { return fleet[style] },
-    get example() { return fleet[candidate] },
+    get example() { return (lists === careers ? careerFleet : fleet)[candidate] },
     get category() { return category },
     get count() { return lists[category].length },
     get number() { return lists[category].indexOf(candidate) + 1 },

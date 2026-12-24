@@ -10,6 +10,15 @@ export function platformView(trip, ride, platform) {
   return { focus, shift }
 }
 
+// Presentation only. The train rolls 20 track units under constant
+// braking, then stands for half a second. Never advance tickets or fares.
+export const arrivalSeconds = 4.5
+export function pullIn(remaining) {
+  const braking = Math.max(0, Math.min(4, remaining - 0.5))
+  const shift = 1.25 * braking * braking
+  return { shift, speed: 2.5 * braking, travel: 20 - shift, effort: braking ? -0.85 : 0 }
+}
+
 export function moveToStation(trip, target, stop, leaveTrain) {
   if (leaveTrain) trip.leaveAt(target === trip ? stop : trip.next)
   if (target.away < 0) return target.visit(stop)

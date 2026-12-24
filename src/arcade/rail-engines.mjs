@@ -1,6 +1,7 @@
 // Valley Line tuning. These are gameplay values, independent of City's
 // vehicle dimensions and saved fleet indexes. Rates use track units per s².
 const engines = {
+  local:    { mph: 30, pull: 1, brake: 1.47, coast: 0.14 },
   electric: { mph: 46, pull: 1.59, brake: 2.44, coast: 0.14 },
   express:  { mph: 58, pull: 1.25, brake: 2.1, coast: 0.12 },
   steam:    { mph: 40, pull: 0.82, brake: 1.52, coast: 0.09 },

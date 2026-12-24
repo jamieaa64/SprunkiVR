@@ -1,12 +1,12 @@
-import { fleet } from './rail-fleet.mjs'
+import { careerFleet as fleet } from './rail-fleet.mjs'
 import { handling, perMph, steamPowered } from './rail-engines.mjs'
 
 // Indexed by permanent fleet ID. Prices never depend on purchase order.
-const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0]
-export const careerOrder = [8, 2, 3, 0, 1, 5, 6, 7, 4]
+const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0, 325]
+export const careerOrder = [8, 2, 3, 9, 0, 1, 5, 6, 7, 4]
 export const careerLine = id => id === 4 ? 'skyrail' : id === 7 ? 'metro' :
   id === 5 || id === 6 ? 'underground' : 'valley'
-export const careerName = id => id === 8 ? 'Valley Local' : fleet[id][1]
+export const careerName = id => fleet[id][1]
 const locomotive = id => Number(steamPowered(fleet[id][0]))
 const fresh = () => [upgrades.map(() => 0), 0, 0]
 
@@ -30,6 +30,7 @@ const tuning = [
   [5, 6, 5], // Lantern
   [7, 7, 4], // Metro
   [4, 4, 3], // Valley Local
+  [6, 5, 5], // Electric
 ]
 const limits = tuning.map((parts, id) => [...parts, 2 - locomotive(id), 4, 1, 1])
 const bounded = (v, max) => Number.isInteger(v) && v >= 0 && v <= max
@@ -85,7 +86,7 @@ export function validRun(frame) {
   return true
 }
 
-const baseEngine = id => id === 8 ? { mph: 30, pull: 1, brake: 1.47, coast: 0.14 } : handling(fleet[id][0])
+const baseEngine = id => handling(fleet[id][0])
 
 const topSpeed = (id, levels) => baseEngine(id).mph + 5 * levels[2]
 export const maxCareerSpeed = Math.max(...careerOrder.map(id => topSpeed(id, limits[id]))) * perMph

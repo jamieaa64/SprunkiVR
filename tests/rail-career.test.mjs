@@ -159,7 +159,7 @@ test('only a host sends a consistent career, validated upgrades, tickets and wal
 
 test('the whole catalogue is available to save for and prices stay fixed across purchases', () => {
   const { run, train } = start(2500)
-  assert.deepEqual(careerOrder.map(id => run.cost(id)), [0, 150, 250, 400, 550, 700, 850, 1000, 1250])
+  assert.deepEqual(careerOrder.map(id => run.cost(id)), [0, 150, 250, 325, 400, 550, 700, 850, 1000, 1250])
   assert.equal(run.forLine('underground'), undefined)
   assert.equal(run.select(4, train), true)
   assert.equal(train.money, 1250)
@@ -177,6 +177,21 @@ test('the whole catalogue is available to save for and prices stay fixed across 
   assert.equal(train.money, 550)
   assert.equal(run.price(3), 100)
   assert.equal(run.forLine('skyrail'), 4)
+})
+
+test('Electric has its own permanent slot and leaves the starter intact', () => {
+  const { run, train } = start(370)
+  assert.equal(run.style, 8)
+  assert.equal(run.engine.mph, 30)
+  assert.ok(run.buy(0, train))
+  assert.ok(run.select(9, train))
+  assert.equal(train.money, 0)
+  const restored = career(run.save(0))
+  assert.equal(restored.style, 9)
+  assert.equal(restored.engine.mph, 46)
+  assert.equal(restored.levels[0], 0)
+  assert.ok(restored.select(8, train))
+  assert.equal(restored.levels[0], 1)
 })
 
 test('legacy upgrades stay with the Valley Local, including after reload and changing back', () => {

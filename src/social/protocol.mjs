@@ -1,3 +1,4 @@
+import { arrivalSeconds } from '../arcade/rail-navigation.mjs'
 import { validRailClock } from '../arcade/rail-timetable.mjs'
 import { railMessage, validDuty } from './rail-wire.mjs'
 import { levelCount, levelDistance, maxSeed, validBoosts, bossHearts, validHistory } from '../arcade/hop-course.mjs'
@@ -222,6 +223,9 @@ export function validMessage(m, sender) {
         return false
       return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
         validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock', ...pilot) ||
+          (keys(m, 'kind', 'data', 'clock', 'arrival') && Number.isInteger(m.arrival) &&
+            m.arrival > 0 && m.arrival <= arrivalSeconds * 1000 && m.data?.[8]?.[4] === 'waiting' &&
+            m.data[8][8] === false && !m.data[8][2] && !m.data[8][3] && !m.data[8][5]) ||
           (keys(m, 'kind', 'data', 'clock', 'duty', ...pilot) && validDuty(m.duty)) ||
           ((keys(m, 'kind', 'data', 'clock', 'ride', ...pilot) ||
             (keys(m, 'kind', 'data', 'clock', 'ride', 'requested', ...pilot) && bool(m.requested))) && Number.isInteger(m.ride) &&

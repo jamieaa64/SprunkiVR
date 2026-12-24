@@ -1,7 +1,7 @@
 import type { service } from './valley.mjs'
 import { fine } from './rail-inspection.mjs'
 import { careerLine, careerName, driverRank, upgrades, type career } from './rail-career.mjs'
-import { fleet } from './rail-fleet.mjs'
+import { careerFleet as fleet } from './rail-fleet.mjs'
 import { steamPowered, specification, perMph, stopDistance, metres } from './rail-engines.mjs'
 import { paints, type depot } from './rail-depot.mjs'
 
@@ -64,6 +64,7 @@ export const glyph: Record<string, string> = {
   unlock: 'M5 10h14v11H5zM9 10V7a5 5 0 0 1 10 0M12 15v2',
   reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+  skipArrival: 'M5 5l10 7-10 7zM19 5v14',
   tick: 'M4 12l5 5L20 6',
   buy: 'M2 4h3l3 12h11l3-9H6M10 20h.2m7.8 0h.2',
   nearer: 'M10 6v8m-4-4h8M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
@@ -77,7 +78,7 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['skipArrival', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
   if (key === 'stand' && label === 'Leave seat') return 'back'
@@ -96,7 +97,7 @@ function icon(key: string, label: string) {
   return key
 }
 
-// Small depot doors show the whole collection without building nine 3D models.
+// Small depot doors show the whole collection without building all the 3D models.
 function bayIcon(id: number, locked: boolean) {
   const [style, , body, stripe] = fleet[id]
   const steam = steamPowered(style)
