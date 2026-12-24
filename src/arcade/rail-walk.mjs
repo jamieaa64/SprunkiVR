@@ -22,9 +22,9 @@ export const landing = 2.6
 export const stairX = 8.7
 export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
 export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
-export const hasShops = (line, station) => station === 0 || station === line.end || (line.branch >= 0 && station === 1)
+export const hasShops = (line, station) => station === 0 || station === line.end
 export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false) {
-  if (shops && x > 4.86 && x < 7.4 && Math.abs(z - spacing) < 3.48) return false
+  if (shops && x > 5.57 && x < 7.4 && Math.abs(z - spacing) < 1.75) return false
   if (central && x > 6.12) {
     if (x > 10) return false
     if (x >= 7.4 && z >= -2.4 && z <= rear + 2.4) return true

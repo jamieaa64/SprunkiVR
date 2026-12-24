@@ -16,8 +16,13 @@ export function inspectorKit(parent: T.Group, worn = false) {
   disk(hat, brass, 0, 0.045, 0.188, 0.044, 0.012).rotation.x = Math.PI / 2
   const press = group(kit, worn ? 0.085 : 0, worn ? 0.31 : -0.12, worn ? 0.16 : 0)
   if (worn) press.scale.setScalar(0.65)
+  ticketPress(press, true)
+  return bake(kit)
+}
+
+export function ticketPress(press: T.Group, straps = false) {
   for (const s of [-1, 1]) {
-    box(press, leather, s * 0.1, 0.18, 0, 0.025, 0.27, 0.024).rotation.z = s * 0.54
+    if (straps) box(press, leather, s * 0.1, 0.18, 0, 0.025, 0.27, 0.024).rotation.z = s * 0.54
     box(press, brass, s * 0.149, 0, 0, 0.019, 0.202, 0.151)
   }
   box(press, ink, 0, 0, 0, 0.287, 0.23, 0.17)
@@ -33,7 +38,6 @@ export function inspectorKit(parent: T.Group, worn = false) {
   }
   box(press, brass, 0.18, 0.05, 0, 0.04, 0.11, 0.032)
   disk(press, leather, 0.198, 0.106, 0, 0.03, 0.06).rotation.z = Math.PI / 2
-  return bake(kit)
 }
 
 // Mark the ±2 m accuracy window next to the front door. The chevrons

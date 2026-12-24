@@ -682,8 +682,8 @@ export function library(
       }))
       if (id !== 'rail') return heroes
       return [
-        { id: 'rail-free', label: 'Free Play', lit: !career, action: () => { career = false; reflect() } },
         { id: 'rail-career', label: 'Career', lit: career, action: () => { career = true; reflect() } },
+        { id: 'rail-free', label: 'Free Play', lit: !career, action: () => { career = false; reflect() } },
         ...heroes,
       ]
     }

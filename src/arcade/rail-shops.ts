@@ -1,6 +1,9 @@
+import { ticketHall } from './rail-ticket-hall'
+import { hallStep, shiftsEnabled } from './rail-hall.mjs'
+import { refreshments } from './rail-refreshments'
 import { passengerDetail } from './rail-detail'
 import * as T from 'three'
-import { bake, ball, box, disk, group, smallDisk, vec, type Parts } from './common'
+import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { sign } from './rail-central'
 import { callingAt } from './rail-timetable.mjs'
 import { hasShops, spacing } from './rail-walk.mjs'
@@ -16,34 +19,56 @@ export function cook(pack: Parts['pack'], key: Counter) {
   return key === 'pizza' ? pizza : bakery >= 0 ? bakery : (pizza + 1) % pack.bossIndex
 }
 
-function treats(g: T.Group, pizza: boolean) {
-  if (pizza) {
-    disk(g, '#c2622a', 0, 0, 0, 0.33, 0.08)
-    disk(g, '#ffcd57', 0, 0.045, 0, 0.28, 0.026)
-    for (let i = 0; i < 6; i++)
-      smallDisk(g, '#c72f2a', Math.cos(i * 1.05) * 0.18, 0.066, Math.sin(i * 1.05) * 0.18, 0.052, 0.018)
-  } else {
-    for (let i = -1; i <= 1; i++) {
-      const x = i * 0.275
-      smallDisk(g, i ? '#ee688e' : '#55c1c2', x, 0.034, 0, 0.097, 0.131)
-      ball(g, i ? cream : '#ff94b4', x, 0.122, 0, 0.116, 0.092, 0.116)
-      ball(g, '#c22449', x, 0.218, 0, 0.045)
-    }
+// Keep only the entrance in the platform scene. Build the indoor hall on first visit.
+export function shops(parent: T.Group, room: T.Group, parts: Parts, pay: (cost: number) => boolean) {
+  const shifts = shiftsEnabled(__GAME__ === 'rail', parts.room.live)
+  const door = group(parent, 5.92, 0.4, spacing)
+  door.rotation.y = -Math.PI / 2
+  const trim = group(door)
+  box(trim, '#10455a', 0, 1.45, 0, 3.4, 3, 0.16)
+  for (const side of [-1, 1]) {
+    box(trim, '#43849b', side * 0.7, 1.18, 0.11, 1.33, 2.34, 0.08)
+    box(trim, gold, side * 1.48, 1.3, 0.22, 0.1, 2.6, 0.24)
+    box(trim, cream, side * 0.68, 1.21, 0.18, 1.32, 0.09, 0.08)
+    for (let i = 0; i < 3; i++)
+      box(trim, gold, side * 0.2, 0.029, 0.82 + i * 0.57, 0.1, 0.016, 0.49).rotation.y = side * 0.86
+  }
+  bake(trim)
+  sign(door, 'Ticket hall  •  Shops', 0, 2.7, 0.24, 3.28, '#10455a', 0, 0.54)
+  const target = new T.Box3(vec(5.5, 0.4, spacing - 1.65), vec(6.1, 3.43, spacing + 1.65))
+  const hit = vec()
+  let inside: ReturnType<typeof interior> | undefined
+  const open = (name: string, central: boolean) => {
+    inside ??= interior(room, parts, shifts, pay)
+    inside.enter(name, central)
+    return inside
+  }
+  return {
+    shifts, open,
+    pick(ray: T.Ray, bounds?: T.Box3) {
+      if (door.visible && ray.intersectBox(target, hit) && hit.distanceTo(ray.origin) < 6) {
+        bounds?.copy(target)
+        return 'market'
+      }
+    },
+    update(trip: ReturnType<typeof service>) {
+      const { station, z } = callingAt(trip)
+      door.visible = hasShops(trip.line, station) && Math.abs(z) < 192
+      door.position.z = spacing + z
+    },
   }
 }
 
-// A single pair of kiosks follows the nearest station. Both the counter
-// and its sign accept the same tap, hand ray or controller action.
-export function shops(parent: T.Group, pack: Parts['pack']) {
-  const stalls = group(parent)
+function interior(stalls: T.Group, parts: Parts, shifts: boolean, pay: (cost: number) => boolean) {
+  const { pack } = parts
+  const food = refreshments(stalls, parts, pay)
   const hit = vec()
   const bays = counters.map((key, i) => {
     const pizza = key === 'pizza'
     const colour = pizza ? '#b72c2e' : '#bd4277'
     const trim = pizza ? '#126458' : '#724584'
-    const z = spacing + (i ? 1.64 : -1.64)
-    const bay = group(stalls, 6.18, 0.4, z)
-    bay.rotation.y = -Math.PI / 2
+    const centre = i ? 1.64 : -1.64
+    const bay = group(stalls, centre, 0, 0)
     const shell = group(bay)
     box(shell, trim, 0, 1.34, 0, 3.26, 2.68, 0.15)
     box(shell, pizza ? '#622928' : '#783c54', 0, 1.37, 0.08, 3, 1.44, 0.12)
@@ -62,17 +87,17 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
     box(shell, chocolate, 0, 0.77, 0.76, 3.23, 0.16, 0.55)
     box(shell, cream, 0, 0.85, 0.76, 3.24, 0.07, 0.56)
     box(shell, gold, 0, 0.12, 0.88, 3.15, 0.042, 0.05)
-    for (const x of [-0.91, 0.07]) {
-      const plate = group(shell, x, 0.956, 0.77)
-      plate.rotation.x = pizza ? 0.24 : 0
-      disk(plate, cream, 0, -0.046, 0, 0.39, 0.052)
-      treats(plate, pizza)
+    for (let j = 0; j < 3; j++) {
+      const x = (j - 1) * 0.88
+      disk(shell, cream, x, 0.903, 0.83, 0.33, 0.035)
+      food.plate(bay, pizza, j, x)
+      sign(bay, '£2', x, 0.72, 1.08, 0.38, chocolate, 0, 0.21)
     }
-    box(shell, gold, 0.98, 1.22, 0.91, 0.99, 0.71, 0.09)
+    if (shifts) box(shell, gold, 1, 1.59, 0.91, 0.94, 0.56, 0.09)
     box(shell, trim, 0, 2.045, 1.09, 2.75, 0.48, 0.16)
     bake(shell)
     sign(bay, pizza ? 'Platform Pizza' : 'Star Bakery', 0, 2.045, 1.18, 2.66, trim, 0, 0.43)
-    sign(bay, 'Help\nwanted', 0.98, 1.22, 0.966, 0.92, chocolate, 0, 0.64)
+    if (shifts) sign(bay, 'Help\nwanted', 1, 1.59, 0.966, 0.87, chocolate, 0, 0.49)
     const chef = group(bay, -0.28, 0, 0.425)
     const body = group(chef)
     const id = cook(pack, key)
@@ -91,57 +116,72 @@ export function shops(parent: T.Group, pack: Parts['pack']) {
     bake(hat)
     const hand = ball(body, cream, 0.4, 0.52, 0.21, 0.088)
     passengerDetail(chef, body)
-    const target = new T.Box3(vec(5, 0.41, z - 1.58), vec(6.2, 3.02, z + 1.58))
+    const target = new T.Box3(vec(centre + 0.47, 1.31, 0.87), vec(centre + 1.51, 1.88, 1.02))
     return { key, chef, chefBase, hand, target }
   })
-  // A customer comes up to the counter, collects a parcel and heads back
-  // down the platform. A completed shift brings the next collection forward.
-  const customer = group(stalls)
-  const id = pack.cards.findIndex((_, i) => i !== cook(pack, 'bakery') && i !== cook(pack, 'pizza'))
-  const shopper = pack.figure(id)
-  const bounds = new T.Box3().setFromObject(shopper)
-  const scale = 1.08 / bounds.getSize(vec()).y
-  shopper.scale.multiplyScalar(scale)
-  shopper.position.y -= bounds.min.y * scale
-  const body = group(customer)
-  body.add(shopper)
-  passengerDetail(customer, body)
-  const parcel = group(body, 0, 0.49, 0.37)
-  box(parcel, cream, 0, 0, 0, 0.42, 0.21, 0.31)
-  box(parcel, '#ef6158', 0, 0, 0, 0.063, 0.22, 0.32)
-  box(parcel, '#ef6158', 0, 0, 0, 0.43, 0.22, 0.046)
-  bake(parcel)
-  let pickup = -100, shop = 0
+  const halls = new Map<boolean, ReturnType<typeof ticketHall>>()
+  let hall: ReturnType<typeof ticketHall>, central = false
+  const p = { x: 0, z: 0 }, eye = vec(), look = vec()
+  let yaw = 0, pitch = 0, aspect = 1, fov = 68
+  const people: T.Group[] = []
+  const counter = new T.Box3(vec(-3.24, 0, 0), vec(3.24, 2.74, 1.18))
+  function approach(key?: Counter) {
+    // On a phone, centre the chosen counter so its newest plate is visible.
+    p.x = key && aspect < 0.8 ? (key === 'bakery' ? -1.64 : 1.64) : 0
+    yaw = 0
+    p.z = 4.25
+    pitch = 0.035
+  }
   return {
-    collect(key: string, time: number) {
-      pickup = time
-      shop = Number(key === 'pizza')
-    },
-    pick(ray: T.Ray, bounds?: T.Box3) {
-      if (stalls.visible) for (const { key, target } of bays)
-        if (ray.intersectBox(target, hit) && hit.distanceTo(ray.origin) < 6.5) {
-          bounds?.copy(target)
-          return key
-        }
-    },
-    update(trip: ReturnType<typeof service>, time: number) {
-      const { station, z } = callingAt(trip)
-      stalls.visible = hasShops(trip.line, station) && Math.abs(z) < 192
-      if (!stalls.visible) return
-      stalls.position.z = z
-      const served = time - pickup < 6
-      const phase = served ? time - pickup + 4 : time % 16
-      const side = (served ? shop : Math.floor(time / 16) % 2) ? 1 : -1
-      customer.visible = phase < 10
-      if (customer.visible) {
-        const away = T.MathUtils.smoothstep(phase, 4.5, 10) + 1 - T.MathUtils.smoothstep(phase, 0, 3.5)
-        const walk = Math.sin(time * 11) * Math.min(1, away * 5)
-        customer.position.set(4.21 - away * 0.89, 0.4 + Math.abs(walk) * 0.05, spacing + side * (2.34 + 4.95 * away))
-        customer.rotation.y = Math.PI / 2 + side * (phase < 4 ? 1 : -1) * T.MathUtils.smoothstep(away, 0, 0.2) * 1.6
-        customer.rotation.z = walk * 0.053
-        customer.scale.setScalar(1 - T.MathUtils.smoothstep(away, 0.91, 1))
-        parcel.visible = phase >= 4
+    food,
+    approach,
+    enter(title: string, large: boolean) {
+      central = large
+      if (!halls.has(central)) halls.set(central, ticketHall(stalls, central, pack))
+      hall = halls.get(central)!
+      for (const other of halls.values()) other.root.visible = other === hall
+      hall.title(title)
+      people.splice(0, people.length, ...hall.visitors, ...bays.map(b => b.chef))
+      approach()
+      if (large) {
+        p.z = 10.8
+        pitch = -0.104
       }
+    },
+    look(dx: number, dy: number) {
+      yaw += dx
+      pitch = T.MathUtils.clamp(pitch + dy, -1.03, 1.39)
+    },
+    pick(ray: T.Ray) {
+      const item = food.pick(ray)
+      if (item) return item
+      if (food.held) return 'throw'
+      if (shifts) for (const { key, target } of bays)
+        if (ray.intersectBox(target, hit) && hit.distanceTo(ray.origin) < 6) return key
+      if (ray.intersectBox(counter, hit) && hit.distanceTo(ray.origin) > 4.3)
+        return hit.x < 0 ? 'approachBakery' : 'approachPizza'
+      return hall.pick(ray) ?? ''
+    },
+    use(ray: T.Ray, eat: boolean) { food.use(ray, eat, people) },
+    move(x: number, z: number, dt: number, head: number) {
+      const a = yaw + head, c = Math.cos(a), s = Math.sin(a)
+      const step = 2.45 * dt / Math.max(1, Math.hypot(x, z))
+      const line = hallStep(p, step * (x * c - z * s), step * (x * s + z * c), central)
+      if (line) return line + '0'
+      if (p.z > (central ? 11.84 : 7.84) && Math.abs(p.x) < 1.8) return 'back'
+    },
+    camera(ratio: number, vr: boolean) {
+      aspect = ratio
+      eye.set(p.x, 1.55, p.z)
+      look.set(Math.sin(yaw), vr ? 0 : -Math.tan(pitch), -Math.cos(yaw)).add(eye)
+      fov = Math.min(108, Math.max(68, T.MathUtils.radToDeg(2 * Math.atan(1.02 / ratio))))
+      return { eye, look, fov, ride: true, train: true }
+    },
+    get distant() { return p.z > 6 },
+    get view() { return { eye, look, aspect, fov } },
+    update(dt: number, time: number) {
+      hall.update(time)
+      food.update(dt, eye, look, aspect, central)
       for (const [i, { chef, chefBase, hand }] of bays.entries()) {
         const t = time + i * 4
         const wave = t % 8 < 2

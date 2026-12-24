@@ -8,7 +8,7 @@ const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
 export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const railActions = [
-  'takeKit', 'returnKit', ...Array.from({ length: 12 }, (_, seat) => 'check' + seat),
+  'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
   'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
@@ -22,8 +22,14 @@ const vector = (v, n) => Array.isArray(v) && v.length === n
 const yaw = a => number(a, -Math.PI, Math.PI)
 
 export function validDuty(a) {
-  return vector(a, 5) && index(a[0], 2) && index(a[1], 4095) && index(a[2], 4095) &&
-    index(a[3], 4095) && !(a[3] & ~a[2]) && index(a[4], 255)
+  if (!(vector(a, 5) || vector(a, 9)) || !index(a[0], 2) || !index(a[1], 4095) || !index(a[2], 4095) ||
+      !index(a[3], 4095) || (a[3] & ~a[2]) || !index(a[4], 255)) return false
+  if (a.length === 5) return true
+  const [owner, checked, wrong, , , missing, held, chase, ms] = a
+  if (!index(missing, 4095) || (missing & ~wrong) || !index(ms, 1e12)) return false
+  if (held !== -1 && (!owner || !index(held, 11) || ((missing | checked) & (1 << held)))) return false
+  if (chase === -1) return ms === 0
+  return !!owner && held === -1 && index(chase, 11) && !!(wrong & ~checked & (1 << chase))
 }
 
 function pose(p) {

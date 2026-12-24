@@ -7,7 +7,7 @@ import { service } from '../src/arcade/valley.mjs'
 test('category tabs filter train previews without changing ownership or selected paint', () => {
   const shop = depot()
   shop.preview(3)
-  for (const [i, ids] of [['express', 'steam', 'wood', 'brick', 'electric'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
+  for (const [i, ids] of [['express', 'steam', 'wood', 'brick', 'local', 'electric'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
     shop.browse(i + 1)
     assert.equal(shop.count, ids.length)
     for (const id of ids) {
@@ -34,7 +34,7 @@ test('the original train stays High Speed and the new Electric is free to equip 
   assert.equal(shop.example[1], 'Electric')
   assert.equal(shop.cost(), 0)
   assert.ok(shop.apply(trip))
-  assert.deepEqual(shop.stock(), [8, 259, 1])
+  assert.deepEqual(shop.stock(), [8, 1023, 1])
   const reload = depot({ ...shop.save(), paint: shop.paint })
   assert.equal(reload.selected[0], 'electric')
   reload.cycle(1)
@@ -43,7 +43,7 @@ test('the original train stays High Speed and the new Electric is free to equip 
 })
 
 test('previews and declined purchases leave the active train and wallet alone', () => {
-  const trip = service(449)
+  const trip = service(249)
   const shop = depot()
   const original = shop.save()
   shop.cycle(1)
@@ -51,10 +51,10 @@ test('previews and declined purchases leave the active train and wallet alone', 
   assert.equal(shop.example[0], 'steam')
   assert.equal(shop.selected[0], 'express')
   assert.equal(shop.paint, 0)
-  assert.equal(shop.cost(), 450)
+  assert.equal(shop.cost(), 250)
   assert.equal(shop.apply(trip), false)
   assert.deepEqual(shop.save(), original)
-  assert.equal(trip.money, 449)
+  assert.equal(trip.money, 249)
   shop.begin()
   assert.equal(shop.equipped, true)
   assert.equal(shop.cost(), 0)
@@ -78,7 +78,7 @@ test('Free Play keeps Electric at 8 while Career has two distinct railcars', () 
 })
 
 test('purchases charge once and paint stays available across the fleet', () => {
-  const trip = service(450)
+  const trip = service(250)
   const shop = depot()
   shop.cycle(1)
   shop.preview(2)
@@ -109,7 +109,7 @@ test('honour previously earned colours and distinguish new balances from ownersh
   assert.equal(fresh.tint, 0)
 })
 
-test('unlock everything covers every design and paint, reset restores only the starter', () => {
+test('unlock everything covers every design and paint, reset keeps all trains and only the starter paint', () => {
   const shop = depot()
   const ids = new Set()
   shop.unlock()
@@ -125,5 +125,9 @@ test('unlock everything covers every design and paint, reset restores only the s
   const reset = depot()
   assert.equal(reset.unlocked, false)
   reset.cycle(1)
-  assert.equal(reset.trainCost(), 200)
+  for (const _ of fleet) {
+    reset.cycle(1)
+    assert.equal(reset.trainCost(), 0)
+  }
+  assert.equal(reset.paintCost(1), 100)
 })

@@ -21,8 +21,9 @@ export async function stationVisits(browser, url) {
     await tool('line')
     await tool('market')
     await status('Station shops')
+    await p.touchscreen.tap(441, 266)
     // Hit the signs themselves, independently of the accessible action row.
-    await p.touchscreen.tap(398, 285)
+    await p.touchscreen.tap(398, 251)
     await visit('bakery')
     await status('Hello!')
     await p.mouse.click(161, 235)
@@ -32,7 +33,12 @@ export async function stationVisits(browser, url) {
     await status('Sent!')
     await p.touchscreen.tap(120, 469)
     await visit('')
-    await p.touchscreen.tap(796, 292)
+    // The just-served order is on the leftmost plate. Redeem the staff
+    // credit and eat it without dipping into the host wallet.
+    await p.touchscreen.tap(175, 316)
+    await tool('eat')
+    await p.waitForSelector('#tool-eat', { state: 'detached' })
+    await p.touchscreen.tap(796, 251)
     await visit('pizza')
     await status('Pick a sauce')
     await p.mouse.click(206, 209)

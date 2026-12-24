@@ -1,3 +1,6 @@
+import { star } from '../characters/actions/festive'
+import { ticketPaper } from './rail-tickets'
+import { canCheck, reach } from './rail-inspection.mjs'
 import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
@@ -9,7 +12,11 @@ import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing } from './rail-walk.mjs'
 
+type Position = { x: number; z: number }
 type Rider = {
+  shown: number
+  reacted: number
+  punched: boolean
   x: number
   z: number
   ticket: number
@@ -31,6 +38,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   const slots = pack.cards.slice(0, pack.bossIndex).map((_, i) => i).filter(i => i !== driver)
   const parties = manifest(slots.map(i => pack.cards[i]), paired ? random : Math.random, count)
   const levels = Array<number>(pack.bossIndex).fill(-1)
+  const paper = ticketPaper()
   const alert = new T.Group()
   box(alert, '#ff592c', 0, 0.12, 0, 0.065, 0.13, 0.065)
   box(alert, '#ffbb1b', 0, 0, 0, 0.056)
@@ -57,10 +65,14 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
     bake(stamp)
     stamp.visible = false
-    return { root, gesture, mark, stamp, index, name: card.name }
+    const offer = paper.clone()
+    root.add(offer)
+    const stars = group(root)
+    for (let i = -1; i <= 1; i++) star(stars, 0.29 * i, i ? 0 : 0.19, 0, 0.104)
+    return { root, gesture, mark, stamp, offer, stars, index, name: card.name }
   }
   const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => ({
-    ...makeRider(slots[slot]), actor: { ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
+    ...makeRider(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
     seat: seat % 2, row: Math.floor(seat / 2), groupId,
   })))
   // Swap the reserve with an offstage performer. The ticket, conversation
@@ -77,10 +89,10 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     first = false
     const rider = riders.find(r => r.index === index)
     if (rider) {
-      const { root, gesture, mark, stamp, index, name } = rider
+      const { root, gesture, mark, stamp, offer, stars, index, name } = rider
       root.visible = false
       Object.assign(rider, reserve)
-      reserve = { root, gesture, mark, stamp, index, name }
+      reserve = { root, gesture, mark, stamp, offer, stars, index, name }
     }
     return reserve.index
   }
@@ -111,7 +123,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       centre.copy(r.root.position)
       if (r.root.parent !== world) centre.applyMatrix4(r.root.parent!.matrix)
       centre.y += 0.5
-      if (!ray.intersectSphere(sphere, hit)) continue
+      if (!ray.intersectSphere(sphere, hit)) {
+        if (!r.offer.visible) continue
+        world.worldToLocal(r.offer.getWorldPosition(centre))
+        if (!ray.intersectSphere(sphere, hit)) continue
+      }
       const distance = hit.distanceTo(ray.origin)
       if (distance < nearest) {
         nearest = distance
@@ -121,9 +137,22 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
     return selected
   }
+  function ticketPosition(seat: number, p: T.Vector3) {
+    const rider = riders.find(r => r.actor.ticket === seat && r.root.visible)
+    if (!rider) return false
+    p.copy(rider.root.position)
+    if (rider.root.parent !== world) p.applyMatrix4(rider.root.parent!.matrix)
+    p.y += 0.42
+    return true
+  }
+  function ticketDistance(seat: number, from: Position) {
+    const a = riders.find(r => r.actor.ticket === seat && r.root.visible)?.actor
+    return a ? Math.hypot(a.x - from.x, a.z - from.z) : Infinity
+  }
   // Only an occupied seat in the inspector's current coach can be punched.
   // Both screen picking and the host's validation use the same manifest.
-  function ticket(trip: ReturnType<typeof service>, coach: number, ray?: T.Ray, wanted?: number) {
+  function ticket(trip: ReturnType<typeof service>, coach: number, ray?: T.Ray, wanted?: number, from?: Position) {
+    let best = -1, distance = Infinity
     const target = ray && find(ray)
     if (ray && !target) return -1
     for (const r of riders) {
@@ -132,9 +161,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
           (wanted !== undefined && wanted !== seat) || Math.round(r.actor.z / spacing) !== coach) continue
       if (!target && wanted === undefined && (trip.duty.checked & (1 << seat))) continue
       if (trip.stage === 'leaving' && !(trip.duty.runners & (1 << seat))) continue
-      return seat
+      if (!from || ray) return seat
+      const d = Math.hypot(r.actor.x - from.x, r.actor.z - from.z)
+      if (d < distance) { best = seat; distance = d }
     }
-    return -1
+    return best
   }
   function focus(ray: T.Ray, bounds: T.Box3) {
     return !!find(ray, bounds) || friends.find(ray, bounds) >= 0
@@ -249,7 +280,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const rider of riders) if (!rider.root.visible) rider.actor.place = ''
   }
 
-  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number) {
+  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, inspector?: Position, now = time) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
     const detached = trip.detached
@@ -321,7 +352,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.z = z + coach * spacing
       root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
-      actor.ticket = seated || dash || (leaving && t === 1) ? slot : -1
+      actor.ticket = seated || dash || ((boarding || leaving) && t === 1) ? slot : -1
       if (dash && t === 0) sprint(root, transfer, time)
       else if (arriving && !pair && !seat) {
         if (leaving && t === 0) changePlatforms(root, transfer, time)
@@ -332,7 +363,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
     }
     chat(dt, actors)
-    for (const { actor: a, root, gesture, seat, index, mark, stamp } of riders) {
+    for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars } of riders) {
       if (!root.visible) continue
       const b = a.partner
       let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
@@ -353,7 +384,44 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         mark.scale.setScalar(1)
         yaw = a.place === 'exit' ? 2.65 : 1.65
       }
-      if (alarm) {
+      const running = a.ticket >= 0 && trip.duty.chase === a.ticket
+      const near = inspector && a.ticket >= 0 && !alarm && !running && canCheck(stage) &&
+        Math.hypot(a.x - inspector.x, a.z - inspector.z) <= reach
+      const kind = trip.duty.kind(a.ticket)
+      if (punched && !a.punched && inspector) a.reacted = time
+      a.punched = punched
+      const reaction = punched && inspector ? clamp((time - a.reacted) / 1.45, 0, 1) : 1
+      const showing = near && !punched && trip.duty.held < 0 && trip.duty.chase < 0
+      a.shown = clamp(a.shown + (showing ? 3.5 : -6) * dt, 0, 1)
+      offer.visible = a.shown > 0 && kind !== 'missing' && !punched && trip.duty.held !== a.ticket && a.ticket >= 0
+      if (offer.visible) {
+        offer.position.set(0.1, 0.18 + 0.25 * a.shown, 0.36 * a.shown)
+        offer.rotation.set(-0.28, 0, 0.09 + 0.06 * Math.sin(time * 3))
+        offer.scale.setScalar(a.shown)
+      }
+      stars.visible = reaction < 1 && kind === 'valid'
+      if (stars.visible) {
+        stars.position.set(0, 0.84 + reaction * 0.54, 0.24)
+        stars.scale.setScalar(Math.sin(reaction * Math.PI))
+        stars.rotation.z = Math.sin(reaction * 8) * 0.16
+      }
+      if (near && inspector && (!punched || reaction < 1)) yaw = Math.atan2(inspector.x - a.x, inspector.z - a.z)
+      if (running) {
+        const age = Math.max(0, now - trip.duty.started)
+        const step = Math.sin(age * 20)
+        const rise = T.MathUtils.smoothstep(age, 0, 0.34)
+        const dz = (0.78 + 2.31 * Math.cos(age * 1.82) - (a.z - Math.round(a.z / spacing) * spacing)) * rise
+        a.x = root.position.x *= 1 - rise
+        a.z += dz
+        root.position.z += dz
+        root.position.y += rise * (-0.24 + 0.09 * Math.abs(step))
+        root.rotation.z = step * 0.14
+        yaw = Math.sin(age * 1.82) > 0 ? Math.PI : 0
+        mark.visible = true
+        mark.position.y = 1.14
+        mark.scale.setScalar(1)
+        gesture('cheer', 0.5 + 0.3 * step)
+      } else if (alarm) {
         const rush = T.MathUtils.smoothstep(alarm, 0, 1)
         const side = seat ? 1 : -1
         const rear = root.position.z > 2
@@ -369,7 +437,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         mark.position.y = 1.17 + 0.04 * stride
         mark.scale.setScalar(rush)
         gesture('cheer', 0.5 + 0.31 * stride)
-      } else gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
+      } else if (reaction < 1) {
+        gesture(kind === 'valid' ? 'cheer' : 'sad', reaction)
+        root.position.y += (kind === 'valid' ? 0.1 : -0.11) * Math.sin(reaction * Math.PI)
+      } else if (showing) gesture(kind === 'missing' ? 'sad' : 'talk', 0.42)
+      else gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
       root.rotation.y += Math.atan2(Math.sin(yaw - root.rotation.y), Math.cos(yaw - root.rotation.y)) *
         (1 - Math.exp(-dt * (alarm ? 19 : 8)))
     }
@@ -378,5 +450,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { friends, driver, changeDriver, count, connector, focus, ticket, greet, update, pilot, music, hide }
+  return { friends, driver, changeDriver, count, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
 }

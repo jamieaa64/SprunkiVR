@@ -378,7 +378,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const parts = { ...base, pack }
     const { book, room } = parts
     if (m === 'blaster' || m === 'hop' || m === 'rail')
-      base.band.arcadeMode(pack.cards, book.current.sound)
+      base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
     const build = m === 'hop' ? platform?.hop : shooter?.blaster
     if (room.live && build) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'

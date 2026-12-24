@@ -272,7 +272,6 @@ body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=
 }
 [data-game='rail'] #tools #tool-stand svg { width: 63%; height: 63%; stroke-width: 2.6 }
 body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge) + var(--rail-step) + 10px)) }
-#rail-hud[data-menu='market'] #rail-wallet,
 #rail-hud[data-menu='options'] #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
 #rail-tablet {
   position: absolute;
@@ -984,14 +983,8 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
   [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-kind] { height: 31px }
 }
 
-/* Keep the full acceleration label on narrow workshop tiles. */
-[data-game='rail'] #tools:has(#tool-tune0) #tool-tune0 {
-  font-size: clamp(10px, 1.45vw, 14px);
-  letter-spacing: -.02em;
-}
-@media (max-width: 680px) and (min-height: 511px) {
-  [data-game='rail'] #tools:has(#tool-tune0) #tool-tune0 { font-size: clamp(10px, 3.1vw, 14px) }
-}
+[data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] svg { width: 55%; height: 56% }
+#rail-offer small:empty { display: none }
 
 /* Portable punch and printed stub appear only during an inspection. */
 [data-game='rail'] #tools #tool-inspector {

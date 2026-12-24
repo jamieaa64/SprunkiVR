@@ -319,7 +319,7 @@ test('Rail depot inventory persists separately by player on the web and in stand
     const inventory = { style: 0, trains: 3, colours: 33 }
     assert.ok(book.saveRail(50, 5, false, inventory))
     assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 256 }), false)
-    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 513 }), false)
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 1025 }), false)
     assert.equal(book.saveRail(0, 6, false, inventory), false)
     book.select(1)
     assert.equal(book.current.rail, undefined)

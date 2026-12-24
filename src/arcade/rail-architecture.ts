@@ -7,7 +7,7 @@ const ivory = '#fff1cf', copper = '#ae5437', leaf = '#128364'
 const rainbow = ['#fc5560', '#ff9635', '#ffda49', '#51df99', '#51cfff', '#9c7af1']
 
 // An arch in the XY plane. Rotate its parent to run along the platform.
-function arch(g: T.Group, colour: string, x: number, y: number, z: number, w: number, h: number, size = 0.14) {
+export function arch(g: T.Group, colour: string, x: number, y: number, z: number, w: number, h: number, size = 0.14) {
   const point = (a: number) => [x + w * Math.cos(a), y + h * Math.sin(a), z]
   for (let i = 0; i < 12; i++)
     beam(g, colour, point(i * Math.PI / 12), point((i + 1) * Math.PI / 12), size)
@@ -29,7 +29,7 @@ function clockFace(parent: T.Group, z: number) {
   disk(g, copper, 0, 0, 0, 0.084, 0.49).rotation.x = Math.PI / 2
 }
 
-function planter(g: T.Group, x: number, y: number, z: number) {
+export function planter(g: T.Group, x: number, y: number, z: number) {
   box(g, copper, x, y, z, 0.48, 0.3, 1.67)
   box(g, gold, x, y + 0.14, z, 0.53, 0.064, 1.76)
   for (let j = -2; j <= 2; j++) {

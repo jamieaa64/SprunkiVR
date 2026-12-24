@@ -12,6 +12,7 @@ fleet.push(['electric', 'Electric', '#fafcf4', '#008168', 384])
 // as Electric and give that train its own purchasable Career slot.
 export const careerFleet = [...fleet, fleet[8]]
 careerFleet[8] = ['local', 'Valley Local', '#fff2cd', '#147dc5', 296]
+fleet.push(careerFleet[8])
 export const lastTrain = fleet.length - 1
 export const trainMask = (1 << fleet.length) - 1
 export const engine = id => careerFleet.find(([key]) => key === id) ?? fleet[1]

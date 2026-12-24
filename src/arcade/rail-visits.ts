@@ -7,7 +7,7 @@ import type { bakery } from './bakery'
 
 // Station activities are local. None of them can spend from a profile,
 // touch City stock, issue a fare or replace the shared railway session.
-export function visits(parent: T.Group, parts: Parts, message: (text: string) => void, collect: (key: string) => void) {
+export function visits(parent: T.Group, parts: Parts, message: (text: string) => void, collect: (key: Counter, recipe: string | import('./pizza-art').PizzaRecipe) => void) {
   const { band, pack, sound } = parts
   const rooms = { bakery: new T.Group(), pizza: new T.Group(), local: new T.Group() }
   // City counters temporarily hide their shop interior. Rail has no
@@ -27,9 +27,8 @@ export function visits(parent: T.Group, parts: Parts, message: (text: string) =>
     active?.removeFromParent()
     active = undefined
     counter = undefined
-    if (served) collect(activity)
     activity = loading = ''
-    if (served) message(served === 1 ? 'Order served!' : served + ' orders served!')
+    if (served) message('Ready on the counter · £' + served * 2 + ' shop credit')
     served = 0
   }
   async function open(key: Counter | 'local', style: string) {
@@ -47,12 +46,12 @@ export function visits(parent: T.Group, parts: Parts, message: (text: string) =>
         if (key === 'pizza') {
           const { pizza } = await import('./pizza')
           if (request !== ticket) return
-          oven ??= pizza(rooms.pizza, sound, hello, () => served++)
+          oven ??= pizza(rooms.pizza, sound, hello, recipe => { served++; collect('pizza', recipe) })
           counter = oven
         } else {
           const { bakery } = await import('./bakery')
           if (request !== ticket) return
-          tray ??= bakery(rooms.bakery, sound, hello, () => band.crunch(), () => served++)
+          tray ??= bakery(rooms.bakery, sound, hello, () => band.crunch(), recipe => { served++; collect('bakery', recipe) })
           counter = tray
         }
         counter.start(pack, cook(pack, key), interior)

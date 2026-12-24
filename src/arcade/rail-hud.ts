@@ -7,6 +7,7 @@ import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
   wish: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.9l-6.2 3.2L7 14.2 2 9.3l6.9-1Z',
+  eat: 'M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3q-5 2-5 10h5',
   market: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10q3 5 7 0 3 5 6 0 4 5 7 0M9 21v-6h6v6',
   bakery: 'M5 12h14l-2 9H7zM5 12C1 8 6 5 8 6c1-6 7-6 8 0 4-1 7 3 3 6M10 15l1 4m3-4-1 4',
   pizza: 'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.2m3.8 2h.2',
@@ -78,7 +79,7 @@ export const glyph: Record<string, string> = {
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
 }
 
-const iconOnly = (key: string) => ['guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
   if (key === 'guidePrev') return 'previous'
@@ -163,7 +164,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   const top = ['wish', 'line', 'cameras', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
-  if (!top && !swatch && !iconOnly(key)) el.append(label)
+  if (!top && !swatch && !levels && !iconOnly(key)) el.append(label)
   if (levels) {
     const meter = document.createElement('span')
     const [level, max] = levels.split('/').map(Number)
@@ -228,17 +229,15 @@ export function upgradeInfo(run: ReturnType<typeof career>, i: number) {
   const seconds = (rate: number) => (speed / rate).toFixed(1)
   const distance = (rate: number) => Math.round(stopDistance(speed, rate) * metres)
   return [
-    '0–25 mph in ' + step(seconds(pull), seconds(next.pull)) + ' s',
-    step(distance(brake), distance(next.brake)) + ' m to stop from 25 mph',
-    step(mph, next.mph) + ' mph top speed',
-    step(run.capacity, run.capacity + (run.price(3) ? 4 : 0)) + ' fare seats',
+    '0–25 mph · ' + step(seconds(pull), seconds(next.pull)) + ' s',
+    '25–0 mph · ' + step(distance(brake), distance(next.brake)) + ' m',
+    step(mph, next.mph) + ' mph',
+    step(run.capacity, run.capacity + (run.price(3) ? 4 : 0)) + ' seats',
     '★'.repeat(run.stars) + ' · ' + ['Wooden benches', 'Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim'][run.stars - 1],
     paints[run.paint][0] + ' stripe',
     ['Classic', 'Deep', 'High'][run.horn] + ' horn',
   ][i]
 }
-const benefits = ['Reach 25 mph sooner', 'Stop in less space', 'Raise the maximum by 5 mph',
-  'Add 4 seats and extra weight', 'Attract more passengers', 'Unlock all six colours', 'Unlock three pitches']
 
 export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · Owned'
 
@@ -271,7 +270,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   // Keep Space available for boarding after a tap. Tab and keyboard
   // activation still work for players navigating the toolbar itself.
   for (const button of [settings, fold]) button.onpointerdown = e => e.preventDefault()
-  nav.append(settings, fold)
+  nav.insertBefore(settings, nav.querySelector('#vr'))
+  nav.append(fold)
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
@@ -370,9 +370,13 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       const inspector = trip.duty?.owner === 2 ? 'guest' : trip.duty?.owner ? 'host' : ''
       if (el.dataset.inspector !== inspector) el.dataset.inspector = inspector
       if (inspector) {
+        if (el.dataset.held !== String(trip.duty.held)) el.dataset.held = String(trip.duty.held)
+        if (el.dataset.chase !== String(trip.duty.chase)) el.dataset.chase = String(trip.duty.chase)
         if (el.dataset.checked !== String(trip.duty.checked)) el.dataset.checked = String(trip.duty.checked)
         if (el.dataset.call !== String(trip.duty.bell)) el.dataset.call = String(trip.duty.bell)
       } else if (el.dataset.checked !== undefined) {
+        delete el.dataset.held
+        delete el.dataset.chase
         delete el.dataset.checked
         delete el.dataset.call
       }
@@ -424,7 +428,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         write(paint, upgradeInfo(run, upgrade))
         const luxury = ['Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim']
         write(stats, price && upgrade === 4 && !state.fittedLuxury && role !== 'Guest' ? 'Preview · ' + luxury[run.stars - 1] :
-          price ? benefits[upgrade] : run.capacity + ' fare seats · ' + run.engine.mph + ' mph')
+          '')
       } else if (menu === 'depot') {
         if (cost) {
           write(price, '£' + cost)

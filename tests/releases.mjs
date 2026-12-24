@@ -141,6 +141,13 @@ try {
     if (['hop', 'blaster', 'rail'].includes(game)) await page.click('#hero-E')
     await page.waitForSelector('body[data-game="' + game + '"]:not(.picking)')
     if (['vanilla', 'dino'].includes(game)) await page.locator('.name').first().click()
+    if (game === 'rail') {
+      await page.click('#tool-line')
+      await page.click('#tool-market')
+      await page.waitForSelector('#rail-hud[data-menu=market]')
+      assert.equal(await page.locator('#tool-bakery,#tool-pizza').count(), 0)
+      await page.click('#tool-back')
+    }
     if (game === 'blaster') await page.click('#tool-auto')
     if (audio.length) {
       await page.waitForFunction(() =>

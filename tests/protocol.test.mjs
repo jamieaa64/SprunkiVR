@@ -138,7 +138,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   for (const ms of [-1, 0, 4501, 2.2, '20']) assert.ok(!validMessage({ ...arrival, arrival: ms }, 'host'))
   for (const bad of [service.with(4, 'boarding'), service.with(8, true), service.with(5, 1), service.with(3, 4)])
     assert.ok(!validMessage({ ...arrival, data: data.with(8, bad) }, 'host'))
-  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 9).with(9, [9, 514, 3]) }, 'host'))
+  assert.ok(validMessage({ ...commuter, data: commuter.data.with(4, 9).with(9, [9, 514, 3]) }, 'host'))
+  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 10).with(9, [10, 1026, 3]) }, 'host'))
   const relief = { ...timed, pilot: 18, data: data.with(8, service.with(8, true)) }
   assert.ok(validMessage(relief, 'host'))
   assert.ok(!validMessage(relief, 'guest'))
@@ -146,12 +147,16 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   for (const pilot of [-1, 19, 1.5, '0', null]) assert.ok(!validMessage({ ...relief, pilot }, 'host'))
   const duty = { ...timed, duty: [2, 1, 1, 0, 5] }
   assert.ok(validMessage(duty, 'host'))
+  for (const state of [[2, 0, 9, 0, 1, 8, 0, -1, 0], [1, 0, 9, 0, 1, 8, -1, 0, 23]])
+    assert.ok(validMessage({ ...duty, duty: state }, 'host'))
+  for (const state of [[2, 0, 9, 0, 1, 8, 3, -1, 0], [2, 0, 1, 0, 1, 0, 0, 0, 2], [0, 0, 0, 0, 0, 0, 1, -1, 0]])
+    assert.ok(!validMessage({ ...duty, duty: state }, 'host'))
   assert.ok(!validMessage(duty, 'guest'))
   for (const bad of [[3, 0, 0, 0, 0], [1, 4096, 0, 0, 0], [1, 0, 0, 4, 0], [1, 0, 0, 0, -1], [2, 0, 0, 0, 0, 10]])
     assert.ok(!validMessage({ ...duty, duty: bad }, 'host'))
-  for (const key of ['takeKit', 'returnKit', 'check0', 'check11'])
+  for (const key of ['takeKit', 'returnKit', 'check0', 'check11', 'give11', 'catch0'])
     assert.ok(validMessage({ ...tap, data: tap.data.with(3, key) }, 'guest'))
-  for (const key of ['check12', 'fine', 'credit', 'check-1'])
+  for (const key of ['give12', 'catch-1', 'check12', 'fine', 'credit', 'check-1'])
     assert.ok(!validMessage({ ...tap, data: tap.data.with(3, key) }, 'guest'))
   const concourse = { ...timed, passage: 1, data: data.with(8, service.with(1, 1)) }
   assert.ok(validMessage(concourse, 'host'))
@@ -201,7 +206,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...frame, data: data.with(8, service.with(12, 1000000)) },
       { ...commuter, data: commuter.data.with(9, [8, 2, 3]) },
       { ...commuter, data: commuter.data.with(4, 9) },
-      ...[[1, 514, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+      ...[[1, 1026, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
         .map(stock => ({ ...frame, data: data.with(9, stock) })),
       { ...tap, data: tap.data.with(3, 'apply') },
       { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },

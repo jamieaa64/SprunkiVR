@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, vec } from './common'
 import { depotScale } from './rail-car'
 import { branchX, skyX, type service } from './valley.mjs'
-import { depth, level, rear, seats, spacing, type startWalk } from './rail-walk.mjs'
+import { depth, level, rear, seats, type startWalk } from './rail-walk.mjs'
 import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
@@ -27,12 +27,6 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
   let previousYaw = 0
   return {
     eye, look, state,
-    market(aspect: number, vr: boolean) {
-      eye.set(2.11, 1.94, spacing)
-      look.set(5.38, vr ? 1.94 : 1.78, spacing)
-      const fov = Math.max(66, T.MathUtils.radToDeg(2 * Math.atan(1.23 / aspect)))
-      return { eye, look, fov, ride: true, train: true }
-    },
     depot(aspect: number, vr: boolean, design: string, spin: number, interior?: T.Group, zoom = 1) {
       // The same carriage is placed on the turntable, without moving the service.
       if (interior) {
