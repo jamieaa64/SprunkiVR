@@ -1,3 +1,4 @@
+import { hallMessage } from './hall-wire.mjs'
 import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 
@@ -56,6 +57,7 @@ function stock(a, active, paint, route) {
 }
 
 export function railMessage(kind, a, host) {
+  if (typeof kind === 'string' && kind.startsWith('hall')) return hallMessage(kind, a, host)
   if (host) {
     const career = vector(a, 12)
     if (career) {

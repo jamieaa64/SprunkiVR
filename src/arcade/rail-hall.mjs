@@ -26,6 +26,16 @@ export function hallStep(p, dx, dz, central) {
   }
 }
 
+// A short handoff is immediate. Across the hall, aim a gentle toss at the
+// other player's chest. They can step aside before the food arrives.
+export function passVelocity(p, to) {
+  const dx = to.x - p.x, dz = to.z - p.z
+  const d = Math.hypot(dx, dz)
+  if (d < 1.2) return
+  const seconds = 0.26 + 0.091 * d
+  return { vx: dx / seconds, vy: (0.84 - p.y) / seconds + 4.905 * seconds, vz: dz / seconds }
+}
+
 export function counterStock() {
   const recipes = { pizza: [], bakery: [] }
   let credit = 0
@@ -43,5 +53,6 @@ export function counterStock() {
       return true
     },
     get credit() { return credit },
+    syncCredit(orders) { credit = orders * price },
   }
 }

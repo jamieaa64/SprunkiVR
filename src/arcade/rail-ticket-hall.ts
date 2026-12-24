@@ -158,7 +158,11 @@ export function ticketHall(parent: T.Group, central: boolean, pack: Parts['pack'
     pick(ray: T.Ray) {
       for (const [i, gate] of gates.entries())
         if (ray.intersectBox(gate.target, point)) return hallLines[i] + '0'
-      if (ray.direction.z > 0 && Math.abs(ray.at((end - ray.origin.z) / ray.direction.z, point).x) < 1.8) return 'back'
+      if (ray.direction.z > 0) {
+        // A tap on a distant dropped snack must not hit the wall behind it.
+        ray.at((end - ray.origin.z) / ray.direction.z, point)
+        if (Math.abs(point.x) < 1.8 && Math.abs(point.y - 1.55) < 0.6) return 'back'
+      }
       if (Math.abs(ray.direction.x) > 0.01 &&
           Math.abs(ray.at((Math.sign(ray.direction.x) * width - ray.origin.x) / ray.direction.x, point).z - 6) < 2.25)
         return ray.direction.x > 0 ? 'stations' : 'departures'

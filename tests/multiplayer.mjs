@@ -19,7 +19,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
-const hostRail = { balance: 900, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
+const hostRail = { balance: 902, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
 const guestCareer = [300, 15, [2, 0, 1, 1, 0, 0, 0], 0, 0]
 const hostCareer = [840, 8, [0, 0, 0, 0, 0, 0, 0], 0, 0]
 const careerSave = p => p.evaluate(() => {
@@ -223,7 +223,7 @@ try {
     document.querySelector('#rail-wallet output')?.textContent === expected, '£' + amount)
   const offer = pattern => guest.waitForFunction(expected =>
     document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
-  await wallet(guest, 900)
+  await wallet(guest, 902)
   // The guest can use the counter without moving the host, loading a
   // private City snapshot or changing either player's save.
   await click(guest, 'tool-line')
@@ -232,12 +232,63 @@ try {
   await click(guest, 'tool-bakery')
   await guest.waitForSelector('#rail-hud[data-visit="bakery"]', { state: 'attached' })
   await railMode(host, 'walk')
-  await wallet(host, 900)
+  await wallet(host, 902)
+  await teammate(host, 'Shop shift')
+  await status(guest, 'Hello!')
+  await guest.mouse.click(215, 313)
+  await guest.mouse.click(637, 353)
+  await guest.mouse.click(1080, 624)
+  await status(guest, 'Sent!')
   await guest.keyboard.press('Escape')
   await wait(guest, '#rail-hud[data-visit=""]')
+  await guest.mouse.click(100, 418)
+  await teammate(host, 'Ticket hall · Cupcake')
+  await click(guest, 'tool-eat')
+  await wait(host, '#rail-hud[data-treats="0"]')
+  // A second attempt has no shop credit and cannot debit the host.
+  await guest.mouse.click(100, 418)
+  assert.equal(await guest.locator('#tool-eat').count(), 0)
   await click(guest, 'tool-back')
-  await wallet(guest, 900)
+  await wallet(guest, 902)
   assert.deepEqual(await railSave(guest), homeRail)
+  // Buy a single treat from the host wallet. Catch it both ways, leave it on the
+  // floor, and check both screens follow one helper and agree it is gone.
+  for (const p of [host, guest]) {
+    await click(p, 'tool-line')
+    await click(p, 'tool-market')
+  }
+  await teammate(host, 'Guest E · Ticket hall')
+  await teammate(guest, 'Host J · Ticket hall')
+  await host.mouse.click(640, 355)
+  await host.waitForTimeout(300)
+  await host.mouse.click(658, 425)
+  await teammate(guest, 'Ticket hall · Cupcake')
+  await wallet(guest, 900)
+  await guest.keyboard.down('w')
+  await guest.waitForTimeout(1350)
+  await guest.keyboard.up('w')
+  await click(host, 'tool-turn')
+  await host.waitForTimeout(400)
+  await host.mouse.click(355, 474)
+  await teammate(host, 'Ticket hall · Cupcake')
+  await wait(guest, '#tool-eat')
+  await guest.waitForTimeout(400)
+  await guest.mouse.click(355, 556)
+  await teammate(guest, 'Ticket hall · Cupcake')
+  await wait(host, '#tool-eat')
+  await host.waitForTimeout(400)
+  await host.mouse.click(610, 211)
+  await Promise.all([host, guest].map(async p => {
+    await wait(p, '#rail-hud[data-treats="1"][data-cleaning="true"]')
+    await wait(p, '#rail-hud[data-treats="0"]')
+    await wallet(p, 900)
+  }))
+  await click(guest, 'tool-back')
+  await teammate(host, 'Guest E · Platform')
+  await click(host, 'tool-back')
+  await teammate(guest, 'Host J · Platform')
+  assert.deepEqual(await railSave(guest), homeRail)
+  console.log('Shared ticket hall, two catches, cleanup, independent exits and guest wallet passed')
   for (const p of [host, guest]) {
     await click(p, 'tool-line')
     await click(p, 'tool-departures')

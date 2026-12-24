@@ -319,7 +319,7 @@ export function receiver(sender, clock = () => performance.now()) {
       return null
     }
     const motion =
-      (m.type === 'rail' && m.kind !== 'action') ||
+      (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction') ||
       m.type === 'walkers' ||
       m.type === 'motion' ||
       (m.type === 'arcade' && ['frame', 'input', 'point'].includes(m.kind))

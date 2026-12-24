@@ -1,3 +1,4 @@
+import type { HallLink, Request } from './rail-hall-link'
 import { attention } from './rail-attention.mjs'
 import { ticketHall } from './rail-ticket-hall'
 import { hallStep, shiftsEnabled } from './rail-hall.mjs'
@@ -21,7 +22,7 @@ export function cook(pack: Parts['pack'], key: Counter) {
 }
 
 // Keep only the entrance in the platform scene. Build the indoor hall on first visit.
-export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray, pay: (cost: number) => boolean) {
+export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray, pay: (cost: number) => boolean, link?: HallLink) {
   const shifts = shiftsEnabled(__GAME__ === 'rail', parts.room.live)
   const door = group(parent, 5.92, 0.4, spacing)
   door.rotation.y = -Math.PI / 2
@@ -40,7 +41,7 @@ export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray,
   const hit = vec()
   let inside: ReturnType<typeof interior> | undefined
   const open = (name: string, central: boolean) => {
-    inside ??= interior(room, parts, shifts, gaze, pay)
+    inside ??= interior(room, parts, shifts, gaze, pay, link)
     inside.enter(name, central)
     return inside
   }
@@ -60,9 +61,9 @@ export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray,
   }
 }
 
-function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, pay: (cost: number) => boolean) {
+function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, pay: (cost: number) => boolean, link?: HallLink) {
   const { pack } = parts
-  const food = refreshments(stalls, parts, pay)
+  const food = refreshments(stalls, parts, pay, link)
   const hit = vec()
   const bays = counters.map((key, i) => {
     const pizza = key === 'pizza'
@@ -128,10 +129,12 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, p
   const counter = new T.Box3(vec(-3.24, 0, 0), vec(3.24, 2.74, 1.18))
   function approach(key?: Counter) {
     // On a phone, centre the chosen counter so its newest plate is visible.
-    p.x = key && aspect < 0.8 ? (key === 'bakery' ? -1.64 : 1.64) : 0
+    const narrow = key && aspect < 0.8
+    p.x = narrow ? (key === 'bakery' ? -1.64 : 1.64) : link ? (link.guest ? 0.86 : -0.86) : 0
     yaw = 0
     p.z = 4.25
     pitch = 0.035
+    link?.approach(narrow ? (key === 'bakery' ? 3 : 4) : 2, p)
   }
   return {
     food,
@@ -147,6 +150,7 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, p
       if (large) {
         p.z = 10.8
         pitch = -0.104
+        link?.approach(1, p)
       }
     },
     look(dx: number, dy: number) {
@@ -181,9 +185,12 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, p
     },
     get distant() { return p.z > 6 },
     get view() { return { eye, look, aspect, fov } },
-    update(dt: number, time: number) {
+    request(args: Request, serial: number) { food.request(args, serial, people) },
+    update(dt: number, time: number, inside: boolean, working: boolean, head: number) {
       hall.update(time)
-      food.update(dt, eye, look, aspect, central, hall.visitors)
+      eye.set(p.x, 1.55, p.z)
+      food.update(dt, eye, look, aspect, central, hall.visitors, people, inside)
+      link?.update(dt, inside, working, p, yaw + head, food.offset, () => food.snapshot(hall.visitors))
       hall.social(dt, gaze, food.busy)
       for (const [i, { chef, chefBase, hand, glance, position }] of bays.entries()) {
         const t = time + i * 4

@@ -110,7 +110,8 @@ export function link(events: {
     // Skip stale poses under load, but always deliver placements and releases.
     if (
       channel.bufferedAmount > 131072 &&
-      (m.type === 'motion' || m.type === 'walkers' || ((m.type === 'arcade' || m.type === 'rail') && m.kind === 'frame'))
+      (m.type === 'motion' || m.type === 'walkers' || ((m.type === 'arcade' || m.type === 'rail') && m.kind === 'frame') ||
+        (m.type === 'rail' && m.kind === 'hallState' && Array.isArray(m.data) && m.data[2]?.length === 3))
     )
       return
     channel.send(JSON.stringify(m))

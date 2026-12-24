@@ -355,6 +355,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
         node?.animate([{ backgroundColor: '#ff837c', color: '#48161f' }, {}], { duration: 470 })
       }
     },
+    stationFood(count: number, cleaning: boolean) {
+      if (el.dataset.treats !== String(count)) el.dataset.treats = String(count)
+      if (el.dataset.cleaning !== String(cleaning)) el.dataset.cleaning = String(cleaning)
+    },
     partner(name: string, status: string) {
       if (partner.hidden) partner.hidden = false
       write(partner, name + ' · ' + status)
