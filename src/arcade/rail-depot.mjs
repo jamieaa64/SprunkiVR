@@ -11,11 +11,18 @@ export const paints = [
   ['Violet', '#7849d6', 150],
   ['Sunshine', '#ffbc18', 200],
 ]
-// Keep browsing order independent of the fleet indexes stored in saves.
-export const categories = ['All', 'Trains', 'Underground', 'Metro', 'Monorail']
-const groups = [[8, 1, 0, 2, 3, 9], [5, 6], [7], [4]]
-const catalogues = [groups.flat(), ...groups]
-const careers = [careerOrder, careerOrder.filter(id => careerLine(id) === 'valley'), ...groups.slice(1)]
+// Use one set of bay IDs in both modes. Only Free Play saves and network
+// frames use the older fleet order, where Electric and Valley Local swap.
+const freeSlots = careerFleet.map(([key]) => fleet.findIndex(([style]) => style === key))
+const group = (id, label, line) => ({ id, label, bays: careerOrder.filter(i => careerLine(i) === line) })
+export const categories = [
+  group(1, 'Trains', 'valley'),
+  group(2, 'Underground', 'underground'),
+  group(3, 'Metro', 'metro'),
+  group(4, 'Monorail', 'skyrail'),
+  { id: 0, label: 'All', bays: careerOrder },
+]
+const tabFor = bay => categories.find(tab => tab.bays.includes(bay)) ?? categories[0]
 const owns = (mask, i) => !!(mask & (1 << i))
 const all = n => (1 << n) - 1
 
@@ -26,8 +33,7 @@ export function depot(saved) {
   let colours = (saved?.colours ?? old) | 1
   let style = owns(trains, saved?.style ?? 1) ? saved?.style ?? 1 : 1
   let paint = owns(colours, saved?.paint ?? 0) ? saved?.paint ?? 0 : 0
-  let lists = catalogues
-  let initial = style, candidate = style, tint = paint, category = 0
+  let initial = freeSlots.indexOf(style), candidate = initial, tint = paint, tab = tabFor(initial)
   const unlock = () => {
     colours = all(paints.length)
   }
@@ -40,25 +46,22 @@ export function depot(saved) {
   const cost = () => trainCost() + paintCost()
   return {
     begin(careerStyle = -1) {
-      lists = careerStyle < 0 ? catalogues : careers
-      initial = candidate = careerStyle < 0 ? style : careerStyle
+      initial = candidate = careerStyle < 0 ? freeSlots.indexOf(style) : careerStyle
       tint = paint
-      category = 0
+      tab = tabFor(initial)
     },
     get candidate() { return candidate },
     browse(id) {
-      if (!Number.isInteger(id) || !lists[id]) return
-      category = id
-      const items = lists[id]
-      if (!items.includes(candidate)) candidate = items.includes(initial) ? initial : items[0]
+      const next = categories.find(item => item.id === id)
+      if (!next) return
+      tab = next
+      if (!tab.bays.includes(candidate)) candidate = tab.bays.includes(initial) ? initial : tab.bays[0]
     },
     inspect(id) {
-      if (!lists[0].includes(id)) return
-      if (!lists[category].includes(id)) category = 0
-      candidate = id
+      if (tab.bays.includes(id)) candidate = id
     },
     cycle(direction) {
-      const items = lists[category]
+      const items = tab.bays
       candidate = items[(items.indexOf(candidate) + direction + items.length) % items.length]
     },
     preview(i) {
@@ -67,21 +70,22 @@ export function depot(saved) {
     apply(trip) {
       if (!trip.spend(cost())) return false
       colours |= 1 << tint
-      initial = style = candidate
+      initial = candidate
+      style = freeSlots[candidate]
       paint = tint
       return true
     },
     unlock, trainCost, paintCost, cost,
     get unlocked() { return trains === all(fleet.length) && colours === all(paints.length) },
-    get equipped() { return style === candidate && paint === tint },
+    get equipped() { return style === freeSlots[candidate] && paint === tint },
     get selected() { return fleet[style] },
-    get example() { return (lists === careers ? careerFleet : fleet)[candidate] },
-    get category() { return category },
-    get count() { return lists[category].length },
-    get number() { return lists[category].indexOf(candidate) + 1 },
+    get example() { return careerFleet[candidate] },
+    get tab() { return tab },
+    get count() { return tab.bays.length },
+    get number() { return tab.bays.indexOf(candidate) + 1 },
     get paint() { return paint },
     get tint() { return tint },
-    paintName: (i = tint) => paints[i][0] + ((lists === careers ? careerFleet : fleet)[candidate][0] === 'electric' ? ' stripe' : ''),
+    paintName: (i = tint) => paints[i][0] + (careerFleet[candidate][0] === 'electric' ? ' stripe' : ''),
     stock: () => [style, trains, colours],
     follow(stock, colour) {
       // Keep the guest's preview on the train and paint they are inspecting.

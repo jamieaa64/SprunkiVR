@@ -13,6 +13,7 @@ export const glyph: Record<string, string> = {
   pizza: 'M3 6Q12 0 21 6L12 22ZM5 9Q12 5 19 9M10 11h.2m3.8 2h.2',
   local: 'M3 19V9h6v10m0 0V4h6v15m0-12h6v12M1 20h22M6 12v2m6-7v2m6 1v2',
   departures: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2',
+  palette: 'M12 2a10 10 0 1 0 0 20c4 0-1-6 4-6h2c7 0 4-14-6-14ZM6 12h.5M9 7.5h.5M14 6.5h.5M18 10h.5',
   workshop: 'M14 4a6 6 0 0 0-5 8L2 19l3 3 7-7a6 6 0 0 0 8-7l-4 4-4-4 4-4z',
   tune0: 'M14 2 4 14h7l-1 8 10-12h-7z',
   tune1: 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M12 6a6 6 0 1 1 0 12 6 6 0 1 1 0-12M12 10v4',
@@ -91,6 +92,7 @@ function icon(key: string, label: string) {
   if (key === 'alight') return label === 'Cancel stop' ? 'back' : 'exitTrain'
   if (key === 'walkway') return 'transfer'
   if (key === 'cross') return label === 'Pause' ? 'neutral' : 'go'
+  if (key === 'palette' && label === 'Done') return 'tick'
   if (key === 'trains' || (key === 'apply' && label.startsWith('Drive'))) return 'depot'
   if (key === 'tune6') return 'horn'
   if (key === 'skyLift' && label.includes('Valley')) return 'lift'
@@ -141,7 +143,11 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   if (key.startsWith('bay')) {
     const locked = label.includes('Locked')
     el.classList.toggle('locked', locked)
-    el.innerHTML = bayIcon(Number(key.slice(3)), locked)
+    const id = Number(key.slice(3))
+    el.innerHTML = bayIcon(id, locked)
+    const caption = document.createElement('small')
+    caption.textContent = locked ? label.slice(label.indexOf('£')) : careerName(id)
+    el.append(caption)
     return
   }
   const path = glyph[icon(key, label)]

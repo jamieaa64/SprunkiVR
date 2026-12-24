@@ -15,7 +15,7 @@ import { sendOff } from './rail-departure'
 import { welcomeDriver } from './rail-driver'
 import { workshopScene } from './rail-workshop'
 import { engineShed } from './rail-shed'
-import { career, careerLine, careerName, careerOrder, driverRank, upgrades } from './rail-career.mjs'
+import { career, careerLine, careerName, driverRank, upgrades } from './rail-career.mjs'
 import { ambience } from './rail-ambience'
 import { stationBoards, type Transfer } from './rail-board'
 import { traffic } from './rail-traffic'
@@ -63,6 +63,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   let run = careerMode && !guest ? career(book.current.career) : undefined
   const cars = () => run?.cars ?? coaches.length
   let upgrade = 0
+  let palette = false
   const rider = visitor(cars)
   let peer: Pose = rider.pose()
   let remoteTrain = fleet[1], synced = !guest
@@ -392,21 +393,27 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return [...list, back, ['trains', 'Train depot']]
     }
     if (menu === 'depot') {
-      const swatches: Button[] = run ? [] : xr?.isPresenting
-        ? [['colour', 'Colour · ' + store.paintName()]]
-        : paints.map((_, i): Button => ['paint' + i,
-          store.paintName(i) + ownership(store.paintCost(i)), i === store.tint])
-      const tabs = categories.map((label, i): Button => ['kind' + i, label, store.category === i])
+      const tabs = categories.map(({ id, label }): Button => ['kind' + id, label, store.tab.id === id])
       const browse: Button[] = store.count > 1 ? [['previous', 'Previous train'], ['next', 'Next train']] : []
-      // The tracked strip uses the same carousel without duplicate bay shortcuts.
-      const active = run
-      const bays = active && !xr?.isPresenting ? careerOrder.map((id): Button =>
-        ['bay' + id, careerName(id) + ownership(active.cost(id)), store.candidate === id]) : []
+      // The tracked strip uses the same filtered arrows without duplicate shortcuts.
+      const choices: Button[] = []
       const actions: Button[] = [back]
+      if (xr?.isPresenting) {
+        if (!run) choices.push(['colour', 'Colour · ' + store.paintName()])
+      } else {
+        if (!run && palette) {
+          paints.forEach((_, i) => choices.push(['paint' + i,
+            store.paintName(i) + ownership(store.paintCost(i)), i === store.tint]))
+        } else {
+          for (const id of store.tab.bays) choices.push(['bay' + id,
+            careerName(id) + ownership(run?.cost(id) ?? 0), store.candidate === id])
+        }
+        if (!run) actions.push(['palette', palette ? 'Done' : 'Colours', palette])
+      }
       if (run && !guest && run.cost(store.candidate)) goalButton(actions, store.candidate, -1)
       if (run && equipped()) actions.push(['workshop', 'Workshop'])
       if (!guest) actions.push(['apply', offer()])
-      return [...tabs, ...browse, ...bays, ...swatches, ...actions]
+      return [...tabs, ...browse, ...choices, ...actions]
     }
     if (menu === 'cameras') return [
       ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
@@ -500,15 +507,11 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (menu === 'depot') {
       if (run && goal && xr?.isPresenting) return '★ ' + careerName(goal[0]) +
         (goal[1] < 0 ? '' : ' · ' + upgrades[goal[1]]) + ' · £' + trip.money + ' / £' + run.goalPrice(goal)
-      if (run && !workshop()) {
-        if (xr?.isPresenting) return driverRank(run.total).title + ' · ' + run.total + ' served · ' +
-          careerName(store.candidate) + ownership(run.cost(store.candidate))
-        const active = run
-        return depotTitle + ' · ' + careerOrder.filter(id => active.owns(id)).length + ' / ' + careerFleet.length
-      }
-      if (run) return (guest ? 'Host’s workshop' : careerName(run.style)) + ' · ' + run.stars + '★ · ' + run.total + ' served' +
+      if (run && !workshop() && xr?.isPresenting) return driverRank(run.total).title + ' · ' + run.total + ' served · ' +
+        careerName(store.candidate) + ownership(run.cost(store.candidate))
+      if (run && workshop()) return (guest ? 'Host’s workshop' : careerName(run.style)) + ' · ' + run.stars + '★ · ' + run.total + ' served' +
         (xr?.isPresenting ? ' · ' + upgradeInfo(run, upgrade) : '')
-      if (!xr?.isPresenting) return depotTitle + ' · ' + store.number + ' / ' + store.count
+      if (!xr?.isPresenting) return (guest ? depotTitle : store.tab.label) + ' · ' + store.number + ' / ' + store.count
       if (guest) {
         return 'View only · ' + store.example[1] + ownership(store.trainCost()) + ' / ' + store.paintName() + ownership(store.paintCost())
       }
@@ -603,7 +606,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (trip.stage === 'ready') return pad ? 'Nudge the left stick forward' : 'Move the gold lever up one notch'
     }
     if (run && !menu && outside() && !trip.detached && trip.stage === 'waiting') return 'Tap the train doors to open · Step aboard to drive'
-    if (menu === 'depot' && sky()) return 'Free on Skyrail · Buy trains to use on the Valley Line'
+    if (menu === 'depot' && sky()) return 'Free on Skyrail · Choose a train for the Valley Line'
     if (menu === 'depot') return pad ? 'Move the stick to rotate' : 'Drag to rotate'
     if (menu === 'cameras') return 'Choose a view'
     if (menu === 'stations') return paired ? 'Both players travel together' : 'Choose a line and tap a stop to travel'
@@ -1200,6 +1203,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (['back', 'depot', 'cameras', 'line', 'departures'].includes(key)) {
       if (key === 'cameras' && mode === 'walk') return
       if (key === 'depot') {
+        palette = false
         store.begin(run?.style)
         upgrade = 0
         if (!run && sky()) store.browse(4)
@@ -1263,15 +1267,19 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         return
       }
       if (key !== 'apply') until = 0
-      if (run && /^bay[0-9]$/.test(key)) store.inspect(Number(key.slice(3)))
-      if (key.startsWith('kind')) store.browse(Number(key.slice(4)))
+      if (key === 'palette' && !run) palette = !palette
+      if (/^bay[0-9]$/.test(key)) store.inspect(Number(key.slice(3)))
+      if (key.startsWith('kind')) {
+        palette = false
+        store.browse(Number(key.slice(4)))
+      }
       if (key === 'previous' || key === 'next') store.cycle(key === 'next' ? 1 : -1)
       if (/^paint[0-9]$/.test(key)) store.preview(Number(key.slice(5)))
       if (key === 'colour') store.preview((store.tint + 1) % paints.length)
       if (!guest && key === 'apply') {
         if (equipped()) return driveNow()
         if (run) {
-          const category = store.category
+          const category = store.tab.id
           const purchased = !run.owns(store.candidate)
           const newLine = run.forLine(careerLine(store.candidate)) === undefined
           if (!selectTrain(store.candidate)) {
@@ -2022,7 +2030,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const pulse = guiding && !motion.matches ? 0.75 + 0.25 * Math.sin(time * 4) : 1
       cabs[0].update?.(design[0], trip, lights, inCab, position, slide, warn, guiding, pulse)
       const locked = shopping && !workshop() && (run ? !run.owns(store.candidate) : store.trainCost() > 0)
-      shed.update(shopping && !!run, locked ? design[0] : '')
+      shed.update(shopping, locked ? design[0] : '')
       const greeting = shopping && maiden && !workshop() && equipped()
       if (greeting) welcome ??= welcomeDriver(world, pack, crowd.driver)
       welcome?.(greeting, time, motion.matches, !vr && innerHeight < 520)

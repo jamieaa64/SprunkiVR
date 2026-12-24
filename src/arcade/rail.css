@@ -405,12 +405,16 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-guideNext) {
   display: grid;
   gap: 3px;
   position: absolute;
-  top: calc(max(2.2vh, env(safe-area-inset-top)) + 76px);
+  background: #fff9ec;
+  border-radius: 16px;
+  top: max(10vh, 76px);
+  padding: 7px 12px;
+  font-size: clamp(12px, 1.5vw, 17px);
+  box-shadow: 0 4px #162d46;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
   color: #162d46;
-  font-size: clamp(14px, 1.6vw, 21px);
   white-space: nowrap;
 }
 #rail-offer strong { font-size: 1.5em }
@@ -456,10 +460,10 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   grid-template-columns: repeat(30, minmax(0, 1fr));
   bottom: max(2.5vh, env(safe-area-inset-bottom));
   margin: auto;
-  width: min(95vw, 460px);
+  width: min(96vw, 590px);
   box-sizing: border-box;
-  padding: 9px 10px 13px;
-  gap: 9px 0 !important;
+  padding: 8px 8px 12px;
+  gap: 6px 0 !important;
   border-radius: 22px;
   background: #162d46;
   box-shadow: 0 7px 20px #14294042;
@@ -468,7 +472,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   grid-column: span 5;
   height: var(--rail-size);
   padding: 0;
-  font-size: clamp(15px, 1.6vw, 20px);
+  font-size: clamp(12px, 3.6vw, 17px);
 }
 [data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-kind] {
   height: clamp(34px, 5.6vh, 44px);
@@ -487,7 +491,8 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   background: #75ebce;
 }
 [data-game='rail'] #tools button[id^=tool-paint] {
-  width: var(--rail-size);
+  aspect-ratio: 1;
+  width: auto;
   justify-self: center;
   color: white;
   border-radius: 50%;
@@ -500,8 +505,56 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   outline: 3px solid #fff;
   outline-offset: 1px;
 }
-[data-game='rail'] #tools:has(#tool-kind0):not(:has(#tool-apply)) #tool-back { grid-column: 1 / -1 }
-[data-game='rail'] #tools:has(#tool-kind0) #tool-apply { grid-column: span 25; background: #75ebce }
+[data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-bay] {
+  margin: 0 1px;
+  height: clamp(39px, 7vh, 60px);
+  border-radius: 11px 11px 5px 5px;
+  background: #bdefff;
+  border: 2px solid transparent;
+  box-shadow: inset 0 -4px #50d6b7;
+}
+[data-game='rail'] #tools button[id^=tool-bay] svg { width: 86%; height: 80%; stroke-width: 1.35 }
+[data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-bay].locked {
+  background: repeating-linear-gradient(#233950 0 4px, #2b425c 4px 6px);
+  box-shadow: inset 0 -4px #48617b;
+}
+[data-game='rail'] #tools button[id^=tool-bay].locked svg { width: 56%; stroke: transparent }
+[data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-bay][aria-pressed=true] {
+  border-color: #ffda65;
+  box-shadow: inset 0 -4px #ffda65;
+}
+[data-game='rail'] #tools button[id^=tool-bay] small { display: none }
+[data-game='rail'] #tools:has(#tool-kind0[aria-pressed=true]) button[id^=tool-bay] { grid-column: span 3 }
+@media (min-height: 511px) and (min-width: 360px) {
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] {
+    flex-direction: column;
+    height: clamp(50px, 7vh, 60px);
+    gap: 1px;
+    padding-bottom: 4px;
+  }
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] svg { height: 55% }
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] small {
+    display: block;
+    font-size: clamp(10px, 2vw, 13px);
+    line-height: 1;
+  }
+}
+/* Centre one or two choices and use the extra room for names or prices. */
+[data-game='rail'] #tools:has(#tool-kind2[aria-pressed=true]) button[id^=tool-bay] { grid-column: span 10 }
+[data-game='rail'] #tools:has(#tool-kind2[aria-pressed=true]) :nth-child(1 of [id^=tool-bay]) { grid-column: 6 / span 10 }
+[data-game='rail'] #tools:has(:is(#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] { grid-column: 11 / span 10 }
+[data-game='rail'] #tools:has(:is(#tool-kind2,#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] svg { width: 32% }
+[data-game='rail'] #tools:has(:is(#tool-kind2,#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] small {
+  display: inline;
+  font-size: .9em;
+}
+[data-game='rail'] #tools button[id^=tool-bay].locked small { color: #ffda65 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-back { grid-column: 1 / 6 }
+[data-game='rail'] #tools:has(#tool-kind0) :is(#tool-workshop,#tool-palette) { grid-column: 6 / 16; margin: 0 4px; background: #ffda65 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-apply { grid-column: 6 / -1; background: #75ebce }
+[data-game='rail'] #tools:has(#tool-kind0) :is(#tool-workshop,#tool-palette) ~ #tool-apply { grid-column: 16 / -1 }
+[data-game='rail'] #tools:has(#tool-kind0):not(:has(#tool-apply)) :is(#tool-workshop,#tool-palette) { grid-column: 6 / -1 }
+[data-game='rail'] #tools:has(#tool-kind0):not(:has(#tool-apply,#tool-workshop,#tool-palette)) #tool-back { grid-column: 1 / -1 }
 [data-game='rail'] #tools:has(#tool-kind0) #tool-apply[data-short] { background: #ffce65 }
 [data-game='rail'] #tools :is(#tool-previous, #tool-next) {
   position: fixed;
@@ -520,7 +573,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 }
 @media (max-width: 540px) {
   [data-game='rail'] { --rail-size: clamp(38px, 11vw, 47px) }
-  #rail-hud[data-menu='depot'] #rail-offer { top: 20% }
   [data-game='rail'] #tools :is(#tool-previous, #tool-next) { top: 62% }
   #rail-lock { --lock-size: clamp(68px, 21vw, 92px); top: 47% }
 }
@@ -530,16 +582,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
     grid-template-columns: repeat(4, 1fr);
     top: 26%;
   }
-  #rail-hud[data-menu='depot'] #rail-offer { top: 5vh; font-size: 12px }
-  body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
-    width: min(96vw, 530px);
-    padding: 4px 7px 8px;
-    row-gap: 5px !important;
-  }
-  [data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-paint],
-  [data-game='rail'] #tools:has(#tool-kind0) #tool-back { grid-column: span 3 }
-  [data-game='rail'] #tools:has(#tool-kind0) #tool-apply { grid-column: span 9; font-size: 13px }
-  [data-game='rail'] #tools:has(#tool-kind0):not(:has(#tool-apply)) #tool-back { grid-column: span 12 }
   #rail-lock { --lock-size: 66px; top: 49% }
 }
 
@@ -575,7 +617,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 }
 @media (max-height: 640px) and (min-height: 511px) and (min-width: 541px) {
   [data-game='rail'] { --rail-size: 41px }
-  #rail-hud[data-menu='depot'] #rail-offer { font-size: 13px; top: 14vh }
 }
 
 [data-game='rail'] #tools #tool-line {
@@ -803,14 +844,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
   flex-direction: row;
 }
 [data-game='rail'] #tools:has(#tool-tune0) #tool-apply { grid-column: 3 / -1 }
-#rail-hud[data-career][data-menu='depot'] #rail-offer {
-  background: #fff9ec;
-  border-radius: 16px;
-  top: max(10vh, 76px);
-  padding: 7px 12px;
-  font-size: clamp(12px, 1.5vw, 17px);
-  box-shadow: 0 4px #162d46;
-}
 @media(max-width: 680px) {
   body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { grid-template-columns: repeat(4,minmax(0,1fr)) }
   [data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 2 / 4 }
@@ -821,41 +854,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
   [data-game='rail'] #tools:has(#tool-tune0) button { height: 36px; font-size: 11px }
 }
 
-/* The permanent bays stay in price order even when filtering the carousel. */
-body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
-  grid-template-columns: repeat(90, minmax(0, 1fr));
-  width: min(96vw, 590px);
-  padding: 8px 8px 12px;
-  gap: 6px 0 !important;
-}
-[data-game='rail'] #tools:has(#tool-bay8) button { grid-column: span 15; font-size: clamp(12px, 3.6vw, 17px) }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-kind0 { grid-column: span 12 }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-kind2 { grid-column: span 27 }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-kind4 { grid-column: span 21 }
-[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] {
-  grid-column: span 9;
-  margin: 0 1px;
-  height: clamp(39px, 7vh, 60px);
-  border-radius: 11px 11px 5px 5px;
-  background: #bdefff;
-  border: 2px solid transparent;
-  box-shadow: inset 0 -4px #50d6b7;
-}
-[data-game='rail'] #tools button[id^=tool-bay] svg { width: 86%; height: 80%; stroke-width: 1.35 }
-[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay].locked {
-  background: repeating-linear-gradient(#233950 0 4px, #2b425c 4px 6px);
-  box-shadow: inset 0 -4px #48617b;
-}
-[data-game='rail'] #tools button[id^=tool-bay].locked svg { width: 56%; stroke: transparent }
-[data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay][aria-pressed=true] {
-  border-color: #ffda65;
-  box-shadow: inset 0 -4px #ffda65;
-}
-[data-game='rail'] #tools:has(#tool-bay8) #tool-workshop { grid-column: span 32; margin: 0 4px; background: #ffda65 }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-back { grid-column: 1 / 16 }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-apply { grid-column: 16 / -1 }
-[data-game='rail'] #tools:has(#tool-bay8) #tool-workshop ~ #tool-apply { grid-column: 48 / -1 }
-[data-game='rail'] #tools:has(#tool-bay8):not(:has(#tool-apply)) #tool-workshop { grid-column: 16 / -1 }
 #rail-hud[data-career][data-menu='depot'] #rail-tips { display: none }
 .rail-pips:not([hidden]) {
   display: flex;
@@ -884,22 +882,22 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
 [data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] { height: clamp(56px, 9vh, 74px); gap: 1px }
 [data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] svg { height: 1.28em }
 @media(max-width: 680px) {
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: max(113px, 16vh) }
-  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous, #tool-next) { top: 57% }
+  #rail-hud[data-menu='depot'] #rail-offer { top: max(113px, 16vh) }
+  [data-game='rail'] #tools:has(#tool-kind0) :is(#tool-previous, #tool-next) { top: 57% }
 }
 @media(max-height: 600px) {
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { font-size: 11px; padding: 4px 8px }
-  body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) { bottom: max(4px, env(safe-area-inset-bottom)); padding: 4px 6px 7px; row-gap: 3px !important }
-  [data-game='rail'] #tools:has(#tool-bay8) button { height: 36px }
+  #rail-hud[data-menu='depot'] #rail-offer { font-size: 11px; padding: 4px 8px }
+  body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) { bottom: max(4px, env(safe-area-inset-bottom)); padding: 4px 6px 7px; row-gap: 3px !important }
+  [data-game='rail'] #tools:has(#tool-kind0) button { height: 36px }
   [data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] { height: 45px; font-size: 11px }
   [data-game='rail'] #tools:has(#tool-tune0) .rail-pips { height: 6px }
 }
 @media(max-height: 510px) and (min-width: 520px) {
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 18%; left: 2.3vw; transform: none }
+  #rail-hud[data-menu='depot'] #rail-offer { top: 18%; left: 2.3vw; transform: none }
   body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) { grid-template-columns: repeat(7,minmax(0,1fr)) 42px }
   [data-game='rail'] #tools:has(#tool-tune0) #tool-back { grid-area: 1 / 8 }
   [data-game='rail'] #tools:has(#tool-tune0) #tool-trains { grid-row: 2 }
-  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous,#tool-next) { top: 47% }
+  [data-game='rail'] #tools:has(#tool-kind0) :is(#tool-previous,#tool-next) { top: 47% }
 }
 
 [data-game='rail'] #tools #tool-wish {
@@ -976,11 +974,11 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-bay8) {
   #rail-rank:not([hidden]) { display: none }
 }
 @media(max-height: 355px) and (min-width: 520px) {
-  #rail-hud[data-career][data-menu='depot'] #rail-offer { top: 52px; font-size: 10px }
-  [data-game='rail'] #tools:has(#tool-bay8) :is(#tool-previous,#tool-next) { top: 46% }
+  #rail-hud[data-menu='depot'] #rail-offer { top: 52px; font-size: 10px }
+  [data-game='rail'] #tools:has(#tool-kind0) :is(#tool-previous,#tool-next) { top: 46% }
   #rail-hud[data-career] #rail-lock { --lock-size: 55px; top: 44% }
-  [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-bay] { height: 32px }
-  [data-game='rail'] #tools:has(#tool-bay8) button[id^=tool-kind] { height: 31px }
+  [data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-bay] { height: 32px }
+  [data-game='rail'] #tools:has(#tool-kind0) button[id^=tool-kind] { height: 31px }
 }
 
 [data-game='rail'] #tools:has(#tool-tune0) button[id^=tool-tune] svg { width: 55%; height: 56% }
