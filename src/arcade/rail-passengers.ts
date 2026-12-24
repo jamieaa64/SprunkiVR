@@ -1,3 +1,4 @@
+import { attention } from './rail-attention.mjs'
 import { star } from '../characters/actions/festive'
 import { ticketPaper } from './rail-tickets'
 import { canCheck, reach } from './rail-inspection.mjs'
@@ -26,7 +27,7 @@ type Rider = {
   partner?: Rider
 }
 
-export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], paired = false) {
+export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], gaze: T.Ray, paired = false) {
   const chat = conversations()
   const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
   // Room players start with the same pack slots and boarding order.
@@ -72,7 +73,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     return { root, gesture, mark, stamp, offer, stars, index, name: card.name }
   }
   const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => ({
-    ...makeRider(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
+    ...makeRider(slots[slot]), glance: attention(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
     seat: seat % 2, row: Math.floor(seat / 2), groupId,
   })))
   // Swap the reserve with an offstage performer. The ticket, conversation
@@ -96,7 +97,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
     return reserve.index
   }
-  const friends = platformFriends(world, pack, riders)
+  const friends = platformFriends(world, pack, riders, gaze)
   const coins = Array.from({ length: 12 }, () => {
     const coin = disk(world, '#ffc52c', 0, 0, 0, 0.114, 0.035)
     coin.rotation.z = Math.PI / 2
@@ -363,7 +364,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
     }
     chat(dt, actors)
-    for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars } of riders) {
+    for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars, glance } of riders) {
       if (!root.visible) continue
       const b = a.partner
       let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
@@ -406,6 +407,13 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         stars.rotation.z = Math.sin(reaction * 8) * 0.16
       }
       if (near && inspector && (!punched || reaction < 1)) yaw = Math.atan2(inspector.x - a.x, inspector.z - a.z)
+      // Compare in station space, then turn relative to the curved coach.
+      centre.copy(root.position)
+      const car = root.parent === world ? null : root.parent
+      if (car) centre.applyMatrix4(car.matrix)
+      const idle = !near && !escaping && !running && !alarm && reaction >= 1 && !!a.place
+      const looking = glance.watch(dt, gaze, centre, 0.62) && idle
+      root.rotation.x = idle ? glance.tilt : 0
       if (running) {
         const age = Math.max(0, now - trip.duty.started)
         const step = Math.sin(age * 20)
@@ -441,7 +449,10 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         gesture(kind === 'valid' ? 'cheer' : 'sad', reaction)
         root.position.y += (kind === 'valid' ? 0.1 : -0.11) * Math.sin(reaction * Math.PI)
       } else if (showing) gesture(kind === 'missing' ? 'sad' : 'talk', 0.42)
-      else gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
+      else if (looking) {
+        yaw = glance.yaw - (car?.rotation.y ?? 0)
+        gesture(glance.wave ? 'wave' : '', glance.wave)
+      } else gesture(a.move, clamp(1 - a.time / 1.8, 0, 1))
       root.rotation.y += Math.atan2(Math.sin(yaw - root.rotation.y), Math.cos(yaw - root.rotation.y)) *
         (1 - Math.exp(-dt * (alarm ? 19 : 8)))
     }

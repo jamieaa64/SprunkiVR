@@ -23,7 +23,7 @@ export function railGuide(career: boolean, paired: boolean) {
       'At Central, enter the ticket hall for four platforms, the bakery and pizza shop.'],
     ['market', 'Station shops',
       'Tap a £2 treat. Tap it again to eat, tap a friend to share or tap away to throw.',
-      'Tap dropped food to pick it up.',
+      'Tap a bin to throw food away. Sprunkis tidy up anything left on the floor.',
       __GAME__ === 'rail' && !paired ? 'Find shops at Central and the last stop on each line.' :
         'Help wanted gives you shop credit. Find your last three creations on each counter.'],
     ['yard', 'Visit the depot',

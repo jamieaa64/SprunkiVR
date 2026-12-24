@@ -29,11 +29,12 @@ export interface Game {
     touchHold: (ray: T.Ray) => 'train' | 'building' | 'grab' | undefined
   }
   readonly railInput?: {
+    target: (ray: T.Ray) => T.Object3D | undefined
     walking: boolean
     swipe: (dx: number, dy: number) => void
     focus: (camera?: T.PerspectiveCamera) => void
     key: (code: string, down: boolean) => void
-    headset: (viewer: T.Matrix4, turn: number) => void
+    headset: (viewer: T.Matrix4, turn: number, roomViewer: T.Matrix4) => void
     cancel: () => void
     drag: boolean
   }

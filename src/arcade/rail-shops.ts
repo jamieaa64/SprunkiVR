@@ -1,3 +1,4 @@
+import { attention } from './rail-attention.mjs'
 import { ticketHall } from './rail-ticket-hall'
 import { hallStep, shiftsEnabled } from './rail-hall.mjs'
 import { refreshments } from './rail-refreshments'
@@ -20,7 +21,7 @@ export function cook(pack: Parts['pack'], key: Counter) {
 }
 
 // Keep only the entrance in the platform scene. Build the indoor hall on first visit.
-export function shops(parent: T.Group, room: T.Group, parts: Parts, pay: (cost: number) => boolean) {
+export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray, pay: (cost: number) => boolean) {
   const shifts = shiftsEnabled(__GAME__ === 'rail', parts.room.live)
   const door = group(parent, 5.92, 0.4, spacing)
   door.rotation.y = -Math.PI / 2
@@ -39,7 +40,7 @@ export function shops(parent: T.Group, room: T.Group, parts: Parts, pay: (cost: 
   const hit = vec()
   let inside: ReturnType<typeof interior> | undefined
   const open = (name: string, central: boolean) => {
-    inside ??= interior(room, parts, shifts, pay)
+    inside ??= interior(room, parts, shifts, gaze, pay)
     inside.enter(name, central)
     return inside
   }
@@ -59,7 +60,7 @@ export function shops(parent: T.Group, room: T.Group, parts: Parts, pay: (cost: 
   }
 }
 
-function interior(stalls: T.Group, parts: Parts, shifts: boolean, pay: (cost: number) => boolean) {
+function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, pay: (cost: number) => boolean) {
   const { pack } = parts
   const food = refreshments(stalls, parts, pay)
   const hit = vec()
@@ -117,7 +118,7 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, pay: (cost: nu
     const hand = ball(body, cream, 0.4, 0.52, 0.21, 0.088)
     passengerDetail(chef, body)
     const target = new T.Box3(vec(centre + 0.47, 1.31, 0.87), vec(centre + 1.51, 1.88, 1.02))
-    return { key, chef, chefBase, hand, target }
+    return { key, chef, chefBase, hand, target, glance: attention(i + 7), position: vec(centre - 0.28, chefBase, 0.425) }
   })
   const halls = new Map<boolean, ReturnType<typeof ticketHall>>()
   let hall: ReturnType<typeof ticketHall>, central = false
@@ -174,6 +175,7 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, pay: (cost: nu
       aspect = ratio
       eye.set(p.x, 1.55, p.z)
       look.set(Math.sin(yaw), vr ? 0 : -Math.tan(pitch), -Math.cos(yaw)).add(eye)
+      if (!vr) gaze.set(eye, hit.subVectors(look, eye).normalize())
       fov = Math.min(108, Math.max(68, T.MathUtils.radToDeg(2 * Math.atan(1.02 / ratio))))
       return { eye, look, fov, ride: true, train: true }
     },
@@ -181,11 +183,15 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, pay: (cost: nu
     get view() { return { eye, look, aspect, fov } },
     update(dt: number, time: number) {
       hall.update(time)
-      food.update(dt, eye, look, aspect, central)
-      for (const [i, { chef, chefBase, hand }] of bays.entries()) {
+      food.update(dt, eye, look, aspect, central, hall.visitors)
+      hall.social(dt, gaze, food.busy)
+      for (const [i, { chef, chefBase, hand, glance, position }] of bays.entries()) {
         const t = time + i * 4
-        const wave = t % 8 < 2
-        chef.rotation.y = 0.34 * Math.sin(t * 1.45)
+        const looking = glance.watch(dt, gaze, position, 0.54)
+        const wave = looking ? glance.wave > 0 : t % 8 < 2
+        const yaw = looking ? glance.yaw : 0.34 * Math.sin(t * 1.45)
+        chef.rotation.y += (yaw - chef.rotation.y) * (1 - Math.exp(-dt * 8))
+        chef.rotation.x = glance.tilt
         chef.rotation.z = 0.05 * Math.sin(t * 4.1)
         chef.position.y = chefBase + 0.023 * Math.sin(t * 5)
         hand.position.x = 0.4 + (wave ? 0.098 * Math.sin(t * 13) : 0)

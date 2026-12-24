@@ -50,12 +50,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       platform ??= await import('./hop')
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
+      feedback ??= railway.cityFeedback(table)
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
   const faceButtons = new Set<XRInputSource>()
-  const viewer = new T.Matrix4()
+  const viewer = new T.Matrix4(), roomViewer = new T.Matrix4()
   let gripping = false
   // A secondary click anywhere on the City board or its dock cancels the
   // current tool. Keep the browser menu everywhere else, including other games.
@@ -413,14 +414,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         padX = pad(src.gamepad?.axes[2])
         padZ = pad(src.gamepad?.axes[3])
       }
-      if (mode !== 'city' && src.gamepad?.buttons[4]?.pressed) trigger = true
+      if (mode !== 'city' && !game?.railInput && src.gamepad?.buttons[4]?.pressed) trigger = true
     }
     if (game?.railInput) {
       const pose = frame.getViewerPose(space)
       if (!pose) return resetInput()
       const right = sources.find(s => s.handedness === 'right' && !s.hand)?.gamepad
       viewer.fromArray(pose.transform.matrix)
-      game.railInput.headset(viewer, pad(right?.axes[2]))
+      roomViewer.copy(viewer).premultiply(camera.parent!.matrixWorld).premultiply(inverse.copy(table.matrixWorld).invert())
+      game.railInput.headset(viewer, pad(right?.axes[2]), roomViewer)
       return
     }
     const city = game?.cityInput
@@ -477,7 +479,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game || gripping) return
-    if (game.cityInput && typeof id !== 'number' && !id.hand) {
+    if ((game.cityInput || game.railInput) && typeof id !== 'number' && !id.hand) {
       // A/X and trigger share one press. Letting go of just one of the
       // two buttons must not drop an object or start a second purchase.
       if (down && faceButtons.has(id)) return
@@ -499,12 +501,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       return
     }
     const key = hit(r)
-    if (game.cityInput && pointer !== undefined && pointer !== id) return
-    if (game.cityInput) {
+    if ((game.cityInput || game.railInput?.drag) && pointer !== undefined && pointer !== id) return
+    const hover = game.cityInput ?? (typeof id === 'number' ? undefined : game.railInput)
+    if (hover) {
       if (down) feedback?.clear()
       else if (pointer === undefined) {
         ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
-        feedback?.show(id, key ? undefined : game.cityInput.target(ray))
+        feedback?.show(id, key ? undefined : hover.target(ray))
       }
     }
     if (key && !((game.cityInput || game.railInput?.drag) && pointer === id && !down)) {
@@ -651,7 +654,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     table.updateMatrixWorld()
     game.renderInset?.(renderer, scene)
-    if (game.cityInput) feedback?.update()
+    if (game.cityInput || (game.railInput && xr)) feedback?.update()
     game.railInput?.focus(xr ? undefined : camera)
     if (!game.panel) draw()
   }

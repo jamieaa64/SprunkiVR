@@ -1,3 +1,5 @@
+import { crowdGestures } from '../characters/actions/gestures'
+import { attention } from './rail-attention.mjs'
 import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { clock, labels, routes, schedule } from './rail-timetable.mjs'
@@ -131,16 +133,23 @@ export function ticketHall(parent: T.Group, central: boolean, pack: Parts['pack'
     return { service, write, target: new T.Box3(vec(x - 1.44, 0, -4), vec(x + 1.44, 3.38, 0.65)) }
   }) : []
   bake(shell)
-  const visitors = Array.from({ length: central ? 6 : 2 }, (_, i) => {
+  const walkers = Array.from({ length: central ? 6 : 2 }, (_, i) => {
     const node = group(root)
-    const figure = pack.figure((i + 2) % pack.bossIndex)
+    const body = group(node)
+    const id = (i + 2) % pack.bossIndex
+    const figure = pack.figure(id)
     const bounds = new T.Box3().setFromObject(figure)
     const scale = (1.03 + (i % 3) * 0.12) / bounds.getSize(vec()).y
     figure.scale.multiplyScalar(scale)
     figure.position.y -= bounds.min.y * scale
-    node.add(figure)
-    return node
+    body.add(figure)
+    const card = pack.cards[id]
+    const gesture = crowdGestures(body, card.color, card.id)
+    return { node, gesture, glance: attention(id), yaw: 0, beat: -1 }
   })
+  const visitors = walkers.map(w => w.node)
+  const leader = ['wave', 'dance', 'clap', 'jump']
+  const follower = ['happy', 'clap', 'dance', 'jump']
   let last = -1
   const point = vec()
   return {
@@ -168,11 +177,38 @@ export function ticketHall(parent: T.Group, central: boolean, pack: Parts['pack'
         hour.rotation.z = -(h + m / 60) * Math.PI / 6
         gates.forEach(({ write }, i) => write(clock(schedule(routes[i], now).departure) + '  •  ' + routes[i].stations[1]))
       }
-      visitors.forEach((node, i) => {
+      walkers.forEach((w, i) => {
+        const pair = i >> 1, side = i % 2 ? 1 : -1
+        const t = (now + pair * 9) % 27
+        const together = T.MathUtils.smoothstep(t, 5, 9) - T.MathUtils.smoothstep(t, 15, 19)
         const phase = now * 0.39 + 2.1 * i
-        const x = i < 2 ? (i ? -1 : 1) * 2.99 : gateX[i - 2]
-        node.position.set(x + Math.cos(phase) * 0.48, Math.abs(Math.sin(phase * 17)) * 0.058, 5.1 + Math.sin(phase) * (i < 2 ? 2.14 : 4.54))
-        node.rotation.y = Math.cos(phase) < 0 ? Math.PI : 0
+        const x = pair ? gateX[i - 2] : side * 2.99
+        const mid = pair ? (pair === 1 ? -6.74 : 6.74) : 0
+        const z = 5.1 + Math.sin(phase) * (pair ? 4.54 : 2.14)
+        w.node.position.set(T.MathUtils.lerp(x + Math.cos(phase) * 0.48, mid + side * 0.74, together),
+          Math.abs(Math.sin(phase * 17)) * 0.058 * (1 - together), T.MathUtils.lerp(z, 5.72, together))
+        w.node.rotation.y = together > 0.4 ? -side * Math.PI / 2 : Math.cos(phase) < 0 ? Math.PI : 0
+        w.beat = t >= 9 && t < 15 ? (t - 9) / 1.5 : -1
+      })
+    },
+    // Cleanup takes precedence. A partner who is still here can watch the player.
+    social(dt: number, gaze: T.Ray, busy: (i: number) => boolean) {
+      walkers.forEach((w, i) => {
+        const { node, gesture, glance, beat } = w
+        if (busy(i)) {
+          w.yaw = node.rotation.y
+          gesture()
+          return
+        }
+        const looking = glance.watch(dt, gaze, node.position)
+        const yaw = looking ? glance.yaw : node.rotation.y
+        const turn = yaw - w.yaw
+        w.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8))
+        node.rotation.y = w.yaw
+        node.rotation.x = glance.tilt
+        if (looking) gesture(glance.wave ? 'wave' : '', glance.wave)
+        else if (beat >= 0 && !busy(i ^ 1)) gesture((i % 2 ? follower : leader)[Math.floor(beat)], beat % 1)
+        else gesture()
       })
     },
   }

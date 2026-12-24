@@ -4,6 +4,7 @@ import { crowdGestures } from '../characters/actions/gestures'
 import { group, vec, type Parts } from './common'
 import { callingAt, routes, throughService } from './rail-timetable.mjs'
 import { passengerLevel, spacing } from './rail-walk.mjs'
+import { attention } from './rail-attention.mjs'
 import { meeting } from './rail-meeting.mjs'
 import type { service } from './valley.mjs'
 
@@ -11,7 +12,7 @@ type Rider = { root: T.Group; index: number }
 
 // Meet between coach doors, away from the boarding queue. Use the same
 // friend pairs as the manifest but never take a seat or generate a fare.
-export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rider[]) {
+export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rider[], gaze: T.Ray) {
   function make(index: number) {
     const root = group(world)
     const body = group(root)
@@ -27,7 +28,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     const gesture = crowdGestures(body, card.color, card.id)
     root.name = 'Platform · ' + card.name
     root.visible = false
-    return { root, gesture, index }
+    return { root, gesture, index, glance: attention(index) }
   }
   type Friend = ReturnType<typeof make>
   const figures = new Map<number, Friend>()
@@ -80,11 +81,17 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
         move = i % 2 ? 'happy' : 'wave'
         progress = (time * 0.45 + i * 0.28) % 1
       }
+      const looking = v.glance.watch(dt, gaze, root.position)
+      root.rotation.x = v.glance.tilt
       if (selected === i || selected === (i ^ 1)) {
         const self = selected === i
         yaw = Math.atan2(viewer.x - root.position.x, viewer.z - root.position.z)
         move = self ? 'wave' : 'happy'
         progress = T.MathUtils.clamp((elapsed - (self ? 0 : 0.47)) / 1.8, 0, 1)
+      } else if (looking && !sendOff) {
+        yaw = v.glance.yaw
+        move = v.glance.wave ? 'wave' : ''
+        progress = v.glance.wave
       }
       const turn = yaw - root.rotation.y
       root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (arriving ? 1 : 1 - Math.exp(-dt * 8))

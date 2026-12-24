@@ -50,6 +50,8 @@ export { railButton, railTile } from './rail-hud'
 const up = vec(0, 1, 0)
 type Mode = 'walk' | 'seat' | 'drive'
 
+export { cityFeedback } from './city-feedback'
+
 export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const { pack, book, band, sound, xr, room } = parts
   const paired = room.live, guest = paired && room.role === 'guest'
@@ -98,7 +100,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     scene ??= workshopScene(world, pack, sound)
     scene.start(part, paint, testSound)
   }
-  const crowd = passengers(landscape, train, pack, paired)
+  const gaze = new T.Ray()
+  const crowd = passengers(landscape, train, pack, gaze, paired)
   const desk = ticketDesk(world, crowd.ticketPosition)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let welcome: ReturnType<typeof welcomeDriver> | undefined
@@ -111,7 +114,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const gate = passageEntry(landscape)
   const indoor = group(session)
   indoor.visible = false
-  const market = shops(landscape, indoor, parts, cost => {
+  const market = shops(landscape, indoor, parts, gaze, cost => {
     if (guest || !trip.spend(cost)) return false
     save()
     return true
@@ -538,6 +541,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (settings === 'cheats') return run ? 'Only this career is affected' : 'Only this player’s Free Play progress is affected'
     if (settings) return ''
     if (arrival && !menu) return 'Wait for the train to stop · Tap the doors to open'
+    if (menu === 'market' && pending === 'grip') return 'Lift to mouth · Release over a friend · Flick to throw'
     if (menu === 'market') return concourseShop?.food.held ? 'Tap food to eat · Tap a friend to share · Tap away to throw' :
       concourseShop?.distant ? 'Follow a colour or tap the shops' : concourseShop?.food.credit ? 'Shop credit £' + concourseShop.food.credit : market.shifts ? 'Tap a treat or Help wanted' : 'Tap a treat to buy'
     if (passage >= 0) {
@@ -998,7 +1002,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (key === 'approachBakery') return shop.approach('bakery')
       if (key === 'approachPizza') return shop.approach('pizza')
       if (key.startsWith('snack') || key.startsWith('liftFood')) {
-        if (!shop.food.take(key)) flash(guest ? 'Serve an order for shop credit' : 'Need £2')
+        if (key.startsWith('snack') && shop.food.full) return flash('Wait for a clear spot')
+        if (!shop.food.take(key) && key.startsWith('snack')) flash(guest ? 'Serve an order for shop credit' : 'Need £2')
         return
       }
       if (key === 'eat' || key === 'throw') return shop.use(aim, key === 'eat')
@@ -1574,9 +1579,10 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     }
   }
   function carrying() {
-    return menu === 'market' && (pending.startsWith('snack') || pending.startsWith('liftFood') || pending === 'eat')
+    return menu === 'market' && (pending === 'grip' || pending.startsWith('snack') || pending.startsWith('liftFood') || pending === 'eat')
   }
   function cancel() {
+    concourseShop?.food.cancel()
     swipe.reset()
     pending = ''
     movement = head = 0
@@ -1602,6 +1608,9 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       ride ? 'Platform 2' : trip.automatic ? 'Auto' : 'Manual', ...(paired ? [role + ' ' + who + ' (you)', partnerRole + ' ' + other] : []),
     ],
     railInput: {
+      target(ray) {
+        if (!settings && !visit.activity && menu === 'market') return concourseShop?.food.target(ray)
+      },
       get walking() { return !visit.activity && mode === 'walk' && (!activeMenu() || (!settings && menu === 'market')) && !stairs && !reserved },
       swipe(dx, dy) {
         if (menu === 'market' && carrying()) return
@@ -1632,8 +1641,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         waitForNeutral = true
       },
       cancel,
-      headset(viewer, turn) {
+      headset(viewer, turn, roomViewer) {
         if (visit.activity) return
+        gaze.origin.setFromMatrixPosition(roomViewer)
+        gaze.direction.set(0, 0, -1).transformDirection(roomViewer)
+        concourseShop?.food.viewer(roomViewer)
+        if (pending === 'grip') return
         direction.set(0, 0, -1).transformDirection(viewer)
         if (Math.hypot(direction.x, direction.z) > 0.1) head = Math.atan2(direction.x, -direction.z)
         if (Math.abs(turn) < 0.25) snapped = false
@@ -1654,6 +1667,17 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
           movement = 0
           swipe.reset()
           aim.copy(r)
+          if (xr?.isPresenting && concourseShop && (pending.startsWith('snack') || pending.startsWith('liftFood'))) {
+            action(pending)
+            pending = concourseShop.food.held ? 'grip' : ''
+            concourseShop.food.grab(r)
+          }
+        } else if (pending === 'grip' && concourseShop) {
+          aim.copy(r)
+          if (concourseShop.food.track(r)) {
+            concourseShop.use(r, true)
+            pending = ''
+          }
         } else if (carrying()) {
           movement += aim.direction.angleTo(r.direction)
           aim.copy(r)
@@ -1692,7 +1716,8 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     },
     release() {
       if (visit.activity) return visit.counter?.release()
-      if (carrying() && movement >= 0.018 && concourseShop) {
+      if (pending === 'grip') concourseShop?.use(aim, false)
+      else if (carrying() && movement >= 0.018 && concourseShop) {
         if (pending !== 'eat') action(pending)
         if (concourseShop.food.held) concourseShop.use(aim, aim.direction.y < -0.62)
       } else if (!lever && movement < 0.018 && pending) {
@@ -2035,6 +2060,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
         underground: below(), forward, headingAt, comfort, frame,
         display: boards.floating.visible ? boards.floating : diagram.floating,
       })
+      if (!vr) gaze.set(eye, direction.subVectors(look, eye).normalize())
       if (inspecting() && !activeMenu()) desk.place(trip.duty, eye, look, result.fov, aspect, vr, time, motion.matches)
       if (below()) surroundings.camera(eye.x, view >= 2)
       return result

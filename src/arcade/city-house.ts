@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { flight, launch, moving, releaseMotion } from '../physics.mjs'
+import { flight, launch, moving, releaseMotion, throwVelocity } from '../physics.mjs'
 import { group, clamp, dragLook, vec, type Input, type Parts } from './common'
 import { floor, furnish, type Item, type Switch, type RoomKind } from './city-house-decor'
 import { houseEffects } from './city-house-effects'
@@ -310,7 +310,7 @@ function interior(
         p.copy(target).addScaledVector(held.center, handScale - 1)
         p.y = clamp(p.y, base(p), 3.38 - held.bounds.max.y)
       }
-      launch(held.body, p.y - base(p), v ? { vx: v.vx * 2, vy: v.vy + 2, vz: v.vz * 2 } : undefined)
+      launch(held.body, p.y - base(p), throwVelocity(v))
       held.tidy = false
       held.delay = shaken ? 9 : 2.3
     }
