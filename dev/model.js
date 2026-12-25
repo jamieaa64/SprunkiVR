@@ -1,8 +1,11 @@
 import * as T from 'three'
-import { resources } from '../src/characters/resources'
+import { resources, preparePacks } from '../src/characters/resources'
 import { createHero, createCompanion } from '../src/characters'
 import { deluxeFigure } from '../src/characters/deluxe'
 import { releaseGraphics } from '../src/release-graphics'
+
+// The model inspector can switch directly between all installed packs.
+await preparePacks(7)
 
 const host = document.getElementById('model')
 const scene = new T.Scene()

@@ -46,6 +46,8 @@ To regenerate the playable assets after importing, run `npm run oc:encode` with 
 
 ## Using a performer
 
+The launcher calls `preparePacks(mask)` alongside the game import. This loads the dinosaur and OC Deluxe models only when the chosen cast uses them. Tools that create models directly must await `preparePacks` with the relevant [pack flags](../src/characters/lineup.mjs) first. Vanilla models are always ready. Regenerate the [OC Deluxe cover](../public/covers/oc-deluxe.webp) with `node scripts/arcade-portraits.mjs --oc-only` after changing its models.
+
 From a game under `src/arcade`, use the same factory as the dashboard.
 
 ```ts

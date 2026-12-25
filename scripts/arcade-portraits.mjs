@@ -26,6 +26,7 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0] + 'arcade-covers.html')
   const images = await page.evaluate(async () => {
+    await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
     const { createSprunki, createHero } = await import('/src/characters/index.ts')
     const { ball, box, pine, note } = await import('/src/arcade/common.ts')
@@ -33,6 +34,17 @@ try {
     const { resources } = await import('/src/characters/resources.ts')
     const { town, index } = await import('/src/arcade/town.mjs')
     const renderer = new T.WebGLRenderer({ antialias: true })
+    const { renderCover } = await import('/src/characters/cover.ts')
+    const { deluxe, deluxeFigure, prepareDeluxe } = await import('/src/characters/deluxe.ts')
+    await prepareDeluxe()
+    renderer.setSize(600, 240)
+    const bodies = [3, 2, 17, 44, 8].map((i) => {
+      const rig = deluxeFigure(deluxe[i], false)
+      rig.animate(0.1, 0, true)
+      return rig.root
+    })
+    renderCover(renderer, bodies, '#bd9aff')
+    const oc = renderer.domElement.toDataURL('image/webp', 0.82)
     renderer.setSize(540, 800)
     const scene = new T.Scene()
     const cam = new T.OrthographicCamera(-0.54, 0.54, 1.36, -0.24, 0.01, 32)
@@ -129,7 +141,7 @@ try {
     scene.add(sun, fill)
     const { carriage } = await import('/src/arcade/rail-car.ts')
     const train = new T.Group()
-    carriage(train)(0, 0, 0, true)
+    carriage(train, 0)(0, true, '#147dc5', 'express', true, 'Central')
     train.rotation.y = Math.PI + 0.44
     train.scale.setScalar(0.246)
     train.position.set(0.48, 0.36, 0)
@@ -144,11 +156,13 @@ try {
     friend('simon', -0.274, -0.22, 1.08, 0.23)
     friend('oren', 0.256, -0.17, 0.93, -0.32)
     const rail = capture()
+
     renderer.dispose()
-    return { hop, city: cityCover, blaster, rail }
+    return { hop, city: cityCover, blaster, rail, 'oc-deluxe': oc }
   })
   if (errors.length) throw Error(errors.join('\n'))
   for (const [name, image] of Object.entries(images)) {
+    if (process.argv.includes('--oc-only') && name !== 'oc-deluxe') continue
     if (process.argv.includes('--rail-only') && name !== 'rail') continue
     if (process.argv.includes('--city-only') && name !== 'city') continue
     await writeFile('public/covers/' + name + '.webp', Buffer.from(image.split(',')[1], 'base64'))

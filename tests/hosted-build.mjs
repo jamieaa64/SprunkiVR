@@ -65,6 +65,7 @@ try {
   assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65 + 129 + effects)
   assert.equal(files.filter(path => path.startsWith('rail/') && path.endsWith('.mp3')).length, effects)
   assert.ok(files.includes('licences/rail.txt'))
+  assert.ok(files.includes('covers/oc-deluxe.webp'))
   const pack = files.filter((path) => path.startsWith('oc-deluxe/'))
   assert.equal(pack.filter((path) => path.endsWith('.webp')).length, 44)
   assert.equal(pack.filter((path) => path.endsWith('.mp3')).length, 129)

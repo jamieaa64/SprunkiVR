@@ -2,13 +2,14 @@ import { devRequest, requiresPhase, warning, requestPermission } from './launche
 import * as T from 'three'
 import { targets } from './targets.mjs'
 import { dashboardAddress, localAddress } from './social/transport.mjs'
-import { shape } from './shape'
+import { renderCover } from './characters/cover'
+import { preparePacks } from './characters/resources'
 import { createPortrait } from './characters'
 import type { Mode, Player } from './arcade/common'
 
 import { konami } from './arcade/simon-rules.mjs'
 import { albumView, castNames, castKeys } from './album'
-import { deluxe, deluxeFigure } from './characters/deluxe'
+import { deluxe } from './characters/deluxe'
 import { packFlags, selectedPacks } from './characters/lineup.mjs'
 import { lobby } from './social/lobby'
 import type { Link } from './social/link'
@@ -18,38 +19,12 @@ type Cast = { id: string }[]
 
 // Render the game's own meshes once. A cover never starts a voice, downloads
 // artwork, or changes a placement in the live scene.
-function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Cast, oc = false) {
-  const scene = new T.Scene()
-  scene.background = new T.Color(oc ? '#bd9aff' : '#65c7ff')
-  const camera = new T.OrthographicCamera(-1.19, 1.19, 0.93, -0.022, 0.01, 8)
-  camera.position.z = 2
-  const sun = new T.DirectionalLight('#fff4dc', 2.15)
-  sun.position.set(-3, 6, 4)
-  scene.add(sun, new T.HemisphereLight('#fffaff', '#ffedd7', 2.15))
-  for (const s of [-1, 1]) {
-    for (let j = -1; j <= 1; j++)
-      shape(scene, 'white', s * 0.81 + j * 0.19, 0.778, -0.71, 0.186, j ? 0.077 : 0.118, 0.08)
-    shape(scene, '#77d259', s * 0.79, -0.16, -0.89, 0.91, 0.69, 0.56)
-    shape(scene, '#4fc255', s * 1.2, 0.31, -0.58, 0.26, 0.37, 0.31)
-  }
-  shape(scene, '#b5ed63', 0, -0.41, -0.65, 1.96, 0.67, 0.43)
-  const indexes = oc ? [3, 2, 17, 44, 8] : players.length === 3 ? [1, 0, 2] : [5, 13, 0, 17, 4]
-  indexes.forEach((i, j) => {
-    const offset = j - (indexes.length - 1) / 2
-    const rig = oc ? deluxeFigure(deluxe![i], false) : null
-    rig?.animate(0.1, 0, true)
-    const body =
-      rig?.root ?? createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3)
-    body.position.set(
-      offset * 0.436,
-      -0.027 - 0.03 * Math.abs(offset),
-      -Math.abs(offset) * 0.19 + 0.26,
-    )
-    body.rotation.set(0, -0.135 * offset, offset * -0.085)
-    body.scale.setScalar(1.16 - 0.061 * Math.abs(offset))
-    scene.add(body)
-  })
-  renderer.render(scene, camera)
+function cover(canvas: HTMLCanvasElement, renderer: T.WebGLRenderer, players: Cast) {
+  const indexes = players.length === 3 ? [1, 0, 2] : [5, 13, 0, 17, 4]
+  const bodies = indexes.map((i, j) =>
+    createPortrait(players[i].id, [0.2, 0.3, 0.07, 0.8, 0.35][j], players.length > 3),
+  )
+  renderCover(renderer, bodies, '#65c7ff')
   canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height)
 }
 
@@ -247,12 +222,7 @@ export function library(
   )
   panel.renderOrder = 950
   scene.add(panel)
-  const ocCover = full && deluxe ? document.createElement('canvas') : null
-  if (ocCover) {
-    ocCover.width = thumbnail.width
-    ocCover.height = thumbnail.height
-    cover(ocCover, renderer, players, true)
-  }
+  const hasDeluxe = full && !!deluxe
   const covers = new Map<string, HTMLImageElement>()
   type Item = {
     id: string
@@ -301,7 +271,8 @@ export function library(
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
     try {
-      await prepare(mode, night)
+      const cast = mode === 'studio' || mode === 'simon' ? packFlags.sprunki : mask
+      await Promise.all([prepare(mode, night), preparePacks(cast)])
     } catch (error) {
       if (ticket !== request) return
       if (room.live) room.send({ type: 'menu' })
@@ -718,7 +689,7 @@ export function library(
       ]
     const list = [entry('vanilla')]
     if (full) list.push(entry('dino'))
-    if (ocCover && !room.live)
+    if (hasDeluxe && !room.live)
       list.push({
         id: 'oc-deluxe',
         label: 'OC Deluxe',
@@ -906,7 +877,7 @@ export function library(
             w = step - 24
             h = 564
           } else if (full && picture) {
-            const step = 1188 / (ocCover && !room.live ? 3 : 2)
+            const step = 1188 / (hasDeluxe && !room.live ? 3 : 2)
             x += i * step
             w = step - 24
           } else if (i) {
@@ -930,12 +901,7 @@ export function library(
             52,
           )
           if (!picture) return
-          const img =
-            picture === 'vanilla'
-              ? thumbnail
-              : picture === 'oc-deluxe'
-                ? ocCover
-                : covers.get(picture)
+          const img = picture === 'vanilla' ? thumbnail : covers.get(picture)
           const ih = h - 145
           if (img && (img instanceof HTMLCanvasElement || img.naturalWidth)) {
             const width = img instanceof HTMLCanvasElement ? img.width : img.naturalWidth
@@ -1071,7 +1037,7 @@ export function library(
       'duet',
       !single && full && !other && !settings && !choose && !challenge && !editing,
     )
-    shelf.classList.toggle('trio', !!ocCover && !room.live && shelf.classList.contains('duet'))
+    shelf.classList.toggle('trio', hasDeluxe && !room.live && shelf.classList.contains('duet'))
     const focus = (document.activeElement as HTMLElement)?.id
     shelf.replaceChildren()
     // The browser's device dialog is available on screen before entering immersive VR.
@@ -1102,7 +1068,6 @@ export function library(
       b.onclick = item.action
       if (item.picture) {
         if (item.picture === 'vanilla') b.append(thumbnail)
-        else if (item.picture === 'oc-deluxe' && ocCover) b.append(ocCover)
         else {
           let img = covers.get(item.picture)
           if (!img) {

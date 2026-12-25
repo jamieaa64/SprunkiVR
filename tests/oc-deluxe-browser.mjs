@@ -16,6 +16,11 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 824 } })
   const errors = []
+  const models = []
+  page.on('request', (req) => {
+    const match = new URL(req.url()).pathname.match(/\/(deluxe-rig|dinosaur)-.*\.js$/)
+    if (match) models.push(match[1])
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().includes('Using a synth')) errors.push(m.text())
@@ -54,6 +59,7 @@ try {
   await page.waitForSelector('#oc-deluxe')
   await page.waitForTimeout(400)
   await shot('shelf')
+  assert.ok(await page.locator('#oc-deluxe img').evaluate((img) => img.naturalWidth > 0))
   assert.equal(
     await page.evaluate(() =>
       performance.getEntriesByType('resource').some((r) => r.name.includes('/oc-deluxe/')),
@@ -64,8 +70,10 @@ try {
   await name('Oren').waitFor()
   await name('Oren').click()
   await click('games')
+  assert.deepEqual(models, [])
   await click('oc-deluxe')
   await page.waitForSelector('body[data-deluxe]', { state: 'attached' })
+  assert.deepEqual(models, ['deluxe-rig'])
   assert.equal(await page.locator('.name').count(), 44)
   assert.equal(await name('Black?').count(), 0)
   assert.equal(await name('Real').count(), 1)

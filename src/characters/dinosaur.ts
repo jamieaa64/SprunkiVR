@@ -3,6 +3,7 @@ import { joint } from '../cel'
 import { Sculpt } from '../sculpt'
 import { anatomy } from './anatomy'
 import { dinosaurs } from './dinosaurs.mjs'
+export { meteorRig } from './meteor'
 
 const ivory = '#fff4d4',
   ink = '#261834',

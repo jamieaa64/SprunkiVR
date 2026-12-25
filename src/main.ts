@@ -21,9 +21,8 @@ import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { deluxe, type DeluxeCard } from './characters/deluxe'
 import { spot, packId } from './characters/packs.mjs'
-import { resources, gameCast } from './characters/resources'
+import { resources, gameCast, dinosaurModels } from './characters/resources'
 import type { moonlight } from './moonlight'
-import { dinosaurGarden } from './characters/dinosaur'
 import { soundModes } from './characters/dinosaurs.mjs'
 import { synthCast } from './characters/catalog.mjs'
 import { releaseMotion, type Velocity } from './physics.mjs'
@@ -228,7 +227,7 @@ async function start() {
     if (!full || on === dino) return
     switchPhase(false)
     dino = on
-    if (on) garden ??= dinosaurGarden(walkers.bank)
+    if (on) garden ??= dinosaurModels().dinosaurGarden(walkers.bank)
     if (garden) garden.visible = on
     hovered = home
     players.forEach((player, i) => {
