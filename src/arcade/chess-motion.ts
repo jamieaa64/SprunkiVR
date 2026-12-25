@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Move } from 'chess.js'
 import { ball, clamp, group, vec, type Parts } from './common'
 import { chessSet, place } from './chess-set'
+import { duels, gap } from './chess-duels'
 import { animation } from './chess-rules.mjs'
 
 type Actor = ReturnType<ReturnType<typeof chessSet>['take']>
@@ -9,6 +10,7 @@ const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1)
 const arc = (t: number) => Math.sin(Math.PI * clamp(t, 0, 1))
 
 export function effects(world: T.Group, sound: Parts['sound']) {
+  const duel = duels(world, sound)
   const burst = group(world)
   burst.visible = false
   const sparks = Array.from({ length: 14 }, (_, i) =>
@@ -34,20 +36,23 @@ export function effects(world: T.Group, sound: Parts['sound']) {
     const side = direction.dot(across) < 0 ? -1 : 1
     across.multiplyScalar(side)
     const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+    const axis = vec(Math.sin(yaw), 0, Math.cos(yaw))
+    const roll = new T.Quaternion()
     const stop = to.clone()
     const defence = target.clone()
     if (rival) {
       stop.copy(target)
-      stop.addScaledVector(across, -0.61)
-      defence.addScaledVector(across, 0.61)
+      stop.addScaledVector(across, -gap)
+      defence.addScaledVector(across, gap)
       stop.y = defence.y = 0.83
     }
     const travel = 0.46 + from.distanceTo(to) * 0.083
     const jump = move.piece === 'n'
-    const duration = travel + (rival ? 1.55 : 0)
+    const fight = rival && duel(move.piece, target, yaw, side)
+    const duration = travel + (fight ? fight.impact + 0.93 : 0)
     const focus = target.clone()
-    focus.y = 1.28
-    let elapsed = 0, cue = 0
+    focus.y = 1.43
+    let elapsed = 0
     const tone = { k: 196, q: 659, r: 247, n: 330, p: 440, b: 523 }[move.piece]
     sound(tone, tone * 1.5, 0.13)
     return {
@@ -69,49 +74,58 @@ export function effects(world: T.Group, sound: Parts['sound']) {
           tower.root.position.y = 1.22 * arc(u)
           tower.pose(time, arc(u))
         }
-        if (rival) {
-          // Trade a feint, a dodge and a counter before the victor lands.
+        if (rival && fight) {
           const t = elapsed - travel
-          const jab = arc(t / 0.41)
-          const windup = arc((t - 0.24) / 0.41)
-          const hit = arc((t - 0.49) / 0.38)
-          const fly = clamp((t - 0.67) / 0.68, 0, 1)
-          const land = clamp((t - 0.85) / 0.68, 0, 1)
+          const after = t - fight.impact
+          const fly = clamp(after / 0.67, 0, 1)
+          const land = clamp((after - 0.31) / 0.62, 0, 1)
           const face = ease(u) * (1 - ease(land))
           const foe = rival.root
           foe.position.lerpVectors(target, defence, ease(u))
-          foe.rotation.y = turn(yaw - side * 1.02 - rival.facing) * face
-          model.rotation.y = turn(yaw + side * 1.02 - attacker.facing) * face
-          if (t > 0) {
-            model.position.addScaledVector(across, -0.22 * jab - 0.19 * windup + 0.41 * hit)
+          foe.rotation.set(0, turn(yaw - side * 1.02 - rival.facing) * ease(u), 0)
+          const facing = move.piece === 'r' ? 0.48 : 1.02
+          model.rotation.set(0, turn(yaw + side * facing - attacker.facing) * face, 0)
+          if (t < 0) rival.pose(time)
+          if (t >= 0) {
+            const p = fight.step(t)
+            const melee = move.piece === 'p' || move.piece === 'n'
+            attacker.weapon.visible = after >= 0.55
+            rival.weapon.visible = !melee
+            model.position.addScaledVector(across, p.advance)
+            model.position.y += p.lift
             model.position.lerp(to, ease(land))
-            model.position.y += 0.16 * jab + (jump ? 0.55 : 0.13) * hit + 0.24 * arc(land)
-            model.rotation.z = side * (0.34 * windup - 0.45 * hit)
-            if (move.piece === 'q' || move.piece === 'b') model.rotation.y += 2 * Math.PI * ease((t - 0.17) / 0.48)
-            attacker.pose(time, jab + hit)
-            foe.position.addScaledVector(across, -0.41 * jab + fly * 1.12)
-            foe.position.y += 0.15 * jab + 0.93 * arc(fly)
-            foe.rotation.x = -fly * 3.8
-            foe.rotation.z = side * (jab * 0.38 + fly * 5)
+            model.position.y += 0.24 * arc(land)
+            model.scale.setScalar(p.grow)
+            model.quaternion.premultiply(roll.setFromAxisAngle(axis, -side * p.lean))
+            attacker.pose(time, Math.min(1, Math.abs(p.lean) * 2 + p.lift))
+            foe.position.addScaledVector(across, p.dodge)
+            foe.position.y += p.rise
+            foe.rotation.y += side * p.spin
+            foe.quaternion.premultiply(roll.setFromAxisAngle(axis, -side * p.tilt))
             foe.scale.setScalar(1 - ease(fly))
-            rival.pose(time, jab + arc(fly), fly > 0)
-            if (cue === 0) {
-              sound(380, 174, 0.2)
-              cue++
+            if (move.piece === 'r') {
+              // Flatten under the fists, then disappear in the stone spray.
+              foe.scale.y *= 1 - 0.94 * ease((after + 0.11) / 0.2)
+            } else if (move.piece === 'q') {
+              foe.rotation.y += side * 2 * Math.PI * ease(fly)
+              foe.position.y += 0.18 * arc(fly)
+            } else {
+              foe.position.addScaledVector(across, fly * 1.06)
+              foe.position.y += (move.piece === 'p' ? 0.49 : 0.83) * arc(fly)
+              foe.rotateX(-fly * 3.8)
+              foe.rotateZ(side * fly * 5)
             }
-            if (t >= 0.67 && cue === 1) {
-              sound(185, 69, 0.18)
-              sound(tone, tone * 2, 0.28)
-              cue++
-            }
+            rival.pose(time, Math.abs(p.tilt) + arc(fly), fly > 0 || p.rise > 0)
             burst.visible = fly > 0 && fly < 1
-            burst.position.copy(focus)
-            burst.scale.setScalar(arc(fly))
+            burst.position.copy(defence)
+            burst.position.y += move.piece === 'r' ? 0.17 : 0.46 + p.rise
+            burst.scale.setScalar(arc(fly) * (move.piece === 'p' ? 0.52 : 0.81))
             wave.scale.setScalar(0.45 + fly)
           }
         }
         if (elapsed < duration) return false
         sound(move.promotion ? 880 : 330, move.promotion ? 1320 : 247, 0.12)
+        if (rival) rival.weapon.visible = true
         burst.visible = false
         return true
       },

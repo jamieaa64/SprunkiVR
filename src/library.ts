@@ -266,7 +266,7 @@ export function library(
     night = (mode === 'vanilla' || mode === 'dino') && !!(allowed & mask),
   ) {
     if (!mask || ((night || requiresPhase(mode)) && (allowed & mask) !== mask)) return
-    if (room.live && (mode === 'city' || mode === 'chess' || mode === 'studio')) return
+    if (room.live && (mode === 'city' || mode === 'studio')) return
     unlock()
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
@@ -677,7 +677,7 @@ export function library(
         ...(room.live ? [] : [entry('city')]),
         entry('rail'),
         ...(full ? [entry('simon')] : []),
-        ...(room.live ? [] : [entry('chess')]),
+        entry('chess'),
         ...(full
           ? [
               {

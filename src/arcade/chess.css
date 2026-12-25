@@ -1,18 +1,39 @@
-[data-game='chess'] #tools button {
-  background: #fff6de;
-  min-width: 0;
-  padding-inline: clamp(10px, 1.6vw, 24px);
+[data-game='chess'] #city-zoom.camera-off { display: none }
+.arcade[data-game='chess']:not(.picking) #tools {
+  left: auto;
+  right: max(2.5vw, env(safe-area-inset-right), 10px);
+  justify-content: flex-end;
+  max-width: min(94vw, 410px);
 }
-[data-game='chess'] #tool-mode { background: #a7e9fc }
-[data-game='chess'] #tool-undo { background: #ffe47d }
-[data-game='chess'] #tool-yes { background: #ffabc1 }
+[data-game='chess'] #tools button {
+  min-width: 0;
+  font-size: clamp(15px, 1.4vw, 19px);
+  padding-inline: 14px;
+  background: #fffaf0;
+}
+[data-game='chess'] #tools :is(#tool-settings, #tool-undo, #tool-close) {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font: bold 29px/1 system-ui, sans-serif;
+  border-radius: 50%;
+}
+.arcade[data-game='chess']:not(.picking) #tools:has(#tool-close, #tool-yes, #tool-q) {
+  background: #302651;
+  border-radius: 26px;
+  padding: 10px;
+  box-shadow: 0 5px #1a153a55;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(90vw, 380px);
+  pointer-events: auto;
+}
+[data-game='chess'] #tools button[aria-pressed='true'] { background: #a5f1cb }
+[data-game='chess'] #tools #tool-close { justify-self: end }
+[data-game='chess'] #tools #tool-close:nth-child(odd) { grid-column: span 2 }
+[data-game='chess'] #tools #tool-yes { background: #ffabc1 }
+[data-game='chess'] #tools #tool-difficulty { background: #ffe47d }
 @media (max-width: 700px) {
   [data-game='chess'] #game-bar { font-size: 14px }
-  [data-game='chess'] #tools button { font-size: 13px; padding-inline: 9px }
-}
-[data-game='chess'] #tool-difficulty { background: #bcf5cd }
-@media (max-width: 560px) {
-  .arcade[data-game='chess']:not(.picking) #tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 330px; margin: auto }
-  [data-game='chess'] #tools button { width: 100% }
-  [data-game='chess'] #tools button:last-child:nth-child(odd) { grid-column: span 2 }
+  [data-game='chess'] #tools button { padding-inline: 6px }
 }

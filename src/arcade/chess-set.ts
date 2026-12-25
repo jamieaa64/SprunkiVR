@@ -5,7 +5,7 @@ import { costume } from './chess-costumes'
 import { bake, ball, box, cone, disk, group, pine, vec } from './common'
 
 const gold = '#ffb824', ink = '#282044'
-const cast = { k: 'oren', q: 'pinki', r: 'fun-bot', b: 'jevin', p: 'brud', n: 'gray' }
+export const cast = { k: 'oren', q: 'pinki', r: 'fun-bot', b: 'jevin', p: 'brud', n: 'gray' }
 const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 export function place(square: string) {
   return vec(square.charCodeAt(0) - 100.5, 0, 4.5 - Number(square[1]))
@@ -27,7 +27,7 @@ function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext
 
 // The border and coordinates share a single surface, leaving the whole
 // playable area on the same plane as the controller and pointer hit test.
-export function courtyard(world: T.Group) {
+export function courtyard(world: T.Group, blackView = false) {
   const land = group(world)
   box(land, ink, 0, -0.29, 0, 8.78, 0.5, 8.78)
   box(land, gold, 0, -0.15, 0, 8.82, 0.1, 8.82)
@@ -41,12 +41,16 @@ export function courtyard(world: T.Group) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.font = 'bold 42px sans-serif'
+    if (blackView) {
+      c.translate(1792, 1792)
+      c.rotate(Math.PI)
+    }
     for (let i = 0; i < 8; i++) {
       c.fillStyle = '#fff0be'
       const mid = 179 + i * 204.8
       for (const edge of [43, 1749]) {
-        c.fillText('ABCDEFGH'[i], mid, edge)
-        c.fillText(String(8 - i), edge, mid)
+        c.fillText('ABCDEFGH'[blackView ? 7 - i : i], mid, edge)
+        c.fillText(String(blackView ? 1 + i : 8 - i), edge, mid)
       }
       for (let j = 0; j < 8; j++) {
         c.fillStyle = (i + j) % 2 ? '#598498' : '#fff0cb'
@@ -94,23 +98,30 @@ function engravedTop(type: PieceSymbol, white: boolean) {
   const top = paint(256, 256, c => {
     c.fillStyle = white ? '#fff7dd' : '#392961'
     c.fillRect(0, 0, 256, 256)
-    const shade = c.createRadialGradient(128, 128, 24, 128, 128, 121)
-    shade.addColorStop(0, white ? '#ac6b3850' : '#180e37a0')
-    shade.addColorStop(0.58, '#00000000')
-    shade.addColorStop(1, white ? '#ffdd921f' : '#9077cd22')
-    c.fillStyle = shade
-    c.fillRect(0, 0, 256, 256)
-    c.font = '86px serif'
+    // Size the actual glyph, since chess fonts vary greatly across devices.
+    // Leave a narrow margin around wide crowns and the foot of the piece.
+    c.font = '256px serif'
     const icon = symbols[type]
     const m = c.measureText(icon)
-    const x = 128 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2
-    const y = 212 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
-    c.fillStyle = white ? '#ffffff' : '#9982c8'
-    c.fillText(icon, x, y + 3)
-    c.fillStyle = white ? '#956739' : '#160e32'
-    c.fillText(icon, x, y - 3)
-    c.fillStyle = white ? '#cda974' : '#241743'
+    const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight
+    const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent
+    const scale = Math.min(200 / height, 170 / width)
+    c.translate(128, 128)
+    c.scale(scale, scale)
+    const x = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2
+    const y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+    c.fillStyle = white ? '#fffff3' : '#63548f'
+    c.fillText(icon, x, y + 2)
+    c.fillStyle = white ? '#d6bd8a' : '#21163f'
+    c.fillText(icon, x, y - 2)
+    c.fillStyle = white ? '#f4e8c9' : '#302156'
     c.fillText(icon, x, y)
+    c.resetTransform()
+    const shade = c.createRadialGradient(128, 128, 16, 128, 128, 100)
+    shade.addColorStop(0, white ? '#ac6b3838' : '#180e3770')
+    shade.addColorStop(1, '#00000000')
+    c.fillStyle = shade
+    c.fillRect(0, 0, 256, 256)
   })
   top.transparent = false
   return top
@@ -139,12 +150,13 @@ export function chessSet(world: T.Group) {
     body.rotation.order = 'YXZ'
     const rig = dayFigure(cast[type])
     body.add(rig.root)
-    costume(body, rig.head, type, white)
+    const weapon = costume(body, rig.head, type, white)
     body.scale.setScalar(type === 'p' ? 0.94 : type === 'k' ? 1.34 : 1.23)
     const phase = pool.length * 2.39996
     const expression: Walker = { talking: false, kiss: 0 }
     function pose(t: number, energy = 0, hurt = false) {
       body.position.y = 0.15
+      weapon.rotation.x = 0
       body.rotation.set(-0.09, facing, Math.sin(t * 16) * energy * 0.18)
       rig.head.rotation.y = 0
       rig.animate(t + phase, energy, false, {
@@ -168,12 +180,21 @@ export function chessSet(world: T.Group) {
       rig.animate(clock, 0.08 + 0.06 * breath + 0.6 * yawn, false, expression)
       body.position.y = 0.15 + 0.14 * surprise + 0.022 * Math.abs(breath) * chat
       body.rotation.set(-0.04 + yawn * 0.19, facing + look * 0.36, breath * 0.026)
+      // Short flourishes between turns, staggered across the ranks.
+      const flourish = !chat && !sleepy && !alert && cycle > 10 && cycle < 12
+        ? Math.sin((cycle - 10) * Math.PI / 2) : 0
+      if (type === 'n') weapon.rotation.x = -0.6 * flourish  // salute
+      if (type === 'b') weapon.rotation.x = 0.22 * flourish * Math.sin(clock * 6)
+      if (type === 'k') weapon.rotation.x = 0.55 * flourish  // inspect the orb
+      if (type === 'p') rig.head.rotation.z += 0.28 * flourish
+      if (type === 'q') body.rotation.y += 0.5 * flourish
+      if (type === 'r') rig.head.rotation.y += 0.48 * flourish * Math.sin(clock * 4)
       rig.head.position.y += breath * 0.013 - 0.049 * yawn
       rig.head.rotation.y += look * 0.64 + Math.sin(clock * 1.25) * 0.115
       rig.head.rotation.x += 0.32 * yawn - surprise * 0.27 + Math.sin(clock * 9) * chat * 0.13
       rig.head.rotation.z += 0.17 * yawn + 0.04 * breath + (alert ? Math.sin(t * 15) * 0.11 : 0)
     }
-    return { root, type, color, pose, idle, facing, name: cast[type] }
+    return { root, weapon, type, color, pose, idle, facing, name: cast[type] }
   }
   return {
     pool,
@@ -183,7 +204,7 @@ export function chessSet(world: T.Group) {
         actor = make(type, color)
         pool.push(actor)
       }
-      actor.root.visible = true
+      actor.root.visible = actor.weapon.visible = true
       actor.root.scale.setScalar(1)
       actor.root.rotation.set(0, 0, 0)
       actor.pose(0)

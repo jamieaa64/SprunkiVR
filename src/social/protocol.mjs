@@ -234,6 +234,14 @@ export function validMessage(m, sender) {
             m.passage >= 1 && m.passage <= (m.data?.[0] === false ? 5 : 4) &&
             m.passage === (m.data?.[8]?.[13] ?? m.data?.[8]?.[1]))))) && railMessage(m.kind, m.data, host)
     }
+    case 'chess':
+      if (!int(m.turn, 0, 2147483647)) return false
+      if (m.kind === 'settled' || (host && m.kind === 'restart')) return keys(m, 'kind', 'turn')
+      return m.kind === (host ? 'move' : 'request') &&
+        keys(m, 'kind', 'turn', 'from', 'to', 'promotion') &&
+        typeof m.from === 'string' && /^[a-h][1-8]$/.test(m.from) &&
+        typeof m.to === 'string' && /^[a-h][1-8]$/.test(m.to) && m.from !== m.to &&
+        ['', 'q', 'r', 'b', 'n'].includes(m.promotion)
     case 'play':
       if (m.mode === 'rail')
         return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&
@@ -252,7 +260,7 @@ export function validMessage(m, sender) {
             (m.mode === 'hop' || m.mode === 'blaster') &&
             (m.pack === 'dino' || m.pack === 'sprunki' || m.pack === 'mixed'))) &&
         ['E', 'J'].includes(m.hero) &&
-        ['vanilla', 'dino', 'hop', 'blaster'].includes(m.mode) &&
+        ['vanilla', 'dino', 'hop', 'blaster', 'chess'].includes(m.mode) &&
         bool(m.enabled) &&
         (!m.enabled || m.mode === 'vanilla' || m.mode === 'dino')
       )

@@ -1,9 +1,11 @@
 import * as T from 'three'
 import type { Move, PieceSymbol, Square } from 'chess.js'
-import { floor, vec, type Game, type Hero, type Parts } from './common'
+import { floor, vec, type Button, type Game, type Hero, type Parts } from './common'
 import { match, levels, promotions, reply, roles } from './chess-rules.mjs'
 import { chessSet, courtyard, place, squareAt } from './chess-set'
 import { effects, hints } from './chess-motion'
+import { chessRoom } from './chess-room'
+import { capturedPieces } from './chess-captures'
 import { commanders } from './chess-commanders'
 import { spectators } from './chess-life'
 import type { cityZoom } from './city-zoom'
@@ -11,11 +13,25 @@ export { cityZoom } from './city-zoom'
 export { cityMotion } from './city-xr'
 import './chess.css'
 
-export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZoom>): Game {
+export function chessButton(el: HTMLButtonElement, id: string, label: string) {
+  el.textContent = label
+  const names: Record<string, string> = { settings: 'Chess settings', undo: 'Undo', close: 'Close settings' }
+  const title = id === 'difficulty' ? 'Difficulty · ' + label : names[id] ?? label
+  el.title = title
+  el.setAttribute('aria-label', title)
+}
+
+export function chess({ sound, room }: Parts, who: Hero, view: ReturnType<typeof cityZoom>, phaseAllowed: boolean): Game {
   const world = new T.Group()
-  courtyard(world)
+  const guest = room.live && room.role === 'guest'
+  courtyard(world, guest)
   const set = chessSet(world)
-  const captains = commanders(world, who)
+  const captains = commanders(world, guest ? who === 'E' ? 'J' : 'E' : who)
+  const captured = capturedPieces(world, phaseAllowed)
+  const firstSquare = guest ? 'e7' : 'e2'
+  view.homeAngle(guest ? Math.PI : 0)
+  let settings = false, cameraPad = false
+  view.showPad(cameraPad)
   const markers = hints(world), motion = effects(world, sound)
   const pieces = new Map<string, (typeof set.pool)[number]>()
   const life = spectators(pieces)
@@ -23,18 +39,19 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
   let level = 1, choosing = false, portrait = false
   let pan = false
   const anchor = vec(), delta = vec()
-  let solo = true, time = 0
+  const online = room.live ? chessRoom(room, () => game.board, applyMove, restart) : undefined
+  let solo = !online, time = 0
   let battle: ReturnType<typeof motion.start> | undefined
   let worker: Worker | undefined
   let thought = 0
-  let selected = '', pressed = '', aim = '', cursor = 'e2'
+  let selected = '', pressed = '', aim = '', cursor = firstSquare
   let keyboard = false, moves: Move[] = []
   let promotion = '', confirm = ''
   const hit = vec()
   // Aim partway up the figures when picking one up, and at the tile when placing.
   const pickup = new T.Plane(vec(0, 1, 0), -0.32)
   const waiting = () => solo && game.board.turn() === 'b' && !game.result
-  const ready = () => !battle && !waiting() && !game.result && !promotion && !confirm && !choosing
+  const ready = () => !battle && !online?.waiting && !settings && !waiting() && !game.result && !promotion && !confirm && !choosing
 
   function arrange(landed = false) {
     pieces.clear()
@@ -49,6 +66,7 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
       pieces.set(square, actor)
       if (check && color === game.board.turn() && type === 'k') danger = square
     }
+    captured.arrange(game.captures, time, landed ? game.last : undefined)
     life.settle(time, danger, landed ? game.last : undefined)
     markers.position(game.last, danger)
   }
@@ -64,10 +82,23 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
   }
   function cancel() {
     pressed = aim = promotion = confirm = ''
-    pan = keyboard = choosing = false
+    pan = keyboard = choosing = settings = false
     select('')
   }
   function play(choice: { from: string; to: string; promotion?: string }) {
+    if (!online) return applyMove(choice)
+    cancel()
+    online.play(choice)
+  }
+  function restart() {
+    stopComputer()
+    cancel()
+    game = match()
+    captains.order(undefined, time)
+    cursor = firstSquare
+    arrange()
+  }
+  function applyMove(choice: { from: string; to: string; promotion?: string }) {
     const move = game.play(choice)
     if (!move) return
     cancel()
@@ -123,10 +154,11 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
     if (code === 'Escape') return cancel()
     if (!ready() || pressed) return
     const p = place(cursor)
-    if (code === 'ArrowRight') p.x++
-    else if (code === 'ArrowLeft') p.x--
-    else if (code === 'ArrowUp') p.z--
-    else if (code === 'ArrowDown') p.z++
+    const step = Math.cos(view.yaw) < 0 ? -1 : 1
+    if (code === 'ArrowRight') p.x += step
+    else if (code === 'ArrowLeft') p.x -= step
+    else if (code === 'ArrowUp') p.z -= step
+    else if (code === 'ArrowDown') p.z += step
     else if (code === 'Space' || code === 'Enter') {
       keyboard = true
       press(cursor)
@@ -139,9 +171,16 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
 
   return {
     world, title: 'Sprunki Chess', sky: '#94ddff',
-    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Use the camera button to reset. In VR use the sticks or grip the table. Tap the level to change the computer opponent.',
+    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Use the cog for difficulty, camera buttons, pass and play or a new game. To play online, connect through Players first. The host plays White. In VR use the sticks or grip the table.',
     chessInput: { cancel, key },
+    receive(m) {
+      online?.receive(m, !!battle || (!!game.result && m.kind !== 'restart'))
+    },
     point(ray, down) {
+      if (settings) {
+        if (down) cancel()
+        return
+      }
       if (battle || confirm || promotion || choosing) return
       keyboard = false
       if (pan) {
@@ -160,19 +199,34 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
     },
     release,
     controls() {
-      if (choosing) return levels.map((name, i) => ['level' + (i + 1), name, i + 1 === level])
+      if (choosing) return [...levels.map((name, i): Button => ['level' + (i + 1), name, i + 1 === level]), ['close', '×']]
       if (promotion) return promotions.map(id => [id, roles[id as PieceSymbol]])
       if (confirm) return [['yes', 'Start over'], ['cancel', 'Keep playing']]
       if (battle) return []
-      return [
-        ...(solo ? [['difficulty', level + ' · ' + levels[level - 1]] as [string, string]] : []),
-        ['mode', solo ? 'Play a friend' : 'Play computer'],
-        ...(game.last ? [['undo', 'Undo'] as [string, string]] : []),
-        ['again', 'New game'],
-      ]
+      if (settings) {
+        const options: Button[] = []
+        if (!online || online.canReset) options.push(['again', 'New game'])
+        if (solo) options.push(['difficulty', levels[level - 1]])
+        if (!online) options.push(['mode', solo ? 'Pass & play' : 'Computer'])
+        options.push(['camera', 'Camera buttons', cameraPad], ['close', '×'])
+        return options
+      }
+      return game.last && !online ? [['undo', '↶'], ['settings', '⚙']] : [['settings', '⚙']]
     },
     action(id) {
       if (battle || pressed || pan) return
+      if (id === 'settings') {
+        stopComputer()
+        cancel()
+        settings = true
+        return
+      }
+      if (id === 'camera' && settings) {
+        cameraPad = !cameraPad
+        view.showPad(cameraPad)
+        return
+      }
+      if (id === 'close') return cancel()
       if (id === 'difficulty' && solo) {
         stopComputer()
         cancel()
@@ -186,13 +240,14 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
       }
       if (promotion && promotions.includes(id)) return play({ from: selected, to: promotion, promotion: id })
       if (id === 'cancel') return cancel()
-      if (id === 'undo' && game.last) {
+      if (id === 'undo' && !online && game.last) {
         stopComputer()
         cancel()
         game.undo(solo)
         arrange()
         return
       }
+      if (online && (id === 'mode' || !online.canReset)) return
       if (id === 'mode' || id === 'again') {
         cancel()
         if (game.last && !game.result) {
@@ -202,18 +257,15 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
         }
       } else if (id === 'yes' && confirm) id = confirm
       else return
-      stopComputer()
       if (id === 'mode') solo = !solo
-      game = match()
-      captains.order(undefined, time)
-      cursor = 'e2'
-      cancel()
-      arrange()
+      if (online) online.reset()
+      else restart()
     },
     status() {
       const last = game.last
       if (battle) return last.captured ? roles[last.piece as PieceSymbol] + ' attacks!' : last.san
-      if (choosing) return 'Computer level'
+      if (settings) return 'Settings'
+      if (choosing) return 'Difficulty'
       if (confirm) return 'Restart this match?'
       if (promotion) return 'Promote your pawn'
       if (game.result) return game.result
@@ -224,8 +276,12 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
         const label = actor.name === 'fun-bot' ? 'Fun Bot' : actor.name[0].toUpperCase() + actor.name.slice(1)
         return label + ' · ' + roles[actor.type] + (moves.length ? ' ' + (aim || selected) : ' · Blocked')
       }
-      const turn = solo ? 'Your turn' : game.board.turn() === 'w' ? 'White to move' : 'Black to move'
-      return check + turn + (keyboard ? ' · ' + cursor : last ? ' · ' + last.san : ' · Pick a piece')
+      let turn = 'Your turn'
+      if (online?.waiting) turn = 'Waiting'
+      else if (!online && !solo) turn = game.board.turn() === 'w' ? 'White to move' : 'Black to move'
+      const side = online ? (guest ? 'Black' : 'White') : ''
+      const detail = keyboard ? cursor : last?.san ?? side
+      return check + turn + (detail ? ' · ' + detail : '')
     },
     update(dt, input) {
       time += dt
@@ -236,13 +292,15 @@ export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZ
         if (battle.step(dt, time)) {
           battle = undefined
           arrange(true)
+          online?.landed()
           if (game.board.inCheck()) sound(740, 988, 0.24)
         }
-      } else if (waiting() && !confirm && !choosing) {
+      } else if (waiting() && !settings && !confirm && !choosing) {
         thought += dt
         if (!worker && thought > 0.38) think()
         else if (worker && thought > 3 * level) answer()
       }
+      captured.update(time, portrait)
       const actor = pieces.get(selected)
       if (actor) actor.root.position.y = 0.17 + Math.sin(time * 6) * 0.04
       markers.aim(aim, keyboard, time, moves.some(m => m.to === aim))

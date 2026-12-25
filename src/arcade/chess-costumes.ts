@@ -24,7 +24,15 @@ export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: 
   const enamel = white ? '#fff1bf' : '#7566c9'
   const outfit = group(body)
   const hat = group(head)
+  const weapon = group(body)
   if (role === 'k' || role === 'q') {
+    if (role === 'k') {
+      weapon.position.set(0.204, 0.166, 0.082)
+      disk(weapon, '#732e32', 0, 0.014, 0, 0.019, 0.32)
+      disk(weapon, gold, 0, 0.176, 0, 0.048, 0.035)
+      ball(weapon, '#4dd9ff', 0, 0.241, 0, 0.069)
+      ball(weapon, '#fff', 0.026, 0.27, 0.055, 0.014)
+    }
     const royal = crown(hat, role === 'k')
     royal.position.y -= 0.426
     ball(outfit, cloth, 0, 0.16, -0.09, 0.19, 0.17, 0.072)
@@ -57,7 +65,8 @@ export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: 
     }
     box(shield, gold, 0, 0, 0.034, 0.025, 0.137, 0.012)
     box(shield, gold, 0, 0.025, 0.034, 0.102, 0.025, 0.012)
-    const blade = group(outfit, 0.212, 0.182, 0.109)
+    const blade = weapon
+    blade.position.set(0.212, 0.182, 0.109)
     blade.rotation.z = -0.26
     disk(blade, shadow, 0, -0.04, 0, 0.021, 0.124)
     box(blade, gold, 0, 0.031, 0, 0.146, 0.027, 0.035)
@@ -80,10 +89,11 @@ export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: 
     ball(hat, gold, 0, 0.42, 0, 0.04)
     for (const s of [-1, 1])
       box(hat, shadow, 0, 0.299, 0.066 * s, 0.026, 0.165, 0.023).rotation.set(-s * 0.48, 0, -0.4)
-    disk(outfit, gold, 0.227, 0.248, 0.06, 0.016, 0.48)
+    weapon.position.set(0.227, 0.248, 0.06)
+    disk(weapon, gold, 0, 0, 0, 0.016, 0.48)
     for (let i = 0; i < 11; i++) {
       const a = i * 0.49
-      ball(outfit, gold, 0.274 - 0.047 * Math.cos(a), 0.483 + 0.048 * Math.sin(a), 0.06, 0.019)
+      ball(weapon, gold, 0.047 - 0.047 * Math.cos(a), 0.235 + 0.048 * Math.sin(a), 0, 0.019)
     }
   } else {
     disk(outfit, cloth, 0, 0.248, 0, 0.102, 0.056)
@@ -94,4 +104,5 @@ export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: 
     bake(hat)
   }
   bake(outfit)
+  return bake(weapon)
 }

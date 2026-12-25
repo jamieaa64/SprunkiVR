@@ -22,7 +22,7 @@ export function cityZoom(
   tools.before(panel)
   const center = vec(),
     renderedCenter = vec()
-  let chess = false
+  let chess = false, homeYaw = 0
   let zoom = 1,
     yaw = 0,
     tilt = 0,
@@ -31,7 +31,8 @@ export function cityZoom(
     horizontal = vec(1, 0, 0)
   function reset() {
     center.set(0, 0, 0)
-    yaw = tilt = 0
+    yaw = homeYaw
+    tilt = 0
     setZoom(1)
   }
   function pan(delta: T.Vector3) {
@@ -314,6 +315,13 @@ export function cityZoom(
   }
   return {
     show,
+    homeAngle(angle: number) {
+      homeYaw = yaw = angle
+    },
+    showPad(enabled: boolean) {
+      panel.classList.toggle('camera-off', !enabled)
+      if (!enabled) toggleCamera(false)
+    },
     get yaw() { return yaw },
     frame,
     pan,
@@ -340,6 +348,8 @@ export function cityZoom(
     touch,
     cancel,
     stop() {
+      homeYaw = 0
+      panel.classList.remove('camera-off')
       show(false)
       minimum = 1
       reset()

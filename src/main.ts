@@ -186,7 +186,7 @@ async function start() {
     const cast = selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection)
-    const sky = games.select(mode, who, cast, career)
+    const sky = games.select(mode, who, cast, career, menu.phaseAllowed)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog
@@ -283,7 +283,7 @@ async function start() {
       room.role === 'guest' &&
       ((m.mode === 'simon' && (m.hero === 'oren' || m.hero === 'pinki')) ||
         ((m.hero === 'J' || m.hero === 'E') &&
-          (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'rail' || m.mode === 'vanilla' || m.mode === 'dino')))
+          (m.mode === 'chess' || m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'rail' || m.mode === 'vanilla' || m.mode === 'dino')))
     ) {
       const mask = m.mode === 'dino' || m.pack === 'dino' ? 2 : m.pack === 'mixed' ? 3 : 1
       menu.follow(m.mode, m.hero, m.enabled === true, mask)
