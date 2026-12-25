@@ -34,7 +34,7 @@ function synth(ctx: AudioContext, part: number) {
   return buffer
 }
 
-async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = false) {
+export async function loadPart(ctx: AudioContext, index: number, night: boolean, oc = false) {
   const duration = night ? nightPhrase : phrase
   const url = (take: number) => {
     const path = soundURL(band[index].id, take, night)
@@ -240,6 +240,8 @@ export class Band {
     this.night = night
   }
 
+  get effectsOutput() { return this.master }
+
   // Short, local arcade effects share the music stage's audio context and mute button.
   chime(hz: number, end = hz * 1.5, length = 0.12) {
     const ctx = this.ctx
@@ -255,6 +257,29 @@ export class Band {
     osc.connect(gain).connect(this.master!)
     osc.start()
     osc.stop(now + length)
+  }
+
+  // A sustained two-note horn through the same mute and output as the band.
+  horn(hz: number, whistle: boolean) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const now = ctx.currentTime
+    const voices = [1, whistle ? 1.49 : 1.19].map((ratio) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain()
+      osc.type = whistle ? 'sine' : 'triangle'
+      osc.frequency.setValueAtTime(hz * ratio * 0.92, now)
+      osc.frequency.linearRampToValueAtTime(hz * ratio, now + 0.06)
+      osc.frequency.linearRampToValueAtTime(hz * ratio * 0.965, now + 0.57)
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(0.065, now + 0.043)
+      gain.gain.setValueAtTime(0.052, now + 0.36)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.63)
+      osc.connect(gain).connect(this.master!)
+      osc.start()
+      osc.stop(now + 0.64)
+      return osc
+    })
+    return () => voices.forEach((voice) => voice.stop())
   }
 
   crunch() {

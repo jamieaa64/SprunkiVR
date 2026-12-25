@@ -83,6 +83,65 @@ try {
     )
     feedback.clear()
     check(table.children.length === count, 'outline removed')
+
+    // Press the Metro's rear coach. A following steam train reaches the
+    // exact same spot while the finger stays still.
+    const { city } = await import('/src/arcade/city.ts')
+    const { cityZoom } = await import('/src/arcade/city-zoom.ts')
+    const { town, index } = await import('/src/arcade/town.mjs')
+    const { resources } = await import('/src/characters/resources.ts')
+    const saved = town().save()
+    saved.units = [
+      { kind: 'track', at: index(2, 9), style: 'steam' },
+      { kind: 'track', at: index(5, 9), style: 'metro' },
+    ]
+    const book = {
+      city: () => ({ load: () => saved, save: () => true }),
+      current: { cityNames: false },
+      collect() {},
+    }
+    const zoom = cityZoom(
+      document.createElement('div'),
+      new T.PerspectiveCamera(),
+      (_, ray, down) => map.point(ray, down),
+      () => map.release(),
+    )
+    const map = city({ book, pack: resources('sprunki'), sound() {} }, zoom)
+    const tick = () => map.update(1 / 60, { x: 0, z: 0 })
+    zoom.show(true)
+    tick()
+    const ray = new T.Ray(new T.Vector3(-3, 4, 4), new T.Vector3(0, -1, 0))
+    const touch = (type, pointerId) => zoom.touch(
+      new PointerEvent(type, { pointerId, pointerType: 'touch' }),
+      ray,
+      type === 'pointerdown' ? map.cityInput.touchHold(ray) : undefined,
+    )
+    touch('pointerdown', 1)
+    check(map.status().includes('Hold to drive Metro'), 'lock the coach immediately on touch')
+    touch('pointerdown', 2)
+    touch('pointercancel', 1)
+    touch('pointercancel', 2)
+    check(!map.status().includes('Hold to drive'), 'pinching cancels train entry')
+    map.point(ray, true)
+    map.point(new T.Ray(new T.Vector3(-2, 4, 4), ray.direction), false)
+    check(!map.status().includes('Hold to drive'), 'a deliberate drag cancels boarding')
+    map.release()
+    const coach = map.cityInput.target(ray)
+    touch('pointerdown', 3)
+    for (let i = 0; i < 49; i++) tick()
+    const other = map.cityInput.target(ray)
+    check(coach && other && other !== coach, 'another train has reached the original press')
+    map.point(ray, false)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    tick()
+    touch('pointerup', 3)
+    check(/Train ride.*Metro/.test(map.status()), 'board the original Metro after it moves')
+    map.action('exit')
+    map.point(ray, true)
+    check(map.status().includes('Hold to drive Steam'), 'a fresh press now selects the steam engine')
+    map.release()
+    zoom.stop()
+    map.close()
   })
 
   await page.click('#other')

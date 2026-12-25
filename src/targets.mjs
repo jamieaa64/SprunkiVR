@@ -1,3 +1,4 @@
+import { samplesFor, timbres } from './arcade/rail-timbres.mjs'
 import { band, cast, soundURL } from './characters/catalog.mjs'
 import { greetings, cityGestures } from './characters/actions/social.mjs'
 
@@ -120,6 +121,36 @@ export const targets = /** @type {const} */ ({
       test: 'city',
     },
   },
+  rail: {
+    name: 'Sprunki Rail',
+    players: heroes,
+    covers: ['rail', ...heroes],
+    music: { day: true },
+    pack: 'equipped',
+    guide: describe && {
+      kind: 'Train simulator',
+      animations: [...greetings, 'talk'],
+      intro: 'Ride the Valley Line to Starfish Bay or head underground at Sprunki Central for Crystal Caverns.',
+      detail:
+        'Choose J or E. Ride solo or share the train with a friend. Tap the robot on the dashboard to call a driver. Tap a station on the map to hop off. Select the cab door to drive, close the doors and push the lever forward. Open the line map to choose Pine Hollow or Millbrook.',
+      source: 'arcade/rail.ts',
+      test: 'rail',
+    },
+  },
+  chess: {
+    name: 'Sprunki Chess',
+    players: heroes,
+    covers: ['chess', ...heroes],
+    pack: 'sprunki',
+    guide: describe && {
+      kind: 'Board game',
+      visitors: true,
+      intro: 'Choose your knights and take on the computer or a friend on the same board.',
+      detail: 'Lift a piece and aim at a blue marker. Watch the duel when you capture a rival.',
+      source: 'arcade/chess.ts',
+      test: 'chess',
+    },
+  },
   bakery: {
     name: 'Bakery',
     covers: [],
@@ -149,6 +180,8 @@ export function recordings(id) {
       for (const take of [0, 1]) files.push(soundURL(person.id, take, night).slice(2))
     }
   }
+  if (id === 'rail' || id === 'all')
+    for (const effect of new Set(Object.values(timbres).flatMap(samplesFor))) files.push('rail/' + effect + '.wav')
   return files
 }
 
@@ -156,6 +189,7 @@ export function includesAsset(id, file) {
   const target = targets[id]
   if (file.startsWith('oc-deluxe/'))
     return id === 'all' && /^oc-deluxe\/(?:[1-9]|1\d|2[1-9]|3\d|4[0-5])\.webp$/.test(file)
+  if (file === 'covers/oc-deluxe.webp') return id === 'all'
   if (file.startsWith('covers/'))
     return (id === 'all' ? Object.values(targets) : [target]).some((game) =>
       game.covers.some((name) => file === 'covers/' + name + '.webp'),
@@ -163,6 +197,8 @@ export function includesAsset(id, file) {
   if (file.endsWith('.wav')) return recordings(id).includes(file)
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
+    ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
+    ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
     file === 'licences/three.txt' ||
     file === 'licences/fredoka.txt' ||
     file === 'band/available' ||

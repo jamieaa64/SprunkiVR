@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { clamp, group, vec, type Parts } from './common'
+import { clamp, group, vec, type Hero } from './common'
 
-type Card = Parts['pack']['cards'][number]
+type Card = { name: string; color: string }
 type Plate = { material: T.SpriteMaterial; aspect: number }
 const above = new Map<Card, Plate>()
 const below = new Map<Card, Plate>()
@@ -53,6 +53,19 @@ function nameplate(card: Card, under: boolean) {
   const plate = { material: new T.SpriteMaterial({ map, depthWrite: false }), aspect: w / canvas.height }
   materials.set(card, plate)
   return plate
+}
+
+const passengers = {
+  E: { name: 'E', color: '#93dc53' },
+  J: { name: 'J', color: '#ffac40' },
+}
+export function passengerBadge(name: Hero) {
+  const { material, aspect } = nameplate(passengers[name], false)
+  const badge = new T.Sprite(material)
+  badge.name = 'Passenger ' + name
+  badge.scale.set(0.6 * aspect, 0.6, 1)
+  badge.visible = false
+  return badge
 }
 
 export function residentNames(world: T.Group, residents: { root: T.Group; body: T.Group }[]) {

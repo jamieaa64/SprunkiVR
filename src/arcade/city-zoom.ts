@@ -216,7 +216,7 @@ export function cityZoom(
     touches.clear()
   }
   window.addEventListener('resize', cancel)
-  function touch(e: PointerEvent, r: T.Ray, allowHold: boolean) {
+  function touch(e: PointerEvent, r: T.Ray, target?: 'train' | 'building' | 'grab') {
     if (panel.hidden || e.pointerType !== 'touch') return false
     const id = e.pointerId
     if (e.type === 'pointerdown') {
@@ -224,13 +224,14 @@ export function cityZoom(
       if (touches.size === 1) {
         moved = false
         startRay.copy(r)
-        // A hold can lift a resident or start building entry. Never place or
-        // erase on a timer while the second finger might still be arriving.
-        if (allowHold)
-          hold = window.setTimeout(() => {
-            drag = id
-            point(id, startRay, true)
-          }, 120)
+        const startHold = () => {
+          drag = id
+          point(id, startRay, true)
+        }
+        // Capture the moving train now. A second finger still cancels
+        // the ring via up() before anyone boards.
+        if (target === 'train') startHold()
+        else if (target) hold = window.setTimeout(startHold, 120)
       } else {
         clearTimeout(hold)
         tapUntil = touches.size === 2 && drag === undefined ? performance.now() + 280 : 0

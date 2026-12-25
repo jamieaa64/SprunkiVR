@@ -9,7 +9,6 @@ import vercel from './vercel.json' with { type: 'json' }
 // Apply production restrictions to local tablet/Quest builds as well.
 // Development uses Vite's own style injection and HMR WebSocket.
 const headers = Object.fromEntries(vercel.headers[0].headers.map(({ key, value }) => [key, value]))
-const allowedHosts = ['local.sprunkivr.org']
 
 export default defineConfig(async ({ command, isPreview, mode }) => {
   const hosted = !!(process.env.VERCEL || process.env.VERCEL_ENV)
@@ -20,7 +19,10 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
   // build without the dashboard server or its client files on disk.
   const pack = new URL('./.local-packs/oc-deluxe/pack.json', import.meta.url)
   const manifest = local && existsSync(pack) ? JSON.parse(readFileSync(pack, 'utf8')) : null
-  const files = new Set(manifest?.flatMap((c) => c.poses))
+  const files = new Set(manifest?.flatMap((c) => [
+    ...c.poses,
+    ...(c.motion ?? []).flatMap((phase) => phase?.frames.map((frame) => frame.file) ?? []),
+  ]))
   const assets = manifest && {
     name: 'review-pack-assets',
     configureServer(server) {
@@ -64,7 +66,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       'import.meta.env.SPRUNKI_FEATURE_PREVIEW': process.env.VERCEL_ENV === 'preview',
       ...(local ? { __OC_BANK__: JSON.stringify(ocBank()) } : {}),
       __OC_DELUXE__: JSON.stringify(
-        manifest?.map(({ poses, takes }) => ({ poses, takes })) ?? null,
+        manifest?.map(({ poses, takes, motion }) => ({ poses, takes, motion })) ?? null,
       ),
     },
     appType: 'mpa',
@@ -86,10 +88,9 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
         ],
       },
       strictPort: true,
-      allowedHosts,
       headers: { 'Permissions-Policy': headers['Permissions-Policy'] },
     },
-    preview: { headers, allowedHosts },
+    preview: { headers },
     build: { target: 'es2022' },
   }
 })

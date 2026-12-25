@@ -1,6 +1,20 @@
 # Working with character packs
 
-Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The preview starts silently. In OC Deluxe, playing a take synchronises the 3D performance to that recording. Pause holds the current pose and Compare shows the resting pose. Neither stops the sound. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The preview starts silently. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+
+## Compare OC Deluxe animations
+
+Choose **Play with sound** to start the game’s two-phrase loop. **Pause** or drag the timeline to hold the picture and silence the recording. **Play with sound** resumes from there. **Still poses** resets to the resting pose. The separate audio buttons play individual takes.
+
+With the reviewed project imported, ▶ marks performers with distinct Scratch frames in the selected phase. Both views follow the same audio clock. The Scratch view uses costume changes and waits from the project, independent of the 3D choreography. Try **Moch** or **Ballsy**. Some scripts refer to missing or identical costumes. For example, Semi Hemi has only a resting costume for each phase in this file. Use the timeline to check her 3D turns against the recording.
+
+## Play a local Scratch project
+
+In **Character packs**, select a 3D character and choose **Open .sb3**. Pick a trusted Scratch 3 file on your device. After it loads, press **⚑ Start** and use the project’s own controls. You can switch characters and phases while the project keeps running. On small screens the stage sits below the model.
+
+The two players have independent clocks. The Scratch player’s **Mute** button silences Scratch while you play a 3D take. **Stop** stops the project scripts. **Close project** releases the file and restores the character comparison. Leaving the character and visitor pages also closes the project.
+
+The development dashboard runs [TurboWarp Scaffolding](https://github.com/TurboWarp/scaffolding) in a sandbox. The file stays in the browser tab. The player works offline with built-in blocks and local media. Projects that need external extensions, cloud data or hardware may behave differently.
 
 ## Where the data lives
 
@@ -31,6 +45,8 @@ For optional costume comparisons, run `python3 scripts/import-oc-deluxe.py "Spru
 To regenerate the playable assets after importing, run `npm run oc:encode` with Chrome and FFmpeg installed. Review the updated bank, MP3s and WebP icons together. Keep the project archive and `.local-packs/` out of Git.
 
 ## Using a performer
+
+The launcher calls `preparePacks(mask)` alongside the game import. This loads the dinosaur and OC Deluxe models only when the chosen cast uses them. Tools that create models directly must await `preparePacks` with the relevant [pack flags](../src/characters/lineup.mjs) first. Vanilla models are always ready. Regenerate the [OC Deluxe cover](../public/covers/oc-deluxe.webp) with `node scripts/arcade-portraits.mjs --oc-only` after changing its models.
 
 From a game under `src/arcade`, use the same factory as the dashboard.
 

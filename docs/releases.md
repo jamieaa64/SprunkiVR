@@ -4,7 +4,7 @@ For the public website, follow the [hosting guide](hosting.md). For itch.io, bui
 
 ## Build a ZIP
 
-Install Node.js 22.12 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release.
+Install Node.js 22.12 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release. A source archive can build a ZIP, but its record shows **Source archive** and has no Git revision or change tracking.
 
 To package just the decorating counter, run
 
@@ -88,6 +88,8 @@ npm run test:releases
 npm run test:hosts
 npm run test:hosted-build
 ```
+
+The launcher has two project budgets in [the startup test](../tests/startup.mjs). Initial JavaScript must stay below 950,000 bytes raw and 315,000 bytes gzipped. Check which files the picker actually requests and defer optional game or character code first. If useful shared code still needs more space, explicitly recommend a budget increase before changing a limit. Include the measured sizes, the current and proposed limits, and the effect on cold startup. Keep the limits in place until the change is agreed.
 
 The startup test measures five fresh Chrome contexts at 10 Mbps with 50 ms latency. It records the second animation frame after the picker becomes visible, checks JavaScript sizes and counts initial SVG and audio requests. The release test opens each extracted ZIP under a subdirectory. The dashboard test runs the CLI in an isolated release folder, downloads its ZIP and checks the local upload log. The hosted build test builds a temporary copy with the dashboard and ZIP scripts physically absent. None contacts itch.io.
 

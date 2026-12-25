@@ -1,46 +1,44 @@
 import assert from 'node:assert/strict'
-import { preview } from 'vite'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build, preview } from 'vite'
 import { chromium } from 'playwright'
 import { questControls, questRuntime } from './quest-controls.mjs'
-import vercel from '../vercel.json' with { type: 'json' }
-
-// Exercise the built game under the real hostnames without contacting public DNS.
-const dev = 'staging.sprunkivr.org'
-const publicSites = ['sprunkivr.org', 'dev.sprunkivr.org.example']
-const server = await preview({
-  preview: {
-    host: '127.0.0.1',
-    port: 4193,
-    allowedHosts: [dev, ...publicSites, 'local.sprunkivr.org.example'],
-  },
-})
+// Exercise a fork with unrelated public and preview names on loopback.
+const dev = 'branch.preview.example'
+const publicSites = ['games.example', 'branch.preview.example.attacker.test']
+const outDir = await mkdtemp(join(tmpdir(), 'sprunki-hostnames-'))
+const previewOptions = { host: '127.0.0.1', allowedHosts: [dev, ...publicSites] }
+const server = await preview({ preview: { ...previewOptions, port: 4193 } })
 const port = new URL(server.resolvedUrls.local[0]).port
+await build({
+  logLevel: 'error',
+  build: { outDir, emptyOutDir: true },
+  define: { 'import.meta.env.SPRUNKI_FEATURE_PREVIEW': true },
+})
+const feature = await preview({ build: { outDir }, preview: { ...previewOptions, port: 4194 } })
+const featurePort = new URL(feature.resolvedUrls.local[0]).port
 const browser = await chromium.launch({
   channel: 'chrome',
   args: [
     '--enable-unsafe-swiftshader',
     '--no-proxy-server',
     '--host-resolver-rules=MAP * 127.0.0.1',
-    '--unsafely-treat-insecure-origin-as-secure=http://' + dev + ':' + port,
+    '--unsafely-treat-insecure-origin-as-secure=http://' + dev + ':' + featurePort,
   ],
 })
 try {
-  const robots = vercel.headers.filter((rule) =>
-    rule.headers.some((h) => h.key === 'X-Robots-Tag' && h.value.includes('noindex')),
-  )
-  assert.equal(robots.length, 2)
-  assert.equal(robots[1].has[0].value, 'dev.sprunkivr.org')
-  assert.deepEqual(robots[0].has, [{ type: 'host', value: dev }])
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(10000)
   await page.addInitScript({ content: questRuntime })
-  const visit = async (host, path = '/') => {
-    const response = await page.goto('http://' + host + ':' + port + path)
+  const visit = async (host, path = '/', target = port) => {
+    const response = await page.goto('http://' + host + ':' + target + path)
     assert.equal(response.status(), 200)
   }
-  for (const host of [...publicSites, 'local.sprunkivr.org.example']) {
+  for (const host of [...publicSites, dev]) {
     await visit(host, '/?dev=1&host=' + dev)
     await page.waitForSelector('#vanilla')
     assert.equal(await page.isVisible('#says aside'), false)
@@ -50,16 +48,8 @@ try {
     await page.tap('#settings-back')
     assert.equal(await page.isVisible('.studio-link'), false)
   }
-  assert.deepEqual(vercel.redirects, [
-    {
-      source: '/:path*',
-      has: [{ type: 'host', value: 'local.sprunkivr.org' }],
-      destination: 'https://192.168.0.250:4443/:path*',
-      permanent: false,
-    },
-  ])
-  for (const host of ['local.sprunkivr.org', dev]) {
-    await visit(host)
+  for (const host of ['games.example', dev]) {
+    await visit(host, '/', featurePort)
     await page.waitForSelector('#vanilla')
     assert.equal(await page.isVisible('#says aside'), false)
     await page.tap('#settings')
@@ -106,9 +96,11 @@ try {
   assert.equal(await page.getAttribute('body', 'data-game'), 'studio')
   assert.deepEqual(errors, [])
   console.log(
-    'Staging hostname, code-free phone and Quest re-entry, recording defaults and regular hosts passed',
+    'Independent preview build, code-free phone and Quest re-entry, recording defaults and regular hosts passed',
   )
 } finally {
   await browser.close()
   await server.close()
+  await feature.close()
+  await rm(outDir, { recursive: true, force: true })
 }

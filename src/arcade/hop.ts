@@ -25,6 +25,7 @@ import {
 import { friendsMeadow, meadowCamera, meadowExit } from './hop-meadow'
 import { floorAt, moveRunner } from './hop-terrain.mjs'
 import { hopLand } from './hop-land'
+export { duo } from './duo'
 
 // Keep rescue bits and co-op slots stable. Only the lookup of each
 // character changes, including its recording, foil and meadow figure.

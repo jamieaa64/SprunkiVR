@@ -1,6 +1,7 @@
 import { flushTime } from './bathroom'
 import {
   clips,
+  golf,
   melody,
   heartbeats,
   lapTimes,
@@ -31,6 +32,19 @@ function beats(name: string, ...notes: [number, number, number, number?][]): Tun
 }
 const bars = [392, 440, 523, 587, 659, 784]
 export const tunes: Record<string, Tune> = {
+  'play golf': [
+    [golf.hit - 0.22, 110, 580, 0.22],
+    [golf.hit, 1320, 350, 0.09],
+    [golf.hit + 0.08, 520, 1150, 0.65],
+    [golf.land - 0.71, 1150, 440, 0.7],
+    [golf.land, 340, 165, 0.1],
+    [golf.bounce, 255, 128, 0.07],
+    [golf.drop, 720, 225, 0.12],
+    [golf.drop + 0.12, 330, 740, 0.14],
+    [golf.jump, 523, 659, 0.13],
+    [golf.jump + 0.13, 659, 784, 0.13],
+    [golf.jump + 0.26, 784, 1046, 0.32],
+  ],
   Earthquake: [
     ...quakeSteps.slice(1).flatMap((at, i): Tune => {
       const end = quakeSteps[i + 2] ?? quakeFall

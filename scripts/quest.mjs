@@ -37,7 +37,7 @@ x509_extensions = ext
 [dn]
 CN = ${host}
 [ext]
-subjectAltName = IP:${host},DNS:local.sprunkivr.org
+subjectAltName = IP:${host}
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature,keyEncipherment
 extendedKeyUsage = serverAuth
@@ -55,5 +55,4 @@ const server = dev
   ? await (await createServer({ server: network })).listen()
   : await preview({ preview: network })
 server.printUrls()
-if (host === '192.168.0.250') console.log('Quest bookmark: https://local.sprunkivr.org/')
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)

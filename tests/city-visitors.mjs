@@ -31,10 +31,11 @@ try {
       (_, r, down) => map.point(r, down),
       () => map.release(),
     )
-    const map = city({ pack: resources('sprunki'), book, sound() {} }, zoom)
+    const start = () => city({ pack: resources('sprunki'), book, sound() {} }, zoom)
+    let map = start()
     zoom.show(true)
     const touch = (type, clientX, ray) =>
-      zoom.touch(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX }), ray, true)
+      zoom.touch(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX }), ray, 'grab')
     const step = (n) => {
       for (let i = 0; i < n; i++) map.update(1 / 60, { x: 0, z: 0 })
     }
@@ -44,6 +45,56 @@ try {
       return new Ray(eye, target.clone().sub(eye).normalize())
     }
     const hand = (x, z, height = 6) => new Ray(new Vector3(x, height, z), new Vector3(0, -1, 0))
+    step(1)
+    // Use the ordinary pointer on the engine and a tracked ray on a coach.
+    const badge = (name) => map.world.getObjectByName('Passenger ' + name)
+    const board = (name, ray) => {
+      const from = find(name)
+      map.point(screen(from.clone().add(new Vector3(0, 0.45, 0))), true)
+      map.point(ray, false)
+      if (!map.status().includes(name + ' · Release to board')) throw Error(map.status())
+      map.release()
+      step(1)
+    }
+    board('E', screen(new Vector3(-4, 0.4, 4)))
+    board('J', hand(-5, 4))
+    step(30)
+    const together = badge('E').visible && badge('J').visible &&
+      find('E').x > -3.5 && Math.abs(find('E').x - find('J').x - 1) < 0.01
+    const letter = screen(badge('E').position)
+    if (map.cityInput.target(letter) !== badge('E')) throw Error('E badge is not selectable')
+    const pinch = (type, pointerId) => zoom.touch(
+      new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: pointerId * 80 }),
+      letter,
+      type === 'pointerdown' ? map.cityInput.touchHold(letter) : undefined,
+    )
+    pinch('pointerdown', 1)
+    pinch('pointerdown', 2)
+    pinch('pointercancel', 1)
+    pinch('pointercancel', 2)
+    step(1)
+    const pinchKeptSeat = badge('E').visible && badge('J').visible
+    map.point(letter, true)
+    const liftedOut = map.status().startsWith('E · Release')
+    map.point(hand(2, 2), false)
+    map.release()
+    step(3)
+    const separate = !badge('E').visible && badge('J').visible && find('E').x === 2
+    board('E', hand(find('J').x + 1, 4))
+    map.action('grab')
+    map.point(hand(find('J').x, 4), true)
+    const grabbedCoach = map.status().startsWith('J · Release')
+    map.point(hand(1, 2), false)
+    map.release()
+    step(2)
+    board('J', hand(find('E').x - 1, 4))
+    step(205)
+    const platform = ['J', 'E'].every((id) => !badge(id).visible &&
+      find(id).distanceTo(new Vector3(0, 0.08, 3.24)) < 0.35)
+    step(130)
+    const exploring = ['J', 'E'].every((id) => find(id).z < 3)
+    map.close()
+    map = start()
     step(1)
     const e = find('E'),
       j = find('J'),
@@ -86,6 +137,13 @@ try {
     touch('pointerup', 180, target)
     step(360)
     return {
+      together,
+      pinchKeptSeat,
+      liftedOut,
+      separate,
+      grabbedCoach,
+      platform,
+      exploring,
       heldE,
       heldJ,
       repeat,

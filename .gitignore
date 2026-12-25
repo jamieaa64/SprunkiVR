@@ -6,9 +6,11 @@ dist/
 *.sb3
 *.wav
 .env*
+!.env.example
 !public/band/*.wav
 .vercel/
 !public/phase2/*.wav
+!public/rail/*.wav
 *.zip
 .releases/
 audio/*.tmp

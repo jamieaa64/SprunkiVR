@@ -1,14 +1,33 @@
 import * as T from 'three'
 import { createSprunki, createFigure, freeze } from './index'
-import { dinosaur } from './dinosaur'
-import { meteorRig } from './meteor'
 import { packs } from './packs.mjs'
-import { deluxe, deluxeFigure } from './deluxe'
+import { deluxe, deluxeFigure, prepareDeluxe } from './deluxe'
 import { lineup, packFlags } from './lineup.mjs'
 
 export type Pack = keyof typeof packs
 export type CastPack = keyof typeof packFlags
 type Rig = ReturnType<typeof createSprunki>
+let dinosaurs: typeof import('./dinosaur') | undefined
+
+async function prepareDinosaurs() {
+  // Standalone tools may load this module without the launcher's build constants.
+  if (typeof __GAME__ !== 'undefined' && (__GAME__ === 'vanilla' || __GAME__ === 'simon')) return
+  dinosaurs ??= await import('./dinosaur')
+}
+
+// Keep model construction synchronous once a game starts, including mixed casts.
+export async function preparePacks(mask: number) {
+  await Promise.all([
+    mask & packFlags.dino ? prepareDinosaurs() : undefined,
+    mask & packFlags['oc-deluxe'] ? prepareDeluxe() : undefined,
+  ])
+}
+
+export function dinosaurModels() {
+  if (!dinosaurs) throw Error('Dinosaur models unavailable')
+  return dinosaurs
+}
+
 const statues = new Map<string, T.Group>()
 const localCards = deluxe?.map(({ number, name, color, part }, index) => ({
   id: 'oc-' + number,
@@ -43,8 +62,9 @@ export function resources(key: CastPack, selection?: ReturnType<typeof card>[], 
     const { pack, index, id } = cards[i]
     if (pack === 'oc-deluxe' && deluxe) return deluxeFigure(deluxe[index], night)
     if (pack === 'sprunki') return createSprunki(id, night ? 2 : 1)
-    if (index === bossIndex) return meteorRig()
-    return dinosaur(index, false, night)
+    const models = dinosaurModels()
+    if (index === bossIndex) return models.meteorRig()
+    return models.dinosaur(index, false, night)
   }
   function figure(i: number) {
     const { pack, id } = cards[i]

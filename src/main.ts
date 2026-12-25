@@ -21,9 +21,8 @@ import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { deluxe, type DeluxeCard } from './characters/deluxe'
 import { spot, packId } from './characters/packs.mjs'
-import { resources, gameCast } from './characters/resources'
+import { resources, gameCast, dinosaurModels } from './characters/resources'
 import type { moonlight } from './moonlight'
-import { dinosaurGarden } from './characters/dinosaur'
 import { soundModes } from './characters/dinosaurs.mjs'
 import { synthCast } from './characters/catalog.mjs'
 import { releaseMotion, type Velocity } from './physics.mjs'
@@ -127,7 +126,8 @@ async function start() {
     },
     receive,
   })
-  const games = arcade(scene, camera, {
+  const games = arcade(scene, camera, renderer, {
+    xr: renderer.xr,
     book,
     room,
     band,
@@ -140,6 +140,10 @@ async function start() {
     () => {
       shared.reset()
       games.stop()
+      if (camera.far !== 80) {
+        camera.far = 80
+        camera.updateProjectionMatrix()
+      }
       band.releaseTracks()
       releaseGraphics(scene, ...players.flatMap((player) => player.releaseModels()))
       scene.background = stageBackground
@@ -166,7 +170,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, career = false) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -182,10 +186,10 @@ async function start() {
     const cast = selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection)
-    const sky = games.select(mode, who, cast)
+    const sky = games.select(mode, who, cast, career)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
-    scene.fog = sky ? null : stageFog
+    scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog
     view.reset()
     layout()
   }
@@ -223,7 +227,7 @@ async function start() {
     if (!full || on === dino) return
     switchPhase(false)
     dino = on
-    if (on) garden ??= dinosaurGarden(walkers.bank)
+    if (on) garden ??= dinosaurModels().dinosaurGarden(walkers.bank)
     if (garden) garden.visible = on
     hovered = home
     players.forEach((player, i) => {
@@ -279,7 +283,7 @@ async function start() {
       room.role === 'guest' &&
       ((m.mode === 'simon' && (m.hero === 'oren' || m.hero === 'pinki')) ||
         ((m.hero === 'J' || m.hero === 'E') &&
-          (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'vanilla' || m.mode === 'dino')))
+          (m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'rail' || m.mode === 'vanilla' || m.mode === 'dino')))
     ) {
       const mask = m.mode === 'dino' || m.pack === 'dino' ? 2 : m.pack === 'mixed' ? 3 : 1
       menu.follow(m.mode, m.hero, m.enabled === true, mask)
@@ -709,6 +713,7 @@ async function start() {
   }
   function release(id: Control, ray: T.Ray) {
     if (games.active) {
+      if (games.mode === 'chess') games.point(id, ray, false)
       games.up(id)
       return
     }
@@ -738,11 +743,14 @@ async function start() {
     canvas.style.cursor = 'default'
     refresh()
   }
+  let lookPointer: number | undefined
   let lastX = 0,
     lastY = 0
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || renderer.xr.isPresenting) return
-    if (e.isPrimary) {
+    // The first finger can be holding the walking stick outside the canvas.
+    if (lookPointer === undefined) {
+      lookPointer = e.pointerId
       lastX = e.clientX
       lastY = e.clientY
     }
@@ -754,11 +762,14 @@ async function start() {
     if (renderer.xr.isPresenting) return
     const ray = mouseRay(e)
     if (games.cityTouch(e, ray)) return
-    if (games.active && e.isPrimary && canvas.hasPointerCapture(e.pointerId)) {
-      games.pan(
+    if (games.active && lookPointer === e.pointerId && canvas.hasPointerCapture(e.pointerId)) {
+      const swiping = e.pointerType === 'touch' && games.railSwipe(e.pointerId, e.clientX - lastX, e.clientY - lastY)
+      if (!swiping) games.pan(
         e.pointerId,
         (e.clientX - lastX) / canvas.clientWidth,
         (e.clientY - lastY) / canvas.clientHeight,
+        lastX / canvas.clientWidth,
+        lastY / canvas.clientHeight,
       )
       lastX = e.clientX
       lastY = e.clientY
@@ -768,14 +779,19 @@ async function start() {
   canvas.onpointerup = (e) => {
     if (renderer.xr.isPresenting) return
     const ray = mouseRay(e)
+    // A fast swipe can finish between the last two pointermove events.
+    if (e.pointerType === 'touch' && lookPointer === e.pointerId && (lastX !== e.clientX || lastY !== e.clientY))
+      games.railSwipe(e.pointerId, e.clientX - lastX, e.clientY - lastY)
     if (!games.cityTouch(e, ray)) release(e.pointerId, ray)
   }
   canvas.onlostpointercapture = (e) => {
+    if (lookPointer === e.pointerId) lookPointer = undefined
+    if (games.mode === 'rail' || games.mode === 'chess') games.up(e.pointerId, true)
     if (e.pointerType === 'touch') games.cityTouch(e, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {
     if (games.cityTouch(e, mouseRay(e))) return
-    games.up(e.pointerId)
+    games.up(e.pointerId, true)
     if (drag?.id === e.pointerId) cancel()
   }
   canvas.onpointerleave = () => {

@@ -102,6 +102,7 @@ export function gameAssets(target = 'all', includeOC = target === 'all') {
         const path = join(entry.parentPath, entry.name)
         const fileName = path.slice('public/'.length).replaceAll('\\', '/')
         if (!includesAsset(target, fileName)) continue
+        if (!includeOC && fileName === 'covers/oc-deluxe.webp') continue
         if (fileName.startsWith('oc-deluxe/') && !icons.delete(fileName)) continue
         this.emitFile({ type: 'asset', fileName, source: await readFile(path) })
       }

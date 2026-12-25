@@ -3107,5 +3107,31 @@
     "related": [
       "tardy"
     ]
+  },
+  {
+    "id": 153,
+    "name": "play golf",
+    "group": "Sports",
+    "duration": 8,
+    "description": "A hole in one",
+    "purpose": "Hit a golf ball into the cup and celebrate",
+    "action": "Lines up a shot, swings a club and watches the ball soar. It bounces on the green, rolls to the lip and drops into the hole. The golfer beams and jumps with both hands up.",
+    "synonyms": [
+      "golf",
+      "golf swing",
+      "golfing",
+      "go golfing",
+      "play mini golf",
+      "mini golf",
+      "play crazy golf",
+      "hit a golf ball",
+      "hit the golf ball",
+      "tee off",
+      "putt",
+      "hole in one"
+    ],
+    "related": [
+      "birdie"
+    ]
   }
 ]

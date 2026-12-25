@@ -18,6 +18,7 @@ try {
   await page.addInitScript({ content: readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') })
   await page.addInitScript(() => {
     const quest = new IWER.XRDevice(IWER.metaQuest3)
+    quest.stereoEnabled = true
     quest.installRuntime({ forceInstall: true })
     window.lookDown = (angle) => quest.quaternion.set(Math.sin(-angle / 2), 0, 0, Math.cos(-angle / 2))
     lookDown(0.448)
@@ -129,6 +130,8 @@ try {
       await page.dblclick('#tool-auto')
       await click('tool-ride')
       await click('tool-rideTrain')
+      await page.mouse.click(447, 522)
+      await page.waitForSelector('#tool-exit', { state: 'attached' })
       await enter('Train ride')
     }
     await click('games')

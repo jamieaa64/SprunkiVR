@@ -33,6 +33,8 @@ try {
     'dev/dashboard.html',
     'dev/originals/oren.svg',
     'dev/characters.js',
+    'dev/scratch.js',
+    'dev/scratch-player.html',
     'dev/preview.js',
   ])
     assert.equal((await fetch(release + path)).status, 404)
@@ -315,6 +317,7 @@ try {
   await tools.waitForSelector('#audition button:has-text("Blend")')
   await tools.click('#audition button:has-text("Calls")')
   await tools.waitForSelector('#audition button:has-text("Stop")')
+  await checkScratchPlayer(tools)
   await tools.click('nav a[href="#visitors"]')
   await tools.waitForSelector('#audition small')
   assert.equal(await tools.locator('#cast a').count(), 3)
@@ -375,4 +378,76 @@ try {
   await built.close()
   rmSync(folder, { recursive: true, force: true })
   rmSync(requestFolder, { recursive: true, force: true })
+}
+
+// Build a tiny self-contained .sb3 in the disposable test directory. The
+// question appears only when the green flag actually runs Scratch blocks.
+async function checkScratchPlayer(page) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360"></svg>'
+  const id = '0123456789abcdef0123456789abcdef'
+  const stage = {
+    isStage: true, name: 'Stage', variables: {}, lists: {}, broadcasts: {}, comments: {},
+    blocks: {
+      start: {
+        opcode: 'event_whenflagclicked', next: 'ask', parent: null, topLevel: true,
+        inputs: {}, fields: {}, shadow: false, x: 10, y: 10,
+      },
+      ask: {
+        opcode: 'sensing_askandwait', next: null, parent: 'start', topLevel: false,
+        inputs: { QUESTION: [1, [10, 'Ready to compare?']] }, fields: {}, shadow: false,
+      },
+    },
+    currentCostume: 0, sounds: [], volume: 100, layerOrder: 0, tempo: 60,
+    costumes: [{
+      name: 'blank', assetId: id, md5ext: id + '.svg', dataFormat: 'svg',
+      rotationCenterX: 240, rotationCenterY: 180, bitmapResolution: 1,
+    }],
+  }
+  const project = { targets: [stage], monitors: [], extensions: [], meta: { semver: '3.0.0' } }
+  writeFileSync(join(folder, 'project.json'), JSON.stringify(project))
+  writeFileSync(join(folder, id + '.svg'), svg)
+  const buffer = execFileSync('zip', ['-q', '-', 'project.json', id + '.svg'], { cwd: folder })
+  const input = page.locator('#scratch-file')
+  const player = page.frameLocator('#scratch-stage iframe')
+  const frame = page.locator('#scratch-stage iframe')
+  const badRequests = []
+  const inspect = (request) => {
+    const link = new URL(request.url())
+    if (/^https?:$/.test(link.protocol) &&
+        (link.origin !== new URL(page.url()).origin || request.method() !== 'GET'))
+      badRequests.push(link.pathname)
+  }
+  page.on('request', inspect)
+  const name = 'test.sb3'
+  const mimeType = 'application/zip'
+  await input.setInputFiles({ name, mimeType, buffer: Buffer.from('broken') })
+  await player.getByText(/Could not open/).waitFor()
+  await input.setInputFiles({ name, mimeType, buffer })
+  await player.locator('#flag:enabled').waitFor()
+  assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts')
+  assert.equal(await page.isVisible('#artwork'), false)
+  const model = await page.locator('#model').boundingBox()
+  assert.ok((await frame.boundingBox()).x >= model.x + model.width)
+  await player.locator('#flag').click()
+  await player.getByText('Ready to compare?').waitFor()
+  await player.locator('#mute').click()
+  await page.click('#phases a:last-child')
+  await player.getByText('Ready to compare?').waitFor()
+  assert.equal(await player.locator('#mute').innerText(), 'Unmute')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const phone = await page.locator('#model').boundingBox()
+  const below = await frame.boundingBox()
+  assert.ok(below.y >= phone.y + phone.height && below.x + below.width <= 390)
+  await player.locator('#stop').click()
+  await player.getByText('Ready to compare?').waitFor({ state: 'hidden' })
+  await page.click('#scratch-close')
+  assert.equal(await frame.count(), 0)
+  assert.ok(await page.isVisible('#artwork'))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await input.setInputFiles({ name, mimeType, buffer })
+  await player.locator('#flag:enabled').waitFor()
+  await page.click('nav a[href="#games"]')
+  await frame.waitFor({ state: 'detached' })
+  page.off('request', inspect)
+  assert.deepEqual(badRequests, [])
 }

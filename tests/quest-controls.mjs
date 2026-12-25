@@ -38,5 +38,11 @@ export function questControls(page) {
     const dy = (0.5 - y / 900) * 1.598
     return press((x / 1200 - 0.5) * 2.13, 2.1 + dy * Math.cos(0.32), -1.48 - dy * Math.sin(0.32))
   }
-  return { aim, press, menuTap }
+  // Use the same card order as the picker when a new game changes its spacing.
+  const arcadeCard = async id => {
+    const ids = await page.locator('#choices.collection button:has(img)').evaluateAll(nodes => nodes.map(n => n.id))
+    if (!ids.includes(id)) throw Error('Missing arcade card ' + id)
+    await menuTap(6 + (ids.indexOf(id) + 0.5) * 1188 / ids.length, 460)
+  }
+  return { aim, press, menuTap, arcadeCard }
 }

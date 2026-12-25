@@ -1,0 +1,258 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { cast } from '../src/characters/catalog.mjs'
+import { lineup } from '../src/characters/lineup.mjs'
+import { branchX, conversations, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
+
+function until(train, condition) {
+  for (let i = 0; i < 12000; i++) {
+    if (condition()) return
+    train.update(0.025)
+  }
+  assert.fail('Train stalled at ' + train.distance + ' in ' + train.stage)
+}
+function depart(train) {
+  train.action('doors')
+  until(train, () => train.stage === 'boarding')
+  train.action('doors')
+  train.action('go')
+  assert.equal(train.stage, 'boarding')
+  until(train, () => train.stage === 'boarded')
+  train.action('go')
+  assert.equal(train.speed, 0)
+  train.action('doors')
+  train.action('go')
+  assert.equal(train.stage, 'closing')
+  until(train, () => train.stage === 'ready')
+  assert.equal(train.door, 0)
+  train.action('go')
+}
+
+test('passenger parties prefer existing friends, rotate without duplicates and honour mixed casts', () => {
+  const parties = manifest(cast, () => 0)
+  assert.equal(parties.length, 3)
+  assert.equal(new Set(parties.flat()).size, 12)
+  assert.deepEqual(parties[0].slice(0, 2).map(i => cast[i].id), ['oren', 'simon'])
+  for (const mask of [3, 7]) {
+    const mixed = lineup(mask, 0).slice(0, 19)
+    for (const party of manifest(mixed, () => 0.5)) {
+      assert.equal(new Set(party.map(i => mixed[i].pack)).size, mask === 3 ? 2 : 3)
+      assert.ok(party.every(i => i < 19))
+    }
+  }
+})
+
+test('a dance gets a delayed clap from a nearby passenger in the same place', () => {
+  const chat = conversations(() => 0.6)
+  const actors = ['exit', 'seat', 'seat', 'seat'].map((place, i) =>
+    ({ place, x: i === 3 ? 9 : i, z: 0, time: 0, move: '' }))
+  chat(0.4, actors)
+  assert.deepEqual(actors.map(a => a.move), ['', 'clap', 'dance', ''])
+  assert.equal(actors[2].partner, actors[1])
+  assert.equal(actors[1].partner, actors[2])
+  assert.ok(actors[1].time > actors[2].time)
+  chat(1.9, actors)
+  assert.equal(actors[2].move, '')
+  assert.equal(actors[1].move, 'clap')
+})
+
+test('the fork locks until the next platform and both routes join the same track', () => {
+  const train = service()
+  depart(train)
+  train.action('village')
+  until(train, () => train.distance > fork)
+  train.action('tunnel')
+  assert.equal(train.route, 1)
+  for (const route of [1, -1]) {
+    assert.equal(branchX(fork, route), 0)
+    assert.equal(branchX(merge, route), 0)
+    assert.equal(branchX((fork + merge) / 2, route), route * 10)
+  }
+})
+
+test('a missed stop still allows docking and alighting before the next boarding', () => {
+  const train = service()
+  for (let leg = 1; leg <= 3; leg++) {
+    depart(train)
+    train.action('doors')
+    assert.equal(train.stage, 'running')
+    until(train, () => train.distance > span && !train.speed)
+    assert.equal(train.dock, true)
+    train.action('dock')
+    until(train, () => train.stage === 'arrived')
+    assert.equal(train.money, leg * 70)
+    assert.equal(train.leg, leg)
+    assert.equal(train.distance, 0)
+    train.action('doors')
+    until(train, () => train.stage === 'leaving')
+    train.action('go')
+    assert.equal(train.speed, 0)
+    assert.equal(train.stage, 'leaving')
+  }
+})
+
+test('early docking keeps the speed bonus, a precise manual stop adds a bonus once', () => {
+  for (const short of [12, 0]) {
+    const train = service()
+    depart(train)
+    until(train, () => train.speed >= 7)
+    train.action('go')
+    const speed = train.speed
+    train.update(0.05)
+    assert.ok(train.speed < speed && train.speed > 0)
+    while (train.distance + train.speed ** 2 / 4.2 < span - short) {
+      if ((train.speed < 6 && !train.power) || (train.speed >= 7 && train.power)) train.action('go')
+      train.update(0.025)
+    }
+    train.action('brake')
+    until(train, () => !train.speed)
+    if (short) {
+      assert.ok(train.distance < span && train.dock)
+      train.action('dock')
+      until(train, () => train.stage === 'arrived')
+    }
+    train.action('dock')
+    assert.equal(train.money, short ? 95 : 195)
+  }
+})
+
+test('selecting neutral coasts even after a latched Go tap', () => {
+  const train = service()
+  depart(train)
+  train.update(0.05, -1)
+  assert.ok(train.speed > 0)
+  const before = train.speed
+  train.update(0.05, 0)
+  assert.ok(train.speed < before && train.speed > 0)
+})
+
+test('walking respects platform edges, furniture and the open thresholds even with large steps', () => {
+  const p = startWalk()
+  walk(p, -20, 0, false)
+  assert.ok(onPlatform(p) && p.x < 1.55)
+  walk(p, 0, 45, true)
+  // The next coach's terminal blocks the strip along the platform edge.
+  assert.ok(p.z > spacing - 2.4 && p.z < spacing - 2.3)
+  walk(p, 1.25, 0, true)
+  walk(p, 0, 45, true)
+  assert.ok(p.z <= rear + 8.55 && p.z > rear + 8.45)
+  walk(p, -20, 0, true)
+  assert.ok(onPlatform(p))
+  walk(p, 12, 0, true)
+  assert.ok(p.x <= 4.65)
+  assert.equal(walkable(3.45, rear + 6.3, true), false)
+  walk(p, 0, -45, true)
+  assert.ok(p.z >= -7.72 && p.z < -7.6)
+  Object.assign(p, { x: 1.5, z: 0 })
+  walk(p, -0.5, 0, true)
+  assert.ok(atDoor(p))
+  walk(p, 0, 3, true)
+  assert.ok(p.z <= 0.39)
+  walk(p, -1, 0, true)
+  assert.ok(!atDoor(p) && !onPlatform(p))
+  walk(p, 12, 0, false)
+  assert.ok(p.x <= 0.73)
+  walk(p, 3, 0, true)
+  assert.ok(onPlatform(p))
+})
+
+test('the aisle stops at the cab, seats, side walls and rear of the carriage', () => {
+  const p = { x: 0, z: 0 }
+  walk(p, 0, -5, true)
+  assert.ok(p.z >= -2.02 && p.z < -1.95)
+  walk(p, 7, 0, true)
+  assert.ok(p.x <= 0.25)
+  walk(p, 0, 40, false)
+  assert.ok(p.z <= rear + 3.68 && p.z > rear + 3.6)
+  walk(p, -7, 0, false)
+  assert.ok(p.x >= -0.25)
+  assert.equal(walkable(-0.81, 0, true), false)
+})
+
+test('autopilot waits for a clear doorway, respects limits and shuttles without manual stop bonuses', () => {
+  for (const dt of [0.05, 1 / 90]) {
+    const train = service()
+    train.action('doors')
+    until(train, () => train.stage === 'boarded')
+    train.action('pilot')
+    for (let i = 0; i < 1000; i++) train.update(dt, 0, false)
+    assert.equal(train.door, 1)
+    assert.equal(train.distance, 0)
+    for (let i = 0; i < 300 / dt && train.leg < 3; i++) {
+      train.update(dt)
+      assert.ok(train.mph <= train.limit)
+      if (train.speed) assert.equal(train.door, 0)
+    }
+    assert.equal(train.leg, 3)
+    assert.equal(train.money, 285)
+  }
+})
+
+test('reopening at the platform never repeats boarding or pays again', () => {
+  const train = service(18)
+  train.action('doors')
+  until(train, () => train.stage === 'boarded')
+  train.action('doors')
+  until(train, () => train.stage === 'ready')
+  train.action('doors')
+  until(train, () => train.stage === 'boarded')
+  assert.equal(train.money, 38)
+  assert.equal(train.door, 1)
+  train.credit(1000000)
+  assert.equal(train.money, 999999)
+})
+
+test('each coach opens onto the platform and both enclosed gangways work at speed', () => {
+  const p = { x: 0, z: 0 }
+  for (let i = 0; i < coaches.length; i++) {
+    const z = i * spacing
+    Object.assign(p, startWalk(z))
+    walk(p, -5, 0, false)
+    assert.ok(onPlatform(p))
+    walk(p, -1.5, 0, true)
+    assert.equal(coachAt(p.z), i)
+    assert.ok(Math.abs(p.x) < 0.1)
+    assert.equal(walkable(1, z + 0.5, true), false)
+    if (i) {
+      walk(p, 0, -spacing, false)
+      assert.equal(coachAt(p.z), i - 1)
+      assert.equal(walkable(0.5, z - spacing / 2, true), false)
+    }
+  }
+  assert.equal(new Set(manifest(cast.slice(0, 19), () => 0, 6).flat()).size, 18)
+})
+
+test('the Valley Line calls at both branches on a round trip and locks in the chosen stop', () => {
+  const trip = service()
+  trip.action('pilot')
+  const names = [stations[trip.station]]
+  for (let i = 1; i <= 8; i++) {
+    assert.equal(trip.terminus, i <= 4 ? 5 : 0)
+    if (trip.junction) {
+      const here = trip.station
+      trip.action('village')
+      assert.equal(stations[trip.next], 'Millbrook')
+      trip.action('tunnel')
+      assert.equal(stations[trip.next], 'Pine Hollow')
+      assert.equal(trip.station, here)
+      if (i === 6) trip.action('village')
+    }
+    const next = trip.next
+    assert.equal(trip.forkAhead, 0)
+    until(trip, () => (fork - trip.distance) * metres <= 151)
+    assert.equal(trip.forkAhead, 0)
+    until(trip, () => (fork - trip.distance) * metres <= 150)
+    assert.equal(trip.forkAhead, [1, 2, 5, 6].includes(i) ? 150 : 0)
+    until(trip, () => trip.distance >= fork)
+    assert.equal(trip.forkAhead, 0)
+    trip.action(trip.route < 0 ? 'village' : 'tunnel')
+    assert.equal(trip.next, next)
+    until(trip, () => trip.leg === i)
+    assert.equal(trip.station, next)
+    names.push(stations[trip.station])
+  }
+  assert.deepEqual(names, ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Highbridge',
+    'Starfish Bay', 'Highbridge', 'Millbrook', 'Valley Park', 'Sprunki Central'])
+  assert.equal(trip.money, 8 * 95)
+})

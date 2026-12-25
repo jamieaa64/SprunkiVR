@@ -628,6 +628,11 @@ h2 {
   grid-template-columns: repeat(2, 1fr);
   padding-inline: 9%;
 }
+#choices.heroes:has(#rail-career) { grid-template-rows: auto 1fr; gap: 2cqw }
+#choices.heroes:has(#rail-career) img { max-height: 29cqw; object-fit: contain }
+#choices.heroes :is(#rail-free,#rail-career) { padding: 1.4cqw; background: #fffdf5 }
+#choices.heroes :is(#rail-free,#rail-career) span { background: none; border: none; padding: 0 }
+#choices.heroes :is(#rail-free,#rail-career)[aria-pressed=true] { background: #84edbf }
 #choices.keypad {
   grid-template-columns: repeat(3, 1fr);
   padding-inline: 14%;
@@ -834,9 +839,6 @@ h2 {
   }
   .picking h1 {
     top: 10vh;
-  }
-  .picking nav button:not(#vr):not(#sound):not(#settings) {
-    display: none;
   }
 }
 @media (max-width: 640px), (max-height: 470px) {
@@ -1311,21 +1313,38 @@ body[data-game='dino'] #names.full .name {
   background: #ffe266;
 }
 #choices.with-simon.collection {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.7cqw;
 }
 #choices.with-simon.collection.paired {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #choices.with-simon.collection button:not(#cards) {
-  font-size: 2.86cqw;
+  font-size: 2.37cqw;
   padding: 1cqw 1cqw 2.1cqw;
 }
 #choices.with-simon.collection img {
-  height: 24cqw;
+  height: 23cqw;
 }
 #choices.with-simon.collection small {
   font-size: 2.05cqw;
+}
+#choices.with-simon.collection .phase-locked small {
+  font-size: 1.86cqw;
+  padding-inline: .36em;
+}
+#choices.with-simon.collection:has(#chess) button:not(#cards) {
+  white-space: normal;
+  line-height: 1.04;
+  justify-content: start;
+}
+#choices.with-simon.collection:has(#chess) small {
+  margin-top: auto;
+  white-space: normal;
+  max-width: 100%;
+}
+#choices.with-simon.collection :is(#rail, #chess) span {
+  margin-block: auto;
 }
 #choices.with-simon.collection #simon {
   background: #fff4ae;
@@ -1335,6 +1354,21 @@ body[data-game='dino'] #names.full .name {
   #choices.with-simon.collection.paired {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 3.3cqw;
+  }
+  #choices.with-simon.collection:not(.paired):has(#rail) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2cqw;
+  }
+  #choices.with-simon.collection:not(.paired):has(#rail) button:is(#blaster, #hop, #city, #simon, #rail, #chess) {
+    grid-column: span 2;
+    font-size: 3.65cqw;
+    padding: 1.5cqw;
+  }
+  #choices.with-simon.collection:not(.paired):has(#rail) .phase-locked small {
+    font-size: 2.82cqw;
+  }
+  #choices.with-simon.collection:not(.paired):has(#rail) img {
+    height: 29cqw;
   }
   #choices.with-simon.collection button:not(#cards) {
     display: flex;
@@ -1346,7 +1380,8 @@ body[data-game='dino'] #names.full .name {
     height: 23cqw;
     object-position: center 38%;
   }
-  #choices.with-simon.collection small {
+  #choices.with-simon.collection small,
+  #choices.with-simon.collection .phase-locked small {
     font-size: 3.6cqw;
   }
 }

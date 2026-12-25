@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { flight, launch, moving, releaseMotion } from '../physics.mjs'
-import { group, clamp, vec, type Input, type Parts } from './common'
+import { flight, launch, moving, releaseMotion, throwVelocity } from '../physics.mjs'
+import { group, clamp, dragLook, vec, type Input, type Parts } from './common'
 import { floor, furnish, type Item, type Switch, type RoomKind } from './city-house-decor'
 import { houseEffects } from './city-house-effects'
 import { residents } from './city-house-life'
@@ -64,6 +64,7 @@ function interior(
     xr = false,
     joy = 0,
     prize = 0,
+    dragDistance = 0,
     aiming = false,
     snapped = false
   let rattleDelay = 0,
@@ -214,6 +215,7 @@ function interior(
     const choice = hit(ray)
     if (!choice || !('root' in choice)) {
       pressed = choice
+      dragDistance = 0
       aiming = true
       return
     }
@@ -308,7 +310,7 @@ function interior(
         p.copy(target).addScaledVector(held.center, handScale - 1)
         p.y = clamp(p.y, base(p), 3.38 - held.bounds.max.y)
       }
-      launch(held.body, p.y - base(p), v ? { vx: v.vx * 2, vy: v.vy + 2, vz: v.vz * 2 } : undefined)
+      launch(held.body, p.y - base(p), throwVelocity(v))
       held.tidy = false
       held.delay = shaken ? 9 : 2.3
     }
@@ -491,11 +493,13 @@ function interior(
     point,
     release,
     update,
-    pan(dx: number, dy = 0) {
+    pan(dx: number, dy = 0, x = 0.5, y = 0.5) {
       if (!aiming) return
-      if (Math.hypot(dx, dy) > 0.008) pressed = undefined
-      yaw += dx * 3
-      pitch = clamp(pitch - dy * 2.14, -1.24, 0.89)
+      dragDistance += Math.hypot(dx, dy)
+      if (dragDistance > 0.008) pressed = undefined
+      const drag = dragLook(dx, dy, x, y, aspect, fieldOfView())
+      yaw += drag.yaw
+      pitch = clamp(pitch + drag.pitch, -1.24, 0.89)
     },
     turn(angle = Math.PI / 4) {
       pressed = undefined
@@ -562,7 +566,7 @@ export function house(
     point: (ray: T.Ray, down: boolean) => scene?.point(ray, down),
     release: () => scene?.release(),
     update: (dt: number, input: Input, time: number) => scene?.update(dt, input, time),
-    pan: (dx: number, dy = 0) => scene?.pan(dx, dy),
+    pan: (dx: number, dy = 0, x = 0.5, y = 0.5) => scene?.pan(dx, dy, x, y),
     turn: (angle?: number) => scene?.turn(angle),
     viewer: (pose?: T.Matrix4) => scene?.viewer(pose),
     target: (ray: T.Ray) => scene?.target(ray),

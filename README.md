@@ -1,6 +1,6 @@
 # SprunkiVR
 
-[Play SprunkiVR](https://sprunkivr.org/) · [How to play](docs/playing.md) · [Quest setup](docs/quest.md) · [Developer guide](docs/development.md)
+[Play SprunkiVR](https://sprunkivr.org/) · [How to play](docs/playing.md) · [Quest setup](docs/quest.md) · [Developer guide](docs/development.md) · [Host your own copy](docs/hosting.md)
 
 SprunkiVR is a collection of 3D browser games inspired by [Sprunki](https://nyankobflol.itch.io/). Play with a mouse, keyboard, touchscreen or Quest headset. The games run without an account.
 
@@ -37,7 +37,13 @@ npm ci
 npm run dev
 ```
 
-Open [the game picker](http://127.0.0.1:5173/). The checkout includes the artwork and recordings. For local VR, follow the [Quest guide](docs/quest.md).
+Open [the game picker](http://127.0.0.1:5173/). The checkout includes the artwork and recordings. Local play needs no hosting account, API keys or database. For local VR, follow the [Quest guide](docs/quest.md).
+
+## Host your own copy
+
+Run `npm run build` and serve the contents of `dist/` at the root of any HTTPS site for public solo play. Try the build locally with `npm start`. You can use your own domain and hosting provider.
+
+For a PIN-protected game, follow the [Node hosting guide](docs/hosting.md#host-without-vercel). For online multiplayer or a menu of feature previews, follow [Set up a Vercel project](docs/hosting.md#set-up-a-vercel-project). The [environment template](.env.example) lists the optional server settings. Never put secrets in the files you serve.
 
 ## Working on the game
 

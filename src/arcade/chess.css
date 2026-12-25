@@ -1,0 +1,12 @@
+[data-game='chess'] #tools button {
+  background: #fff6de;
+  min-width: 0;
+  padding-inline: clamp(10px, 1.6vw, 24px);
+}
+[data-game='chess'] #tool-mode { background: #a7e9fc }
+[data-game='chess'] #tool-undo { background: #ffe47d }
+[data-game='chess'] #tool-yes { background: #ffabc1 }
+@media (max-width: 700px) {
+  [data-game='chess'] #game-bar { font-size: 14px }
+  [data-game='chess'] #tools button { font-size: 13px; padding-inline: 9px }
+}

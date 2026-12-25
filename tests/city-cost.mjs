@@ -41,6 +41,34 @@ try {
     }
     const empty = measure(false),
       full = measure(true)
+    // A simulated turn should only darken the periphery. Sample both
+    // asymmetric eye projections against a white background.
+    const { trainDriver } = await import('/src/arcade/city-driver.ts')
+    const scene = new T.Scene()
+    scene.background = new T.Color('white')
+    const driver = trainDriver(scene)
+    const engine = new T.Group()
+    const dt = 1 / 90
+    for (let n = 0; n < 30; n++) {
+      engine.rotation.y += 0.02
+      driver.camera(engine, 0, true, dt)
+    }
+    const gl = renderer.getContext()
+    const pixel = new Uint8Array(4)
+    const red = (x) => {
+      gl.readPixels(x, 150, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return pixel[0]
+    }
+    const eye = new T.PerspectiveCamera(93, 1, 0.1, 10)
+    for (const offset of [-0.09, 0.09]) {
+      eye.projectionMatrix.elements[8] = offset
+      renderer.render(scene, eye)
+      if (red(240) < 250 || red(5) > 100 || red(475) > 100) throw Error('turn vignette')
+    }
+    for (let n = 0; n < 100; n++) driver.camera(engine, 0, true, dt)
+    renderer.render(scene, eye)
+    if (red(5) < 250 || red(475) < 250) throw Error('vignette failed to clear')
+    driver.reset()
     renderer.dispose()
     return { empty, full }
   })

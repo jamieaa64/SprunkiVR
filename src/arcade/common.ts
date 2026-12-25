@@ -8,7 +8,7 @@ import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'bakery' | 'simon' | 'studio'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'chess' | 'bakery' | 'simon' | 'studio'
 export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
@@ -18,6 +18,7 @@ export interface Game {
   world: T.Group
   // Finish the session and include any detached scenes in graphics cleanup.
   close?(): T.Object3D[]
+  renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void
   sky: string
   title: string
   help: string
@@ -25,8 +26,19 @@ export interface Game {
     target: (ray: T.Ray) => T.Object3D | T.Box3 | undefined
     viewer: (pose: T.Matrix4 | undefined) => void
     turn: (angle: number) => void
-    canEnter: (ray: T.Ray) => boolean
+    touchHold: (ray: T.Ray) => 'train' | 'building' | 'grab' | undefined
   }
+  readonly railInput?: {
+    target: (ray: T.Ray) => T.Object3D | undefined
+    walking: boolean
+    swipe: (dx: number, dy: number) => void
+    focus: (camera?: T.PerspectiveCamera) => void
+    key: (code: string, down: boolean) => void
+    headset: (viewer: T.Matrix4, turn: number, roomViewer: T.Matrix4) => void
+    cancel: () => void
+    drag: boolean
+  }
+  readonly chessInput?: { cancel: () => void; key: (code: string) => void }
   readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
@@ -43,7 +55,7 @@ export interface Game {
   xpProgress?: () => number
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
-  pan?: (dx: number, dy: number) => void
+  pan?: (dx: number, dy: number, x: number, y: number) => void
   release?: (seat?: number) => void
   pack?: () => number[]
   apply?: (frame: number[]) => void
@@ -56,9 +68,10 @@ export interface Game {
   camera: (
     aspect: number,
     xr: boolean,
-  ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean }
+  ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
 export type Parts = {
+  xr?: T.WebXRManager
   book: ReturnType<typeof profiles>
   room: Link
   pack: ReturnType<typeof resources>
@@ -67,6 +80,20 @@ export type Parts = {
 }
 export const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 export const clamp = T.MathUtils.clamp
+
+// Grab the scenery. Measure the angle between the old and new screen rays,
+// so dragging back retraces the turn at every aspect ratio and field of view.
+export function dragLook(dx: number, dy: number, x: number, y: number, aspect: number, fov: number) {
+  const height = 2 * Math.tan(T.MathUtils.degToRad(fov / 2))
+  const width = height * aspect
+  x -= 0.5
+  y -= 0.5
+  return {
+    yaw: Math.atan(x * width) - Math.atan((x + dx) * width),
+    pitch: Math.atan((y + dy) * height) - Math.atan(y * height),
+  }
+}
+
 export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
   const g = new T.Group()
   parent.add(g)
@@ -101,6 +128,7 @@ function primitive(geo: T.BufferGeometry) {
 export const box = primitive(boxGeo),
   ball = primitive(ballGeo),
   disk = primitive(diskGeo),
+  smallDisk = primitive(new T.CylinderGeometry(1, 1, 1, 12)),
   cone = primitive(coneGeo)
 const flat = new T.MeshLambertMaterial({ vertexColors: true })
 // Collapse static scenery, and share tile geometries between all identical plots.

@@ -279,3 +279,99 @@ test('Hop rejects invalid checkpoints independently of the record and reports de
   assert.deepEqual(temporary.current.run, run)
   assert.equal(profiles(doc).current.run, undefined)
 })
+
+test('Rail money, paint and unlocks follow one profile and reset independently in both players', () => {
+  for (const target of ['', 'rail']) {
+    const doc = browser()
+    const book = profiles(doc, target)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(48, 2, true))
+    book.select(1)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(100, 1, false))
+    assert.equal(book.saveRail(-1, 4, true), false)
+    book.select(0)
+    const next = profiles(doc, target)
+    assert.deepEqual(next.current.rail, { balance: 48, paint: 2, unlocked: true })
+    assert.ok(next.saveRail(0, 0, false))
+    const last = profiles(doc, target)
+    assert.deepEqual(last.current.rail, { balance: 0, paint: 0, unlocked: false })
+    assert.deepEqual(last.list[1].rail, { balance: 100, paint: 1, unlocked: false })
+    assert.ok(last.clearGameData())
+    assert.equal(profiles(doc, target).list[1].rail, undefined)
+  }
+})
+
+test('bad or blocked Rail saves cannot award unlocks on reload', () => {
+  const doc = browser()
+  doc.blocked = 'sprunkivr_p0_rail'
+  doc.jar.set(doc.blocked, encode({ balance: 1000000, paint: 2, unlocked: true }))
+  const book = profiles(doc)
+  assert.equal(book.current.rail, undefined)
+  assert.equal(book.saveRail(50, 1, true), false)
+  assert.equal(profiles(doc).current.rail, undefined)
+})
+
+test('Rail depot inventory persists separately by player on the web and in standalone builds', () => {
+  for (const target of ['', 'rail']) {
+    const doc = browser()
+    const book = profiles(doc, target)
+    const inventory = { style: 0, trains: 3, colours: 33 }
+    assert.ok(book.saveRail(50, 5, false, inventory))
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 256 }), false)
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 1025 }), false)
+    assert.equal(book.saveRail(0, 6, false, inventory), false)
+    book.select(1)
+    assert.equal(book.current.rail, undefined)
+    assert.ok(book.saveRail(0, 0, false, { style: 1, trains: 2, colours: 1 }))
+    const next = profiles(doc, target)
+    assert.deepEqual(next.list[0].rail, { ...inventory, balance: 50, paint: 5, unlocked: false })
+    assert.equal(next.current.rail.trains, 2)
+    const commuter = { style: 8, trains: 258, colours: 1 }
+    assert.ok(next.saveRail(0, 0, false, commuter))
+    assert.equal(next.saveRail(0, 0, false, { ...commuter, style: 9 }), false)
+    assert.deepEqual(profiles(doc, target).current.rail, { ...commuter, balance: 0, paint: 0, unlocked: false })
+    assert.ok(next.clearGameData())
+    assert.equal(profiles(doc, target).list[0].rail, undefined)
+  }
+})
+
+test('a blocked savings goal stays temporary and malformed goals are ignored', () => {
+  const doc = browser()
+  doc.cookie = 'sprunkivr_p0_railGoal=' + encodeURIComponent(JSON.stringify([5, 12, 0]))
+  const book = profiles(doc)
+  assert.equal(book.current.railGoal, undefined)
+  doc.blocked = 'sprunkivr_p0_railGoal'
+  assert.equal(book.saveRailGoal([5, -1, 0]), false)
+  assert.deepEqual(book.current.railGoal, [5, -1, 0])
+  assert.equal(profiles(doc).current.railGoal, undefined)
+})
+
+test('Rail careers stay separate from Free Play, the other slots and standalone builds', () => {
+  const doc = browser()
+  for (const target of ['', 'rail']) {
+    const book = profiles(doc, target)
+    for (let slot = 0; slot < 3; slot++) {
+      book.select(slot)
+      assert.equal(book.current.career, undefined)
+      assert.equal(book.current.railGoal, undefined)
+      assert.ok(book.saveRailGoal([8, slot, 1]))
+      assert.equal(book.saveRailGoal([8, 3, 2]), false)
+      assert.equal(book.saveRailGoal([10, -1, 0]), false)
+      assert.ok(book.saveRail(90 + slot, 1, false))
+      assert.ok(book.saveCareer([45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0]))
+      assert.equal(book.saveCareer([132, 10, [1, 0, 0, 0, 0, 0, 0], 4, 0]), false)
+      assert.equal(book.saveCareer([123, -1, [0, 0, 0, 0, 0, 0, 0], 0, 0]), false)
+      assert.equal(book.saveCareer([1, 1, [], 1, 1]), false)
+    }
+    const restored = profiles(doc, target)
+    restored.list.forEach(({ rail, career, railGoal }, slot) => {
+      assert.deepEqual(railGoal, [8, slot, 1])
+      assert.equal(rail.balance, 90 + slot)
+      assert.deepEqual(career, [45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0])
+    })
+    assert.ok(restored.clearGameData())
+    assert.equal(profiles(doc, target).current.career, undefined)
+    assert.equal(profiles(doc, target).current.railGoal, undefined)
+  }
+})

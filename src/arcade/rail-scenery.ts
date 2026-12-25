@@ -1,0 +1,79 @@
+import * as T from 'three'
+import { valley } from './rail-valley'
+import { underground } from './rail-underground'
+import { cityMetro } from './rail-metro'
+import { skyrail } from './rail-skyrail'
+import { valleyLine, cavernLine, metroLine, skyrailLine, type service } from './valley.mjs'
+
+type Trip = ReturnType<typeof service>
+type Scene = {
+  root: T.Group
+  update: (trip: Trip, cutaway: boolean, dt: number, time: number) => void
+  camera?: (x: number, cutaway: boolean) => void
+}
+
+function* build(line: Trip['line'], root: T.Group): Generator<void, Scene> {
+  if (line === valleyLine) return { root, update: yield* valley(root) }
+  if (line === cavernLine) return { root, ...(yield* underground(root)) }
+  if (line === metroLine) {
+    const metro = yield* cityMetro(root)
+    return { root, update: (trip, cutaway, _, time) => metro(time, trip, cutaway) }
+  }
+  return { root, update: yield* skyrail(root) }
+}
+
+// Yield between stations and scenery batches. If a player jumps early,
+// finish only the requested line, resuming the same partially built scene.
+function prepare(line: Trip['line']) {
+  const root = new T.Group()
+  const steps = build(line, root)
+  let scene: Scene | undefined
+  function advance() {
+    if (!scene) {
+      const step = steps.next()
+      if (step.done) scene = step.value
+    }
+    return scene
+  }
+  function finish() {
+    while (!scene) advance()
+    return scene
+  }
+  return { root, advance, finish }
+}
+
+export function scenery(parent: T.Group) {
+  const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, prepare(line)]))
+  const queue = [...lines.values()]
+  let active: Scene | undefined
+  let idle = 0, timer = 0
+  function warm(deadline?: IdleDeadline) {
+    const end = performance.now() + 2
+    while (queue.length && performance.now() < end && (!deadline || deadline.didTimeout || deadline.timeRemaining() > 1)) {
+      if (queue[0].advance()) queue.shift()
+    }
+    if (!queue.length) return
+    if (window.requestIdleCallback) idle = window.requestIdleCallback(warm, { timeout: 160 })
+    else timer = window.setTimeout(warm, 32)
+  }
+  timer = window.setTimeout(warm, 150)
+  return {
+    update(trip: Trip, cutaway: boolean, dt: number, time: number) {
+      const scene = lines.get(trip.line)!.finish()
+      if (active !== scene) {
+        active?.root.removeFromParent()
+        parent.add(scene.root)
+        active = scene
+      }
+      scene.update(trip, cutaway, dt, time)
+    },
+    camera(x: number, cutaway: boolean) { active?.camera?.(x, cutaway) },
+    detached() {
+      clearTimeout(timer)
+      if (idle) window.cancelIdleCallback(idle)
+      // Detached lines avoid per-frame matrix updates. Include unfinished
+      // roots in the normal graphics cleanup when leaving during warmup.
+      return [...lines.values()].map(line => line.root).filter(root => root !== active?.root)
+    },
+  }
+}

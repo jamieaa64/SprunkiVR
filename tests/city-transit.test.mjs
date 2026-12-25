@@ -63,6 +63,53 @@ test('dragging onto a carriage leaves the driver free and rejects occupied or in
   assert.ok(city.workers.every((w) => !w.ride && w.seat === 0))
 })
 
+test('visitors reserve real seats, free them on pickup and leave on the next arrival', () => {
+  const city = town()
+  const [train, car] = city.units
+  run(city, 0.2)
+  assert.equal(city.boardVisitor(car, 0), undefined)
+  const cab = city.boardVisitor(train, 0)
+  const coach = city.boardVisitor(train, 1)
+  assert.equal(city.boardVisitor(train, 1), undefined)
+  assert.ok(city.pick(2))
+  assert.equal(city.settle(2, -1, train, 0), false)
+  coach.leave()
+  assert.ok(city.settle(2, -1, train, 1))
+  assert.equal(city.boardVisitor(train, 1), undefined)
+  run(city, 3.2)
+  assert.equal(cab.ride, null)
+  assert.deepEqual(cab.exitSpot, { x: 6, z: 8.24 })
+  assert.equal(coach.exitSpot, null)
+  // Board during the stop. Waiting commuters must leave this seat alone.
+  const next = city.boardVisitor(train, 2)
+  const nextCab = city.boardVisitor(train, 0)
+  run(city, 12.5)
+  assert.equal(next.ride, train)
+  assert.equal(nextCab.ride, train)
+  assert.ok(city.workers.every((w) => w.ride !== train || w.seat === 1))
+  run(city, 3)
+  for (const passenger of [next, nextCab]) {
+    assert.equal(passenger.ride, null)
+    assert.equal(passenger.exitSpot.z, 1.76)
+  }
+  assert.notEqual(next.exitSpot.x, nextCab.exitSpot.x)
+})
+
+test('removing a coach or engine frees its visitor even without a station', () => {
+  const city = town()
+  const [train] = city.units
+  run(city, 0.2)
+  const cab = city.boardVisitor(train, 0)
+  const coach = city.boardVisitor(train, 2)
+  assert.ok(city.paint(train.history[1], 'erase'))
+  assert.equal(coach.ride, null)
+  assert.equal(coach.exitSpot, null)
+  assert.equal(cab.ride, train)
+  assert.ok(city.paint(train.at, 'erase'))
+  assert.equal(cab.ride, null)
+  assert.equal(city.boardVisitor(train, 0), undefined)
+})
+
 test('stations require a rail and close their queues on disconnection or demolition', () => {
   const city = town()
   const cash = city.money

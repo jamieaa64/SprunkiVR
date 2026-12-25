@@ -43,16 +43,24 @@ try {
     if (!process.env.BASELINE) {
       assert.equal(sprites, 0)
       assert.ok(!js.some((b) => b.includes(catalog[0].action)), 'Defer Simon Says catalogue')
+      const packModels = () =>
+        paths.flatMap((p) => p.match(/\/(deluxe-rig|dinosaur)-.*\.js$/)?.[1] ?? []).sort()
+      assert.deepEqual(packModels(), [])
+      // Review the measured startup cost before proposing new limits. See docs/releases.md.
       assert.ok(bytes < 950000)
       assert.ok(gzip < 315000)
       assert.ok(!paths.some((p) => /\.(wav|mp3)$/.test(p)))
       await page.click('#other')
       await page.click('#city')
       await page.waitForSelector('#city-ledger')
+      // A fresh profile uses all three packs in City.
+      assert.deepEqual(packModels(), ['deluxe-rig', 'dinosaur'])
       assert.ok(paths.some((p) => p.includes('/city-') && p.endsWith('.js')))
-      assert.ok(
-        !paths.some((p) => /\/(simon|blaster|hop|bakery|nightscape|moonlight)-.*\.js/.test(p)),
-      )
+      // City shops and Rail share counter art and eating animations. Only
+      // the actual activities must stay unloaded until the player starts one.
+      const shared = /\/bakery-(board|eating)-.*\.js$/
+      const deferred = /\/(simon|blaster|chess|hop|duo|rail|bakery|pizza|nightscape|moonlight)-.*\.js$/
+      assert.deepEqual(paths.filter(p => deferred.test(p) && !shared.test(p)), [])
     }
     await page.close()
   }

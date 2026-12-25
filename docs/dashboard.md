@@ -2,7 +2,7 @@
 
 Start `npm run dev` and open [the dashboard](http://127.0.0.1:5173/__dev/) on the same computer. You can also choose **Settings → Dev tools ↗** in the game. If you chose a different port, use that port in both tabs.
 
-Check the branch and commit in the dashboard before comparing two versions. Each development server reads from the checkout that started it. A second checkout can run alongside the first with `npm run dev -- --port 5188`.
+Check the branch and commit in the dashboard before comparing two versions. A downloaded ZIP shows **Source archive** because it has no Git history. Each development server reads from the checkout that started it. A second checkout can run alongside the first with `npm run dev -- --port 5188`.
 
 ## Follow a change from the game to its source
 

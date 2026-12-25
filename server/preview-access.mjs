@@ -81,7 +81,7 @@ async function attemptStatus(env, ip, allowAttempt) {
 
 // Only exact, explicitly public hostnames bypass the guard. In particular,
 // neither query strings nor a new branch name can make a preview public.
-function isPreview(url, env) {
+export function isPreview(url, env) {
   if (url.hostname === env.SPRUNKI_PICKER_HOST || env.VERCEL_ENV === 'preview') return true
   const hosts = (env.SPRUNKI_PUBLIC_HOSTS || '').split(',').map((s) => s.trim().toLowerCase())
   return !hosts.includes(url.hostname)

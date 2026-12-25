@@ -1,5 +1,8 @@
 import { entryRing } from './city-feedback'
-import { tile, vehicle, routeTiles } from './city-tiles'
+import { trainCab, trainCar, moveVehicle } from './city-trains'
+import { engine } from './railway.mjs'
+import { trainDriver, fleetButtons } from './city-driver'
+import { tile, carBody, routeTiles } from './city-tiles'
 import * as T from 'three'
 import { cityAttraction } from './city-attractions'
 import type { pizza } from './pizza'
@@ -10,7 +13,7 @@ export { cityFeedback } from './city-feedback'
 export { cityZoom } from './city-zoom'
 export { cityButton, paintCityButton } from './city-tools'
 import { house } from './city-house'
-import { sign, plaqueMaterial, occupancy, carriage } from './city-life'
+import { sign, plaqueMaterial, occupancy } from './city-life'
 import { guests } from './city-visitors'
 import { resources } from '../characters/resources'
 import type { cityZoom } from './city-zoom'
@@ -76,6 +79,16 @@ const menus: Record<string, Button[]> = {
     ['station', 'Station'],
     ['car', 'Car'],
     ['train', 'Train'],
+    ['railWorks', 'Rail works'],
+    ['rideTrain', 'Ride train'],
+    ['build', 'Back'],
+  ],
+  railWorks: [
+    ['track', 'Rail'],
+    ['bridge', 'Bridge'],
+    ['tunnel', 'Tunnel'],
+    ['beam', 'Beam'],
+    ['travel', 'Transit'],
     ['build', 'Back'],
   ],
   luxury: [
@@ -89,7 +102,7 @@ const menus: Record<string, Button[]> = {
   ],
 }
 const hints: Record<string, string> = {
-  auto: 'Drag to pan or grab · Tap a ride · Hold a building to enter',
+  auto: 'Drag to pan or grab · Hold a train or building · Tap a car',
   actions: 'Choose a specific action or go back to Click',
   move: 'Drag anywhere to pan the map',
   use: 'Tap a home, workplace or vehicle to go inside',
@@ -112,13 +125,18 @@ const hints: Record<string, string> = {
     ]),
   ),
   road: 'Drag to lay roads',
-  track: 'Drag to lay rails',
+  railWorks: 'Drag across land or upgrade existing rails for $4 less',
+  bridge: 'Drag three or more tiles for a raised span over water',
+  tunnel: 'Drag along the line to build a covered tunnel',
+  beam: 'Lay a raised guideway for the monorail',
+  track: 'Drag to lay rails or flatten a special section for free',
   station: 'Build beside a rail · Neighbours queue and ride to the next stop',
   car: 'Choose an empty road',
   train: 'Choose an empty rail',
   grab: 'Pick E, J or a Sprunki, move and let go',
   erase: 'Drag to clear tiles',
   ride: 'Tap a vehicle or choose a ride',
+  rideTrain: 'Tap an engine or carriage to drive that train',
 }
 const cost: Record<string, number> = prices
 const colors: Record<string, string> = {
@@ -135,7 +153,7 @@ const colors: Record<string, string> = {
   road: '#dde5ec',
   erase: '#ff656e',
 }
-export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
+export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<typeof cityZoom>): Game {
   const saves = book.city()
   const cast = () => pack.custom ? pack.cards.map(c => c.id) : pack.key
   const model = town(saves.load(), cast()),
@@ -244,8 +262,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     )
     world.visible = false
   }
-  const visitors = guests(world, (x, z) =>
-    model.owned(index(Math.round(x) + halfX, Math.round(z) + halfZ)),
+  const visitors = guests(
+    world,
+    (x, z) => model.owned(index(Math.round(x) + halfX, Math.round(z) + halfZ)),
+    ({ ride, seat }) => {
+      const engine = vehicles.get(ride)!
+      return seat ? coaches.get(engine)![seat - 1] : engine
+    },
   )
   type Selection = number | (typeof visitors.actors)[number]
   function residentPack(i: number) {
@@ -493,25 +516,32 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     if (c.type) redraw(i)
   })
   const coaches = new Map<T.Group, T.Group[]>()
-  function sync() {
+  const rolling = new Map<T.Group, ReturnType<typeof trainCar>[]>()
+  const driver = trainDriver(world, band, xr)
+  let design = 'steam', frameTime = 0
+  function sync(replace?: (typeof model.units)[number]) {
+    const heading = replace ? vehicles.get(replace)?.rotation.y : undefined
     for (const [v, m] of vehicles)
-      if (!model.units.includes(v)) {
+      if (!model.units.includes(v) || v === replace) {
+        rolling.delete(m)
         world.remove(m, ...(coaches.get(m) ?? []))
         coaches.delete(m)
         vehicles.delete(v)
       }
     for (const v of model.units)
       if (!vehicles.has(v)) {
-        const m = vehicle(v.kind === 'track')
+        const parts = v.kind === 'track' ? [true, false, false].map((lead) => trainCar(v.style, lead)) : []
+        const m = parts[0]?.body ?? carBody()
         shadow(m, 0, 0.004, 0.027, 0.9, 1.2)
         vehicles.set(v, m)
         world.add(m)
         if (v.kind === 'track') {
-          const cars = [carriage(), carriage()]
+          rolling.set(m, parts)
+          const cars = parts.slice(1).map((part) => part.body)
           coaches.set(m, cars)
           world.add(...cars)
         }
-        m.rotation.y = Math.PI / 2
+        m.rotation.y = heading ?? Math.PI / 2
       }
   }
   sync()
@@ -524,24 +554,24 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     nextSave = 5
   let onboard: (typeof model.units)[number] | undefined
   let lookAround = 0
-  const cab = group(world)
-  const dashboard = ['#ffce27', '#2ac2d3'].map((color) => new T.MeshStandardMaterial({ color }))
-  const dash = box(cab, '#ffd036', 0, -0.287, 0.474, 1.13, 0.024, 0.112)
-  for (const s of [-1, 1]) {
-    box(cab, '#37435e', s * 0.437, 0.11, 0.41, 0.026, 0.74, 0.051)
-    box(cab, '#f9ca46', s * 0.16, -0.235, 0.396, 0.17, 0.023, 0.06)
-  }
-  box(cab, '#33415f', 0, -0.33, 0.301, 1.08, 0.14, 0.385)
-  box(cab, '#d53e51', 0, -0.32, 0.487, 1.1, 0.12, 0.21)
-  box(cab, '#273a5a', 0, 0.48, 0.38, 1.07, 0.093, 0.29)
-  bake(cab)
-  cab.visible = false
+  const { cab, gauge } = trainCab(world)
+  // A pool of light on the track is cheaper than a shadow-casting spotlight.
+  const beam = new T.Mesh(new T.PlaneGeometry(0.84, 1.75), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 tex;
+      void main(){ tex=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `varying vec2 tex;
+      void main(){ float d=length((tex-0.5)*2.);
+        gl_FragColor=vec4(1.,0.95,0.53,0.56*(1.-smoothstep(0.1,1.,d))); }`,
+  }))
+  beam.visible = false
+  world.add(beam)
   function info(text: string) {
     notice = 2.5
     message = residentsName(text)
   }
   function edit(i: number) {
-    if (model.paint(i, tool)) {
+    if (model.paint(i, tool, design)) {
       showCatchment(-1)
       redraw(i)
       for (const j of neighbors(i)) {
@@ -557,11 +587,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   }
   function ride(v: (typeof model.units)[number]) {
     onboard = v
+    driver.reset()
     marker.visible = false
     lookAround = 0
     drag = -1
     cab.visible = true
-    dash.material = dashboard[v.kind === 'road' ? 0 : 1]
     sound(240, 510, 0.37)
   }
   let held: Selection | undefined,
@@ -570,9 +600,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   const center = vec(),
     lift = new T.Plane(vec(0, 1, 0), -1.18),
     point = vec()
-  function vehicleAt(ray: T.Ray, range = 0.47) {
+  function vehicleAt(ray: T.Ray, range = 0.47, trainsOnly = false) {
     let which: { unit: (typeof model.units)[number]; seat: number; body: T.Group } | undefined
     for (const [v, body] of vehicles) {
+      if (trainsOnly && v.kind !== 'track') continue
       for (const [seat, m] of [body, ...(coaches.get(body) ?? [])].entries()) {
         if (!m.visible) continue
         center.copy(m.position)
@@ -605,9 +636,18 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   let dropHome = -1,
     dropVehicle: ReturnType<typeof vehicleAt>,
     lastClickTool = -Infinity,
-    pendingRide: typeof onboard,
+    pendingCar: typeof onboard,
     anchor: T.Vector3 | undefined
-  const entry = entryRing(world)
+  const entry = entryRing<number | (typeof model.units)[number]>(world)
+  const trainAt = (ray: T.Ray) => vehicleAt(ray, 0.64, true)
+  function passengerAt(ray: T.Ray) {
+    const badge = visitors.actors.find(
+      (v) => v.badge.visible && ray.distanceToPoint(v.badge.position) < 0.34,
+    )
+    if (badge || tool !== 'grab') return badge
+    const train = trainAt(ray)
+    if (train) return visitors.actors.find((v) => v.riding(train.unit, train.seat))
+  }
   function residentAt(ray: T.Ray) {
     let best = tool === 'grab' ? 0.53 : 0.255,
       choice: Selection | undefined
@@ -631,8 +671,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     }
     return choice
   }
-  function pick(ray: T.Ray) {
-    const choice = residentAt(ray)
+  function pick(ray: T.Ray, choice = passengerAt(ray) ?? residentAt(ray)) {
     if (choice === undefined) return false
     if (typeof choice === 'number') {
       if (!model.pick(choice)) return false
@@ -655,20 +694,20 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     const height = clamp(1.18 + ray.origin.y - gripHeight, 0.62, 3.6)
     lift.constant = -height
     if (!ray.intersectPlane(lift, point)) return
-    if (typeof held !== 'number') {
-      held.hold(point)
-      const p = held.root.position
-      samples.sample(p.x, p.y, p.z, performance.now() / 1000)
-      return
-    }
-    dropVehicle = vehicleAt(ray, 0.57)
-    dropHome = buildingAt(ray, true)
+    dropVehicle = vehicleAt(ray, 0.57, typeof held !== 'number')
+    dropHome = typeof held === 'number' ? buildingAt(ray, true) : -1
     hover = dropHome
     marker.visible = !!dropVehicle || dropHome >= 0
     if (marker.visible)
       marker.position.copy(
         dropVehicle ? dropVehicle.body.position : plots.get(dropHome)!.root.position,
       )
+    if (typeof held !== 'number') {
+      held.hold(point)
+      const p = held.root.position
+      samples.sample(p.x, p.y, p.z, performance.now() / 1000)
+      return
+    }
     const w = model.workers[held]
     model.hold(held, point.x + halfX, point.z + halfZ, height)
     samples.sample(w.x, height, w.z, performance.now() / 1000)
@@ -681,8 +720,16 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       speed.vz *= 1.65
       speed.vy = clamp(speed.vy + Math.hypot(speed.vx, speed.vz) * 0.68, -3, 5)
     }
-    if (typeof held !== 'number') held.drop(speed)
-    else if (
+    if (typeof held !== 'number') {
+      const ticket = dropVehicle && model.boardVisitor(dropVehicle.unit, dropVehicle.seat)
+      if (ticket) {
+        held.board(ticket)
+        info(held.name + ' aboard · Gets off at the next station')
+      } else {
+        if (dropVehicle) info('Choose a free engine or carriage')
+        held.drop(dropVehicle ? undefined : speed)
+      }
+    } else if (
       (dropVehicle || dropHome >= 0) &&
       model.settle(held, dropHome, dropVehicle?.unit, dropVehicle?.seat)
     ) {
@@ -719,10 +766,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
   function status() {
     if (station?.active) return station.status
     if (interior.room.visible) return interior.status() + ' · $' + model.money
-    if (onboard)
-      return (onboard.kind === 'track' ? 'Train ride' : 'Car ride') + '   •   Look around'
+    if (onboard) return onboard.kind === 'track' ? driver.status(onboard) : 'Car ride   •   Look around'
+    if (tool === 'train' && notice <= 0) return engine(design)[1] + ' · $24 · Tap an empty rail'
     if (held !== undefined) {
-      if (typeof held !== 'number') return held.name + ' · Release to drop'
+      if (typeof held !== 'number')
+        return held.name + (dropVehicle ? ' · Release to board' : ' · Release to drop')
       const w = model.workers[held]
       return (
         cards[held].name +
@@ -742,7 +790,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         (w.friend >= 0 ? ' · Friend ' + cards[w.friend].name : '')
       )
     }
-    if (entry.plot >= 0) return 'Hold to enter · Release to cancel'
+    if (entry.target !== undefined)
+      return typeof entry.target === 'number'
+        ? 'Hold to enter · Release to cancel'
+        : 'Hold to drive ' + engine(entry.target.style)[1] + ' · Release to cancel'
     if (notice > 0) return message
     if (page === 'land') {
       const sale = model.sale
@@ -764,10 +815,11 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         ['roomTurn', 'Turn'],
         ['exit', 'Leave ' + buildingNames[inside]],
       ]
-    if (onboard) return [['exit', 'Leave ride', true]]
-    if (tool === 'ride')
+    if (onboard) return onboard.kind === 'track' ? driver.controls(onboard) : [['exit', 'Leave ride', true]]
+    if (tool === 'train') return [...fleetButtons(design), ['travel', 'Transit'], ['build', 'Back']]
+    if (tool === 'ride' || (page === 'actions' && tool === 'rideTrain'))
       return [
-        ['rideTrain', 'Ride train'],
+        ['rideTrain', 'Ride train', tool === 'rideTrain'],
         ['rideCar', 'Ride car'],
         ['build', 'Back to build'],
       ]
@@ -826,6 +878,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     world: scene,
     close() {
       visit++
+      driver.reset()
       save()
       return interior.rooms()
     },
@@ -834,12 +887,23 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     cityInput: {
       viewer: interior.viewer,
       turn: interior.turn,
-      canEnter: (ray) => tool === 'auto' && buildingAt(ray) >= 0,
+      touchHold(ray) {
+        if ((tool === 'auto' || tool === 'grab') && passengerAt(ray)) return 'train'
+        if (tool === 'grab') return 'grab'
+        if (tool !== 'auto') return
+        if (vehicleAt(ray)?.unit.kind === 'track') return 'train'
+        if (buildingAt(ray) >= 0) return 'building'
+      },
       target(ray) {
         if (station?.active) return station.target(ray)
         if (onboard) return
         if (interior.room.visible) return interior.target(ray)
         if (page === 'land' || page === 'goals') return
+        if (tool === 'rideTrain') return trainAt(ray)?.body
+        if (tool === 'auto' || tool === 'grab') {
+          const passenger = passengerAt(ray)
+          if (passenger) return passenger.badge
+        }
         if (tool === 'auto' || tool === 'use' || tool === 'ride') {
           const vehicle = vehicleAt(ray, tool === 'ride' ? 0.82 : 0.47)
           if (vehicle) return vehicle.body
@@ -870,7 +934,7 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     },
     get help() {
       return residentsName(
-        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Tap a vehicle to ride. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
+        'Click lets you drag the map, a neighbour, E or J. Right-click to return to Click. Double tap Click for Move, Grab, Use or Ride. Drop a friend on a home with a free bed or on a vehicle. Drop E or J onto a free engine or carriage. Drag their letter to lift them out, or wait for the next station. Hold a train to drive it, or choose Transit → Ride train and tap an engine or carriage. Points chooses the next fork. Chase, Side and Cab change the view. Controls opens lights, doors, trains, slow speed, VR comfort and FPS. Close the doors before starting. Transit → Rail works adds bridges, tunnels and monorail beams. Build stations beside rails in Transit. Neighbours queue and ride to the next stop. Drop a neighbour on the engine to drive or a free carriage to ride. Hold a house, bakery, pizzeria or office until the circle fills to go inside. In a pizzeria, tap Help wanted. Choose sauce, cheese and toppings, bake, then roll the cutter across the pizza. Serve and tap a slice to eat it or drag it to a friend. In a bakery, tap Help wanted. Choose Cupcake or Biscuit. Drag a cutter onto the dough or tap a cutter and then the dough. Pick an icing pot and draw, then add toppings. The arrow gives it to the baker. The counter keeps your last three cupcakes or biscuits. Visitors buy them for $2. Tap the till to ring it. Pick up a cupcake for $2 and drag it down to eat, over a Sprunki to share or flick to throw. Staff bin fallen cupcakes. Walk with WASD, arrows or the stick. Drag to look around. Tap fixtures or toss a toy. Shake the star rattle to make a mess! Follow the arrow to the glowing outline. Release to tidy up and earn $1 to $3 for your city.\n\nPinch to zoom. Drag two fingers sideways to turn, up or down to tilt, or tap with two fingers for a quick turn. Scroll to tilt or Shift scroll to turn. Hold both VR grips to move the map. Open the camera for pan and zoom controls. Reset returns to the centre. Tap a selected building tool to return to Click.\n\nOpen Zones to build homes, jobs and parks. Taxes arrive every 8 seconds. Open Fun to add a duck pond, carousel or observatory. Tap Goals for clues and prizes. Land adds a full district. Settings controls names and building info. Choose neighbours in Cards & packs.',
       )
     },
     controls,
@@ -878,8 +942,24 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
     status,
     action(k) {
       anchor = undefined
-      pendingRide = undefined
+      pendingCar = undefined
       entry.cancel()
+      if (k.startsWith('stock-')) {
+        design = engine(k.slice(6))[0]
+        if (onboard?.kind === 'track') {
+          onboard.style = design
+          sync(onboard)
+          save()
+        }
+        notice = 0
+        sound(380, 680, 0.12)
+        return
+      }
+      if (onboard?.kind === 'track' && !['exit', 'build', 'auto'].includes(k)) {
+        if (k === 'view') lookAround = 0
+        driver.action(onboard, k)
+        return
+      }
       const now = performance.now()
       const more = k === 'auto' && now - lastClickTool < 520
       lastClickTool = k === 'auto' && !more ? now : -Infinity
@@ -959,13 +1039,24 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         } else info(model.reason)
         return
       }
-      if (k === 'rideTrain' || k === 'rideCar') {
-        const v = model.units.find((v) => v.kind === (k === 'rideTrain' ? 'track' : 'road'))
+      if (k === 'rideTrain' && !model.units.some((v) => v.kind === 'track')) {
+        info('Add a train first')
+        return
+      }
+      if (k === 'rideCar') {
+        const v = model.units.find((v) => v.kind === 'road')
         if (v) ride(v)
-        else info(k === 'rideTrain' ? 'Add a train first' : 'Add a car first')
+        else info('Add a car first')
         return
       }
       if (k === 'exit' || k === 'build' || k === 'auto' || k === tool) {
+        if (onboard?.kind === 'track') {
+          driver.reset()
+          beam.visible = false
+          // Give the train back to the automatic service.
+          onboard.stopped = onboard.doors = onboard.slow = false
+          onboard.signal = ''
+        }
         onboard = undefined
         cab.visible = false
         page = 'build'
@@ -989,6 +1080,14 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       hover = building
       if (hover < 0 && ground)
         hover = index(Math.round(ground.x) + halfX, Math.round(ground.z) + halfZ)
+      if (tool === 'rideTrain') {
+        if (down) {
+          const train = trainAt(ray)
+          if (train) ride(train.unit)
+          else info(hints.rideTrain)
+        }
+        return
+      }
       if (tool === 'use') {
         marker.visible = false
         if (down) {
@@ -1004,20 +1103,30 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         if (down) {
           lastClickTool = -Infinity
           if (tool === 'auto') {
-            pendingRide = vehicleAt(ray)?.unit
-            if (!pendingRide && pick(ray)) return
-            if (!pendingRide && building >= 0) entry.start(building, plots.get(building)!.root.position)
+            const passenger = passengerAt(ray)
+            if (passenger && pick(ray, passenger)) return
+            const vehicle = vehicleAt(ray)
+            if (vehicle?.unit.kind === 'track') entry.start(vehicle.unit, vehicle.body.position)
+            else if (vehicle) pendingCar = vehicle.unit
+            else if (pick(ray)) return
+            else if (building >= 0) entry.start(building, plots.get(building)!.root.position)
           }
           anchor = ground?.clone()
         } else if (anchor) {
           // Allow a little hand tremor, but never enter while panning.
-          if (entry.plot >= 0 && building === entry.plot && ground && anchor.distanceTo(ground) < 0.45)
-            return
-          if (pendingRide && ground && anchor.distanceTo(ground) < 0.15) return
-          pendingRide = undefined
+          // A moving train stays selected by identity. Only the pointer's
+          // distance from the initial press matters, even if the train moves away.
+          if (
+            entry.target !== undefined &&
+            ground &&
+            anchor.distanceTo(ground) < 0.45 &&
+            (typeof entry.target !== 'number' || building === entry.target)
+          ) return
+          if (pendingCar && ground && anchor.distanceTo(ground) < 0.15) return
+          pendingCar = undefined
           entry.cancel()
           if (ground) zoom.dragTo(anchor.clone().sub(ground))
-        } else if (entry.plot >= 0 && building !== entry.plot) entry.cancel()
+        } else if (typeof entry.target === 'number' && building !== entry.target) entry.cancel()
         return
       }
       if (down && tool === 'grab' && pick(ray)) return
@@ -1061,9 +1170,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         }
       }
     },
-    pan(dx, dy) {
+    pan(dx, dy, x, y) {
       if (station?.active) return
-      if (interior.room.visible) interior.pan(dx, dy)
+      if (interior.room.visible) interior.pan(dx, dy, x, y)
       if (onboard) lookAround = clamp(lookAround + dx * Math.PI, -2.5, 2.5)
     },
     release() {
@@ -1071,9 +1180,9 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       anchor = undefined
       if (station?.active) return station.release()
       interior.release()
-      if (pendingRide) {
-        ride(pendingRide)
-        pendingRide = undefined
+      if (pendingCar) {
+        ride(pendingCar)
+        pendingCar = undefined
       }
       letGo()
       drag = -1
@@ -1093,12 +1202,14 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         return view
       }
       const m = vehicles.get(onboard)!
+      if (onboard.kind === 'track') return driver.camera(m, lookAround, xr, frameTime, onboard)
       const eye = m.position.clone().add(vec(0, 0.52, 0))
       const yaw = m.rotation.y + lookAround
       const look = eye.clone().add(vec(Math.sin(yaw), -0.065, Math.cos(yaw)))
       return { eye, look, fov: 78, ride: true }
     },
     update(dt, input) {
+      frameTime = dt
       notice -= dt
       time += dt
       if (station?.active) return station.update(dt)
@@ -1113,10 +1224,10 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       const opening = entry.update()
       if (opening !== undefined) {
         anchor = undefined
-        enter(opening)
+        if (typeof opening === 'number') enter(opening)
+        else ride(opening)
         return
       }
-      visitors.update(dt, time)
       nextSave -= dt
       const before = model.people
       const done = model.step(dt)
@@ -1160,12 +1271,13 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
         if (w.ride) {
           const engine = vehicles.get(w.ride)!
           const m = coaches.get(engine)?.[w.seat - 1] ?? engine
-          const y = m.position.y + (w.seat ? 0.36 : 0.42) + 0.24 * Math.sin(Math.PI * w.boarding)
+          const train = coaches.has(engine)
+          const y = m.position.y + (train ? 0.2 : 0.42) + (train ? 0.06 : 0.24) * Math.sin(Math.PI * w.boarding)
           root.position.set(w.x - halfX, y, w.z - halfZ)
-          root.rotation.set(0, m.rotation.y, 0)
-          body.scale.setScalar(0.96)
+          root.rotation.set(0, m.rotation.y - (w.seat ? Math.PI / 2 : 0), 0)
+          body.scale.setScalar(train ? 0.34 : 0.96)
           shade.visible = hat.visible = false
-          root.visible = w.seat > 0 || w.ride !== onboard
+          root.visible = w.seat > 0 || w.ride !== onboard || driver.outside
           resident.gesture?.()
           return
         }
@@ -1203,32 +1315,27 @@ export function city({ pack, sound, book, band }: Parts, zoom: ReturnType<typeof
       })
       for (const v of model.units) {
         const m = vehicles.get(v)!
-        const { x, z, dx, dz } = model.travel(v)
-        m.position.set(x - halfX, v.kind === 'track' ? 0.105 : 0.044, z - halfZ)
-        let turn = 0
-        if (dx || dz) {
-          const d = Math.atan2(dx, dz) - m.rotation.y
-          turn = Math.atan2(Math.sin(d), Math.cos(d))
-          m.rotation.y += turn * (1 - Math.exp(-dt * 6.5))
-        }
-        // Bank the vehicle body only. Keep the rider's horizon level.
-        m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
-        coaches.get(m)?.forEach((car, n) => {
-          const at = v.history[n],
-            to = n ? v.history[n - 1] : v.at
-          car.visible = at !== undefined && v.at !== v.to && at !== v.to
-          if (!car.visible) return
-          const sample = model.travel({ ...v, at, to })
-          car.position.set(sample.x - halfX, 0.105, sample.z - halfZ)
-          car.rotation.y = Math.atan2(sample.dx, sample.dz)
-        })
-        m.visible = v !== onboard
+        moveVehicle(model, v, m, coaches.get(m), dt, v === onboard && v.kind === 'track' && xr?.isPresenting)
+        rolling.get(m)?.forEach((part) => part.update(v.doors || v.dwell > 0.3, v.lights, dt, time))
+        m.visible = v !== onboard || driver.outside
         if (onboard === v) {
           lookAround = clamp(lookAround - input.x * dt * 1.76, -2.5, 2.5)
+          cab.visible = !driver.outside
+          const speed = v.stopped || v.doors || v.dwell || v.at === v.to ? 0 : v.slow ? 0.47 : 1
+          gauge(v.kind === 'track' ? v.style : '', speed, v.lights, v.doors || v.dwell > 0.3, dt)
+          beam.visible = v.kind === 'track' && v.lights
+          if (beam.visible) {
+            beam.rotation.set(-Math.PI / 2, m.rotation.y, 0, 'YXZ')
+            beam.position.copy(m.position)
+            beam.position.x += 1.18 * Math.sin(m.rotation.y)
+            beam.position.z += 1.18 * Math.cos(m.rotation.y)
+            beam.position.y += 0.011
+          }
           cab.position.copy(m.position).y += 0.52
           cab.rotation.y = m.rotation.y
         }
       }
+      visitors.update(dt, time, !onboard)
     },
   }
 }

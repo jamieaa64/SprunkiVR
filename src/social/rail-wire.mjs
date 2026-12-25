@@ -1,0 +1,82 @@
+import { hallMessage } from './hall-wire.mjs'
+import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
+import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
+
+// Guest actions are requests. Only a host can place a rider, allocate the
+// driving seat, choose rolling stock or advance the service.
+// Keep the Valley and Underground wire identifiers stable.
+const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
+export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
+  Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
+export const railActions = [
+  'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
+  'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
+  'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
+  'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
+]
+const stages = ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready',
+  'reopening', 'running', 'docking', 'arrived', 'leaving']
+const number = (v, min, max) => Number.isFinite(v) && v >= min && v <= max
+const index = (v, max) => Number.isInteger(v) && number(v, 0, max)
+const flag = v => typeof v === 'boolean'
+const vector = (v, n) => Array.isArray(v) && v.length === n
+const yaw = a => number(a, -Math.PI, Math.PI)
+
+export function validDuty(a) {
+  if (!(vector(a, 5) || vector(a, 9)) || !index(a[0], 2) || !index(a[1], 4095) || !index(a[2], 4095) ||
+      !index(a[3], 4095) || (a[3] & ~a[2]) || !index(a[4], 255)) return false
+  if (a.length === 5) return true
+  const [owner, checked, wrong, , , missing, held, chase, ms] = a
+  if (!index(missing, 4095) || (missing & ~wrong) || !index(ms, 1e12)) return false
+  if (held !== -1 && (!owner || !index(held, 11) || ((missing | checked) & (1 << held)))) return false
+  if (chase === -1) return ms === 0
+  return !!owner && held === -1 && index(chase, 11) && !!(wrong & ~checked & (1 << chase))
+}
+
+function pose(p) {
+  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&
+    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && flag(p[4])
+}
+
+function service(a, route, career) {
+  return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
+    index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
+    number(a[2], 0, route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? maxCareerSpeed : 17) && stages.includes(a[4]) &&
+    number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
+    flag(a[8]) && (career ? index(a[9], 280) && a[9] % 5 === 0 : [0, 50, 75, 150, 175].includes(a[9])) && number(a[10], -1, 1) &&
+    number(a[11], 0, 1e9) && index(a[12], 999999)
+}
+
+function stock(a, active, paint, route) {
+  if (!vector(a, 3)) return false
+  const [style, trains, colours] = a
+  // High Speed and blue are always available. Each urban line can lend its own train.
+  return index(style, lastTrain) && index(trains, trainMask) && index(colours, 63) &&
+    !!(trains & 2) && !!(trains & (1 << style)) && !!(colours & 1) && !!(colours & (1 << paint)) &&
+    (route === 'skyrail' ? active === 4 : active === style || (route === true && active === 5) || (route === 'metro' && active === 7))
+}
+
+export function railMessage(kind, a, host) {
+  if (typeof kind === 'string' && kind.startsWith('hall')) return hallMessage(kind, a, host)
+  if (host) {
+    const career = vector(a, 12)
+    if (career) {
+      if (a[1] !== 0 || !validRun(a[11]) || !Array.isArray(a[8]) || !vector(a[9], 3)) return false
+      const [balance, , , paint, , active = 8, parked = []] = a[11][0]
+      const route = typeof a[0] === 'boolean' ? a[0] ? 'underground' : 'valley' : a[0]
+      const owned = parked.reduce((mask, [id]) => mask | (1 << id), 1 << active)
+      // Original Valley-only peers also marked Free Play's default express as owned.
+      const legacy = a[11][0].length === 5 && a[9][1] === 258
+      if (route !== careerLine(active) || a[4] !== active || a[9][0] !== active ||
+          (!legacy && a[9][1] !== owned) || a[9][2] !== (1 | (1 << paint)) ||
+          balance !== a[8][12] || paint !== a[5]) return false
+    }
+    return kind === 'frame' && (vector(a, 10) || ((vector(a, 11) || career) && flag(a[10]))) && line(a[0]) && [-1, 0, 1].includes(a[1]) &&
+      pose(a[2]) && pose(a[3]) && index(a[4], career ? careerFleet.length - 1 : lastTrain) && index(a[5], 5) && flag(a[6]) &&
+      index(a[7], 255) && service(a[8], a[0], career) && (career || stock(a[9], a[4], a[5], a[0]))
+  }
+  if (kind === 'input')
+    return vector(a, 5) && line(a[0]) && yaw(a[1]) && a.slice(2).every(v => number(v, -1, 1))
+  return kind === 'action' && vector(a, 4) && line(a[0]) && index(a[1], 1000000) &&
+    stages.includes(a[2]) && railActions.includes(a[3])
+}
