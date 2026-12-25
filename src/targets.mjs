@@ -145,7 +145,7 @@ export const targets = /** @type {const} */ ({
     guide: describe && {
       kind: 'Board game',
       visitors: true,
-      intro: 'Choose your knights and take on the computer or a friend on the same board.',
+      intro: 'Command an army as E or J against five computer levels or a friend on the same board.',
       detail: 'Lift a piece and aim at a blue marker. Watch the duel when you capture a rival.',
       source: 'arcade/chess.ts',
       test: 'chess',

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import type { Color, PieceSymbol } from 'chess.js'
-import { createCompanion, createHero, createSprunki } from '../characters'
-import { bake, ball, box, cone, disk, group, pine, vec, type Hero } from './common'
+import { dayFigure, type Walker } from '../characters/day'
+import { costume } from './chess-costumes'
+import { bake, ball, box, cone, disk, group, pine, vec } from './common'
 
 const gold = '#ffb824', ink = '#282044'
-const cast = { k: 'oren', q: 'pinki', r: 'fun-bot', b: 'jevin', p: 'sky' }
+const cast = { k: 'oren', q: 'pinki', r: 'fun-bot', b: 'jevin', p: 'brud', n: 'gray' }
 const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 export function place(square: string) {
   return vec(square.charCodeAt(0) - 100.5, 0, 4.5 - Number(square[1]))
@@ -87,89 +88,92 @@ export function courtyard(world: T.Group) {
   bake(land)
 }
 
-export function crown(parent: T.Object3D, king: boolean) {
-  const hat = group(parent, 0, king ? 0.637 : 0.6, 0.07)
-  disk(hat, gold, 0, 0, 0, 0.134, 0.075)
-  for (let i = 0; i < 6; i++) {
-    const x = Math.sin(i * Math.PI / 3) * 0.109, z = Math.cos(i * Math.PI / 3) * 0.109
-    cone(hat, gold, x, 0.062, z, 0.068, 0.13)
-    ball(hat, king ? '#e73a52' : '#70fcff', x, 0.13, z, 0.025)
-  }
-  if (king) {
-    box(hat, gold, 0, 0.14, 0, 0.04, 0.19, 0.04)
-    box(hat, gold, 0, 0.18, 0, 0.125, 0.04, 0.04)
-  }
-  bake(hat)
+// The stamp is part of the plinth's top face. A dark upper lip and pale
+// lower bevel give the cut a little depth, even on the unlit board texture.
+function engravedTop(type: PieceSymbol, white: boolean) {
+  const top = paint(256, 256, c => {
+    c.fillStyle = white ? '#fff7dd' : '#392961'
+    c.fillRect(0, 0, 256, 256)
+    const shade = c.createRadialGradient(128, 128, 24, 128, 128, 121)
+    shade.addColorStop(0, white ? '#ac6b3850' : '#180e37a0')
+    shade.addColorStop(0.58, '#00000000')
+    shade.addColorStop(1, white ? '#ffdd921f' : '#9077cd22')
+    c.fillStyle = shade
+    c.fillRect(0, 0, 256, 256)
+    c.font = '86px serif'
+    const icon = symbols[type]
+    const m = c.measureText(icon)
+    const x = 128 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2
+    const y = 212 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+    c.fillStyle = white ? '#ffffff' : '#9982c8'
+    c.fillText(icon, x, y + 3)
+    c.fillStyle = white ? '#956739' : '#160e32'
+    c.fillText(icon, x, y - 3)
+    c.fillStyle = white ? '#cda974' : '#241743'
+    c.fillText(icon, x, y)
+  })
+  top.transparent = false
+  return top
 }
 
-export function chessSet(world: T.Group, who: Hero) {
-  const badges = new Map<string, T.MeshBasicMaterial>()
-  const plane = new T.PlaneGeometry(0.36, 0.36)
+export function chessSet(world: T.Group) {
+  const tops = new Map<string, T.MeshBasicMaterial>()
+  const face = new T.CircleGeometry(0.39, 24).rotateX(-Math.PI / 2)
   const pool: ReturnType<typeof make>[] = []
   function make(type: PieceSymbol, color: Color) {
     const white = color === 'w'
-    const knight = white ? who : who === 'E' ? 'J' : 'E'
+    const facing = white ? Math.PI : 0
     const root = group(world)
     const base = group(root)
     const rim = white ? '#ffb126' : '#9959ff'
     disk(base, ink, 0, 0.037, 0, 0.438, 0.07)
     disk(base, rim, 0, 0.08, 0, 0.427, 0.06)
-    disk(base, white ? '#fff7dd' : '#33245e', 0, 0.119, 0, 0.39, 0.06)
+    disk(base, white ? '#fff7dd' : '#33245e', 0, 0.117, 0, 0.39, 0.056)
     bake(base)
-    const body = group(root, -0.025, 0.15, 0.11)
-    let animate: (time: number, energy: number, hurt: boolean) => void
-    if (type === 'n') {
-      const hero = createHero(knight, false)
-      hero.root.position.x = knight === 'E' ? -0.12 : 0
-      body.add(hero.root)
-      const pet = knight === 'E' ? createCompanion() : undefined
-      if (pet) {
-        pet.root.position.set(0.19, 0.03, 0.12)
-        pet.root.scale.setScalar(1.05)
-        pet.root.rotation.y = -0.45
-        body.add(pet.root)
-      }
-      animate = (t, a, hurt) => {
-        hero.animate(t, a * Math.sin(t * 19), a > 0.6, false, hurt, hurt ? a : 0)
-        pet?.animate(t, a * Math.sin(t * 22))
-      }
-      body.scale.setScalar(1.12)
-    } else {
-      const rig = createSprunki(cast[type])
-      body.add(rig.root)
-      if (type === 'k' || type === 'q') crown(body, type === 'k')
-      body.scale.setScalar(type === 'p' ? 0.99 : 1.16)
-      animate = (t, a, hurt) => {
-        rig.animate(t, a, false, { talking: a > 0.5, kiss: 0, mouth: hurt ? 'round' : 'smile' })
-      }
-    }
     const key = color + type
-    if (!badges.has(key)) badges.set(key, paint(128, 128, c => {
-      c.fillStyle = white ? '#fff9ea' : '#30234c'
-      c.strokeStyle = white ? '#774315' : '#c7a1ff'
-      c.lineWidth = 8
-      c.beginPath()
-      c.arc(64, 64, 59, 0, 2 * Math.PI)
-      c.fill()
-      c.stroke()
-      c.fillStyle = white ? ink : '#ffffff'
-      c.font = '94px serif'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText(symbols[type], 64, 67)
-    }))
-    const badge = new T.Mesh(plane, badges.get(key))
-    badge.name = 'role'
-    badge.position.set(0.274, 0.235, 0.32)
-    badge.rotation.x = -1
-    root.add(badge)
+    if (!tops.has(key)) tops.set(key, engravedTop(type, white))
+    const top = new T.Mesh(face, tops.get(key))
+    top.position.y = 0.149
+    base.add(top)
+    const body = group(root, 0, 0.15, 0)
+    body.rotation.order = 'YXZ'
+    const rig = dayFigure(cast[type])
+    body.add(rig.root)
+    costume(body, rig.head, type, white)
+    body.scale.setScalar(type === 'p' ? 0.94 : type === 'k' ? 1.34 : 1.23)
+    const phase = pool.length * 2.39996
+    const expression: Walker = { talking: false, kiss: 0 }
     function pose(t: number, energy = 0, hurt = false) {
-      body.rotation.x = -0.43
-      body.rotation.z = Math.sin(t * 16) * energy * 0.18
-      animate(t, energy, hurt)
+      body.position.y = 0.15
+      body.rotation.set(-0.09, facing, Math.sin(t * 16) * energy * 0.18)
+      rig.head.rotation.y = 0
+      rig.animate(t + phase, energy, false, {
+        talking: energy > 0.5, kiss: 0, mouth: hurt ? 'round' : 'smile',
+      })
     }
-    pose(0)
-    return { root, type, color, pose, name: type === 'n' ? knight : cast[type] }
+    function idle(t: number, pause: number, look: number, chat: number, surprise: number, alert: boolean) {
+      const clock = t + phase
+      const breath = Math.sin(t * (2.6 + Math.cos(phase) * 0.32) + phase)
+      const cycle = clock % 23
+      const yawn = pause > 6 && !alert && !surprise && !chat && cycle < 2.1
+        ? Math.sin(cycle * Math.PI / 2.1) : 0
+      const sleepy = yawn > 0.1
+      expression.talking = chat > 0.42 && Math.sin(t * 10 + phase) > 0
+      expression.eyesClosed = yawn > 0.55 || clock % (3.6 + Math.sin(phase)) < 0.12
+      expression.mood = alert || surprise > 0.2 ? 'scared' : chat > 0.2 ? 'happy' : undefined
+      expression.mouth = sleepy || surprise > 0.2 ? 'round' : expression.talking ? 'grin' : 'smile'
+      // Fun Bot's visor pose leaves the yaw untouched. Apply each glance
+      // from rest, never on top of the preceding frame's rotation.
+      rig.head.rotation.y = 0
+      rig.animate(clock, 0.08 + 0.06 * breath + 0.6 * yawn, false, expression)
+      body.position.y = 0.15 + 0.14 * surprise + 0.022 * Math.abs(breath) * chat
+      body.rotation.set(-0.04 + yawn * 0.19, facing + look * 0.36, breath * 0.026)
+      rig.head.position.y += breath * 0.013 - 0.049 * yawn
+      rig.head.rotation.y += look * 0.64 + Math.sin(clock * 1.25) * 0.115
+      rig.head.rotation.x += 0.32 * yawn - surprise * 0.27 + Math.sin(clock * 9) * chat * 0.13
+      rig.head.rotation.z += 0.17 * yawn + 0.04 * breath + (alert ? Math.sin(t * 15) * 0.11 : 0)
+    }
+    return { root, type, color, pose, idle, facing, name: cast[type] }
   }
   return {
     pool,

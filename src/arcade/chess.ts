@@ -1,18 +1,28 @@
 import * as T from 'three'
 import type { Move, PieceSymbol, Square } from 'chess.js'
 import { floor, vec, type Game, type Hero, type Parts } from './common'
-import { match, promotions, reply, roles } from './chess-rules.mjs'
+import { match, levels, promotions, reply, roles } from './chess-rules.mjs'
 import { chessSet, courtyard, place, squareAt } from './chess-set'
 import { effects, hints } from './chess-motion'
+import { commanders } from './chess-commanders'
+import { spectators } from './chess-life'
+import type { cityZoom } from './city-zoom'
+export { cityZoom } from './city-zoom'
+export { cityMotion } from './city-xr'
 import './chess.css'
 
-export function chess({ sound }: Parts, who: Hero): Game {
+export function chess({ sound }: Parts, who: Hero, view: ReturnType<typeof cityZoom>): Game {
   const world = new T.Group()
   courtyard(world)
-  const set = chessSet(world, who)
+  const set = chessSet(world)
+  const captains = commanders(world, who)
   const markers = hints(world), motion = effects(world, sound)
   const pieces = new Map<string, (typeof set.pool)[number]>()
+  const life = spectators(pieces)
   let game = match()
+  let level = 1, choosing = false, portrait = false
+  let pan = false
+  const anchor = vec(), delta = vec()
   let solo = true, time = 0
   let battle: ReturnType<typeof motion.start> | undefined
   let worker: Worker | undefined
@@ -24,9 +34,9 @@ export function chess({ sound }: Parts, who: Hero): Game {
   // Aim partway up the figures when picking one up, and at the tile when placing.
   const pickup = new T.Plane(vec(0, 1, 0), -0.32)
   const waiting = () => solo && game.board.turn() === 'b' && !game.result
-  const ready = () => !battle && !waiting() && !game.result && !promotion && !confirm
+  const ready = () => !battle && !waiting() && !game.result && !promotion && !confirm && !choosing
 
-  function arrange() {
+  function arrange(landed = false) {
     pieces.clear()
     for (const actor of set.pool) actor.root.visible = false
     let danger
@@ -39,6 +49,7 @@ export function chess({ sound }: Parts, who: Hero): Game {
       pieces.set(square, actor)
       if (check && color === game.board.turn() && type === 'k') danger = square
     }
+    life.settle(time, danger, landed ? game.last : undefined)
     markers.position(game.last, danger)
   }
   arrange()
@@ -53,7 +64,7 @@ export function chess({ sound }: Parts, who: Hero): Game {
   }
   function cancel() {
     pressed = aim = promotion = confirm = ''
-    keyboard = false
+    pan = keyboard = choosing = false
     select('')
   }
   function play(choice: { from: string; to: string; promotion?: string }) {
@@ -61,7 +72,8 @@ export function chess({ sound }: Parts, who: Hero): Game {
     if (!move) return
     cancel()
     markers.position()
-    battle = motion.start(move, pieces)
+    captains.order(move.color, time, !!move.captured)
+    battle = motion.start(move, pieces, view.yaw)
   }
   function stopComputer() {
     worker?.terminate()
@@ -79,7 +91,7 @@ export function chess({ sound }: Parts, who: Hero): Game {
       worker = engine
       engine.onmessage = e => { if (worker === engine) answer(e.data) }
       engine.onerror = () => { if (worker === engine) answer() }
-      engine.postMessage(game.board.fen())
+      engine.postMessage({ fen: game.board.fen(), level })
     } catch {
       answer()
     }
@@ -94,6 +106,10 @@ export function chess({ sound }: Parts, who: Hero): Game {
     }
   }
   function release() {
+    if (pan) {
+      pan = false
+      return
+    }
     if (!pressed || !ready()) return
     const start = pressed
     pressed = ''
@@ -123,28 +139,51 @@ export function chess({ sound }: Parts, who: Hero): Game {
 
   return {
     world, title: 'Sprunki Chess', sky: '#94ddff',
-    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Catch Oren in checkmate to win!',
+    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Use the camera button to reset. In VR use the sticks or grip the table. Tap the level to change the computer opponent.',
     chessInput: { cancel, key },
     point(ray, down) {
-      if (!ready()) return
+      if (battle || confirm || promotion || choosing) return
       keyboard = false
+      if (pan) {
+        if (ray.intersectPlane(floor, hit)) view.dragTo(delta.subVectors(anchor, hit))
+        return
+      }
       const plane = !selected || (pressed && pressed === selected && aim === selected) ? pickup : floor
       aim = ray.intersectPlane(plane, hit) ? squareAt(hit.x, hit.z) : ''
-      if (down) press(aim)
+      if (!down) return
+      const active = ready() && (pieces.get(aim)?.color === game.board.turn() || moves.some(m => m.to === aim))
+      if (active) press(aim)
+      else {
+        cancel()
+        pan = !!ray.intersectPlane(floor, anchor)
+      }
     },
     release,
     controls() {
+      if (choosing) return levels.map((name, i) => ['level' + (i + 1), name, i + 1 === level])
       if (promotion) return promotions.map(id => [id, roles[id as PieceSymbol]])
       if (confirm) return [['yes', 'Start over'], ['cancel', 'Keep playing']]
       if (battle) return []
       return [
+        ...(solo ? [['difficulty', level + ' · ' + levels[level - 1]] as [string, string]] : []),
         ['mode', solo ? 'Play a friend' : 'Play computer'],
         ...(game.last ? [['undo', 'Undo'] as [string, string]] : []),
         ['again', 'New game'],
       ]
     },
     action(id) {
-      if (battle || pressed) return
+      if (battle || pressed || pan) return
+      if (id === 'difficulty' && solo) {
+        stopComputer()
+        cancel()
+        choosing = true
+        return
+      }
+      if (choosing && /^level[1-5]$/.test(id)) {
+        level = Number(id.slice(-1))
+        choosing = false
+        return
+      }
       if (promotion && promotions.includes(id)) return play({ from: selected, to: promotion, promotion: id })
       if (id === 'cancel') return cancel()
       if (id === 'undo' && game.last) {
@@ -166,6 +205,7 @@ export function chess({ sound }: Parts, who: Hero): Game {
       stopComputer()
       if (id === 'mode') solo = !solo
       game = match()
+      captains.order(undefined, time)
       cursor = 'e2'
       cancel()
       arrange()
@@ -173,6 +213,7 @@ export function chess({ sound }: Parts, who: Hero): Game {
     status() {
       const last = game.last
       if (battle) return last.captured ? roles[last.piece as PieceSymbol] + ' attacks!' : last.san
+      if (choosing) return 'Computer level'
       if (confirm) return 'Restart this match?'
       if (promotion) return 'Promote your pawn'
       if (game.result) return game.result
@@ -186,34 +227,46 @@ export function chess({ sound }: Parts, who: Hero): Game {
       const turn = solo ? 'Your turn' : game.board.turn() === 'w' ? 'White to move' : 'Black to move'
       return check + turn + (keyboard ? ' · ' + cursor : last ? ' · ' + last.san : ' · Pick a piece')
     },
-    update(dt) {
+    update(dt, input) {
       time += dt
+      if (input.x || input.z) view.travel(input.x * dt * 5, input.z * dt * 5)
+      captains.update(time, portrait, game.board.inCheck() ? game.board.turn() : undefined)
+      life.update(time, selected, battle)
       if (battle) {
         if (battle.step(dt, time)) {
           battle = undefined
-          arrange()
+          arrange(true)
           if (game.board.inCheck()) sound(740, 988, 0.24)
         }
-      } else if (waiting() && !confirm) {
+      } else if (waiting() && !confirm && !choosing) {
         thought += dt
         if (!worker && thought > 0.38) think()
-        else if (worker && thought > 3) answer()
+        else if (worker && thought > 3 * level) answer()
       }
       const actor = pieces.get(selected)
       if (actor) actor.root.position.y = 0.17 + Math.sin(time * 6) * 0.04
       markers.aim(aim, keyboard, time, moves.some(m => m.to === aim))
     },
     camera(aspect, xr) {
+      portrait = aspect < 1.24
       const pitch = 1.02, fov = 33
       const distance = Math.max(aspect > 1.85 && !xr ? 19.7 : 17.9, 15.65 / aspect + 2.35)
       // Fit the full board on unusually tall displays without hitting the far plane.
-      const fit = Math.min(distance, 55)
-      const look = vec(0, 0.24, 0.35)
-      const zoom = !xr && battle ? battle.zoom : 0
-      if (battle && zoom) look.lerp(battle.focus, zoom)
-      const d = fit * (1 - 0.72 * zoom)
-      const angle = pitch - 0.5 * zoom
-      const eye = vec(0, d * Math.sin(angle), d * Math.cos(angle)).add(look)
+      const fit = Math.min(distance, 48)
+      const look = vec()
+      const eye = vec(0, fit * Math.sin(pitch), fit * Math.cos(pitch))
+      view.frame(eye, look)
+      const offset = vec(0.35 * Math.sin(view.yaw), 0.24, 0.35 * Math.cos(view.yaw))
+      eye.add(offset)
+      look.add(offset)
+      if (battle && !xr && battle.zoom) {
+        const { yaw, focus, zoom } = battle
+        const d = fit * 0.28
+        const radius = d * Math.cos(0.52)
+        const close = vec(radius * Math.sin(yaw), d * Math.sin(0.52), radius * Math.cos(yaw))
+        eye.lerp(close.add(focus), zoom)
+        look.lerp(focus, zoom)
+      }
       const half = Math.tan(T.MathUtils.degToRad(fov / 2)) * distance / fit
       return { eye, look, fov: 2 * T.MathUtils.radToDeg(Math.atan(half)) }
     },

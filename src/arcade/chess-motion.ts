@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Move } from 'chess.js'
-import { ball, clamp, group, type Parts } from './common'
+import { ball, clamp, group, vec, type Parts } from './common'
 import { chessSet, place } from './chess-set'
 import { animation } from './chess-rules.mjs'
 
@@ -21,7 +21,7 @@ export function effects(world: T.Group, sound: Parts['sound']) {
   wave.rotation.x = -Math.PI / 2
   burst.add(wave)
 
-  function start(move: Move, pieces: Map<string, Actor>) {
+  function start(move: Move, pieces: Map<string, Actor>, yaw: number) {
     const attacker = pieces.get(move.from)!
     const { victim, rook } = animation(move)
     const rival = victim ? pieces.get(victim) : undefined
@@ -30,13 +30,16 @@ export function effects(world: T.Group, sound: Parts['sound']) {
     const target = victim ? place(victim) : to
     const direction = target.clone().sub(from).normalize()
     // Float above crowded ranks and face across the camera, even on a file capture.
-    const side = direction.x < 0 ? -1 : 1
+    const across = vec(Math.cos(yaw), 0, -Math.sin(yaw))
+    const side = direction.dot(across) < 0 ? -1 : 1
+    across.multiplyScalar(side)
+    const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
     const stop = to.clone()
     const defence = target.clone()
     if (rival) {
       stop.copy(target)
-      stop.x -= side * 0.61
-      defence.x += side * 0.61
+      stop.addScaledVector(across, -0.61)
+      defence.addScaledVector(across, 0.61)
       stop.y = defence.y = 0.83
     }
     const travel = 0.46 + from.distanceTo(to) * 0.083
@@ -48,7 +51,7 @@ export function effects(world: T.Group, sound: Parts['sound']) {
     const tone = { k: 196, q: 659, r: 247, n: 330, p: 440, b: 523 }[move.piece]
     sound(tone, tone * 1.5, 0.13)
     return {
-      focus,
+      focus, yaw, actors: new Set([attacker, rival, tower]),
       get zoom() {
         if (!rival) return 0
         return ease(elapsed / travel) * ease((duration - elapsed) / 0.45)
@@ -77,16 +80,16 @@ export function effects(world: T.Group, sound: Parts['sound']) {
           const face = ease(u) * (1 - ease(land))
           const foe = rival.root
           foe.position.lerpVectors(target, defence, ease(u))
-          foe.rotation.y = -side * 1.02 * face
-          model.rotation.y = side * 1.02 * face
+          foe.rotation.y = turn(yaw - side * 1.02 - rival.facing) * face
+          model.rotation.y = turn(yaw + side * 1.02 - attacker.facing) * face
           if (t > 0) {
-            model.position.x += side * (-0.22 * jab - 0.19 * windup + 0.41 * hit)
+            model.position.addScaledVector(across, -0.22 * jab - 0.19 * windup + 0.41 * hit)
             model.position.lerp(to, ease(land))
             model.position.y += 0.16 * jab + (jump ? 0.55 : 0.13) * hit + 0.24 * arc(land)
             model.rotation.z = side * (0.34 * windup - 0.45 * hit)
             if (move.piece === 'q' || move.piece === 'b') model.rotation.y += 2 * Math.PI * ease((t - 0.17) / 0.48)
             attacker.pose(time, jab + hit)
-            foe.position.x += side * (-0.41 * jab + fly * 1.12)
+            foe.position.addScaledVector(across, -0.41 * jab + fly * 1.12)
             foe.position.y += 0.15 * jab + 0.93 * arc(fly)
             foe.rotation.x = -fly * 3.8
             foe.rotation.z = side * (jab * 0.38 + fly * 5)
@@ -163,7 +166,6 @@ export function hints(world: T.Group) {
         clone.position.set(0, 0, 0)
         clone.traverse(m => {
           if (m instanceof T.Mesh) {
-            if (m.name === 'role') m.visible = false
             m.material = hologram
             m.renderOrder = 10
           }

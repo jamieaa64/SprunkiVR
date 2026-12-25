@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 
 export const roles = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' }
+export const levels = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert']
 export const promotions = ['q', 'r', 'b', 'n']
 
 export function outcome(board) {
