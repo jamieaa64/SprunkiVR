@@ -38,6 +38,7 @@ export function match(fen) {
   return {
     board,
     get result() { return result },
+    get captures() { return past.filter(move => move.captured) },
     get last() { return past.at(-1) },
     play(choice) {
       if (result) return

@@ -168,9 +168,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
-        // Wait for release on both paths between depot and workshop.
-        // Otherwise one tap can also activate a newly exposed button.
-        const onClick = mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
+        // Wait for release when a menu replaces its buttons under the pointer.
+        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -272,6 +271,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
+        else if (mode === 'chess') chessBoard!.chessButton(el, id, label)
         else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
@@ -366,7 +366,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false, phaseAllowed = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -410,13 +410,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
               : m === 'hop'
                 ? platform!.hop(parts, who)
                 : m === 'chess'
-                  ? chessBoard!.chess(parts, who, zoom!)
+                  ? chessBoard!.chess(parts, who, zoom!, phaseAllowed)
                   : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
       game.title +
-      (m === 'city' || m === 'rail' ? '' : ' · ' + who) +
+      (m === 'city' || m === 'rail' || (m === 'chess' && room.live) ? '' : ' · ' + who) +
       (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()
