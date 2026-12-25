@@ -269,6 +269,13 @@ main:has(#game-menu:not([hidden])) {
 .comparing #artwork figure:last-child { display: none }
 .comparing #artwork img { width: 90%; height: 90%; max-height: 90% }
 #compare-costume[aria-pressed=true] { color: white; background: var(--accent) }
+#cast a[data-motion]::after { content: '▶'; margin-left: auto; color: var(--accent); font-size: 12px }
+#artwork canvas { min-height: 0; width: 100%; height: 90%; object-fit: contain }
+#song-clock { gap: 12px; margin: 12px 0 6px }
+#song-position { flex: 1; width: 0; accent-color: var(--accent); cursor: pointer }
+#song-time { font-size: 13px; font-variant-numeric: tabular-nums }
+#loop-sound, #freeze.sound { background: var(--accent); color: white }
+#reference-note { display: block; margin-top: 8px }
 #pose { margin-top: 8px; gap: 10px }
 #pose button, #audition button { padding: 5px 12px }
 #pose small { margin-right: auto }
@@ -332,3 +339,25 @@ main:has(#game-menu:not([hidden])) {
 }
 #example { color: #5a5771; font-size: 14px }
 #example code { margin: 5px 0; color: #322457 }
+
+/* Give the original stage room for drag targets beside the live rig. */
+#scratch-tools { gap: 9px; margin-bottom: 12px }
+#scratch-tools button { padding: 6px 10px }
+#scratch-name { min-width: 0; flex: 1 1 125px; overflow-wrap: anywhere }
+#scratch-stage { display: grid; place-items: center; border-radius: 14px; overflow: hidden; color: white; background: #211d41 }
+#scratch-stage iframe { display: block; width: 100%; height: 100%; border: 0 }
+#characters:has(#scratch-stage:not([hidden])) .split { grid-template-columns: 220px minmax(0,1fr) }
+#profile:has(#scratch-stage:not([hidden])) #portraits { grid-template-columns: minmax(0,2fr) minmax(0,3fr) }
+#profile:has(#scratch-stage:not([hidden])) :is(#artwork,#compare-costume,#reference-note) { display: none }
+#profile:has(#scratch-stage:not([hidden])) #model { height: clamp(305px, 36vw, 455px) }
+@media(max-width:960px) {
+  #characters:has(#scratch-stage:not([hidden])) .split { grid-template-columns: minmax(0,1fr) }
+  #characters:has(#scratch-stage:not([hidden])) #cast { max-height: 127px }
+}
+@media(max-width:620px) {
+  #profile:has(#scratch-stage:not([hidden])) #portraits { grid-template-columns: minmax(0,1fr) }
+  #profile:has(#scratch-stage:not([hidden])) #model { height: 205px }
+  #scratch-stage { height: calc(65vw + 46px) }
+  #scratch-name { order: 3; flex-basis: 100% }
+  #scratch-close { margin-left: auto }
+}

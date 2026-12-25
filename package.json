@@ -57,6 +57,7 @@
     "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@turbowarp/scaffolding": "0.3.0",
     "@types/three": "^0.185.0",
     "@types/webxr": "^0.5.22",
     "iwer": "^2.9.2",

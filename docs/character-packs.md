@@ -1,6 +1,20 @@
 # Working with character packs
 
-Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The preview starts silently. In OC Deluxe, playing a take synchronises the 3D performance to that recording. Pause holds the current pose and Compare shows the resting pose. Neither stops the sound. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+Open **Character packs** in [the local dashboard](dashboard.md). Choose Sprunkis Vanilla, Dinosaurs or OC Deluxe. J, E and T-rex have a separate **Visitors** page. Select a performer, drag the model or use the arrow keys to rotate it, then compare phases and listen to each take. The preview starts silently. Each character and phase has its own URL, for example `/__dev/#characters/sprunki/oren/2`.
+
+## Compare OC Deluxe animations
+
+Choose **Play with sound** to start the game’s two-phrase loop. **Pause** or drag the timeline to hold the picture and silence the recording. **Play with sound** resumes from there. **Still poses** resets to the resting pose. The separate audio buttons play individual takes.
+
+With the reviewed project imported, ▶ marks performers with distinct Scratch frames in the selected phase. Both views follow the same audio clock. The Scratch view uses costume changes and waits from the project, independent of the 3D choreography. Try **Moch** or **Ballsy**. Some scripts refer to missing or identical costumes. For example, Semi Hemi has only a resting costume for each phase in this file. Use the timeline to check her 3D turns against the recording.
+
+## Play a local Scratch project
+
+In **Character packs**, select a 3D character and choose **Open .sb3**. Pick a trusted Scratch 3 file on your device. After it loads, press **⚑ Start** and use the project’s own controls. You can switch characters and phases while the project keeps running. On small screens the stage sits below the model.
+
+The two players have independent clocks. The Scratch player’s **Mute** button silences Scratch while you play a 3D take. **Stop** stops the project scripts. **Close project** releases the file and restores the character comparison. Leaving the character and visitor pages also closes the project.
+
+The development dashboard runs [TurboWarp Scaffolding](https://github.com/TurboWarp/scaffolding) in a sandbox. The file stays in the browser tab. The player works offline with built-in blocks and local media. Projects that need external extensions, cloud data or hardware may behave differently.
 
 ## Where the data lives
 

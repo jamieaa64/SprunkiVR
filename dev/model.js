@@ -16,29 +16,71 @@ scene.add(light, new T.HemisphereLight('#ffffff', '#ffe8f5', 1.85))
 const center = new T.Vector3()
 let yaw, pitch, initial, radius, rig, animate, time, dragging, paused, audition
 
-// The selected take starts on its own phrase. Comparing a costume or
-// pausing the model still holds the picture while the audio plays.
-export function followTake(sample) {
-  audition = sample
-}
 const freeze = document.getElementById('freeze')
 const compare = document.getElementById('compare-costume')
+const position = document.getElementById('song-position')
+const clock = document.getElementById('song-time')
+let controls
+
 function comparing() {
   return !compare.hidden && compare.getAttribute('aria-pressed') === 'true'
 }
-compare.onclick = () => {
-  compare.setAttribute('aria-pressed', String(!comparing()))
-  reset()
-  playback()
+function playback(hold) {
+  paused = hold
+  freeze.textContent = paused ? (controls ? 'Play with sound' : 'Play') : 'Pause'
+  freeze.classList.toggle('sound', !!controls && paused)
+  document.getElementById('loop-sound').hidden = !controls || paused
+  document.getElementById('portraits').classList.toggle('comparing', comparing() || !!controls?.draw)
 }
-function playback() {
-  paused = comparing()
-  document.getElementById('portraits').classList.toggle('comparing', paused)
-  freeze.textContent = paused ? 'Play' : 'Pause'
-  if (paused) {
-    time = 0
-    animate(time, 0, true)
-    view()
+function sample(t, level, resting = false) {
+  time = controls ? t % controls.duration : t
+  animate(time, level ?? controls?.level(time), resting)
+  if (controls) {
+    controls.draw?.(time, resting)
+    position.value = time
+    clock.textContent = time.toFixed(2) + ' / ' + controls.duration.toFixed(2) + ' s'
+  }
+  view()
+}
+function leaveStill() {
+  if (!comparing()) return
+  compare.setAttribute('aria-pressed', 'false')
+  reset()
+}
+compare.onclick = () => {
+  controls?.stop()
+  compare.setAttribute('aria-pressed', String(!comparing()))
+  playback(comparing())
+  reset()
+  sample(0, 0, comparing())
+}
+position.oninput = () => {
+  controls.stop()
+  leaveStill()
+  playback(true)
+  sample(Math.min(Number(position.value), controls.duration - 0.001))
+}
+freeze.onclick = () => {
+  if (!paused) {
+    controls?.stop()
+    playback(true)
+  } else if (controls) {
+    controls.play(time)
+  } else {
+    leaveStill()
+    playback(false)
+  }
+}
+
+// A recording always releases the resting pose, even when selected from
+// the still comparison. Sample both views from the same audio clock.
+export function followTake(read) {
+  audition = read
+  if (read) {
+    leaveStill()
+    playback(false)
+    const { time, level } = read()
+    sample(time, level)
   }
 }
 function view() {
@@ -57,10 +99,6 @@ function reset() {
   view()
 }
 document.getElementById('reset-pose').onclick = reset
-freeze.onclick = () => {
-  paused = !paused
-  freeze.textContent = paused ? 'Play' : 'Pause'
-}
 new ResizeObserver(() => {
   if (!host.clientWidth) return
   renderer.setSize(host.clientWidth, host.clientHeight, false)
@@ -92,7 +130,10 @@ host.onkeydown = (e) => {
   view()
 }
 
-export function model(pack, card, night) {
+export function model(pack, card, night, transport) {
+  controls = transport
+  document.getElementById('song-clock').hidden = !controls
+  if (controls) position.max = controls.duration
   if (rig) releaseGraphics(scene, rig.root)
   if (!pack) {
     rig = card.id === 'little-rex' ? createCompanion() : createHero(card.name)
@@ -116,8 +157,9 @@ export function model(pack, card, night) {
   radius = 0.62 * Math.max(size.x, size.y, size.z)
   initial = pack === 'dino' ? 0.54 : pack === 'oc-deluxe' ? 0.28 : 0
   host.classList.toggle('night', night)
-  playback()
+  playback(comparing())
   reset()
+  sample(time, 0, true)
 }
 let last = 0
 function frame(now) {
@@ -126,13 +168,8 @@ function frame(now) {
   last = now
   if (!rig || paused || document.hidden || !host.clientWidth) return
   if (audition) {
-    const sample = audition()
-    time = sample.time
-    animate(time, sample.level)
-  } else {
-    time += dt
-    animate(time)
-  }
-  view()
+    const { time, level } = audition()
+    sample(time, level)
+  } else sample(time + dt)
 }
 requestAnimationFrame(frame)
