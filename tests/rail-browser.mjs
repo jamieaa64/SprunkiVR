@@ -62,6 +62,8 @@ try {
       await p.waitForSelector('#tool-kind' + kind + '[aria-pressed=true]')
       await p.waitForSelector('#tool-bay' + chosen + '[aria-pressed=true]')
       assert.deepEqual(await bays.evaluateAll(list => list.map(el => el.id)), ids.map(id => 'tool-bay' + id))
+      assert.equal(await bays.locator('svg').count(), ids.length)
+      for (const text of await bays.allTextContents()) assert.match(text, /^(?:£\d+)?$/)
       assert.equal(await p.locator('#tool-next,#tool-previous').count(), ids.length > 1 ? 2 : 0)
     }
     const surface = [8, 2, 3, 9, 0, 1]
@@ -70,6 +72,7 @@ try {
     assert.equal(await p.locator('#tools [id^=tool-bay].locked').count(), career ? 5 : 0)
     await tool('kind2')
     await check(2, [5, 6], 5)
+    assert.match(await p.getAttribute('#tool-bay6', 'aria-label'), /^Lantern/)
     await tool('bay6')
     await p.waitForSelector('#rail-offer strong:text("Lantern")')
     await tool('next')

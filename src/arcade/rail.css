@@ -526,24 +526,24 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 [data-game='rail'] #tools button[id^=tool-bay] small { display: none }
 [data-game='rail'] #tools:has(#tool-kind0[aria-pressed=true]) button[id^=tool-bay] { grid-column: span 3 }
 @media (min-height: 511px) and (min-width: 360px) {
-  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] {
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] { height: clamp(50px, 7vh, 60px) }
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay].locked {
     flex-direction: column;
-    height: clamp(50px, 7vh, 60px);
     gap: 1px;
     padding-bottom: 4px;
   }
-  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] svg { height: 55% }
+  [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay].locked svg { height: 55% }
   [data-game='rail'] #tools:has(#tool-kind1[aria-pressed=true]) button[id^=tool-bay] small {
     display: block;
     font-size: clamp(10px, 2vw, 13px);
     line-height: 1;
   }
 }
-/* Centre one or two choices and use the extra room for names or prices. */
+/* Centre one or two choices and leave room for the price on locked bays. */
 [data-game='rail'] #tools:has(#tool-kind2[aria-pressed=true]) button[id^=tool-bay] { grid-column: span 10 }
 [data-game='rail'] #tools:has(#tool-kind2[aria-pressed=true]) :nth-child(1 of [id^=tool-bay]) { grid-column: 6 / span 10 }
 [data-game='rail'] #tools:has(:is(#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] { grid-column: 11 / span 10 }
-[data-game='rail'] #tools:has(:is(#tool-kind2,#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] svg { width: 32% }
+[data-game='rail'] #tools:has(:is(#tool-kind2,#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay].locked svg { width: 32% }
 [data-game='rail'] #tools:has(:is(#tool-kind2,#tool-kind3,#tool-kind4)[aria-pressed=true]) button[id^=tool-bay] small {
   display: inline;
   font-size: .9em;

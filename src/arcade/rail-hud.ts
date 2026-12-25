@@ -143,11 +143,12 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   if (key.startsWith('bay')) {
     const locked = label.includes('Locked')
     el.classList.toggle('locked', locked)
-    const id = Number(key.slice(3))
-    el.innerHTML = bayIcon(id, locked)
-    const caption = document.createElement('small')
-    caption.textContent = locked ? label.slice(label.indexOf('£')) : careerName(id)
-    el.append(caption)
+    el.innerHTML = bayIcon(Number(key.slice(3)), locked)
+    if (locked) {
+      const price = document.createElement('small')
+      price.textContent = label.slice(label.indexOf('£'))
+      el.append(price)
+    }
     return
   }
   const path = glyph[icon(key, label)]
