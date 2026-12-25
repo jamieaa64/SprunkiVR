@@ -120,11 +120,12 @@ When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appe
 
 ## Sprunki Chess
 
-Choose **Other Sprunki Games → Sprunki Chess** and pick **E** or **J**. You play White, with gold bases. Your hero plays both knights and E brings her T-rex. Oren is the king, Pinki the queen, Fun Bot the rooks, Jevin the bishops and Sky the pawns. The small symbol on each base shows its role.
+Choose **Other Sprunki Games → Sprunki Chess** and pick **E** or **J**. You command White, with gold bases. E and J lead the armies from beside the table. E brings her T-rex. Oren and Pinki are the king and queen. Fun Bot guards the corners as the rooks, Gray wears the knights’ armour, Jevin carries the bishops’ staff and Brud plays the pawns. Each base has a small engraved chess symbol.
 
 - Drag a piece onto a blue ring. The blue ghost shows where it will land. Release to move or capture. You can also tap a piece and then its destination, use a trigger or pinch, or use the arrow keys and Space. Tap the piece again or press Escape to cancel.
 - Protect Oren when his base has a red ring. Castle by moving him two squares. Choose a new piece when a pawn reaches the far end. Checkmate wins. Stalemate, insufficient material, threefold repetition and the 50-move rule end the match in a draw.
-- The computer plays Black. Choose **Play a friend** to take turns on this device. **Undo** takes back your move and the computer’s reply, or one move against a friend. Leaving Chess ends the match.
+- Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn or Ctrl-scroll to zoom. On a touchscreen, pinch to zoom or slide two fingers sideways to turn and vertically to tilt. Open the camera button and tap the zoom number to reset. In VR, pan with the left stick and turn or zoom with the right. Hold one grip to move the board or both grips to turn, tilt or zoom.
+- The computer plays Black. Tap **1 · Beginner** to choose Beginner, Easy, Intermediate, Advanced or Expert, even during a match. Choose **Play a friend** to take turns on this device. **Undo** takes back your move and the computer’s reply, or one move against a friend. Leaving Chess ends the match.
 
 ## Simon Says
 

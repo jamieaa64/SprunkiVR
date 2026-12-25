@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, floor, vec } from './common'
-import { cols, rows } from './town.mjs'
+import { cols, rows } from './districts.mjs'
 import { stamp } from './city-tools'
 import './city-zoom.css'
 
@@ -12,7 +12,7 @@ export function cityZoom(
   tools: HTMLElement,
   camera: T.PerspectiveCamera,
   point: (id: number, ray: T.Ray, down: boolean) => void,
-  up: (id: number) => void,
+  up: (id: number, lost?: boolean) => void,
 ) {
   const panel = document.createElement('div')
   panel.id = 'city-zoom'
@@ -22,6 +22,7 @@ export function cityZoom(
   tools.before(panel)
   const center = vec(),
     renderedCenter = vec()
+  let chess = false
   let zoom = 1,
     yaw = 0,
     tilt = 0,
@@ -116,8 +117,10 @@ export function cityZoom(
   function setZoom(scale: number) {
     zoom = clamp(scale, minimum, maxZoom)
     const limit = minimum === 1 ? 0.5 : 1.5
-    center.x = clamp(center.x, -cols * limit, cols * limit)
-    center.z = clamp(center.z, -rows * limit, rows * limit)
+    const x = chess ? 4.5 : cols * limit
+    const z = chess ? 4.5 : rows * limit
+    center.x = clamp(center.x, -x, x)
+    center.z = clamp(center.z, -z, z)
     const label = Math.round(zoom * 10) / 10 + '×'
     if (fit.textContent !== label) fit.textContent = label
     less.disabled = zoom <= minimum
@@ -210,7 +213,7 @@ export function cityZoom(
     cancelAnimationFrame(pending)
     pending = tapUntil = 0
     clearTimeout(hold)
-    if (drag !== undefined) up(drag)
+    if (drag !== undefined) up(drag, true)
     drag = undefined
     multiple = false
     touches.clear()
@@ -235,7 +238,7 @@ export function cityZoom(
       } else {
         clearTimeout(hold)
         tapUntil = touches.size === 2 && drag === undefined ? performance.now() + 280 : 0
-        if (drag !== undefined) up(drag)
+        if (drag !== undefined) up(drag, true)
         drag = undefined
         multiple = true
         pinch(true)
@@ -255,6 +258,9 @@ export function cityZoom(
           if (Math.hypot(e.clientX - pos.x, e.clientY - pos.y) < tolerance) return true
           moved = true
         }
+        // A second finger can turn this drag into a pinch. Measure that
+        // pinch from where the first finger is now, not where it landed.
+        pos.set(e.clientX, e.clientY)
         if (drag === undefined) {
           clearTimeout(hold)
           drag = id
@@ -271,7 +277,8 @@ export function cityZoom(
       touches.delete(id)
       if (!multiple) {
         if (e.type === 'pointerup' && drag === undefined) point(id, startRay, true)
-        up(id)
+        if (drag !== undefined && e.type === 'pointerup' && chess) point(id, r, false)
+        up(id, e.type !== 'pointerup')
         drag = undefined
       }
       // A pinch stays a camera gesture until the last finger leaves.
@@ -281,7 +288,13 @@ export function cityZoom(
     return true
   }
 
-  function show(on: boolean) {
+  function show(on: boolean, board = false) {
+    if (chess !== board) {
+      chess = board
+      minimum = chess ? 0.75 : 1
+      panel.setAttribute('aria-label', chess ? 'Chess view' : 'City view')
+      setZoom(zoom)
+    }
     if (panel.hidden === !on) return
     if (!on) {
       cancel()
@@ -301,6 +314,7 @@ export function cityZoom(
   }
   return {
     show,
+    get yaw() { return yaw },
     frame,
     pan,
     travel,

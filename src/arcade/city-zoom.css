@@ -1,4 +1,4 @@
-body[data-game='city'] #scene canvas {
+body:is([data-game='city'], [data-game='chess']) #scene canvas {
   -webkit-touch-callout: none;
 }
 

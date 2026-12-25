@@ -10,3 +10,9 @@
   [data-game='chess'] #game-bar { font-size: 14px }
   [data-game='chess'] #tools button { font-size: 13px; padding-inline: 9px }
 }
+[data-game='chess'] #tool-difficulty { background: #bcf5cd }
+@media (max-width: 560px) {
+  .arcade[data-game='chess']:not(.picking) #tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 330px; margin: auto }
+  [data-game='chess'] #tools button { width: 100% }
+  [data-game='chess'] #tools button:last-child:nth-child(odd) { grid-column: span 2 }
+}

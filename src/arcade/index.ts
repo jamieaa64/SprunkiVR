@@ -53,6 +53,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       feedback ??= railway.cityFeedback(table)
     } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
       chessBoard ??= await import('./chess')
+      zoom ??= chessBoard.cityZoom(strip, camera, point, up)
+      motion ??= chessBoard.cityMotion(zoom)
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
@@ -349,6 +351,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (game.chessInput) {
       if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
       if (!e.repeat) game.chessInput.key(e.code)
+      if (e.code.startsWith('Arrow') || e.code === 'Space') {
+        e.preventDefault()
+        return
+      }
     }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
@@ -404,7 +410,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
               : m === 'hop'
                 ? platform!.hop(parts, who)
                 : m === 'chess'
-                  ? chessBoard!.chess(parts, who)
+                  ? chessBoard!.chess(parts, who, zoom!)
                   : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
@@ -439,7 +445,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       return
     }
     const city = game?.cityInput
-    if (!city || !motion) return
+    if ((!city && !game?.chessInput) || !motion) return
     const inside = buttons.has('roomTurn')
     const tabletop = !game?.station && !buttons.has('exit')
     const pose = frame.getViewerPose(space)
@@ -452,7 +458,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const walk = motion.walk(padX, padZ, viewer)
     padX = walk.x
     padZ = walk.z
-    if (inside) city.viewer(viewer.premultiply(inverse.copy(table.matrixWorld).invert()))
+    if (inside) city?.viewer(viewer.premultiply(inverse.copy(table.matrixWorld).invert()))
     // A grip can only take the table when no pointer is painting or carrying.
     const grips = tabletop && pointer === undefined
       ? sources.filter((s) => !s.hand && s.gripSpace && s.gamepad?.buttons[1]?.pressed)
@@ -470,7 +476,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     motion.grip.reset()
     const right = sources.find((s) => s.handedness === 'right' && !s.hand)?.gamepad
     const turn = motion.steer(pad(right?.axes[2]), pad(right?.axes[3]), dt, inside)
-    if (turn) city.turn(turn)
+    if (turn) city?.turn(turn)
   }
   const ray = new T.Ray(),
     inverse = new T.Matrix4(),
@@ -492,7 +498,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game || gripping) return
-    if ((game.cityInput || game.railInput) && typeof id !== 'number' && !id.hand) {
+    if ((game.cityInput || game.chessInput || game.railInput) && typeof id !== 'number' && !id.hand) {
       // A/X and trigger share one press. Letting go of just one of the
       // two buttons must not drop an object or start a second purchase.
       if (down && faceButtons.has(id)) return
@@ -621,7 +627,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    zoom?.show(mode === 'city' && !xr && !ride)
+    zoom?.show((mode === 'city' || mode === 'chess') && !xr && !ride, mode === 'chess')
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
     if (xr) {
@@ -631,7 +637,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       const pitch = Math.asin((eye.y - look.y) / distance)
       table.rotation.set(
         ride ? 0 : pitch - 0.285,
-        ride || mode === 'city' ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
+        ride || mode === 'city' || mode === 'chess' ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
         0,
       )
       const scale = ride ? 1.55 : 4.45 / distance
@@ -702,7 +708,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       game?.panel?.fingers(id, index, thumb)
     },
     cityTouch(e: PointerEvent, ray: T.Ray) {
-      if (mode !== 'city' || e.pointerType !== 'touch') return false
+      if ((mode !== 'city' && mode !== 'chess') || e.pointerType !== 'touch') return false
       const hold =
         e.type === 'pointerdown' && !bar.hidden ? game?.cityInput?.touchHold(ray) : undefined
       const handled = zoom?.touch(e, ray, hold)

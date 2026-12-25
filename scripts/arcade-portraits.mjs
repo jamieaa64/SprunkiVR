@@ -160,7 +160,7 @@ try {
     scene.clear()
     scene.add(sun, fill)
     scene.background = new T.Color('#9183ed')
-    const { crown } = await import('/src/arcade/chess-set.ts')
+    const { crown } = await import('/src/arcade/chess-costumes.ts')
     for (let i = -4; i <= 4; i++) {
       for (let j = 0; j <= 6; j++)
         box(scene, (i+j)%2 ? '#507c99' : '#fff6dc', i*0.26, -0.25 + j*0.15, -1, 0.26, 0.15, 0.1)
