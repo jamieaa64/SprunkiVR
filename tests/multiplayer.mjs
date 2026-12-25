@@ -712,6 +712,12 @@ try {
     await wait(p, '#tool-auto')
     assert.match(await p.textContent('#city-ledger'), /Mixed/)
   }
+  // Loading Blaster must not route subsequent Rail games through its board.
+  await click(host, 'games')
+  await click(host, 'rail')
+  await click(host, 'hero-J')
+  await teammate(host, 'Guest E · Platform')
+  await teammate(guest, 'Host J · Platform')
   await click(host, 'games')
   await click(host, 'regular')
   await click(host, 'dino')

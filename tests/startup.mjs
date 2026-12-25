@@ -50,9 +50,11 @@ try {
       await page.click('#city')
       await page.waitForSelector('#city-ledger')
       assert.ok(paths.some((p) => p.includes('/city-') && p.endsWith('.js')))
-      assert.ok(
-        !paths.some((p) => /\/(simon|blaster|hop|bakery|nightscape|moonlight)-.*\.js/.test(p)),
-      )
+      // City shops and Rail share counter art and eating animations. Only
+      // the actual activities must stay unloaded until the player starts one.
+      const shared = /\/bakery-(board|eating)-.*\.js$/
+      const deferred = /\/(simon|blaster|hop|duo|rail|bakery|pizza|nightscape|moonlight)-.*\.js$/
+      assert.deepEqual(paths.filter(p => deferred.test(p) && !shared.test(p)), [])
     }
     await page.close()
   }

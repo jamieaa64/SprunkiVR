@@ -4,7 +4,6 @@ import { thumbstick } from './thumbstick'
 import { roundEnd } from './round-end'
 import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
-import { duo } from './duo'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
@@ -380,10 +379,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const { book, room } = parts
     if (m === 'blaster' || m === 'hop' || m === 'rail')
       base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
-    const build = m === 'hop' ? platform?.hop : shooter?.blaster
-    if (room.live && build) {
+    // Only these two games share the board controls. Rail runs its own room.
+    if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
-      game = duo(build(parts, first), room)
+      game = m === 'hop'
+        ? platform!.duo(platform!.hop(parts, first), room)
+        : shooter!.duo(shooter!.blaster(parts, first), room)
     } else {
       game =
         m === 'city'
@@ -392,7 +393,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
             ? railway!.rail(parts, who, career)
             : m === 'bakery'
               ? counter!.bakeryGame(parts)
-              : build!(parts, who)
+              : m === 'hop'
+                ? platform!.hop(parts, who)
+                : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
