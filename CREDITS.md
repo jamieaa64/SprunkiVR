@@ -49,8 +49,10 @@ To rebuild a release, check out its revision and run `npm ci` followed by `npm r
 | --- | --- |
 | [Three.js](https://threejs.org/) via super-three | [MIT](public/licences/three.txt), Three.js authors |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) via Fontsource | [SIL Open Font License 1.1](public/licences/fredoka.txt), The Fredoka Project Authors |
+| [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) | [MIT](public/licences/js-chess-engine.txt), Josef Jadrny |
+| [chess.js](https://github.com/jhlywa/chess.js) | [BSD-2-Clause](public/licences/chess.txt), Jeff Hlywa |
 
-The browser build includes both notices. Headsets use the browser’s WebXR API via Three.js.
+The browser build includes these notices. Headsets use the browser’s WebXR API via Three.js.
 
 ### Development and testing
 

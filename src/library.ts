@@ -266,12 +266,12 @@ export function library(
     night = (mode === 'vanilla' || mode === 'dino') && !!(allowed & mask),
   ) {
     if (!mask || ((night || requiresPhase(mode)) && (allowed & mask) !== mask)) return
-    if (room.live && (mode === 'city' || mode === 'studio')) return
+    if (room.live && (mode === 'city' || mode === 'chess' || mode === 'studio')) return
     unlock()
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
     try {
-      const cast = mode === 'studio' || mode === 'simon' ? packFlags.sprunki : mask
+      const cast = mode === 'studio' || mode === 'simon' || mode === 'chess' ? packFlags.sprunki : mask
       await Promise.all([prepare(mode, night), preparePacks(cast)])
     } catch (error) {
       if (ticket !== request) return
@@ -677,6 +677,7 @@ export function library(
         ...(room.live ? [] : [entry('city')]),
         entry('rail'),
         ...(full ? [entry('simon')] : []),
+        ...(room.live ? [] : [entry('chess')]),
         ...(full
           ? [
               {

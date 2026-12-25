@@ -78,6 +78,8 @@ try {
     assert.ok(!files.includes('covers/oc-deluxe.webp'))
     assert.ok(!files.some((file) => /\/deluxe-rig-.*\.js$/.test(file)))
     assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all')
+    for (const name of ['chess', 'js-chess-engine'])
+      assert.equal(files.includes('licences/' + name + '.txt'), id === 'chess' || id === 'all')
     const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))
     const unique = new Map()
     for (const source of recordings(id).sort()) {
@@ -96,7 +98,7 @@ try {
       for (const { guide } of Object.values(targets))
         assert.ok(!source.includes(guide.intro), 'Game guide in ' + f)
     }
-    for (const mode of ['hop', 'blaster', 'city', 'rail', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
+    for (const mode of ['hop', 'blaster', 'city', 'rail', 'chess', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
       assert.equal(
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
         id === 'all' ||
@@ -140,9 +142,16 @@ try {
       await page.click('#parent-done')
     }
     if (game === 'simon') await page.click('#hero-oren')
-    if (['hop', 'blaster', 'rail'].includes(game)) await page.click('#hero-E')
+    if (['hop', 'blaster', 'rail', 'chess'].includes(game)) await page.click('#hero-E')
     await page.waitForSelector('body[data-game="' + game + '"]:not(.picking)')
     if (['vanilla', 'dino'].includes(game)) await page.locator('.name').first().click()
+    if (game === 'chess') {
+      await page.keyboard.press('Space')
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('Space')
+      await page.waitForFunction(() => document.querySelector('#score').textContent.includes('Thinking'))
+      await page.waitForFunction(() => document.querySelector('#score').textContent.includes('Your turn'))
+    }
     if (game === 'rail') {
       await page.click('#tool-line')
       await page.click('#tool-market')

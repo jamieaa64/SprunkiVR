@@ -157,11 +157,26 @@ try {
     friend('oren', 0.256, -0.17, 0.93, -0.32)
     const rail = capture()
 
+    scene.clear()
+    scene.add(sun, fill)
+    scene.background = new T.Color('#9183ed')
+    const { crown } = await import('/src/arcade/chess-set.ts')
+    for (let i = -4; i <= 4; i++) {
+      for (let j = 0; j <= 6; j++)
+        box(scene, (i+j)%2 ? '#507c99' : '#fff6dc', i*0.26, -0.25 + j*0.15, -1, 0.26, 0.15, 0.1)
+    }
+    for (const [id,x,y,a] of [['oren', -0.235, 0.13, 0.18], ['pinki', 0.232, -0.068, -0.18]]) {
+      friend(id, x, y, 1.32, a)
+      const body = scene.children.at(-1)
+      crown(body, id === 'oren')
+    }
+    const chess = capture()
     renderer.dispose()
-    return { hop, city: cityCover, blaster, rail, 'oc-deluxe': oc }
+    return { chess, hop, city: cityCover, blaster, rail, 'oc-deluxe': oc }
   })
   if (errors.length) throw Error(errors.join('\n'))
   for (const [name, image] of Object.entries(images)) {
+    if (process.argv.includes('--chess-only') && name !== 'chess') continue
     if (process.argv.includes('--oc-only') && name !== 'oc-deluxe') continue
     if (process.argv.includes('--rail-only') && name !== 'rail') continue
     if (process.argv.includes('--city-only') && name !== 'city') continue

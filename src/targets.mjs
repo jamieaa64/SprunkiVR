@@ -137,6 +137,20 @@ export const targets = /** @type {const} */ ({
       test: 'rail',
     },
   },
+  chess: {
+    name: 'Sprunki Chess',
+    players: heroes,
+    covers: ['chess', ...heroes],
+    pack: 'sprunki',
+    guide: describe && {
+      kind: 'Board game',
+      visitors: true,
+      intro: 'Choose your knights and take on the computer or a friend on the same board.',
+      detail: 'Lift a piece and aim at a blue marker. Watch the duel when you capture a rival.',
+      source: 'arcade/chess.ts',
+      test: 'chess',
+    },
+  },
   bakery: {
     name: 'Bakery',
     covers: [],
@@ -184,6 +198,7 @@ export function includesAsset(id, file) {
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
     ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
+    ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
     file === 'licences/three.txt' ||
     file === 'licences/fredoka.txt' ||
     file === 'band/available' ||

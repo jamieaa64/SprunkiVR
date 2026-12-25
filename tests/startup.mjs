@@ -59,7 +59,7 @@ try {
       // City shops and Rail share counter art and eating animations. Only
       // the actual activities must stay unloaded until the player starts one.
       const shared = /\/bakery-(board|eating)-.*\.js$/
-      const deferred = /\/(simon|blaster|hop|duo|rail|bakery|pizza|nightscape|moonlight)-.*\.js$/
+      const deferred = /\/(simon|blaster|chess|hop|duo|rail|bakery|pizza|nightscape|moonlight)-.*\.js$/
       assert.deepEqual(paths.filter(p => deferred.test(p) && !shared.test(p)), [])
     }
     await page.close()

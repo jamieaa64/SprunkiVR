@@ -359,9 +359,9 @@ try {
   await click('other')
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
-  const { menuTap, press } = questControls(page)
+  const { menuTap, press, arcadeCard } = questControls(page)
   await wait(450)
-  await menuTap(1046, 462)
+  await arcadeCard('simon')
   await menuTap(912, 480)
   assert.equal(await game(), 'simon')
   // Glance down towards the hands, as the board sits below the stage.

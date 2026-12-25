@@ -29,6 +29,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
   let railway: typeof import('./rail') | undefined
+  let chessBoard: typeof import('./chess') | undefined
   let counter: typeof import('./bakery-game') | undefined
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
@@ -50,6 +51,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
+    } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
+      chessBoard ??= await import('./chess')
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
@@ -291,6 +294,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.release?.()
   }
   function resetInput() {
+    game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
     feedback?.clear()
@@ -342,6 +346,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       document.body.classList.contains('picking')
     )
       return
+    if (game.chessInput) {
+      if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
+      if (!e.repeat) game.chessInput.key(e.code)
+    }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
@@ -395,7 +403,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
               ? counter!.bakeryGame(parts)
               : m === 'hop'
                 ? platform!.hop(parts, who)
-                : shooter!.blaster(parts, who)
+                : m === 'chess'
+                  ? chessBoard!.chess(parts, who)
+                  : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
@@ -503,7 +513,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       if (typeof id !== 'number') game.panel.point(id, r, down)
       return
     }
+    if (game.chessInput && pointer !== undefined && pointer !== id) return
     const key = hit(r)
+    if (game.chessInput && key && pointer === id && !down) game.chessInput.cancel()
     if ((game.cityInput || game.railInput?.drag) && pointer !== undefined && pointer !== id) return
     const hover = game.cityInput ?? (typeof id === 'number' ? undefined : game.railInput)
     if (hover) {
@@ -546,7 +558,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
-      if (lost) game?.railInput?.cancel()
+      if (lost) {
+        game?.chessInput?.cancel()
+        game?.railInput?.cancel()
+      }
       release()
     }
   }

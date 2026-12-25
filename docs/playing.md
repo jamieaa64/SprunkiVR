@@ -118,6 +118,14 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
 
 When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
 
+## Sprunki Chess
+
+Choose **Other Sprunki Games → Sprunki Chess** and pick **E** or **J**. You play White, with gold bases. Your hero plays both knights and E brings her T-rex. Oren is the king, Pinki the queen, Fun Bot the rooks, Jevin the bishops and Sky the pawns. The small symbol on each base shows its role.
+
+- Drag a piece onto a blue ring. The blue ghost shows where it will land. Release to move or capture. You can also tap a piece and then its destination, use a trigger or pinch, or use the arrow keys and Space. Tap the piece again or press Escape to cancel.
+- Protect Oren when his base has a red ring. Castle by moving him two squares. Choose a new piece when a pawn reaches the far end. Checkmate wins. Stalemate, insufficient material, threefold repetition and the 50-move rule end the match in a draw.
+- The computer plays Black. Choose **Play a friend** to take turns on this device. **Undo** takes back your move and the computer’s reply, or one move against a friend. Leaving Chess ends the match.
+
 ## Simon Says
 
 Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Spell an action and press Enter or **Go!**. **Clear** erases the current entry and retry prompt on every device.

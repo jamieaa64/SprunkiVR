@@ -713,6 +713,7 @@ async function start() {
   }
   function release(id: Control, ray: T.Ray) {
     if (games.active) {
+      if (games.mode === 'chess') games.point(id, ray, false)
       games.up(id)
       return
     }
@@ -785,7 +786,7 @@ async function start() {
   }
   canvas.onlostpointercapture = (e) => {
     if (lookPointer === e.pointerId) lookPointer = undefined
-    if (games.mode === 'rail') games.up(e.pointerId, true)
+    if (games.mode === 'rail' || games.mode === 'chess') games.up(e.pointerId, true)
     if (e.pointerType === 'touch') games.cityTouch(e, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {
