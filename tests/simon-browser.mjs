@@ -45,6 +45,24 @@ try {
       (expected) => document.querySelector('#says-live').textContent === expected,
       text,
     )
+  const checkShows = async (actor) => {
+    for (const cmd of ['Watch TV', 'go to the cinema', 'Christmas TV']) {
+      assert.equal(await enter(cmd.toLowerCase()), cmd)
+      await hear(actor + ' ' + cmd)
+      await wait(1400)
+    }
+  }
+  const checkNewMoves = async (actor) => {
+    for (const name of ['moonwalk', 'jumping jacks', 'play', 'play chess', 'Macarena']) {
+      assert.equal(await enter(name), name)
+      await hear(actor + ' ' + name)
+      await wait(name === 'Macarena' ? 2980 : 660)
+    }
+    assert.equal(await enter('unicorn'), 'unicorn')
+    await hear(actor + ' unicorn')
+    await wait(actor === 'Oren' ? 2100 : 4200)
+    await shot('unicorn-' + actor)
+  }
   const game = () => page.getAttribute('body', 'data-game')
   await page.goto(server.resolvedUrls.local[0])
   await click('other')
@@ -59,6 +77,8 @@ try {
   assert.deepEqual(await page.locator('#says form button:visible').allTextContents(), ['Clear', 'Go!'])
   assert.equal(await game(), 'simon')
   assert.equal(await page.textContent('#says label'), 'Oren')
+  await checkShows('Oren')
+  await checkNewMoves('Oren')
   assert.equal(await enter('play golf'), 'play golf')
   await hear('Oren play golf')
   await wait(2350)
@@ -246,6 +266,8 @@ try {
     await wait(4490)
     await shot('love-phone')
   }
+  await checkShows('Pinki')
+  await checkNewMoves('Pinki')
   assert.equal(await enter('golf'), 'play golf')
   await hear('Pinki play golf')
   await wait(5100)
@@ -300,14 +322,14 @@ try {
   await enter('Simon says SKATEBOARD!')
   await enter('skateboard')
   await enter('strum guitar')
-  assert.equal(await enter('play music'), 'play')
+  assert.equal(await enter('play music'), 'play music')
   await enter('look')
   await click('says-dev')
   await click('says-missed')
   assert.equal(await missed.first().textContent(), 'skateboard×2')
   assert.ok((await missed.allTextContents()).includes('strum guitar×1'))
   assert.ok(
-    !(await missed.allTextContents()).some((text) => text.startsWith('look×') || text.startsWith('play×') || text.includes('@')),
+    !(await missed.allTextContents()).some((text) => text.startsWith('look×') || text.startsWith('play music×') || text.includes('@')),
   )
   await shot('missed-phone')
   await click('says-erase')
@@ -359,9 +381,9 @@ try {
   await click('other')
   await click('vr')
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
-  const { menuTap, press, arcadeCard } = questControls(page)
+  const { menuTap, press } = questControls(page)
   await wait(450)
-  await arcadeCard('simon')
+  await menuTap(897, 462)
   await menuTap(912, 480)
   assert.equal(await game(), 'simon')
   // Glance down towards the hands, as the board sits below the stage.

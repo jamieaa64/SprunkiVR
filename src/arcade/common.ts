@@ -8,7 +8,7 @@ import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'chess' | 'bakery' | 'simon' | 'studio'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'bakery' | 'drop' | 'simon' | 'studio'
 export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
@@ -38,7 +38,6 @@ export interface Game {
     cancel: () => void
     drag: boolean
   }
-  readonly chessInput?: { cancel: () => void; key: (code: string) => void }
   readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
@@ -53,6 +52,7 @@ export interface Game {
   result?: () => RoundResult | undefined
   ledger?: () => string[]
   xpProgress?: () => number
+  key?: (code: string, repeat: boolean) => boolean
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
   pan?: (dx: number, dy: number, x: number, y: number) => void

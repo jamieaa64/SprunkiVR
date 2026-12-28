@@ -203,6 +203,16 @@ function arcade(m, host) {
   }
 }
 
+function puzzleBoard(b) {
+  return !!b && typeof b === 'object' && !Array.isArray(b) && Object.keys(b).length === 14 &&
+    int(b.speed, 0, 2) && bool(b.rain) && int(b.incoming, 0, 3) &&
+    Array.isArray(b.cells) && b.cells.length === 60 && b.cells.every(n => int(n, 0, 6)) &&
+    int(b.x, 0, 5) && int(b.y, 0, 9) && int(b.turn, 0, 3) &&
+    int(b.x + [1, 0, -1, 0][b.turn], 0, 5) && int(b.y + [0, 1, 0, -1][b.turn], 0, 9) &&
+    [b.a, b.b, b.nextA, b.nextB].every(n => int(n, 1, 3)) &&
+    int(b.score, 0, 1e9) && int(b.chain, 0, 15) && ['fall', 'plunge', 'burst', 'won', 'lost'].includes(b.state)
+}
+
 export function validMessage(m, sender) {
   if (!m || typeof m !== 'object' || Array.isArray(m) || !['host', 'guest'].includes(sender))
     return false
@@ -234,14 +244,10 @@ export function validMessage(m, sender) {
             m.passage >= 1 && m.passage <= (m.data?.[0] === false ? 5 : 4) &&
             m.passage === (m.data?.[8]?.[13] ?? m.data?.[8]?.[1]))))) && railMessage(m.kind, m.data, host)
     }
-    case 'chess':
-      if (!int(m.turn, 0, 2147483647)) return false
-      if (m.kind === 'settled' || (host && m.kind === 'restart')) return keys(m, 'kind', 'turn')
-      return m.kind === (host ? 'move' : 'request') &&
-        keys(m, 'kind', 'turn', 'from', 'to', 'promotion') &&
-        typeof m.from === 'string' && /^[a-h][1-8]$/.test(m.from) &&
-        typeof m.to === 'string' && /^[a-h][1-8]$/.test(m.to) && m.from !== m.to &&
-        ['', 'q', 'r', 'b', 'n'].includes(m.promotion)
+    case 'puzzle':
+      if (!host) return keys(m, 'action') && ['ready', 'left', 'right', 'turn', 'drop', 'weather', 'speed', 'finish'].includes(m.action)
+      return keys(m, 'ready', 'boards', 'winner') && int(m.winner, -1, 2) && int(m.ready, 0, 3) &&
+        Array.isArray(m.boards) && m.boards.length === 2 && m.boards.every(puzzleBoard)
     case 'play':
       if (m.mode === 'rail')
         return host && keys(m, 'mode', 'hero', 'enabled', 'pack') && m.enabled === false &&
@@ -260,7 +266,7 @@ export function validMessage(m, sender) {
             (m.mode === 'hop' || m.mode === 'blaster') &&
             (m.pack === 'dino' || m.pack === 'sprunki' || m.pack === 'mixed'))) &&
         ['E', 'J'].includes(m.hero) &&
-        ['vanilla', 'dino', 'hop', 'blaster', 'chess'].includes(m.mode) &&
+        ['vanilla', 'dino', 'hop', 'blaster', 'drop'].includes(m.mode) &&
         bool(m.enabled) &&
         (!m.enabled || m.mode === 'vanilla' || m.mode === 'dino')
       )
@@ -328,6 +334,7 @@ export function receiver(sender, clock = () => performance.now()) {
     }
     const motion =
       (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction') ||
+      (m.type === 'puzzle' && sender === 'host') ||
       m.type === 'walkers' ||
       m.type === 'motion' ||
       (m.type === 'arcade' && ['frame', 'input', 'point'].includes(m.kind))

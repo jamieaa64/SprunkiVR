@@ -9,6 +9,10 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 - **Additional modding resources** credited in Sprunki to @craftyvision and @IncrediFedor1825.
 - **SprunkiVR contributors** adapted the character designs into articulated 3D models, created new performances and environments, and wrote the game and interaction code.
 
+## Sprunki Drop
+
+The individual speed choices, optional Rain and Umbrella rules and the chance to finish after a race draw inspiration from [Be Good to Each Other](https://github.com/webchick/be-good-to-each-other) by Angie Byron and contributors. SprunkiVR contributors wrote the game independently and used the existing SprunkiVR character models.
+
 ## OC Deluxe
 
 The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The web game adapts the characters into 3D, converts 44 tray icons to WebP and encodes the playable sounds as MP3s. It reuses the SprunkiVR Mr Black tile for the phase switch. The project archive, original recordings and reference costumes stay outside the repository and game builds.
@@ -49,10 +53,8 @@ To rebuild a release, check out its revision and run `npm ci` followed by `npm r
 | --- | --- |
 | [Three.js](https://threejs.org/) via super-three | [MIT](public/licences/three.txt), Three.js authors |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) via Fontsource | [SIL Open Font License 1.1](public/licences/fredoka.txt), The Fredoka Project Authors |
-| [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) | [MIT](public/licences/js-chess-engine.txt), Josef Jadrny |
-| [chess.js](https://github.com/jhlywa/chess.js) | [BSD-2-Clause](public/licences/chess.txt), Jeff Hlywa |
 
-The browser build includes these notices. Headsets use the browser’s WebXR API via Three.js.
+The browser build includes both notices. Headsets use the browser’s WebXR API via Three.js.
 
 ### Development and testing
 

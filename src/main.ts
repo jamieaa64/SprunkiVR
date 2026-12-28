@@ -186,7 +186,7 @@ async function start() {
     const cast = selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection)
-    const sky = games.select(mode, who, cast, career, menu.phaseAllowed)
+    const sky = games.select(mode, who, cast, career)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog
@@ -283,7 +283,7 @@ async function start() {
       room.role === 'guest' &&
       ((m.mode === 'simon' && (m.hero === 'oren' || m.hero === 'pinki')) ||
         ((m.hero === 'J' || m.hero === 'E') &&
-          (m.mode === 'chess' || m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'rail' || m.mode === 'vanilla' || m.mode === 'dino')))
+          (m.mode === 'drop' || m.mode === 'hop' || m.mode === 'blaster' || m.mode === 'rail' || m.mode === 'vanilla' || m.mode === 'dino')))
     ) {
       const mask = m.mode === 'dino' || m.pack === 'dino' ? 2 : m.pack === 'mixed' ? 3 : 1
       menu.follow(m.mode, m.hero, m.enabled === true, mask)
@@ -713,7 +713,6 @@ async function start() {
   }
   function release(id: Control, ray: T.Ray) {
     if (games.active) {
-      if (games.mode === 'chess') games.point(id, ray, false)
       games.up(id)
       return
     }
@@ -786,7 +785,7 @@ async function start() {
   }
   canvas.onlostpointercapture = (e) => {
     if (lookPointer === e.pointerId) lookPointer = undefined
-    if (games.mode === 'rail' || games.mode === 'chess') games.up(e.pointerId, true)
+    if (games.mode === 'rail') games.up(e.pointerId, true)
     if (e.pointerType === 'touch') games.cityTouch(e, mouseRay(e))
   }
   canvas.onpointercancel = (e) => {

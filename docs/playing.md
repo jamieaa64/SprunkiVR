@@ -19,12 +19,14 @@ The launcher sets first-party cookies for up to a year. Browsers send them with 
 1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Open the same hosted site on both devices. For [local testing](development.md#start-a-development-server), use the servers on one computer over trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
 2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
-4. The host picks **Choose game**. For Blaster, Hop, Chess and Rail the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
+4. The host picks **Choose game**. For Blaster, Hop and Rail the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 
 In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
+
+In **Sprunki Drop**, both players choose a speed and press **Ready**. You get the same starting board and pairs. **Umbrella** blocks extra singers. Choose **Rain** to let your rival’s chains or clears of eight or more drop extra Sprunkis onto your board. Either player can send rain. The first to wake all the gold rings wins. If one stack blocks the entrance, the other player wins. The remaining player can keep playing for points or choose **Finish**. The host can then choose **Rematch**.
 
 ## Headphones and speakers
 
@@ -118,17 +120,13 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
 
 When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
 
-## Sprunki Chess
+## Sprunki Drop
 
-Choose **Other Sprunki Games → Sprunki Chess** and pick **E** or **J**. You command White, with gold bases. E and J lead the armies from beside the table. E brings her T-rex. Oren and Pinki are the king and queen. Fun Bot guards the corners as the rooks, Gray wears the knights’ armour, Jevin carries the bishops’ staff and Brud plays the pawns. Look underneath each Sprunki for a faint chess symbol on its base.
+Open **Other Sprunki Games → Sprunki Drop**. Choose **Speed** and **Start**. Turn each pair to connect four or more of the same Sprunki by their sides. Groups can bend. The thin rings show where each singer will land. Try **Drop** straight away on stage one.
 
-- Drag a piece onto a blue ring. The blue ghost shows where it will land. Release to move or capture. You can also tap a piece and then its destination, use a trigger or pinch, or use the arrow keys and Space. Tap the piece again or press Escape to cancel.
-- On a capture, Brud duels with sticks, Gray clashes swords and Jevin fires lightning from his staff. Fun Bot turns into a stone giant and smashes down with both fists. Oren distracts his rival with an orb and trips them with his cane. Pinki casts a spell that lifts her rival into the air.
-- Protect Oren when his base has a red ring. Castle by moving him two squares. Choose a new piece when a pawn reaches the far end. Checkmate wins. Stalemate, insufficient material, threefold repetition and the 50-move rule end the match in a draw.
-- Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn or Ctrl-scroll to zoom. On a touchscreen, pinch to zoom or slide two fingers sideways to turn and vertically to tilt. Use **⚙ → Camera buttons** to show the camera controls. Tap the zoom number to reset. In VR, pan with the left stick and turn or zoom with the right. Hold one grip to move the board or both grips to turn, tilt or zoom.
-- The computer plays Black. Open **⚙** to start a new game, change difficulty or choose **Pass & play** on one device. Tap the current level to pick Beginner, Easy, Intermediate, Advanced or Expert. Use **↶** to undo a turn.
-- To play on two devices, connect in **Players** first. The host picks **Choose game → Other Sprunki Games → Sprunki Chess** and plays White. The guest plays Black. Only the host can start a rematch. Undo is off in private rooms.
-- Captured Sprunkis gather beside the commander who took them. They appear in Phase 1 unless that device has **Phase 2 gore** enabled. Leaving Chess ends the match.
+- Tap **Left**, **Right**, **Turn** and **Drop** or use the arrow keys. Up turns and Down or Space drops. On Quest, point and press a button or use the left stick.
+- Gold rings stay in place until matched. When a group disappears, the loose singers above it fall and can start a chain. Faster speeds and longer chains score more.
+- Clear every gold ring to move on. Finish three stages solo or [race a friend](#play-together) in a private room. Leaving ends the run.
 
 ## Simon Says
 

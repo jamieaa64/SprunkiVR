@@ -19,6 +19,12 @@ export const energeticDuration = clips.get('energetic').duration
 export const loveDuration = clips.get('love').duration
 export const rexDuration = clips.get('t-rex').duration
 
+export const unicornVisit = { spin: 1.12, land: 3.28, pats: [3.87, 4.72], turn: 5.38, fly: 6.12, gone: 7.62 }
+
+// Each crunch coincides with the popcorn reaching the mouth.
+export const popcornBites = [2.15, 3.92, 5.98]
+export const rocketLaunch = 4.6
+
 // The same clock drives the footsteps, double heartbeats and character poses.
 export const lapTimes = [0.46, 1.95, 3.17, 4.16]
 export const heartbeats = [0.74, 1.9, 2.94, 4]
@@ -49,5 +55,25 @@ export function golfBall(t) {
     x: 0.07 + 0.32 * flight + 0.07 * hop + 0.09 * roll * (2 - roll) + 0.04 * sink,
     y: 0.09 + 0.06 * flight + 4.6 * flight * (1 - flight) + 0.44 * hop * (1 - hop) - 0.13 * sink ** 3,
     z: 0.27 - 0.6 * flight - 0.08 * hop,
+  }
+}
+
+// The weight-bearing toe stays still for each glide. The flat shoe
+// travels twice as far as the hips, then takes over on the next count.
+export const glide = { start: 0.94, step: 0.68, count: 6 }
+export const jacks = { start: 0.58, step: 0.96, count: 5 }
+export const party = { start: 0.42, beat: 0.354, transform: 6.35, treat: 6.98 }
+export const chess = { pick: 2.48, place: 4.18, topple: 4.81 }
+export function moonFeet(t) {
+  const progress = Math.max(0, Math.min(glide.count, (t - glide.start) / glide.step))
+  const step = Math.min(glide.count - 1, Math.floor(progress))
+  const u = progress - step
+  const side = step % 2 ? -1 : 1
+  const shift = Math.min(1, u / 0.81)
+  const swap = Math.max(0, (u - 0.81) / 0.19)
+  return {
+    distance: (step + shift) * 0.124,
+    slide: side * (shift - 0.5) * 0.124,
+    heel: side * Math.cos(Math.PI * swap),
   }
 }
