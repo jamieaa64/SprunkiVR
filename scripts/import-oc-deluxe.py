@@ -62,6 +62,68 @@ def emit(asset):
     (out / name).write_bytes(archive.read(name))
     return name
 
+# Only these slots have distinct, referenced performance frames in this
+# revision. Read the literal waits in their "play loop" blocks. Never run
+# the project or infer a sequence from the order of the costume library.
+def motion(sprite, costumes, phase):
+    blocks = sprite['blocks']
+    definitions = {
+        blocks[b['inputs']['custom_block'][1]]['mutation']['proccode']: b['next']
+        for b in blocks.values() if isinstance(b, dict) and b['opcode'] == 'procedures_definition'
+    }
+    frames = []
+    def phrase(loop):
+        cues = []
+        elapsed = 0
+        def change(name):
+            c = costumes[name]
+            assert c['dataFormat'] == 'svg' and c['bitmapResolution'] == 1
+            frame = dict(file=c['md5ext'], x=c['rotationCenterX'], y=c['rotationCenterY'])
+            if frame not in frames:
+                emit(c)
+                frames.append(frame)
+            if cues and cues[-1][0] == elapsed:
+                cues.pop()
+            cues.append([elapsed, frames.index(frame)])
+
+        def read(key, argument):
+            nonlocal elapsed
+            while key:
+                block = blocks[key]
+                op, inputs = block['opcode'], block['inputs']
+                if op == 'procedures_call':
+                    code = block['mutation']['proccode']
+                    if code != 'Stuff %s':  # sound and mute settings
+                        arg = next(iter(inputs.values()))[1][1] if inputs else None
+                        if code == 'Switch Costume %s':
+                            change(arg)
+                        else:
+                            read(definitions[code], arg)
+                elif op == 'looks_switchcostumeto':
+                    change(blocks[inputs['COSTUME'][1]]['fields']['COSTUME'][0])
+                elif op == 'control_wait':
+                    elapsed += round(1000 * float(inputs['DURATION'][1][1]))
+                elif op == 'control_repeat':
+                    for _ in range(int(inputs['TIMES'][1][1])):
+                        read(inputs['SUBSTACK'][1], argument)
+                elif op == 'control_if':
+                    test = blocks[inputs['CONDITION'][1]]
+                    assert test['opcode'] in ('operator_equals', 'operator_gt')
+                    value = int(test['inputs']['OPERAND2'][1][1])
+                    if (int(argument) == value if test['opcode'] == 'operator_equals' else int(argument) > value):
+                        read(inputs['SUBSTACK'][1], argument)
+                else:
+                    raise ValueError(op)
+                key = block['next']
+
+        change('idle2' if phase else 'idle')
+        read(definitions['play loop %s'], loop)
+        return cues
+    a, b = [phrase(1 + phase * 2 + i) for i in range(2)]
+    assert len(frames) > 1
+    return dict(frames=frames, cues=[a] if a == b else [a, b])
+
+motion_slots = ({22, 27, 29, 33, 42}, {22, 27, 42, 43})
 cards = []
 for k, sprite in sorted(slots.items()):
     costumes = {c['name']: c for c in sprite['costumes']}
@@ -92,6 +154,8 @@ for k, sprite in sorted(slots.items()):
     display_name = 'Real' if k == 29 else sprite['name']
     cards.append(dict(number=k, name=display_name, color=color,
                       icon=emit(icon) if icon else None, poses=[emit(day), emit(night)],
+                      motion=[motion(sprite, costumes, phase) if k in allowed else None
+                              for phase, allowed in enumerate(motion_slots)],
                       tracks=pairs, takes=takes, part=sounds[0]['name']))
 
 inventory = dict(file=source.name, sha256=digest, credits=credits, assets=assets,

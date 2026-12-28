@@ -28,7 +28,8 @@ try {
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
-    const { resources, gameCast } = await import('/src/characters/resources.ts')
+    const { resources, gameCast, preparePacks } = await import('/src/characters/resources.ts')
+    await preparePacks(7)
     const { profiles } = await import('/src/social/saves.mjs')
     const make = (role, key = 'sprunki') => {
       const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)

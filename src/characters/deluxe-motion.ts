@@ -364,14 +364,21 @@ export function deluxeMotion(
         pose.open = 0
         break
       case 31:
-        // The split face, eyes and six locks turn as a single wheel.
         if (night) {
           roll = 0.095 * swing
           turn = 0.25 * slow
           pose.open *= 0.47
         } else {
-          roll = -pi * b / 2
-          pose.open = 0
+          // The spin clicks span 448 ms in both takes. The second
+          // recording starts that sequence 36 ms later than the first.
+          const second = t >= duration
+          const spinAt = second ? duration + 4.262 : 4.226
+          const flip = ease((t - spinAt) / 0.448)
+          const pulse = e * (1 - sin(pi * flip))
+          roll = -pi * ((second ? 1 : 0) + flip)
+          lift = 18 * pulse * wave
+          nod = 0.09 * pulse * cos(pi * b)
+          pose.open = e > 0.29 && flip === 0 ? e : 0
         }
         break
       case 32: {

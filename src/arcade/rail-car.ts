@@ -1,0 +1,214 @@
+import * as T from 'three'
+import { bake, box, disk, group, smallDisk } from './common'
+import { steamPowered } from './rail-engines.mjs'
+import { coaches, spacing } from './rail-walk.mjs'
+import { fittings } from './rail-fittings'
+import { ink, steel, gold, snow, sides, type Body } from './rail-body'
+import { express, skyline, skyPod } from './rail-modern'
+import { excursion, tube, heritage } from './rail-classic'
+import { commuter, commuterDoors } from './rail-commuter'
+import { valleyLocal } from './rail-valley-local'
+import { castle } from './rail-bricks'
+
+function wheels(b: Body, style: string) {
+  const g = b.shell
+  const steam = steamPowered(style)
+  const radius = steam ? 0.313 : 0.253
+  for (const s of sides) for (const end of sides) {
+    if (end < 0 && steam && b.lead) continue
+    const axle = end * 2.84
+    box(g, ink, s * 0.756, 0.105, axle, 0.26, 0.206, 1.569)
+    for (const z of [axle - 0.42, axle + 0.42]) {
+      disk(g, ink, s * 0.762, radius - 0.22, z, radius, 0.251).rotation.z = Math.PI / 2
+      disk(g, steam ? gold : steel, s * 0.893, radius - 0.22, z, radius * 0.714, 0.049).rotation.z = Math.PI / 2
+      smallDisk(g, ink, s * 0.928, radius - 0.22, z, radius * 0.32, 0.038).rotation.z = Math.PI / 2
+    }
+  }
+}
+
+const doorColours: Record<string, string> = {
+  local: '#d59b39', mono: '#19beba', metro: '#804bd9', tube: '#ffad38', heritage: '#8c2136',
+  brick: '#ffc929', express: '#195588', steam: '#a73137', wood: '#965029',
+}
+function door(parent: T.Group, style: string, side: number) {
+  const panel = group(parent, 1.084)
+  if (style === 'electric') return commuterDoors(panel, side)
+  const tint = doorColours[style]
+  const trim = steamPowered(style) || style === 'heritage' ? gold : snow
+  const tall = style === 'metro' || style === 'mono'
+  const base = tall ? 0.673 : style === 'brick' ? 1.064 : 0.978
+  box(panel, tint, 0, (base + 0.37) / 2, 0, 0.068, base - 0.37, 0.651)
+  box(panel, tint, 0, 1.961, 0, 0.068, 0.23, 0.651)
+  for (const edge of sides)
+    box(panel, tint, 0, (1.868 + base) / 2, edge * 0.286, 0.068, 1.868 - base, 0.081)
+  box(panel, ink, 0, 1.22, -side * 0.319, 0.075, 1.704, 0.026)
+  box(panel, trim, 0.037, 1.251, -side * 0.273, 0.034, 0.291, 0.036)
+  if (style === 'wood' || style === 'heritage' || style === 'steam') {
+    for (const edge of sides) box(panel, trim, 0, 1.573, edge * 0.121, 0.048, 0.572, 0.028)
+    box(panel, trim, 0, 1.546, 0, 0.049, 0.044, 0.626)
+    box(panel, trim, 0.036, 0.678, 0, 0.026, 0.426, 0.472)
+    box(panel, tint, 0.053, 0.678, 0, 0.02, 0.37, 0.419)
+  } else if (style === 'brick') {
+    for (const y of [0.546, 0.877]) smallDisk(panel, '#ef412b', 0.044, y, 0, 0.119, 0.058).rotation.z = Math.PI / 2
+  } else {
+    box(panel, trim, 0, 0.471, 0, 0.077, 0.041, 0.602)
+    if (tall) box(panel, tint, 0, 1.12, 0, 0.057, 0.042, 0.62)
+  }
+  return panel
+}
+
+// Keep the working controls, seat anchors and platform gap stable. Each
+// vehicle owns its shell, interior, doors, glazing and paintable surfaces.
+function vehicle(root: T.Group, style: string, index: number, stars: number) {
+  const frame = group(root)
+  const lead = index === 0, last = index === coaches.length - 1
+  const shell = group(frame), paint = group(frame), glass = group(frame), lights = group(frame)
+  const car = { shell, paint, glass, lights, lead, last }
+  frame.name = style + ' · ' + coaches[index]
+  if (style !== 'mono' && style !== 'brick') wheels(car, style)
+  let display: ((stop: string) => void) | undefined
+  switch (style) {
+    case 'local': valleyLocal(car); break
+    case 'electric': display = commuter(car, frame); break
+    case 'express': express(car); break
+    case 'mono': skyPod(car); break
+    case 'metro': skyline(car); break
+    case 'steam': excursion(car, false); break
+    case 'wood': excursion(car, true); break
+    case 'tube': tube(car); break
+    case 'heritage': heritage(car); break
+    case 'brick': castle(car); break
+    default: throw Error('Unknown train ' + style)
+  }
+  // Fixed track-side doors back onto the map panel. Only the platform
+  // side slides, so the other pair can be merged into the body.
+  for (const s of sides) {
+    const fixed = door(shell, style, s)
+    fixed.rotation.y = Math.PI
+    fixed.position.set(-1.055, 0, -s * 0.326)
+  }
+  const glassFloor = style === 'mono' && !lead && !last
+  if (!glassFloor) {
+    box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
+    box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
+  }
+  if (stars && !(lead && steamPowered(style))) {
+    // A simple local railcar. Keep both gold player seats clear of the
+    // four ticketed places in the two rows behind the doors.
+    for (const s of sides) {
+      const x = s * 0.635
+      for (const z of [-1.59, 1.59, 2.94]) {
+        const trim = z < 0 ? gold : stars >= 4 ? '#922055' : stars >= 2 ? '#168684' : '#95603b'
+        const back = z + (z < 2 ? -0.396 : 0.396)
+        box(shell, steel, x, 0.5, z, 0.44, 0.18, 0.46)
+        box(shell, trim, x, 0.63, z, 0.59, 0.13, 0.69)
+        box(shell, trim, x, 0.9, back, 0.59, stars > 1 ? 0.72 : 0.51, 0.13)
+        if (stars >= 2) box(shell, snow, x, 1.18, back, 0.5, 0.14, 0.164)
+        if (stars >= 4) box(shell, gold, s * 0.362, 0.77, z, 0.052, 0.077, 0.49)
+      }
+      box(paint, snow, s * 1.034, 0.71, 0, 0.026, 0.19, 7.94)
+      if (stars >= 3) box(lights, '#ffe28c', x, 1.909, 0, 0.167, 0.046, 7.86)
+      if (stars >= 5) {
+        box(shell, gold, s * 0.298, 0.425, 0, 0.038, 0.009, 7.94)
+        box(lights, '#ffb9de', s * 0.929, 1.823, 0, 0.049, 0.065, 7.9)
+      }
+    }
+    if (stars >= 4) box(shell, '#771439', 0, 0.414, 0, 0.562, 0.016, 7.96)
+  } else fittings(shell, style, lead, glassFloor)
+  bake(shell)
+  bake(paint)
+  const finish = new T.MeshLambertMaterial()
+  for (const mesh of paint.children) (mesh as T.Mesh).material = finish
+  bake(glass)
+  for (const mesh of glass.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: style === 'mono' ? 0.55 : 0.69, depthWrite: false,
+  })
+  bake(lights)
+  for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
+  const panels = sides.map(s => bake(door(frame, style, s)))
+  return { frame, lights, finish, panels, display }
+}
+
+// Balance the driving car about the spindle, including its overhang.
+const overhang: Record<string, number> = {
+  local: 0.3, steam: 2.94, express: 3.04, electric: 0.69, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
+}
+export const depotOffset = (style: string) => overhang[style] / 2
+export const depotScale = (style: string) => Math.max(1, (8.4 + overhang[style]) / 10)
+
+export function turntable(parent: T.Group) {
+  const stand = group(parent)
+  disk(stand, ink, 0, -0.58, 0, 5.46, 0.28)
+  disk(stand, '#28cba8', 0, -0.415, 0, 5.44, 0.09)
+  disk(stand, '#e7f3f2', 0, -0.34, 0, 5.4, 0.09)
+  for (const x of [-0.75, 0.75]) box(stand, '#556577', x, -0.26, 0, 0.16, 0.08, 10)
+  return bake(stand)
+}
+
+export function carriage(root: T.Group, index: number) {
+  const lead = index === 0, last = index === coaches.length - 1
+  const designs = new Map<string, ReturnType<typeof vehicle>>()
+  let current: ReturnType<typeof vehicle> | undefined, shown = ''
+  const connection = group(root)
+  if (!last) {
+    // Overlap both floors and side frames so the joint stays enclosed on curves.
+    const length = spacing - 8 + 0.24
+    box(connection, '#326091', 0, 0.37, spacing / 2, 1.1, 0.08, length)
+    box(connection, ink, 0, 2.04, spacing / 2, 1.25, 0.17, length)
+    box(connection, '#101823', 0, 0.15, spacing / 2, 0.28, 0.16, length)
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        const z = spacing / 2 + end * 0.29
+        smallDisk(connection, '#192332', side * 0.79, 0.29, z, 0.085, 0.4).rotation.x = Math.PI / 2
+        smallDisk(connection, '#89919d', side * 0.79, 0.29, z - end * 0.19, 0.123, 0.067).rotation.x = Math.PI / 2
+      }
+      box(connection, '#384361', side * 0.55, 1.2, spacing / 2, 0.12, 1.68, length)
+      for (let i = -3; i <= 3; i++)
+        box(connection, '#637088', side * 0.55, 1.2, spacing / 2 + i * 0.12, 0.18, 1.66, 0.05)
+    }
+    bake(connection)
+  }
+  const cap = group(root)
+  if (!last) {
+    box(cap, ink, 0, 1.194, 4, 1.972, 1.68, 0.13)
+    box(cap, '#80b6c3', 0, 1.41, 4, 1.66, 0.74, 0.15)
+    for (const s of sides) box(cap, '#ff4947', s * 0.692, 0.72, 4.082, 0.22, 0.12, 0.04)
+    bake(cap)
+  }
+  const shell = group(root)
+  box(shell, ink, -0.97, 1.2, 0, 0.097, 1.75, 1.33)
+  for (const s of sides) {
+    if (s < 0 ? lead : last) continue
+    for (const x of [-0.732, 0.732])
+      box(shell, ink, x, 1.18, 3.984 * s, 0.536, 1.614, 0.147)
+    box(shell, ink, 0, 2.027, 3.984 * s, 1.995, 0.183, 0.143)
+  }
+  if (lead) box(shell, ink, 0, 0.637, -3.71, 1.865, 0.136, 0.5)
+  if (last) {
+    box(shell, ink, 0, 0.699, 3.981, 1.992, 0.665, 0.102)
+    for (const s of sides) {
+      box(shell, ink, s * 0.923, 1.45, 3.984, 0.127, 1.145, 0.123)
+      box(shell, '#ff475e', s * 0.705, 0.684, 4.042, 0.311, 0.082, 0.045)
+    }
+  }
+  bake(shell)
+  return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
+    connection.visible = !preview && index < cars - 1
+    cap.visible = !last && (preview || index === cars - 1)
+    const key = stars ? style + stars : style
+    // Build only the designs actually used during this visit. The depot
+    // can browse the cabs without building unused coaches.
+    if (!current || shown !== key) {
+      if (current) current.frame.visible = false
+      shown = key
+      current = designs.get(key) ?? vehicle(root, style, index, stars)
+      designs.set(key, current)
+      current.frame.visible = true
+    }
+    current.display?.(stop)
+    current.finish.color.set(colour)
+    current.lights.visible = lights
+    current.panels[1].position.z = 0.326 + door * 0.67
+    current.panels[0].position.z = -current.panels[1].position.z
+  }
+}

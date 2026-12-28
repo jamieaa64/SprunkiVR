@@ -30,6 +30,11 @@ export function releaseMotion() {
   }
 }
 
+/** @param {Velocity | undefined} v */
+export function throwVelocity(v) {
+  return v && { vx: v.vx * 2, vy: v.vy + 2, vz: v.vz * 2 }
+}
+
 // A spring at rest costs nothing. The analytic damped oscillator stays stable
 // across different refresh rates. Use the offset on the model, never the head.
 export function spring(frequency = 21, damping = 10) {

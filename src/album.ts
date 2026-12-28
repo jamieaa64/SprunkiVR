@@ -138,6 +138,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
           ['hop', 'Meadow Hop'],
           ['blaster', 'Blaster'],
           ['city', 'City'],
+          ['rail', 'Rail'],
         ]
       : [[__GAME__, 'Choose your cast']]
   let game = games[0][0]

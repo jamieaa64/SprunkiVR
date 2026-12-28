@@ -1,3 +1,4 @@
+import { blinkers, trainPerformance } from './train-comfort'
 import * as T from 'three'
 import { engine, fleet } from './railway.mjs'
 import { vec, type Button, type Parts } from './common'
@@ -8,44 +9,6 @@ export function fleetButtons(style: string): Button[] {
   return fleet.map(([id, name]) => ['stock-' + id, name, style === id])
 }
 
-// Draw once per eye with that eye's asymmetric projection. No render target,
-// camera parenting or head-pose smoothing. The control strip renders on top.
-function blinkers(world: T.Group) {
-  const amount = { value: 0 }
-  const mask = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
-      uniforms: { amount },
-      vertexShader: `
-      varying vec2 direction;
-      void main() {
-        direction = (position.xy + projectionMatrix[2].xy) /
-          vec2(projectionMatrix[0].x, projectionMatrix[1].y);
-        gl_Position = vec4(position.xy, 0., 1.);
-      }`,
-      fragmentShader: `
-      varying vec2 direction;
-      uniform float amount;
-      void main() {
-        float edge = smoothstep(0.46, 1.06, length(direction));
-        gl_FragColor = vec4(0.025, 0.04, 0.07, edge * amount);
-      }`,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-    }),
-  )
-  mask.frustumCulled = false
-  mask.renderOrder = 900
-  mask.visible = false
-  mask.name = 'Train turn comfort'
-  world.add(mask)
-  return (target: number, dt: number) => {
-    amount.value = dt ? T.MathUtils.damp(amount.value, target, target ? 12 : 5, dt) : 0
-    mask.visible = amount.value > 0.01
-  }
-}
-
 export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRManager) {
   const shade = blinkers(world)
   let view = 0,
@@ -54,57 +17,20 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
     showFPS = false
   let bearing = 0,
     lastYaw = 0,
-    first = true,
-    frames = 0,
-    since = 0,
-    fps = 0
-  let session: XRSession | null = null
-  let previousRate = 0,
-    previousDetail = 0,
-    slowFrames = 0
+    first = true
+  const performance = trainPerformance(xr)
   let stopHorn: (() => void) | undefined
   const views = ['Cab', 'Chase', 'Side']
   const eye = vec(),
     look = vec()
   function reset() {
-    if (session) xr?.setFoveation(previousDetail)
-    if (session && session === xr?.getSession()) {
-      if (previousRate && previousRate !== 90 && session.supportedFrameRates?.includes(90))
-        session.updateTargetFrameRate?.(previousRate).catch(() => {})
-    }
-    session = null
-    slowFrames = frames = fps = since = view = 0
+    performance.reset()
+    view = 0
     panel = 'drive'
     first = true
     shade(0, 0)
     stopHorn?.()
     stopHorn = undefined
-  }
-  function performanceCheck(train?: Train) {
-    const active = xr?.getSession() ?? null
-    if (active !== session) {
-      if (session) xr?.setFoveation(previousDetail)
-      session = active
-      // VR may start while the player is already driving on the flat screen.
-      if (session && train) train.slow = true
-      since = frames = fps = slowFrames = 0
-      previousRate = session?.frameRate ?? 0
-      previousDetail = xr?.getFoveation() ?? 0.25
-      if (session?.supportedFrameRates?.includes(90) && previousRate !== 90)
-        session.updateTargetFrameRate?.(90).catch(() => {})
-    }
-    if (!showFPS && !session) return
-    const now = performance.now()
-    if (!since) since = now
-    else frames++
-    if (now - since < 1000) return
-    fps = Math.round((1000 * frames) / (now - since))
-    since = now
-    frames = 0
-    // Only reduce peripheral shading detail after sustained missed frames.
-    if (!session || !xr || !session.frameRate) return
-    slowFrames = fps < session.frameRate * 0.9 ? slowFrames + 1 : 0
-    if (slowFrames === 2) xr.setFoveation(Math.max(previousDetail, 0.55))
   }
   function action(v: Train, key: string) {
     if (key === 'forward' || key === 'reverse') {
@@ -121,7 +47,7 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
     else if (key === 'comfort') comfort = !comfort
     else if (key === 'fps') {
       showFPS = !showFPS
-      since = frames = fps = 0
+      performance.restart()
     } else if (key === 'horn') {
       stopHorn?.()
       stopHorn = band.horn(engine(v.style)[4], v.style === 'steam')
@@ -182,16 +108,11 @@ export function trainDriver(world: T.Group, band: Parts['band'], xr?: T.WebXRMan
               : 'Forward'
     const detail =
       panel === 'junction' ? 'Choose next fork' : v.signal ? state + ' · Next ' + v.signal : state
-    const rate = showFPS
-      ? ' · ' +
-        (fps || '…') +
-        ' fps' +
-        (session?.frameRate ? ' / ' + session.frameRate + ' Hz' : '')
-      : ''
+    const rate = showFPS ? performance.label : ''
     return 'Train ride · ' + engine(v.style)[1] + ' · ' + detail + rate
   }
   function camera(m: T.Group, lookAround: number, vr: boolean, dt: number, train?: Train) {
-    performanceCheck(train)
+    performance.check(showFPS, train)
     // In XR the fly-along cameras translate with the train but keep a fixed
     // compass bearing. The player is always free to turn their own head.
     if (first) bearing = m.rotation.y

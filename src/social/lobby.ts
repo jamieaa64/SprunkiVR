@@ -130,7 +130,9 @@ export function lobby(
         () => key('Enter'),
       )
     } else if (room.live) {
-      title('Playing together  •  ' + name + ' + ' + room.peer)
+      title(room.role === 'host'
+        ? 'Host ' + name + ' (you)  •  Guest ' + room.peer
+        : 'Host ' + room.peer + '  •  Guest ' + name + ' (you)')
       sub(
         waiting()
           ? 'Waiting for ' + room.peer + ' to be ready'

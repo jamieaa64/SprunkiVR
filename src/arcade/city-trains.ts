@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { bake, ball, box, disk, group, pine } from './common'
+import { bake, ball, box, clamp, disk, group, pine } from './common'
+import { cols, rows, type town } from './town.mjs'
 import { engine, grade } from './railway.mjs'
 
 const ink = '#202d49',
@@ -150,6 +151,62 @@ for (const side of [-1, 1])
 bake(headlamps)
 const lens = headlamps.children[0] as T.Mesh
 lens.material = new T.MeshBasicMaterial({ color: '#fff9af' })
+
+const halfX = (cols - 1) / 2, halfZ = (rows - 1) / 2
+// Use the heights at the two wheelsets for the body pitch. The camera
+// follows the centre of the line and never inherits pitch or banking.
+function onRails(model: ReturnType<typeof town>, body: T.Group, { x, z, dx, dz }: ReturnType<typeof model.travel>) {
+  const front = model.heightAt(x + 0.26 * dx, z + 0.26 * dz)
+  const back = model.heightAt(x - 0.26 * dx, z - 0.26 * dz)
+  body.position.set(x - halfX, 0.105 + (front + back) * 0.5, z - halfZ)
+  body.rotation.order = 'YXZ'
+  body.rotation.x = Math.atan2(back - front, 0.52)
+}
+
+type Town = ReturnType<typeof town>
+// City and visiting drivers follow the same curves, grades and coach history.
+export function moveVehicle(model: Town, v: Town['units'][number], m: T.Group,
+  coaches: T.Group[] | undefined, dt: number, comfort = false) {
+  const position = model.travel(v)
+  const { x, z, dx, dz } = position
+  if (v.kind === 'track') onRails(model, m, position)
+  else m.position.set(x - halfX, 0.044, z - halfZ)
+  let turn = 0
+  if (dx || dz) {
+    const d = Math.atan2(dx, dz) - m.rotation.y
+    turn = Math.atan2(Math.sin(d), Math.cos(d))
+    const delta = turn * (1 - Math.exp(-dt * 6.5))
+    m.rotation.y += comfort
+      ? clamp(delta, -1.45 * dt, 1.45 * dt) : delta
+  }
+  // Bank the vehicle body only. Keep the rider's horizon level.
+  m.rotation.z = T.MathUtils.damp(m.rotation.z, clamp(-turn * 0.14, -0.105, 0.105), 12, dt)
+  coaches?.forEach((car, n) => {
+    const at = v.history[n],
+      to = n ? v.history[n - 1] : v.at
+    car.visible = at !== undefined && at !== v.to
+    if (!car.visible) return
+    const sample = model.travel({ ...v, at, to })
+    onRails(model, car, sample)
+    car.rotation.y = Math.atan2(sample.dx, sample.dz)
+  })
+}
+
+export function trainCab(world: T.Group) {
+  const cab = group(world)
+  box(cab, '#ffd036', 0, -0.287, 0.474, 1.13, 0.024, 0.112)
+  for (const s of [-1, 1]) {
+    box(cab, '#37435e', s * 0.437, 0.11, 0.41, 0.026, 0.74, 0.051)
+    box(cab, '#f9ca46', s * 0.16, -0.235, 0.396, 0.17, 0.023, 0.06)
+  }
+  box(cab, '#33415f', 0, -0.33, 0.301, 1.08, 0.14, 0.385)
+  box(cab, '#d53e51', 0, -0.32, 0.487, 1.1, 0.12, 0.21)
+  box(cab, '#273a5a', 0, 0.48, 0.38, 1.07, 0.093, 0.29)
+  bake(cab)
+  const gauge = instruments(cab)
+  cab.visible = false
+  return { cab, gauge }
+}
 
 // Stable cab references give the player a level horizon even on a ramp.
 // The speedometer and door and lamp repeaters follow the actual controls.

@@ -16,7 +16,8 @@ try {
   await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { pizza, pizzaSlices } = await import('/src/arcade/pizza.ts')
-    const { resources } = await import('/src/characters/resources.ts')
+    const { resources, preparePacks } = await import('/src/characters/resources.ts')
+    await preparePacks(2)
     const scene = new T.Scene()
     scene.background = new T.Color('#65c7ff')
     const sun = new T.DirectionalLight('#fff7dc', 2.03)

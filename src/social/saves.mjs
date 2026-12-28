@@ -6,6 +6,8 @@ import { readAlbum, isPack } from '../characters/packs.mjs'
 import { soundModes } from '../characters/dinosaurs.mjs'
 import { cast } from '../characters/catalog.mjs'
 import { field, home, slots } from '../mix.mjs'
+import { validCareer, validGoal } from '../arcade/rail-career.mjs'
+import { lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 import { fleet, railTypes, railType } from '../arcade/railway.mjs'
 import { area, types } from '../arcade/town.mjs'
 import { day, districts } from '../arcade/districts.mjs'
@@ -203,6 +205,9 @@ const sections = {
   dino: ({ dinoMix, sound }) => ({ dinoMix, sound }),
   hop: ({ hop, run }) => ({ hop, run }),
   blaster: ({ blaster, gold, kit, album }) => ({ blaster, gold, kit, xp: album.xp }),
+  rail: ({ rail }) => rail ?? {},
+  career: ({ career }) => career ?? [],
+  railGoal: ({ railGoal }) => railGoal ?? [],
   city: ({ town, cityNames }) => ({ city: town && packTown(town), cityNames }),
 }
 const key = (i, section) => 'sprunkivr_p' + i + (section === 'profile' ? '' : '_' + section)
@@ -288,12 +293,21 @@ export function profiles(doc = document, target = '') {
     return write(key(i, section), data)
   }
 
+  function railInventory(data) {
+    if (!data || !integer(data.trains, 0, trainMask) || !integer(data.colours, 0, 63) ||
+        !integer(data.style, 0, lastTrain) || !(data.trains & (1 << data.style))) return
+    return { style: data.style, trains: data.trains, colours: data.colours }
+  }
   function loadProfile(i, raw, game) {
     const vanilla = game('vanilla')
     const dino = game('dino')
     const hop = game('hop')
     const blaster = game('blaster')
     const city = game('city')
+    const rail = game('rail')
+    const career = read(key(i, 'career'))
+    const railGoal = read(key(i, 'railGoal'))
+    const inventory = railInventory(rail)
     return {
       album: readAlbum({ ...raw?.album, xp: blaster.xp }),
       gold: integer(blaster.gold, 0, 999999) ? blaster.gold : 0,
@@ -302,6 +316,11 @@ export function profiles(doc = document, target = '') {
       dinoMix: validMix(dino.dinoMix) ? dino.dinoMix : cast.map(() => home),
       sound: soundModes.includes(dino.sound) ? dino.sound : soundModes[0],
       town: readTown(i, city.city),
+      ...(validCareer(career) ? { career } : {}),
+      ...(validGoal(railGoal) ? { railGoal } : {}),
+      ...(integer(rail.balance, 0, 999999) && integer(rail.paint, 0, inventory ? 5 : 2)
+        ? { rail: { balance: rail.balance, paint: rail.paint, unlocked: rail.unlocked === true, ...inventory } }
+        : {}),
       hop: integer(hop.hop, 0, campaignDistance) ? hop.hop : 0,
       ...(validRun(hop.run) ? { run: hop.run } : {}),
       kit: readKit(blaster.kit),
@@ -535,6 +554,24 @@ export function profiles(doc = document, target = '') {
       if (run) list[active].run = run.slice()
       else delete list[active].run
       return persist('hop')
+    },
+    /** @param {{style: number, trains: number, colours: number}} [inventory] */
+    saveRail(balance, paint, unlocked, inventory) {
+      const items = railInventory(inventory)
+      if (inventory && !items) return false
+      if (!integer(balance, 0, 999999) || !integer(paint, 0, items ? 5 : 2)) return false
+      list[active].rail = { balance, paint, unlocked: unlocked === true, ...items }
+      return persist('rail')
+    },
+    saveRailGoal(data) {
+      if (data !== undefined && !validGoal(data)) return false
+      list[active].railGoal = data
+      return persist('railGoal')
+    },
+    saveCareer(data) {
+      if (!validCareer(data)) return false
+      list[active].career = data
+      return persist('career')
     },
     best(mode, n) {
       if ((mode === 'hop' || mode === 'blaster') && n > list[active][mode]) {

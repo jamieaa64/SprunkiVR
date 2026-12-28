@@ -5,7 +5,8 @@ import { packs as standardPacks, packLabels as standardLabels } from '../src/cha
 import { visitors, iconURL, soundURL } from '../src/characters/catalog.mjs'
 import { renderDinosaur, sampleRate, stemLevels } from '../src/dino-audio.mjs'
 import { followTake, model } from './model.js'
-import { envelope } from '../src/music'
+import { scratchComparison } from './scratch.js'
+import { envelope, loadPart } from '../src/music'
 import { phrase, nightPhrase } from '../src/mix.mjs'
 
 const costumeURL = (file) => '/.local-packs/oc-deluxe/' + file
@@ -49,7 +50,70 @@ function stop() {
   }
 }
 window.addEventListener('hashchange', stop)
+scratchComparison(stop)
 window.addEventListener('pagehide', stop)
+const loop = byId('loop-sound')
+loop.dataset.label = loop.textContent
+
+async function playRecording(card, night, button, take, from = 0) {
+  const cancel = playing === button && button !== loop
+  stop()
+  if (cancel) return
+  playing = button
+  button.textContent = button === loop ? 'Cancel' : 'Stop · ' + button.dataset.label
+  const request = new AbortController()
+  pending = request
+  try {
+    ctx ??= new AudioContext()
+    await ctx.resume()
+    if (request.signal.aborted) return
+    const duration = night ? nightPhrase : phrase
+    const looping = button === loop
+    let buffer
+    if (looping) {
+      buffer = current.audio?.buffer ?? await loadPart(ctx, card.index, night, true)
+    } else {
+      const response = await fetch(card.tracks[Number(night && card.index !== 19)][take], {
+        signal: request.signal,
+      })
+      if (!response.ok) throw Error('Audio unavailable')
+      buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    }
+    if (request.signal.aborted) return
+    const levels = (looping && current.audio?.levels) || envelope(buffer)
+    if (looping) current.audio = { buffer, levels }
+    const volume = ctx.createGain()
+    volume.gain.value = 0.4
+    volume.connect(ctx.destination)
+    active = ctx.createBufferSource()
+    active.buffer = buffer
+    active.loop = looping
+    active.connect(volume)
+    active.onended = stop
+    const start = ctx.currentTime
+    active.start(start, from)
+    if (looping) button.textContent = 'Mute'
+    followTake(() => {
+      // Follow the output playhead, including the device's audio latency.
+      const output = ctx.getOutputTimestamp?.()
+      // A newly opened or suspended device can return an old timestamp.
+      // Never extrapolate through a gap or beyond the rendered audio.
+      const age = output ? (performance.now() - output.performanceTime) / 1000 : Infinity
+      const now = ctx.currentTime
+      const audible = output?.performanceTime && age >= 0 && age < 0.1
+        ? Math.min(now, output.contextTime + age)
+        : now - (ctx.baseLatency || 0) - (ctx.outputLatency || 0)
+      const elapsed = Math.max(0, audible - start) + from
+      const local = looping ? elapsed % buffer.duration : elapsed
+      return { time: local + take * duration, level: levels[Math.floor(local * 50)] ?? 0 }
+    })
+  } catch {
+    if (request.signal.aborted) return
+    stop()
+    button.textContent = 'Retry ' + button.dataset.label
+  }
+}
+
 function audio(pack, card, night) {
   const row = byId('audition')
   row.replaceChildren(make('b', 'Audio'))
@@ -70,6 +134,7 @@ function audio(pack, card, night) {
     const button = make('button', label)
     button.dataset.label = label
     button.onclick = async () => {
+      if (files) return playRecording(card, night, button, i)
       const cancel = playing === button
       stop()
       if (cancel) return
@@ -78,29 +143,7 @@ function audio(pack, card, night) {
       const request = new AbortController()
       pending = request
       try {
-        if (files) {
-          ctx ??= new AudioContext()
-          await ctx.resume()
-          const response = await fetch(files[i], { signal: request.signal })
-          if (!response.ok) throw Error('Audio unavailable')
-          const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-          if (request.signal.aborted) return
-          const levels = envelope(buffer)
-          const volume = ctx.createGain()
-          volume.gain.value = 0.4
-          volume.connect(ctx.destination)
-          active = ctx.createBufferSource()
-          active.buffer = buffer
-          active.connect(volume)
-          active.onended = stop
-          const start = ctx.currentTime
-          const offset = i * (night ? nightPhrase : phrase)
-          active.start(start)
-          followTake(() => {
-            const elapsed = ctx.currentTime - start
-            return { time: elapsed + offset, level: levels[Math.floor(elapsed * 50)] ?? 0 }
-          })
-        } else if (dino) {
+        if (dino) {
           ctx ??= new AudioContext()
           const ready = ctx.resume()
           const [calls, music] = renderDinosaur(card.index, night)
@@ -170,7 +213,7 @@ function art(pack, card, night) {
       return
     }
     for (const [label, file] of [
-      ['Source costume', costumeURL(card.poses[Number(night)])],
+      ['Scratch · still', costumeURL(card.poses[Number(night)])],
       ['Tray icon', card.icon],
     ]) {
       if (!file) {
@@ -204,6 +247,82 @@ function art(pack, card, night) {
     figure('Tray icon', icon)
   }
 }
+// Use Scratch's rotation centres as a shared origin. Fitting each image
+// separately would erase changes in height and introduce sideways jitter.
+function reference(card, night) {
+  const note = byId('reference-note')
+  note.hidden = !card.poses
+  note.replaceChildren()
+  if (note.hidden) return
+  const motion = card.motion?.[Number(night)]
+  if (!motion) {
+    note.append(card.motion
+      ? 'Scratch still only for this phase. The 3D model plays with the recording. '
+      : 'Reimport the reviewed project for timed Scratch costumes. ')
+    const example = current.entries.find((item) => item.motion?.[Number(night)])
+    if (example) {
+      const link = make('a', 'See ' + example.name + ' animated →')
+      link.href = path(current.pack, example, night)
+      note.append(link)
+    }
+    return
+  }
+  note.textContent = '▶ marks animated Scratch references. Drag the timeline to pause both views.'
+  const figure = byId('artwork').firstElementChild
+  const still = figure.querySelector('img')
+  const caption = figure.querySelector('figcaption')
+  const canvas = make('canvas')
+  canvas.setAttribute('aria-label', card.name + ' Scratch animation')
+  canvas.hidden = true
+  figure.prepend(canvas)
+  const brush = canvas.getContext('2d')
+  const images = motion.frames.map(({ file }) => {
+    const image = new Image()
+    image.src = costumeURL(file)
+    return image
+  })
+  const duration = night ? nightPhrase : phrase
+  let ready = false, stillMode = true, requested = 0, shown = -1, left, top
+  function draw() {
+    if (!ready || requested === shown) return
+    shown = requested
+    const frame = motion.frames[shown]
+    const image = images[shown]
+    brush.clearRect(0, 0, canvas.width, canvas.height)
+    brush.drawImage(image, left - frame.x, top - frame.y)
+    canvas.dataset.frame = shown
+    canvas.hidden = false
+    still.hidden = true
+    caption.textContent = 'Scratch · ' + card.name
+  }
+  Promise.all(images.map((image) => image.decode())).then(() => {
+    const extent = (fn) => Math.max(...motion.frames.map((f, i) => fn(f, images[i])))
+    left = extent((f) => f.x)
+    top = extent((f) => f.y)
+    canvas.width = Math.ceil(3 * (left + extent((f, img) => img.naturalWidth - f.x)))
+    canvas.height = Math.ceil(3 * (top + extent((f, img) => img.naturalHeight - f.y)))
+    brush.scale(3, 3)
+    ready = true
+    if (!stillMode) draw()
+  }).catch(() => {
+    if (figure.isConnected) note.textContent = 'Could not load the Scratch animation. Showing the still.'
+  })
+  return (time, resting) => {
+    stillMode = resting
+    if (resting) {
+      canvas.hidden = true
+      still.hidden = false
+      caption.textContent = 'Scratch · resting pose'
+      shown = -1
+      return
+    }
+    const cues = motion.cues[time >= duration ? 1 : 0] ?? motion.cues[0]
+    const ms = (time % duration) * 1000 + 1e-6
+    requested = cues.findLast(([start]) => start <= ms)[1]
+    draw()
+  }
+}
+
 function biography(pack, card) {
   const extra = byId('notes')
   extra.replaceChildren()
@@ -293,6 +412,10 @@ function filter() {
       continue
     const link = make('a')
     link.href = path(current.pack, card, current.night)
+    if (card.motion?.[Number(current.night)]) {
+      link.dataset.motion = ''
+      link.title = 'Animated Scratch reference'
+    }
     link.append(portrait(current.pack, card, current.night), card.name)
     if (card === current.card) link.setAttribute('aria-current', 'page')
     cast.append(link)
@@ -339,8 +462,16 @@ export function show(parts, viewingVisitors = false) {
     }),
   )
   byId('compare-costume').hidden = !card.poses
-  model(pack, card, night)
   art(pack, card, night)
+  const draw = reference(card, night)
+  const playable = card.tracks && (night || card.index !== 19)
+  const play = (from) => playRecording(card, night, loop, 0, from)
+  loop.onclick = () => (playing === loop ? stop() : play(0))
+  model(pack, card, night, playable ? {
+    duration: 2 * (night ? nightPhrase : phrase),
+    level: (time) => current.audio?.levels[Math.floor(time * 50)],
+    stop, play, draw,
+  } : null)
   byId('changes').textContent = changes(pack, card, night)
   audio(pack, card, night)
   byId('story-heading').textContent = viewingVisitors ? 'Role' : 'In-game card'

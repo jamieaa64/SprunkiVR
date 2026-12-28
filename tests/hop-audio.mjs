@@ -24,7 +24,8 @@ try {
     const { course, guardianSlots } = await import('/src/arcade/hop-course.mjs')
     const { hop } = await import('/src/arcade/hop.ts')
     const { profiles } = await import('/src/social/saves.mjs')
-    const { resources } = await import('/src/characters/resources.ts')
+    const { resources, preparePacks } = await import('/src/characters/resources.ts')
+    await preparePacks(2)
     const check = (ok, msg) => {
       if (!ok) throw Error(msg)
     }

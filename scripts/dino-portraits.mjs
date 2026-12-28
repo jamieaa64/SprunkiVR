@@ -39,7 +39,8 @@ try {
     const scene = new T.Scene()
     const camera = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.01, 10)
     camera.position.z = 3
-    const { resources } = await import('/src/characters/resources.ts')
+    const { resources, preparePacks } = await import('/src/characters/resources.ts')
+    await preparePacks(2)
     const { nightComputerArt } = await import('/src/characters/computer.ts')
     await nightComputerArt().decode()
     const { meteorRig } = await import('/src/characters/meteor.ts')

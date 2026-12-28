@@ -710,7 +710,7 @@ export function visitor(root: T.Group, e: boolean, lightSticks = true) {
   const limbs = sides.map((s) => ({ s, foot: leg(body, s, e), ...arm(body, s, e, lightSticks) }))
   let greeting = 0,
     previous = 0
-  return (time: number, step: number, wave: boolean, talk: boolean, worried = false, flinch = 0) => {
+  return (time: number, step: number, wave: boolean, talk: boolean, worried = false, flinch = 0, seated = false) => {
     greeting = T.MathUtils.damp(
       greeting,
       Number(wave) * (worried ? 0.32 : 1),
@@ -733,7 +733,7 @@ export function visitor(root: T.Group, e: boolean, lightSticks = true) {
     for (const { s, foot, upper, elbow, stick } of limbs) {
       const lift = Math.max(flinch, e || s === 1 ? greeting : 0)
       const swing = Math.sin(time * 8 + s)
-      foot.rotation.x = s * step * 0.49 - (s === 1 ? 0.76 : -0.42) * flinch
+      foot.rotation.x = seated ? -1.23 : s * step * 0.49 - (s === 1 ? 0.76 : -0.42) * flinch
       foot.rotation.z = s * 0.073
       upper.rotation.x = -s * step * 0.35 - 0.1
       upper.rotation.z =

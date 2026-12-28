@@ -152,11 +152,23 @@
         <article id="profile">
           <div class="row"><h2 id="character-name"></h2><div id="phases"></div></div>
           <p id="part"></p>
+          <div id="scratch-tools" class="row">
+            <input id="scratch-file" type="file" accept=".sb3" hidden>
+            <button id="scratch-open">Open .sb3</button>
+            <small id="scratch-name" role="status">Optional full game with separate controls. The file stays in this tab.</small>
+            <button id="scratch-close" hidden>Close project</button>
+          </div>
           <div id="portraits">
             <div id="model" tabindex="0" aria-label="Drag or use arrow keys to rotate the model"></div>
             <div id="artwork"></div>
+            <div id="scratch-stage" hidden></div>
           </div>
-          <div class="row" id="pose"><small>Drag to rotate</small><button id="compare-costume" aria-pressed="false" hidden>Compare</button><button id="reset-pose">Reset view</button><button id="freeze">Pause</button></div>
+          <div class="row" id="pose"><small>Drag to rotate</small><button id="compare-costume" aria-pressed="false" hidden>Still poses</button><button id="reset-pose">Reset view</button><button id="freeze">Pause</button><button id="loop-sound" hidden>Play with sound</button></div>
+          <div id="song-clock" class="row" hidden>
+            <input id="song-position" aria-label="Time in performance" type="range" min="0" step="0.01">
+            <output id="song-time" for="song-position" aria-live="off"></output>
+          </div>
+          <small id="reference-note" hidden></small>
           <p id="changes"></p>
           <div id="audition" class="row"></div>
           <h3 id="story-heading">In-game card</h3><p id="story"></p>

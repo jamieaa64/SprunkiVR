@@ -23,7 +23,7 @@ export async function checkOutput(directory) {
     if (!/\.(?:js|mjs|html|css|map)$/i.test(file)) continue
     const text = await readFile(join(directory, name), 'utf8')
     if (
-      /\.local-packs\/|__OC_DELUXE__|__dev\/|__performanceProbe|installRuntime|XRDevice|Run performance tests|npm run zip --|Build ZIP ↓|#dashboard\b/.test(
+      /\.local-packs\/|__OC_DELUXE__|@turbowarp\/scaffolding|scratch-stage|__dev\/|__performanceProbe|installRuntime|XRDevice|Run performance tests|npm run zip --|Build ZIP ↓|#dashboard\b/.test(
         text,
       )
     )
@@ -39,7 +39,7 @@ export const releaseBoundary = {
       if (chunk.type !== 'chunk') continue
       for (const id of chunk.moduleIds) {
         if (
-          /\/(dev\/|src\/emulator\.ts|server\/(dashboard|performance|animation-requests)\.mjs)/.test(
+          /\/(node_modules\/@turbowarp\/scaffolding\/|dev\/|src\/emulator\.ts|server\/(dashboard|performance|animation-requests)\.mjs)/.test(
             id.replaceAll('\\', '/').replace(process.cwd(), ''),
           )
         )

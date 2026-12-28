@@ -10,6 +10,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true })
   page.setDefaultTimeout(6500)
   const errors = []
+  const models = []
+  page.on('request', (req) => {
+    const match = new URL(req.url()).pathname.match(/\/(deluxe-rig|dinosaur)-.*\.js$/)
+    if (match) models.push(match[1])
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -40,7 +45,10 @@ try {
   await tap('vanilla')
   await names.first().tap()
   await tap('games')
+  assert.deepEqual(models, [])
   await tap('dino')
+  await page.waitForSelector('#dino-sound')
+  assert.deepEqual(models, ['dinosaur'])
   assert.deepEqual(await lineup(), [])
   assert.deepEqual(
     await names.allTextContents(),

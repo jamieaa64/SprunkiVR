@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-PLAYER_NONCE'; worker-src blob:; style-src 'unsafe-inline'; connect-src data: blob:; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <title>Local Scratch project</title>
+  <style>
+    body { margin: 0; background: #211d41; color: white; font: 14px system-ui; height: 100vh; display: grid; grid-template-rows: 46px minmax(0,1fr) }
+    header { display: flex; align-items: center; gap: 6px; padding: 0 8px }
+    button { color: white; background: #403a67; border: 1px solid #716b96; font: 600 13px system-ui; border-radius: 7px; padding: 6px 10px; cursor: pointer }
+    button:disabled { opacity: .55; cursor: default }
+    #flag { background: #87eec6; color: #15382d; border-color: transparent }
+    #mute { margin-left: auto }
+    main { min-height: 0; min-width: 0; background: #121026 }
+    #status { position: absolute; inset: 46px 0 0; place-content: center; text-align: center; padding: 16px }
+    #status:not([hidden]) { display: grid }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="flag" disabled>⚑ Start</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="mute" disabled>Mute</button>
+  </header>
+  <main tabindex="-1"></main>
+  <div id="status" role="status">Loading project…</div>
+  <script nonce="PLAYER_NONCE">/* ENGINE */
+  </script>
+  <script nonce="PLAYER_NONCE">
+    const status = document.querySelector('#status')
+    const flag = document.querySelector('#flag')
+    const stop = document.querySelector('#stop')
+    const mute = document.querySelector('#mute')
+    window.addEventListener('message', async function load(event) {
+      if (event.source !== parent || !(event.data instanceof File)) return
+      window.removeEventListener('message', load)
+      try {
+        const player = new Scaffolding.Scaffolding()
+        player.shouldConnectPeripherals = false
+        player.setup()
+        player.vm.setCompilerOptions({ enabled: false })
+        player.setExtensionSecurityManager({
+          canLoadExtensionFromProject: false,
+          canFetch: false,
+          canOpenWindow: false,
+          canRedirect: false,
+          canDownload: false,
+          canEmbed: false,
+        })
+        player.appendTo(document.querySelector('main'))
+        await player.loadProject(await event.data.arrayBuffer())
+        status.hidden = true
+        flag.disabled = mute.disabled = false
+        flag.onclick = () => {
+          player.audioEngine?.audioContext.resume()
+          player.greenFlag()
+          document.querySelector('main').focus()
+          flag.textContent = '⚑ Restart'
+          stop.disabled = false
+        }
+        stop.onclick = () => {
+          player.stopAll()
+          stop.disabled = true
+          flag.textContent = '⚑ Start'
+        }
+        mute.onclick = () => {
+          const gain = player.audioEngine.inputNode.gain
+          gain.value = gain.value ? 0 : 1
+          mute.textContent = gain.value ? 'Mute' : 'Unmute'
+        }
+      } catch (error) {
+        console.warn('Scratch player:', error)
+        status.textContent = 'Could not open this file. Choose a valid .sb3 with built-in extensions.'
+      }
+    })
+  </script>
+</body>
+</html>

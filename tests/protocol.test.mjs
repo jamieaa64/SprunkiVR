@@ -117,3 +117,108 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   assert.equal(burst(aim), null)
   assert.ok(next()(valid))
 })
+
+test('Rail accepts only host-owned stock and balances and bounded guest requests', () => {
+  const play = { type: 'play', mode: 'rail', hero: 'J', pack: 'mixed', enabled: false }
+  const pose = [3.95, -1.55, -1, 'walk', false]
+  const service = [0, 0, 0, 0, 'waiting', 0, 0, -1, false, 0, 0, 0, 0]
+  const data = [true, 0, pose, pose, 5, 1, true, 1, service, [1, 2, 3]]
+  const frame = { type: 'rail', kind: 'frame', data }
+  const input = { type: 'rail', kind: 'input', data: [false, 0, 0, 1, -1] }
+  const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
+  const coast = { ...tap, data: tap.data.with(3, 'coast') }
+  const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
+  const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
+  const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
+  const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
+  const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
+  const arrival = { ...timed, arrival: 4500 }
+  assert.ok(validMessage(arrival, 'host'))
+  assert.ok(!validMessage(arrival, 'guest'))
+  for (const ms of [-1, 0, 4501, 2.2, '20']) assert.ok(!validMessage({ ...arrival, arrival: ms }, 'host'))
+  for (const bad of [service.with(4, 'boarding'), service.with(8, true), service.with(5, 1), service.with(3, 4)])
+    assert.ok(!validMessage({ ...arrival, data: data.with(8, bad) }, 'host'))
+  assert.ok(validMessage({ ...commuter, data: commuter.data.with(4, 9).with(9, [9, 514, 3]) }, 'host'))
+  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 10).with(9, [10, 1026, 3]) }, 'host'))
+  const relief = { ...timed, pilot: 18, data: data.with(8, service.with(8, true)) }
+  assert.ok(validMessage(relief, 'host'))
+  assert.ok(!validMessage(relief, 'guest'))
+  assert.ok(!validMessage({ ...timed, pilot: 3 }, 'host'))
+  for (const pilot of [-1, 19, 1.5, '0', null]) assert.ok(!validMessage({ ...relief, pilot }, 'host'))
+  const duty = { ...timed, duty: [2, 1, 1, 0, 5] }
+  assert.ok(validMessage(duty, 'host'))
+  for (const state of [[2, 0, 9, 0, 1, 8, 0, -1, 0], [1, 0, 9, 0, 1, 8, -1, 0, 23]])
+    assert.ok(validMessage({ ...duty, duty: state }, 'host'))
+  for (const state of [[2, 0, 9, 0, 1, 8, 3, -1, 0], [2, 0, 1, 0, 1, 0, 0, 0, 2], [0, 0, 0, 0, 0, 0, 1, -1, 0]])
+    assert.ok(!validMessage({ ...duty, duty: state }, 'host'))
+  assert.ok(!validMessage(duty, 'guest'))
+  for (const bad of [[3, 0, 0, 0, 0], [1, 4096, 0, 0, 0], [1, 0, 0, 4, 0], [1, 0, 0, 0, -1], [2, 0, 0, 0, 0, 10]])
+    assert.ok(!validMessage({ ...duty, duty: bad }, 'host'))
+  for (const key of ['takeKit', 'returnKit', 'check0', 'check11', 'give11', 'catch0'])
+    assert.ok(validMessage({ ...tap, data: tap.data.with(3, key) }, 'guest'))
+  for (const key of ['give12', 'catch-1', 'check12', 'fine', 'credit', 'check-1'])
+    assert.ok(!validMessage({ ...tap, data: tap.data.with(3, key) }, 'guest'))
+  const concourse = { ...timed, passage: 1, data: data.with(8, service.with(1, 1)) }
+  assert.ok(validMessage(concourse, 'host'))
+  assert.ok(!validMessage(concourse, 'guest'))
+  assert.ok(!validMessage({ ...concourse, ride: 0 }, 'host'))
+  assert.ok(!validMessage({ ...timed, passage: 0 }, 'host'))
+  for (const passage of [-1, 0, 2, 5, 1.5, '1', null])
+    assert.ok(!validMessage({ ...concourse, passage }, 'host'))
+  assert.ok(validMessage({ ...timed, ride: 0 }, 'host'))
+  assert.ok(!validMessage({ ...timed, ride: 0 }, 'guest'))
+  assert.ok(validMessage({ ...timed, ride: 0, requested: true }, 'host'))
+  assert.ok(!validMessage({ ...timed, ride: 0, requested: true }, 'guest'))
+  assert.ok(!validMessage({ ...timed, ride: 0, requested: 1 }, 'host'))
+  assert.ok(!validMessage({ ...timed, requested: true }, 'host'))
+  for (const ride of [-1, 1.5, 16, Infinity, '3', null])
+    assert.ok(!validMessage({ ...timed, ride }, 'host'))
+  assert.ok(!validMessage({ ...metro, clock: [5000], ride: 8 }, 'host'))
+  assert.ok(!validMessage({ ...timed, ride: 0, extra: true }, 'host'))
+  assert.ok(validMessage(timed, 'host'))
+  assert.equal(validMessage(timed, 'guest'), false)
+  assert.equal(validMessage({ ...input, clock: [5000] }, 'guest'), false)
+  assert.equal(validMessage({ ...timed, clock: [5000, [3, 20, 0]] }, 'host'), false)
+  assert.ok(validMessage(waiting, 'host'))
+  assert.equal(validMessage(waiting, 'guest'), false)
+  assert.equal(validMessage({ ...frame, data: waiting.data.with(10, 1) }, 'host'), false)
+  assert.equal(validMessage({ ...frame, data: data.with(8, [...service, 4]) }, 'host'), false)
+  assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
+  assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
+  for (const sender of ['host', 'guest']) {
+    for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
+    for (const packet of [input, tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
+    for (const packet of [
+      { ...play, pack: 'unknown' }, { ...play, enabled: true },
+      { ...frame, data: data.slice(0, 9) },
+      { ...metro, data: metro.data.with(8, service.with(2, 381)) },
+      { ...metro, data: metro.data.with(8, service.with(1, 5)) },
+      { ...metro, data: metro.data.with(0, true) },
+      { ...metro, data: metro.data.with(0, 'unknown') },
+      { ...skyrail, data: skyrail.data.with(8, service.with(2, 421)) },
+      { ...skyrail, data: skyrail.data.with(4, 1) },
+      { ...skyrail, data: skyrail.data.with(8, service.with(1, 5)) },
+      { ...tap, data: tap.data.with(3, 'skyrail5') },
+      { ...tap, data: tap.data.with(3, 'metro5') },
+      { ...frame, data: data.with(0, false) }, // Free loan on the surface
+      { ...frame, data: data.with(8, service.with(12, -1)) },
+      { ...frame, data: data.with(8, service.with(12, 0.5)) },
+      { ...frame, data: data.with(8, service.with(12, 1000000)) },
+      { ...commuter, data: commuter.data.with(9, [8, 2, 3]) },
+      { ...commuter, data: commuter.data.with(4, 9) },
+      ...[[1, 1026, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+        .map(stock => ({ ...frame, data: data.with(9, stock) })),
+      { ...tap, data: tap.data.with(3, 'apply') },
+      { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },
+      { ...frame, data: data.with(4, 8) }, { ...frame, data: data.with(5, -1) },
+      { ...frame, data: data.with(8, service.with(1, 5)) },
+      { ...frame, data: data.with(8, service.with(2, 500)) },
+      { ...frame, data: data.with(8, service.with(4, 'unknown')) },
+      { ...input, data: input.data.with(4, -2) }, { ...input, data: input.data.with(1, NaN) },
+      { ...tap, data: tap.data.with(3, 'reset') }, { ...tap, data: tap.data.with(3, 'unlock') },
+      { ...tap, data: tap.data.with(3, 'chat') }, { ...tap, data: [...tap.data, 99] },
+    ]) assert.equal(validMessage(packet, sender), false)
+    const read = receiver(sender, () => 0)
+    for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(sender === 'host' ? frame : input)))
+  }
+})

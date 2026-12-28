@@ -1,6 +1,6 @@
 // The saved flags belong to the player. Parental permissions belong to the browser.
 export const packFlags = { sprunki: 1, dino: 2, 'oc-deluxe': 4 }
-export const castGames = ['hop', 'blaster', 'city', 'bakery']
+export const castGames = ['hop', 'blaster', 'city', 'bakery', 'rail']
 export function selectedPacks(album, available, game) {
   const saved = album.games?.[game]?.mix ?? album.mix ?? (album.pack === 'dino' ? 2 : available)
   return saved & available || packFlags.sprunki

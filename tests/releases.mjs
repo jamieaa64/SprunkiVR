@@ -75,6 +75,9 @@ try {
       assert.ok(files.includes('licences/' + licence + '.txt'))
     assert.ok(!files.some((f) => /emulator|dashboard|__dev|\.map$/.test(f)))
     assert.ok(!files.some(file => file.startsWith('oc-deluxe/')))
+    assert.ok(!files.includes('covers/oc-deluxe.webp'))
+    assert.ok(!files.some((file) => /\/deluxe-rig-.*\.js$/.test(file)))
+    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all')
     const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))
     const unique = new Map()
     for (const source of recordings(id).sort()) {
@@ -93,12 +96,12 @@ try {
       for (const { guide } of Object.values(targets))
         assert.ok(!source.includes(guide.intro), 'Game guide in ' + f)
     }
-    for (const mode of ['hop', 'blaster', 'city', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
+    for (const mode of ['hop', 'blaster', 'city', 'rail', 'simon', 'bakery', 'pizza', 'nightscape', 'moonlight']) {
       assert.equal(
         scripts.some((f) => f.startsWith('assets/' + mode + '-')),
         id === 'all' ||
           id === mode ||
-          (id === 'city' && (mode === 'bakery' || mode === 'pizza')) ||
+          ((id === 'city' || id === 'rail') && (mode === 'bakery' || mode === 'pizza')) ||
           (id === 'vanilla' && mode === 'nightscape') ||
           (id === 'dino' && mode === 'moonlight'),
         mode + ' in ' + id,
@@ -137,9 +140,16 @@ try {
       await page.click('#parent-done')
     }
     if (game === 'simon') await page.click('#hero-oren')
-    if (['hop', 'blaster'].includes(game)) await page.click('#hero-E')
+    if (['hop', 'blaster', 'rail'].includes(game)) await page.click('#hero-E')
     await page.waitForSelector('body[data-game="' + game + '"]:not(.picking)')
     if (['vanilla', 'dino'].includes(game)) await page.locator('.name').first().click()
+    if (game === 'rail') {
+      await page.click('#tool-line')
+      await page.click('#tool-market')
+      await page.waitForSelector('#rail-hud[data-menu=market]')
+      assert.equal(await page.locator('#tool-bakery,#tool-pizza').count(), 0)
+      await page.click('#tool-back')
+    }
     if (game === 'blaster') await page.click('#tool-auto')
     if (audio.length) {
       await page.waitForFunction(() =>

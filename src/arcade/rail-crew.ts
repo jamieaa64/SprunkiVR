@@ -1,0 +1,127 @@
+import * as T from 'three'
+import { inspectorKit } from './rail-kit'
+import { createHero, type Hero } from '../characters'
+import { passengerBadge } from './city-names'
+import { group, vec } from './common'
+import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, seats, startWalk, walk } from './rail-walk.mjs'
+
+type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
+export type Pose = [number, number, number, Role, boolean]
+export const angle = (yaw: number) => Math.atan2(Math.sin(yaw), Math.cos(yaw))
+export const partner = (who: Hero) => who === 'J' ? 'E' : 'J'
+
+// Face slightly towards one another, with the train in view between us.
+export const meetAt = (below: boolean, guest: boolean) => ({
+  x: 3.95, z: (below ? rear : 0) + (guest ? 1.55 : -1.55),
+})
+export const meetYaw = (guest: boolean) => guest ? -0.69 : 0.69 - Math.PI
+
+// The host applies stick input in train coordinates, using the same bounds
+// and doorway checks as the local walker. A lost input stream coasts to rest.
+export function visitor(cars = () => coaches.length) {
+  let p = meetAt(false, true)
+  let role: Role = 'walk', yaw = meetYaw(true), wave = 0, remaining = 0
+  let dx = 0, dz = 0, drive = 0
+  function place(x: number, z: number, next: Role) {
+    p = { x, z }
+    role = next
+    remaining = 0
+  }
+  function platform(below: boolean) {
+    p = meetAt(below, true)
+    role = 'walk'
+    yaw = meetYaw(true)
+    remaining = 0
+  }
+  return {
+    get role() { return role },
+    get coach() { return coachAt(p.z) },
+    get aboard() { return !onPlatform(p) && !atDoor(p) },
+    get outside() { return onPlatform(p) },
+    // A pilot request can overtake the next periodic neutral sample.
+    // Discard the previous throttle without dropping walking or head input.
+    releasePower() { drive = 0 },
+    get power() { return role === 'drive' && remaining > 0 ? drive : 0 },
+    get position() { return p },
+    pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
+    platform,
+    passage() { place(passageX + 0.52, 10.45, 'walk') },
+    rejoin() { place(0, 1.04, 'walk') },
+    handover() { place(0, 0.42, 'walk') },
+    input(heading: number, x: number, z: number, power: number) {
+      yaw = heading
+      dx = x
+      dz = z
+      drive = power
+      remaining = 0.35
+    },
+    update(dt: number, open: boolean, central: boolean, below: boolean, passage = false, scheduled = false, shops = false) {
+      wave -= dt
+      remaining -= dt
+      if (role !== 'walk' || remaining <= 0) return
+      const step = dt * 1.75 / Math.max(1, Math.hypot(dx, dz))
+      if (passage) passageStep(p, dx * step, dz * step)
+      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops)
+    },
+    act(key: string, open: boolean) {
+      if (key === 'wave') wave = 1.8
+      if (key === 'stand' && role !== 'walk')
+        place(0, role === 'drive' ? -1.42 : doorZ(p.z) - 0.46, 'walk')
+      if (role !== 'walk') return
+      if (open && key === 'board' && !this.aboard && this.coach < cars()) place(0, doorZ(p.z) + 0.18, 'walk')
+      if (open && key === 'exitTrain' && this.aboard) platformAtDoor()
+      if (!this.aboard) return
+      if (key === 'drive' && !this.coach) place(0, -1.42, 'drive')
+      if (key === 'seat0' || key === 'seat1') place(0, doorZ(p.z), key)
+    },
+  }
+  function platformAtDoor() {
+    const pos = startWalk(p.z)
+    place(pos.x, pos.z, 'walk')
+  }
+}
+
+// Keep the first-person camera clear. Attach riders to their coach so they
+// stay with the train on bends even when the observer changes cameras.
+export function avatar(world: T.Group, train: T.Group[], name: Hero) {
+  const { root, animate } = createHero(name, false)
+  const node = group(world)
+  node.name = 'Rail · ' + name
+  const badge = passengerBadge(name)
+  badge.visible = true
+  badge.scale.multiplyScalar(0.45)
+  node.add(root, badge)
+  const kit = inspectorKit(root, true)
+  root.scale.setScalar(1.38)
+  const target = vec()
+  let previous = '', stride = 0
+  return (pose: Pose, show: boolean, below: boolean, dt: number, time: number, coach?: T.Group, inspector = false, indoor = false) => {
+    node.visible = show
+    if (!show) { previous = ''; return }
+    const [x, z, yaw, role, waving] = pose
+    const stairs = x > 6.12
+    const seated = role === 'seat0' || role === 'seat1'
+    const index = role === 'drive' ? 0 : coachAt(z)
+    const parent = coach ?? (stairs || onPlatform({ x }) ? world : train[index])
+    const seat = seats[role === 'seat1' ? 1 : 0]
+    const rise = stairs ? depth * (Number(below) - level(z)) : 0
+    if (indoor) target.set(x, 0, z)
+    else if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
+    else if (role === 'drive') target.set(0, 0.48, -2.74)
+    else target.set(x, 0.4 + rise, onPlatform({ x }) ? z : z - doorZ(z))
+    const direction = role === 'drive' ? Math.PI : seated ? (seat.x < 0 ? 1 : -1) * 1.31 : Math.PI - yaw
+    if (node.parent !== parent || previous !== role || target.distanceToSquared(node.position) > 1) {
+      if (node.parent !== parent) parent.add(node)
+      node.position.copy(target)
+      root.rotation.y = direction
+    }
+    previous = role
+    const smoothing = 1 - Math.exp(-25 * dt)
+    stride = T.MathUtils.damp(stride, target.distanceToSquared(node.position) > 0.001 ? 1 : 0, 12, dt)
+    node.position.lerp(target, smoothing)
+    root.rotation.y += angle(direction - root.rotation.y) * smoothing
+    kit.visible = inspector
+    badge.position.y = inspector ? 1.4 : 1.25
+    animate(time, role === 'walk' ? stride * Math.sin(time * 11) : 0, waving, false, false, 0, seated)
+  }
+}

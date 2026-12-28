@@ -4,10 +4,9 @@ import { thumbstick } from './thumbstick'
 import { roundEnd } from './round-end'
 import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
-import { duo } from './duo'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
-export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<Parts, 'pack'>) {
+export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
   let cards: Parts['pack']['cards'] = []
   const table = new T.Group()
@@ -29,6 +28,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   let feedback: ReturnType<typeof import('./city').cityFeedback> | undefined
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
+  let railway: typeof import('./rail') | undefined
   let counter: typeof import('./bakery-game') | undefined
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
@@ -47,12 +47,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
       platform ??= await import('./hop')
+    } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
+      railway ??= await import('./rail')
+      feedback ??= railway.cityFeedback(table)
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
   const faceButtons = new Set<XRInputSource>()
-  const viewer = new T.Matrix4()
+  const viewer = new T.Matrix4(), roomViewer = new T.Matrix4()
   let gripping = false
   // A secondary click anywhere on the City board or its dock cancels the
   // current tool. Keep the browser menu everywhere else, including other games.
@@ -160,9 +163,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
+        // Wait for release on both paths between depot and workshop.
+        // Otherwise one tap can also activate a newly exposed button.
+        const onClick = mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
-          if (pickingGear) return
+          if (pickingGear || onClick) return
+          // Keep Space bound to the rail context action after a mouse tap.
+          // Buttons reached through Tab still accept normal keyboard clicks.
+          if (mode === 'rail') e.preventDefault()
           button.setPointerCapture(e.pointerId)
           if (id === 'pause' || id === 'start') stick.reset()
           const options =
@@ -177,7 +186,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
           if (id === 'left' || id === 'right') game?.release?.()
         }
         button.onclick = (e) => {
-          if (pickingGear || e.detail === 0) {
+          if (pickingGear || e.detail === 0 || onClick) {
             game?.action(
               mode === 'city' && id === 'auto' && button.getAttribute('aria-pressed') === 'true'
                 ? 'actions'
@@ -258,6 +267,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
+        else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
           if (price) {
@@ -271,6 +281,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       el.setAttribute('aria-pressed', String(!!selected))
       const x = 900 + (i - actions.length / 2) * w + 7
       if (mode === 'city') town!.paintCityButton(c, el, x, w - 14, title, selected)
+      else if (mode === 'rail') railway!.railTile(c, id, title, x, w - 14, selected)
       else pill(x, 126, w - 14, title, selected)
     })
     map.needsUpdate = true
@@ -280,6 +291,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     game?.release?.()
   }
   function resetInput() {
+    game?.railInput?.cancel()
     keys.clear()
     feedback?.clear()
     motion?.reset()
@@ -330,12 +342,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       document.body.classList.contains('picking')
     )
       return
+    if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
+    if (!e.repeat) game.railInput?.key(e.code, true)
     keys.add(e.code)
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
-  function select(m: Mode, who: Player, pack?: Parts['pack']) {
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code)
+    game?.railInput?.key(e.code, false)
+  })
+  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -360,24 +377,30 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     cards = pack.cards
     const parts = { ...base, pack }
     const { book, room } = parts
-    if (m === 'blaster' || m === 'hop')
-      base.band.arcadeMode(pack.cards, book.current.sound)
-    const build = m === 'hop' ? platform?.hop : shooter?.blaster
-    if (room.live && build) {
+    if (m === 'blaster' || m === 'hop' || m === 'rail')
+      base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
+    // Only these two games share the board controls. Rail runs its own room.
+    if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
-      game = duo(build(parts, first), room)
+      game = m === 'hop'
+        ? platform!.duo(platform!.hop(parts, first), room)
+        : shooter!.duo(shooter!.blaster(parts, first), room)
     } else {
       game =
         m === 'city'
           ? town!.city(parts, zoom!)
-          : m === 'bakery'
-            ? counter!.bakeryGame(parts)
-            : build!(parts, who)
+          : m === 'rail'
+            ? railway!.rail(parts, who, career)
+            : m === 'bakery'
+              ? counter!.bakeryGame(parts)
+              : m === 'hop'
+                ? platform!.hop(parts, who)
+                : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
       game.title +
-      (m === 'city' ? '' : ' · ' + who) +
+      (m === 'city' || m === 'rail' ? '' : ' · ' + who) +
       (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()
@@ -394,7 +417,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
         padX = pad(src.gamepad?.axes[2])
         padZ = pad(src.gamepad?.axes[3])
       }
-      if (mode !== 'city' && src.gamepad?.buttons[4]?.pressed) trigger = true
+      if (mode !== 'city' && !game?.railInput && src.gamepad?.buttons[4]?.pressed) trigger = true
+    }
+    if (game?.railInput) {
+      const pose = frame.getViewerPose(space)
+      if (!pose) return resetInput()
+      const right = sources.find(s => s.handedness === 'right' && !s.hand)?.gamepad
+      viewer.fromArray(pose.transform.matrix)
+      roomViewer.copy(viewer).premultiply(camera.parent!.matrixWorld).premultiply(inverse.copy(table.matrixWorld).invert())
+      game.railInput.headset(viewer, pad(right?.axes[2]), roomViewer)
+      return
     }
     const city = game?.cityInput
     if (!city || !motion) return
@@ -450,7 +482,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game || gripping) return
-    if (game.cityInput && typeof id !== 'number' && !id.hand) {
+    if ((game.cityInput || game.railInput) && typeof id !== 'number' && !id.hand) {
       // A/X and trigger share one press. Letting go of just one of the
       // two buttons must not drop an object or start a second purchase.
       if (down && faceButtons.has(id)) return
@@ -472,15 +504,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       return
     }
     const key = hit(r)
-    if (game.cityInput && pointer !== undefined && pointer !== id) return
-    if (game.cityInput) {
+    if ((game.cityInput || game.railInput?.drag) && pointer !== undefined && pointer !== id) return
+    const hover = game.cityInput ?? (typeof id === 'number' ? undefined : game.railInput)
+    if (hover) {
       if (down) feedback?.clear()
       else if (pointer === undefined) {
         ray.copy(r).applyMatrix4(inverse.copy(table.matrixWorld).invert())
-        feedback?.show(id, key ? undefined : game.cityInput.target(ray))
+        feedback?.show(id, key ? undefined : hover.target(ray))
       }
     }
-    if (key && !(game.cityInput && pointer === id && !down)) {
+    if (key && !((game.cityInput || game.railInput?.drag) && pointer === id && !down)) {
       if (down && key !== '-') {
         if (key === 'left' || key === 'right') {
           if (pointer !== undefined && pointer !== id) return
@@ -513,6 +546,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
     if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
+      if (lost) game?.railInput?.cancel()
       release()
     }
   }
@@ -528,7 +562,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
             ? 'xz'
             : 'x'
           : undefined
-    stick.show(xr ? undefined : axis)
+    stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     const input = {
       x: T.MathUtils.clamp(
@@ -545,6 +579,21 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       fire: keys.has('Space') || trigger,
     }
     game.update(Math.min(0.05, dt), input)
+    if (mode === 'rail') {
+      if (title.textContent !== game.title) title.textContent = game.title
+      if (scene.background instanceof T.Color) scene.background.set(game.sky)
+      if (scene.fog instanceof T.Fog) {
+        scene.fog.color.set(game.sky)
+        // The seated XR world is scaled up around the tracked head.
+        const scale = xr ? 1.55 : 1
+        scene.fog.near = 76 * scale
+        scene.fog.far = 165 * scale
+        if (xr && camera.far !== 265) {
+          camera.far = 265
+          camera.updateProjectionMatrix()
+        }
+      }
+    }
     if (mode === 'hop' && scene.background instanceof T.Color) scene.background.set(game.sky)
     game.music?.()
     const result = game.result?.()
@@ -597,7 +646,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.position.copy(eye)
       camera.lookAt(look)
       const near = ride ? 0.03 : 0.35
-      const far = mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
+      const far = mode === 'rail' ? 171 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
       if (camera.fov !== fov || camera.near !== near || camera.far !== far) {
         camera.far = far
         camera.near = near
@@ -607,7 +656,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       camera.updateMatrixWorld()
     }
     table.updateMatrixWorld()
-    if (game.cityInput) feedback?.update()
+    game.renderInset?.(renderer, scene)
+    if (game.cityInput || (game.railInput && xr)) feedback?.update()
+    game.railInput?.focus(xr ? undefined : camera)
     if (!game.panel) draw()
   }
   function distance(r: T.Ray) {
@@ -643,8 +694,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, base: Omit<P
       if (handled && e.type === 'pointerdown') base.band.unlock()
       return handled
     },
-    pan(id: number, dx: number, dy: number) {
-      if (pointer === id) game?.pan?.(dx, dy)
+    railSwipe(id: number, dx: number, dy: number) {
+      if (pointer !== id || !game?.railInput?.walking) return false
+      game.railInput.swipe(dx, dy)
+      return true
+    },
+    pan(id: number, dx: number, dy: number, x: number, y: number) {
+      if (pointer === id) game?.pan?.(dx, dy, x, y)
     },
     up,
     clearHover: () => feedback?.clear(),

@@ -1,8 +1,9 @@
+import { litterBin } from './litter-bin'
 import { bin as location } from './bakery-layout'
 import * as T from 'three'
-import { launch, motion, moving } from '../physics.mjs'
+import { launch, motion, moving, throwVelocity } from '../physics.mjs'
 import { shadow } from '../meadow'
-import { bake, box, disk, group, vec, type Parts } from './common'
+import { group, vec, type Parts } from './common'
 import type { Item } from './city-house-decor'
 import type { residents } from './city-house-life'
 
@@ -13,15 +14,9 @@ export function looseCupcakes(
   bounce: (item: Item, dt: number) => void,
   sound: Parts['sound'],
 ) {
-  const bin = group(stall, location.x, 0, location.z)
+  const bin = litterBin(stall, location.x, location.z)
+  const binCentre = vec(location.x, location.height * 0.65, location.z)
   bin.name = 'Bakery bin'
-  disk(bin, '#106564', 0, 0.342, 0, 0.298, 0.635)
-  disk(bin, '#22bfad', 0, 0.642, 0, 0.34, 0.09)
-  disk(bin, '#25233e', 0, 0.69, 0, 0.288, 0.012)
-  for (let i = -1; i <= 1; i++) box(bin, '#ffebba', i * 0.082, 0.327, 0.3, 0.05, 0.239, 0.04)
-  box(bin, '#ffebba', 0, 0.492, 0.3, 0.316, 0.047, 0.041)
-  box(bin, '#ffebba', 0, 0.526, 0.3, 0.118, 0.058, 0.039)
-  bake(bin)
   const geometry = new T.BoxGeometry(0.49, 0.41, 0.49).translate(0, 0.205, 0)
   geometry.computeBoundingBox()
   const bounds = geometry.boundingBox!
@@ -74,7 +69,8 @@ export function looseCupcakes(
     item.root.position.copy(at)
     item.root.rotation.y = 0
     item.delay = 2.1
-    launch(item.body, at.y - floor(at), v && { vx: v.vx * 2, vy: v.vy + 2, vz: v.vz * 2 })
+    launch(item.body, at.y - floor(at), throwVelocity(v))
+    return item
   }
   function discard(t: Item) {
     const slot = pool.find((p) => p.item === t)
@@ -113,6 +109,9 @@ export function looseCupcakes(
     drop,
     remove,
     discard,
+    aimedAtBin(ray: T.Ray) {
+      return ray.distanceToPoint(binCentre) < location.radius
+    },
     update,
     reset() {
       for (const { item } of pool) remove(item)
