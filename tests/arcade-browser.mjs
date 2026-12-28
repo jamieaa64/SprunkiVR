@@ -295,7 +295,7 @@ try {
   assert.ok(await page.locator('#tool-auto').count(), 'Leave ride returns to the map')
   await press(-0.92, 3.04, -2.67)
   assert.ok(await page.evaluate(() => document.body.classList.contains('picking')))
-  await menuTap(451, 460) // Meadow Hop is the second of four games.
+  await menuTap(303, 460) // Meadow Hop is the second of six games.
   assert.equal(await page.locator('#key-1').count(), 0)
   await press(-0.53, 1.9, -1.4)
   assert.match(await page.innerText('#game-title'), /Meadow Hop/)
@@ -360,7 +360,7 @@ try {
   assert.equal(await occupied(), 7)
   await press(-0.92, 3.04, -2.67)
   await menuTap(900, 65)
-  await menuTap(204, 500)
+  await menuTap(105, 500)
   await menuTap(300, 540)
   assert.match(await page.innerText('#game-title'), /Blaster/)
   await press(0.49, 1.65, -1.44)

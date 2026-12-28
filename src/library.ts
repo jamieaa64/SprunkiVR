@@ -271,7 +271,7 @@ export function library(
     const ticket = ++request
     section.setAttribute('aria-busy', 'true')
     try {
-      const cast = mode === 'studio' || mode === 'simon' ? packFlags.sprunki : mask
+      const cast = mode === 'studio' || mode === 'simon' || mode === 'drop' ? packFlags.sprunki : mask
       await Promise.all([prepare(mode, night), preparePacks(cast)])
     } catch (error) {
       if (ticket !== request) return
@@ -677,6 +677,7 @@ export function library(
         ...(room.live ? [] : [entry('city')]),
         entry('rail'),
         ...(full ? [entry('simon')] : []),
+        entry('drop'),
         ...(full
           ? [
               {
@@ -930,7 +931,8 @@ export function library(
         }
       }
     } else {
-      panel.position.set(0, 3.04, -2.67)
+      // In the race, both wells extend under the usual Games and Mute positions.
+      panel.position.set(0, selected === 'drop' && room.live ? 3.53 : 3.04, -2.67)
       panel.rotation.x = 0
       const dino = selected === 'dino'
       const music = selected === 'vanilla' || dino

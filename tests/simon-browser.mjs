@@ -383,7 +383,7 @@ try {
   await page.waitForFunction(() => window.session && document.querySelector('.name').hidden)
   const { menuTap, press } = questControls(page)
   await wait(450)
-  await menuTap(1046, 462)
+  await menuTap(897, 462)
   await menuTap(912, 480)
   assert.equal(await game(), 'simon')
   // Glance down towards the hands, as the board sits below the stage.

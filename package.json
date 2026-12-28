@@ -29,6 +29,7 @@
     "test:settings": "node tests/launcher-settings.mjs",
     "test:audio": "node tests/audio-output.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
+    "test:drop": "node tests/drop.mjs",
     "test:blaster": "node tests/blaster.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",
     "test:round-end": "node tests/round-end.mjs",

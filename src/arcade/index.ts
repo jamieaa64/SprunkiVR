@@ -29,6 +29,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
   let railway: typeof import('./rail') | undefined
+  let puzzle: typeof import('./drop') | undefined
   let counter: typeof import('./bakery-game') | undefined
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
@@ -50,6 +51,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
+    } else if ((__GAME__ === 'all' || __GAME__ === 'drop') && m === 'drop') {
+      puzzle ??= await import('./drop')
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
@@ -342,6 +345,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       document.body.classList.contains('picking')
     )
       return
+    if (game.key?.(e.code, e.repeat)) {
+      e.preventDefault()
+      return
+    }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
@@ -379,8 +386,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const { book, room } = parts
     if (m === 'blaster' || m === 'hop' || m === 'rail')
       base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
-    // Only these two games share the board controls. Rail runs its own room.
-    if (room.live && (m === 'hop' || m === 'blaster')) {
+    if (m === 'drop') {
+      game = puzzle!.drop(parts)
+    } else if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
         ? platform!.duo(platform!.hop(parts, first), room)
@@ -400,7 +408,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     title.textContent =
       game.title +
-      (m === 'city' || m === 'rail' ? '' : ' · ' + who) +
+      (m === 'city' || m === 'rail' || m === 'drop' ? '' : ' · ' + who) +
       (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()

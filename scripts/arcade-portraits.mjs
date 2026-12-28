@@ -157,11 +157,25 @@ try {
     friend('oren', 0.256, -0.17, 0.93, -0.32)
     const rail = capture()
 
+    scene.clear()
+    scene.background = new T.Color('#302063')
+    scene.add(sun, fill)
+    for (let i = 0; i < 4; i++) {
+      const x = (i % 2 - 0.5) * 0.51
+      const y = 0.18 + Math.floor(i / 2) * 0.72 + (i % 2 ? -0.08 : 0.08)
+      const hoop = new T.Mesh(new T.TorusGeometry(0.24, 0.023, 12, 48),
+        new T.MeshBasicMaterial({color: ['#6bfaff', '#ffe25c', '#ff91da', '#6bfaff'][i]}))
+      hoop.position.set(x, y, -0.12)
+      scene.add(hoop)
+      friend(['sky', 'simon', 'pinki', 'sky'][i], x, y - 0.27, 0.51, x * -0.82)
+    }
+    const drop = capture()
     renderer.dispose()
-    return { hop, city: cityCover, blaster, rail, 'oc-deluxe': oc }
+    return { drop, hop, city: cityCover, blaster, rail, 'oc-deluxe': oc }
   })
   if (errors.length) throw Error(errors.join('\n'))
   for (const [name, image] of Object.entries(images)) {
+    if (process.argv.includes('--drop-only') && name !== 'drop') continue
     if (process.argv.includes('--oc-only') && name !== 'oc-deluxe') continue
     if (process.argv.includes('--rail-only') && name !== 'rail') continue
     if (process.argv.includes('--city-only') && name !== 'city') continue

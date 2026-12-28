@@ -137,6 +137,19 @@ export const targets = /** @type {const} */ ({
       test: 'rail',
     },
   },
+  drop: {
+    name: 'Sprunki Drop',
+    subtitle: 'Match four',
+    covers: ['drop'],
+    pack: 'sprunki',
+    guide: describe && {
+      kind: 'Falling puzzle',
+      intro: 'Turn falling pairs and connect four matching Sprunkis to wake the gold rings.',
+      detail: 'Groups can bend. Clear three stages solo or race a friend on identical boards in a private room.',
+      source: 'arcade/drop.ts',
+      test: 'drop',
+    },
+  },
   bakery: {
     name: 'Bakery',
     covers: [],

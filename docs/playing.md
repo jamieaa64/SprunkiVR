@@ -26,6 +26,8 @@ In **Vanilla** and **Dinosaur Jam** both players can move different characters a
 
 In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
+In **Sprunki Drop**, both players choose a speed and press **Ready**. You get the same starting board and pairs. **Umbrella** blocks extra singers. Choose **Rain** to let your rival’s chains or clears of eight or more drop extra Sprunkis onto your board. Either player can send rain. The first to wake all the gold rings wins. If one stack blocks the entrance, the other player wins. The remaining player can keep playing for points or choose **Finish**. The host can then choose **Rematch**.
+
 ## Headphones and speakers
 
 Use the speaker button to mute or unmute. To change devices, open **Settings → Audio output** on the game menu before entering VR. Tap **Choose device** if your browser offers it, or select an available output from the list. **Test sound** plays a short chime and respects Mute. The selection applies to all games in the tab until you reload or choose **System default**. The game never saves or shares device names or IDs.
@@ -117,6 +119,14 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
   - After each Act 2 you arrive through the left portal in **Friends Meadow**. All the little friends rescued so far meet up to chat, spin and jump together. Stay as long as you like. Release Right, then walk through the right portal to start the next world with your lives, rescues and notes. Both runners must reach it in co-op. After Robot Works, that portal finishes the 602 m run.
 
 When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
+
+## Sprunki Drop
+
+Open **Other Sprunki Games → Sprunki Drop**. Choose **Speed** and **Start**. Turn each pair to connect four or more of the same Sprunki by their sides. Groups can bend. The thin rings show where each singer will land. Try **Drop** straight away on stage one.
+
+- Tap **Left**, **Right**, **Turn** and **Drop** or use the arrow keys. Up turns and Down or Space drops. On Quest, point and press a button or use the left stick.
+- Gold rings stay in place until matched. When a group disappears, the loose singers above it fall and can start a chain. Faster speeds and longer chains score more.
+- Clear every gold ring to move on. Finish three stages solo or [race a friend](#play-together) in a private room. Leaving ends the run.
 
 ## Simon Says
 
