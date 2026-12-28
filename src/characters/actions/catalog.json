@@ -2474,15 +2474,14 @@
   },
   {
     "id": 123,
-    "name": "play",
+    "name": "play music",
     "group": "Music & dance",
     "duration": 4.2,
     "description": "A rainbow xylophone",
     "purpose": "Play a little song",
     "action": "Bounces two mallets over coloured bars that spring up with each note.",
     "synonyms": [
-      "playing",
-      "play music",
+      "play xylophone",
       "play the xylophone",
       "xylophone"
     ],
@@ -2934,7 +2933,7 @@
     "name": "Astronaut",
     "group": "Professions",
     "duration": 5.5,
-    "description": "A moonwalk",
+    "description": "A walk on the moon",
     "purpose": "Be an astronaut",
     "action": "Floats over a cratered moon in a space helmet, plants a star flag and salutes.",
     "synonyms": [
@@ -2942,7 +2941,6 @@
       "be a spaceman",
       "spaceman",
       "spacewalk",
-      "moonwalk",
       "walk on the moon",
       "astronauts"
     ],
@@ -3247,6 +3245,119 @@
     ],
     "related": [
       "alicorn"
+    ]
+  },
+  {
+    "id": 158,
+    "name": "moonwalk",
+    "group": "Music & dance",
+    "duration": 6.4,
+    "description": "A backwards glide",
+    "purpose": "Do the moonwalk dance",
+    "action": "Turns sideways, lifts one heel, slides the flat shoe backwards and switches feet six times before spinning back into a finishing pose.",
+    "synonyms": [
+      "moon walk",
+      "do the moonwalk",
+      "do a moonwalk",
+      "do the moon walk",
+      "moonwalking",
+      "moon walking",
+      "dance backwards",
+      "backslide"
+    ],
+    "related": [
+      "moonwalker"
+    ]
+  },
+  {
+    "id": 159,
+    "name": "jumping jacks",
+    "group": "Movement",
+    "duration": 5.9,
+    "description": "Five jumping jacks",
+    "purpose": "Do a set of star jumps",
+    "action": "Jumps out with both shoes wide and hands overhead, then springs back with hands at the sides. Counts off five repetitions.",
+    "synonyms": [
+      "jumping jack",
+      "do jumping jacks",
+      "do a jumping jack",
+      "star jumps",
+      "star jump",
+      "do star jumps",
+      "jumpingjacks"
+    ],
+    "related": [
+      "calisthenics"
+    ]
+  },
+  {
+    "id": 160,
+    "name": "play",
+    "group": "Using objects",
+    "duration": 6.8,
+    "description": "A wind-up robot",
+    "purpose": "Play with a toy",
+    "action": "Turns the key on a toy robot, follows its marching feet, then catches it in a big hug as it springs up.",
+    "synonyms": [
+      "playing",
+      "play with toys",
+      "play with a toy",
+      "play with a robot",
+      "play with my toys",
+      "play with the robot",
+      "toy robot",
+      "wind up robot"
+    ],
+    "related": [
+      "playtime"
+    ]
+  },
+  {
+    "id": 161,
+    "name": "play chess",
+    "group": "Using objects",
+    "duration": 7.4,
+    "description": "Checkmate in one",
+    "purpose": "Win a chess game",
+    "action": "Studies an eight by eight board, moves the white queen to checkmate, tips the black king and celebrates with a crown.",
+    "synonyms": [
+      "chess",
+      "play a game of chess",
+      "playing chess",
+      "chess game",
+      "game of chess",
+      "checkmate",
+      "check mate",
+      "playchess"
+    ],
+    "related": [
+      "grandmaster"
+    ]
+  },
+  {
+    "id": 162,
+    "name": "Macarena",
+    "group": "Music & dance",
+    "duration": 8,
+    "description": "The Drupal dance party",
+    "purpose": "Dance the Macarena together",
+    "action": "Reaches forward, turns palms up, crosses hands to shoulders, touches head and hips and jumps a quarter turn. More dancers join the blue Drupal drop before it turns into a coconut macaroon.",
+    "synonyms": [
+      "macarina",
+      "the macarena",
+      "the macarina",
+      "do the macarena",
+      "do the macarina",
+      "dance the macarena",
+      "macarena dance",
+      "macarena drupal",
+      "drupal dance",
+      "drupal",
+      "macaroon",
+      "macarena party"
+    ],
+    "related": [
+      "macaraina"
     ]
   }
 ]

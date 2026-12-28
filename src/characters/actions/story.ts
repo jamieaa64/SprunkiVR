@@ -35,6 +35,11 @@ export type Motion = {
   step?: number
   stride?: number
   forward?: number
+  stance?: number
+  slide?: number
+  heel?: number
+  leftPalm?: number
+  rightPalm?: number
   spread?: number
   lift?: number
   roll?: number

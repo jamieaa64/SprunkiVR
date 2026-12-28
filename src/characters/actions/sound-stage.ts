@@ -143,7 +143,7 @@ export const soundStage: Scenes = {
       }
     }
   },
-  play(g) {
+  'play music'(g) {
     const bars = rainbow.map((colour, i) => {
       const bar = group(g, (i - 2.5) * 0.119, 0.183, 0.322)
       box(bar, colour, 0, 0, 0, 0.108, 0.072, 0.32 - 0.026 * i)

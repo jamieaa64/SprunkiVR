@@ -2,6 +2,10 @@ import { flushTime } from './bathroom'
 import {
   clips,
   golf,
+  glide,
+  jacks,
+  chess,
+  party,
   unicornVisit,
   popcornBites,
   rocketLaunch,
@@ -41,7 +45,37 @@ const movieTune = (theme: Tune): Tune => {
   ])
   return [...theme, ...crunches].sort((a, b) => a[0] - b[0])
 }
+// Original percussion and rising melody. Add a new layer with each entrance.
+const partyTune: Tune = []
+const danceNotes = [392, 523, 587, 622, 784, 698, 587, 523]
+for (let i = 0; i < 16; i++) {
+  const at = party.start + i * party.beat
+  const hz = danceNotes[i % 8]
+  partyTune.push([at, i % 2 ? 220 : 145, 66, 0.108])
+  if (i > 2) partyTune.push([at + 0.022, hz, hz * 1.06, 0.212])
+  if (i > 6) partyTune.push([at + party.beat / 2, 830, 340, 0.062])
+  if (i > 10) partyTune.push([at + party.beat * 0.71, hz * 1.5, hz * 1.5, 0.086])
+}
 export const tunes: Record<string, Tune> = {
+  moonwalk: Array.from({ length: glide.count }, (_, i): Tune => {
+    const at = glide.start + i * glide.step
+    return [[at, 164, 98, 0.15], [at + 0.34, 392, 330, 0.088]]
+  }).flat(),
+  'jumping jacks': Array.from({ length: jacks.count }, (_, i): Tune => {
+    const at = jacks.start + i * jacks.step
+    return [[at, 240, 485 + 53 * i, 0.179], [at + 0.48, 271, 137, 0.127]]
+  }).flat(),
+  play: [
+    [1.21, 340, 626, 0.18], [1.87, 340, 626, 0.18],
+    [2.6, 493, 493, 0.09], [3.08, 659, 659, 0.09], [3.58, 493, 493, 0.09],
+    [4.12, 659, 659, 0.09], [4.66, 340, 940, 0.32], [5.5, 784, 523, 0.26],
+  ],
+  'play chess': [
+    [chess.pick, 340, 540, 0.11], [chess.place, 350, 122, 0.088],
+    [chess.topple + 0.38, 245, 70, 0.114], [5.34, 523, 523, 0.18],
+    [5.52, 659, 659, 0.18], [5.7, 784, 1046, 0.33],
+  ],
+  Macarena: [...partyTune, [party.transform, 330, 1175, 0.47], [party.treat, 1046, 1568, 0.36]],
   unicorn: [
     [0.22, 440, 660, 0.22],
     [0.48, 660, 880, 0.24],
@@ -396,8 +430,8 @@ export const tunes: Record<string, Tune> = {
     [0.54, 988, 988],
     [0.6, 1319, 1319, 0.36],
   ),
-  play: melody.map(({ bar, at }) => [
-    at * clips.get('play')!.duration,
+  'play music': melody.map(({ bar, at }) => [
+    at * clips.get('play music')!.duration,
     bars[bar],
     bars[bar],
     0.235,

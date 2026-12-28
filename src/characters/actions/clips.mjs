@@ -57,3 +57,23 @@ export function golfBall(t) {
     z: 0.27 - 0.6 * flight - 0.08 * hop,
   }
 }
+
+// The weight-bearing toe stays still for each glide. The flat shoe
+// travels twice as far as the hips, then takes over on the next count.
+export const glide = { start: 0.94, step: 0.68, count: 6 }
+export const jacks = { start: 0.58, step: 0.96, count: 5 }
+export const party = { start: 0.42, beat: 0.354, transform: 6.35, treat: 6.98 }
+export const chess = { pick: 2.48, place: 4.18, topple: 4.81 }
+export function moonFeet(t) {
+  const progress = Math.max(0, Math.min(glide.count, (t - glide.start) / glide.step))
+  const step = Math.min(glide.count - 1, Math.floor(progress))
+  const u = progress - step
+  const side = step % 2 ? -1 : 1
+  const shift = Math.min(1, u / 0.81)
+  const swap = Math.max(0, (u - 0.81) / 0.19)
+  return {
+    distance: (step + shift) * 0.124,
+    slide: side * (shift - 0.5) * 0.124,
+    heel: side * Math.cos(Math.PI * swap),
+  }
+}

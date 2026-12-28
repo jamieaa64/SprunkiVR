@@ -12,7 +12,31 @@ import {
   sequence,
 } from '../src/arcade/commands.mjs'
 import { validMessage, receiver } from '../src/social/protocol.mjs'
-import { golf, golfBall, quakeFall, quakeLeap, quakeLevel, quakeSteps } from '../src/characters/actions/clips.mjs'
+import {
+  glide,
+  golf,
+  golfBall,
+  moonFeet,
+  quakeFall,
+  quakeLeap,
+  quakeLevel,
+  quakeSteps,
+} from '../src/characters/actions/clips.mjs'
+
+test('each moonwalk step holds one toe still while the flat foot slides back', () => {
+  for (let i = 0; i < glide.count; i++) {
+    const side = i % 2 ? -1 : 1
+    const sample = (u) => moonFeet(glide.start + (i + u) * glide.step)
+    const a = sample(0.08)
+    const b = sample(0.8)
+    const toe = (feet, s) => s * feet.slide - feet.distance
+    assert.equal(a.heel, side)
+    assert.equal(b.heel, side)
+    assert.ok(Math.abs(toe(a, side) - toe(b, side)) < 1e-9)
+    assert.ok(toe(a, -side) - toe(b, -side) > 0.2)
+    assert.ok(sample(1).heel * side < -0.99)
+  }
+})
 
 const names = (text) => routine(text).map((i) => commands[i].name)
 test('every gallery entry and alias selects exactly one move', () => {
@@ -43,6 +67,16 @@ test('the gallery groups related moves alphabetically and fits each Quest page',
     assert.ok(entries.length > 0 && entries.length <= 6, label)
     assert.ok(entries.every((c) => c.group === entries[0].group), label)
   }
+})
+test('dance and play phrases preserve the astronaut, music and sports commands', () => {
+  assert.deepEqual(names('moonwalk then walk on the moon'), ['moonwalk', 'Astronaut'])
+  assert.deepEqual(names('do jumping jacks then star jumps'), ['jumping jacks', 'jumping jacks'])
+  assert.deepEqual(names('play then play chess then play golf'), ['play', 'play chess', 'play golf'])
+  assert.deepEqual(names('play the xylophone then play music'), ['play music', 'play music'])
+  assert.equal(commands[123].name, 'play music')
+  assert.deepEqual(names('play football and play hide and seek'), ['football', 'peekaboo'])
+  assert.deepEqual(names('do the macarina then Macarena'), ['Macarena', 'Macarena'])
+  assert.deepEqual(names('dance then do the moonwalk'), ['dance', 'moonwalk'])
 })
 test('a unicorn visits independently of the existing rainbow', () => {
   assert.deepEqual(names('Simon says unicorn then rainbow'), ['unicorn', 'rainbow'])

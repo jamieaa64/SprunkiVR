@@ -6,6 +6,9 @@ import { nurrs } from '../characters/actions/greeting'
 import {
   clips,
   golf,
+  jacks,
+  chess,
+  party,
   unicornVisit,
   heartbeats,
   lapTimes,
@@ -25,6 +28,13 @@ type Act = { moves: number[]; time: number }
 const empty = (): Act => ({ moves: [], time: 0 })
 
 function reaction(action: string, time: number) {
+  if (action === 'moonwalk') return time < 1 ? 'Watch the feet!' : 'Slide back…'
+  if (action === 'jumping jacks') return time < jacks.start
+    ? 'Ready?'
+    : String(Math.min(jacks.count, 1 + Math.floor((time - jacks.start) / jacks.step))) + '!'
+  if (action === 'play') return time < 2 ? 'Wind it up!' : time < 4.8 ? 'Beep boop!' : 'Catch!'
+  if (action === 'play chess') return time < chess.place ? 'Your move…' : 'Checkmate!'
+  if (action === 'Macarena') return time < 2 ? 'Join in!' : time < party.treat ? 'Go Drupal!' : 'A macaroon!'
   if (action === 'unicorn') {
     if (time < unicornVisit.land) return 'A unicorn!'
     return time < unicornVisit.turn ? 'So soft!' : 'Bye, unicorn!'

@@ -3,6 +3,7 @@ import { group, bake, ball, disk, box, vec } from './common'
 import { createPerformer, type Star, type ActionAudio } from '../characters/actions'
 import { movieNights } from '../characters/actions/movie-night'
 import { clips, golf, golfBall } from '../characters/actions/clips.mjs'
+import { danceParty } from './simon-party'
 import { musician } from '../characters'
 
 const ink = '#2a2051'
@@ -141,12 +142,16 @@ export function showStage(audio: ActionAudio) {
     return { holder, label, performer, edge, name: musician(id).name }
   }
   const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
+  const danceTimes = { oren: 0, pinki: 0 }
+  let party: ReturnType<typeof danceParty> | undefined
   let pair = false
   let golfTime = 0
   let wideSet = 0
   let golfer = cast.oren
   function arrange(star: Star, both: boolean) {
     pair = both
+    danceTimes.oren = danceTimes.pinki = 0
+    party?.(0)
     golfTime = 0
     wideSet = 0
     golfer = cast[star]
@@ -159,15 +164,22 @@ export function showStage(audio: ActionAudio) {
       actor.performer.anchor.scale.setScalar(lead ? 2.08 : 2.3)
       actor.label.paint(actor.name, actor.edge)
     }
-    speech.plate.position.set(cast.simon.holder.position.x, 2.41, 0.054)
   }
   function say(text: string, clock: number, busy: boolean, direction: number) {
+    const elapsed = Math.max(danceTimes.oren, danceTimes.pinki)
+    if (elapsed > 0) party ??= danceParty(world)
+    party?.(elapsed)
+    const { smoothstep } = T.MathUtils
+    const show = smoothstep(elapsed, 1.55, 2.6) - smoothstep(elapsed, 7.43, 8)
+    speech.plate.position.set(cast.simon.holder.position.x * (1 - show), 2.41 + 0.51 * show, 0.054)
     speech.paint(text, '#fffdf4')
-    cast.simon.performer.pose(clock, '', 0, busy, direction * 0.32)
+    const join = Math.max(0, (elapsed - 1.4) / 6.6)
+    cast.simon.performer.pose(clock, join ? 'dance' : '', join, busy, direction * 0.32)
     cast.simon.performer.anchor.rotation.z = 0.034 * Math.sin(clock * (busy ? 8 : 2))
   }
   function act(id: Star, clock: number, cmd: string, elapsed: number) {
     const actor = cast[id]
+    danceTimes[id] = cmd === 'Macarena' ? elapsed : 0
     // Only Pinki plays at the far right in a duet.
     if (pair ? id === 'pinki' : actor === golfer) {
       golfTime = cmd === 'play golf' ? elapsed : 0
@@ -189,7 +201,11 @@ export function showStage(audio: ActionAudio) {
     // A tall desktop view backs out further than the ring of hills.
     rear.visible = xr
     const split = dev && !xr && aspect > 1.12
-    const w = pair ? 7.18 + (xr ? 0 : 0.94 * wideSet) : 5.45
+    const normalWidth = pair ? 7.18 + (xr ? 0 : 0.94 * wideSet) : 5.45
+    const dance = Math.max(danceTimes.oren, danceTimes.pinki)
+    const { smoothstep } = T.MathUtils
+    const crowd = xr ? 0 : smoothstep(dance, 0, 1.75) - smoothstep(dance, 7.3, 8)
+    const w = T.MathUtils.lerp(normalWidth, 9.2, crowd)
     // The thumb pads overlay the stage. A phone's changing visual viewport
     // must not zoom the camera while a player is spelling.
     const viewport = !xr && !dev && !splitKeys ? window.visualViewport : null
