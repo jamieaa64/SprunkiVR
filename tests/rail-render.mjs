@@ -15,6 +15,12 @@ const probe = {
   name: 'rail-render-test',
   enforce: 'pre',
   transform(source, id) {
+    if (id.endsWith('/arcade/rail-car.ts')) {
+      return inject(source, 'const frame = new T.Group()', `
+        if (window.prepared && ['tube', 'metro', 'mono'].includes(style) && !stars)
+          throw Error('Rebuilt a warmed train on a line switch')
+        const frame = new T.Group()`)
+    }
     if (id.endsWith('/arcade/rail-terrain.ts')) {
       return source + `
         const peak = new T.ConeGeometry(1, 1, 8)

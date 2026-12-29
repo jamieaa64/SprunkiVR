@@ -1,3 +1,4 @@
+import { frameStats } from '../dev/frame-stats.mjs'
 import { gameAssets } from './game-assets.mjs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -63,6 +64,20 @@ try {
   await page.addInitScript(() => {
     performance.setResourceTimingBufferSize(4000)
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    // Start on a frame boundary, before the click. Include the transition
+    // through the second rendered frame, but exclude forced GC and test setup.
+    let entry = [], capture = 0
+    window.begin = async () => {
+      let previous = await frame()
+      entry = []
+      function record(now) {
+        entry.push(now - previous)
+        previous = now
+        capture = requestAnimationFrame(record)
+      }
+      capture = requestAnimationFrame(record)
+      return performance.now()
+    }
     window.ready = async (selector, start) => {
       while (!document.querySelector(selector)) {
         if (performance.now() - start > 12000) throw Error('Timed out waiting for ' + selector)
@@ -70,23 +85,34 @@ try {
       }
       await frame()
       await frame()
+      cancelAnimationFrame(capture)
       return Math.round(performance.now() - start)
     }
     window.startup = window.ready('#vanilla', 0)
+    const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+    window.cadence = async () => {
+      const gaps = []
+      let previous = await frame()
+      for (let i = 0; i < 21; i++) {
+        const now = await frame()
+        gaps.push(now - previous)
+        previous = now
+      }
+      return median(gaps)
+    }
     window.sampleGame = async () => {
       const { renderer, band } = window.__performanceProbe
       const draws = [],
         triangles = [],
         times = []
       let previous = await frame()
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 30; i++) {
         const now = await frame()
         times.push(now - previous)
         previous = now
         draws.push(renderer.info.render.calls)
         triangles.push(renderer.info.render.triangles)
       }
-      const median = (list) => Math.round(list.sort((a, b) => a - b)[3])
       const audio = new Set()
       for (const track of await Promise.all(band.tracks.values())) audio.add(track.audio)
       for (const voice of band.voices.values()) if (voice.track) audio.add(voice.track.audio)
@@ -102,27 +128,41 @@ try {
         voices: band.voices.size,
         draws: median(draws),
         triangles: median(triangles),
-        frame: median(times),
+        frame: +median(times).toFixed(1),
+        entry,
+        times,
         bytes: resources.reduce((n, r) => n + (r.transferSize ? r.encodedBodySize : 0), 0),
         requests: resources.length,
       }
     }
   })
+  let interval
   const samples = []
   let bytes = 0,
     requests = 0,
     cycle = 0
   async function sample(id, ms) {
     if (id === 'launcher') await cdp.send('HeapProfiler.collectGarbage')
-    const values = await page.evaluate(() => window.sampleGame())
-    const heap = id === 'launcher' ? (await cdp.send('Runtime.getHeapUsage')).usedSize : undefined
+    const { entry, times, ...values } = await page.evaluate(() => window.sampleGame())
+    const stats = frameStats(times, interval)
+    const opening = frameStats(entry, interval)
+    let memory
+    if (id === 'launcher') {
+      const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage')
+      const { jsEventListeners } = await cdp.send('Memory.getDOMCounters')
+      memory = { heap: usedSize, backing: backingStorageSize, listeners: jsEventListeners }
+    }
     if (errors.length) throw Error(errors.join('\n'))
     const row = {
       id,
       cycle,
       ms,
       ...values,
-      heap,
+      ...memory,
+      worst: stats.worst,
+      missed: stats.missed,
+      entryWorst: opening.worst,
+      entryMissed: opening.missed,
       bytes: values.bytes - bytes,
       requests: values.requests - requests,
     }
@@ -142,8 +182,8 @@ try {
     }, ids)
   const open = (id, hero) =>
     page.evaluate(
-      ([id, hero]) => {
-        const start = performance.now()
+      async ([id, hero]) => {
+        const start = await window.begin()
         document.getElementById(id).click()
         if (hero) document.getElementById('hero-' + hero).click()
         return window.ready('body[data-game="' + id + '"]:not(.picking)', start)
@@ -151,13 +191,15 @@ try {
       [id, hero],
     )
   const home = () =>
-    page.evaluate(() => {
-      const start = performance.now()
+    page.evaluate(async () => {
+      const start = await window.begin()
       document.getElementById('games').click()
       return window.ready('body.picking', start)
     })
   await page.goto(server.resolvedUrls.local[0])
-  await sample('launcher', await page.evaluate(() => window.startup))
+  const startup = await page.evaluate(() => window.startup)
+  interval = await page.evaluate(() => window.cadence())
+  await sample('launcher', startup)
   // Use the normal controls in an isolated browser profile.
   await page.click('#phase')
   const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
@@ -174,14 +216,14 @@ try {
     // not count towards the bakery's loading time.
     await page.dblclick('#tool-auto')
     await page.click('#tool-use')
-    const start = await page.evaluate(() => performance.now())
+    const start = await page.evaluate(() => window.begin())
     await page.mouse.click(590, 306)
-    await page.waitForSelector('#tool-roomTurn')
+    await page.locator('#tool-roomTurn').waitFor()
     await page.mouse.click(640, 198)
     await page.waitForFunction(() => document.querySelector('#score').textContent === 'Hello!')
     await sample('bakery', await page.evaluate((t) => window.ready('#game-bar[hidden]', t), start))
     await page.mouse.click(204, 600)
-    await page.waitForSelector('#tool-roomTurn')
+    await page.locator('#tool-roomTurn').waitFor()
     await click('tool-exit')
     await home()
     const blaster = await open('blaster', 'E')
@@ -189,6 +231,10 @@ try {
     await sample('blaster', blaster)
     await home()
     await sample('hop', await open('hop', 'J'))
+    await home()
+    await sample('rail', await open('rail', 'J'))
+    await home()
+    await sample('chess', await open('chess', 'E'))
     await home()
     await click('regular')
     for (const id of ['vanilla', 'dino']) {
@@ -211,6 +257,7 @@ try {
       started,
       elapsed: Date.now() - started,
       cycles,
+      interval,
       chrome: browser.version(),
       samples,
     },

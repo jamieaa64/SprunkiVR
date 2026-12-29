@@ -59,8 +59,8 @@ function door(parent: T.Group, style: string, side: number) {
 
 // Keep the working controls, seat anchors and platform gap stable. Each
 // vehicle owns its shell, interior, doors, glazing and paintable surfaces.
-function vehicle(root: T.Group, style: string, index: number, stars: number) {
-  const frame = group(root)
+function vehicle(style: string, index: number, stars: number) {
+  const frame = new T.Group()
   const lead = index === 0, last = index === coaches.length - 1
   const shell = group(frame), paint = group(frame), glass = group(frame), lights = group(frame)
   const car = { shell, paint, glass, lights, lead, last }
@@ -126,7 +126,43 @@ function vehicle(root: T.Group, style: string, index: number, stars: number) {
   bake(lights)
   for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
   const panels = sides.map(s => bake(door(frame, style, s)))
-  return { frame, lights, finish, panels, display }
+  return { frame, lights, finish, panels, display, paint }
+}
+
+// The scheduled service and the loan train use the same baked geometry.
+// Keep the templates local to this railway session. Each instance still
+// owns its doors, lights and livery. Electric signs have a live canvas.
+export function rollingStock() {
+  const templates = new Map<string, ReturnType<typeof vehicle>>()
+  function prepare(style: string, index: number) {
+    const key = style + ':' + index
+    let source = templates.get(key)
+    if (!source) {
+      source = vehicle(style, index, 0)
+      templates.set(key, source)
+    }
+    return source
+  }
+  function make(style: string, index: number, stars: number) {
+    if (stars || !['tube', 'metro', 'mono'].includes(style)) return vehicle(style, index, stars)
+    const source = prepare(style, index)
+    const frame = source.frame.clone()
+    const copy = (part: T.Group) => frame.children[source.frame.children.indexOf(part)] as T.Group
+    const finish = source.finish.clone()
+    const paint = copy(source.paint)
+    for (const mesh of paint.children) (mesh as T.Mesh).material = finish
+    return { frame, lights: copy(source.lights), panels: source.panels.map(copy), finish, paint, display: undefined }
+  }
+  // The first two cars also run on the opposite track in Career mode.
+  function* later(loan: boolean) {
+    for (const style of ['tube', 'metro', 'mono']) {
+      for (let i = 0; i < (loan ? coaches.length : 2); i++) {
+        prepare(style, i)
+        yield
+      }
+    }
+  }
+  return { make, later }
 }
 
 // Balance the driving car about the spindle, including its overhang.
@@ -145,7 +181,7 @@ export function turntable(parent: T.Group) {
   return bake(stand)
 }
 
-export function carriage(root: T.Group, index: number) {
+export function carriage(root: T.Group, index: number, stock: ReturnType<typeof rollingStock>) {
   const lead = index === 0, last = index === coaches.length - 1
   const designs = new Map<string, ReturnType<typeof vehicle>>()
   let current: ReturnType<typeof vehicle> | undefined, shown = ''
@@ -201,8 +237,12 @@ export function carriage(root: T.Group, index: number) {
     if (!current || shown !== key) {
       if (current) current.frame.visible = false
       shown = key
-      current = designs.get(key) ?? vehicle(root, style, index, stars)
-      designs.set(key, current)
+      current = designs.get(key)
+      if (!current) {
+        current = stock.make(style, index, stars)
+        root.add(current.frame)
+        designs.set(key, current)
+      }
       current.frame.visible = true
     }
     current.display?.(stop)

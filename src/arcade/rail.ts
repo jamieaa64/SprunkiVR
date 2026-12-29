@@ -22,7 +22,7 @@ import { stationBoards, type Transfer } from './rail-board'
 import { traffic } from './rail-traffic'
 import { callingAt, clock, connection, interchange as walkway, labels, passengerService, schedule, scheduledTransfers, serviceId, throughService } from './rail-timetable.mjs'
 import { runningSound } from './rail-audio'
-import { carriage, depotOffset, depotScale, turntable } from './rail-car'
+import { carriage, rollingStock, depotOffset, depotScale, turntable } from './rail-car'
 import { prepareLine, scenery } from './rail-scenery'
 import { shops } from './rail-shops'
 import { visits } from './rail-visits'
@@ -83,7 +83,8 @@ export async function prepareRail(
     if (due()) await pause()
     if (!current()) return
   }
-  const passing = traffic(landscape, pack)
+  const stock = rollingStock()
+  const passing = traffic(landscape, pack, stock)
   await pause()
   if (!current()) return
   passing.update(trip, 0, [])
@@ -92,7 +93,7 @@ export async function prepareRail(
     if (!current()) return
   }
   await pause()
-  if (current()) return { pack, run, store, lines, session, world, train, landscape, gaze, crowd, passing, first }
+  if (current()) return { pack, run, store, lines, session, world, train, landscape, gaze, crowd, passing, stock, first }
 }
 
 export type RailStart = NonNullable<Awaited<ReturnType<typeof prepareRail>>>
@@ -114,7 +115,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let waveUntil = 0, horn = 0, packetTime = 0
   let incoming: Message | undefined
   const { session, world, train, landscape, gaze, crowd, passing } = start
-  const models = train.map(carriage)
+  const models = train.map((car, i) => carriage(car, i, start.stock))
   const art = panelArt()
   const cabs = train.map((car, i) => cabControls(car, i, art))
   const monitor = doorMonitor(train)
@@ -149,7 +150,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let departure: ReturnType<typeof sendOff> | undefined
   const self = avatar(landscape, train, who)
   const friend = paired ? avatar(landscape, train, other) : undefined
-  const surroundings = scenery(landscape, start.first, crowd.later())
+  function* later() {
+    yield* crowd.later()
+    yield* start.stock.later(!run)
+  }
+  const surroundings = scenery(landscape, start.first, later())
   const interchange = central(landscape)
   const kiosks = terminals(landscape)
   const gate = passageEntry(landscape)

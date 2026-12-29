@@ -108,6 +108,16 @@ try {
       peer.apply(peer.pack())
       if (enemies.length !== 14) throw Error('Guest missed the first host cast')
       peer.close()
+      const next = course(27, 3, guardianSlots(pack.cards))
+      const rigs = new Map()
+      const steps = saved.upcoming(next, pack, rigs)
+      if (steps.next().done || rigs.size !== 1 || saved.count() !== 7)
+        throw Error('Upcoming patrol disturbed the current act')
+      const first = rigs.values().next().value
+      saved.arrange(next, 0, pack, rigs)
+      saved.pose(0)
+      if (!first.root.parent || enemies.length !== 21)
+        throw Error('Partial patrol preparation was discarded or duplicated')
     } finally {
       window.requestIdleCallback = request
       window.cancelIdleCallback = cancel
@@ -397,6 +407,19 @@ try {
     checkHealing(solo, false, 7)
     checkHealing(solo, false, 9)
     checkHealing(host, true, 7)
+    // Give one campaign an idle callback per simulation tick. Others
+    // exercise the immediate path, including a guest catching up mid-act.
+    function warmCampaign(game) {
+      scheduled.clear()
+      window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
+      window.cancelIdleCallback = id => scheduled.delete(id)
+      try {
+        return play(game, false)
+      } finally {
+        window.requestIdleCallback = request
+        window.cancelIdleCallback = cancel
+      }
+    }
     function play(game, pair) {
       launched.fill(-1)
       const size = game.pack().length
@@ -447,6 +470,15 @@ try {
         const x = frame[6]
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
+        if (game === mixed && scheduled.size) {
+          const [id, work] = scheduled.entries().next().value
+          scheduled.delete(id)
+          const note = game.world.getObjectByName('Hop note 9')
+          const before = note.position.clone()
+          work({ didTimeout: true })
+          check(before.equals(note.position), 'idle scenery moved a live note')
+          check(game.pack().every((v, i) => v === frame[i]), 'idle scenery changed room state')
+        }
         if (!stage) {
           const owner = frame[healthIndex + 50]
           check(level % 2 ? owner >= 0 : owner === -1, 'only Act 1 bosses follow')
@@ -594,7 +626,7 @@ try {
       play(solo, false),
       play(host, true),
       play(prehistoric, false),
-      play(mixed, false),
+      warmCampaign(mixed),
     ]
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()

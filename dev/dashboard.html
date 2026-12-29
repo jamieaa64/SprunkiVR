@@ -59,7 +59,7 @@
         <h1>Performance</h1>
         <button class="primary" id="run-tests" disabled>Run performance tests</button>
       </div>
-      <p>Ten rounds through every game in a fresh local Chrome profile. Your saves and release ZIPs stay untouched.</p>
+      <p>Ten rounds through the benchmark games in a fresh local Chrome profile. Your saves and release ZIPs stay untouched.</p>
       <div id="test-status" role="status"></div>
       <div id="results" hidden>
         <div class="row">
@@ -73,10 +73,16 @@
           <div class="table-wrap" id="returns"></div>
         </article>
         <article>
+          <h2>Frame timing</h2>
+          <p>Compare the longest pause while opening a game with the longest frame during play.</p>
+          <div class="table-wrap" id="frame-gaps"></div>
+          <small id="frame-note"></small>
+        </article>
+        <article>
           <h2>Game breakdown</h2>
           <p>First visit and median return time. Downloads include actions during the first visit. Bakery opens from City.</p>
           <div class="table-wrap" id="breakdown"></div>
-          <small>Frame interval, draw calls and triangles are medians across visits. Music shows the largest decoded buffer total sampled in each game. Graphics counts exclude byte sizes. Check headset performance separately.</small>
+          <small>Draw calls and triangles are medians across visits. Music shows the largest decoded buffer total sampled in each game. Graphics counts exclude byte sizes.</small>
         </article>
       </div>
     </section>

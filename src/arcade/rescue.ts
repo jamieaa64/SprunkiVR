@@ -107,20 +107,38 @@ export function rescueParty(
   const cache = new Map<string, ReturnType<typeof makeMob>>()
   const work = idleWork()
   let ahead = 0
-  function arrange(next: ReturnType<typeof course>, rescued = 0, cast = pack) {
+  type Rigs = Map<string, ReturnType<typeof pack.performer>>
+  function actor(next: ReturnType<typeof course>, home: number, cast: Parts['pack']) {
+    return home === next.islands.length - 1
+      ? next.act === 2 ? cast.bossIndex : next.guardian
+      : next.patrols.get(home)
+  }
+  // Keep these detached until the exact act starts. An interrupted plan
+  // never reparents a live patrol or changes who has been rescued.
+  function* upcoming(next: ReturnType<typeof course>, cast: Parts['pack'], rigs: Rigs) {
+    for (const home of next.islands.keys()) {
+      const index = actor(next, home, cast)
+      if (index === undefined || (index === cast.bossIndex && cast.key !== 'sprunki')) continue
+      const id = cast.cards[index].id
+      if (cache.get(id)?.rig || rigs.has(id)) continue
+      rigs.set(id, cast.performer(index, true))
+      yield
+    }
+  }
+  function arrange(next: ReturnType<typeof course>, rescued = 0, cast = pack, rigs?: Rigs) {
     pack = cast
     work.cancel()
     ahead = 0
     attack.select(cast)
     route = next
-    const { patrols, biome, act } = route
+    const { biome } = route
     islands = route.islands
     for (const art of crests.values()) art.visible = false
     for (const m of mobs) m.root.visible = m.shade.visible = false
     mobs.length = 0
     islands.forEach(([a, b, y], home) => {
       const boss = home === islands.length - 1
-      const index = boss ? (act === 2 ? pack.bossIndex : route.guardian) : patrols.get(home)
+      const index = actor(route, home, cast)
       if (index === undefined) return
       const setback = ['block', 'jet', 'climb'].includes(route.links[home - 1].kind) ? 1.08 : 0.63
       const lo = boss ? 39.78 : a + setback,
@@ -128,6 +146,11 @@ export function rescueParty(
       const id = pack.cards[index].id
       const m = cache.get(id) ?? makeMob(index, home, lo, hi, y)
       cache.set(id, m)
+      const ready = rigs?.get(id)
+      if (ready && !m.rig) {
+        m.rig = ready
+        m.root.add(ready.root)
+      }
       Object.assign(m, { index, home, lo, hi, y, boss })
       if (boss) {
         // Bake outside the rig. A previous portal exit can leave it at zero scale.
@@ -443,6 +466,7 @@ export function rescueParty(
   return {
     nearby,
     arrange,
+    upcoming,
     approach,
     opening,
     cancel: work.cancel,

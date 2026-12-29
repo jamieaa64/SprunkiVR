@@ -42,10 +42,10 @@ export function prepareLine(line: Trip['line']) {
   return { line, root, advance, finish }
 }
 
-export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, riders: Iterator<void>) {
+export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, models: Iterator<void>) {
   const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, line === first.line ? first : prepareLine(line)]))
-  // One idle budget for both the next passengers and the other lines.
-  const queue = [{ advance: () => riders.next().done }, ...lines.values()]
+  // One idle budget for both riders, shared train bodies and the other lines.
+  const queue = [{ advance: () => models.next().done }, ...lines.values()]
   let active: Scene | undefined
   let idle = 0, timer = 0
   function warm(deadline?: IdleDeadline) {

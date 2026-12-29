@@ -107,32 +107,34 @@ function courseNote(world: T.Group, index: number) {
 }
 
 export function* hopLand(world: T.Group) {
-  const land = group(world),
-    day = group(world),
+  const day = group(world),
     dark = group(world)
   const { animate, launch } = crossings(world)
   yield
-  const future = futureStage(world)
+  let active: ReturnType<typeof plan> | undefined
   skies(day)
   yield
   eclipse(dark)
   yield
   const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
-  function* build({
+  // A plan owns only the next act's scenery. Its builders can stop at
+  // any yield without touching the active platforms, notes or animation.
+  function plan(route: ReturnType<typeof course>) {
+    const root = new T.Group()
+    const land = group(root)
+    const future = futureStage(root)
+    return { root, future, steps: build(land, future, route) }
+  }
+  function* build(land: T.Group, future: ReturnType<typeof futureStage>, {
     islands,
     links,
     flags,
     night,
     biome,
     act,
-    patterns,
     high,
     rest,
   }: ReturnType<typeof course>) {
-    day.visible = biome === 0
-    dark.visible = night
-    for (const old of land.children) if (old instanceof T.Mesh) old.geometry.dispose()
-    land.clear()
     terrainLinks(land, links, biome)
     for (const [i, [a, b, y]] of islands.entries()) {
       yield
@@ -156,12 +158,6 @@ export function* hopLand(world: T.Group) {
               0.035,
             )
         }
-      }
-      for (let j = 0; j < 3; j++) {
-        const item = notes[i * 3 + j]
-        item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * Math.min(0.54 + patterns[i] * 0.1, w * 0.32)
-        item.y = y + (i === rest ? 0.86 : noteHeights[patterns[i]][j])
-        item.reset(true)
       }
       if (i === islands.length - 1) continue // Keep the portal and boss in clear view.
       const size = 1.02 + (i % 3) * 0.46
@@ -198,7 +194,7 @@ export function* hopLand(world: T.Group) {
     }
     for (const [a, b, y] of high) upper(land, biome, a, b, y)
     yield
-    future.build(land, biome, act, links)
+    yield* future.build(land, biome, act, links)
     if (biome === 2) fossilFalls(land, act === 2)
     else if (biome === 3 || biome === 4) backdrop(land, biome === 3)
     else if (biome < 2)
@@ -232,15 +228,39 @@ export function* hopLand(world: T.Group) {
   }
   return {
     notes,
-    build,
+    plan,
+    activate(next: ReturnType<typeof plan>, route: ReturnType<typeof course>) {
+      if (active) {
+        active.root.removeFromParent()
+        active.root.traverse(m => {
+          if (!(m instanceof T.Mesh)) return
+          m.geometry.dispose()
+          if (m.material instanceof T.MeshBasicMaterial) m.material.dispose()
+        })
+      }
+      active = next
+      world.add(next.root)
+      day.visible = route.biome === 0
+      dark.visible = route.night
+      const { islands, rest, patterns } = route
+      for (const [i, [a, b, y]] of islands.entries()) {
+        const x = (a + b) / 2, w = b - a
+        for (let j = 0; j < 3; j++) {
+          const item = notes[i * 3 + j]
+          item.x = x + (i === 0 ? 1.28 : 0) + (j - 1) * Math.min(0.54 + patterns[i] * 0.1, w * 0.32)
+          item.y = y + (i === rest ? 0.86 : noteHeights[patterns[i]][j])
+          item.reset(true)
+        }
+      }
+    },
     animate(route: ReturnType<typeof course>, time: number) {
       animate(route, time)
-      future.pose(time)
+      active!.future.pose(time)
     },
     launch,
     scroll(x: number) {
       day.position.x = dark.position.x = x
-      future.scroll(x)
+      active!.future.scroll(x)
     },
   }
 }

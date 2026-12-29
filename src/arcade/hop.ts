@@ -97,17 +97,34 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     level = 1,
     freed = 0
   let route: ReturnType<typeof course>
+  function plan(seed: number, level: number) {
+    const route = course(seed, level, guardians)
+    const rigs = new Map<string, ReturnType<typeof pack.performer>>()
+    const scene = land.plan(route)
+    function* warm() {
+      yield* scene.steps
+      yield* rescue.upcoming(route, casts[route.biome], rigs)
+    }
+    return { seed, route, scene, rigs, warm }
+  }
+  let upcoming: ReturnType<typeof plan> | undefined
   function* build(next: number, stage: number, friends = 0) {
     warmup.cancel()
     reunion = undefined
     seed = next
     level = stage
-    route = course(seed, level, guardians)
-    yield* land.build(route)
+    // Only the host's exact route can consume the prepared scene.
+    const prepared = upcoming?.seed === seed && upcoming.route.level === level
+      ? upcoming
+      : plan(seed, level)
+    upcoming = undefined
+    route = prepared.route
+    yield* prepared.scene.steps
+    land.activate(prepared.scene, route)
     yield
     items.build(route)
     pack = casts[route.biome]
-    rescue.arrange(route, friends, pack)
+    rescue.arrange(route, friends, pack, prepared.rigs)
   }
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map(
     (id, i) => {
@@ -322,6 +339,12 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     runners.forEach(pose)
   }
   function scenery() {
+    // Act 1 leads straight to Act 2. Act 2 needs the reunion first.
+    // The portal parade and the meadow both leave time for preparation.
+    if (!upcoming && level < levelCount && (arrival >= 0 || (route.act === 1 && rescue.freeing))) {
+      upcoming = plan(seed, level + 1)
+      warmup.schedule(upcoming.warm())
+    }
     if (arrival >= 0) return garden!.pose(time - arrival)
     if (route.act === 2 && rescue.freeing && !reunion) {
       reunion = gather()
@@ -504,6 +527,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     world: root,
     close() {
       warmup.cancel()
+      upcoming = undefined
       rescue.cancel()
       return []
     },
