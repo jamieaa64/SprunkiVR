@@ -61,6 +61,57 @@ try {
         }
       }
     }
+    // Do not wait for real idle time. A checkpoint or room update can
+    // arrive before the first background callback on a busy device.
+    const { rescueParty } = await import('/src/arcade/rescue.ts')
+    const scheduled = new Map()
+    const request = window.requestIdleCallback, cancel = window.cancelIdleCallback
+    let serial = 0
+    try {
+      window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
+      window.cancelIdleCallback = id => scheduled.delete(id)
+      const base = gameCast(7, 0, true)
+      const figures = [], enemies = []
+      const pack = {
+        ...base,
+        figure(i) { figures.push(i); return base.figure(i) },
+        performer(i, night) { enemies.push(i); return base.performer(i, night) },
+      }
+      const party = rescueParty(new T.Group(), { pack, book: profiles(), sound() {} })
+      const route = course(27, 1, guardianSlots(pack.cards))
+      party.arrange(route)
+      party.pose(0)
+      if (enemies.length !== 7 || figures.length) throw Error('Unneeded opening figures')
+      party.approach(10)
+      const [key, step] = scheduled.entries().next().value
+      scheduled.delete(key)
+      step({ didTimeout: true })
+      if (figures.length !== 1) throw Error('Expected one figure per idle callback')
+      party.arrange(route, 127)
+      party.pose(0)
+      if (scheduled.size || figures.length !== 7 || party.count() !== 7)
+        throw Error('Restored followers should reuse the warm figure and cancel old work')
+      party.arrange(route)
+      party.approach(40)
+      party.startAttack(1)
+      party.pose(2)
+      if (figures.slice(7).join() !== '0,13,17') throw Error('Missing emergency helpers')
+      party.cancel()
+      if (scheduled.size) throw Error('Idle work remained after closing Hop')
+      const saved = rescueParty(new T.Group(), { pack, book: profiles(), sound() {} })
+      saved.arrange(route, 127)
+      saved.pose(0)
+      if (enemies.length !== 7) throw Error('Rebuilt enemies for rescued friends')
+      const peer = hop({ pack, book: profiles(), sound() {}, room: { live: true, role: 'guest' } }, 'E')
+      if (enemies.length !== 7) throw Error('Guest built a provisional cast')
+      // Even if the seeds match, the first real frame must show the actors.
+      peer.apply(peer.pack())
+      if (enemies.length !== 14) throw Error('Guest missed the first host cast')
+      peer.close()
+    } finally {
+      window.requestIdleCallback = request
+      window.cancelIdleCallback = cancel
+    }
     const solo = make()
     const host = make('host'),
       guest = make('guest')

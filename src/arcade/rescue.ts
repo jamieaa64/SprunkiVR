@@ -3,6 +3,7 @@ import { bossAttack, chargeTime } from './hop-attack'
 import { bossHearts, bossMotion, patrolMotion, type course } from './hop-course.mjs'
 import { crest } from './hop-guardians'
 import { shadow } from '../meadow'
+import { idleWork } from './idle-work'
 import { ball, bake, clamp, group, vec, type Parts } from './common'
 
 export const finishX = 42.7
@@ -104,9 +105,13 @@ export function rescueParty(
   const mobs: ReturnType<typeof makeMob>[] = []
   // Keep at most one rig per character, even after many new routes.
   const cache = new Map<string, ReturnType<typeof makeMob>>()
+  const work = idleWork()
+  let ahead = 0
   function arrange(next: ReturnType<typeof course>, rescued = 0, cast = pack) {
     pack = cast
-    attack.helpers(cast)
+    work.cancel()
+    ahead = 0
+    attack.select(cast)
     route = next
     const { patrols, biome, act } = route
     islands = route.islands
@@ -135,12 +140,10 @@ export function rescueParty(
   }
   function makeMob(index: number, home: number, lo: number, hi: number, y: number) {
     const boss = index === pack.bossIndex
-    const rig = pack.performer(index, true)
     const root = group(world, (lo + hi) / 2, y, 0)
-    root.add(rig.root)
     if (boss) root.add(attack.black)
-    const freed = boss ? new T.Group() : pack.figure(index)
-    root.add(freed)
+    const freed = group(root)
+    freed.visible = false
     const shade = shadow(world, 0, y + 0.015, 0, boss ? 1.28 : 0.84, 0.48)
     const mob = {
       index,
@@ -151,7 +154,7 @@ export function rescueParty(
       flight: 0,
       landing: 0,
       root,
-      rig,
+      rig: undefined as ReturnType<typeof pack.performer> | undefined,
       freed,
       shade,
       boss,
@@ -165,6 +168,26 @@ export function rescueParty(
     }
     return mob
   }
+  function prepareFriend(m: (typeof mobs)[number]) {
+    if (m.index === pack.bossIndex || m.freed.children.length) return false
+    m.freed.add(pack.figure(m.index))
+    return true
+  }
+  // The whole course can be seen in XR. Keep every patrol visible, but
+  // prepare its rescued form only as a runner approaches that island.
+  function* prepare() {
+    for (let i = 0; i < ahead; i++) {
+      if (prepareFriend(mobs[i])) yield
+    }
+    if (ahead === mobs.length && health && !count()) {
+      while (!count() && attack.addHelper()) yield
+    }
+  }
+  function approach(x: number) {
+    const previous = ahead
+    while (ahead < mobs.length && mobs[ahead].lo <= x + 8) ahead++
+    if (ahead > previous) work.schedule(prepare())
+  }
   let health = 0,
     escape = -1
   const count = () => mobs.reduce((n, m) => n + Number(m.owner >= 0), 0)
@@ -174,10 +197,8 @@ export function rescueParty(
     escape = charge = -1
     for (const [i, m] of mobs.entries()) {
       m.owner = m.index !== pack.bossIndex && rescued & (1 << i) ? 0 : -1
-      if (m.owner >= 0) {
-        m.trail.set((m.lo + m.hi) / 2, m.y, 0)
-        m.freed.visible = true
-      }
+      m.freed.visible = m.owner >= 0
+      if (m.freed.visible) m.trail.set((m.lo + m.hi) / 2, m.y, 0)
       m.vx = m.vy = m.flight = 0
       m.island = m.home
       m.start.set(0, 0, 0)
@@ -185,7 +206,6 @@ export function rescueParty(
       m.hit = -10
     }
     patrol(0)
-    pose(0)
   }
   function patrol(time: number) {
     mobs.forEach((m, i) => {
@@ -309,7 +329,7 @@ export function rescueParty(
     attack.pose(ageOfCharge, savedCount, bossX, route.act === 2, health)
     portal(time, health === 0)
     for (const [i, m] of mobs.entries()) {
-      const { root, rig, boss, freed, shade } = m
+      const { root, boss, freed, shade } = m
       const saved = m.owner >= 0
       const age = time - m.hit
       const defeated = m.index === pack.bossIndex && !health
@@ -335,7 +355,8 @@ export function rescueParty(
           ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1)
           : 0
       if (saved) {
-        if (!m.freed.visible)
+        prepareFriend(m)
+        if (!freed.visible)
           book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
         order++
       }
@@ -383,13 +404,18 @@ export function rescueParty(
           size = (0.74 + 0.38 * Math.sin(Math.PI * u)) * (1 - T.MathUtils.smoothstep(u, 0.78, 1))
         }
       }
-      rig.root.visible = !saved && !(boss && attack.black.visible)
+      const enemy = !saved && !(boss && attack.black.visible)
+      if (enemy && !m.rig) {
+        m.rig = pack.performer(m.index, true)
+        root.add(m.rig.root)
+      }
+      if (m.rig) m.rig.root.visible = enemy
       freed.visible = saved
       root.scale.setScalar(size)
       root.rotation.z = 0.096 * beat + u * 0.24
       if (saved && charging(time))
         attack.dive(root, m.trail, ageOfCharge, order - 1, savedCount, bossX)
-      if (rig.root.visible) rig.animate(time, 0.39 + 0.24 * beat, false, undefined, -0.14)
+      if (m.rig?.root.visible) m.rig.animate(time, 0.39 + 0.24 * beat, false, undefined, -0.14)
     }
   }
 
@@ -408,6 +434,8 @@ export function rescueParty(
   return {
     nearby,
     arrange,
+    approach,
+    cancel: work.cancel,
     charging,
     get waiting() {
       return health > 0 && charge < 0

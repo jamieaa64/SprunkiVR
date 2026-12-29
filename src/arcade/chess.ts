@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Move, PieceSymbol, Square } from 'chess.js'
-import { floor, vec, type Button, type Game, type Hero, type Parts } from './common'
+import { floor, vec, type Button, type Game, type Player, type Parts } from './common'
+import { loadingBudget } from './idle-work'
 import { match, levels, promotions, reply, roles } from './chess-rules.mjs'
 import { chessSet, courtyard, place, squareAt } from './chess-set'
 import { effects, hints } from './chess-motion'
@@ -21,12 +22,37 @@ export function chessButton(el: HTMLButtonElement, id: string, label: string) {
   el.setAttribute('aria-label', title)
 }
 
-export function chess({ sound, room }: Parts, who: Hero, view: ReturnType<typeof cityZoom>, phaseAllowed: boolean): Game {
+// Build only the opening position. Leave input, the AI and the visible
+// scene alone until both players have confirmed this request.
+export async function prepareChess(room: Parts['room'], who: Player, current: () => boolean) {
+  if (who !== 'E' && who !== 'J') throw Error('Missing hero')
   const world = new T.Group()
   const guest = room.live && room.role === 'guest'
+  const { due, pause } = loadingBudget()
   courtyard(world, guest)
+  await pause()
+  if (!current()) return
+  const game = match()
   const set = chessSet(world)
+  for (const piece of game.board.board().flat()) {
+    if (!piece) continue
+    set.take(piece.type, piece.color)
+    if (due()) await pause()
+    if (!current()) return
+  }
+  await pause()
+  if (!current()) return
   const captains = commanders(world, guest ? who === 'E' ? 'J' : 'E' : who)
+  await pause()
+  if (current()) return { world, guest, game, set, captains }
+}
+
+export type ChessStart = NonNullable<Awaited<ReturnType<typeof prepareChess>>>
+
+export function chess(
+  { sound, room }: Parts, view: ReturnType<typeof cityZoom>, phaseAllowed: boolean, start: ChessStart,
+): Game {
+  const { world, guest, set, captains } = start
   const captured = capturedPieces(world, phaseAllowed)
   const firstSquare = guest ? 'e7' : 'e2'
   view.homeAngle(guest ? Math.PI : 0)
@@ -35,7 +61,7 @@ export function chess({ sound, room }: Parts, who: Hero, view: ReturnType<typeof
   const markers = hints(world), motion = effects(world, sound)
   const pieces = new Map<string, (typeof set.pool)[number]>()
   const life = spectators(pieces)
-  let game = match()
+  let game = start.game
   let level = 1, choosing = false, portrait = false
   let pan = false
   const anchor = vec(), delta = vec()

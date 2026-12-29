@@ -128,29 +128,45 @@ function engravedTop(type: PieceSymbol, white: boolean) {
 }
 
 export function chessSet(world: T.Group) {
-  const tops = new Map<string, T.MeshBasicMaterial>()
+  // Bake the fixed parts once per side or uniform. Each actor gets its
+  // own transforms so a duel or glance never moves another piece.
+  const bases = new Map<Color, T.Group>()
+  const uniforms = new Map<string, ReturnType<typeof costume> & { top: T.MeshBasicMaterial }>()
   const face = new T.CircleGeometry(0.39, 24).rotateX(-Math.PI / 2)
   const pool: ReturnType<typeof make>[] = []
+  function plinth(white: boolean) {
+    const base = new T.Group()
+    disk(base, ink, 0, 0.037, 0, 0.438, 0.07)
+    disk(base, white ? '#ffb126' : '#9959ff', 0, 0.08, 0, 0.427, 0.06)
+    disk(base, white ? '#fff7dd' : '#33245e', 0, 0.117, 0, 0.39, 0.056)
+    return bake(base)
+  }
   function make(type: PieceSymbol, color: Color) {
     const white = color === 'w'
     const facing = white ? Math.PI : 0
     const root = group(world)
-    const base = group(root)
-    const rim = white ? '#ffb126' : '#9959ff'
-    disk(base, ink, 0, 0.037, 0, 0.438, 0.07)
-    disk(base, rim, 0, 0.08, 0, 0.427, 0.06)
-    disk(base, white ? '#fff7dd' : '#33245e', 0, 0.117, 0, 0.39, 0.056)
-    bake(base)
+    if (!bases.has(color)) bases.set(color, plinth(white))
+    const base = bases.get(color)!.clone()
+    root.add(base)
     const key = color + type
-    if (!tops.has(key)) tops.set(key, engravedTop(type, white))
-    const top = new T.Mesh(face, tops.get(key))
+    let uniform = uniforms.get(key)
+    if (!uniform) {
+      uniform = { ...costume(type, white), top: engravedTop(type, white) }
+      uniforms.set(key, uniform)
+    }
+    const top = new T.Mesh(face, uniform.top)
     top.position.y = 0.149
     base.add(top)
     const body = group(root, 0, 0.15, 0)
     body.rotation.order = 'YXZ'
     const rig = dayFigure(cast[type])
-    body.add(rig.root)
-    const weapon = costume(body, rig.head, type, white)
+    const weapon = uniform.weapon.clone()
+    body.add(rig.root, uniform.outfit.clone(), weapon)
+    if (type !== 'p') {
+      const hat = uniform.hat.clone()
+      hat.scale.setScalar(1 / rig.head.scale.x)
+      rig.head.add(hat)
+    }
     body.scale.setScalar(type === 'p' ? 0.94 : type === 'k' ? 1.34 : 1.23)
     const phase = pool.length * 2.39996
     const expression: Walker = { talking: false, kiss: 0 }

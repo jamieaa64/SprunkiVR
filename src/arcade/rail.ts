@@ -1,3 +1,4 @@
+import { loadingBudget } from './idle-work'
 import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from './rail-navigation.mjs'
 import { hallLink } from './rail-hall-link'
 import { hostFrame, readHostFrame } from './rail-sync'
@@ -77,16 +78,9 @@ export async function prepareRail(
   const crowd = passengers(landscape, train, pack, gaze, paired)
   const first = prepareLine(trip.line)
   const opening = crowd.opening(trip)
-  const scheduler = (window as Window & { scheduler?: { yield?(): Promise<void> } }).scheduler
-  // Yield to input and XR between construction batches, without waiting
-  // a full display frame for every station. Keep the picker responsive.
-  let until = performance.now()
-  async function pause() {
-    await (scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)))
-    until = performance.now() + 3
-  }
+  const { due, pause } = loadingBudget()
   while (!opening.next().done) {
-    if (performance.now() >= until) await pause()
+    if (due()) await pause()
     if (!current()) return
   }
   const passing = traffic(landscape, pack)
@@ -94,7 +88,7 @@ export async function prepareRail(
   if (!current()) return
   passing.update(trip, 0, [])
   while (!first.advance()) {
-    if (performance.now() >= until) await pause()
+    if (due()) await pause()
     if (!current()) return
   }
   await pause()

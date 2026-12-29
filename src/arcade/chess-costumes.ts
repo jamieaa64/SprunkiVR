@@ -18,13 +18,12 @@ export function crown(parent: T.Object3D, king: boolean) {
   return bake(hat)
 }
 
-// Mount hats on the articulated head so they follow yawns and glances.
-export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: boolean) {
+export function costume(role: PieceSymbol, white: boolean) {
   const cloth = white ? '#cf314d' : '#5628a9'
   const enamel = white ? '#fff1bf' : '#7566c9'
-  const outfit = group(body)
-  const hat = group(head)
-  const weapon = group(body)
+  const outfit = new T.Group()
+  const hat = new T.Group()
+  const weapon = new T.Group()
   if (role === 'k' || role === 'q') {
     if (role === 'k') {
       weapon.position.set(0.204, 0.166, 0.082)
@@ -99,10 +98,5 @@ export function costume(body: T.Group, head: T.Group, role: PieceSymbol, white: 
     disk(outfit, cloth, 0, 0.248, 0, 0.102, 0.056)
     disk(outfit, gold, 0, 0.215, 0, 0.096, 0.018)
   }
-  if (role !== 'p') {
-    hat.scale.setScalar(1 / head.scale.x)
-    bake(hat)
-  }
-  bake(outfit)
-  return bake(weapon)
+  return { outfit: bake(outfit), hat: bake(hat), weapon: bake(weapon) }
 }

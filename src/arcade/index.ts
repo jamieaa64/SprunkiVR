@@ -6,6 +6,16 @@ import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
+export type Preparation = {
+  rail?: typeof import('./rail').prepareRail
+  chess?: typeof import('./chess').prepareChess
+}
+
+export type Opening = {
+  rail?: import('./rail').RailStart
+  chess?: import('./chess').ChessStart
+}
+
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
   let cards: Parts['pack']['cards'] = []
@@ -34,7 +44,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
   // Load before changing scenes so a failed request leaves the picker usable.
-  async function prepare(m: Mode) {
+  async function prepare(m: Mode): Promise<Preparation | undefined> {
     if ((__GAME__ === 'all' || __GAME__ === 'simon') && (m === 'simon' || m === 'studio')) {
       if (show) return
       const { simon } = await import('./simon')
@@ -51,11 +61,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
-      return railway.prepareRail
+      return { rail: railway.prepareRail }
     } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
       chessBoard ??= await import('./chess')
       zoom ??= chessBoard.cityZoom(strip, camera, point, up)
       motion ??= chessBoard.cityMotion(zoom)
+      return { chess: chessBoard.prepareChess }
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
@@ -367,7 +378,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack'], railStart?: import('./rail').RailStart, phaseAllowed = false) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -405,13 +416,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts, who, railStart!)
+            ? railway!.rail(parts, who, opening!.rail!)
             : m === 'bakery'
               ? counter!.bakeryGame(parts)
               : m === 'hop'
                 ? platform!.hop(parts, who)
                 : m === 'chess'
-                  ? chessBoard!.chess(parts, who, zoom!, phaseAllowed)
+                  ? chessBoard!.chess(parts, zoom!, phaseAllowed, opening!.chess!)
                   : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }

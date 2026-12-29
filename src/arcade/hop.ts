@@ -57,6 +57,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   const { notes } = land
   const items = pickups(world)
   const pair = room.live
+  let awaitingRoute = pair && room.role === 'guest'
   const guardians = guardianSlots(pack.cards)
   const casts = worldCasts(pack, guardians)
   let playing = pack
@@ -275,7 +276,11 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       respawn(p)
       if (!p.checkpoint) p.safe = 0
     }
-    if (run?.[0] === 2 && run.at(-1)) enterMeadow()
+    // The guest needs a correctly sized frame for duo(), but only the
+    // host knows which cast to show. Skip the provisional patrols entirely.
+    if (awaitingRoute) world.visible = false
+    else if (run?.[0] === 2 && run.at(-1)) enterMeadow()
+    else rescue.pose(0)
     if (nextLevel) save()
     items.pose(time, boosts)
     land.animate(route, time)
@@ -284,6 +289,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   }
   function scenery() {
     if (arrival >= 0) return garden!.pose(time - arrival)
+    rescue.approach(Math.max(runners[0].pos.x, runners[1]?.pos.x ?? 0))
     rescue.pose(time)
     items.pose(time, boosts)
     land.animate(route, time)
@@ -458,6 +464,10 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   reset(false, choosing ? book.current.run : undefined)
   return {
     world: root,
+    close() {
+      rescue.cancel()
+      return []
+    },
     get sky() {
       return arrival >= 0 ? '#93dcff' : route.theme.sky
     },
@@ -468,7 +478,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         band.arcadeMode(pack.cards, book.current.sound)
         playing = pack
       }
-      band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
+      band.nearby(stop || paused || ended || !world.visible ? [] : rescue.nearby(me.pos), time)
     },
     help: 'Seven worlds, two acts each. In Neon Circuit, jump again while moving to dash. In Robot Works, jump from a piston to reach the next roof. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
@@ -769,8 +779,9 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         cameraX = 2
       }
       freed = data[meta + 2]
-      const entering = changed || arrival !== data[meta - 1]
+      const entering = awaitingRoute || changed || arrival !== data[meta - 1]
       if (entering) {
+        awaitingRoute = false
         history = data.slice(meta - levelCount, meta - 1)
         arrival = data[meta - 1]
       }

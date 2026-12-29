@@ -16,7 +16,7 @@ import type { nightscape } from './nightscape'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { tray } from './tray'
 import { performer } from './performer'
-import { arcade } from './arcade'
+import { arcade, type Opening } from './arcade'
 import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { deluxe, type DeluxeCard } from './characters/deluxe'
@@ -170,7 +170,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, railStart?: import('./arcade/rail').RailStart) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, opening?: Opening) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -183,10 +183,10 @@ async function start() {
       phaseSetting(canSwitch)
     }
     const album = book.current.album
-    const cast = railStart?.pack ?? (selection === 'equipped'
+    const cast = opening?.rail?.pack ?? (selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
       : resources(selection))
-    const sky = games.select(mode, who, cast, railStart, menu.phaseAllowed)
+    const sky = games.select(mode, who, cast, opening, menu.phaseAllowed)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog
