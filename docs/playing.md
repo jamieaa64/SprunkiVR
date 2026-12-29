@@ -16,11 +16,11 @@ The launcher sets first-party cookies for up to a year. Browsers send them with 
 
 ## Play together
 
-1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Open the same hosted site on both devices. For [local testing](development.md#start-a-development-server), use the servers on one computer over trusted Wi-Fi. A Quest can use the HTTPS address and a tablet can use the HTTP address. For browsers that require HTTPS for multiplayer, use the Quest address on both.
-2. Open **Players** on both devices. One player chooses **Create Server**. Share the eight-letter code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
-3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 90 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
+1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Open the same version of the game on both devices. The site owner needs to have [set up the relay](hosting.md#multiplayer).
+2. Open **Players** on both devices. One player chooses **Create Server**. Share the six-character code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
+3. The other player chooses **Join Server**, enters the code and presses **Request to join**. The host has 25 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster, Hop, Chess and Rail the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
-5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. A brief relay interruption returns both players to the lobby on reconnection. If the connection is lost entirely, create a new code.
+5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. If you lose the connection, create a new code.
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 

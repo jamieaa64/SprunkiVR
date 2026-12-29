@@ -30,7 +30,7 @@ Choose **Players** to switch profiles. The game saves progress in cookies and lo
 
 ## Run the game locally
 
-With Node.js 22.12 or later and npm installed, run these commands from the repository root.
+With Node.js 24.22.1 or later and npm installed, run these commands from the repository root.
 
 ```sh
 npm ci
@@ -43,7 +43,7 @@ Open [the game picker](http://127.0.0.1:5173/). The checkout includes the artwor
 
 Run `npm run build` and serve the contents of `dist/` at the root of any HTTPS site for public solo play. Try the build locally with `npm start`. You can use your own domain and hosting provider.
 
-For a PIN-protected game, follow the [Node hosting guide](docs/hosting.md#host-without-vercel). For online multiplayer or a menu of feature previews, follow [Set up a Vercel project](docs/hosting.md#set-up-a-vercel-project). The [environment template](.env.example) lists the optional server settings. Never put secrets in the files you serve.
+For a PIN-protected game, follow the [Node hosting guide](docs/hosting.md#host-without-vercel). For online play, [connect Cheetah to PurrNet or your own relay](docs/hosting.md#multiplayer) before building. To add a menu of feature previews, follow [Set up a Vercel project](docs/hosting.md#set-up-a-vercel-project). The [environment template](.env.example) lists the optional server settings. Never put secrets in the files you serve.
 
 ## Working on the game
 

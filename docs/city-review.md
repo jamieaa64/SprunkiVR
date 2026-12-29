@@ -19,7 +19,7 @@ The production build still includes about 1 MB of JavaScript before compression.
 
 - A full first-slot backup could exceed the old 64 KiB read limit. [Profile loading](../src/social/saves.mjs) now validates a bounded backup and can recover it if a browser silently keeps an older cookie. The other slots still require writable cookies. Loading the profile menu no longer creates three town simulations.
 - Save values come from the browser. Progress and prizes are suitable for personal use. Keep these values out of any future shared leaderboard unless a server verifies them.
-- [Invitation handling](../server/invitations.mjs) now checks the exact origin, operation, allowed fields and message size in bytes before opening a store transaction. Hosted invitations accept only the relay format. This follows the [OWASP REST input validation guidance](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#input-validation). The private approval tokens still authorise room actions.
+- The former invitation service (since replaced by [Cheetah](hosting.md#multiplayer)) checked the exact origin, operation, allowed fields and message size in bytes before opening a store transaction. Hosted invitations accept only the relay format. This follows the [OWASP REST input validation guidance](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#input-validation). The private approval tokens still authorise room actions.
 - The create and join rate limiter lives in each server process. Multiple Vercel instances do not share that counter. Review provider-level rate limits and spending alerts before a wider public launch. No hosting or billing settings changed in this pass.
 
 ## Future railway work

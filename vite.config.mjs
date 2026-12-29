@@ -1,9 +1,11 @@
 import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { gameAssets, ocBank } from './scripts/game-assets.mjs'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import purr from '@purrnet/vite'
 import { pathToFileURL } from 'node:url'
 import { releaseBoundary } from './scripts/release-boundary.mjs'
-import { roomPlugin } from './server/local.mjs'
+import { devToolsPlugin } from './server/local.mjs'
+import { relayConfig } from './server/relay-config.mjs'
 import vercel from './vercel.json' with { type: 'json' }
 
 // Apply production restrictions to local tablet/Quest builds as well.
@@ -14,6 +16,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
   const hosted = !!(process.env.VERCEL || process.env.VERCEL_ENV)
   if (hosted && command === 'serve' && !isPreview)
     throw Error('Development server disabled on Vercel')
+  const policy = relayConfig(loadEnv(mode, process.cwd(), ['VITE_PURRNET_', 'SPRUNKI_RELAY_ORIGINS']), !hosted)
   const local = !hosted && command === 'serve' && !isPreview && mode === 'development'
   // Keep the dashboard out of the config bundle too. A hosted checkout can
   // build without the dashboard server or its client files on disk.
@@ -70,7 +73,10 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       ),
     },
     appType: 'mpa',
-    plugins: [roomPlugin, assets, tools, gameAssets(), releaseBoundary].filter(Boolean),
+    plugins: [
+      purr({ maxPlayers: 2, tickRate: 60, hostMigration: false, authenticator: './src/social/approval.ts' }),
+      devToolsPlugin, assets, tools, gameAssets(), releaseBoundary,
+    ].filter(Boolean),
     server: {
       host: '127.0.0.1',
       port: 5173,
@@ -90,7 +96,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
       strictPort: true,
       headers: { 'Permissions-Policy': headers['Permissions-Policy'] },
     },
-    preview: { headers },
+    preview: { headers: { ...headers, ...policy } },
     build: { target: 'es2022' },
   }
 })

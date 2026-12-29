@@ -15,7 +15,11 @@ const port = new URL(server.resolvedUrls.local[0]).port
 await build({
   logLevel: 'error',
   build: { outDir, emptyOutDir: true },
-  define: { 'import.meta.env.SPRUNKI_FEATURE_PREVIEW': true },
+  define: {
+    'import.meta.env.SPRUNKI_FEATURE_PREVIEW': true,
+    'import.meta.env.VITE_PURRNET_PROJECT': '""',
+    'import.meta.env.VITE_PURRNET_RELAY_URL': '""',
+  },
 })
 const feature = await preview({ build: { outDir }, preview: { ...previewOptions, port: 4194 } })
 const featurePort = new URL(feature.resolvedUrls.local[0]).port
@@ -29,6 +33,33 @@ const browser = await chromium.launch({
   ],
 })
 try {
+  // A fork can ship a keyless site. It must not try a development relay,
+  // another installation's project or a direct peer connection.
+  const solo = await browser.newPage()
+  solo.setDefaultTimeout(10000)
+  const connections = []
+  solo.on('websocket', socket => connections.push(new URL(socket.url()).origin))
+  solo.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('.wasm') || url.hostname.endsWith('.purrservers.com')) connections.push(url.origin)
+  })
+  await solo.goto('http://games.example:' + featurePort + '/')
+  await solo.click('#players')
+  await solo.click('#player-controls')
+  await solo.waitForSelector('#key-1')
+  const [a, b] = (await solo.textContent('#prompt')).match(/\d+/g).map(Number)
+  for (const digit of String(a + b)) await solo.click('#key-' + digit)
+  await solo.click('#allow-multiplayer')
+  await solo.click('#parent-done')
+  await solo.waitForSelector('#room-hint')
+  assert.match(await solo.textContent('#room-hint'), /needs a relay/)
+  assert.equal(await solo.locator('#create, #join').count(), 0)
+  assert.deepEqual(connections, [])
+  await solo.click('#regular')
+  await solo.click('#vanilla')
+  await solo.waitForSelector('.name')
+  await solo.close()
+  console.log('Keyless hosted build explained missing relay and ran solo without a network session')
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

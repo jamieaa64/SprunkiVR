@@ -106,7 +106,7 @@ async function start() {
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(scene)
   const book = profiles(document, __ITCH__ ? __GAME__ : '')
-  const room = link({
+  const room = link(scene, {
     change: () => menu.roomChanged(),
     connected() {
       if (!full) {
@@ -1025,6 +1025,7 @@ async function start() {
     cancel()
   }
   world.run((dt, time, xrFrame) => {
+    room.frame()
     const trackingPaused = xrFrame && !xrInput(xrFrame, dt)
     // The renderer still draws when tracking pauses or the picker skips animation.
     stageScene.visible = !menu.open && !games.active

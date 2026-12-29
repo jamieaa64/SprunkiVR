@@ -13,11 +13,17 @@ test('the two-player protocol accepts controls only from their assigned side', (
     { type: 'shuffle' },
     { type: 'toggle', i: 18 },
     { type: 'ready' },
+  ]
+  // RunInput and owned commands are the only path for shared board controls.
+  for (const previous of [
     { type: 'arcade', kind: 'input', data: [-1, 0.35, 1, 0] },
     { type: 'arcade', kind: 'action', data: 'jump' },
     { type: 'arcade', kind: 'point', data: [0, 2, 4, 0, 0, -1, 1] },
     { type: 'arcade', kind: 'up', data: 0 },
-  ]
+  ]) {
+    assert.equal(validMessage(previous, 'guest'), false)
+    assert.equal(validMessage(previous, 'host'), false)
+  }
   for (const m of host.concat(guest)) {
     assert.equal(validMessage(m, 'host'), host.includes(m))
     assert.equal(validMessage(m, 'guest'), guest.includes(m))
@@ -106,7 +112,7 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   const taps = next()
   for (let i = 0; i < 32; i++) assert.ok(taps(valid))
   assert.equal(taps(valid), null)
-  const aim = JSON.stringify({ type: 'arcade', kind: 'input', data: [1, 0, 1, 0] })
+  const aim = JSON.stringify({ type: 'motion', i: 0, p: [1, 0, 1, 1] })
   const stream = next()
   for (let i = 0; i < 2400; i++) {
     now += 1000 / 120
@@ -187,7 +193,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
   for (const sender of ['host', 'guest']) {
     for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
-    for (const packet of [input, tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
+    assert.equal(validMessage(input, sender), false)
+    for (const packet of [tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
       { ...frame, data: data.slice(0, 9) },
@@ -219,7 +226,12 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...tap, data: tap.data.with(3, 'chat') }, { ...tap, data: [...tap.data, 99] },
     ]) assert.equal(validMessage(packet, sender), false)
     const read = receiver(sender, () => 0)
-    for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(sender === 'host' ? frame : input)))
+    if (sender === 'host') {
+      for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(frame)))
+    } else {
+      for (let i = 0; i < 32; i++) assert.ok(read(JSON.stringify(tap)))
+      assert.equal(read(JSON.stringify(tap)), null)
+    }
   }
 })
 

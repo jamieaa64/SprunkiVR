@@ -1,4 +1,6 @@
 import { questControls, questRuntime } from './quest-controls.mjs'
+import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
+import { once } from 'node:events'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -17,6 +19,11 @@ const browser = await chromium.launch({
     '--disable-renderer-backgrounding',
   ],
 })
+const relay = lan || hosted ? null : createRelay({ iceServers: [] })
+if (relay) {
+  relay.listen(5280, '127.0.0.1')
+  await once(relay, 'listening')
+}
 const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
 const hostRail = { balance: 902, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
@@ -30,9 +37,6 @@ const railSave = p => p.evaluate(() => {
   const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_rail='))
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
 })
-// Reproduce the brief missing records observed between Vercel requests.
-// The second session and the two Wi-Fi previews run without simulated misses.
-const misses = new Set(lan ? [] : ['check', 'join', 'poll', 'accept', 'reject'])
 const host = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
 const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const click = (p, id) => p.locator('#' + id).click()
@@ -76,20 +80,16 @@ try {
         Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
       })
     }
-    if (!lan)
-      await p.route('**/api/room', (route) => {
-        const { op } = route.request().postDataJSON()
-        if (!misses.delete(op)) return route.continue()
-        const error =
-          op === 'accept' || op === 'reject' ? 'Request withdrawn' : 'Code expired or unavailable'
-        return route.fulfill({ json: { error } })
-      })
+    await p.route('**/api/{room,relay}', route => {
+      errors.push(Error('Unexpected legacy room request'))
+      return route.abort()
+    })
     p.on('pageerror', (e) => {
       errors.push(e)
       console.error(e)
     })
     p.on('console', (m) => {
-      if (m.type() === 'error') console.log(m.text().slice(0, 140))
+      if (m.type() === 'error') console.log(m.text().slice(0, 300).replace(/[2-9A-HJ-NP-Z]{6}/g, '[code]'))
     })
     await p.addInitScript(save => {
       if (!document.cookie.split('; ').some(c => c.startsWith('sprunkivr_p0_rail=')))
@@ -105,7 +105,7 @@ try {
           ? 'https://' + lan + ':4443/'
           : 'http://' + lan + ':4173/'
         : hosted
-          ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW) + '?relay=1'
+          ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW)
           : server.resolvedUrls.local[0],
     )
     await allowMultiplayer(p)
@@ -133,7 +133,7 @@ try {
   console.log('Cookie reload, one-letter names and separate profiles passed')
   await click(host, 'create')
   const code = await host.textContent('#room-code')
-  assert.match(code, /^[A-Z]{8}$/)
+  assert.match(code, /^[2-9A-HJ-NP-Z]{6}$/)
   const request = async () => {
     await click(guest, 'join')
     await guest.keyboard.type(code)
@@ -152,11 +152,9 @@ try {
   await wait(guest, '#leave-room')
   assert.match(await host.textContent('#room-title'), /Host J \(you\).*Guest E/)
   assert.match(await guest.textContent('#room-title'), /Host J.*Guest E \(you\)/)
-  assert.equal(misses.size, 0)
-  if (!lan) console.log('Fresh invitation, polling and approval recovered after transient misses')
   console.log(
     'Private request, reject, second request and approved ' +
-      (hosted ? 'relay' : 'WebRTC') +
+      (hosted || lan ? 'Cheetah relay' : 'Cheetah loopback') +
       ' session passed',
   )
   await click(host, 'choose-game')
@@ -524,7 +522,8 @@ try {
     await click(p, 'tool-back')
   }
   await guest.keyboard.press('x')
-  await wait(host, '#rail-hud[data-stage="boarding"]')
+  // Both clients must have the boarding prompt before using their own doors.
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-stage="boarding"]')
   await host.keyboard.press('Space')
   await guest.keyboard.press('Space')
   await wait(guest, '#rail-hud[data-aboard="true"]')
@@ -696,8 +695,10 @@ try {
   await click(host, 'album-back')
   await click(host, 'blaster')
   await click(host, 'hero-E')
-  await wait(guest, '#tool-auto')
-  for (const player of [host, guest]) assert.match(await player.textContent('#city-ledger'), /Dino/)
+  for (const player of [host, guest]) {
+    await wait(player, '#tool-auto')
+    assert.match(await player.textContent('#city-ledger'), /Dino/)
+  }
   await click(host, 'tool-start')
   await Promise.all([wait(host, '#tool-again'), wait(guest, '#tool-again')])
   const result = (p) => p.getAttribute('#round-end', 'aria-label')
@@ -803,7 +804,7 @@ try {
   await menuTap(300, 775)
   const nextCode = await host.textContent('#room-code')
   await click(guest, 'join')
-  for (const letter of nextCode) await click(guest, 'letter-' + (letter.charCodeAt(0) - 65))
+  for (const letter of nextCode) await click(guest, 'letter-' + 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.indexOf(letter))
   await click(guest, 'submit-entry')
   const attached = (selector) => host.locator(selector).waitFor({ state: 'attached' })
   await attached('#accept')
@@ -823,9 +824,10 @@ try {
   console.log('Quest controller created a room, accepted a guest and cleared the shared stage')
 } catch (e) {
   for (const p of [host, guest])
-    console.log((await p.locator('body').innerText()).slice(0, 380).replace(/[A-Z]{8}/g, '[code]'))
+    console.log((await p.locator('body').innerText()).slice(0, 380).replace(/[2-9A-HJ-NP-Z]{6}/g, '[code]'))
   throw e
 } finally {
   await browser.close()
+  relay?.close()
   await server?.close()
 }

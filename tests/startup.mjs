@@ -35,6 +35,7 @@ try {
     await page.waitForFunction(() => window.readyAt)
     samples.push(Math.round(await page.evaluate(() => window.readyAt)))
     await page.waitForLoadState('networkidle')
+    assert.ok(!paths.some(p => p.endsWith('.wasm') || p.includes('/session-')), 'Defer multiplayer')
     const js = paths.filter((p) => p.endsWith('.js')).map((p) => readFileSync('dist' + p))
     const bytes = js.reduce((n, b) => n + b.length, 0)
     const gzip = js.reduce((n, b) => n + gzipSync(b).length, 0)

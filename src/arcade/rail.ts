@@ -165,6 +165,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const sky = () => trip === lines.skyrail
   const activeLine = (): Line => sky() ? 'skyrail' : metro() ? 'metro' : below() ? 'underground' : 'valley'
   const routeId = (): boolean | 'metro' | 'skyrail' => sky() ? 'skyrail' : metro() ? 'metro' : below()
+  // Zero means no Rail input. Keep the line with the controls so a late tick
+  // from one platform can never move the rider on another line.
+  const inputLine = () => routes.indexOf(activeLine()) + 1
+  if (paired && !guest) room.match?.railDriver((line, heading, x, z, power) => {
+    if (line === inputLine()) rider.input(heading, x, z, power)
+  })
   // The guideway always carries a monorail. Its free loan never changes ownership.
   const currentTrain = () => run ? careerFleet[run.style] : guest ? remoteTrain : sky() ? engine('mono') : metro() && metroLoan ? engine('metro') :
     below() && loan ? engine('tube') : store.selected
@@ -1438,10 +1444,6 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       return
     }
     if (!Array.isArray(m.data) || m.data[0] !== routeId()) return
-    if (m.kind === 'input') {
-      const [, heading, dx, dz, power] = m.data
-      return rider.input(heading, dx, dz, power)
-    }
     const [, leg, stage, key] = m.data as [ReturnType<typeof routeId>, number, string, string]
     if (leg !== trip.leg || (arrival && key !== 'wave')) return
     if (passage >= 0) {
@@ -1592,13 +1594,12 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     return [walker.x, walker.z, angle(yaw + head), role, waveUntil > time]
   }
   function publish(dx: number, dz: number, power: number) {
-    if (!paired || time < packetTime) return
-    packetTime = time + 1 / 30
+    if (!paired) return
     if (guest) {
       const moving = mode === 'walk' && !activeMenu() && !stairs
-      room.send({ type: 'rail', kind: 'input',
-        data: [routeId(), angle(yaw + head), moving ? clamp(dx, -1, 1) : 0, moving ? clamp(dz, -1, 1) : 0, power] })
-    } else {
+      room.match?.railInput(inputLine(), angle(yaw + head), moving ? dx : 0, moving ? dz : 0, power)
+    } else if (time >= packetTime) {
+      packetTime = time + 1 / 30
       room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
         lights, horn, trip, store, cabDoor, pilot, arrival, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
@@ -2110,6 +2111,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     },
     renderInset: monitor.render,
     close() {
+      if (paired) room.match?.railDriver()
       shed.close()
       monitor.close()
       visit.leave()

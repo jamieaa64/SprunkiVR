@@ -2,14 +2,14 @@
 
 For a solo site, run `npm ci` and `npm run build` and serve `dist/` over HTTPS. Open the site directly in Quest Browser for VR. Anyone visiting the site can download the shipped artwork and audio. Check [credits and distribution terms](../CREDITS.md) before publishing.
 
-You can build the games from a clean checkout with Node.js 22.13 or later and npm. No Vercel account, environment file or project link is needed. The [developer dashboard](dashboard.md) runs only on a local development server.
+You can build the games from a clean checkout with Node.js 24.22.1 or later and npm. No Vercel account, environment file or project link is needed. The [developer dashboard](dashboard.md) runs only on a local development server.
 
 | What you want | What to set up |
 | --- | --- |
 | Local development | `npm ci` and `npm run dev` |
 | Public solo games | Static HTTPS hosting for `dist/` |
 | PIN-protected solo games | [Node behind an HTTPS proxy](#host-without-vercel) or [Vercel](#set-up-a-vercel-project), plus Redis |
-| Online rooms | [Room service and WebSocket relay](#multiplayer) with Redis |
+| Online rooms | [Cheetah and PurrRelay](#multiplayer) |
 | A list of test builds | [A picker host](#publish-the-picker), a public GitHub repository and a protected deployment for each branch |
 
 ## Branch workflow
@@ -24,7 +24,7 @@ You can build the games from a clean checkout with Node.js 22.13 or later and np
 
 1. Import **your own repository** into a new Vercel project. Use the repository root, Vite preset, `npm ci`, `npm run build` and output directory `dist`. Keep [middleware.js](../middleware.js), `api/` and `server/` in the deployment. Set `main` as the production branch.
 2. Add the production domain you own, or use the stable project hostname assigned by Vercel. Put its exact hostname in `SPRUNKI_PUBLIC_HOSTS` for **Production**. For example, use `games.example.org` or `your-project.vercel.app`. Redirect `www` to the public hostname or add it separately to the list.
-3. Choose the [environment variables](#configure-the-server) for the features you need. A public solo site on Vercel needs only the public hostname. Other hosts stay closed until their PIN settings are complete.
+3. For online play, [configure the relay](#multiplayer) before building. Choose the [environment variables](#configure-the-server) for the features you need. A public solo site on Vercel needs only the public hostname. Other hosts stay closed until their PIN settings are complete.
 4. For protected previews, set the PIN, signing key and Redis connection for **Preview** across all trusted branches. Use a separate set for **Production** if you want the in-game Cheat tools and protected deployment aliases there. Keep Vercel’s Git system variables enabled. Review deployment protection if Vercel asks testers to sign in before the game’s PIN screen.
 5. For the optional picker, publish `staging` from a tested commit and [assign a domain to that branch](https://vercel.com/docs/domains/working-with-domains/assign-domain-to-a-git-branch). Use the DNS records Vercel gives your project. Set the three picker variables on all Preview builds. For a private repository, use direct preview links instead.
 6. [Redeploy after changing settings](https://vercel.com/docs/environment-variables). Test each hostname in a signed-out browser. Confirm production opens, protected assets return 401 and the picker asks for the PIN. Check the branch name and commit before sharing the link.
@@ -50,22 +50,22 @@ Use the [environment template](../.env.example) as a checklist. Enter values in 
 | `SPRUNKI_PUBLIC_HOSTS` | Production | Comma-separated exact public hostnames. Omit schemes, paths, ports and wildcards. Empty protects every game host. Vercel Preview and the picker always require the PIN. |
 | `SPRUNKI_PREVIEW_PASSWORD` | Each environment using a PIN | Five digits for sign-in and the in-game Cheat tools. The website also accepts a four-digit PIN. |
 | `SPRUNKI_PREVIEW_SIGNING_KEY` | Each environment using a PIN | Private random signing key of at least 32 characters. Generate a fresh key for each environment. |
-| `REDIS_URL` | Each environment using a PIN or rooms | Redis connection URL for attempt limits, preview passes and rooms. Prefer `rediss://`. |
+| `REDIS_URL` | Each environment using a PIN | Redis connection URL for attempt limits and preview passes. Prefer `rediss://`. |
 | `SPRUNKI_PICKER_HOST` | Preview, optional | Exact picker hostname such as `dev.games.example.org`. Set it on both the picker and game previews. |
 | `SPRUNKI_PREVIEW_REPO` | Preview, optional | Public GitHub repository in `owner/repo` format. |
 | `SPRUNKI_PREVIEW_TEMPLATE` | Preview, optional | Take an actual branch alias and replace the normalised branch name with `{branch}`. For example, `project-git-codex-city-rail-team.vercel.app` becomes `project-git-{branch}-team.vercel.app`. Use a hostname without `https://` or a path. |
 | `SPRUNKI_BRANCH` and `SPRUNKI_REVISION` | Other hosts with a picker | Inject the branch name and full 40-character Git SHA per build. On Vercel leave both unset to use [VERCEL_GIT_COMMIT_REF and VERCEL_GIT_COMMIT_SHA](https://vercel.com/docs/environment-variables/system-environment-variables). |
 | `SPRUNKI_LOCAL_HOST` and `SPRUNKI_LOCAL_ORIGIN` | Production, optional | A dedicated redirect hostname and an HTTPS origin on a private IPv4 address, for example `https://10.0.0.8:4443`. The redirect reveals this address to visitors. Omit both to use the URL printed by `npm run quest`. |
 
-Protected hosts serve a public `robots.txt` asking crawlers to skip every path. The PIN discourages casual access. Keep private data and secrets out of preview builds. Missing PIN or signing key returns 503 on protected hosts. Missing Redis prevents sign-in and rooms. Both PIN forms share ten tries per minute per address. The in-game keypad grants no access to the picker or local dashboard.
+Protected hosts serve a public `robots.txt` asking crawlers to skip every path. The PIN discourages casual access. Keep private data and secrets out of preview builds. Missing PIN or signing key returns 503 on protected hosts. Missing Redis prevents PIN sign-in. Both PIN forms share ten tries per minute per address. The in-game keypad grants no access to the picker or local dashboard.
 
 ## Host without Vercel
 
-For protected solo play, use Node 22.13 or later and Redis. Run `npm ci` and `npm run build`. Set the environment variables above in the hosting service. For example, set `SPRUNKI_PUBLIC_HOSTS=games.example.org` to make only that hostname public. Omit the picker settings if you only need PIN-protected games.
+For protected solo play, use Node 24.22.1 or later and Redis. Run `npm ci` and `npm run build`. Set the environment variables above in the hosting service. For example, set `SPRUNKI_PUBLIC_HOSTS=games.example.org` to make only that hostname public. Omit the picker settings if you only need PIN-protected games.
 
 Run `npm run serve:hosted` behind an HTTPS reverse proxy on the same machine. It listens on `127.0.0.1` at `PORT` (default 3000). Accept only your configured domains at the proxy. Replace the upstream Host header with the validated hostname and X-Real-IP with the client address. Pass every path through the server, disable proxy caching and keep `dist/` private. Verify the public page opens and a different host prompts for the PIN. Check that a direct asset request without a cookie gets 401.
 
-For an existing Node application, call [siteAccess](../server/site-access.mjs) with a Fetch Request, server environment and trusted client IP before routing. Return any response immediately. The standalone server handles solo play and the picker. Multiplayer also needs the room and WebSocket services below. Static hosting alone provides public files.
+For an existing Node application, call [siteAccess](../server/site-access.mjs) with a Fetch Request, server environment and trusted client IP before routing. Return any response immediately. The standalone server handles game files and the picker. For multiplayer, supply the same [relay settings](#multiplayer) at build time and when starting Node. Static hosting alone provides public files.
 
 ## Test a feature
 
@@ -93,16 +93,20 @@ Once the feature is merged and both addresses are clear, close the unused clean 
 
 ## Multiplayer
 
-For hosted multiplayer, enable Fluid compute and connect a Redis service supporting TCP, transactions and Pub/Sub, such as [Redis Cloud on Vercel](https://vercel.com/marketplace/redis). Without the store, hosted multiplayer is unavailable and solo games still run.
+Every web build includes [Cheetah](https://purrnet.dev/docs/cheetah/getting-started/your-first-game). Each browser loads it when someone opens or joins a room. The website serves the game files. The browsers connect to the relay directly. The site needs no room API, game database or persistent game process. Redis is only for PIN and preview access.
 
-[Room approval](../api/room.js) checks the request origin, operation, allowed fields and 16,000-byte payload limit before contacting the invitation store. It issues two private, role-specific relay tickets. [The relay](../api/relay.js) uses same-origin secure WebSockets and Redis Pub/Sub so two Vercel instances can relay a game. Each player connects to the service, which keeps their network address private from the other player. The provider sees connections and the relay processes game data. Redis stores expiring invitations and tickets. Tickets last two hours. The relay publishes live packets without saving a game history.
+### Use PurrNet’s hosted relay
 
-[Vercel WebSockets](https://vercel.com/docs/functions/websockets) have a function time limit and incur compute and transfer usage. Redis usage can also cost money. Check the service limits before opening the game to a wider audience.
+1. Create or select your own project in the [PurrNet dashboard](https://purrnet.dev/dashboard). On **API keys**, copy its **public** project key starting with `pk_pub_`. Never put a private key in a browser build.
+2. Set `VITE_PURRNET_PROJECT` in the build environment. On Vercel choose the relevant Preview branch for testing and set Production separately when releasing. Leave the two custom relay variables unset.
+3. Rebuild and redeploy. On two browsers running the same build, [create and join a room](playing.md#play-together). Reject the first request, then accept a second request. Open Meadow Hop, move both players and pause. Both screens should show the same distances. End the room and check that both players can return to solo play.
 
-For home play, open the computer’s private IPv4 address on trusted Wi-Fi. The [Vite plugin](../server/local.mjs) shares temporary invitation files between local servers for the same Mac user. Local and hosted codes are separate. Loopback and private IPv4 addresses use a direct WebRTC data channel, which can disclose network addresses to the other player. The Vercel sites always require the relay even on home Wi-Fi.
+### Use your own relay
 
-The host runs the shared simulation. The game has no voice, video or text chat. One letter is a label anyone can choose. Confirm who is joining before you accept. Both browsers and the hosted relay check the [game protocol](../src/social/protocol.mjs). They drop malformed data and close the connection after three invalid packets in ten seconds, or immediately for excessive traffic or oversized messages.
+Set `VITE_PURRNET_RELAY_URL` to the HTTPS origin of your compatible [PurrRelay](https://github.com/PurrNet/PurrRelay) directory, for example `https://directory.games.example.org`. This selects the directory instead of PurrNet’s default service. Leave the project key unset unless your deployment needs it. Set `SPRUNKI_RELAY_ORIGINS` to the exact additional connection origins it advertises, for example `https://eu.games.example.org,wss://eu.games.example.org:8000`. Use a comma-separated list without paths, credentials or wildcards. Rebuild and repeat the two-browser check. The build test checks configuration only. Operating a private relay requires separate verification.
 
-## Browser permissions
+[The connection policy](../server/relay-config.mjs) uses the same settings in Vercel middleware and the standalone server. On static hosting, serve WASM as `application/wasm` and allow WebAssembly compilation and the selected HTTPS and WSS destinations in your content security policy. With no relay configured a hosted production build supports solo play.
 
-The local preview servers and Vercel use the headers in [vercel.json](../vercel.json). The [content security policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) restricts scripts, audio and connections to the same origin and disallows framing. The permissions policy permits [WebXR tracking](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/xr-spatial-tracking) and fullscreen on the same origin and disables camera, microphone and geolocation APIs. The Vite development server uses its own hot reload connection.
+### Room privacy and saves
+
+Rooms use player hosting so the owner can approve a guest. The relay provider can see connections and handles match traffic. Share the code privately. Check who is joining before accepting a request. The initial is a label anyone can choose. The game has no voice, video or text chat. Closing the host ends the room. Saves stay with their owners. Rail uses the host’s world and unlocks, and each player keeps their own career.

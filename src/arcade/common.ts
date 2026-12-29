@@ -60,6 +60,7 @@ export interface Game {
   pack?: () => number[]
   apply?: (frame: number[]) => void
   receive?: (m: Message) => void
+  teamRank?: (xp: number) => void
   best?: () => number
   recast?: (pack: Parts['pack']) => void
   music?: (stop?: boolean) => void

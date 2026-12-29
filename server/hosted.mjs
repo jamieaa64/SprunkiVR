@@ -1,4 +1,4 @@
-// Portable solo game server. Bind only to loopback behind a trusted HTTPS proxy
+// Portable game server. Bind only to loopback behind a trusted HTTPS proxy
 // which replaces Host and X-Real-IP. Never expose dist/ through a second route.
 import { createServer } from 'node:http'
 import { createReadStream, realpathSync } from 'node:fs'
@@ -6,11 +6,13 @@ import { realpath, stat } from 'node:fs/promises'
 import { extname, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import settings from '../vercel.json' with { type: 'json' }
+import { relayConfig } from './relay-config.mjs'
 import { siteAccess } from './site-access.mjs'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
+  '.wasm': 'application/wasm',
   '.js': 'text/javascript',
   '.mp3': 'audio/mpeg',
   '.svg': 'image/svg+xml',
@@ -24,6 +26,7 @@ const headers = Object.fromEntries(
 )
 
 export function hosted(env, connect) {
+  const policy = relayConfig(env)
   const root = realpathSync('dist') + sep
   return createServer(async (req, res) => {
     const stop = (status) => {
@@ -59,6 +62,7 @@ export function hosted(env, connect) {
       if (!file.startsWith(root) || !(await stat(file)).isFile()) return stop(404)
       res.writeHead(200, {
         ...headers,
+        ...policy,
         'Content-Type': types[extname(file)] || 'application/octet-stream',
       })
       if (req.method === 'HEAD') return res.end()

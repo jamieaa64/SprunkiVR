@@ -1,0 +1,151 @@
+import { Session, Vec3 } from '@purrnet/cheetah'
+import { Simulation } from '@purrnet/three'
+import { Ray, type Scene } from 'three'
+import { game } from '../game/game.js'
+import { sharedButton } from './protocol.mjs'
+import { invitations } from './approval'
+import { display, Player, RunInput } from './match'
+import type { Game } from '../arcade/common'
+
+export async function start(scene: Scene, name: string, invite: string | undefined, hooks: {
+  approve: (letter: string) => Promise<boolean>
+  opened: (code: string) => void
+  joined: (letter: string) => void
+  receive: (packet: string) => void
+  ended: (message: string) => void
+}) {
+  // Cheetah normally consumes these query parameters on load, before our UI
+  // could decide which server to create or join.
+  const query = new URLSearchParams(location.search)
+  if (query.has('host') || query.has('join') || query.has('wait')) throw Error('Open the game without an invite URL')
+  const host = !invite
+  const projectKey = import.meta.env.VITE_PURRNET_PROJECT?.trim()
+  const configured = import.meta.env.VITE_PURRNET_RELAY_URL?.trim()
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+  const relay = configured || (!projectKey && loopback && !import.meta.env.DEV ? 'ws://127.0.0.1:5280' : undefined)
+  if (!relay && !projectKey && !import.meta.env.DEV) throw Error('Multiplayer is not configured')
+  if (configured && new URL(configured).protocol !== 'https:') throw Error('Expected an HTTPS relay directory')
+  invitations(name, host ? hooks.approve : undefined)
+  const sim = await Simulation.load(game, {
+    scene, hosting: 'player-hosted', relay, projectKey,
+    desyncCheck: import.meta.env.DEV,
+    // Room codes can occur in transport diagnostics. Never log them.
+    print() {}, printErr() {},
+  })
+  let closed = false, joined = false, named = false
+  let mine: Player | undefined
+  let race: Game | undefined
+  const input = new RunInput()
+  const runners = [0, 1].map(() => ({ x: 0, z: 0, jump: false, fire: false }))
+  let driver: typeof display.rail | undefined
+  display.rail = (line, heading, x, z, power) => {
+    if (host && joined && [heading, x, z, power].every(Number.isFinite))
+      driver?.(line, heading, x, z, power)
+  }
+  let sampled = 0
+  display.begin = xp => race?.teamRank?.(xp)
+  const ray = new Ray()
+  display.aim = (owner, origin, direction, down) => {
+    ray.origin.copy(origin)
+    ray.direction.copy(direction).normalize()
+    race?.point?.(ray, down, owner ? 0 : 1)
+  }
+  display.runner = (owner, x, z, jump, fire) => {
+    if (!race) return
+    const runner = runners[owner ? 0 : 1]
+    runner.x = x
+    runner.z = z
+    runner.fire = fire
+    runner.jump = jump
+    sampled |= owner ? 1 : 2
+    if (sampled === 3) {
+      sampled = 0
+      race.update(1 / 60, runners[0], runners[1])
+    }
+  }
+  display.action = (owner, key) => {
+    if (!race || !sharedButton(key)) return
+    const seat = owner ? 0 : 1
+    if (key === 'release') race.release?.(seat)
+    else if (race.controls().some(([id]) => id === key)) race.action(key, seat)
+  }
+  // A confirmed message can arrive in the same frame as the second identity.
+  const pending: string[] = []
+  display.message = (owner, value) => {
+    if (owner === host) return
+    if (joined) hooks.receive(value)
+    else if (pending.length < 8) pending.push(value)
+    else hooks.ended('Excessive game data')
+  }
+  const end = (reason: string) => {
+    if (!closed) hooks.ended(reason === 'denied' ? 'Request rejected' :
+      reason === 'wrong-build' ? 'Use the same game version' : 'Room closed or unavailable')
+  }
+  const unsubscribe = Session.onDisconnected(({ reason }) => queueMicrotask(() => end(reason)))
+  return {
+    open() {
+      const result = invite ? Session.join(invite) : Session.open()
+      void result.then(reply => {
+        if (closed) return
+        if (!reply.ok) end(reply.reason)
+        else if (host) hooks.opened(reply.room)
+      }, () => end('failed'))
+    },
+    frame() {
+      sim.setInput(input)
+      sim.frame()
+      if (closed || sim.status.state !== 'connected') return
+      const players = sim.entities(Player)
+      mine = players.find(p => p.isOwner)
+      if (mine && !named) {
+        mine.identify(name)
+        named = true
+      }
+      const other = players.find(p => !p.isOwner)
+      if (joined && !other) return hooks.ended('Other player left')
+      if (!joined && mine && other && mine.label && /^[A-Z]$/.test(other.label)) {
+        joined = true
+        hooks.joined(other.label)
+        for (const packet of pending.splice(0)) hooks.receive(packet)
+      }
+    },
+    get seed() { return Player.seed },
+    send(value: string) { mine?.post(value) },
+    run(board?: Game, xp = 0) {
+      race = board
+      sampled = 0
+      input.x = input.z = 0
+      input.jump = input.fire = false
+      if (host) mine?.race(!!board, Math.min(50, xp))
+    },
+    button(key: string) { if (sharedButton(key)) mine?.button(key) },
+    aim({ origin, direction }: Ray, down: boolean) {
+      mine?.aim(new Vec3(origin.x, origin.y, origin.z), new Vec3(direction.x, direction.y, direction.z), down)
+    },
+    railDriver(receive?: typeof display.rail) {
+      driver = receive
+      input.line = input.heading = input.power = input.x = input.z = 0
+    },
+    railInput(line: number, heading: number, x: number, z: number, power: number) {
+      input.line = line
+      input.heading = heading
+      input.x = x
+      input.z = z
+      input.power = power
+    },
+    controls(x: number, z: number, jump: boolean, fire: boolean) {
+      input.z = z
+      input.fire = fire
+      input.x = x
+      input.jump = jump
+    },
+    close() {
+      closed = true
+      unsubscribe()
+      invitations('')
+      race = undefined
+      display.message = display.rail = display.runner = display.action = display.aim = display.begin = () => {}
+      sim.close()
+    },
+  }
+}

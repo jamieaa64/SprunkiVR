@@ -1,5 +1,4 @@
-// Only a local address can opt into a direct connection. The public site
-// always uses its relay, even if both players happen to be on the same Wi-Fi.
+// The local development tools distinguish private IPs from public hosts.
 export function localAddress(host) {
   if (host === 'localhost' || host === '[::1]') return true
   const parts = host.split('.')

@@ -189,7 +189,7 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
           i,
           slot,
           p: point(i),
-          v: velocity ? [velocity.vx, velocity.vy, velocity.vz] : undefined,
+          ...(velocity ? { v: [velocity.vx, velocity.vy, velocity.vz] } : {}),
         })
     },
     release(i: number) {

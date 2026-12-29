@@ -6,12 +6,14 @@ Before starting a feature, read [the branch workflow](hosting.md#branch-workflow
 
 ## Start a development server
 
-Install Node.js 22.12 or later and npm. From the repository root, run
+Install Node.js 24.22.1 or later and npm. From the repository root, run
 
 ```sh
 npm ci
 npm run dev
 ```
+
+The Cheetah Vite plugin downloads its matching compiler on first use and generates the match module under `src/game/`. Keep these generated files out of Git. Run `npm run build` for a production build and type check. Set `PURR_TOOLCHAINS` to a writable cache directory if the default cache is unavailable.
 
 Open [the picker](http://127.0.0.1:5173/) and [the dashboard](http://127.0.0.1:5173/__dev/) in separate tabs. Use the port Vite prints if 5173 is busy. Try changing a display name in [the game list](../src/targets.mjs). Check the picker and the matching dashboard page, then undo the edit. Leave the game ID alone. Saved data and release tools use it.
 
@@ -130,7 +132,13 @@ Run `npm run test:rail` for Rail controls, station visits, career and simulated 
 
 Run `npm run test:city:quest` for two complete stereo train rides in the Quest 3 emulator. It checks both eye viewports, all three views, controller and pinch input, turn shading and station stops on the starter loop and in a nine-district city with twelve trains. Set `ARCADE_PREVIEW` to an output directory to save stereo screenshots. The log shows median draws per eye and triangles across both eyes. The measured FPS comes from the host browser. Check the 90 Hz target and ride comfort on a physical Quest.
 
-The relay test requires Docker and the `redis:7` image. It runs two Chrome clients against separate servers with WebRTC disabled. The multiplayer test checks room approval, handoffs, arcade play and a simulated controller. To test the Mac's Wi-Fi addresses, start the tablet and Quest servers, then run
+Build with the [relay variables](hosting.md#multiplayer) unset for the default two-browser tests. Close any loopback signalling service using port 5280. Run the two tests one at a time. They start Cheetah’s temporary loopback signalling service and use Chrome. The multiplayer test checks approval, handoffs, arcade play, Rail saves and a simulated controller. For a live smoke test, run `node tests/relay.mjs --public`. It contacts PurrNet’s shared development relay with two test players and disables direct browser connections.
+
+With no project key, `npm run dev` uses PurrNet’s shared development relay for rooms. The default production build served on loopback uses the local signalling service instead. For manual testing of that build, run `npx purr-relay` in a separate terminal on a trusted network. That service connects browsers directly and can expose their network addresses to each other. Hosted rooms use the relay.
+
+The host approves one guest. Both browsers advance Hop and Blaster from the same starting conditions and confirmed 60 Hz inputs. Their Three.js boards run outside Cheetah’s rollback simulation. Rail takes guest movement, heading and throttle from the same input stream. The host applies them to the current line and sends train, rider and wallet updates through Cheetah. Other activities use game commands and updates. Compare the same activity with a separate checkout of main when checking responsiveness.
+
+To test the Mac's Wi-Fi addresses, configure a relay before building, start the tablet and Quest servers, then run
 
 ```sh
 SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer

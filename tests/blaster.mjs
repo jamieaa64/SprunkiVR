@@ -18,9 +18,35 @@ try {
     const { blaster } = await import('/src/arcade/blaster.ts')
     const { resources } = await import('/src/characters/resources.ts')
     const { profiles } = await import('/src/social/saves.mjs')
-    const { validMessage } = await import('/src/social/protocol.mjs')
+    const { validBoard } = await import('/tests/board-state.mjs')
     const book = profiles()
     const pack = resources('sprunki')
+    // Compare independently simulated boards with different local profile XP.
+    // Only the seed, initial team XP and player inputs are shared.
+    const boards = ['host', 'guest'].map((role, i) => {
+      const profile = profiles()
+      profile.current.album.xp = i * 50
+      const room = { live: true, role, match: { seed: 53942 } }
+      const board = blaster({ book: profile, pack, room, sound() {} }, 'J')
+      board.teamRank(13)
+      board.action('auto', 0)
+      board.action('auto', 1)
+      return board
+    })
+    for (let tick = 0; tick < 2400; tick++) {
+      const a = { x: Math.sin(tick / 60), z: 0, jump: false, fire: false }
+      const b = { ...a, x: 0, z: Math.cos(tick / 90) }
+      const choice = boards[0].pack()[4] === 5 && boards[0].controls()[0][0]
+      for (const board of boards) {
+        if (choice) board.action(choice, 1)
+        board.update(1 / 60, a, b)
+      }
+      const left = boards[0].pack(), right = boards[1].pack()
+      const mismatch = left.findIndex((n, i) => n !== right[i])
+      if (mismatch !== -1) throw Error('Blaster diverged on tick ' + tick + ' at ' + mismatch)
+    }
+    if (!boards[0].pack()[1]) throw Error('Expected at least one hit')
+    for (const board of boards) board.close?.()
     const game = blaster({ book, pack, room: { live: true, role: 'host' }, sound() {} }, 'J')
     const guest = blaster(
       { book: profiles(), pack, room: { live: true, role: 'guest' }, sound() {} },
@@ -46,7 +72,7 @@ try {
         const motion = { ...idle, x: n < 155 ? 1 : 0 }
         game.update(1 / 30, motion, idle)
         const a = game.pack()
-        if (!validMessage({ type: 'arcade', kind: 'frame', data: a }, 'host'))
+        if (!validBoard(a))
           throw Error('frame ' + JSON.stringify(a))
         if (n % 3 === 0) guest.apply(a)
         if (a[4] === 5) {

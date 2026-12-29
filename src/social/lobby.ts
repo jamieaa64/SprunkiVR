@@ -47,12 +47,12 @@ export function lobby(
         book.rename(value)
         edit = ''
       }
-      if (edit === 'join' && multiplayer() && value.length === 8) {
+      if (edit === 'join' && multiplayer() && /^[2-9A-HJ-NP-Z]{6}$/.test(value)) {
         edit = ''
         unlock()
         room.open(book.current.name, value)
       }
-    } else if (/^[a-zA-Z]$/.test(letter)) {
+    } else if (/^[a-zA-Z]$/.test(letter) || (edit === 'join' && /^[2-9]$/.test(letter))) {
       const next = letter.toUpperCase()
       if (edit === 'name') {
         value = next
@@ -63,7 +63,7 @@ export function lobby(
           studio()
           return
         }
-      } else value = (value + next).slice(0, 8)
+      } else value = (value + next).slice(0, 6)
     }
     redraw()
   }
@@ -96,7 +96,7 @@ export function lobby(
       card(
         'entry',
         (prefix.length > 2 ? prefix : value)
-          .padEnd(edit === 'name' ? 1 : 8, '_')
+          .padEnd(edit === 'name' ? 1 : 6, '_')
           .split('')
           .join(prefix ? '' : '  '),
         250,
@@ -105,17 +105,20 @@ export function lobby(
         91,
         mint,
       )
-      for (let i = 0; i < 28; i++) {
-        const letter = i === 26 ? '⌫' : i === 27 ? 'Back' : String.fromCharCode(65 + i)
+      const keys = edit === 'name' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      const columns = edit === 'name' ? 7 : 9
+      const width = Math.floor(1170 / columns)
+      for (let i = 0; i < keys.length + 2; i++) {
+        const letter = keys[i] ?? (i === keys.length ? '⌫' : 'Back')
         card(
           'letter-' + i,
           letter,
-          20 + (i % 7) * 167,
-          247 + Math.floor(i / 7) * 92,
-          150,
+          20 + (i % columns) * width,
+          247 + Math.floor(i / columns) * 92,
+          width - 12,
           76,
-          i > 25 ? pink : cream,
-          () => key(i === 26 ? 'Backspace' : i === 27 ? 'Escape' : letter),
+          i >= keys.length ? pink : cream,
+          () => key(i === keys.length ? 'Backspace' : i > keys.length ? 'Escape' : letter),
           39,
         )
       }
@@ -196,9 +199,7 @@ export function lobby(
           (!book.available
             ? 'Storage unavailable • progress is temporary'
             : multiplayer()
-              ? room.relay
-                ? 'Private relay  •  two players'
-                : 'Direct Wi-Fi  •  play with people you trust'
+              ? room.available ? 'Private room  •  two players' : 'Multiplayer needs a relay on this site'
               : 'Multiplayer is off · Enable in Settings'),
         20,
         443,
@@ -212,6 +213,7 @@ export function lobby(
         card('player-controls', 'Multiplayer settings', 20, 565, 1160, 132, sunny, controls)
         return items
       }
+      if (!room.available) return items
       card('create', 'Create Server', 20, 565, 566, 132, sunny, () => {
         unlock()
         if (multiplayer()) room.open(name)

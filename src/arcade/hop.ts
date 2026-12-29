@@ -67,6 +67,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     saveFailed = false
   const protectedTeam = () => !!(boosts & shield) && !(boosts & spent)
   const rescue = rescueParty(world, { pack, sound, book })
+  let courseSeed = room.match?.seed
   let seed = 0,
     level = 1,
     freed = 0
@@ -257,7 +258,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       record = ((run?.[2] ?? 1) - 1) * levelDistance
     }
     build(
-      nextLevel ? seed : (run?.[1] ?? newSeed()),
+      nextLevel ? seed : (run?.[1] ?? courseSeed ?? newSeed()),
       nextLevel ? level + 1 : (run?.[2] ?? 1),
       run?.[8],
     )
@@ -619,6 +620,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         return
       }
       if (key === 'again') {
+        if (courseSeed) courseSeed = (courseSeed * 48271) % 999999 + 1
         choosing = !pair && ended === 'Try again' && !!book.current.run
         reset(false, choosing ? book.current.run : undefined)
       }

@@ -3,8 +3,8 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
-// Exercise the actual game simulation at a fixed step. Only send ordinary
-// movement and jump inputs to the host. The second world gets network frames.
+// Exercise the actual game simulation at a fixed step. Compare both roles
+// using the same inputs. Local snapshots also let us isolate rare encounters.
 const server = await createServer({ server: { host: '127.0.0.1', port: 5193 } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
@@ -27,14 +27,14 @@ try {
     const { hop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
-    const { validMessage } = await import('/src/social/protocol.mjs')
+    const { validBoard } = await import('/tests/board-state.mjs')
     const { resources, gameCast, preparePacks } = await import('/src/characters/resources.ts')
     await preparePacks(7)
     const { profiles } = await import('/src/social/saves.mjs')
-    const make = (role, key = 'sprunki') => {
+    const make = (role, key = 'sprunki', seed) => {
       const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)
       const book = profiles()
-      const game = hop({ pack, book, sound() {}, room: { live: !!role, role } }, 'E')
+      const game = hop({ pack, book, sound() {}, room: { live: !!role, role, match: seed && { seed } } }, 'E')
       return {
         ...game,
         get sky() {
@@ -61,6 +61,20 @@ try {
         }
       }
     }
+    const boards = ['host', 'guest'].map(role => make(role, 'sprunki', 12883))
+    for (let tick = 0; tick < 1200; tick++) {
+      const a = { x: 1, z: 0, jump: tick % 60 === 0, fire: false }
+      const b = { ...a, jump: tick % 75 === 0 }
+      for (const board of boards) {
+        if (tick === 300 || tick === 330) board.action('pause', 1)
+        if (tick === 600) board.action('again')
+        board.update(1 / 60, a, b)
+      }
+      const left = boards[0].pack(), right = boards[1].pack()
+      const mismatch = left.findIndex((n, i) => n !== right[i])
+      if (mismatch !== -1) throw Error('Hop diverged on tick ' + tick + ' at ' + mismatch)
+    }
+    for (const board of boards) board.close?.()
     const solo = make()
     const host = make('host'),
       guest = make('guest')
@@ -220,7 +234,7 @@ try {
         'side contact before respawn: ' + impact.slice(0, 10),
       )
       if (pair) {
-        const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
+        const valid = (data) => validBoard(data)
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
         bad[impact.length - 6] = levelCount + 1
@@ -279,7 +293,7 @@ try {
         if (f[6] >= flag - 0.17 && f[9] && (!pair || (f[15] >= flag - 0.17 && f[18]))) {
           check(f[1] === healed, 'checkpoint bonus ' + f.slice(0, 20))
           if (pair) {
-            check(validMessage({ type: 'arcade', kind: 'frame', data: f }, 'host'), 'valid heal')
+            check(validBoard(f), 'valid heal')
             guest.apply(f)
             check(guest.pack()[1] === healed, 'guest sees shared lives')
             const cues = [guest.pack().at(-4), guest.pack().at(-2)]
@@ -381,7 +395,7 @@ try {
         states.add(level * 10 + stage)
         if (pair) {
           check(
-            validMessage({ type: 'arcade', kind: 'frame', data: frame }, 'host'),
+            validBoard(frame),
             'valid rescue data',
           )
           guest.apply(frame)
@@ -416,7 +430,7 @@ try {
               check(names(guest) === names(game), 'same visitors')
               const forged = frame.with(-8, frame[0] + 1)
               check(
-                !validMessage({ type: 'arcade', kind: 'frame', data: forged }, 'host'),
+                !validBoard(forged),
                 'future arrival',
               )
             } else if ((level === 4 && game === solo) || (level === 10 && game === mixed)) {

@@ -43,10 +43,10 @@ export function pickups(world: T.Group) {
     reset() {
       for (const p of pool) show(p, 0)
     },
-    drop(at: T.Vector3, night: boolean) {
+    drop(at: T.Vector3, night: boolean, roll?: number) {
       const p = pool.find((p) => !p.type)
       if (!p) return
-      show(p, rollOrb(night))
+      show(p, rollOrb(night, roll))
       p.age = 0
       p.root.position.copy(at).y = 0.24
     },

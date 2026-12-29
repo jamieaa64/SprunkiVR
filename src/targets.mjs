@@ -199,6 +199,7 @@ export function includesAsset(id, file) {
   return (
     ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
     ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
+    (id === 'all' && file === 'licences/cheetah.txt') ||
     file === 'licences/three.txt' ||
     file === 'licences/fredoka.txt' ||
     file === 'band/available' ||

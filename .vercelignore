@@ -19,3 +19,5 @@ scripts/encode-track.mjs
 .playwright-cli/
 *.sb3
 **/*.sb3
+src/game/
+src/purr.generated.d.ts

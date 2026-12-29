@@ -126,12 +126,21 @@ export function blaster(parts: Parts, who: Hero): Game {
   let run = runProgress(),
     bought = false
   const album = book.current.album
-  let rank = level(album.xp),
+  // The host supplies only the XP needed to calculate shared perks.
+  // Local albums keep earning independently from the same confirmed hits.
+  let teamXP = album.xp
+  let seed = room.match?.seed
+  function roll() {
+    if (!seed) return Math.random()
+    seed = (seed * 48271) % 2147483647
+    return seed / 2147483647
+  }
+  let rank = level(teamXP),
     perks = bonuses(rank)
   let award = '',
     awardUntil = 0
   function applyRank(after: number) {
-    if (after <= rank || (pair && room.role === 'guest')) return
+    if (after <= rank) return
     const next = bonuses(after)
     lives += next.lives - perks.lives
     rank = after
@@ -143,7 +152,8 @@ export function blaster(parts: Parts, who: Hero): Game {
     const before = level(album.xp)
     book.collect(card.pack, card.index, night, night ? 2 : 1)
     const after = level(album.xp)
-    applyRank(after)
+    teamXP = pair ? teamXP + (night ? 2 : 1) : album.xp
+    applyRank(level(teamXP))
     if (after > before || time >= awardUntil || rare < 1 + Number(night)) {
       award =
         after > before
@@ -201,7 +211,7 @@ export function blaster(parts: Parts, who: Hero): Game {
     run = runProgress()
     bought = false
     orbs.reset()
-    rank = level(album.xp)
+    rank = level(pair ? teamXP : album.xp)
     perks = bonuses(rank)
     lives = perks.lives
     awardUntil = 0
@@ -229,7 +239,7 @@ export function blaster(parts: Parts, who: Hero): Game {
     }
     earn(i, f.changed)
     if (!f.changed) score++
-    if (!f.changed && Math.random() < 0.35) {
+    if (!f.changed && roll() < 0.35) {
       f.changed = true
       f.hp = f.max
       f.grace = 0.53
@@ -242,7 +252,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       f.root.position.addScaledVector(dir, 0.78).clampLength(0, radius)
       sound(380, 140, 0.26)
     } else {
-      orbs.drop(f.root.position, f.changed)
+      orbs.drop(f.root.position, f.changed, roll())
       launch(f.motion, f.root.position.y, { vx: 1.7 * dir.x, vy: 3.5, vz: 1.7 * dir.z })
       f.life = 0.94
       sound(440, 990, 0.24)
@@ -327,9 +337,15 @@ export function blaster(parts: Parts, who: Hero): Game {
     sky: '#221942',
     title: 'Sprunki Blaster',
     help: 'Everything open lets you choose any attackers and gear. In Progression, spend gold to make friends. Only those still locked attack. Each level earns a skill point (SP) to unlock gear permanently. Pick your boost to continue. Move with WASD or the stick. Tap to aim, or use Auto fire. Follow yellow arrows to distant attackers. Giants have a health bar.',
+    teamRank(xp) {
+      teamXP = xp
+      rank = level(xp)
+      perks = bonuses(rank)
+      lives = perks.lives
+    },
     best: () => score,
     recast: () => {
-      applyRank(level(album.xp))
+      if (!pair) applyRank(level(album.xp))
       if (state === 'ready') kit.reset()
     },
     music(stop = false) {

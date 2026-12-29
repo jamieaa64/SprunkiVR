@@ -1,138 +1,126 @@
-// Spin up an isolated, non-persistent local store. Never use a project database.
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
-import { setTimeout as delay } from 'node:timers/promises'
-import { preview } from 'vite'
-import { WebSocket } from 'ws'
+// Exercise the actual Cheetah browser runtime. The default test uses the bundled
+// loopback signalling service. --public uses PurrNet's shared development relay.
 import assert from 'node:assert/strict'
-import { attachRelay } from '../server/relay.mjs'
-import { database } from '../server/redis.mjs'
-import room from '../api/room.js'
+import { once } from 'node:events'
+import { relayConfig } from '../server/relay-config.mjs'
+import { createServer, preview } from 'vite'
+import { chromium } from 'playwright'
+import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
 
-const headers = Object.fromEntries(
-  JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url))).headers[0].headers.map((h) => [
-    h.key,
-    h.value,
-  ]),
-)
-const servers = []
-async function serve(port) {
-  const server = await preview({
-    configFile: false,
-    preview: { host: '127.0.0.1', port, strictPort: true, headers },
-    plugins: [
-      {
-        name: 'test-hosted-room',
-        configurePreviewServer(s) {
-          s.middlewares.use('/api/room', room)
-          attachRelay(s.httpServer)
-        },
-      },
-    ],
-  })
-  servers.push(server)
-  return server.resolvedUrls.local[0]
+const online = process.argv.includes('--public')
+const browser = await chromium.launch({ channel: 'chrome', args: [
+  '--enable-unsafe-swiftshader', '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+] })
+const failures = []
+const click = (p, id) => p.locator('#' + id).click()
+const wait = (p, id) => p.locator('#' + id).waitFor({ state: 'visible' })
+async function allow(page, setting) {
+  const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
+  for (const digit of String(a + b)) await click(page, 'key-' + digit)
+  await click(page, 'allow-' + setting)
+  await click(page, 'parent-done')
 }
-const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
-delete process.env.REDIS_URL
-let container, db
+let server, relay
 try {
-  const a = await serve(4198),
-    b = await serve(4199)
-  const send = async (base, body) =>
-    fetch(base + 'api/room', {
-      method: 'POST',
-      headers: { origin: new URL(base).origin, 'content-type': 'application/json' },
-      body: JSON.stringify({ relay: true, ...body }),
+  if (online) {
+    process.env.VITE_PURRNET_PROJECT = ''
+    process.env.VITE_PURRNET_RELAY_URL = ''
+    // Use the production connection allowlist. Vite development still needs its
+    // own script and style policy, and a loopback WebSocket for hot reload.
+    const policy = relayConfig({ VITE_PURRNET_PROJECT: 'pk_pub_example' })
+    const connections = policy['Content-Security-Policy'].match(/connect-src [^;]+/)[0]
+    const headers = { 'Content-Security-Policy': connections + ' ws://127.0.0.1:5196' }
+    server = await createServer({ server: { host: '127.0.0.1', port: 5196, strictPort: true, headers } })
+    await server.listen()
+  } else {
+    relay = createRelay({ iceServers: [] })
+    relay.listen(5280, '127.0.0.1')
+    await once(relay, 'listening')
+    server = await preview({ preview: { host: '127.0.0.1', port: 4196, strictPort: true } })
+  }
+  const url = server.resolvedUrls.local[0]
+  const pages = await Promise.all([browser.newPage(), browser.newPage()])
+  const [host, guest] = pages
+  let sockets = 0
+  for (const p of pages) {
+    p.setDefaultTimeout(30000)
+    p.on('pageerror', e => failures.push(e.name))
+    p.on('request', r => {
+      if (/\/api\/(room|relay)\b/.test(r.url())) failures.push('legacy service')
     })
-  const call = async (base, body) => (await send(base, body)).json()
-  const create = { op: 'create', name: 'E' }
-  assert.equal((await send(a, create)).status, 503)
-  container = docker(
-    'run',
-    '--rm',
-    '--pull=never',
-    '-d',
-    '-p',
-    '127.0.0.1::6379',
-    'redis:7',
-    'redis-server',
-    '--save',
-    '',
-    '--appendonly',
-    'no',
-  )
-  assert.match(container, /^[a-f0-9]{64}$/)
-  const addr = docker('port', container, '6379/tcp')
-  assert.match(addr, /^127\.0\.0\.1:\d+$/)
-  process.env.REDIS_URL = 'redis://' + addr
-  for (let i = 0; i < 20 && !db; i++) {
-    await delay(100)
-    try {
-      db = await database()
-    } catch {}
+    p.on('websocket', socket => {
+      const endpoint = new URL(socket.url())
+      if (endpoint.protocol === 'wss:' && endpoint.hostname.endsWith('.purrservers.com')) sockets++
+    })
+    await p.addInitScript(online => {
+      window.bytes = 0
+      const transport = online ? WebSocket : RTCDataChannel
+      const send = transport.prototype.send
+      transport.prototype.send = function(data) {
+        window.bytes += data.byteLength ?? data.length ?? 0
+        return send.call(this, data)
+      }
+      if (online) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
+    }, online)
+    await p.goto(url)
+    await click(p, 'players')
+    await click(p, 'player-controls')
+    await wait(p, 'key-1')
+    await allow(p, 'multiplayer')
+    await click(p, 'rename')
+    await p.keyboard.type(p === host ? 'J' : 'E')
+    await click(p, 'submit-entry')
   }
-  assert.ok(db, 'local store ready')
-  assert.ok((await call(a, { ...create, relay: false })).error)
-  const { code, token } = await call(a, create)
-  assert.ok(code)
-  const join = { op: 'join', name: 'J', code }
-  assert.ok((await call(b, { ...join, offer: 'unwanted' })).error)
-  const guest = await call(b, join)
-  const pending = await call(a, { op: 'check', token, code })
-  assert.deepEqual(Object.keys(pending).sort(), ['name', 'request'])
-  const socket = async (url, secret) => {
-    const ws = new WebSocket(url.replace(/^http/, 'ws') + 'api/relay', { origin: new URL(url).origin })
-    await once(ws, 'open')
-    ws.send(secret)
-    return ws
+  await click(host, 'create')
+  await wait(host, 'room-code')
+  const code = await host.textContent('#room-code')
+  assert.ok(/^[2-9A-HJ-NP-Z]{6}$/.test(code))
+  for (const decision of ['reject', 'accept']) {
+    await click(guest, 'join')
+    await guest.keyboard.type(code)
+    await click(guest, 'submit-entry')
+    await wait(host, 'accept')
+    assert.equal(await guest.locator('#choose-game, #leave-room').count(), 0)
+    await click(host, decision)
+    if (decision === 'reject') {
+      await wait(guest, 'join')
+      assert.match(await guest.textContent('#room-hint'), /rejected/)
+    }
   }
-  const wait = (ws, event) =>
-    once(ws, event, { signal: AbortSignal.timeout(4500) }).then(([value]) => value.toString())
-  assert.equal(await wait(await socket(b, guest.token), 'close'), '1008')
-  const accept = { op: 'accept', code, token, request: pending.request }
-  assert.ok((await call(a, { ...accept, answer: 'unwanted' })).error)
-  assert.equal((await call(a, accept)).status, 'done')
-  assert.deepEqual(await call(b, { op: 'poll', code, token: guest.token }), {
-    status: 'accepted',
-    name: 'E',
-  })
-  const host = await socket(a, token)
-  async function attach() {
-    const ready = wait(host, 'message')
-    const other = await socket(b, guest.token)
-    assert.equal(await wait(other, 'message'), '@ready')
-    assert.equal(await ready, '@ready')
-    const message = wait(host, 'message')
-    other.send('{"type":"clear"}')
-    assert.equal(await message, '{"type":"clear"}')
-    return other
-  }
-  const first = await attach()
-  first.terminate()
-  const second = await attach()
-  const rejected = wait(second, 'close'),
-    left = wait(host, 'close')
-  host.on('message', () => assert.fail('unexpected game packet'))
-  for (let i = 0; i < 3; i++) second.send('{"type":"chat","text":"test"}')
-  assert.equal(await rejected, '1008')
-  assert.equal(await left, '4001')
-  assert.equal(await wait(await socket(b, guest.token), 'close'), '1008')
-  console.log('Hosted approval, relay-only policy, reconnect, validation and revocation passed')
-  const run = spawn(process.execPath, ['tests/multiplayer.mjs'], {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      SPRUNKI_TEST_LAN: '',
-      SPRUNKI_TEST_RELAY: '1',
-      HOST_PREVIEW: a,
-      GUEST_PREVIEW: b,
-    },
-  })
-  assert.equal((await once(run, 'exit'))[0], 0)
+  await wait(guest, 'leave-room')
+  if (online) assert.ok(sockets >= 3)
+  console.log('Host rejected, then approved the guest via ' + (online ? 'PurrRelay' : 'loopback'))
+  await click(host, 'choose-game')
+  await click(host, 'other')
+  await click(host, 'hop')
+  await wait(host, 'key-1')
+  await allow(host, 'phase2')
+  await click(host, 'hero-J')
+  await wait(guest, 'key-1')
+  await allow(guest, 'phase2')
+  for (const p of pages) await wait(p, 'tool-right')
+  const bytes = async () => (await Promise.all(pages.map(p => p.evaluate(() => window.bytes)))).reduce((a,b) => a+b)
+  const before = await bytes()
+  const start = performance.now()
+  await guest.keyboard.down('ArrowRight')
+  await Promise.all(pages.map(p => p.waitForFunction(() => /E [1-9]\d*m/.test(document.querySelector('#score').textContent))))
+  await guest.keyboard.up('ArrowRight')
+  const elapsed = performance.now() - start
+  await host.keyboard.down('ArrowRight')
+  await guest.waitForFunction(() => /J [1-9]\d*m/.test(document.querySelector('#score').textContent))
+  await host.keyboard.up('ArrowRight')
+  await guest.waitForTimeout(1600)
+  console.log('First metre on both screens (ms)', Math.round(elapsed), 'combined bytes sent', await bytes() - before)
+  await click(guest, 'tool-pause')
+  for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+  assert.equal(await host.innerText('#score'), await guest.innerText('#score'))
+  await guest.close()
+  await wait(host, 'create')
+  assert.deepEqual(failures, [])
+  console.log('Shared Hop movement, pause and recovery after disconnect passed')
 } finally {
-  if (db?.isOpen) db.destroy()
-  if (container) docker('stop', container)
-  await Promise.all(servers.map((s) => s.close()))
+  await browser.close()
+  relay?.close()
+  await server?.close()
 }

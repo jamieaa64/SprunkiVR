@@ -52,7 +52,7 @@ test('only exact configured public sites bypass the guard', async () => {
   )
   assert.equal((await get(dev + '/', '', {})).status, 503)
   assert.equal((await get('https://staging.sprunkivr.org/', '', {})).status, 503)
-  assert.equal((await get('https://staging.sprunkivr.org/api/room')).status, 401)
+  assert.equal((await get('https://staging.sprunkivr.org/assets/match.wasm')).status, 401)
   assert.equal(
     (
       await get('https://branch.vercel.app/', '', {
@@ -66,9 +66,9 @@ test('only exact configured public sites bypass the guard', async () => {
   const prompt = await get(dev + path)
   assert.match(await prompt.text(), /type="password"/)
   assert.match(prompt.headers.get('cache-control'), /no-store/)
-  for (const asset of ['/assets/game.js', '/api/relay', '/api/room', '/index.html'])
+  for (const asset of ['/assets/game.js', '/assets/session.js', '/assets/match.wasm', '/index.html'])
     assert.equal((await get(dev + asset)).status, 401)
-  assert.equal((await get('https://branch.vercel.app/api/room')).status, 401)
+  assert.equal((await get('https://branch.vercel.app/assets/match.wasm')).status, 401)
 })
 for (const ref of ['staging', 'codex/city-rail', 'never-seen-before', undefined]) {
   test(`the first ${ref} preview stays closed until Vercel attaches Preview settings`, async () => {
@@ -76,7 +76,7 @@ for (const ref of ['staging', 'codex/city-rail', 'never-seen-before', undefined]
     const url = 'https://branch-preview.vercel.app/'
     assert.equal((await get(url, '', branch)).status, 503)
     assert.equal((await get(url + 'assets/game.js', '', branch)).status, 503)
-    assert.equal((await get(url + 'api/room', '', { ...env, ...branch })).status, 401)
+    assert.equal((await get(url + 'assets/match.wasm', '', { ...env, ...branch })).status, 401)
     assert.equal((await get(url, '', { ...env, ...branch })).headers.get('location'), path)
     assert.equal((await get(url, '', { ...branch, VERCEL_ENV: 'production' })).status, 503)
   })
@@ -115,12 +115,12 @@ test('cookie is signed, expires, and only works on one host with current secrets
   assert.match(header, /Path=\/; HttpOnly; Secure; SameSite=Lax/)
   const token = header.split(';')[0]
   assert.ok(!token.includes(env.SPRUNKI_PREVIEW_PASSWORD))
-  assert.equal(await get(dev + '/api/room', token), undefined)
-  assert.equal((await get(dev + '/api/room', token + 'x')).status, 401)
-  assert.equal((await get('https://branch.vercel.app/api/room', token)).status, 401)
+  assert.equal(await get(dev + '/assets/match.wasm', token), undefined)
+  assert.equal((await get(dev + '/assets/match.wasm', token + 'x')).status, 401)
+  assert.equal((await get('https://branch.vercel.app/assets/match.wasm', token)).status, 401)
   assert.equal(
     (
-      await get(dev + '/api/room', token, {
+      await get(dev + '/assets/match.wasm', token, {
         ...env,
         SPRUNKI_PREVIEW_PASSWORD: env.SPRUNKI_PREVIEW_PASSWORD.slice(1),
       })
@@ -128,5 +128,5 @@ test('cookie is signed, expires, and only works on one host with current secrets
     401,
   )
   t.mock.timers.tick(7 * 86400 * 1000)
-  assert.equal((await get(dev + '/api/room', token)).status, 401)
+  assert.equal((await get(dev + '/assets/match.wasm', token)).status, 401)
 })

@@ -398,7 +398,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
         ? platform!.duo(platform!.hop(parts, first), room)
-        : shooter!.duo(shooter!.blaster(parts, first), room)
+        : shooter!.duo(shooter!.blaster(parts, first), room, book.current.album.xp)
     } else {
       game =
         m === 'city'
