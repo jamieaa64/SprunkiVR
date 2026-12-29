@@ -1,4 +1,5 @@
 import { frameStats } from '../dev/frame-stats.mjs'
+import { levelCount, rescueLimit } from '../src/arcade/hop-course.mjs'
 import { gameAssets } from './game-assets.mjs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -19,7 +20,7 @@ const instrument = {
     return code.replace(
       marker,
       `
-      window.__performanceProbe = { renderer, band }
+      window.__performanceProbe = { renderer, band, book }
       ` + marker,
     )
   },
@@ -89,6 +90,22 @@ try {
       return Math.round(performance.now() - start)
     }
     window.startup = window.ready('#vanilla', 0)
+    // Observe the actual destination in the render loop. Include the next
+    // two intervals so work in the first draw is visible in the timings.
+    window.transition = async ({ line, destination, start }) => {
+      for (;;) {
+        await frame()
+        const score = document.getElementById('score').textContent
+        if (score.includes(destination) &&
+            (!line || document.getElementById('rail-hud').dataset.line === line)) break
+        if (performance.now() - start > 20000)
+          throw Error('Waiting for ' + destination + ', saw ' + score)
+      }
+      await frame()
+      await frame()
+      cancelAnimationFrame(capture)
+      return entry
+    }
     const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
     window.cadence = async () => {
       const gaps = []
@@ -247,6 +264,58 @@ try {
       if (id === 'dino') await sample('launcher', back)
     }
   }
+  // Keep transition requests, checkpoint writes and extra visits out of
+  // the ten-round resource and entry samples above.
+  const transitions = []
+  async function measure(pass, id, destination, line, button) {
+    emit({ progress: 'Transition ' + pass + ' of 2 · ' + id })
+    const start = await page.evaluate(async button => {
+      const start = await window.begin()
+      if (button) document.getElementById(button).click()
+      return start
+    }, button)
+    if (!button) await page.keyboard.down('ArrowRight')
+    const times = await page.evaluate(options => window.transition(options), { line, destination, start })
+    if (!button) await page.keyboard.up('ArrowRight')
+    const row = {
+      id, pass, frames: times.length, ...frameStats(times, interval),
+      handoff: frameStats(times.slice(-4), interval).worst,
+    }
+    transitions.push(row)
+    emit({ transition: row })
+  }
+  await click('other')
+  await open('rail', 'J')
+  for (const pass of [1, 2]) {
+    for (const [id, line, stop, destination] of [
+      ['underground', 'Underground · Cavern Line', 1, 'Museum'],
+      ['metro', 'City Metro', 2, 'Rainbow Towers'],
+      ['skyrail', 'Skyrail', 4, 'Cloud Tower'],
+      ['valley', 'Valley Line', 0, 'Sprunki Central'],
+    ]) {
+      for (const key of ['line', 'stations', 'tab-' + id])
+        await page.click('#tool-' + key)
+      await page.waitForSelector('#tool-' + id + stop)
+      await measure(pass, id, destination, line, 'tool-' + id + stop)
+    }
+  }
+  await home()
+  // Last Act 2 with another world to visit. Restore an open portal at
+  // flag three, then let the real parade, idle work and saves run normally.
+  const level = 12
+  const history = Array.from({ length: levelCount - 1 }, (_, i) =>
+    i >= level - 1 ? 0 : i % 2 ? 63 : 127)
+  const run = [2, 27, level, 3, 10, 0, rescueLimit(level - 1), 0, 127, 0, ...history, 0]
+  for (const pass of [1, 2]) {
+    if (!await page.evaluate(run => window.__performanceProbe.book.saveHop(run), run))
+      throw Error('Invalid Hop checkpoint')
+    await open('hop', 'J')
+    await page.click('#tool-continue')
+    await measure(pass, 'reunion', rescueLimit(level) + ' rescued')
+    await measure(pass, 'next-act', 'Robot Works · Act 1')
+    await home()
+  }
+  if (errors.length) throw Error(errors.join('\n'))
   const after = await revision()
   if (source.commit !== after.commit || source.branch !== after.branch)
     throw Error('Branch changed during run')
@@ -260,6 +329,7 @@ try {
       interval,
       chrome: browser.version(),
       samples,
+      transitions,
     },
   })
 } finally {

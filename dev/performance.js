@@ -3,6 +3,14 @@ import { targets } from '../src/targets.mjs'
 const median = (numbers) => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)]
 const ms = (value) => value + ' ms'
 const name = (id) => targets[id]?.name ?? 'Picker'
+const moves = {
+  underground: 'Rail · Underground',
+  metro: 'Rail · City Metro',
+  skyrail: 'Rail · Skyrail',
+  valley: 'Rail · Valley Line',
+  reunion: 'Hop · Friends Meadow',
+  'next-act': 'Hop · Robot Works',
+}
 
 export function performanceTab({ api, fail, element, byId, sourceLabel, date, size, writable }) {
   const run = byId('run-tests'),
@@ -98,6 +106,20 @@ export function performanceTab({ api, fail, element, byId, sourceLabel, date, si
         report.interval.toFixed(1) + ' ms interval. Entry includes loading. Play samples 30 frames per visit. ' +
         'Chrome callback gaps can include other work on this computer. Check the headset separately.'
       : 'This earlier report recorded typical frames only.'
+    const transitions = report.transitions ?? []
+    byId('transitions').hidden = !transitions.length
+    table(
+      'transition-gaps',
+      ['Destination', 'First peak', 'First arrival', 'Repeat peak', 'Repeat arrival', 'Misses'],
+      transitions.filter(row => row.pass === 1).map(first => {
+        const repeat = transitions.find(row => row.id === first.id && row.pass === 2)
+        return [
+          moves[first.id] ?? first.id,
+          ms(first.worst), ms(first.handoff), ms(repeat.worst), ms(repeat.handoff),
+          first.missed + repeat.missed,
+        ]
+      }),
+    )
     table(
       'breakdown',
       ['Game', 'First', 'Return', 'Download', 'Requests', 'Draws', 'Triangles', 'Music'],

@@ -59,7 +59,7 @@
         <h1>Performance</h1>
         <button class="primary" id="run-tests" disabled>Run performance tests</button>
       </div>
-      <p>Ten rounds through the benchmark games in a fresh local Chrome profile. Your saves and release ZIPs stay untouched.</p>
+      <p>Ten rounds through the benchmark games, then two passes through Rail and Hop transitions in a fresh local Chrome profile. Your saves and release ZIPs stay untouched.</p>
       <div id="test-status" role="status"></div>
       <div id="results" hidden>
         <div class="row">
@@ -77,6 +77,12 @@
           <p>Compare the longest pause while opening a game with the longest frame during play.</p>
           <div class="table-wrap" id="frame-gaps"></div>
           <small id="frame-note"></small>
+        </article>
+        <article id="transitions" hidden>
+          <h2>Mid-game transitions</h2>
+          <p>Each pass switches Rail lines or walks through a Hop portal. Compare the longest frame gap during the whole move with the peak around arrival.</p>
+          <div class="table-wrap" id="transition-gaps"></div>
+          <small>Arrival covers up to four frame intervals ending two frames after the destination appears. Estimated misses cover both passes of the whole move.</small>
         </article>
         <article>
           <h2>Game breakdown</h2>

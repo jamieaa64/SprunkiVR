@@ -66,6 +66,10 @@ The first sample measures navigation to two frames after the picker appears. Eac
 
 **Frame timing** separates game entry from a 30-frame sample during play at 1280 × 720 with a 0.5 device scale. Compare the longest callback gap across visits with the median frame interval. Entry begins just before selection and ends two frames after the game appears. Chrome estimates missed refreshes by comparing each gap with the median of 21 idle picker intervals, rounding to the nearest refresh and counting any extra intervals. Totals cover all visits. A dash means an older report did not record that measure. These estimates cannot identify compositor drops or predict headset frame rates.
 
+**Mid-game transitions** runs after the ten rounds, keeping the earlier samples comparable. Rail visits Museum, Rainbow Towers, Cloud Tower and Sprunki Central twice in the same Free Play session. Hop loads a temporary Neon Circuit checkpoint twice, walks through the portal to meet 78 rescued friends and crosses Friends Meadow to Robot Works. Each pass starts from the same checkpoint in a new visit to Hop.
+
+The peak covers the whole move from station selection or walking right through two frames after arrival. The arrival column narrows that to the last four intervals, or all intervals for a quicker switch. Misses are estimates across both passes. A high peak with a low arrival value points to a pause earlier in the move. Older reports omit this table.
+
 **Back at the picker** shows JavaScript heap, buffer storage and listener counts alongside graphics and audio resources. Buffer storage includes memory used by array buffers and external strings. Music counts unique decoded loop buffers in the cache and active voices as 32-bit samples. The picker heap is sampled after requesting garbage collection. The stage, shared assets and loaded code can stay resident. Look for growth across repeated rounds. These counts cannot measure total GPU or audio memory or establish performance on Quest. Repeat runs under similar load and check actual headset behaviour separately.
 
 ## Maintenance

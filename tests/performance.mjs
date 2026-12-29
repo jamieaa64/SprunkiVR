@@ -26,7 +26,7 @@ try {
   const { reports, error } = await (await fetch(url + 'performance')).json()
   assert.equal(error, '')
   assert.equal(reports.length, 1)
-  const { samples, cycles, interval } = reports[0]
+  const { samples, cycles, interval, transitions } = reports[0]
   assert.ok(interval > 0)
   assert.equal(cycles, 10)
   const returns = samples.filter((s) => s.id === 'launcher')
@@ -54,8 +54,29 @@ try {
     assert.ok(games.every((row) => row.draws > 0 && row.triangles > 0 && row.ms > 0))
     assert.ok(games.find((row) => row.id === 'dino').pcm > 0)
   }
+  assert.equal(transitions.length, 12)
+  for (const pass of [1, 2]) {
+    const rows = transitions.filter(row => row.pass === pass)
+    assert.deepEqual(rows.map(row => row.id),
+      ['underground', 'metro', 'skyrail', 'valley', 'reunion', 'next-act'])
+    for (const row of rows) {
+      assert.ok(row.frames >= 3 && row.worst >= row.handoff && row.handoff > 0)
+      assert.ok(Number.isInteger(row.missed) && row.missed >= 0)
+    }
+  }
   await page.reload()
   await page.waitForSelector('#results')
+  await page.waitForSelector('#transitions')
+  assert.equal(await page.locator('#transition-gaps tr').count(), 7)
+  for (const [index, first] of transitions.filter(row => row.pass === 1).entries()) {
+    const repeat = transitions.find(row => row.id === first.id && row.pass === 2)
+    const cells = page.locator('#transition-gaps tr').nth(index + 1)
+    assert.deepEqual(await cells.locator('td').allTextContents(), [
+      first.worst + ' ms', first.handoff + ' ms', repeat.worst + ' ms', repeat.handoff + ' ms',
+      String(first.missed + repeat.missed),
+    ])
+  }
+  console.table(transitions)
   assert.equal(await page.locator('#breakdown tr').count(), 10)
   assert.equal(await page.locator('#frame-gaps tr').count(), 10)
   assert.ok(!(await page.innerText('#frame-gaps')).includes('—'))
@@ -66,6 +87,7 @@ try {
   // Earlier reports have medians but no peak intervals or buffer data.
   const legacy = structuredClone(reports[0])
   delete legacy.interval
+  delete legacy.transitions
   for (const row of legacy.samples) {
     for (const key of ['worst', 'missed', 'entryWorst', 'entryMissed', 'backing', 'listeners'])
       delete row[key]
@@ -75,6 +97,7 @@ try {
   )
   await page.reload()
   await page.waitForSelector('#frame-gaps td')
+  assert.ok(await page.isHidden('#transitions'))
   assert.match(await page.innerText('#frame-gaps'), /—/)
   assert.match(await page.innerText('#frame-note'), /earlier report/)
   assert.doesNotMatch(await page.innerText('#results'), /undefined|NaN/)
