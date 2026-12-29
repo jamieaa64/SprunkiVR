@@ -1208,6 +1208,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
         hz = 0,
         step = 0,
         stride = 0,
+        forward = 0,
         spread = 0,
         lift = 0,
         roll = 0,
@@ -1234,8 +1235,15 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
     for (const { s, hand, shoe, wear } of limbs) {
       hand.visible = shoe.visible = !motion?.coveredLimbs
       const swing = s * step
-      shoe.position.set(s * 0.071, 0.037 + Math.max(0, swing) * stride, 0.023 + swing * stride + forward)
-      shoe.rotation.x = -swing * 0.43
+      const heel = Math.max(0, s * (motion?.heel ?? 0))
+      const tilt = heel * 0.96
+      // Pivot about the toe of the supporting shoe while the other sole slides flat.
+      shoe.position.set(
+        s * (0.071 + (motion?.stance ?? 0)),
+        0.037 + Math.max(0, swing) * stride + 0.086 * sin(tilt),
+        0.023 + swing * stride + forward + s * (motion?.slide ?? 0) + 0.086 * (1 - cos(tilt)),
+      )
+      shoe.rotation.x = tilt - swing * 0.43
       hand.position.set(
         s * (0.188 + spread),
         0.236 + lift + 0.012 * b * (1 - e) + 0.139 * roll * s,
@@ -1285,6 +1293,7 @@ export function puppet(parent: T.Group, id: Star | 'simon') {
           waveOffset.set(s * 0.036 + 0.028 * scrub, 0.284 + 0.019 * s * scrub, 0.254 + s * 0.027),
           wash,
         )
+      hand.rotation.x = s < 0 ? motion?.leftPalm ?? 0 : motion?.rightPalm ?? 0
       hand.rotation.z = s * (0.54 + lift * 2) + swing
       wear(cmd, p, e)
     }

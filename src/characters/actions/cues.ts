@@ -2,6 +2,13 @@ import { flushTime } from './bathroom'
 import {
   clips,
   golf,
+  glide,
+  jacks,
+  chess,
+  party,
+  unicornVisit,
+  popcornBites,
+  rocketLaunch,
   melody,
   heartbeats,
   lapTimes,
@@ -31,7 +38,84 @@ function beats(name: string, ...notes: [number, number, number, number?][]): Tun
   return notes.map(([p, from, to, length = 0.16]) => [p * seconds, from, to, length])
 }
 const bars = [392, 440, 523, 587, 659, 784]
+const movieTune = (theme: Tune): Tune => {
+  const crunches = popcornBites.flatMap((at): Tune => [
+    [at, 430, 100, 0.055],
+    [at + 0.105, 280, 85, 0.08],
+  ])
+  return [...theme, ...crunches].sort((a, b) => a[0] - b[0])
+}
+// Original percussion and rising melody. Add a new layer with each entrance.
+const partyTune: Tune = []
+const danceNotes = [392, 523, 587, 622, 784, 698, 587, 523]
+for (let i = 0; i < 16; i++) {
+  const at = party.start + i * party.beat
+  const hz = danceNotes[i % 8]
+  partyTune.push([at, i % 2 ? 220 : 145, 66, 0.108])
+  if (i > 2) partyTune.push([at + 0.022, hz, hz * 1.06, 0.212])
+  if (i > 6) partyTune.push([at + party.beat / 2, 830, 340, 0.062])
+  if (i > 10) partyTune.push([at + party.beat * 0.71, hz * 1.5, hz * 1.5, 0.086])
+}
 export const tunes: Record<string, Tune> = {
+  moonwalk: Array.from({ length: glide.count }, (_, i): Tune => {
+    const at = glide.start + i * glide.step
+    return [[at, 164, 98, 0.15], [at + 0.34, 392, 330, 0.088]]
+  }).flat(),
+  'jumping jacks': Array.from({ length: jacks.count }, (_, i): Tune => {
+    const at = jacks.start + i * jacks.step
+    return [[at, 240, 485 + 53 * i, 0.179], [at + 0.48, 271, 137, 0.127]]
+  }).flat(),
+  play: [
+    [1.21, 340, 626, 0.18], [1.87, 340, 626, 0.18],
+    [2.6, 493, 493, 0.09], [3.08, 659, 659, 0.09], [3.58, 493, 493, 0.09],
+    [4.12, 659, 659, 0.09], [4.66, 340, 940, 0.32], [5.5, 784, 523, 0.26],
+  ],
+  'play chess': [
+    [chess.pick, 340, 540, 0.11], [chess.place, 350, 122, 0.088],
+    [chess.topple + 0.38, 245, 70, 0.114], [5.34, 523, 523, 0.18],
+    [5.52, 659, 659, 0.18], [5.7, 784, 1046, 0.33],
+  ],
+  Macarena: [...partyTune, [party.transform, 330, 1175, 0.47], [party.treat, 1046, 1568, 0.36]],
+  unicorn: [
+    [0.22, 440, 660, 0.22],
+    [0.48, 660, 880, 0.24],
+    ...[523, 659, 784, 1047, 1319, 1568, 1319, 1047].map(
+      (hz, i): Tune[number] => [unicornVisit.spin + i * 0.22, hz, hz * 1.02, 0.19],
+    ),
+    [unicornVisit.land, 440, 330, 0.13],
+    ...unicornVisit.pats.map((at): Tune[number] => [at, 587, 784, 0.2]),
+    [unicornVisit.fly, 523, 659, 0.18],
+    [unicornVisit.fly + 0.22, 659, 784, 0.22],
+    [unicornVisit.fly + 0.47, 784, 1047, 0.22],
+    [unicornVisit.fly + 0.73, 1047, 1568, 0.4],
+  ],
+  'Watch TV': movieTune([
+    [0.94, 205, 735, 0.12],
+    [1.28, 392, 784, 0.2],
+    [2.85, 415, 830, 0.2],
+    [4.42, 494, 988, 0.2],
+    [5.66, 495, 1080, 0.18],
+  ]),
+  'go to the cinema': movieTune([
+    [0.6, 196, 196, 0.26],
+    [0.86, 294, 294, 0.26],
+    [1.12, 392, 392, 0.48],
+    [rocketLaunch, 90, 875, 0.63],
+    [5.68, 690, 1035, 0.22],
+  ]),
+  'Christmas TV': movieTune([
+    [1, 784, 784, 0.22],
+    [1.32, 784, 784, 0.22],
+    [1.64, 784, 784, 0.4],
+    [2.6, 784, 784, 0.22],
+    [2.92, 784, 784, 0.22],
+    [3.24, 784, 784, 0.4],
+    [4.2, 784, 784, 0.26],
+    [4.52, 932, 932, 0.26],
+    [4.84, 622, 622, 0.26],
+    [5.16, 698, 698, 0.26],
+    [5.48, 784, 784, 0.44],
+  ]),
   'play golf': [
     [golf.hit - 0.22, 110, 580, 0.22],
     [golf.hit, 1320, 350, 0.09],
@@ -346,8 +430,8 @@ export const tunes: Record<string, Tune> = {
     [0.54, 988, 988],
     [0.6, 1319, 1319, 0.36],
   ),
-  play: melody.map(({ bar, at }) => [
-    at * clips.get('play')!.duration,
+  'play music': melody.map(({ bar, at }) => [
+    at * clips.get('play music')!.duration,
     bars[bar],
     bars[bar],
     0.235,
