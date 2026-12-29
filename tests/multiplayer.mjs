@@ -38,7 +38,7 @@ const railSave = p => p.evaluate(() => {
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
 })
 const host = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
-const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const guest = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
 const click = (p, id) => p.locator('#' + id).click()
 const wait = (p, selector) => p.locator(selector).first().waitFor({ state: 'visible' })
 const status = (p, pattern) =>
@@ -101,9 +101,7 @@ try {
     }, p === host ? hostCareer : guestCareer)
     await p.goto(
       lan
-        ? p === host
-          ? 'https://' + lan + ':4443/'
-          : 'http://' + lan + ':4173/'
+        ? 'https://' + lan + ':4443/'
         : hosted
           ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW)
           : server.resolvedUrls.local[0],
@@ -154,7 +152,7 @@ try {
   assert.match(await guest.textContent('#room-title'), /Host J.*Guest E \(you\)/)
   console.log(
     'Private request, reject, second request and approved ' +
-      (hosted || lan ? 'Cheetah relay' : 'Cheetah loopback') +
+      (hosted ? 'Cheetah relay' : lan ? 'Cheetah LAN' : 'Cheetah loopback') +
       ' session passed',
   )
   await click(host, 'choose-game')

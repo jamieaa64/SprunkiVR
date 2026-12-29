@@ -2,6 +2,7 @@
 // loopback signalling service. --public uses PurrNet's shared development relay.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { questRelay } from '../src/social/transport.mjs'
 import { relayConfig } from '../server/relay-config.mjs'
 import { createServer, preview } from 'vite'
 import { chromium } from 'playwright'
@@ -10,6 +11,9 @@ import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
 const online = process.argv.includes('--public')
 const baseline = process.env.SPRUNKI_BASELINE_ROOT
 const stress = process.argv.includes('--stress')
+const lan = process.env.SPRUNKI_TEST_LAN
+const local = lan && new URL('https://' + lan + ':4443/')
+if (local) assert.ok(!baseline && !online && local.hostname === lan && questRelay(local))
 assert.ok(!online || (!baseline && !stress), 'Run comparison tests only on loopback')
 const browser = await chromium.launch({ channel: 'chrome', args: [
   '--enable-unsafe-swiftshader', '--disable-background-timer-throttling',
@@ -38,14 +42,14 @@ try {
     const headers = { 'Content-Security-Policy': connections + ' ws://127.0.0.1:5196' }
     server = await createServer({ server: { host: '127.0.0.1', port: 5196, strictPort: true, headers } })
     await server.listen()
-  } else {
+  } else if (!local) {
     relay = createRelay({ iceServers: [] })
     relay.listen(5280, '127.0.0.1')
     await once(relay, 'listening')
     server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
   }
-  const url = server.resolvedUrls.local[0]
-  const pages = await Promise.all([browser.newPage(), browser.newPage()])
+  const url = local ? local.href : server.resolvedUrls.local[0]
+  const pages = await Promise.all([0, 1].map(() => browser.newPage({ ignoreHTTPSErrors: !!local })))
   const [host, guest] = pages
   let sockets = 0
   for (const p of pages) {
@@ -54,11 +58,26 @@ try {
     p.on('request', r => {
       if (!baseline && /\/api\/(room|relay)\b/.test(r.url())) failures.push('legacy service')
     })
+    if (local) await p.route('**/*', route => {
+      if (new URL(route.request().url()).origin === local.origin) return route.continue()
+      failures.push('unexpected external request')
+      return route.abort()
+    })
     p.on('websocket', socket => {
       const endpoint = new URL(socket.url())
-      if (endpoint.protocol === 'wss:' && endpoint.hostname.endsWith('.purrservers.com')) sockets++
+      if (local && endpoint.href === questRelay(local)) sockets++
+      if (local && endpoint.host !== local.host) failures.push('external WebSocket')
+      if (!local && endpoint.protocol === 'wss:' && endpoint.hostname.endsWith('.purrservers.com')) sockets++
     })
-    await p.addInitScript(({ online, stress }) => {
+    await p.addInitScript(({ online, stress, lan }) => {
+      if (lan) {
+        window.RTCPeerConnection = class extends RTCPeerConnection {
+          constructor(config) {
+            if (config?.iceServers?.length) throw Error('Unexpected ICE server on LAN')
+            super(config)
+          }
+        }
+      }
       window.bytes = window.framesSeen = window.delay = 0
       if (stress) {
         // Inspect actual Three.js poses without exposing a debug API in the game.
@@ -96,7 +115,7 @@ try {
         return send.call(this, data)
       }
       if (online) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
-    }, { online, stress })
+    }, { online, stress, lan: !!local })
     await p.goto(url)
     await click(p, 'players')
     await click(p, 'player-controls')
@@ -123,8 +142,8 @@ try {
     }
   }
   await wait(guest, 'leave-room')
-  if (online) assert.ok(sockets >= 3)
-  console.log('Host rejected, then approved the guest via ' + (online ? 'PurrRelay' : 'loopback'))
+  if (online || local) assert.ok(sockets >= 3)
+  console.log('Host rejected, then approved the guest via ' + (online ? 'PurrRelay' : local ? 'Quest HTTPS' : 'loopback'))
   await click(host, 'choose-game')
   await click(host, 'other')
   await click(host, 'hop')

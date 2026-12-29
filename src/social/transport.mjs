@@ -7,6 +7,14 @@ export function localAddress(host) {
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
 }
 
+// Only the private HTTPS server started by the Quest scripts can offer
+// direct browser play. Public deployments never probe a user's network.
+export function questRelay({ protocol, hostname, port }) {
+  if (protocol !== 'https:' || port !== '4443' || !localAddress(hostname) ||
+      !/^\d+\./.test(hostname) || hostname.startsWith('127.')) return
+  return 'wss://' + hostname + ':' + port + '/local-room'
+}
+
 // The dashboard has a narrower address list than multiplayer. Match only
 // literal IPv4 addresses, never a domain that happens to start with one.
 export function dashboardAddress(host) {

@@ -4,7 +4,14 @@ import { initial, profiles, validMix, unpackTown } from '../src/social/saves.mjs
 import { cast } from '../src/characters/catalog.mjs'
 import { field, home, slots } from '../src/mix.mjs'
 import { town } from '../src/arcade/town.mjs'
-import { localAddress } from '../src/social/transport.mjs'
+import { localAddress, questRelay } from '../src/social/transport.mjs'
+
+test('local rooms stay on the private Quest HTTPS address', () => {
+  assert.equal(questRelay(new URL('https://10.0.0.8:4443/')), 'wss://10.0.0.8:4443/local-room')
+  for (const origin of ['http://10.0.0.8:4443', 'https://10.0.0.8:4173', 'https://127.0.0.1:4443',
+    'https://games.example.org:4443', 'https://10.0.0.8.example.org:4443', 'https://198.51.100.1:4443'])
+    assert.equal(questRelay(new URL(origin)), undefined)
+})
 
 test('only loopback and private IPv4 are local addresses', () => {
   for (const port of ['4173', '4443', '5173'])

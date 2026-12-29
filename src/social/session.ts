@@ -3,6 +3,7 @@ import { Simulation } from '@purrnet/three'
 import { Ray, type Scene } from 'three'
 import { game } from '../game/game.js'
 import { sharedButton } from './protocol.mjs'
+import { questRelay } from './transport.mjs'
 import { invitations } from './approval'
 import { display, Player, RunInput } from './match'
 import type { Game } from '../arcade/common'
@@ -22,7 +23,8 @@ export async function start(scene: Scene, name: string, invite: string | undefin
   const projectKey = import.meta.env.VITE_PURRNET_PROJECT?.trim()
   const configured = import.meta.env.VITE_PURRNET_RELAY_URL?.trim()
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-  const relay = configured || (!projectKey && loopback && !import.meta.env.DEV ? 'ws://127.0.0.1:5280' : undefined)
+  const local = !projectKey && !configured ? questRelay(location) : undefined
+  const relay = configured || local || (!projectKey && loopback && !import.meta.env.DEV ? 'ws://127.0.0.1:5280' : undefined)
   if (!relay && !projectKey && !import.meta.env.DEV) throw Error('Multiplayer is not configured')
   if (configured && new URL(configured).protocol !== 'https:') throw Error('Expected an HTTPS relay directory')
   invitations(name, host ? hooks.approve : undefined)

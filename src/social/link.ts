@@ -1,4 +1,5 @@
 import type { Scene } from 'three'
+import { questRelay } from './transport.mjs'
 import { receiver, validMessage, maxPacket } from './protocol.mjs'
 
 export type Message = { type: string; [k: string]: unknown }
@@ -110,7 +111,7 @@ export function link(scene: Scene, events: {
   if (!__ITCH__) window.addEventListener('pagehide', () => leave())
   return {
     open, decide, leave, send,
-    available: !__ITCH__ && (import.meta.env.DEV ||
+    available: !__ITCH__ && (import.meta.env.DEV || !!questRelay(location) ||
       !!import.meta.env.VITE_PURRNET_PROJECT?.trim() || !!import.meta.env.VITE_PURRNET_RELAY_URL?.trim() ||
       ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)),
     frame() {

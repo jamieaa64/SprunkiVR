@@ -152,11 +152,13 @@ node tests/relay.mjs --stress
 
 Each run uses two disposable Chrome profiles. It alternates movement for 30 seconds on loopback and repeats with 60 ms of added send delay, up to 30 ms of jitter and occasional stalls. Compare frame callbacks, renderer task time, outgoing payload bytes and time until both players see Pause take effect. These measurements exclude network headers, GPU time and real Wi-Fi conditions.
 
-To test the Mac's Wi-Fi addresses, configure a relay before building, start the tablet and Quest servers, then run
+To test [local rooms](quest.md) over Wi-Fi, leave the relay variables unset and start `npm run quest`. In a second terminal, use the Mac's private IPv4 address. Both players use the same HTTPS server on port 4443. The relay check blocks external web requests and verifies local signalling.
 
 ```sh
+SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:relay
 SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer
-node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"
 ```
+
+To check the separate HTTP tablet site, start the tablet server and run `node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"`.
 
 These tests drive a browser on the Mac. Check touch gestures on a tablet and tracking on a headset before reporting device results.

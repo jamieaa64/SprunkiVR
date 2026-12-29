@@ -8,6 +8,8 @@ To try a local build, connect the computer and headset to the same trusted netwo
 
 [Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest and live editing commands use OpenSSL to create a self-signed certificate for the computer’s private IPv4 address. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
 
+For [two players](playing.md#play-together) on trusted Wi-Fi, leave both relay variables unset and open the same printed HTTPS address on both devices. The game and Cheetah room setup share port 4443. The browsers then exchange game traffic directly over WebRTC, which can reveal their network addresses to one another. No router port forwarding is needed. Guest Wi-Fi with device isolation may block play. The optional bookmark below needs internet access for the redirect. Use the printed address directly for offline testing after the build.
+
 Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
 
 ### Switching between local builds

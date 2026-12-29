@@ -4,6 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, preview } from 'vite'
+import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
+import { localAddress, questRelay } from '../src/social/transport.mjs'
 
 // Bind to a single private interface. On a Mac, en0 is usually Wi-Fi.
 const interfaces = networkInterfaces()
@@ -54,5 +56,20 @@ const network = { host, port, strictPort: true, https }
 const server = dev
   ? await (await createServer({ server: network })).listen()
   : await preview({ preview: network })
+// The existing HTTPS socket also handles Cheetah introductions. There is
+// no separate listening port and Vite retains its own live reload socket.
+const origin = new URL('https://' + host + ':' + port)
+const endpoint = new URL(questRelay(origin))
+const relay = createRelay({ iceServers: [] })
+server.httpServer.on('upgrade', (request, socket, head) => {
+  if (request.url !== endpoint.pathname) return
+  if (request.headers.host !== origin.host || request.headers.origin !== origin.origin ||
+      !localAddress(socket.remoteAddress ?? '')) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    return
+  }
+  relay.emit('upgrade', request, socket, head)
+})
+server.httpServer.once('close', () => relay.close())
 server.printUrls()
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)
