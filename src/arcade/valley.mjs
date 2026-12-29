@@ -355,13 +355,25 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (away >= 0) data.push(away)
     return data
   }
+  // Between corrections the visitor can turn the wheels and move the scenery.
+  // Never run station arrivals, ticketing or the host's career on this path.
+  let lead = 0
+  function coast(dt) {
+    if (!moving() || !speed) return
+    const seconds = Math.max(0, Math.min(dt, 0.15 - lead))
+    lead += seconds
+    const advance = Math.max(0, Math.min(speed * seconds, span + 17 - distance))
+    distance += advance
+    travel += advance
+  }
   function follow(data) {
     if (data[0] < leg) return
+    lead = 0
     away = data[13] ?? -1
     ;[leg, station, distance, speed, stage, door, transfer, route, automatic, bonus, effort, travel, wallet.balance] = data
   }
   return {
-    action, update, credit, line, frame, follow, visit, leaveAt, duty,
+    action, update, credit, line, frame, follow, coast, visit, leaveAt, duty,
     rejoin() { away = -1 },
     get away() { return away },
     get detached() { return away >= 0 && (station !== away || moving() || stage === 'docking') },

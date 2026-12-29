@@ -49,6 +49,7 @@
     "test:night": "node tests/night.mjs",
     "test:motion": "node tests/stage-motion.mjs",
     "test:multiplayer": "node tests/multiplayer.mjs",
+    "test:cheetah": "node tests/cheetah.mjs",
     "test:relay": "node tests/relay.mjs"
   },
   "dependencies": {

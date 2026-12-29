@@ -8,6 +8,9 @@ import { chromium } from 'playwright'
 import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
 
 const online = process.argv.includes('--public')
+const baseline = process.env.SPRUNKI_BASELINE_ROOT
+const stress = process.argv.includes('--stress')
+assert.ok(!online || (!baseline && !stress), 'Run comparison tests only on loopback')
 const browser = await chromium.launch({ channel: 'chrome', args: [
   '--enable-unsafe-swiftshader', '--disable-background-timer-throttling',
   '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
@@ -23,7 +26,9 @@ async function allow(page, setting) {
 }
 let server, relay
 try {
-  if (online) {
+  if (baseline) {
+    server = await preview({ root: baseline, preview: { host: '127.0.0.1', port: 0 } })
+  } else if (online) {
     process.env.VITE_PURRNET_PROJECT = ''
     process.env.VITE_PURRNET_RELAY_URL = ''
     // Use the production connection allowlist. Vite development still needs its
@@ -37,7 +42,7 @@ try {
     relay = createRelay({ iceServers: [] })
     relay.listen(5280, '127.0.0.1')
     await once(relay, 'listening')
-    server = await preview({ preview: { host: '127.0.0.1', port: 4196, strictPort: true } })
+    server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
   }
   const url = server.resolvedUrls.local[0]
   const pages = await Promise.all([browser.newPage(), browser.newPage()])
@@ -47,22 +52,51 @@ try {
     p.setDefaultTimeout(30000)
     p.on('pageerror', e => failures.push(e.name))
     p.on('request', r => {
-      if (/\/api\/(room|relay)\b/.test(r.url())) failures.push('legacy service')
+      if (!baseline && /\/api\/(room|relay)\b/.test(r.url())) failures.push('legacy service')
     })
     p.on('websocket', socket => {
       const endpoint = new URL(socket.url())
       if (endpoint.protocol === 'wss:' && endpoint.hostname.endsWith('.purrservers.com')) sockets++
     })
-    await p.addInitScript(online => {
-      window.bytes = 0
+    await p.addInitScript(({ online, stress }) => {
+      window.bytes = window.framesSeen = window.delay = 0
+      if (stress) {
+        // Inspect actual Three.js poses without exposing a debug API in the game.
+        window.__THREE_DEVTOOLS__ = new EventTarget()
+        window.scenes = []
+        window.__THREE_DEVTOOLS__.addEventListener('observe', e => {
+          if (e.detail.isScene) window.scenes.push(e.detail)
+        })
+      }
+      if (stress) requestAnimationFrame(function frame() {
+        window.framesSeen++
+        requestAnimationFrame(frame)
+      })
+      const queue = new WeakMap()
+      let serial = 0
       const transport = online ? WebSocket : RTCDataChannel
       const send = transport.prototype.send
       transport.prototype.send = function(data) {
-        window.bytes += data.byteLength ?? data.length ?? 0
+        window.bytes += typeof data === 'string' ? new TextEncoder().encode(data).length : data.byteLength ?? data.size
+        if (window.delay) {
+          // Model ordered delivery with jitter and an occasional long stall.
+          // The WASM heap may be reused immediately after send.
+          const copy = ArrayBuffer.isView(data)
+            ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
+            : data.slice(0)
+          const now = performance.now()
+          const jitter = ++serial % 100 === 0 ? 180 : serial * 17 % 31
+          const due = Math.max(queue.get(this) ?? 0, now + window.delay + jitter)
+          queue.set(this, due)
+          setTimeout(() => {
+            if (this.readyState === 'open') send.call(this, copy)
+          }, due - now)
+          return
+        }
         return send.call(this, data)
       }
       if (online) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
-    }, online)
+    }, { online, stress })
     await p.goto(url)
     await click(p, 'players')
     await click(p, 'player-controls')
@@ -75,7 +109,7 @@ try {
   await click(host, 'create')
   await wait(host, 'room-code')
   const code = await host.textContent('#room-code')
-  assert.ok(/^[2-9A-HJ-NP-Z]{6}$/.test(code))
+  assert.ok((baseline ? /^[A-Z]{8}$/ : /^[2-9A-HJ-NP-Z]{6}$/).test(code))
   for (const decision of ['reject', 'accept']) {
     await click(guest, 'join')
     await guest.keyboard.type(code)
@@ -112,6 +146,66 @@ try {
   await host.keyboard.up('ArrowRight')
   await guest.waitForTimeout(1600)
   console.log('First metre on both screens (ms)', Math.round(elapsed), 'combined bytes sent', await bytes() - before)
+  if (stress) {
+    const clients = await Promise.all(pages.map(p => p.context().newCDPSession(p)))
+    for (const client of clients) await client.send('Performance.enable')
+    const sample = () => Promise.all(clients.map(async (client, i) => {
+      const { metrics } = await client.send('Performance.getMetrics')
+      const task = metrics.find(m => m.name === 'TaskDuration').value
+      return pages[i].evaluate(task => ({
+        task, time: performance.now(), bytes: window.bytes, frames: window.framesSeen,
+      }), task)
+    }))
+    for (const delay of [0, 60]) {
+      for (const page of pages) await page.evaluate(ms => { window.delay = ms }, delay)
+      if (!baseline) await guest.evaluate(() => {
+        const runners = []
+        for (const scene of window.scenes) scene.traverse(node => {
+          if (node.name === 'Local movement') runners.push(node)
+        })
+        if (runners.length !== 2) throw Error('Missing Hop runners')
+        window.lead = 0
+        window.tracking = true
+        requestAnimationFrame(function check() {
+          window.lead = Math.max(window.lead, ...runners.map(node => node.position.length()))
+          if (window.tracking) requestAnimationFrame(check)
+        })
+      })
+      const start = await sample()
+      for (let i = 0; i < 30; i++) {
+        const runner = pages[i % 2]
+        const key = i % 4 < 2 ? 'ArrowLeft' : 'ArrowRight'
+        await runner.keyboard.down(key)
+        await runner.waitForTimeout(320)
+        await runner.keyboard.up(key)
+        await runner.waitForTimeout(680)
+      }
+      const end = await sample()
+      console.log(JSON.stringify({ build: baseline ? 'main' : 'branch', delay, players: end.map((to, i) => {
+        const from = start[i], seconds = (to.time - from.time) / 1000
+        return {
+          fps: Math.round((to.frames - from.frames) / seconds),
+          taskMsPerSecond: Math.round(1000 * (to.task - from.task) / seconds),
+          bytesPerSecond: Math.round((to.bytes - from.bytes) / seconds),
+        }
+      }) }))
+      if (!baseline) {
+        const lead = await guest.evaluate(() => {
+          window.tracking = false
+          return window.lead
+        })
+        console.log('Peak predicted displacement (m)', lead.toFixed(3))
+        assert.ok(lead > 0, 'Guest never predicted movement with ' + delay + ' ms of delay')
+      }
+      const sent = performance.now()
+      await click(guest, 'tool-pause')
+      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+      console.log('Pause on both screens (ms)', Math.round(performance.now() - sent))
+      assert.equal(await host.innerText('#score'), await guest.innerText('#score'))
+      await click(host, 'tool-pause')
+      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Pause')
+    }
+  }
   await click(guest, 'tool-pause')
   for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
   assert.equal(await host.innerText('#score'), await guest.innerText('#score'))

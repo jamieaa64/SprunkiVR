@@ -16,6 +16,7 @@ export type Input = { x: number; z: number; jump: boolean; fire: boolean }
 export type RoundResult = { won: boolean; summary: string }
 export interface Game {
   world: T.Group
+  predict?(seat: number, inputs: Pick<Input, 'x' | 'z' | 'jump'>[]): void
   // Finish the session and include any detached scenes in graphics cleanup.
   close?(): T.Object3D[]
   renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void

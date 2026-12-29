@@ -5,10 +5,11 @@ import {
 // Only confirmed ticks can touch profiles, switch games or trigger audio.
 export const display = {
   message: (host: boolean, value: string) => {},
+  pulse: () => {},
   begin: (xp: number) => {},
   aim: (host: boolean, origin: Vec3, direction: Vec3, down: boolean) => {},
   rail: (line: number, heading: number, x: number, z: number, power: number) => {},
-  runner: (host: boolean, x: number, z: number, jump: boolean, fire: boolean) => {},
+  runner: (host: boolean, tick: number, x: number, z: number, jump: boolean, fire: boolean) => {},
   action: (host: boolean, key: string) => {},
 }
 
@@ -25,6 +26,10 @@ export class RunInput extends Input {
 export class Player extends Simulated {
   host = false
   label = ''
+  // A bounded input history rolls back with the player. It covers a
+  // round trip plus jitter without storing a copy of the Three.js world.
+  tick: i32 = 0
+  history: i32[] = []
   static seed: i32 = 0
   static running = false
 
@@ -83,8 +88,12 @@ export class Player extends Simulated {
     const x = Math.min(1, Math.max(-1, input.x))
     const z = Math.min(1, Math.max(-1, input.z))
     if (!Player.running) {
+      if (host) {
+        View({ verified: true }, () => display.pulse())
+        return
+      }
       const line = input.line
-      if (host || line < 1 || line > 4) return
+      if (line < 1 || line > 4) return
       const heading = Math.max(-Math.PI, Math.min(Math.PI, input.heading))
       const power = Math.min(1, Math.max(-1, input.power))
       View({ verified: true }, () => display.rail(line, heading, x, z, power))
@@ -92,6 +101,12 @@ export class Player extends Simulated {
     }
     const fire = input.fire
     const jump = input.jump
-    View({ verified: true }, () => display.runner(host, x, z, jump, fire))
+    // Two signed axes biased into bytes, followed by a jump bit.
+    const movement = (Math.round(x * 127) + 127) + (Math.round(z * 127) + 127) * 256
+    this.history.push(movement + (jump ? 65536 : 0))
+    if (this.history.length > 24) this.history.shift()
+    this.tick++
+    const tick = this.tick
+    View({ verified: true }, () => display.runner(host, tick, x, z, jump, fire))
   }
 }

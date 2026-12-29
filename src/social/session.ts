@@ -43,15 +43,22 @@ export async function start(scene: Scene, name: string, invite: string | undefin
       driver?.(line, heading, x, z, power)
   }
   let sampled = 0
-  display.begin = xp => race?.teamRank?.(xp)
+  let confirmed = -1, started = false
+  const early: string[] = []
+  display.begin = xp => {
+    if (!race) return
+    started = true
+    race.teamRank?.(xp)
+  }
   const ray = new Ray()
   display.aim = (owner, origin, direction, down) => {
     ray.origin.copy(origin)
     ray.direction.copy(direction).normalize()
     race?.point?.(ray, down, owner ? 0 : 1)
   }
-  display.runner = (owner, x, z, jump, fire) => {
+  display.runner = (owner, tick, x, z, jump, fire) => {
     if (!race) return
+    if (owner === host) confirmed = tick
     const runner = runners[owner ? 0 : 1]
     runner.x = x
     runner.z = z
@@ -70,9 +77,11 @@ export async function start(scene: Scene, name: string, invite: string | undefin
     else if (race.controls().some(([id]) => id === key)) race.action(key, seat)
   }
   // A confirmed message can arrive in the same frame as the second identity.
+  let show: { step: () => void; echo: (value: string) => void } | undefined
+  display.pulse = () => show?.step()
   const pending: string[] = []
   display.message = (owner, value) => {
-    if (owner === host) return
+    if (owner === host) return show?.echo(value)
     if (joined) hooks.receive(value)
     else if (pending.length < 8) pending.push(value)
     else hooks.ended('Excessive game data')
@@ -97,6 +106,20 @@ export async function start(scene: Scene, name: string, invite: string | undefin
       if (closed || sim.status.state !== 'connected') return
       const players = sim.entities(Player)
       mine = players.find(p => p.isOwner)
+      if (mine && race && started) {
+        if (early.length) for (const key of early.splice(0)) mine.button(key)
+        if (confirmed >= 0 && race.predict) {
+          const ahead = mine.tick - confirmed
+          const history = mine.history
+          // Return to the confirmed position when a stall outlasts the history.
+          const pending = ahead > 0 && ahead <= history.length ? history.slice(-ahead) : []
+          race.predict(host ? 0 : 1, pending.map(sample => ({
+            x: ((sample & 255) - 127) / 127,
+            z: (((sample >> 8) & 255) - 127) / 127,
+            jump: !!(sample & 65536),
+          })))
+        }
+      }
       if (mine && !named) {
         mine.identify(name)
         named = true
@@ -109,16 +132,24 @@ export async function start(scene: Scene, name: string, invite: string | undefin
         for (const packet of pending.splice(0)) hooks.receive(packet)
       }
     },
+    routine(callbacks?: typeof show) { show = callbacks },
     get seed() { return Player.seed },
     send(value: string) { mine?.post(value) },
     run(board?: Game, xp = 0) {
       race = board
+      confirmed = -1
+      started = false
+      early.length = 0
       sampled = 0
       input.x = input.z = 0
       input.jump = input.fire = false
       if (host) mine?.race(!!board, Math.min(50, xp))
     },
-    button(key: string) { if (sharedButton(key)) mine?.button(key) },
+    button(key: string) {
+      if (!race || !sharedButton(key)) return
+      if (started) mine?.button(key)
+      else if (early.length < 8) early.push(key)
+    },
     aim({ origin, direction }: Ray, down: boolean) {
       mine?.aim(new Vec3(origin.x, origin.y, origin.z), new Vec3(direction.x, direction.y, direction.z), down)
     },
@@ -144,7 +175,8 @@ export async function start(scene: Scene, name: string, invite: string | undefin
       unsubscribe()
       invitations('')
       race = undefined
-      display.message = display.rail = display.runner = display.action = display.aim = display.begin = () => {}
+      show = undefined
+      display.pulse = display.message = display.rail = display.runner = display.action = display.aim = display.begin = () => {}
       sim.close()
     },
   }

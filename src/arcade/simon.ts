@@ -206,8 +206,8 @@ function createShow(
     }
     unknown = 0
     controls.feedback((kind === 'close' ? 'Closest match · ' : '') + result)
-    start(me, moves)
     if (pair) room.send({ type: 'says', moves })
+    else start(me, moves)
     return true
   }
   const controls = showControls(
@@ -252,24 +252,7 @@ function createShow(
       if (pair && m.type === 'says' && validMoves(m.moves)) start(opposite(me), m.moves as number[])
     },
     update(dt) {
-      clock += dt
-      unknown = Math.max(0, unknown - dt)
-      const local = step(me, dt)
-      const other = pair ? step(opposite(me), dt) : undefined
-      const oren = me === 'oren' ? local : other
-      const pinki = me === 'pinki' ? local : other
-      controls.announce(oren?.name ?? '', pinki?.name ?? '')
-      const who = local ? me : opposite(me)
-      const current = local ?? other
-      const action = current?.name
-      // A finished move resets its clock before the last pose leaves the stage.
-      const time = acts[who].time || current?.duration || 0
-      const line = unknown
-        ? 'Try again!'
-        : action
-          ? (reaction(action, time) ?? names[who] + ', ' + action + '!')
-          : 'Simon says…'
-      stage.say(line, clock, !!action, pair ? (!action ? 0 : who === 'oren' ? -1 : 1) : 1)
+      if (!pair) advance(dt)
     },
     camera(aspect, xr) {
       controls.xr(xr)
@@ -281,12 +264,42 @@ function createShow(
       release: controls.release,
       distance: controls.distance,
       stop() {
+        if (pair) room.match?.routine()
         stage.stop('oren')
         stage.stop('pinki')
         controls.stop()
       },
     },
   }
+  function advance(dt: number) {
+    clock += dt
+    unknown = Math.max(0, unknown - dt)
+    const local = step(me, dt)
+    const other = pair ? step(opposite(me), dt) : undefined
+    const oren = me === 'oren' ? local : other
+    const pinki = me === 'pinki' ? local : other
+    controls.announce(oren?.name ?? '', pinki?.name ?? '')
+    const who = local ? me : opposite(me)
+    const current = local ?? other
+    const action = current?.name
+    // A finished move resets its clock before the last pose leaves the stage.
+    const time = acts[who].time || current?.duration || 0
+    const line = unknown
+      ? 'Try again!'
+      : action
+        ? (reaction(action, time) ?? names[who] + ', ' + action + '!')
+        : 'Simon says…'
+    stage.say(line, clock, !!action, pair ? (!action ? 0 : who === 'oren' ? -1 : 1) : 1)
+  }
+  // The sender and recipient start at the same verified command and advance
+  // on the same ticks, even if their displays have different refresh rates.
+  if (pair) room.match?.routine({
+    step: () => advance(1 / 60),
+    echo(value) {
+      const message = JSON.parse(value)
+      if (message.type === 'says' && validMoves(message.moves)) start(me, message.moves)
+    },
+  })
   stage.arrange(me, pair)
   controls.start(me, studio, !pair && document.body.classList.contains('dev-unlocked'))
   if (!controls.expanded) book.collect('sprunki', 13)

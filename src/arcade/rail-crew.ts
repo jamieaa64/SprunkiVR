@@ -21,15 +21,17 @@ export const meetYaw = (guest: boolean) => guest ? -0.69 : 0.69 - Math.PI
 export function visitor(cars = () => coaches.length) {
   let p = meetAt(false, true)
   let role: Role = 'walk', yaw = meetYaw(true), wave = 0, remaining = 0
-  let dx = 0, dz = 0, drive = 0
+  let dx = 0, dz = 0, drive = 0, released = 0
   function place(x: number, z: number, next: Role) {
     p = { x, z }
+    drive = released = 0
     role = next
     remaining = 0
   }
   function platform(below: boolean) {
     p = meetAt(below, true)
     role = 'walk'
+    drive = released = 0
     yaw = meetYaw(true)
     remaining = 0
   }
@@ -39,8 +41,11 @@ export function visitor(cars = () => coaches.length) {
     get aboard() { return !onPlatform(p) && !atDoor(p) },
     get outside() { return onPlatform(p) },
     // A pilot request can overtake the next periodic neutral sample.
-    // Discard the previous throttle without dropping walking or head input.
-    releasePower() { drive = 0 },
+    // Suppress repeats of the previous notch until neutral or a new notch.
+    releasePower() {
+      if (drive) released = drive
+      drive = 0
+    },
     get power() { return role === 'drive' && remaining > 0 ? drive : 0 },
     get position() { return p },
     pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
@@ -52,7 +57,8 @@ export function visitor(cars = () => coaches.length) {
       yaw = heading
       dx = x
       dz = z
-      drive = power
+      if (power !== released) released = 0
+      drive = released ? 0 : power
       remaining = 0.35
     },
     update(dt: number, open: boolean, central: boolean, below: boolean, passage = false, scheduled = false, shops = false) {

@@ -48,8 +48,13 @@ function walkers(actors) {
   if (!Array.isArray(actors) || actors.length > 23) return false
   const seen = new Set()
   for (const a of actors) {
-    if (!Array.isArray(a) || (a.length !== 9 && a.length !== 11)) return false
-    if (a.length === 11 && (!int(a[9], 0, meadowMoves.length - 1) || !num(a[10], 0, 1))) return false
+    if (!Array.isArray(a) || ![9, 11, 14, 16].includes(a.length)) return false
+    const paths = a.length === 14 || a.length === 16
+    if (paths) {
+      const [x, z, ...velocity] = a.slice(-5)
+      if (!num(x, -4, 4) || !num(z, -7, 0) || !velocity.every(v => num(v, -25, 25))) return false
+    }
+    if ((a.length === 11 || a.length === 16) && (!int(a[9], 0, meadowMoves.length - 1) || !num(a[10], 0, 1))) return false
     const [id, x, z, h, angle, step, speed, talking, kiss] = a
     if (
       !int(id, 0, 22) ||

@@ -83,7 +83,9 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   }
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map(
     (id, i) => {
-      const player = hero(root, id)
+      const lead = group(root)
+      lead.name = 'Local movement'
+      const player = hero(lead, id)
       const rex = id === 'E' ? createCompanion() : undefined
       if (rex) {
         rex.root.name = "E's T-rex"
@@ -101,6 +103,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       player.root.add(shield)
       return {
         player,
+        lead,
         rex,
         trail,
         feedback: lifeFeedback(world, player, sound),
@@ -336,22 +339,9 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       !close || (p.feedback.at === other.feedback.at ? p === me : p.feedback.at > other.feedback.at)
     p.feedback.pose(time, lives, ended ? 0 : p.stride, !p.grounded || finished, finished, showLives)
   }
-  function advance(p: Runner, input: import('./common').Input, dt: number) {
-    const { pos, landing, player } = p
-    if (p.feedback.knocked()) {
-      if (time - p.feedback.at >= recoilTime) {
-        p.feedback.react(Cue.Lost, p.feedback.at)
-        if (lives) respawn(p)
-      }
-      return
-    }
-    if (!lives) return
-    p.safe -= dt
-    // Keep the first runner on the ledge so both cameras see the charge.
-    if (arrival < 0 && rescue.waiting && p.grounded && pos.x >= 38.3) {
-      p.vx = p.stride = p.queued = 0
-      return
-    }
+  // Predict only the runner body. Rewards, hits and cues run on verified ticks.
+  function motionStep(p: Runner, input: { x: number; jump: boolean }, dt: number, at: number, commit: boolean) {
+    const { pos } = p
     if (input.jump && !p.keyHeld) p.queued = 0.14
     p.keyHeld = input.jump
     p.grace = p.grounded ? 0.085 : p.grace - dt
@@ -364,10 +354,10 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
               ([x, y]) => Math.abs(x - pos.x) < 0.54 && Math.abs(y - pos.y) < 0.1,
             )
       const launch = vent >= 0
-      if (launch) land.launch(vent, time)
+      if (launch && commit) land.launch(vent, at)
       p.vy = launch ? 12.3 : 8.55
       p.grounded = false
-      sound(350, launch ? 1560 : 890, launch ? 0.38 : 0.19)
+      if (commit) sound(350, launch ? 1560 : 890, launch ? 0.38 : 0.19)
     } else if (
       arrival < 0 &&
       !p.grounded &&
@@ -386,7 +376,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         p.dash = 0.31
         p.vy = Math.max(0, p.vy)
       }
-      sound(680, 1320, 0.23)
+      if (commit) sound(680, 1320, 0.23)
     }
     // Account for the half-step of gravity, keeping the glide speed the
     // same on a slow phone and a headset.
@@ -408,8 +398,26 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       arrival >= 0
         ? clamp(x, 0.5, 9.58)
         : clamp(x, -2.8, rescue.waiting ? 39.27 : rescue.health ? 42.26 : 43.37)
+    return { step, impact: moveRunner(arrival >= 0 ? lawn : route, p, targetX, dt, at) }
+  }
+  function advance(p: Runner, input: import('./common').Input, dt: number) {
+    const { pos, landing, player } = p
+    if (p.feedback.knocked()) {
+      if (time - p.feedback.at >= recoilTime) {
+        p.feedback.react(Cue.Lost, p.feedback.at)
+        if (lives) respawn(p)
+      }
+      return
+    }
+    if (!lives) return
+    p.safe -= dt
+    // Keep the first runner on the ledge so both cameras see the charge.
+    if (arrival < 0 && rescue.waiting && p.grounded && pos.x >= 38.3) {
+      p.vx = p.stride = p.queued = 0
+      return
+    }
     const last = pos.y
-    const impact = moveRunner(arrival >= 0 ? lawn : route, p, targetX, dt, time)
+    const { impact, step } = motionStep(p, input, dt, time, true)
     if (p.grounded) {
       if (impact < -1.2) landing.kick(Math.max(-6, impact * 0.67))
       p.airUsed = false
@@ -680,6 +688,20 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         look: vec(x, rise + 1.58, 0),
         fov: 42,
       }
+    },
+    predict(seat, inputs) {
+      const p = runners[seat]
+      p.lead.position.setScalar(0)
+      if (!inputs.length || paused || ended || !lives || p.feedback.knocked() ||
+          (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) return
+      const body = { ...p, pos: p.pos.clone() }
+      let at = time
+      for (const input of inputs) {
+        at += 1 / 60
+        motionStep(body, input, 1 / 60, at, false)
+        if (body.grounded) body.airUsed = false
+      }
+      p.lead.position.subVectors(body.pos, p.pos)
     },
     update(dt, input, guest) {
       if (paused || ended) return

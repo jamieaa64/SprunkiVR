@@ -34,10 +34,12 @@ export function blaster(parts: Parts, who: Hero): Game {
   disco(world)
   const pair = room.live
   function makePlayer(who: Hero) {
-    const player = hero(world, who, false)
+    const lead = group(world)
+    lead.name = 'Local movement'
+    const player = hero(lead, who, false)
     player.root.scale.setScalar(1.65)
     player.shade.scale.set(1.22, 0.71, 1)
-    const ring = group(world)
+    const ring = group(lead)
     for (let i = 0; i < 12; i++)
       box(
         ring,
@@ -53,7 +55,8 @@ export function blaster(parts: Parts, who: Hero): Game {
 
     return {
       player,
-      showGear: equipment(world),
+      lead,
+      showGear: equipment(lead),
       ring,
       origin: player.root.position,
       aim: vec(),
@@ -64,6 +67,20 @@ export function blaster(parts: Parts, who: Hero): Game {
       held: false,
       stride: 0,
     }
+  }
+  function walk(origin: T.Vector3, goal: T.Vector3, control: { x: number; z: number }, distance: number) {
+    const stride = vec(control.x, 0, control.z)
+    if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, distance)
+    const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
+    const delta = vec()
+      .subVectors(goal, origin)
+      .setY(0)
+      .clampLength(0, distance)
+    origin
+      .add(delta)
+      .setY(0)
+      .clampLength(0, radius - 0.48).y = 0.02
+    return walking
   }
   const team = [makePlayer(who)]
   if (pair) team.push(makePlayer(who === 'J' ? 'E' : 'J'))
@@ -622,6 +639,15 @@ export function blaster(parts: Parts, who: Hero): Game {
       for (let i = paid; i < run.collected; i++) book.earnGold()
       if (state === 'upgrade' && previous !== state) sound(430, 1340, 0.46)
     },
+    predict(seat, inputs) {
+      const p = team[seat]
+      p.lead.position.setScalar(0)
+      if (!inputs.length || state !== 'live') return
+      const pos = p.origin.clone(), goal = p.goal.clone()
+      const distance = perks.speed * (1 + 0.2 * run.boots) / 60
+      for (const input of inputs) walk(pos, goal, input, distance)
+      p.lead.position.subVectors(pos, p.origin)
+    },
     update(dt, input, guest) {
       if (state !== 'live') for (const p of team) p.player.pose(time + 0.4, 0, state === 'won')
       if (state !== 'live') return
@@ -632,17 +658,7 @@ export function blaster(parts: Parts, who: Hero): Game {
         const { origin, goal, player, ring, auto, held } = p
         p.cooldown -= dt
         const control = i ? guest! : input
-        const stride = vec(control.x, 0, control.z)
-        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * speed)
-        const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
-        const delta = vec()
-          .subVectors(goal, origin)
-          .setY(0)
-          .clampLength(0, dt * speed)
-        origin
-          .add(delta)
-          .setY(0)
-          .clampLength(0, radius - 0.48).y = 0.02
+        const walking = walk(origin, goal, control, dt * speed)
         ring.position.copy(origin)
         p.stride = walking ? Math.sin(time * 12) : 0
         player.pose(time, p.stride, p.cooldown > 0.11)

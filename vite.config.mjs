@@ -74,7 +74,7 @@ export default defineConfig(async ({ command, isPreview, mode }) => {
     },
     appType: 'mpa',
     plugins: [
-      purr({ maxPlayers: 2, tickRate: 60, hostMigration: false, authenticator: './src/social/approval.ts' }),
+      purr({ maxPlayers: 2, tickRate: 60, prediction: 'rollback', hostMigration: false, authenticator: './src/social/approval.ts' }),
       devToolsPlugin, assets, tools, gameAssets(), releaseBoundary,
     ].filter(Boolean),
     server: {

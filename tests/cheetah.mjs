@@ -1,0 +1,93 @@
+// Exercise the generated match in a blank browser page. No room, player
+// profile, saved recording or relay key is needed.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 0 },
+  plugins: [{
+    name: 'test-match',
+    resolveId(id) { if (id === '/test-match.js') return id },
+    load(id) {
+      if (id === '/test-match.js') return `
+        export { Simulation } from '@purrnet/three'
+        export { Scene } from 'three'
+        export { game } from '/src/game/game.js'
+        export { Player, RunInput, display } from '/src/social/match.ts'
+        export { invitations } from '/src/social/approval.ts'
+        export { visitor } from '/src/arcade/rail-crew.ts'
+      `
+    },
+  }],
+})
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({ channel: 'chrome' })
+  const page = await browser.newPage()
+  await page.route('**/simulation.html', route => route.fulfill({ contentType: 'text/html', body: '<body></body>' }))
+  await page.goto(server.resolvedUrls.local[0] + 'simulation.html')
+  const result = await page.evaluate(async () => {
+    const { Simulation, Scene, game, Player, RunInput, display, invitations, visitor } = await import('/test-match.js')
+    const rider = visitor()
+    rider.rejoin()
+    rider.act('drive', false)
+    const throttle = value => {
+      rider.input(0, 0, 0, value)
+      return rider.power
+    }
+    const before = throttle(0.4)
+    rider.releasePower()
+    const powers = [before, throttle(0.4), throttle(0), throttle(0.4)]
+    invitations('J', async () => false)
+    const sim = await Simulation.load(game, {
+      scene: new Scene(), hosting: 'player-hosted', start: true, timeTravel: { keepSeconds: 10 },
+    })
+    try {
+      const input = new RunInput()
+      let started = false, left = false, right = false
+      display.runner = (_, tick, x) => {
+        if (x > 0) right = true
+        if (x < 0) left = true
+      }
+      const until = performance.now() + 10000
+      while (sim.travel.last < 120) {
+        if (performance.now() > until) throw Error('Match stalled at ' + sim.travel.last)
+        await new Promise(requestAnimationFrame)
+        input.x = sim.travel.last < 60 ? 1 : -1
+        sim.setInput(input)
+        sim.frame()
+        const mine = sim.entities(Player).find(p => p.isOwner)
+        if (mine && !started) {
+          started = true
+          mine.race(true, 0)
+        }
+      }
+      if (!left || !right) throw Error('Both movement commands must be verified')
+      sim.pause()
+      const recording = sim.recording()
+      const last = sim.travel.last
+      if (!recording || !sim.showTick(last)) throw Error('Missing recording')
+      sim.frame()
+      const played = sim.travel.hash
+      sim.replay(recording)
+      if (!sim.showTick(last)) throw Error('Could not replay through the last tick')
+      sim.frame()
+      const { checked, differs, unreadable, hash } = sim.travel
+      return { powers, last, checked, differs, unreadable, played, hash }
+    } finally {
+      sim.close()
+    }
+  })
+  assert.deepEqual(result.powers, [0.4, 0, 0, 0.4])
+  assert.equal(result.differs, 0)
+  assert.equal(result.unreadable, 0)
+  assert.ok(result.checked >= 120)
+  assert.ok(result.played && result.played !== '0000000000000000')
+  assert.equal(result.played, result.hash)
+  console.log('Rail handover and Cheetah replay passed for', result.checked, 'ticks')
+} finally {
+  await browser?.close()
+  await server.close()
+}

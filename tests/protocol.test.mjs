@@ -250,3 +250,14 @@ test('chess rooms restrict invitations, requests, committed moves and rematches'
   assert.ok(validMessage(restart, 'host'))
   assert.ok(!validMessage(restart, 'guest'))
 })
+
+test('shared walking paths and throw velocities are host-only and bounded', () => {
+  const actor = [0, 0.27, -4, 0.43, 1.57, 2, 0.33, 1, 0]
+  const path = (values) => ({ type: 'walkers', actors: [[...actor, ...values]] })
+  const valid = path([2, -4, 1, 3, 0])
+  assert.ok(validMessage(valid, 'host'))
+  assert.ok(!validMessage(valid, 'guest'))
+  assert.ok(!validMessage(path([0, -4, 1, Infinity, 0]), 'host'))
+  assert.ok(!validMessage(path([10, -4, 1, 1, 0]), 'host'))
+  assert.ok(!validMessage(path([1, -4, 1, 1, 0, 0]), 'host'))
+})

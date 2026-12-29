@@ -275,3 +275,23 @@ test('Connecting concourses keep walkers clear of benches and funnel both exits 
   passageStep(p, 0, 20)
   assert.ok(p.z > passageLength - 0.2 && p.z <= passageLength)
 })
+
+test('visitor motion is bounded and never changes the host wallet or triggers a stop', () => {
+  const { valley } = network(42)
+  const snapshot = valley.frame()
+  snapshot[2] = 10
+  snapshot[3] = 20
+  snapshot[4] = 'running'
+  valley.follow(snapshot)
+  valley.coast(0.05)
+  assert.equal(valley.frame()[2], 11)
+  valley.coast(10)
+  valley.coast(10)
+  assert.equal(valley.frame()[2], 13)
+  assert.equal(valley.travel, 3)
+  assert.equal(valley.money, 42)
+  valley.follow(snapshot)
+  assert.deepEqual(valley.frame(), snapshot)
+  valley.coast(0.05)
+  assert.equal(valley.frame()[2], 11)
+})

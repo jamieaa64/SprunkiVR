@@ -47,6 +47,9 @@ try {
     const request = { type: 'chess', kind: 'request', turn: 1, from: 'd7', to: 'd5', promotion: '' }
     host.receive(request, false)
     host.receive({ type: 'chess', kind: 'settled', turn: 1 }, false)
+    host.receive(request, false)
+    if (host.canReset || check.board.turn() !== 'b') throw Error('Remote landing skipped the local animation')
+    host.landed()
     host.receive({ ...request, turn: 0 }, false)
     host.receive({ ...request, to: 'd2' }, false)
     if (check.board.turn() !== 'b') throw Error('Accepted an early, stale or illegal request')

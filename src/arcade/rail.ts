@@ -1374,6 +1374,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       if (guest && railActions.includes(key)) {
         if (key === 'stand' || (key === 'pilot' && mode === 'drive')) {
           notch = 0
+          room.match?.railInput(inputLine(), angle(yaw + head), 0, 0, 0)
           waitForNeutral = true
         }
         return request(key)
@@ -1521,8 +1522,11 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     if (key === 'dock') trip.action('dock')
     if (key === 'route' && canChoose()) trip.action(trip.route < 0 ? 'village' : 'tunnel')
   }
-  function follow() {
-    if (!incoming) return
+  function follow(dt: number) {
+    if (!incoming) {
+      if (synced) trip.coast(dt)
+      return
+    }
     const frame = readHostFrame(incoming)
     const { line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door,
       careerFrame, service, crossingAt } = frame
@@ -1599,7 +1603,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const moving = mode === 'walk' && !activeMenu() && !stairs
       room.match?.railInput(inputLine(), angle(yaw + head), moving ? dx : 0, moving ? dz : 0, power)
     } else if (time >= packetTime) {
-      packetTime = time + 1 / 30
+      packetTime = time + 1 / 12
       room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
         lights, horn, trip, store, cabDoor, pilot, arrival, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
@@ -1886,7 +1890,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
       const stage = trip.stage
       const reading = menu === 'line' || menu === 'departures'
       const leg = trip.leg, money = trip.money, previousDistance = trip.distance, line = trip.line
-      if (guest) follow()
+      if (guest) follow(dt)
       else if (!ride && passage < 0 && (paired || (!shopping && !reading))) {
         if (trip.away >= 0 && (aboard() || crossing() || (paired && !rider.outside))) trip.rejoin()
         trip.update(dt, drive, bothAboard())

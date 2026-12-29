@@ -9,7 +9,7 @@ const hosted = process.env.SPRUNKI_TEST_RELAY === '1'
 const lan = process.env.SPRUNKI_TEST_LAN
 if (lan) assert.match(lan, /^(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/)
 const server =
-  lan || hosted ? null : await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
+  lan || hosted ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({
   channel: 'chrome',
   args: [

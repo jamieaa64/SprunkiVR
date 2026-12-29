@@ -41,6 +41,14 @@ try {
         if (choice) board.action(choice, 1)
         board.update(1 / 60, a, b)
       }
+      // Predict on just one peer, correct the input, then roll back.
+      // Any change to the real board will diverge from the untouched peer.
+      const lead = boards[0].world.getObjectByName('Local movement')
+      boards[0].predict(0, Array(6).fill({ x: 1, z: 0, jump: true }))
+      if (tick === 1 && !lead.position.length()) throw Error('No predicted movement')
+      boards[0].predict(0, [b])
+      boards[0].predict(0, [])
+      if (lead.position.length()) throw Error('Stale prediction')
       const left = boards[0].pack(), right = boards[1].pack()
       const mismatch = left.findIndex((n, i) => n !== right[i])
       if (mismatch !== -1) throw Error('Blaster diverged on tick ' + tick + ' at ' + mismatch)

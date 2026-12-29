@@ -114,7 +114,8 @@ export function visitors(scene: T.Scene, players: Player[]) {
   }
   function update(dt: number, time: number, hover: number, night: boolean, following = false) {
     dt = Math.min(0.05, dt)
-    if (!following) cast.tick(dt)
+    if (following) cast.follow(dt)
+    else cast.tick(dt)
     people.forEach((person, i) => {
       const { root, model, animate, shade, bubble, a } = person
       if (!a.active) return
