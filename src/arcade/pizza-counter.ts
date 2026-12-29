@@ -1,3 +1,4 @@
+import { pieces } from './pieces'
 import * as T from 'three'
 import { plaque } from './bakery-board'
 import { bake, ball, box, disk, group, vec } from './common'
@@ -118,9 +119,8 @@ function woodFire(root: T.Group) {
   return { oven, fire }
 }
 
-export function counter(root: T.Group) {
-  const big = backdrop(root, false),
-    small = backdrop(root, true)
+export function* counter(root: T.Group) {
+  let big: T.Group | undefined, small: T.Group | undefined
   const { oven, fire } = woodFire(root)
   const speech = plaque(1.61, 0.385, '#fff2b5', 'Hello!')
   root.add(speech.mesh)
@@ -133,7 +133,8 @@ export function counter(root: T.Group) {
     controls.push({ node, id, width, depth })
     return node
   }
-  const bowls = Array.from({ length: 24 }, (_, i) => {
+  yield
+  const bowls = yield* pieces(24, i => {
     const id = i < 4 ? 'sauce' + i : i < 6 ? 'cheese' + (i - 4) : 'topping' + (i - 6)
     const bowl = key(prep, id)
     disk(bowl, i < 4 ? '#d85545' : i < 6 ? '#e68020' : '#157882', 0, 0.047, 0, 0.221, 0.085)
@@ -180,10 +181,12 @@ export function counter(root: T.Group) {
     box(g, plum, 0, 0.051, 0, w - 0.17, 0.094, 0.347)
     return g
   }
+  yield
   const back = icon(root, 'back', 'Back', 0.511, '#ffadb4', true)
   const undo = icon(prep, 'undo', 'Undo', 0.519, cream, true)
+  yield
   const clear = icon(prep, 'clear', 'Clear', 0.5, cream, true)
-  const bakeButton = icon(prep, 'oven', '➜   ', 0.943, '#59ebb0')
+  const bakeButton = icon(prep, 'oven', 'Oven', 0.943, '#59ebb0', true)
   const flame = group(bakeButton, 0.263, 0.118, 0)
   ball(flame, '#e74635', 0, 0.002, -0.019, 0.149, 0.015, 0.132)
   box(flame, '#e74635', 0, 0.002, 0.056, 0.295, 0.024, 0.098)
@@ -191,9 +194,11 @@ export function counter(root: T.Group) {
   ball(flame, '#ff5929', 0, 0.022, 0, 0.092, 0.026, 0.102)
   ball(flame, '#ffdf37', 0, 0.042, 0.046, 0.051, 0.016, 0.052)
   bake(flame)
-  const serve = icon(slice, 'serve', '✓ ➜', 0.816, '#64f1b3')
-  const selectors = counts.map((n) => icon(slice, 'slices' + n, String(n), 0.56, cream))
+  yield
+  const serve = icon(slice, 'serve', 'Serve', 0.816, '#64f1b3', true)
+  const selectors = yield* pieces(counts.length, i => icon(slice, 'slices' + counts[i], String(counts[i]), 0.56, cream))
   const wheel = key(slice, 'wheel', 0.82, 0.76)
+  yield
   const cutter = group(root)
   const steel = group(cutter)
   for (const [i, colour] of [plum, '#e9f9ff', '#9abbd4', plum, '#fac349'].entries())
@@ -232,8 +237,10 @@ export function counter(root: T.Group) {
   }
   function layout(phone: boolean) {
     compact = phone
-    small.visible = compact
-    big.visible = !compact
+    if (compact) small ??= backdrop(root, true)
+    else big ??= backdrop(root, false)
+    if (small) small.visible = compact
+    if (big) big.visible = !compact
     bowls.forEach((b, i) => {
       const column = i % 3
       const bank = i < 12 ? -1 : 1

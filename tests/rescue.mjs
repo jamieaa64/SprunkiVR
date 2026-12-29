@@ -22,9 +22,9 @@ try {
     // Load Vite's bank definitions on the isolated simulation page.
     await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course, levelCount, campaignDistance, guardianSlots } =
+    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun } =
       await import('/src/arcade/hop-course.mjs')
-    const { hop, worldCasts } = await import('/src/arcade/hop.ts')
+    const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
@@ -111,6 +111,30 @@ try {
     } finally {
       window.requestIdleCallback = request
       window.cancelIdleCallback = cancel
+    }
+    // Resume the largest saved reunion through the picker path. Interrupted
+    // construction cannot collect anything, change the save or play sounds.
+    {
+      const run = [
+        2, 27, 14, 3, 10, 0, rescueLimit(13), 0, 127, 0,
+        ...Array.from({ length: 13 }, (_, i) => i % 2 ? 63 : 127), 1,
+      ]
+      if (!validRun(run)) throw Error('Invalid reunion fixture')
+      const snapshot = JSON.stringify(run)
+      const opening = {
+        book: { active: 0, current: { run, album: {} } },
+        room: { live: false },
+        sound() { throw Error('Sound before launch') },
+      }
+      let checks = 0
+      if (await prepareHop(opening, 7, 'J', () => ++checks < 12))
+        throw Error('Cancelled opening escaped')
+      const restored = await prepareHop(opening, 7, 'J', () => true)
+      const crowd = restored.game.world.getObjectByName('Rescued friends')
+      if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length !== 91)
+        throw Error('Incomplete saved reunion')
+      if (JSON.stringify(run) !== snapshot) throw Error('Opening changed saved progress')
+      restored.game.close()
     }
     const solo = make()
     const host = make('host'),

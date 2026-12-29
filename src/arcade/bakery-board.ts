@@ -1,3 +1,4 @@
+import { pieces } from './pieces'
 import * as T from 'three'
 import { icon } from './bakery-icons'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -127,7 +128,7 @@ function table(parent: T.Group, compact: boolean) {
   }
   return bake(g)
 }
-export function counter(root: T.Group) {
+export function* counter(root: T.Group) {
   // Only build the second countertop if this session changes orientation.
   let wide: T.Group | undefined, tall: T.Group | undefined
   const plate = group(root)
@@ -140,8 +141,9 @@ export function counter(root: T.Group) {
     ball(plate, cream, 1.107 * Math.sin(angle), 0.109, 1.107 * Math.cos(angle), 0.019, 0.01, 0.019)
   }
   bake(plate)
-  const candies = sweets.map((_, i) => candy(i))
-  const cutters = shapes.map((_, i) => cutter(i))
+  yield
+  const candies = yield* pieces(sweets.length, candy)
+  const cutters = yield* pieces(shapes.length, cutter)
   const controls: { id: string; node: T.Group; w: number; d: number; h: number }[] = []
   function control(id: string, w: number, d: number, h: number) {
     const node = group(root)
@@ -149,6 +151,7 @@ export function counter(root: T.Group) {
     controls.push({ id, node, w, d, h })
     return node
   }
+  yield
   const pots = icing.map((colour, i) => {
     const g = control('colour' + i, 0.426, 0.422, 0.13)
     disk(g, '#954952', 0, 0.025, 0, 0.182, 0.046)
@@ -158,6 +161,7 @@ export function counter(root: T.Group) {
     ball(g, '#fff7df', -0.059, 0.178, 0.006, 0.034, 0.01, 0.018)
     return bake(g)
   })
+  yield
   const servings = candies.map((sweet, i) => {
     const g = control('sweet' + i, 0.423, 0.429, 0.107)
     disk(g, '#df7282', 0, 0.028, 0, 0.18, 0.045)
@@ -169,12 +173,14 @@ export function counter(root: T.Group) {
     g.add(m)
     return bake(g)
   })
+  yield
   const tools = cutters.map((c, i) => {
     const g = control('cut' + i, 0.604, 0.585, 0.07)
     c.scale.setScalar(0.249)
     g.add(c)
     return g
   })
+  yield
   const sizes = [0.05, 0.126].map((r, i) => {
     const g = control(i ? 'big' : 'small', 0.505, 0.38, 0.09)
     disk(g, '#a15a49', 0, 0.052, 0, 0.176, 0.067)
@@ -182,7 +188,10 @@ export function counter(root: T.Group) {
     disk(g, ink, 0, 0.111, 0, r, 0.017)
     return bake(g)
   })
-  const buttons = ['Back', 'Cupcake', 'Biscuit', 'Undo', 'Clear', 'Send'].map((text, i) => {
+  yield
+  const labels = ['Back', 'Cupcake', 'Biscuit', 'Undo', 'Clear', 'Send']
+  const buttons = yield* pieces(labels.length, i => {
+    const text = labels[i]
     const w = [0.63, 0.879, 0.785, 0.608, 0.608, 0.827][i]
     const node = control(text.toLowerCase(), w, 0.405, 0.127)
     const sign = plaque(w, 0.357, ['#ffa6aa', cream, cream, cream, cream, '#56eca3'][i], text, true)
@@ -221,6 +230,7 @@ export function counter(root: T.Group) {
   root.add(ring, sizeRing)
   const speech = plaque(1.25, 0.35, '#fff195', 'Hello!')
   root.add(speech.mesh)
+  yield
   const hand = group(root)
   hand.name = 'Held cutter'
   function layout(compact: boolean) {

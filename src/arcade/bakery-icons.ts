@@ -52,6 +52,11 @@ export function icon(c: Pen, id: string, phase: number) {
     c.moveTo(-36, 36)
     c.lineTo(36, -36)
     c.stroke()
+  } else if (id === 'Oven' || id === 'Serve') {
+    // Draw the controls without loading a fallback font for arrow glyphs.
+    if (id === 'Serve') path(c, 'M-85 0 L-56 27 L-15 -30', '', 15)
+    c.translate(id === 'Serve' ? 49 : -48, 0)
+    path(c, 'M-41 -10 H2 V-31 L42 0 L2 31 V10 H-41Z', ink, 3)
   } else if (id === 'Undo') {
     path(c, 'M-56 -12 L-7 -54 V-29 Q61 -26 47 48 Q27 5 -7 10 V32Z', '#62cffa', 8)
   } else if (id === 'Clear') {

@@ -34,7 +34,7 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
-  prepare: (mode: Mode, night: boolean) => Promise<Preparation | undefined>,
+  prepare: (mode: Mode, night: boolean, mask: number, current: () => boolean) => Promise<Preparation | undefined>,
   start: (mode: Mode, hero: Player, mask: number, night: boolean, opening?: Opening) => void,
   enable: (mask: number) => void,
   book: ReturnType<typeof profiles>,
@@ -275,8 +275,12 @@ export function library(
     section.setAttribute('aria-busy', 'true')
     try {
       const cast = mode === 'studio' || mode === 'simon' || mode === 'chess' ? packFlags.sprunki : mask
-      const [build] = await Promise.all([prepare(mode, night), preparePacks(cast)])
       const current = () => ticket === request
+      const [build] = await Promise.all([prepare(mode, night, mask, current), preparePacks(cast)])
+      if (current() && build?.bakery)
+        game.opening = { bakery: await build.bakery(current) }
+      if (current() && build?.hop)
+        game.opening = { hop: await build.hop(mask, hero, current) }
       if (current() && build?.rail)
         game.opening = { rail: await build.rail(book, room, mask, careerMode, current) }
       if (current() && build?.chess)

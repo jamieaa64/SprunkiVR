@@ -7,11 +7,15 @@ import type { blasterBoard } from './blaster-menu'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
 export type Preparation = {
+  bakery?: (current: () => boolean) => ReturnType<typeof import('./bakery-game').prepareBakery>
+  hop?: (mask: number, who: Player, current: () => boolean) => ReturnType<typeof import('./hop').prepareHop>
   rail?: typeof import('./rail').prepareRail
   chess?: typeof import('./chess').prepareChess
 }
 
 export type Opening = {
+  bakery?: import('./bakery-game').BakeryStart
+  hop?: import('./hop').HopStart
   rail?: import('./rail').RailStart
   chess?: import('./chess').ChessStart
 }
@@ -58,6 +62,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
       platform ??= await import('./hop')
+      return { hop: (mask, who, current) => platform!.prepareHop(base, mask, who, current) }
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
@@ -69,6 +74,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       return { chess: chessBoard.prepareChess }
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
+      return { bakery: current => counter!.prepareBakery(base, current) }
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
   const faceButtons = new Set<XRInputSource>()
@@ -409,7 +415,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
-        ? platform!.duo(platform!.hop(parts, first), room)
+        ? platform!.duo(opening!.hop!.game, room)
         : shooter!.duo(shooter!.blaster(parts, first), room)
     } else {
       game =
@@ -418,9 +424,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           : m === 'rail'
             ? railway!.rail(parts, who, opening!.rail!)
             : m === 'bakery'
-              ? counter!.bakeryGame(parts)
+              ? counter!.bakeryGame(parts, opening!.bakery!)
               : m === 'hop'
-                ? platform!.hop(parts, who)
+                ? opening!.hop!.game
                 : m === 'chess'
                   ? chessBoard!.chess(parts, zoom!, phaseAllowed, opening!.chess!)
                   : shooter!.blaster(parts, who)

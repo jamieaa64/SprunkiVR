@@ -1,3 +1,4 @@
+import { prepare } from './idle-work'
 import { entryRing } from './city-feedback'
 import { trainCab, trainCar, moveVehicle } from './city-trains'
 import { engine } from './railway.mjs'
@@ -167,29 +168,28 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   let visit = 0
   async function decorate() {
     const ticket = ++visit
-    const cancelled = () => ticket !== visit || !interior.room.visible || !scene.parent?.visible
+    const current = () => ticket === visit && interior.room.visible && !!scene.parent?.visible
     try {
       if (inside === 'pizza') {
-        const { pizza } = await import('./pizza')
-        if (cancelled()) return
-        pizzaGame ??= pizza(scene, sound, () => band.say('helloOnly', 1), interior.serve)
-        station = pizzaGame
-      } else {
-        const { bakery } = await import('./bakery')
-        if (cancelled()) return
-        bakeryGame ??= bakery(
-          scene,
-          sound,
-          () => band.say('helloOnly', 1),
-          () => band.crunch(),
-          interior.stock,
+        const { buildPizza } = await import('./pizza')
+        const ready = pizzaGame ?? await prepare(
+          buildPizza(scene, sound, () => band.say('helloOnly', 1), interior.serve), current,
         )
-        station = bakeryGame
+        if (!ready || !current()) return
+        station = pizzaGame = ready
+      } else {
+        const { buildBakery } = await import('./bakery')
+        const ready = bakeryGame ?? await prepare(
+          buildBakery(scene, sound, () => band.say('helloOnly', 1), () => band.crunch(), interior.stock),
+          current,
+        )
+        if (!ready || !current()) return
+        station = bakeryGame = ready
       }
       station.start(residentPack(baker), baker, interior.room)
     } catch (error) {
       console.error(error)
-      if (!cancelled()) window.alert('Could not open the counter. Tap Help wanted to retry.')
+      if (current()) window.alert('Could not open the counter. Tap Help wanted to retry.')
     }
   }
   const interior = house(

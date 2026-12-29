@@ -10,6 +10,23 @@ export function loadingBudget() {
   return { due: () => performance.now() >= until, pause }
 }
 
+// Keep one construction path for yielding at entry and finishing a
+// partially prepared scene when a live frame requires it immediately.
+export function finish<T>(steps: Generator<void, T>): T {
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
+export async function prepare<T>(steps: Generator<void, T>, current: () => boolean) {
+  const { due, pause } = loadingBudget()
+  while (current()) {
+    const step = steps.next()
+    if (step.done) return step.value
+    if (due()) await pause()
+  }
+}
+
 // A model is indivisible. Give input and tracking a turn between models,
 // even when the browser reports a long idle window. Never wait on this
 // queue for gameplay: callers can still build a needed model immediately.

@@ -168,6 +168,18 @@ export function rescueParty(
     }
     return mob
   }
+  function prepareEnemy(m: (typeof mobs)[number]) {
+    if (m.rig || (m.index === pack.bossIndex && (pack.key !== 'sprunki' || !health))) return
+    m.rig = pack.performer(m.index, true)
+    m.root.add(m.rig.root)
+  }
+  function* opening() {
+    for (const m of mobs) {
+      if (m.owner >= 0) prepareFriend(m)
+      else prepareEnemy(m)
+      yield
+    }
+  }
   function prepareFriend(m: (typeof mobs)[number]) {
     if (m.index === pack.bossIndex || m.freed.children.length) return false
     m.freed.add(pack.figure(m.index))
@@ -405,10 +417,7 @@ export function rescueParty(
         }
       }
       const enemy = !saved && !(boss && attack.black.visible)
-      if (enemy && !m.rig) {
-        m.rig = pack.performer(m.index, true)
-        root.add(m.rig.root)
-      }
+      if (enemy && !m.rig) prepareEnemy(m)
       if (m.rig) m.rig.root.visible = enemy
       freed.visible = saved
       root.scale.setScalar(size)
@@ -435,6 +444,7 @@ export function rescueParty(
     nearby,
     arrange,
     approach,
+    opening,
     cancel: work.cancel,
     charging,
     get waiting() {

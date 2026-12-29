@@ -1,6 +1,6 @@
 import { futureStage, rooftop } from './hop-future'
 import * as T from 'three'
-import { ball, box, bake, disk, group, note, pine, skies } from './common'
+import { ball, box, bake, bakeSteps, disk, group, note, pine, skies } from './common'
 import { crossings, meadowBank, platform, terrainLinks, upper } from './hop-platforms'
 import { backdrop, crystals, cycad, fossilFalls } from './hop-biomes'
 import type { course } from './hop-course.mjs'
@@ -106,16 +106,19 @@ function courseNote(world: T.Group, index: number) {
   }
 }
 
-export function hopLand(world: T.Group) {
+export function* hopLand(world: T.Group) {
   const land = group(world),
     day = group(world),
     dark = group(world)
   const { animate, launch } = crossings(world)
+  yield
   const future = futureStage(world)
   skies(day)
+  yield
   eclipse(dark)
+  yield
   const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
-  function build({
+  function* build({
     islands,
     links,
     flags,
@@ -132,6 +135,7 @@ export function hopLand(world: T.Group) {
     land.clear()
     terrainLinks(land, links, biome)
     for (const [i, [a, b, y]] of islands.entries()) {
+      yield
       const x = (a + b) / 2,
         w = b - a
       if (biome >= 5) rooftop(group(land, x, y, 0), w, biome === 5, act)
@@ -193,6 +197,7 @@ export function hopLand(world: T.Group) {
       note(land, '#fff9ed', x + 0.42, y + 1.76, -0.19, 1.05)
     }
     for (const [a, b, y] of high) upper(land, biome, a, b, y)
+    yield
     future.build(land, biome, act, links)
     if (biome === 2) fossilFalls(land, act === 2)
     else if (biome === 3 || biome === 4) backdrop(land, biome === 3)
@@ -222,7 +227,8 @@ export function hopLand(world: T.Group) {
               0.7,
             )
       }
-    bake(land)
+    yield
+    yield* bakeSteps(land)
   }
   return {
     notes,

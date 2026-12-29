@@ -66,8 +66,29 @@ try {
     ),
     false,
   )
+  // Switch shelves during the first stage build. Resuming the same setup
+  // must not attach a second cast or play music over the picker.
+  await page.evaluate(async () => {
+    const pause = scheduler.yield
+    let called = false
+    scheduler.yield = async function () {
+      called = true
+      document.getElementById('other').click()
+      return pause.call(this)
+    }
+    try {
+      document.getElementById('vanilla').click()
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      if (!called || !document.body.classList.contains('picking') || window.started.length)
+        throw Error('Music stage launched after cancellation')
+    } finally {
+      scheduler.yield = pause
+    }
+  })
+  await click('regular')
   await click('vanilla')
   await name('Oren').waitFor()
+  assert.equal(await page.locator('.name').count(), 19)
   await name('Oren').click()
   await click('games')
   assert.deepEqual(models, [])

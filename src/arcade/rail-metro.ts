@@ -1,5 +1,5 @@
 import { sectionAt } from './rail-landscape.mjs'
-import { pieces } from './rail-prepare'
+import { pieces } from './pieces'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { metroHall, platformCanopy } from './rail-architecture'
@@ -178,7 +178,8 @@ export function* cityMetro(parent: T.Group) {
   for (const x of [-4.73, 1.73]) box(rail, ink, x, -0.38, -10, 0.29, 0.32, 20.01)
   bake(rail)
   const bridge = crossing(), tunnel = underpass()
-  const blocks = yield* pieces(stations.length, id => [0, 1, 2].map(n => district(id, n)))
+  yield
+  const blocks = yield* pieces(stations.length * 3, i => district(Math.floor(i / 3), i % 3))
   const floor = groundBatch(parent, (span + 440) / 20)
   const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group; tunnel: boolean }[] = []
   for (let s = -220; s < span + 220; s += 20) {
@@ -212,7 +213,7 @@ export function* cityMetro(parent: T.Group) {
         const { sector, local, district } = sectionAt(trip, s)
         section.tunnel = sector === 0 && local >= 120 && local < 240
         const river = sector === 2 && local >= 100 && local < 260
-        floor.put(river ? bridge : blocks[district][local / 20 % 3], scenery, s)
+        floor.put(river ? bridge : blocks[district * 3 + (local / 20 % 3)], scenery, s)
       }
       bore.visible = !cutaway && section.tunnel
     }
