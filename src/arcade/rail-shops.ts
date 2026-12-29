@@ -117,7 +117,7 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, p
     for (let j = -1; j <= 1; j++) ball(hat, '#ffffff', j * 0.105, 0.15, 0, 0.115)
     bake(hat)
     const hand = ball(body, cream, 0.4, 0.52, 0.21, 0.088)
-    passengerDetail(chef, body)
+    passengerDetail(chef, body, pack)
     const target = new T.Box3(vec(centre + 0.47, 1.31, 0.87), vec(centre + 1.51, 1.88, 1.02))
     return { key, chef, chefBase, hand, target, glance: attention(i + 7), position: vec(centre - 0.28, chefBase, 0.425) }
   })

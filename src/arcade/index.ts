@@ -51,6 +51,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
+      return railway.prepareRail
     } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
       chessBoard ??= await import('./chess')
       zoom ??= chessBoard.cityZoom(strip, camera, point, up)
@@ -366,7 +367,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false, phaseAllowed = false) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], railStart?: import('./rail').RailStart, phaseAllowed = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -404,7 +405,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts, who, career)
+            ? railway!.rail(parts, who, railStart!)
             : m === 'bakery'
               ? counter!.bakeryGame(parts)
               : m === 'hop'

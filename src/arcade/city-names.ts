@@ -71,7 +71,7 @@ export function passengerBadge(name: Hero) {
 export function residentNames(world: T.Group, residents: { root: T.Group; body: T.Group }[]) {
   const layer = group(world)
   const tags: T.Sprite[] = []
-  const bounds = residents.map(() => new T.Box2())
+  const bounds: T.Box2[] = []
   const placed: T.Box2[] = []
   const relative = vec()
   const up = vec()
@@ -100,7 +100,7 @@ export function residentNames(world: T.Group, residents: { root: T.Group; body: 
       }
       const tag = tags[i]
       tag.visible = false
-      const box = bounds[i]
+      const box = bounds[i] ??= new T.Box2()
       // Keep both eyes on the same layout. In a crowd try the other side
       // of the resident, then wait for space instead of drawing over a name.
       for (const under of [false, true]) {

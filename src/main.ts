@@ -161,7 +161,7 @@ async function start() {
         vanillaStage ??= await import('./nightscape')
       else if ((__GAME__ === 'all' || __GAME__ === 'dino') && mode === 'dino')
         dinosaurStage ??= await import('./moonlight')
-      else await games.prepare(mode)
+      else return games.prepare(mode)
     },
     begin,
     (mask) => phaseSetting(!!(mask & (oc ? 4 : dino ? 2 : 1))),
@@ -170,7 +170,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, career = false) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, railStart?: import('./arcade/rail').RailStart) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -183,10 +183,10 @@ async function start() {
       phaseSetting(canSwitch)
     }
     const album = book.current.album
-    const cast = selection === 'equipped'
+    const cast = railStart?.pack ?? (selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
-      : resources(selection)
-    const sky = games.select(mode, who, cast, career, menu.phaseAllowed)
+      : resources(selection))
+    const sky = games.select(mode, who, cast, railStart, menu.phaseAllowed)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog

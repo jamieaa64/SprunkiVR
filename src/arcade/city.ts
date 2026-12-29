@@ -288,7 +288,10 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   disk(hardHat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
   ball(hardHat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
   bake(hardHat)
-  const residents = model.workers.map((w, i) => {
+  // Worker slots stay stable for saves and jobs. Give a neighbour a body
+  // only once they actually live here, including an existing saved town.
+  function resident(i: number) {
+    const w = model.workers[i]
     const body = residentPack(i).figure(i)
     const root = group(world)
     body.scale.setScalar(0.79)
@@ -299,7 +302,8 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     let gesture: ReturnType<typeof crowdGestures> | undefined
     const emotion = group(root, 0, 0.96, 0)
     return { root, body, w, hat, shade, gesture, emotion, mood: '' }
-  })
+  }
+  const residents = Array.from({ length: model.people }, (_, i) => resident(i))
   const names = residentNames(world, residents)
   function residentsName(text: string) {
     if (pack.mixed || pack.key === 'oc-deluxe' || (!pack.custom && model.options.mixed))
@@ -1231,6 +1235,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       nextSave -= dt
       const before = model.people
       const done = model.step(dt)
+      while (residents.length < model.people) residents.push(resident(residents.length))
       payday(dt)
       if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
       if (before !== model.people) {

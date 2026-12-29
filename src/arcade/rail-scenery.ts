@@ -24,7 +24,7 @@ function* build(line: Trip['line'], root: T.Group): Generator<void, Scene> {
 
 // Yield between stations and scenery batches. If a player jumps early,
 // finish only the requested line, resuming the same partially built scene.
-function prepare(line: Trip['line']) {
+export function prepareLine(line: Trip['line']) {
   const root = new T.Group()
   const steps = build(line, root)
   let scene: Scene | undefined
@@ -39,12 +39,13 @@ function prepare(line: Trip['line']) {
     while (!scene) advance()
     return scene
   }
-  return { root, advance, finish }
+  return { line, root, advance, finish }
 }
 
-export function scenery(parent: T.Group) {
-  const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, prepare(line)]))
-  const queue = [...lines.values()]
+export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, riders: Iterator<void>) {
+  const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, line === first.line ? first : prepareLine(line)]))
+  // One idle budget for both the next passengers and the other lines.
+  const queue = [{ advance: () => riders.next().done }, ...lines.values()]
   let active: Scene | undefined
   let idle = 0, timer = 0
   function warm(deadline?: IdleDeadline) {

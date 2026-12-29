@@ -48,16 +48,26 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   function makeRider(index: number) {
     const root = group(world)
     root.visible = false
-    const body = group(root)
     const card = pack.cards[index]
     root.name = 'Passenger · ' + card.name
-    body.add(pack.figure(index))
-    const size = new T.Box3().setFromObject(body).getSize(vec())
-    body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
-    passengerDetail(root, body)
+    let pose: ReturnType<typeof crowdGestures> | undefined
+    function prepare() {
+      if (pose) return false
+      const body = group(root)
+      body.add(pack.figure(index))
+      const size = new T.Box3().setFromObject(body).getSize(vec())
+      body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
+      passengerDetail(root, body, pack)
+      pose = crowdGestures(body, card.color, card.id)
+      return true
+    }
+    function gesture(cmd: string, progress: number) {
+      // A remote frame or fast travel can arrive before the idle callback.
+      prepare()
+      pose!(cmd, progress)
+    }
     const mark = alert.clone()
     root.add(mark)
-    const gesture = crowdGestures(body, card.color, card.id)
     const stamp = group(root, 0, 1.04, 0)
     box(stamp, '#082b36', 0, 0, 0, 0.25, 0.16, 0.022)
     for (const side of [-1, 1]) {
@@ -70,7 +80,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     root.add(offer)
     const stars = group(root)
     for (let i = -1; i <= 1; i++) star(stars, 0.29 * i, i ? 0 : 0.19, 0, 0.104)
-    return { root, gesture, mark, stamp, offer, stars, index, name: card.name }
+    return { root, prepare, gesture, mark, stamp, offer, stars, index, name: card.name }
   }
   const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => ({
     ...makeRider(slots[slot]), glance: attention(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
@@ -90,14 +100,29 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     first = false
     const rider = riders.find(r => r.index === index)
     if (rider) {
-      const { root, gesture, mark, stamp, offer, stars, index, name } = rider
+      const { root, prepare, gesture, mark, stamp, offer, stars, index, name } = rider
       root.visible = false
       Object.assign(rider, reserve)
-      reserve = { root, gesture, mark, stamp, offer, stars, index, name }
+      reserve = { root, prepare, gesture, mark, stamp, offer, stars, index, name }
     }
     return reserve.index
   }
   const friends = platformFriends(world, pack, riders, gaze)
+  // Keep every ticket and seat in manifest order. Build just the opening
+  // party and its actual platform friends before handing over to the player.
+  function* opening(trip: ReturnType<typeof service>) {
+    const booked = trip.career?.tickets.filter(Boolean).map(actorId)
+    const firstParty = trip.line === cavernLine ? 1 : 0
+    for (const [i, rider] of riders.entries()) {
+      rider.root.visible = booked ? booked.includes(i) : rider.groupId === firstParty
+      if (rider.root.visible && rider.prepare()) yield
+    }
+    yield* friends.choose(routes.indexOf(trip.line) * 7 + trip.station)
+    if (reserve.prepare()) yield
+  }
+  function* later() {
+    for (const rider of riders) if (rider.prepare()) yield
+  }
   const coins = Array.from({ length: 12 }, () => {
     const coin = disk(world, '#ffc52c', 0, 0, 0, 0.114, 0.035)
     coin.rotation.z = Math.PI / 2
@@ -461,5 +486,5 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { friends, driver, changeDriver, count, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
+  return { opening, later, friends, driver, changeDriver, count, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
 }

@@ -22,9 +22,11 @@ import { traffic } from './rail-traffic'
 import { callingAt, clock, connection, interchange as walkway, labels, passengerService, schedule, scheduledTransfers, serviceId, throughService } from './rail-timetable.mjs'
 import { runningSound } from './rail-audio'
 import { carriage, depotOffset, depotScale, turntable } from './rail-car'
-import { scenery } from './rail-scenery'
+import { prepareLine, scenery } from './rail-scenery'
 import { shops } from './rail-shops'
 import { visits } from './rail-visits'
+import { gameCast } from '../characters/resources'
+import { castOffset } from '../characters/lineup.mjs'
 import { passengers } from './rail-passengers'
 import { concourse, passageEntry } from './rail-concourse'
 import { central, terminals, skyLift } from './rail-central'
@@ -53,14 +55,62 @@ type Mode = 'walk' | 'seat' | 'drive'
 
 export { cityFeedback } from './city-feedback'
 
-export function rail(parts: Parts, who: Hero, careerMode = false): Game {
+// Build detached objects only. Until the request is confirmed there are no
+// listeners, audio, idle tasks, scene attachments or writes to the profile.
+export async function prepareRail(
+  book: Parts['book'], room: Parts['room'], mask: number, careerMode: boolean, current: () => boolean,
+) {
+  const paired = room.live, guest = paired && room.role === 'guest'
+  const pack = gameCast(mask, paired ? 0 : castOffset(book.current.album, 'rail'), true)
+  const run = careerMode && !guest ? career(book.current.career) : undefined
+  // A guest has an independent wallet and stock until the host frame arrives.
+  const saved = guest || run ? undefined : book.current.rail
+  const store = depot(saved)
+  const lines = network(run?.balance ?? saved?.balance, store.selected[0])
+  const trip = lines[run?.line ?? 'valley']
+  if (run) trip.useCareer(run)
+  const session = new T.Group()
+  const world = group(session)
+  const train = coaches.map(() => group(world))
+  const landscape = group(world)
+  const gaze = new T.Ray()
+  const crowd = passengers(landscape, train, pack, gaze, paired)
+  const first = prepareLine(trip.line)
+  const opening = crowd.opening(trip)
+  const scheduler = (window as Window & { scheduler?: { yield?(): Promise<void> } }).scheduler
+  // Yield to input and XR between construction batches, without waiting
+  // a full display frame for every station. Keep the picker responsive.
+  let until = performance.now()
+  async function pause() {
+    await (scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)))
+    until = performance.now() + 3
+  }
+  while (!opening.next().done) {
+    if (performance.now() >= until) await pause()
+    if (!current()) return
+  }
+  const passing = traffic(landscape, pack)
+  await pause()
+  if (!current()) return
+  passing.update(trip, 0, [])
+  while (!first.advance()) {
+    if (performance.now() >= until) await pause()
+    if (!current()) return
+  }
+  await pause()
+  if (current()) return { pack, run, store, lines, session, world, train, landscape, gaze, crowd, passing, first }
+}
+
+export type RailStart = NonNullable<Awaited<ReturnType<typeof prepareRail>>>
+
+export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const { pack, book, band, sound, xr, room } = parts
   const paired = room.live, guest = paired && room.role === 'guest'
   const other = partner(who)
   const role = paired ? guest ? 'Guest' : 'Host' : ''
   const partnerRole = guest ? 'Host' : 'Guest'
   const depotTitle = guest ? 'Host’s depot' : 'Train depot'
-  let run = careerMode && !guest ? career(book.current.career) : undefined
+  let { run, store, lines } = start
   const cars = () => run?.cars ?? coaches.length
   let upgrade = 0
   let palette = false
@@ -69,9 +119,7 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   let remoteTrain = fleet[1], synced = !guest
   let waveUntil = 0, horn = 0, packetTime = 0
   let incoming: Message | undefined
-  const session = new T.Group()
-  const world = group(session)
-  const train = coaches.map(() => group(world))
+  const { session, world, train, landscape, gaze, crowd, passing } = start
   const models = train.map(carriage)
   const art = panelArt()
   const cabs = train.map((car, i) => cabControls(car, i, art))
@@ -79,7 +127,6 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   const tablet = drivingTablet(art, action, selectNotch)
   world.add(tablet.panel)
   const steam = steamEngine(train[0])
-  const landscape = group(world)
   const marker = stopMarker(landscape)
   const stand = turntable(world)
   const shed = engineShed(world, train[0])
@@ -102,15 +149,13 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
     scene ??= workshopScene(world, pack, sound)
     scene.start(part, paint, testSound)
   }
-  const gaze = new T.Ray()
-  const crowd = passengers(landscape, train, pack, gaze, paired)
   const desk = ticketDesk(world, crowd.ticketPosition)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let welcome: ReturnType<typeof welcomeDriver> | undefined
   let departure: ReturnType<typeof sendOff> | undefined
   const self = avatar(landscape, train, who)
   const friend = paired ? avatar(landscape, train, other) : undefined
-  const surroundings = scenery(landscape)
+  const surroundings = scenery(landscape, start.first, crowd.later())
   const interchange = central(landscape)
   const kiosks = terminals(landscape)
   const gate = passageEntry(landscape)
@@ -128,7 +173,6 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   let corridor: ReturnType<typeof concourse> | undefined
   let passage = -1, guidance = 0
   const boards = stationBoards(landscape, pack)
-  const passing = traffic(landscape, pack)
   world.add(boards.floating)
   const lift = skyLift(landscape)
   const shade = blinkers(world)
@@ -143,19 +187,13 @@ export function rail(parts: Parts, who: Hero, careerMode = false): Game {
   let cabDoor = false, slide = 0, wasAuto = false
   const platforms = network()
   world.add(diagram.floating)
-  const guide = railGuide(careerMode, paired)
+  const guide = railGuide(!!run, paired)
   let page = 0, step = 0
   const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, action, guide)
   const inputs = railInput(controls, action)
   const swipe = walkingSwipe()
   const highlight = railFocus(hud.focus)
-  // A visit has its own in-memory wallet and stock. Closing the game
-  // discards them without ever swapping or updating the local profile.
-  const saved = guest || run ? undefined : book.current.rail
-  let store = depot(saved)
-  let lines = network(run?.balance ?? saved?.balance, store.selected[0])
   let trip = lines[run?.line ?? 'valley']
-  if (run) trip.useCareer(run)
   type Line = keyof typeof lines
   const routes: Line[] = ['valley', 'underground', 'metro', 'skyrail']
   let destination: Line = 'valley'

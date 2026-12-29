@@ -11,8 +11,11 @@ function levels(parent: T.Group, near: T.Group, far: T.Group, distance: number) 
 // Cluster vertices on a small grid in the original figure's coordinates.
 // Preserve the pack's silhouette, vertex colours and face materials. Work
 // on a copy so a distant rider never changes another instance of the pack.
-const simplified = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
-function reduce(source: T.BufferGeometry) {
+// Full-size figures survive game changes. Scope their lower-detail copies
+// to this visit's pack, so the picker never pins a second set of meshes.
+type Copies = WeakMap<T.BufferGeometry, T.BufferGeometry>
+const visits = new WeakMap<object, Copies>()
+function reduce(source: T.BufferGeometry, simplified: Copies) {
   if (!source.index || source.index.count < 1200) return source
   const cached = simplified.get(source)
   if (cached) return cached
@@ -45,10 +48,12 @@ function reduce(source: T.BufferGeometry) {
   return result
 }
 
-export function passengerDetail(parent: T.Group, body: T.Group) {
+export function passengerDetail(parent: T.Group, body: T.Group, pack: object) {
+  let copies = visits.get(pack)
+  if (!copies) visits.set(pack, copies = new WeakMap())
   const far = body.clone()
   far.traverse(node => {
-    if (node instanceof T.Mesh) node.geometry = reduce(node.geometry)
+    if (node instanceof T.Mesh) node.geometry = reduce(node.geometry, copies!)
   })
   levels(parent, body, far, 22)
 }

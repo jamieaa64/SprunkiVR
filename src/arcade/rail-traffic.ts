@@ -23,7 +23,7 @@ function visitor(pack: Parts['pack'], id: number) {
   const root = new T.Group()
   const figure = new T.Group()
   figure.add(body)
-  passengerDetail(root, figure)
+  passengerDetail(root, figure, pack)
   return root
 }
 

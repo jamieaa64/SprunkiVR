@@ -24,7 +24,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
     figure.position.y -= bounds.min.y * scale
     body.add(figure)
     const card = pack.cards[index]
-    passengerDetail(root, body)
+    passengerDetail(root, body, pack)
     const gesture = crowdGestures(body, card.color, card.id)
     root.name = 'Platform · ' + card.name
     root.visible = false
@@ -36,7 +36,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
   const hit = vec(), sphere = new T.Sphere(vec(), 0.43)
   const viewer = vec()
   let last = -1, selected = -1, elapsed = 0
-  function choose(key: number) {
+  function* choose(key: number) {
     for (const v of visitors) v.root.visible = false
     visitors.length = 0
     selected = -1
@@ -49,6 +49,7 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
         const id = rider.index
         if (!figures.has(id)) figures.set(id, make(id))
         visitors.push(figures.get(id)!)
+        yield
       }
     }
   }
@@ -62,7 +63,11 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       return
     }
     const arriving = last !== key
-    if (arriving) choose(key)
+    if (arriving) {
+      // A jump can reach a platform without a preparation window.
+      const steps = choose(key)
+      while (!steps.next().done) continue
+    }
     const fast = throughService(line, time)
     elapsed += dt
     if (elapsed > 2.3) selected = -1
@@ -127,5 +132,5 @@ export function platformFriends(world: T.Group, pack: Parts['pack'], riders: Rid
       levels[index] = Math.max(levels[index], passengerLevel(eye.distanceTo(sphere.center)))
     }
   }
-  return { update, find, greet, music }
+  return { update, find, greet, music, choose }
 }
