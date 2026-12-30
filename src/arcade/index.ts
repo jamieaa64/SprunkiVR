@@ -316,6 +316,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.release?.()
   }
   function resetInput() {
+    base.room.match?.releaseControls()
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
@@ -358,6 +359,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     table.visible = ui.visible = false
   }
   window.addEventListener('blur', resetInput)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) resetInput()
+  })
   window.addEventListener('keydown', (e) => {
     if (
       !game ||

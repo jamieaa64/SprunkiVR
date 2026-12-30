@@ -58,16 +58,23 @@ try {
     })
     try {
       const input = new RunInput()
-      let started = false, left = false, right = false
-      display.runner = (_, tick, x) => {
-        if (x > 0) right = true
-        if (x < 0) left = true
+      let started = false, stopped = false, recovered = false
+      let held = 0
+      display.runner = (_, tick, x, z, jump, fire) => {
+        if (x > 0 && jump && fire) held++
+        if (held && !x && !z && !jump && !fire) stopped = true
+        if (stopped && x < 0) recovered = true
       }
       const until = performance.now() + 10000
       while (sim.travel.last < 120) {
         if (performance.now() > until) throw Error('Match stalled at ' + sim.travel.last)
         await new Promise(requestAnimationFrame)
-        input.x = sim.travel.last < 60 ? 1 : -1
+        // Repeat one held input through a simulated outage. Then keep
+        // updating the sequence, even with a steady stick direction.
+        if (sim.travel.last >= 60) input.sequence++
+        input.x = input.sequence ? -1 : 1
+        input.z = 1
+        input.fire = input.jump = true
         sim.setInput(input)
         sim.frame()
         const mine = sim.entities(Player).find(p => p.isOwner)
@@ -76,7 +83,7 @@ try {
           mine.race(true, 0)
         }
       }
-      if (!left || !right) throw Error('Both movement commands must be verified')
+      if (!held || held > 12 || !stopped || !recovered) throw Error('Stale input did not expire and recover')
       sim.pause()
       const recording = sim.recording()
       const last = sim.travel.last

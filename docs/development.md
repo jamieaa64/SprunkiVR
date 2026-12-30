@@ -139,11 +139,15 @@ With no project key, `npm run dev` uses PurrNet’s shared development relay for
 The host approves one guest. City and Bakery stay solo. Check the following behaviours in a room.
 
 - In Vanilla and Dino, take and release characters from both sides. Guests advance walks and throws locally between host corrections at about 8 Hz. Held characters use the hand position.
-- In Hop and Blaster, both browsers advance their boards from the same starting conditions and confirmed inputs at 60 Hz. Cheetah rolls back the recent inputs. Each browser redraws its own runner from the last confirmed position with up to 24 predicted steps. Hits, rewards, sounds and saves use confirmed ticks.
+- In Sprunki Jump and Blaster, both browsers advance their boards from the same starting conditions and confirmed inputs at 60 Hz. Cheetah rolls back the recent inputs. Each browser redraws its own runner from the last confirmed position with up to 24 predicted steps. Hits, rewards, sounds and saves use confirmed ticks.
 - In Rail, switch drivers and engage Auto while moving. The guest sends movement, heading and throttle. Between host updates at up to 12 Hz, the guest train coasts for up to 150 ms. Only the host settles fares, purchases and unlocks. Check the guest's own wallet after leaving.
 - In Simon Says, each routine starts on the same confirmed command for both players. Only recognised action numbers travel. In Chess, a new turn waits for both animations to finish.
 
-Run `npm run test:cheetah` to check stale throttle input and repeatability of the compiled match. For a longer Hop comparison, build the previous version of the game in a separate checkout. Run these commands from this checkout, one at a time, with port 5280 free.
+Run `npm run test:cheetah` to check the compiled match, input expiry and repeatability. A held control gets a new sequence number every frame. After 12 ticks (200 ms) without a new sample, both simulations release movement, jump, fire and Rail power.
+
+Run `npm run test:relay -- --recovery` separately on loopback. It uses the same two browsers to leave and rejoin rooms across the multiplayer games. In Rail it suspends the guest, interrupts traffic in both directions and checks the guest stops on the host’s screen. It then checks that input resumes and that closing the host returns the guest to the lobby. After the room closes, the host creates a new code and approves the guest again.
+
+For a longer Sprunki Jump comparison, build the previous version of the game in a separate checkout. Run these commands from this checkout, one at a time, with port 5280 free.
 
 ```sh
 SPRUNKI_BASELINE_ROOT=/absolute/path/to/previous/checkout node tests/relay.mjs --stress

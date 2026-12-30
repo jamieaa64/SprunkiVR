@@ -11,8 +11,10 @@ import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
 const online = process.argv.includes('--public')
 const baseline = process.env.SPRUNKI_BASELINE_ROOT
 const stress = process.argv.includes('--stress')
+const recovery = process.argv.includes('--recovery')
 const lan = process.env.SPRUNKI_TEST_LAN
 const local = lan && new URL('https://' + lan + ':4443/')
+if (recovery) assert.ok(!baseline && !online && !local && !stress, 'Recovery tests require loopback')
 if (local) assert.ok(!baseline && !online && local.hostname === lan && questRelay(local))
 assert.ok(!online || (!baseline && !stress), 'Run comparison tests only on loopback')
 const browser = await chromium.launch({ channel: 'chrome', args: [
@@ -69,7 +71,7 @@ try {
       if (local && endpoint.host !== local.host) failures.push('external WebSocket')
       if (!local && endpoint.protocol === 'wss:' && endpoint.hostname.endsWith('.purrservers.com')) sockets++
     })
-    await p.addInitScript(({ online, stress, lan }) => {
+    await p.addInitScript(({ online, stress, recovery, lan }) => {
       if (lan) {
         window.RTCPeerConnection = class extends RTCPeerConnection {
           constructor(config) {
@@ -79,7 +81,7 @@ try {
         }
       }
       window.bytes = window.framesSeen = window.delay = 0
-      if (stress) {
+      if (stress || recovery) {
         // Inspect actual Three.js poses without exposing a debug API in the game.
         window.__THREE_DEVTOOLS__ = new EventTarget()
         window.scenes = []
@@ -97,6 +99,7 @@ try {
       const send = transport.prototype.send
       transport.prototype.send = function(data) {
         window.bytes += typeof data === 'string' ? new TextEncoder().encode(data).length : data.byteLength ?? data.size
+        if (recovery && window.interrupted) return
         if (window.delay) {
           // Model ordered delivery with jitter and an occasional long stall.
           // The WASM heap may be reused immediately after send.
@@ -115,7 +118,7 @@ try {
         return send.call(this, data)
       }
       if (online) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
-    }, { online, stress, lan: !!local })
+    }, { online, stress, recovery, lan: !!local })
     await p.goto(url)
     await click(p, 'players')
     await click(p, 'player-controls')
@@ -228,10 +231,15 @@ try {
   await click(guest, 'tool-pause')
   for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
   assert.equal(await host.innerText('#score'), await guest.innerText('#score'))
-  await guest.close()
-  await wait(host, 'create')
+  if (recovery) {
+    const { recoverRooms } = await import('./room-recovery.mjs')
+    await recoverRooms(host, guest)
+  } else {
+    await guest.close()
+    await wait(host, 'create')
+  }
   assert.deepEqual(failures, [])
-  console.log('Shared Hop movement, pause and recovery after disconnect passed')
+  console.log('Sprunki Jump movement, pause and recovery after disconnect passed')
 } finally {
   await browser.close()
   relay?.close()

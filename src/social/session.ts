@@ -167,7 +167,12 @@ export async function start(scene: Scene, name: string, invite: string | undefin
       input.z = z
       input.power = power
     },
+    releaseControls() {
+      input.x = input.z = input.power = 0
+      input.jump = input.fire = false
+    },
     controls(x: number, z: number, jump: boolean, fire: boolean) {
+      input.sequence++
       input.z = z
       input.fire = fire
       input.x = x

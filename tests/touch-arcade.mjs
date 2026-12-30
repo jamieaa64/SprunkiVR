@@ -34,11 +34,13 @@ try {
   await phone.goto(server.resolvedUrls.local[0])
   await tap('vanilla')
   const firstName = phone.locator('.name').first()
-  assert.equal(await firstName.isVisible(), true)
+  // The stage and its name tray load asynchronously after selection.
+  await firstName.waitFor({ state: 'visible' })
   await tap('tray-names')
   assert.equal(await firstName.isVisible(), false)
   await tap('games')
   await tap('dino')
+  await phone.locator('#dino-sound').waitFor()
   assert.equal(await firstName.isVisible(), false)
   await tap('tray-names')
   assert.equal(await firstName.isVisible(), true)
@@ -96,6 +98,16 @@ try {
   assert.equal(await phone.getAttribute('#tool-left', 'aria-pressed'), 'true')
   await fingers('touchCancel')
   await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'false')
+  await fingers('touchStart', await center('#tool-left'))
+  await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'true')
+  // A phone can hide the page before delivering pointercancel or blur.
+  await phone.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    try { document.dispatchEvent(new Event('visibilitychange')) }
+    finally { delete document.hidden }
+  })
+  await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'false')
+  await fingers('touchEnd')
   await tap('tool-pause')
   assert.equal(await phone.textContent('#tool-pause'), 'Resume')
   await tap('tool-pause')

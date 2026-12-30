@@ -30,6 +30,8 @@ export class Player extends Simulated {
   // A bounded input history rolls back with the player. It covers a
   // round trip plus jitter without storing a copy of the Three.js world.
   tick: i32 = 0
+  lastSequence: i32 = -1
+  repeats: i32 = 0
   history: i32[] = []
   static seed: i32 = 0
   static running = false
@@ -86,8 +88,16 @@ export class Player extends Simulated {
 
   @simulate move(input: RunInput) {
     const host = this.host
-    const x = Math.min(1, Math.max(-1, input.x))
-    const z = Math.min(1, Math.max(-1, input.z))
+    // A frozen phone or interrupted connection can leave Cheetah repeating
+    // the last sample. Allow 200 ms of jitter, then release held controls.
+    // Count simulation ticks so prediction and rollback agree on both clients.
+    if (input.sequence !== this.lastSequence) {
+      this.lastSequence = input.sequence
+      this.repeats = 0
+    } else if (this.repeats < 12) this.repeats++
+    const fresh = this.repeats < 12
+    const x = fresh ? Math.min(1, Math.max(-1, input.x)) : 0
+    const z = fresh ? Math.min(1, Math.max(-1, input.z)) : 0
     if (!Player.running) {
       if (host) {
         View({ verified: true }, () => display.pulse())
@@ -96,12 +106,12 @@ export class Player extends Simulated {
       const line = input.line, sequence = input.sequence
       if (line < 1 || line > 4) return
       const heading = Math.max(-Math.PI, Math.min(Math.PI, input.heading))
-      const power = Math.min(1, Math.max(-1, input.power))
+      const power = fresh ? Math.min(1, Math.max(-1, input.power)) : 0
       View({ verified: true }, () => display.rail(line, heading, x, z, power, sequence))
       return
     }
-    const fire = input.fire
-    const jump = input.jump
+    const fire = fresh && input.fire
+    const jump = fresh && input.jump
     // Two signed axes biased into bytes, followed by a jump bit.
     const movement = (Math.round(x * 127) + 127) + (Math.round(z * 127) + 127) * 256
     this.history.push(movement + (jump ? 65536 : 0))
