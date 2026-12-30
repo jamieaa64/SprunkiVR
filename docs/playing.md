@@ -179,9 +179,11 @@ Simon Says words stay on this device. The Cheat tools keypad sends the PIN to th
 
 ## Sprunki Rail
 
-**Open route.** In solo play, choose **Open route** before choosing a character. Pick a route JSON file such as [Brook Valley](example.rail.json). Choose **Ride** for a window seat with automatic driving or **Drive** for the cab. Tap a passenger to say hello. The little map shows your position and direction outside, on the coach wall and in the cab. Tap it or press **L** to enlarge it, then tap again to shrink it.
+**Open route.** In solo play, choose **Open route** and a file such as [Brook Valley](example.rail.json) before choosing your character. From First Spike you can also select a train and choose **Ride in Sprunki Rail**. First Spike supplies the train and route. **Free Play** clears the import and returns to the usual railway.
 
-Drag the gold lever in the cab or tap **Power** to accelerate, **Drive** to coast and **Brake** to stop. Try the horn and lights. Stop before opening the doors and close them before moving off. Switch views with the camera button. At rest, choose **Reverse** and then **Ride** or **Power** to return. Use **Games** to leave. **Free Play** clears the route selection and opens the usual railway. Choose your file on screen before entering VR. See the [route format](rail-route.md) for details.
+A moving train starts with Auto driving. Tap the scenery to return to your seat. Tap a Sprunki to say hello. Use **×** to stand, then follow the signs through the coaches to **Cab · 01**. Tap the cab door to drive or take the inspector kit beside it. Tap a gold seat to sit down again. A stopped train starts in the driver's exterior view. Tap the scenery for the cab.
+
+The camera menu and gold lever work as on the usual railway. Driving outside the cab brings up the tablet. Use the robot switch to hand back control. **Reverse** at a standstill lets you return on the same track. Tap the little route map outside, in the cab or on the coach wall to enlarge it, or press **L**. Inspector fines last for this run. Use **Games** to leave. Open files before entering VR. See the [route format](rail-route.md) for details.
 
 Choose **Play as J** or **Play as E**. Use an exterior camera to see your own avatar.
 

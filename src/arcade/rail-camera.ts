@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp, vec } from './common'
+import { clamp, vec, type Button } from './common'
 import { depotScale } from './rail-car'
 import { branchX, skyX, type service } from './valley.mjs'
 import { depth, level, rear, seats, type startWalk } from './rail-walk.mjs'
@@ -7,16 +7,27 @@ import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
 export const views = ['Seat', 'Window', 'Chase', 'Orbit', 'Aerial', 'Trackside', 'Platform']
+export const cameraName = (mode: string, i: number) => !i && mode === 'drive' ? 'Cab' : views[i]
+export function cameraMenu(mode: string, view: number): Button[] {
+  return [...views.map((_, i): Button => ['angle' + i, cameraName(mode, i), i === view]), ['back', 'Back']]
+}
+export function cameraShortcuts(mode: string, view: number): Button[] {
+  return [['cameras', 'Camera · ' + cameraName(mode, view)], ['stand', mode === 'drive' ? 'Exit cab' : 'Leave seat']]
+}
 const up = vec(0, 1, 0)
 
 type View = {
   aspect: number; vr: boolean; yaw: number; pitch: number; radius: number; view: number
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
-  trip: ReturnType<typeof service>; ride?: ReturnType<typeof passengerService>
+  trip: Pick<ReturnType<typeof service>, 'distance'> & { detached?: boolean }
+  // Imported routes curve and climb in world space. Supply a frame at an
+  // offset from the locomotive for the aisle and a fixed trackside view.
+  routeFrame?: (behind: number) => T.Matrix4
+  ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; locomotive: boolean
   corridor: boolean; reserved: boolean; hall: boolean; sky: boolean; underground: boolean
   forward: (distance: number) => number; headingAt: (distance: number) => number
-  comfort: boolean; frame: number; display: T.Object3D
+  comfort: boolean; frame: number; display?: T.Object3D
 }
 
 // Reuse the same eye and target for rendering and picking. XR applies the
@@ -51,6 +62,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       const anchor = vehicles[Math.min(count - 1, view >= 2 && view <= 4 ? 1 : coach)]
       let rotation = view === 5 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
       offset.copy(anchor.position)
+      let local: T.Matrix4 | undefined
       if (corridor) {
         rotation = 0
         offset.set(0, 0, 0)
@@ -73,7 +85,8 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           down += 0.22
         } else if (mode === 'walk') {
           // Follow the continuous centreline through the flexible gangways.
-          if (ride) {
+          if (options.routeFrame) local = options.routeFrame(walker.z)
+          else if (ride) {
             const s = ride.platform.distance - rear + walker.z
             const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : 0
             offset.set(track(s) - (sky ? 3.8 : 3), 0, rear - walker.z)
@@ -95,8 +108,10 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           eye.set(seats[seat].x, 1.23, seats[seat].z)
           dir += (seat ? -1 : 1) * (paired ? 1.93 : 2.5)
           if (paired && !vr) down += 0.15
+          if (options.routeFrame && !vr && aspect < 1) dir += (seat ? -1 : 1) * .35
           fov = 85
         }
+        if (options.routeFrame && (mode !== 'walk' || view === 1)) local = anchor.matrix
         look.set(Math.sin(dir), -Math.tan(down), -Math.cos(dir)).add(eye)
       } else {
         look.set(0, 1.03, 0)
@@ -114,7 +129,11 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           eye.set((ride ? 1 : -1) * (0.77 - 0.39 * portrait), 0.39 + 0.11 * portrait, -0.64 - 0.27 * portrait).multiplyScalar(count === 1 ? radius * 0.61 : radius).add(look)
         } else if (view === 4) eye.set(11, 23, 13)
         else {
-          if (ride) {
+          if (options.routeFrame) {
+            if (trip.distance - state.trackside > 14 || state.trackside - trip.distance > 22)
+              state.trackside = trip.distance + 22
+            eye.set(4.2, 1.63, 0).applyMatrix4(options.routeFrame(trip.distance - state.trackside)).sub(offset)
+          } else if (ride) {
             const travel = ride.train.travel
             if (travel - state.trackside > 14 || state.trackside - travel > 22) state.trackside = travel + 22
             eye.set(4.2, 1.63, travel - state.trackside)
@@ -128,8 +147,13 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, 0.02, 1.48)
         eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
       }
-      eye.applyAxisAngle(up, rotation).add(offset)
-      look.applyAxisAngle(up, rotation).add(offset)
+      if (local) {
+        eye.applyMatrix4(local)
+        look.applyMatrix4(local)
+      } else {
+        eye.applyAxisAngle(up, rotation).add(offset)
+        look.applyAxisAngle(up, rotation).add(offset)
+      }
       const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
       if (tablet.visible) {
         // Anchor beside the train, independent of head motion, above the XR action strip.
@@ -137,7 +161,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         tablet.position.set(0.5, -0.26, -1.02).applyAxisAngle(up, -bearing).add(eye)
         tablet.updateMatrix()
       }
-      if (display.visible) {
+      if (display?.visible) {
         display.rotation.y = -bearing
         display.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
       }

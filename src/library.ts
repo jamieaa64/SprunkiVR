@@ -86,7 +86,7 @@ export function library(
   type PickerMode = Exclude<Mode, 'studio'>
   let career = false
   type Route = ReturnType<typeof import('./arcade/rail-route.mjs').readRoute>
-  let choose: { id: PickerMode; players: readonly Player[]; route?: Route; notice?: string } | undefined
+  let choose: { id: PickerMode; players: readonly Player[]; route?: Route; fromBuilder?: boolean; notice?: string } | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
   const credits = byId('credits')
@@ -609,6 +609,7 @@ export function library(
       const route = readRoute(typeof source === 'string' ? source : await source.text())
       if (menu !== choose || room.state !== 'idle') return
       menu.route = route
+      menu.fromBuilder = typeof source === 'string'
       menu.notice = undefined
       career = false
     } catch (error) {
@@ -692,7 +693,8 @@ export function library(
         picture: hero,
         action: () => play(id, hero),
       }))
-      if (id !== 'rail') return heroes
+      // The builder already selected a train and a journey. Only ask who is playing.
+      if (id !== 'rail' || choose.fromBuilder) return heroes
       return [
         { id: 'rail-career', label: 'Career', lit: career, action: () => selectRail(true) },
         { id: 'rail-free', label: 'Free Play', lit: !career && !choose.route, action: () => selectRail(false) },
@@ -1139,7 +1141,7 @@ export function library(
       shelf.append(b)
       if (b.id === focus && !renderer.xr.isPresenting) b.focus()
     }
-    if ((__GAME__ === 'all' || __GAME__ === 'rail') && choose?.id === 'rail' && !settings && !challenge &&
+    if ((__GAME__ === 'all' || __GAME__ === 'rail') && choose?.id === 'rail' && !choose.fromBuilder && !settings && !challenge &&
         !editing && !renderer.xr.isPresenting && room.state === 'idle') {
       const button = document.createElement('button')
       button.id = 'rail-route'

@@ -1,3 +1,4 @@
+import { inspection } from './rail-inspection.mjs'
 import { handling, leverEffort, leverNotch, manualLimit, metres, stopDistance } from './rail-engines.mjs'
 
 // A viewer for the 0.1 single-run profile. No assets, saves or remote lookups.
@@ -93,8 +94,11 @@ export function driveRoute(route) {
   }
   // The standard cab and sound effects measure distances in Rail units.
   // Keep the simulation in metres and convert at the shared interface.
+  const duty = inspection()
+  let leg = 0
+  duty.board(leg)
   const dial = {
-    line,
+    line, duty,
     get speed() { return speed / metres },
     get travel() { return travel / metres },
     get effort() { return effort },
@@ -129,7 +133,11 @@ export function driveRoute(route) {
         effort = notch = 0
       }
       if (opening || door) return
-      if (key === 'reverse' && !speed) { direction *= -1; select(0) }
+      if (key === 'reverse' && !speed) {
+        if (!remaining()) duty.board(++leg)
+        direction *= -1
+        select(0)
+      }
       if (key === 'ride' && remaining()) { pilot = true; effort = notch = 0 }
       if (key === 'drive') select(0)
       if (key === 'go') select(3)

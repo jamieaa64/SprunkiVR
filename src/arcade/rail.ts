@@ -3,7 +3,7 @@ import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } fr
 import { hallLink } from './rail-hall-link'
 import { hostFrame, readHostFrame } from './rail-sync'
 import { railTargets } from './rail-targets'
-import { railCamera, views } from './rail-camera'
+import { railCamera, views, cameraName, cameraMenu, cameraShortcuts } from './rail-camera'
 import * as T from 'three'
 import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Parts } from './common'
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
@@ -267,7 +267,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const canChoose = () => trip.away < 0 && trip.split && trip.distance < fork
   const showTablet = () => mode === 'drive' && view !== 0 && !activeMenu()
   const showFork = () => trip.forkAhead > 0 && driver() !== other
-  const cameraNames = () => views.map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
   const workshop = () => !!run && upgrade >= 0
   // Reuse delivered fares so a driver can retry the first trip after quitting.
   const firstTrip = () => run?.style === 8 && !run.total && trip.leg === 0 && trip.away < 0 && !ride
@@ -452,9 +451,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (!guest) actions.push(['apply', offer()])
       return [...tabs, ...browse, ...choices, ...actions]
     }
-    if (menu === 'cameras') return [
-      ...cameraNames().map((name, i): Button => ['angle' + i, name, i === view]), back,
-    ]
+    if (menu === 'cameras') return cameraMenu(mode, view)
     if (menu === 'departures') {
       if (reserved) return [['ride', 'Cancel ride', true]]
       const choices: Button[] = []
@@ -475,7 +472,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
     if (ride && !menu) {
       const list: Button[] = [['line', 'Route map']]
-      if (mode === 'seat') list.unshift(['cameras', 'Camera · ' + cameraNames()[view]], ['stand', 'Leave seat'])
+      if (mode === 'seat') list.unshift(...cameraShortcuts(mode, view))
       else list.push(turn)
       if (!guest) list.push(['alight', canExit() ? 'Get off' : requested ? 'Cancel stop' : 'Next stop', requested])
       if (paired) list.push(['wave', 'Wave to ' + other, time < waveUntil])
@@ -507,8 +504,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (hall()) list.push(['platform', 'To train'])
     if (aboard()) {
       if (inspecting()) list.push(['inspector', 'Return inspector kit'])
-      if (mode !== 'walk') list.push(['cameras', 'Camera · ' + cameraNames()[view]],
-        ['stand', mode === 'drive' ? 'Exit cab' : 'Leave seat'])
+      if (mode !== 'walk') list.push(...cameraShortcuts(mode, view))
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
       if (showFork()) list.push(...arrows())
     }
@@ -554,7 +550,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       }
       return store.example[1] + ' · ' + store.paintName() + ' · ' + specification(store.example[0]) + ownership(store.cost())
     }
-    if (menu === 'cameras') return 'Camera · ' + cameraNames()[view]
+    if (menu === 'cameras') return 'Camera · ' + cameraName(mode, view)
     if (reserved) {
       const service = schedule(trip.line, railwayTime)
       return 'Platform 2 · ' + clock(service.departure) + ' · ' + service.status
