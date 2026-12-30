@@ -1,4 +1,4 @@
-import { pieces } from './rail-prepare'
+import { stages } from './pieces'
 import * as T from 'three'
 import { cavernHall } from './rail-architecture'
 import { bake, box, ball, cone, group } from './common'
@@ -78,7 +78,7 @@ function mural(g: T.Group, id: number, z: number) {
   }
 }
 
-function station(parent: T.Group, name: string, id: number) {
+function* station(parent: T.Group, name: string, id: number) {
   const root = group(parent)
   const g = group(root)
   const roof = group(root)
@@ -123,6 +123,7 @@ function station(parent: T.Group, name: string, id: number) {
       box(nearWall, '#c9bcaf', 6.45, 1.96, i, 0.05, 2.54, 0.017)
     for (let i = 1; i <= 5; i++) box(nearWall, '#c9bcaf', 6.45, 0.7 + 0.4 * i, z, 0.05, 0.022, to - from)
   }
+  yield
   for (const z of [-12, 0, 12, 24, 36]) {
     mural(farWall, id, z)
     sign(left, name, -5.55, 1.93, z - 6, 4.6, colour, Math.PI / 2)
@@ -137,9 +138,11 @@ function station(parent: T.Group, name: string, id: number) {
   }
   sign(root, name, 3.68, 2.91, -7.97, 3.7, colour, 0)
   const board = lower ? undefined : departureBoard(right, 16.75)
+  yield
   cavernHall(roof, id, colour)
   bake(g)
   bake(roof)
+  yield
   bake(nearWall)
   bake(farWall)
   return { root, roof, left, right, board }
@@ -147,7 +150,7 @@ function station(parent: T.Group, name: string, id: number) {
 
 export function* underground(parent: T.Group) {
   const { stations, span } = cavernLine
-  const platforms = yield* pieces(stations.length, i => station(parent, stations[i], i))
+  const platforms = yield* stages(stations.length, i => station(parent, stations[i], i))
   const tunnel = bore()
   // Expose the train to exterior cameras while keeping the tunnel floor
   // and the low cable runs in view.

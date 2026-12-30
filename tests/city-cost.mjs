@@ -15,7 +15,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'cost.html')
   const result = await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
-    const { town } = await import('/src/arcade/town.mjs')
+    const { town, index } = await import('/src/arcade/town.mjs')
     const { city } = await import('/src/arcade/city.ts')
     const { resources } = await import('/src/characters/resources.ts')
     const renderer = new T.WebGLRenderer()
@@ -23,6 +23,23 @@ try {
     const camera = new T.PerspectiveCamera(34, 1.6, 0.35, 140)
     camera.position.set(0, 58, 43)
     camera.lookAt(0, 0, 0)
+    // Keep dormant slots in the save but construct just the residents.
+    const savedTown = town().save()
+    savedTown.plots[index(3, 3)] = { type: 'home', progress: 1 }
+    savedTown.arrival = 4.99
+    const slots = []
+    const pack = resources('sprunki')
+    const counted = { ...pack, figure(i) { slots.push(i); return pack.figure(i) } }
+    const book = {
+      city: () => ({ load: () => savedTown, save: () => true }),
+      current: { cityNames: true }, collect() {},
+    }
+    const growing = city({ pack: counted, book, sound() {} }, { expand() {} })
+    if (slots.join() !== '0,1,2') throw Error('Built absent residents')
+    growing.update(0.02, { x: 0, z: 0 })
+    growing.update(0.02, { x: 0, z: 0 })
+    if (slots.join() !== '0,1,2,3') throw Error('New arrival needs one body')
+    growing.close()
     function measure(roads) {
       const saved = town().save()
       saved.land = 8

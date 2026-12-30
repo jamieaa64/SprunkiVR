@@ -1,5 +1,5 @@
 import { sectionAt } from './rail-landscape.mjs'
-import { pieces } from './rail-prepare'
+import { pieces } from './pieces'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { skyHall, platformCanopy } from './rail-architecture'

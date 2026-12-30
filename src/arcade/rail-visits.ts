@@ -1,3 +1,4 @@
+import { prepare } from './idle-work'
 import * as T from 'three'
 import type { Button, Parts } from './common'
 import { cook, type Counter } from './rail-shops'
@@ -34,6 +35,7 @@ export function visits(parent: T.Group, parts: Parts, message: (text: string) =>
   async function open(key: Counter | 'local', style: string) {
     if (loading || activity) return
     const request = ++ticket
+    const current = () => request === ticket
     loading = key
     try {
       if (key === 'local') {
@@ -44,15 +46,19 @@ export function visits(parent: T.Group, parts: Parts, message: (text: string) =>
         local.enter()
       } else {
         if (key === 'pizza') {
-          const { pizza } = await import('./pizza')
-          if (request !== ticket) return
-          oven ??= pizza(rooms.pizza, sound, hello, recipe => { served++; collect('pizza', recipe) })
-          counter = oven
+          const { buildPizza } = await import('./pizza')
+          const ready = oven ?? await prepare(
+            buildPizza(rooms.pizza, sound, hello, recipe => { served++; collect('pizza', recipe) }), current,
+          )
+          if (!ready || !current()) return
+          counter = oven = ready
         } else {
-          const { bakery } = await import('./bakery')
-          if (request !== ticket) return
-          tray ??= bakery(rooms.bakery, sound, hello, () => band.crunch(), recipe => { served++; collect('bakery', recipe) })
-          counter = tray
+          const { buildBakery } = await import('./bakery')
+          const ready = tray ?? await prepare(
+            buildBakery(rooms.bakery, sound, hello, () => band.crunch(), recipe => { served++; collect('bakery', recipe) }), current,
+          )
+          if (!ready || !current()) return
+          counter = tray = ready
         }
         counter.start(pack, cook(pack, key), interior)
       }

@@ -156,6 +156,7 @@ export function loadout({ book, pack, room, sound }: Parts) {
       spent = 0
       clear()
     },
+    attackers: () => lineup(mask()),
     start() {
       clear()
       return lineup(mask())

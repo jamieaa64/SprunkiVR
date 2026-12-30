@@ -1,3 +1,4 @@
+import { finish } from './idle-work'
 import * as T from 'three'
 import { clamp, group, vec } from './common'
 import { base, cakeHeight, cookieTop, icing, outlines } from './bakery-art'
@@ -46,7 +47,11 @@ function mask(shape: number) {
   }
   return edge
 }
-export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
+export function pastry(...args: Parameters<typeof buildPastry>) {
+  return finish(buildPastry(...args))
+}
+
+export function* buildPastry(parent: T.Group, candies: T.Group[], miniature = false) {
   const root = group(parent),
     pieces = group(root),
     tray = group(root)
@@ -81,17 +86,19 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
     for (let i = 0; i < count; i++) pos.setY(i, heights[i] + depth[i])
     dirty = true
   }
-  function setBase(next: number) {
+  function* setBase(next: number) {
     shape = next
     pieces.clear()
     if (!cases.has(shape)) cases.set(shape, base(shape))
     pieces.add(cases.get(shape)!)
+    yield
     const key = Math.max(0, shape)
     if (!edgeMasks.has(key)) edgeMasks.set(key, mask(key))
     edge = edgeMasks.get(key)!
     depth = new Float32Array(count)
     const tint = new T.Color()
     for (let i = 0; i < count; i++) {
+      if (i % 8192 === 0) yield
       const x = pos.getX(i),
         z = pos.getZ(i)
       heights[i] = shape < 0 ? cakeHeight(x, z) : cookieTop
@@ -105,6 +112,7 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
       // Beneath the edge of the stamped biscuit, hide the unused grid.
       if (!edge[i]) heights[i] -= 0.018
     }
+    yield
     // Shop miniatures sample the same recipe at half resolution on each axis.
     const triangles = []
     const stride = miniature ? 2 : 1
@@ -125,7 +133,7 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
     stop()
     undo.length = 0
     tray.clear()
-    setBase(next)
+    finish(setBase(next))
     refresh()
     flush()
   }
@@ -145,7 +153,7 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
     if (next === shape) return
     const before = remember()
     const oldEdge = edge
-    setBase(next)
+    finish(setBase(next))
     // All treats share counter coordinates. Keep the overlap without stretching
     // the pattern. Only taper icing where the new edge is closer than the old one.
     for (let i = 0; i < count; i++) {
@@ -188,7 +196,7 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
     stop()
     const prev = undo.pop()
     if (!prev) return
-    if (prev.shape !== shape) setBase(prev.shape)
+    if (prev.shape !== shape) finish(setBase(prev.shape))
     depth = prev.depth
     rgb.set(prev.colour)
     tray.clear()
@@ -345,7 +353,11 @@ export function pastry(parent: T.Group, candies: T.Group[], miniature = false) {
       return false
     }
   }
-  reset()
+  yield
+  yield* setBase(shape)
+  yield
+  refresh()
+  flush()
   return {
     recipe,
     restore,

@@ -46,6 +46,7 @@ function icon(
   local: boolean,
   color: string,
   card?: DeluxeCard,
+  image = new Image(),
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
@@ -62,17 +63,18 @@ function icon(
   texture.anisotropy = 4
   texture.colorSpace = T.SRGBColorSpace
   if (local) {
-    const image = new Image()
-    image.onload = () => {
+    const paint = () => {
       ctx.fillStyle = color
       ctx.fillRect(0, 0, 256, 256)
       if (card && variant === 'c') ctx.filter = 'grayscale(1)'
       ctx.drawImage(image, 0, 0, 256, 256)
       texture.needsUpdate = true
     }
-    const load = () =>
-      (image.src = card?.icon ?? iconURL(band[index].id, variant))
-    texture.userData.load = load
+    if (image.naturalWidth) paint()
+    else {
+      image.addEventListener('load', paint, { once: true })
+      if (!image.src) image.src = card?.icon ?? iconURL(band[index].id, variant)
+    }
   }
   return new T.MeshBasicMaterial({ map: texture, fog: false })
 }
@@ -115,19 +117,23 @@ export function makeTile(
   color: string,
   card?: DeluxeCard,
 ) {
-  const ready = icon(index, 'a', local, color, card)
-  const held = icon(index, 'b', local, color, card)
-  function block(parent: T.Group, paint: string, material: T.Material) {
+  // Launcher and arcade visits never need stage icon canvases. The two
+  // sides start with the same paint until the first visible stage frame.
+  function block(parent: T.Group, paint: string) {
     const group = new T.Group()
     parent.add(group)
     shape(group, '#262438', 0, -0.012, -0.022, 1.055, 1.055, 1, shell)
-    const face = new T.Mesh(shell, [new T.MeshLambertMaterial({ color: paint }), material])
+    const side = new T.MeshLambertMaterial({ color: paint })
+    const face = new T.Mesh<T.ExtrudeGeometry, T.Material[]>(shell, [side, side])
     group.add(face)
     return { group, face }
   }
-  const { group, face } = block(root, color, ready)
-  const used = icon(index, 'c', local, '#e0eae2', card)
-  const { group: spent, face: usedFace } = block(bench, '#e0eae2', used)
+  const { group, face } = block(root, color)
+  const { group: spent, face: usedFace } = block(bench, '#e0eae2')
+  let ready: T.Material | undefined
+  let held: T.Material | undefined
+  let used: T.Material | undefined
+  let image: HTMLImageElement | undefined
   function portraits(file: string, tint: string) {
     return {
       ready: portraitIcon(file, index, tint, false),
@@ -165,17 +171,21 @@ export function makeTile(
     const dayBlack = !dino && !night && band[index] === black
     if (dayBlack) daylight ??= portraits('./sprunkis.webp', color)
     const portrait = dino ? dinosaur : dayBlack ? daylight : undefined
-    usedFace.material[1] = portrait?.used ?? used
-    if (!portrait && ready.map?.userData.load)
-      for (const paint of [ready, held, used]) {
-        paint.map!.userData.load()
-        delete paint.map!.userData.load
-      }
+    if (!portrait && !ready) {
+      // Deluxe supplies one picture for both states. Reuse its decoded
+      // image for the grey tile only once this character has been placed.
+      if (card?.icon) image = new Image()
+      ready = icon(index, 'a', local, color, card, image)
+      held = image ? ready : icon(index, 'b', local, color, card)
+      if (!image) used = icon(index, 'c', local, '#e0eae2', card)
+    }
+    if (active)
+      usedFace.material[1] = portrait?.used ?? (used ??= icon(index, 'c', local, '#e0eae2', card, image))
     spent.visible = active
     badge.visible = waiting
     group.visible = !active || progress < 0.36
     if (!group.visible) return
-    face.material[1] = portrait?.ready ?? (dragging ? held : ready)
+    face.material[1] = portrait?.ready ?? (dragging ? held! : ready!)
     const lift = dragging ? 0 : focus ? 0.038 : 0
     group.position.y = 0.28 + lift
     group.rotation.x = dragging ? -0.32 : -0.61

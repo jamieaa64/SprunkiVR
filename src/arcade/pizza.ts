@@ -1,3 +1,4 @@
+import { finish } from './idle-work'
 import * as T from 'three'
 import { mitten } from '../characters/actions/gestures'
 import { group, vec, clamp, box, disk, type Parts } from './common'
@@ -17,16 +18,21 @@ const empty = (): PizzaRecipe => ({ sauce: -1, cheese: -1, toppings: [], slices:
 const bakeTime = 3.5
 type Phase = 'prep' | 'baking' | 'ready' | 'rolling' | 'cut'
 
-export function pizza(
+export function pizza(...args: Parameters<typeof buildPizza>) {
+  return finish(buildPizza(...args))
+}
+
+export function* buildPizza(
   parent: T.Group,
   sound: Parts['sound'],
   greet: () => void,
   serve: (recipe: PizzaRecipe) => void,
 ) {
-  const root = group(parent)
+  const root = new T.Group()
   root.name = 'Pizza counter'
   root.visible = false
-  const board = counter(root)
+  const board = yield* counter(root)
+  yield
   const chef = group(root),
     actor = group(chef)
   chef.name = 'Pizza chef'
@@ -359,6 +365,8 @@ export function pizza(
     for (const v of [look, eye]) v.multiplyScalar(root.scale.x).add(root.position)
     return { eye, look, ride: true, fov: T.MathUtils.radToDeg(Math.atan(half) * 2) }
   }
+  yield
+  parent.add(root)
   return {
     start,
     leave: close,

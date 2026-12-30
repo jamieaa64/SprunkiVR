@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { finish } from './arcade/idle-work'
 import { slots } from './mix.mjs'
 
 import { shape } from './shape'
@@ -34,16 +35,19 @@ export function shadow(parent: T.Object3D, x: number, y: number, z: number, w: n
 }
 
 // Batch static scenery into one draw for the two headset views.
-function batch(group: T.Group) {
+function* batch(group: T.Group) {
   group.updateMatrixWorld()
-  const parts = group.children.map((child) => {
+  const parts: T.BufferGeometry[] = []
+  for (const child of group.children) {
     const mesh = child as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
     const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
     const rgb = new Float32Array(geo.attributes.position.count * 3)
     for (let i = 0; i < rgb.length; i += 3) mesh.material.color.toArray(rgb, i)
     geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    return geo
-  })
+    parts.push(geo)
+    if (parts.length % 64 === 0) yield
+  }
+  yield
   return new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
 }
 
@@ -81,7 +85,11 @@ export function meadowSymbol(heart: boolean) {
   return new T.SpriteMaterial({ map: texture, depthWrite: false })
 }
 
-export function meadow(scene?: T.Scene) {
+export function meadow(scene: T.Scene) {
+  return finish(buildMeadow(scene))
+}
+
+export function* buildMeadow(scene?: T.Scene) {
   const daylight = new T.Group()
   // Arcade tables already have their own lights, camera and background.
   if (scene) {
@@ -111,6 +119,7 @@ export function meadow(scene?: T.Scene) {
     daylight.add(sun, rim, new T.HemisphereLight('#fffaff', '#ffe9e1', 1.64))
   }
 
+  yield
   const garden = new T.Group()
   const hill = new T.SphereGeometry(1, 16, 12)
   const puff = new T.SphereGeometry(1, 12, 8)
@@ -146,6 +155,7 @@ export function meadow(scene?: T.Scene) {
       blob(i % 2 ? '#53b764' : '#86d34e', x, y, -5.55, 0.29, 0.36 + random() * 0.24, 0.29)
     }
   }
+  yield
   seed = 210
   for (const side of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
@@ -169,6 +179,7 @@ export function meadow(scene?: T.Scene) {
   }
   seed = 683
   for (let i = 0; i < 165; i++) {
+    if (i % 28 === 0) yield
     const x = (random() - 0.5) * 7
     const z = random() * 5.5 - 4.5
     if (Math.abs(x) < 1.8 && z < -0.16) continue
@@ -202,7 +213,8 @@ export function meadow(scene?: T.Scene) {
         ).rotation.z = -j * 0.5
     }
   }
-  daylight.add(batch(garden))
+  yield
+  daylight.add(yield* batch(garden))
   return daylight
 }
 

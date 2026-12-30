@@ -6,6 +6,20 @@ import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
+export type Preparation = {
+  bakery?: (current: () => boolean) => ReturnType<typeof import('./bakery-game').prepareBakery>
+  hop?: (mask: number, who: Player, current: () => boolean) => ReturnType<typeof import('./hop').prepareHop>
+  rail?: typeof import('./rail').prepareRail
+  chess?: typeof import('./chess').prepareChess
+}
+
+export type Opening = {
+  bakery?: import('./bakery-game').BakeryStart
+  hop?: import('./hop').HopStart
+  rail?: import('./rail').RailStart
+  chess?: import('./chess').ChessStart
+}
+
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
   let cards: Parts['pack']['cards'] = []
@@ -34,7 +48,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
   // Load before changing scenes so a failed request leaves the picker usable.
-  async function prepare(m: Mode) {
+  async function prepare(m: Mode): Promise<Preparation | undefined> {
     if ((__GAME__ === 'all' || __GAME__ === 'simon') && (m === 'simon' || m === 'studio')) {
       if (show) return
       const { simon } = await import('./simon')
@@ -48,15 +62,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
       platform ??= await import('./hop')
+      return { hop: (mask, who, current) => platform!.prepareHop(base, mask, who, current) }
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
+      return { rail: railway.prepareRail }
     } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
       chessBoard ??= await import('./chess')
       zoom ??= chessBoard.cityZoom(strip, camera, point, up)
       motion ??= chessBoard.cityMotion(zoom)
+      return { chess: chessBoard.prepareChess }
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
+      return { bakery: current => counter!.prepareBakery(base, current) }
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
   const faceButtons = new Set<XRInputSource>()
@@ -366,7 +384,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false, phaseAllowed = false) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -397,20 +415,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
-        ? platform!.duo(platform!.hop(parts, first), room)
+        ? platform!.duo(opening!.hop!.game, room)
         : shooter!.duo(shooter!.blaster(parts, first), room, book.current.album.xp)
     } else {
       game =
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts, who, career)
+            ? railway!.rail(parts, who, opening!.rail!)
             : m === 'bakery'
-              ? counter!.bakeryGame(parts)
+              ? counter!.bakeryGame(parts, opening!.bakery!)
               : m === 'hop'
-                ? platform!.hop(parts, who)
+                ? opening!.hop!.game
                 : m === 'chess'
-                  ? chessBoard!.chess(parts, who, zoom!, phaseAllowed)
+                  ? chessBoard!.chess(parts, zoom!, phaseAllowed, opening!.chess!)
                   : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }

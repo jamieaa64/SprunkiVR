@@ -141,24 +141,30 @@ export function showStage(audio: ActionAudio) {
     const performer = createPerformer(holder, id, audio)
     return { holder, label, performer, edge, name: musician(id).name }
   }
-  const cast = { oren: stand('oren'), pinki: stand('pinki'), simon: stand('simon') }
+  const simon = stand('simon')
+  const cast: Partial<Record<Star, ReturnType<typeof stand>>> = {}
   const danceTimes = { oren: 0, pinki: 0 }
   let party: ReturnType<typeof danceParty> | undefined
   let pair = false
   let golfTime = 0
   let wideSet = 0
-  let golfer = cast.oren
+  let golfer: ReturnType<typeof stand>
   function arrange(star: Star, both: boolean) {
     pair = both
     danceTimes.oren = danceTimes.pinki = 0
     party?.(0)
     golfTime = 0
     wideSet = 0
-    golfer = cast[star]
     for (const id of ['oren', 'simon', 'pinki'] as const) {
-      const actor = cast[id]
       const lead = id === 'simon'
-      actor.holder.visible = lead || both || id === star
+      if (!lead && !both && id !== star) {
+        const other = cast[id]
+        if (other) other.holder.visible = false
+        continue
+      }
+      const actor = lead ? simon : (cast[id] ??= stand(id))
+      if (id === star) golfer = actor
+      actor.holder.visible = true
       const x = both ? (lead ? 0 : id === 'oren' ? -2.03 : 2.03) : lead ? -1.17 : 1.17
       actor.holder.position.set(x, lead ? 0.09 : 0, lead ? -0.27 : 0)
       actor.performer.anchor.scale.setScalar(lead ? 2.08 : 2.3)
@@ -171,14 +177,14 @@ export function showStage(audio: ActionAudio) {
     party?.(elapsed)
     const { smoothstep } = T.MathUtils
     const show = smoothstep(elapsed, 1.55, 2.6) - smoothstep(elapsed, 7.43, 8)
-    speech.plate.position.set(cast.simon.holder.position.x * (1 - show), 2.41 + 0.51 * show, 0.054)
+    speech.plate.position.set(simon.holder.position.x * (1 - show), 2.41 + 0.51 * show, 0.054)
     speech.paint(text, '#fffdf4')
     const join = Math.max(0, (elapsed - 1.4) / 6.6)
-    cast.simon.performer.pose(clock, join ? 'dance' : '', join, busy, direction * 0.32)
-    cast.simon.performer.anchor.rotation.z = 0.034 * Math.sin(clock * (busy ? 8 : 2))
+    simon.performer.pose(clock, join ? 'dance' : '', join, busy, direction * 0.32)
+    simon.performer.anchor.rotation.z = 0.034 * Math.sin(clock * (busy ? 8 : 2))
   }
   function act(id: Star, clock: number, cmd: string, elapsed: number) {
-    const actor = cast[id]
+    const actor = cast[id]!
     danceTimes[id] = cmd === 'Macarena' ? elapsed : 0
     // Only Pinki plays at the far right in a duet.
     if (pair ? id === 'pinki' : actor === golfer) {
@@ -257,5 +263,5 @@ export function showStage(audio: ActionAudio) {
     const distance = height / (2 * Math.tan(Math.PI / 10))
     return { eye: look.clone().add(vec(0, distance * 0.188, distance * 0.982)), look, fov: 36 }
   }
-  return { world, arrange, say, act, camera, stop: (id: Star) => cast[id].performer.stop() }
+  return { world, arrange, say, act, camera, stop: (id: Star) => cast[id]?.performer.stop() }
 }

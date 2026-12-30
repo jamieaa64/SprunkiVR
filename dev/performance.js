@@ -3,6 +3,14 @@ import { targets } from '../src/targets.mjs'
 const median = (numbers) => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)]
 const ms = (value) => value + ' ms'
 const name = (id) => targets[id]?.name ?? 'Picker'
+const moves = {
+  underground: 'Rail · Underground',
+  metro: 'Rail · City Metro',
+  skyrail: 'Rail · Skyrail',
+  valley: 'Rail · Valley Line',
+  reunion: 'Hop · Friends Meadow',
+  'next-act': 'Hop · Robot Works',
+}
 
 export function performanceTab({ api, fail, element, byId, sourceLabel, date, size, writable }) {
   const run = byId('run-tests'),
@@ -55,6 +63,8 @@ export function performanceTab({ api, fail, element, byId, sourceLabel, date, si
     }
     const resources = (row) => [
       size(row.heap),
+      row.backing == null ? '—' : size(row.backing),
+      row.listeners ?? '—',
       row.geometries,
       row.textures,
       size(row.pcm),
@@ -62,7 +72,7 @@ export function performanceTab({ api, fail, element, byId, sourceLabel, date, si
     ]
     table(
       'returns',
-      ['Picker', 'Heap', 'Geometries', 'Textures', 'Music', 'Voices'],
+      ['Picker', 'Heap', 'Buffer storage', 'Listeners', 'Geometries', 'Textures', 'Music', 'Voices'],
       [
         ['Start', ...resources(first)],
         ['Round 1', ...resources(pickers[1])],
@@ -79,8 +89,40 @@ export function performanceTab({ api, fail, element, byId, sourceLabel, date, si
     )
     const games = samples.filter((row) => row.cycle === 1 && row.id !== 'launcher')
     table(
+      'frame-gaps',
+      ['Game', 'Entry peak', 'Entry misses', 'Typical frame', 'Peak frame', 'Play misses'],
+      games.map(({ id }) => {
+        const rows = samples.filter(row => row.id === id)
+        const peak = key => rows[0][key] == null ? '—' : ms(Math.max(...rows.map(row => row[key])))
+        const total = key => rows[0][key] == null ? '—' : rows.reduce((n, row) => n + row[key], 0)
+        return [
+          name(id), peak('entryWorst'), total('entryMissed'),
+          ms(median(rows.map(row => row.frame))), peak('worst'), total('missed'),
+        ]
+      }),
+    )
+    byId('frame-note').textContent = report.interval
+      ? 'Estimated missed refreshes across all visits at the picker’s measured ' +
+        report.interval.toFixed(1) + ' ms interval. Entry includes loading. Play samples 30 frames per visit. ' +
+        'Chrome callback gaps can include other work on this computer. Check the headset separately.'
+      : 'This earlier report recorded typical frames only.'
+    const transitions = report.transitions ?? []
+    byId('transitions').hidden = !transitions.length
+    table(
+      'transition-gaps',
+      ['Destination', 'First peak', 'First arrival', 'Repeat peak', 'Repeat arrival', 'Misses'],
+      transitions.filter(row => row.pass === 1).map(first => {
+        const repeat = transitions.find(row => row.id === first.id && row.pass === 2)
+        return [
+          moves[first.id] ?? first.id,
+          ms(first.worst), ms(first.handoff), ms(repeat.worst), ms(repeat.handoff),
+          first.missed + repeat.missed,
+        ]
+      }),
+    )
+    table(
       'breakdown',
-      ['Game', 'First', 'Return', 'Download', 'Requests', 'Frame', 'Draws', 'Triangles', 'Music'],
+      ['Game', 'First', 'Return', 'Download', 'Requests', 'Draws', 'Triangles', 'Music'],
       games.map((row) => {
         const rows = samples.filter((other) => other.id === row.id)
         const typical = (key) => median(rows.map((sample) => sample[key]))
@@ -90,7 +132,6 @@ export function performanceTab({ api, fail, element, byId, sourceLabel, date, si
           ms(median(rows.slice(1).map((sample) => sample.ms))),
           size(row.bytes),
           row.requests,
-          ms(typical('frame')),
           typical('draws'),
           typical('triangles').toLocaleString(),
           size(Math.max(...rows.map((sample) => sample.pcm))),

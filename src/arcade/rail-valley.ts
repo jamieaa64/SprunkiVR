@@ -1,5 +1,5 @@
 import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
-import { pieces } from './rail-prepare'
+import { pieces, stages } from './pieces'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
 import { valleyHall, platformCanopy } from './rail-architecture'
@@ -31,7 +31,7 @@ function board(parent: T.Group, name: string, x: number, y: number, z: number, w
 
 const roofs = ['#176299', '#169167', '#236454', '#c05239', '#644f99', '#0b8fbc']
 
-function platform(world: T.Group, name: string, id: number) {
+function* platform(world: T.Group, name: string, id: number) {
   const station = group(world)
   const g = group(station)
   const length = 18 + rear
@@ -64,10 +64,12 @@ function platform(world: T.Group, name: string, id: number) {
     box(g, roofs[id], 6.52, 1.55, z, 0.12, 1.8, 0.11)
     board(station, name, 6.42, 2.21, z, 3).rotation.y = -Math.PI / 2
   }
+  yield
   const roof = group(station)
   platformCanopy(roof, 'valley', id, roofs[id])
   valleyHall(g, roof, id, roofs[id])
   landmark(g, id)
+  yield
   bake(g)
   bake(roof)
   return { station, roof }
@@ -284,7 +286,7 @@ function landscape(kind: number, variant: number) {
 }
 
 export function* valley(world: T.Group) {
-  const platforms = yield* pieces(stations.length, i => platform(world, stations[i], i))
+  const platforms = yield* stages(stations.length, i => platform(world, stations[i], i))
   const tiles = yield* pieces(9, kind =>
     Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
   const floor = groundBatch(world, 2 * ((span + 440) / 20))

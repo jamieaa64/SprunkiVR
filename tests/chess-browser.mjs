@@ -9,6 +9,11 @@ try {
   const p = await browser.newPage({ viewport: { width: 1200, height: 800 }, hasTouch: true })
   p.setDefaultTimeout(12000)
   const errors = []
+  const optional = []
+  p.on('request', r => {
+    const path = new URL(r.url()).pathname
+    if (/\/(deluxe-rig|dinosaur)-.*\.js$|\/oc-deluxe\//.test(path)) optional.push(path)
+  })
   p.on('pageerror', e => { errors.push(e.message); console.error(e.message) })
   p.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
   p.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
@@ -150,6 +155,7 @@ try {
   await click('tool-yes')
   await status('White to move')
   await click('games')
+  assert.deepEqual(optional, [], 'Chess and its captures must use only the standard cast')
   await click('city')
   await p.waitForSelector('body[data-game=city]:not(.picking)')
   assert.equal(await p.isDisabled('#city-zoom-out'), true)
@@ -193,6 +199,10 @@ async function checkPerformers(browser) {
       const { Group } = await import('/node_modules/three/build/three.module.js')
       const { chessSet, place } = await import('/src/arcade/chess-set.ts')
       const { spectators } = await import('/src/arcade/chess-life.ts')
+      const { prepareChess } = await import('/src/arcade/chess.ts')
+      let checks = 0
+      const abandoned = await prepareChess({ live: false }, 'J', () => ++checks < 4)
+      if (abandoned || checks !== 4) throw Error('Kept building a cancelled Chess game')
       const world = new Group()
       const set = chessSet(world)
       const pieces = new Map()
@@ -206,6 +216,13 @@ async function checkPerformers(browser) {
       const head = a.root.getObjectByName('brud-head')
       const friend = b.root.getObjectByName('brud-head')
       const bot = world.getObjectByName('fun-bot-head')
+      const base = actor => actor.root.children[0].children[0]
+      if (base(a) === base(b) || base(a).geometry !== base(b).geometry || head === friend)
+        throw Error('Pawns should share base geometry with independent poses')
+      const first = set.take('n', 'w'), second = set.take('n', 'w')
+      first.weapon.rotation.x = 1
+      if (second.weapon.rotation.x || first.weapon.children[0].geometry !== second.weapon.children[0].geometry)
+        throw Error('Knights should share sword geometry with independent salutes')
       life.settle(0)
       life.update(0.1, '')
       const rest = head.position.y

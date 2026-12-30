@@ -24,6 +24,7 @@ import {
 } from './common'
 
 import { gear, radius, vitality, waveSize, offers, totalTags } from './blaster-rules.mjs'
+import { idleWork } from './idle-work'
 import { loadout } from './blaster-kit'
 import { disco, equipment, foeSigns } from './blaster-world'
 
@@ -88,8 +89,7 @@ export function blaster(parts: Parts, who: Hero): Game {
   const foes = Array.from({ length: pack.bossIndex }, (_, i) => {
     const root = group(world)
     root.visible = false
-    const face = pack.figure(i)
-    root.add(face)
+    let face: T.Group | undefined
     const shade = shadow(world, 0, 0.012, 0, 0.88, 0.61)
     shade.visible = false
     const halo = group(root)
@@ -108,7 +108,14 @@ export function blaster(parts: Parts, who: Hero): Game {
     bake(halo)
     return {
       root,
-      face,
+      get prepared() { return !!face },
+      get face() {
+        if (!face) {
+          face = pack.figure(i)
+          root.add(face)
+        }
+        return face
+      },
       halo,
       shade,
       night: undefined as ReturnType<typeof pack.performer> | undefined,
@@ -191,6 +198,25 @@ export function blaster(parts: Parts, who: Hero): Game {
   let order: number[] = [],
     cursor = 0,
     remaining = 0
+  const warming = idleWork()
+  // Follow the real loadout, including short rosters and progression.
+  // The guest receives the same full roster, but never advances the host cursor.
+  function* prepareWave(ids: number[], offset: number, number: number) {
+    if (number > 5) return
+    for (let j = 0; j < Math.min(ids.length, waveSize(number)); j++) {
+      const foe = foes[ids[(offset + j) % ids.length]]
+      if (!foe.prepared) {
+        void foe.face
+        yield
+      }
+    }
+  }
+  function prepareFirst() {
+    warming.schedule(prepareWave(kit.attackers(), 0, 1))
+  }
+  function prepareNext() {
+    warming.schedule(prepareWave(order, cursor + remaining, wave + 1))
+  }
   function spawn() {
     while (remaining > 0) {
       const index = order[cursor % order.length],
@@ -245,6 +271,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       p.player.pose(0.4, 0)
     })
     state = 'ready'
+    prepareFirst()
   }
   reset()
   function hit(f: (typeof foes)[number], i: number, dir: T.Vector3) {
@@ -336,6 +363,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       order = kit.start()
       remaining = waveSize(wave)
       spawn()
+      prepareNext()
       state = 'live'
     }
   }
@@ -351,6 +379,7 @@ export function blaster(parts: Parts, who: Hero): Game {
   }
   return {
     world,
+    close() { warming.cancel(); return [] },
     sky: '#221942',
     title: 'Sprunki Blaster',
     help: 'Everything open lets you choose any attackers and gear. In Progression, spend gold to make friends. Only those still locked attack. Each level earns a skill point (SP) to unlock gear permanently. Pick your boost to continue. Move with WASD or the stick. Tap to aim, or use Auto fire. Follow yellow arrows to distant attackers. Giants have a health bar.',
@@ -363,7 +392,7 @@ export function blaster(parts: Parts, who: Hero): Game {
     best: () => score,
     recast: () => {
       if (!pair) applyRank(level(album.xp))
-      if (state === 'ready') kit.reset()
+      if (state === 'ready') { kit.reset(); prepareFirst() }
     },
     music(stop = false) {
       const line = chorusMix(foes, !stop && state === 'live', band.seconds)
@@ -455,6 +484,7 @@ export function blaster(parts: Parts, who: Hero): Game {
         (state === 'ready' || state === 'upgrade') &&
         kit.act(key, run.level, state === 'ready')
       ) {
+        if (state === 'ready') prepareFirst()
         // Clear old notes so switching kit cannot change damage in flight.
         if (gear[kit.weapon].id === key) for (const b of shots) b.root.visible = false
         return
@@ -573,12 +603,19 @@ export function blaster(parts: Parts, who: Hero): Game {
       let k = 0
       const restart = data[0] < time || data[4] === 0
       const previous = state
+      const previousWave = wave
       time = data[k++]
       if (data[k] > score) sound(440, 990, 0.24)
       score = T.MathUtils.clamp(Math.floor(data[k++]), 0, totalTags)
       lives = T.MathUtils.clamp(data[k++], 0, 12)
       wave = data[k++]
       state = states[data[k++]] ?? 'ready'
+      if (state === 'ready' && previous !== 'ready') prepareFirst()
+      else if (state === 'live' && (previous === 'ready' || previousWave !== wave)) {
+        let offset = 0
+        for (let n = 1; n <= Math.min(wave, 5); n++) offset += waveSize(n)
+        warming.schedule(prepareWave(kit.attackers(), offset, wave + 1))
+      }
       for (const p of team) {
         p.origin.set(data[k++], 0.02, data[k++])
         p.player.root.rotation.y = data[k++]
@@ -767,6 +804,7 @@ export function blaster(parts: Parts, who: Hero): Game {
           wave++
           remaining = waveSize(wave)
           spawn()
+          prepareNext()
           invincible = 0.8
         }
         sound(520, 1350, 0.52)

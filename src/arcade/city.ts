@@ -1,3 +1,4 @@
+import { prepare } from './idle-work'
 import { entryRing } from './city-feedback'
 import { trainCab, trainCar, moveVehicle } from './city-trains'
 import { engine } from './railway.mjs'
@@ -167,29 +168,28 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   let visit = 0
   async function decorate() {
     const ticket = ++visit
-    const cancelled = () => ticket !== visit || !interior.room.visible || !scene.parent?.visible
+    const current = () => ticket === visit && interior.room.visible && !!scene.parent?.visible
     try {
       if (inside === 'pizza') {
-        const { pizza } = await import('./pizza')
-        if (cancelled()) return
-        pizzaGame ??= pizza(scene, sound, () => band.say('helloOnly', 1), interior.serve)
-        station = pizzaGame
-      } else {
-        const { bakery } = await import('./bakery')
-        if (cancelled()) return
-        bakeryGame ??= bakery(
-          scene,
-          sound,
-          () => band.say('helloOnly', 1),
-          () => band.crunch(),
-          interior.stock,
+        const { buildPizza } = await import('./pizza')
+        const ready = pizzaGame ?? await prepare(
+          buildPizza(scene, sound, () => band.say('helloOnly', 1), interior.serve), current,
         )
-        station = bakeryGame
+        if (!ready || !current()) return
+        station = pizzaGame = ready
+      } else {
+        const { buildBakery } = await import('./bakery')
+        const ready = bakeryGame ?? await prepare(
+          buildBakery(scene, sound, () => band.say('helloOnly', 1), () => band.crunch(), interior.stock),
+          current,
+        )
+        if (!ready || !current()) return
+        station = bakeryGame = ready
       }
       station.start(residentPack(baker), baker, interior.room)
     } catch (error) {
       console.error(error)
-      if (!cancelled()) window.alert('Could not open the counter. Tap Help wanted to retry.')
+      if (current()) window.alert('Could not open the counter. Tap Help wanted to retry.')
     }
   }
   const interior = house(
@@ -288,7 +288,10 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
   disk(hardHat, '#ffc320', 0, 0.507, 0, 0.158, 0.04)
   ball(hardHat, '#ffba1d', 0, 0.531, 0, 0.14, 0.099, 0.14)
   bake(hardHat)
-  const residents = model.workers.map((w, i) => {
+  // Worker slots stay stable for saves and jobs. Give a neighbour a body
+  // only once they actually live here, including an existing saved town.
+  function resident(i: number) {
+    const w = model.workers[i]
     const body = residentPack(i).figure(i)
     const root = group(world)
     body.scale.setScalar(0.79)
@@ -299,7 +302,8 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
     let gesture: ReturnType<typeof crowdGestures> | undefined
     const emotion = group(root, 0, 0.96, 0)
     return { root, body, w, hat, shade, gesture, emotion, mood: '' }
-  })
+  }
+  const residents = Array.from({ length: model.people }, (_, i) => resident(i))
   const names = residentNames(world, residents)
   function residentsName(text: string) {
     if (pack.mixed || pack.key === 'oc-deluxe' || (!pack.custom && model.options.mixed))
@@ -1231,6 +1235,7 @@ export function city({ pack, sound, book, band, xr }: Parts, zoom: ReturnType<ty
       nextSave -= dt
       const before = model.people
       const done = model.step(dt)
+      while (residents.length < model.people) residents.push(resident(residents.length))
       payday(dt)
       if (model.grant) info('Starter grant +$' + model.grant + ' · Build homes and jobs')
       if (before !== model.people) {

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { meadow, meadowSymbol, shadow } from '../meadow'
-import { bake, ball, disk, group, vec, type Parts } from './common'
+import { buildMeadow, meadowSymbol, shadow } from '../meadow'
+import { bakeSteps, ball, disk, group, vec, type Parts } from './common'
 import { themes } from './hop-course.mjs'
 import { gateway } from './rescue'
 
@@ -49,13 +49,21 @@ function sign(x: number, onward: boolean) {
   return { sprite, label }
 }
 
-export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
+export type FriendsMeadow = {
+  root: T.Group
+  gather: (biome: number, slots: number[]) => Generator<void>
+  pose: (time: number) => void
+}
+
+export function* friendsMeadow(parent: T.Group, casts: Parts['pack'][]): Generator<void, FriendsMeadow> {
   const root = group(parent)
   root.name = 'Friends Meadow'
-  const scenery = meadow()
+  root.visible = false
+  const scenery = yield* buildMeadow()
   scenery.scale.set(2.32, 2.1, 1.85)
   scenery.position.set(5, -1.1, 0)
   root.add(scenery)
+  yield
   const garden = group(root)
   // Lift the back of the lawn so friends behind the front row can be seen.
   function lawn(z: number, y: number, depth: number, tint: string) {
@@ -81,6 +89,7 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
       0.33 + (i % 3) * 0.045,
     )
   }
+  yield
   for (let i = 0; i < 30; i++) {
     const x = -0.55 + ((i * 4.29) % 11.1)
     const z = (i % 2 ? -1 : 1) * (0.78 + 0.5 * Math.abs(Math.cos(i * 3.8)))
@@ -101,6 +110,7 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
     }
     ball(flower, '#ffae2a', 0, 0.23, 0.05, 0.052)
   }
+  yield
   // Frame the near edge on phones, where the camera sees past the path.
   ball(garden, '#86cf51', 5, -3.7, 10, 26, 3.42, 15)
   for (let i = 0; i < 20; i++) {
@@ -111,6 +121,7 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
   }
   // Small tufts break up the lawn between groups.
   for (let i = 0; i < 135; i++) {
+    if (i % 30 === 0) yield
     const x = ((i * 4.834) % 12) - 1
     const z = i < 35 ? 1.1 + Math.sin(i) * 0.45 : -1.3 - ((i * 3.18) % 7.1)
     const y = Math.max(0, (-z - 1) * slope)
@@ -127,10 +138,14 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
       ).rotation.z = -side * 0.51
     }
   }
-  bake(garden)
+  yield
+  yield* bakeSteps(garden)
+  yield
 
   const from = gateway(root, entrance, 1.16, '#8177c9')
+  yield
   const to = gateway(root, exit, 1.16)
+  yield
   const previous = sign(entrance, false)
   const next = sign(exit, true)
   root.add(previous.sprite, next.sprite)
@@ -151,8 +166,10 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
     return { body, bubble, shade, slot, x: 0, z: 0, size: 1, side: 0, phase: 0 }
   }
   const cast: ReturnType<typeof visitor>[] = []
-  function gather(biome: number, slots: number[]) {
+  function* gather(biome: number, slots: number[]) {
+    yield
     previous.label('✓ ' + themes[biome].name)
+    yield
     next.label((themes[biome + 1]?.name ?? 'Finish') + ' →')
     // Pool repeated rescues by slot. Even after a restart no new rig is
     // needed for the same friend, and only this run's guests are visible.
@@ -174,6 +191,7 @@ export function friendsMeadow(parent: T.Group, casts: Parts['pack'][]) {
           if (!a) {
             a = visitor(slot)
             cast.push(a)
+            yield
           }
           a.body.visible = a.shade.visible = true
           a.x = 5 + (j - (count - 1) / 2) * span

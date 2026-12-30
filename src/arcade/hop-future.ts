@@ -133,17 +133,10 @@ export function futureStage(world: T.Group) {
   let sun: T.Group | undefined
   const motions: ((t: number) => void)[] = []
   return {
-    build(land: T.Group, biome: number, act: number, links: ReturnType<typeof course>['links']) {
-      moving.traverse((m) => {
-        if (!(m instanceof T.Mesh)) return
-        m.geometry.dispose()
-        if (m.material instanceof T.MeshBasicMaterial) m.material.dispose()
-      })
-      moving.clear()
-      sun = undefined
-      motions.length = 0
+    *build(land: T.Group, biome: number, act: number, links: ReturnType<typeof course>['links']) {
       if (biome === 5) {
         circuit(land, act)
+        yield
         sun = sunset(moving)
         for (const { kind, x, end, floor } of links) {
           if (kind !== 'dash') continue
@@ -160,7 +153,10 @@ export function futureStage(world: T.Group) {
       }
       if (biome === 6) {
         skyline(land, act)
-        for (let i = 0; i < 6; i++) motions.push(assemblyArm(moving, -1 + i * 9))
+        for (let i = 0; i < 6; i++) {
+          yield
+          motions.push(assemblyArm(moving, -1 + i * 9))
+        }
       }
     },
     scroll(x: number) {

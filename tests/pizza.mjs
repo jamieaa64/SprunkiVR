@@ -15,7 +15,9 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'pizza.html')
   await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
-    const { pizza, pizzaSlices } = await import('/src/arcade/pizza.ts')
+    const { buildBakery } = await import('/src/arcade/bakery.ts')
+    const { prepare } = await import('/src/arcade/idle-work.ts')
+    const { buildPizza, pizzaSlices } = await import('/src/arcade/pizza.ts')
     const { resources, preparePacks } = await import('/src/characters/resources.ts')
     await preparePacks(2)
     const scene = new T.Scene()
@@ -27,12 +29,20 @@ try {
     document.body.append(renderer.domElement)
     const room = new T.Group()
     let recipe, eye, loaded, pack
-    const station = pizza(
+    for (const build of [buildBakery, buildPizza]) {
+      const parent = new T.Group()
+      const unexpected = () => { throw Error('Shop activity before launch') }
+      const steps = build(parent, unexpected, unexpected, unexpected, unexpected)
+      let checks = 0
+      const cancelled = await prepare(steps, () => ++checks < 6)
+      if (cancelled || parent.children.length) throw Error('Unfinished counter attached')
+    }
+    const station = await prepare(buildPizza(
       scene,
       () => {},
       () => {},
       (r) => (recipe = r),
-    )
+    ), () => true)
     const root = scene.getObjectByName('Pizza counter')
     window.openStation = (key = 'sprunki') => {
       recipe = undefined

@@ -16,7 +16,8 @@ import type { nightscape } from './nightscape'
 import { home, place, toggle, field, stageOnly } from './mix.mjs'
 import { tray } from './tray'
 import { performer } from './performer'
-import { arcade } from './arcade'
+import { finish, prepare } from './arcade/idle-work'
+import { arcade, type Opening } from './arcade'
 import type { Mode, Player } from './arcade/common'
 import { black, cast } from './characters'
 import { deluxe, type DeluxeCard } from './characters/deluxe'
@@ -63,7 +64,7 @@ async function start() {
   const stageBackground = scene.background
   const meadowFog = scene.fog!
   const stageFog = meadowFog.clone()
-  const { row, pods, setNight } = stage(stageScene)
+  let deck: ReturnType<typeof stage> | undefined
   const full = band.original
   const roster = full ? [...cast, black] : synthCast
   function makeCast(cards?: DeluxeCard[]) {
@@ -91,17 +92,35 @@ async function start() {
   function switchPhase(on: boolean) {
     if (on === night || (on && !blackAvailable())) return
     night = on
-    if (on && dino) moon ??= dinosaurStage!.moonlight(stageScene, row, walkers.bank)
-    if (on && !dino) dusk ??= vanillaStage!.nightscape(stageScene, row, walkers.bank)
+    if (on && dino) moon ??= dinosaurStage!.moonlight(stageScene, deck!.row, walkers.bank)
+    if (on && !dino) dusk ??= vanillaStage!.nightscape(stageScene, deck!.row, walkers.bank)
     moon?.(on && dino)
     dusk?.show(on && !dino, walkers.bank)
     if (garden) garden.visible = dino && !on
     document.body.dataset.phase = on ? '2' : '1'
     visitorLight(on)
     walkers.lawn.visible = !on
-    setNight(on)
+    deck!.setNight(on)
     stageFog.color.set(on ? (dino ? '#372550' : '#640d2c') : '#d5f7ff')
     band.switchPhase(on)
+  }
+  // Keep each partially prepared cast for a later selection. Nothing
+  // switches the active labels, saved mix or music bank until launch.
+  function* prepareStage(deluxeMode: boolean) {
+    if (!deck) {
+      deck = stage(stageScene)
+      yield
+    }
+    if (deluxeMode && deluxe) {
+      if (!extra) {
+        extra = makeCast(deluxe)
+        extra.group.visible = false
+        for (const player of extra.players) player.label.remove()
+        bindLabels(extra.players)
+        yield
+      }
+      yield* extra.walkers.opening
+    } else yield* standard.walkers.opening
   }
   const view = viewpoint(world.player, camera)
   const timer = makeTimer(scene)
@@ -153,15 +172,14 @@ async function start() {
       if (oc) switchDeluxe(false)
       view.reset()
     },
-    async (mode, canSwitch) => {
-      // Daytime play uses the shared stage immediately. Only load the
-      // selected night scenery when the parent has allowed Phase 2.
-      if (!canSwitch && (mode === 'vanilla' || mode === 'dino')) return
+    async (mode, canSwitch, mask, current) => {
+      if (mode !== 'vanilla' && mode !== 'dino') return games.prepare(mode)
+      await prepare(prepareStage(mask === 4 && !room.live), current)
+      if (!current() || !canSwitch) return
       if ((__GAME__ === 'all' || __GAME__ === 'vanilla') && mode === 'vanilla')
         vanillaStage ??= await import('./nightscape')
       else if ((__GAME__ === 'all' || __GAME__ === 'dino') && mode === 'dino')
         dinosaurStage ??= await import('./moonlight')
-      else await games.prepare(mode)
     },
     begin,
     (mask) => phaseSetting(!!(mask & (oc ? 4 : dino ? 2 : 1))),
@@ -170,7 +188,7 @@ async function start() {
     loadProfile,
     () => band.unlock(),
   )
-  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, career = false) {
+  function begin(mode: Mode, who: Player, mask: number, canSwitch: boolean, opening?: Opening) {
     band.unlock()
     if (room.live) {
       shared.reset()
@@ -183,10 +201,10 @@ async function start() {
       phaseSetting(canSwitch)
     }
     const album = book.current.album
-    const cast = selection === 'equipped'
+    const cast = opening?.hop?.pack ?? opening?.rail?.pack ?? (selection === 'equipped'
       ? gameCast(mask, room.live ? 0 : castOffset(album, mode), true)
-      : resources(selection)
-    const sky = games.select(mode, who, cast, career, menu.phaseAllowed)
+      : resources(selection))
+    const sky = games.select(mode, who, cast, opening, menu.phaseAllowed)
     visitorLight(night && !games.active)
     scene.background = sky ? new T.Color(sky) : stageBackground
     scene.fog = mode === 'rail' && sky ? new T.Fog(sky, 76, 165) : sky ? null : stageFog
@@ -197,13 +215,9 @@ async function start() {
   // album, saved mixes and sharedStage always refer to the standard cast.
   const deluxeMix = new Map<number, number[]>()
   function switchDeluxe(on: boolean) {
-    if (!deluxe || oc === on) return
+    if (!deluxe || !extra || oc === on) return
     switchPhase(false)
     band.switchDeluxe(on)
-    if (!extra) {
-      extra = makeCast(deluxe)
-      bindLabels(extra.players)
-    }
     if (oc)
       deluxeMix.set(
         book.active,
@@ -337,7 +351,7 @@ async function start() {
       camera.updateProjectionMatrix()
       renderer.setSize(innerWidth, innerHeight)
     }
-    row.position.y = xr ? 1.41 : 1.06
+    if (deck) deck.row.position.y = xr ? 1.41 : 1.06
     players.forEach(({ bench, label }, i) => {
       if (oc) {
         const row = Math.floor(i / 15)
@@ -404,9 +418,10 @@ async function start() {
   }
   function base(index: number) {
     const slot = positions[index]
-    return slot === home ? players[index].bench : pods[slot].pod
+    return slot === home ? players[index].bench : deck!.pods[slot].pod
   }
   function refresh(elapsed?: number) {
+    if (!deck) return
     // The tray keeps the current phase, including after Clear and Shuffle.
     const trigger = positions[blackIndex]
     if (blackAvailable() && trigger !== home) switchPhase(trigger !== field)
@@ -424,7 +439,7 @@ async function start() {
       root.rotation.y = -root.position.x * (renderer.xr.isPresenting ? 0.45 : 0.16)
     })
     updateTray(positions, night, home)
-    pods.forEach(({ trim, shade }, i) => {
+    deck.pods.forEach(({ trim, shade }, i) => {
       const occupant = positions.indexOf(i)
       shade.visible = occupant !== home
       trim.material.color.set(players[occupant]?.tileColor ?? (night ? '#ac506b' : '#71e3bf'))
@@ -570,7 +585,7 @@ async function start() {
   function hitSlot(ray: T.Ray) {
     let best = 0.29,
       hit = home
-    pods.forEach(({ pod }, i) => {
+    deck?.pods.forEach(({ pod }, i) => {
       pod.getWorldPosition(temp)
       temp.y += 0.1
       let dist = ray.distanceToPoint(temp)
@@ -601,6 +616,7 @@ async function start() {
         slot: number
       }
     | undefined
+  if (!menu.open) finish(prepareStage(false))
   restore()
   if (menu.phaseAllowed) {
     // A direct Vanilla URL skips the picker's prepare step on reload.
@@ -704,7 +720,7 @@ async function start() {
         performance.now() * 0.001,
       )
     } else if (drag.slot !== home) {
-      pods[drag.slot].pod.getWorldPosition(root.position)
+      deck!.pods[drag.slot].pod.getWorldPosition(root.position)
       root.position.y += 0.12
     } else {
       ray.at(drag.distance, root.position)
@@ -1008,12 +1024,13 @@ async function start() {
   }
   element('mix').hidden = false
   element('mix').onclick = () => {
+    if (!deck || menu.open || games.active) return
     if (shared.guest()) {
       room.send({ type: 'shuffle' })
       return
     }
     band.unlock()
-    const free = pods.map((_, i) => i)
+    const free = deck.pods.map((_, i) => i)
     const choices = players
       .map((_, i) => i)
       .filter((i) => positions[i] !== field && i !== blackIndex)
@@ -1062,7 +1079,7 @@ async function start() {
           positions[i] === field ? walkers.actors[i + 3] : undefined,
         ),
     )
-    pods.forEach(({ marker, ring }, i) => {
+    deck!.pods.forEach(({ marker, ring }, i) => {
       const queued = band.waiting(positions.indexOf(i))
       ring.visible = drag?.slot === i || queued
       if (ring.visible)

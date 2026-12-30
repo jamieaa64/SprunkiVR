@@ -13,10 +13,6 @@ type Player = { root: T.Group; name: string }
 export function visitors(scene: T.Scene, players: Player[]) {
   const bank = joint(scene, 0, 1.17, -4.65)
   const lawn = joint(bank)
-  shape(lawn, '#669c42', 0, -0.89, 0, 1, 1, 1, new RoundedBoxGeometry(6.15, 1.24, 2.65, 3, 0.24))
-  const rim = new RoundedBoxGeometry(6.35, 0.56, 2.88, 4, 0.24)
-  shape(lawn, '#6ac148', 0, -0.34, 0, 1, 1, 1, rim)
-  shape(lawn, '#97da55', 0, -0.28, 0, 1, 1, 1, rim)
   const marker = new T.Mesh(
     new T.RingGeometry(0.19, 0.225, 40),
     new T.MeshBasicMaterial({ color: '#fff5a2' }),
@@ -29,16 +25,29 @@ export function visitors(scene: T.Scene, players: Player[]) {
     heart = meadowSymbol(true)
   const people = cast.actors.map((a, i) => {
     const root = i < 3 ? joint(scene) : players[i - 3].root
-    const rig = i === 2 ? createCompanion() : i < 2 ? createHero(i === 1 ? 'E' : 'J') : null
-    const model = rig?.root ?? root
-    if (rig) root.add(model)
-    const animate = rig?.animate
     const bubble = new T.Sprite(chat)
     scene.add(bubble)
     const shade = shadow(scene, 0, 0, 0, i === 2 ? 0.36 : 0.5, 0.38)
-    return { name: a.name, root, model, animate, bubble, shade, a }
+    return { name: a.name, root, model: root, animate: undefined as ReturnType<typeof createHero>['animate'] | undefined, bubble, shade, a }
   })
   const friends = people.slice(0, 3)
+  // Keep placement and multiplayer state available to the picker. The
+  // lawn and articulated guests are only needed on a music stage.
+  function* build() {
+    shape(lawn, '#669c42', 0, -0.89, 0, 1, 1, 1, new RoundedBoxGeometry(6.15, 1.24, 2.65, 3, 0.24))
+    const rim = new RoundedBoxGeometry(6.35, 0.56, 2.88, 4, 0.24)
+    shape(lawn, '#6ac148', 0, -0.34, 0, 1, 1, 1, rim)
+    shape(lawn, '#97da55', 0, -0.28, 0, 1, 1, 1, rim)
+    yield
+    for (const [i, person] of friends.entries()) {
+      const rig = i === 2 ? createCompanion() : createHero(i === 1 ? 'E' : 'J')
+      person.model = rig.root
+      person.animate = rig.animate
+      person.root.add(rig.root)
+      yield
+    }
+  }
+  const opening = build()
   const point = new T.Vector3()
   const top = new T.Vector3()
   function hit(ray: T.Ray) {
@@ -150,5 +159,5 @@ export function visitors(scene: T.Scene, players: Player[]) {
       }
     })
   }
-  return { bank, lawn, friends, hit, move, hold, sync, update, spot, marker, drop, actors: cast.actors }
+  return { opening, bank, lawn, friends, hit, move, hold, sync, update, spot, marker, drop, actors: cast.actors }
 }

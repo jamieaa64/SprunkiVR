@@ -5,6 +5,7 @@ import { dashboardAddress, localAddress } from './social/transport.mjs'
 import { renderCover } from './characters/cover'
 import { preparePacks } from './characters/resources'
 import { createPortrait } from './characters'
+import type { Preparation, Opening } from './arcade'
 import type { Mode, Player } from './arcade/common'
 
 import { konami } from './arcade/simon-rules.mjs'
@@ -33,8 +34,8 @@ export function library(
   renderer: T.WebGLRenderer,
   players: Cast,
   reset: () => void,
-  prepare: (mode: Mode, night: boolean) => Promise<void>,
-  start: (mode: Mode, hero: Player, mask: number, night: boolean, career: boolean) => void,
+  prepare: (mode: Mode, night: boolean, mask: number, current: () => boolean) => Promise<Preparation | undefined>,
+  start: (mode: Mode, hero: Player, mask: number, night: boolean, opening?: Opening) => void,
   enable: (mask: number) => void,
   book: ReturnType<typeof profiles>,
   room: Link,
@@ -151,7 +152,7 @@ export function library(
     cards = true
     reflect()
   }
-  type GameRequest = { mode: Mode; hero: Player; mask: number; night: boolean }
+  type GameRequest = { mode: Mode; hero: Player; mask: number; night: boolean; opening?: Opening }
   let invitation: GameRequest | undefined
   let pending: GameRequest | undefined
   const approved = () => (invitation ? (allowed & invitation.mask) === invitation.mask : !!allowed)
@@ -269,10 +270,21 @@ export function library(
     if (room.live && (mode === 'city' || mode === 'studio')) return
     unlock()
     const ticket = ++request
+    const game: GameRequest = { mode, hero, mask, night }
+    const careerMode = career && (!room.live || room.role === 'host')
     section.setAttribute('aria-busy', 'true')
     try {
       const cast = mode === 'studio' || mode === 'simon' || mode === 'chess' ? packFlags.sprunki : mask
-      await Promise.all([prepare(mode, night), preparePacks(cast)])
+      const current = () => ticket === request
+      const [build] = await Promise.all([prepare(mode, night, mask, current), preparePacks(cast)])
+      if (current() && build?.bakery)
+        game.opening = { bakery: await build.bakery(current) }
+      if (current() && build?.hop)
+        game.opening = { hop: await build.hop(mask, hero, current) }
+      if (current() && build?.rail)
+        game.opening = { rail: await build.rail(book, room, mask, careerMode, current) }
+      if (current() && build?.chess)
+        game.opening = { chess: await build.chess(room, hero, current) }
     } catch (error) {
       if (ticket !== request) return
       if (room.live) room.send({ type: 'menu' })
@@ -286,7 +298,7 @@ export function library(
     if (ticket !== request) return
     if (room.live && room.role === 'host') {
       // Stay in the lobby until the other player is through their own Phase 2 gate.
-      pending = { mode, hero, mask, night }
+      pending = game
       room.send({
         type: 'play',
         mode,
@@ -299,12 +311,12 @@ export function library(
       showPeople()
       return
     }
-    launch({ mode, hero, mask, night })
+    launch(game)
   }
   function confirmed() {
     if (pending) launch(pending)
   }
-  function launch({ mode, hero, mask, night }: GameRequest) {
+  function launch({ mode, hero, mask, night, opening }: GameRequest) {
     if ((night || requiresPhase(mode)) && (allowed & mask) !== mask) return showPeople()
     leaveSettings()
     pending = undefined
@@ -314,7 +326,7 @@ export function library(
     choose = undefined
     challenge = editing = false
     selected = mode
-    start(mode, hero, mask, night, mode === 'rail' && career && (!room.live || room.role === 'host'))
+    start(mode, hero, mask, night, opening)
     reflect()
   }
   function category(alt: boolean) {

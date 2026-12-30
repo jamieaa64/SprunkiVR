@@ -66,8 +66,29 @@ try {
     ),
     false,
   )
+  // Switch shelves during the first stage build. Resuming the same setup
+  // must not attach a second cast or play music over the picker.
+  await page.evaluate(async () => {
+    const pause = scheduler.yield
+    let called = false
+    scheduler.yield = async function () {
+      called = true
+      document.getElementById('other').click()
+      return pause.call(this)
+    }
+    try {
+      document.getElementById('vanilla').click()
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      if (!called || !document.body.classList.contains('picking') || window.started.length)
+        throw Error('Music stage launched after cancellation')
+    } finally {
+      scheduler.yield = pause
+    }
+  })
+  await click('regular')
   await click('vanilla')
   await name('Oren').waitFor()
+  assert.equal(await page.locator('.name').count(), 19)
   await name('Oren').click()
   await click('games')
   assert.deepEqual(models, [])
@@ -178,6 +199,25 @@ try {
   await page.waitForSelector('#banks a[aria-current][href="#characters/oc-deluxe"]')
   assert.equal(await page.locator('#cast a').count(), 45)
   assert.equal(await page.innerText('#character-name'), 'moch')
+  await page.evaluate(async () => {
+    const { Group } = await import('/node_modules/three/build/three.module.js')
+    const { makeTile } = await import('/src/tile.ts')
+    const { deluxe } = await import('/src/characters/deluxe.ts')
+    const root = new Group(), bench = new Group()
+    const tile = makeTile(root, bench, 0, true, deluxe[0].color, deluxe[0])
+    const icon = group => group.children[0].children.find(m => Array.isArray(m.material)).material[1].map
+    if (icon(root) || icon(bench)) throw Error('Tile allocated before the stage opened')
+    const show = (active, held) => tile.update(active, held, false, 1, false, false)
+    show(false, false)
+    const ready = icon(root)
+    show(false, true)
+    if (!ready || icon(root) !== ready || icon(bench)) throw Error('Duplicate Deluxe picture')
+    show(true, false)
+    const used = icon(bench)
+    show(false, false)
+    show(true, false)
+    if (!used || ready === used || icon(bench) !== used) throw Error('Missing or rebuilt grey tile')
+  })
   // Sample the actual rig through both phrases. Ignore the mouth toggle:
   // every performer should have another way to express their part.
   const performances = await page.evaluate(async () => {

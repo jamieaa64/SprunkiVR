@@ -64,6 +64,37 @@ try {
     const check = (ok, msg) => {
       if (!ok) throw new Error(msg)
     }
+    // Control idle work independently of display speed and browser load.
+    const request = window.requestIdleCallback, cancel = window.cancelIdleCallback
+    const callbacks = new Map()
+    let ticket = 0
+    window.requestIdleCallback = callback => { callbacks.set(++ticket, callback); return ticket }
+    window.cancelIdleCallback = id => callbacks.delete(id)
+    const built = []
+    const counted = { ...pack, figure(i) { built.push(i); return pack.figure(i) } }
+    const staged = blaster({ book, pack: counted, room: { live: false }, sound() {} }, 'J')
+    const advance = () => {
+      const [id, callback] = callbacks.entries().next().value
+      callbacks.delete(id)
+      callback({ didTimeout: false, timeRemaining: () => 8 })
+    }
+    staged.action('open')
+    check(!built.length && callbacks.size === 1, 'loadout should defer models')
+    advance()
+    check(built.join() === '0', 'one model per idle callback')
+    staged.action('all')
+    staged.action('voice2')
+    advance()
+    check(built.join() === '0,2', 'ignore old roster when selection changes')
+    staged.action('all')
+    staged.action('auto')
+    check(built.length === 6, 'immediate start must fill only wave one')
+    advance()
+    check(built.length === 7 && built[6] === 4, 'prepare the next wave in attack order')
+    staged.close()
+    check(!callbacks.size, 'exit must cancel idle work')
+    window.requestIdleCallback = request
+    window.cancelIdleCallback = cancel
     // Fixed rolls avoid intermittent survival and early 100 XP drops.
     const random = Math.random
     Math.random = () => 0.32
