@@ -49,6 +49,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const walker = { x: 0, z: spacing }
   let mode: 'seat' | 'drive' | 'walk' = trip.pilot ? 'seat' : 'drive'
+  let openingView = true
   let menu = '', view = 3, seat = 0, page = 0, yaw = 0, pitch = 0, time = 0, dt = 0
   let comfort = true, head = 0, snapped = false, slide = 0, cabOpen = false, money = 0
   let audio: ReturnType<typeof runningSound> | undefined
@@ -62,6 +63,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
   const walking = () => mode === 'walk' && !menu
   const showTablet = () => driving() && view !== 0 && !menu
   function changeView(next: number) {
+    openingView = false
     view = next
     menu = ''
     chart.inside(view < 2)
@@ -182,7 +184,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
       mode = 'seat'
       return changeView(0)
     }
-    if (key === 'drive' && !coach()) {
+    if (key === 'drive' && (openingView || !coach())) {
       mode = 'drive'
       changeView(0)
       trip.action('drive')
@@ -203,6 +205,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
     }
     if (menu === 'guide') return [['guidePrev', 'Previous tip'], ['guideNext', 'Next tip'], ['guideSettings', 'Settings'], back]
     const list: Button[] = walking() ? [['turn', 'Turn around']] : cameraShortcuts(mode, view)
+    if (openingView) list.unshift(['drive', 'Drive'])
     if (inspecting()) list.push(['inspector', 'Return inspector kit'])
     // A file contains just one leg. Keep the return trip available at rest.
     if (driving() && !trip.speed && !trip.opening && !dial.door) list.push(['reverse', 'Reverse'])
