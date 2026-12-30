@@ -252,7 +252,9 @@ test('chess rooms restrict invitations, requests, committed moves and rematches'
   const m = { type: 'chess', turn: 3, kind: 'request', from: 'a2', to: 'a1', promotion: 'q' }
   assert.ok(validMessage(m, 'guest'))
   assert.ok(!validMessage(m, 'host'))
-  assert.ok(validMessage({ ...m, kind: 'move' }, 'host'))
+  assert.ok(validMessage({ ...m, kind: 'move', elapsed: 14652 }, 'host'))
+  assert.ok(!validMessage({ ...m, kind: 'move', elapsed: -1 }, 'host'))
+  assert.ok(!validMessage({ ...m, elapsed: 10 }, 'guest'))
   for (const extra of [{ turn: -1 }, { from: 'b9' }, { to: ['f3'] }, { promotion: 'k' }, { kind: 'move' }, { text: '' }])
     assert.ok(!validMessage({ ...m, ...extra }, 'guest'))
   const restart = { type: 'chess', turn: 4, kind: 'restart' }

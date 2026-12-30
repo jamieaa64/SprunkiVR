@@ -6,13 +6,13 @@ type Choice = { from: string; to: string; promotion?: string }
 // The host commits both colours. Each device animates the same legal move
 // with its own camera and parental settings. Wait for both landings before
 // accepting another move so slower devices never skip a capture.
-export function chessRoom(room: Link, board: () => Chess, apply: (m: Choice) => void, restart: () => void) {
+export function chessRoom(room: Link, board: () => Chess, apply: (m: Choice) => void, restart: () => void, clocks = { w: 0, b: 0 }) {
   const host = room.role === 'host'
   const color = host ? 'w' : 'b'
   let turn = 0, settled = true, local = true, pending = false
   const ready = () => local && settled
   function commit(m: Choice) {
-    if (host) room.send({ type: 'chess', kind: 'move', turn, from: m.from, to: m.to, promotion: m.promotion ?? '' })
+    if (host) room.send({ type: 'chess', kind: 'move', turn, elapsed: Math.round(clocks[board().turn()] * 1000), from: m.from, to: m.to, promotion: m.promotion ?? '' })
     turn++
     local = settled = pending = false
     apply(m)
@@ -32,6 +32,7 @@ export function chessRoom(room: Link, board: () => Chess, apply: (m: Choice) => 
   }
   return {
     landed, reset,
+    get running() { return ready() && !pending },
     get canReset() { return host && ready() },
     get waiting() { return !ready() || pending || board().turn() !== color },
     play(m: Choice) {
@@ -54,7 +55,10 @@ export function chessRoom(room: Link, board: () => Chess, apply: (m: Choice) => 
       if (host ? board().turn() !== 'b' : (board().turn() === 'b') !== pending) return
       const legal = board().moves({ verbose: true }).find(move =>
         move.from === m.from && move.to === m.to && (move.promotion ?? '') === m.promotion)
-      if (legal) commit(legal)
+      if (legal) {
+        if (!host) clocks[board().turn()] = Number(m.elapsed) / 1000
+        commit(legal)
+      }
     },
   }
 }

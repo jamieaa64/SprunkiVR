@@ -65,7 +65,9 @@ export function chess(
   let level = 1, choosing = false, portrait = false
   let pan = false
   const anchor = vec(), delta = vec()
-  const online = room.live ? chessRoom(room, () => game.board, applyMove, restart) : undefined
+  const clocks = { w: 0, b: 0 }
+  let lastTick = performance.now()
+  const online = room.live ? chessRoom(room, () => game.board, applyMove, restart, clocks) : undefined
   let solo = !online, time = 0
   let battle: ReturnType<typeof motion.start> | undefined
   let worker: Worker | undefined
@@ -119,6 +121,8 @@ export function chess(
   function restart() {
     stopComputer()
     cancel()
+    clocks.w = clocks.b = 0
+    lastTick = performance.now()
     game = match()
     captains.order(undefined, time)
     cursor = firstSquare
@@ -312,7 +316,15 @@ export function chess(
     update(dt, input) {
       time += dt
       if (input.x || input.z) view.travel(input.x * dt * 5, input.z * dt * 5)
-      captains.update(time, portrait, game.board.inCheck() ? game.board.turn() : undefined)
+      const now = performance.now()
+      const turn = game.result || battle || (online && !online.running) ? undefined : game.board.turn()
+      if (turn && (online || !(settings || confirm || choosing))) clocks[turn] += (now - lastTick) / 1000
+      lastTick = now
+      const check = game.board.inCheck()
+      // Keep the full turn description available to screen readers.
+      document.body.toggleAttribute('data-chess-turn', !!online && !check && !selected && !battle &&
+        !settings && !confirm && !promotion && !game.result)
+      captains.update(time, portrait, clocks, turn, check ? game.board.turn() : undefined)
       life.update(time, selected, battle)
       if (battle) {
         if (battle.step(dt, time)) {
@@ -355,6 +367,7 @@ export function chess(
       return { eye, look, fov: 2 * T.MathUtils.radToDeg(Math.atan(half)) }
     },
     close() {
+      document.body.removeAttribute('data-chess-turn')
       stopComputer()
       markers.close()
       return []

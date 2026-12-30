@@ -176,7 +176,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       loadout ??= shooter!.blasterBoard(scene)
       strip.dataset.kit = actions.some(([id]) => id === 'open')
         ? 'solo'
-        : actions.some(([id]) => id === 'start')
+        : actions.some(([id]) => id === 'readyManual' || id === 'readyBoost')
           ? 'pair'
           : 'boost'
       strip.dataset.title = text

@@ -5,13 +5,15 @@ import type { Game } from './common'
 // conditions cross the network. The host starts the clock after both load.
 export function duo(board: Game, room: Link, xp = 0): Game {
   const match = room.match!
-  let held = 0, pointing = false, lastAim = 0
+  let held = 0, jumpUntil = 0, pointing = false, lastAim = 0
   match.run(board, xp)
   return {
     ...board,
     get sky() { return board.sky },
     action(key) {
       if (key === 'left' || key === 'right') held = key === 'left' ? -1 : 1
+      // Sample taps like Space so a phone jump participates in prediction.
+      else if (key === 'jump') jumpUntil = performance.now() + 70
       else match.button(key)
     },
     point(ray, down) {
@@ -28,7 +30,7 @@ export function duo(board: Game, room: Link, xp = 0): Game {
       pointing = false
     },
     update(_dt, input) {
-      match.controls(held + input.x, input.z, input.jump, input.fire)
+      match.controls(held + input.x, input.z, input.jump || performance.now() < jumpUntil, input.fire)
     },
     close() {
       match.run()

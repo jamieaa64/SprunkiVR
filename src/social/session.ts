@@ -113,8 +113,8 @@ export async function start(scene: Scene, name: string, invite: string | undefin
         if (confirmed >= 0 && race.predict) {
           const ahead = mine.tick - confirmed
           const history = mine.history
-          // Return to the confirmed position when a stall outlasts the history.
-          const pending = ahead > 0 && ahead <= history.length ? history.slice(-ahead) : []
+          // Keep the available tail even when a stall exceeds the window.
+          const pending = ahead > 0 ? history.slice(-ahead) : []
           race.predict(host ? 0 : 1, pending.map(sample => ({
             x: ((sample & 255) - 127) / 127,
             z: (((sample >> 8) & 255) - 127) / 127,

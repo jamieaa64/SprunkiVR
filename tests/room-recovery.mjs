@@ -49,6 +49,7 @@ async function interruptedWalk(host, guest) {
     await wait(guest, 'rail-hud')
   }
   await client.detach()
+  await click(guest, 'tool-emotes')
   await click(guest, 'tool-wave')
   await host.waitForFunction(() => document.querySelector('#rail-partner')?.textContent.includes('Waving'))
   console.log('Guest suspension, two-way interruption and resumed Rail controls passed')
@@ -80,7 +81,7 @@ export async function recoverRooms(host, guest) {
       if (stage) await p.waitForFunction(id => document.body.dataset.game === id &&
         document.querySelectorAll('.name').length === 20, game)
       else if (game === 'chess') await p.waitForFunction(() => /White|Black/.test(document.querySelector('#score').textContent))
-      else await wait(p, { simon: 'says-input', blaster: 'tool-start', rail: 'rail-hud' }[game])
+      else await wait(p, { simon: 'says-input', blaster: 'tool-readyManual', rail: 'rail-hud' }[game])
     }
     console.log('New approval and game start passed for', game)
   }

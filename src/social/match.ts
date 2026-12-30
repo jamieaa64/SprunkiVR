@@ -115,7 +115,7 @@ export class Player extends Simulated {
     // Two signed axes biased into bytes, followed by a jump bit.
     const movement = (Math.round(x * 127) + 127) + (Math.round(z * 127) + 127) * 256
     this.history.push(movement + (jump ? 65536 : 0))
-    if (this.history.length > 24) this.history.shift()
+    if (this.history.length > 72) this.history.shift()
     this.tick++
     const tick = this.tick
     View({ verified: true }, () => display.runner(host, tick, x, z, jump, fire))

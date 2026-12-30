@@ -139,9 +139,9 @@ With no project key, `npm run dev` uses PurrNet’s shared development relay for
 The host approves one guest. City and Bakery stay solo. Check the following behaviours in a room.
 
 - In Vanilla and Dino, take and release characters from both sides. Guests advance walks and throws locally between host corrections at about 8 Hz. Held characters use the hand position.
-- In Sprunki Jump and Blaster, both browsers advance their boards from the same starting conditions and confirmed inputs at 60 Hz. Cheetah rolls back the recent inputs. Each browser redraws its own runner from the last confirmed position with up to 24 predicted steps. Hits, rewards, sounds and saves use confirmed ticks.
+- In Sprunki Jump and Blaster, both browsers advance their boards from the same starting conditions and confirmed inputs at 60 Hz. Cheetah rolls back the recent inputs. Each browser redraws its own runner from the last confirmed position with up to 72 predicted steps and smooths large corrections on the local model. Hits, rewards, sounds and saves use confirmed ticks.
 - In Rail, switch drivers and engage Auto while moving. The guest sends movement, heading and throttle. Between host updates at up to 12 Hz, the guest train coasts for up to 150 ms. Only the host settles fares, purchases and unlocks. Check the guest's own wallet after leaving.
-- In Simon Says, each routine starts on the same confirmed command for both players. Only recognised action numbers travel. In Chess, a new turn waits for both animations to finish.
+- In Simon Says, each routine starts on the same confirmed command for both players. Only recognised action numbers travel. In Chess, both animations finish before the next clock starts. The host includes the moving side’s elapsed milliseconds with each legal move.
 
 Run `npm run test:cheetah` to check the compiled match, input expiry and repeatability. A held control gets a new sequence number every frame. After 12 ticks (200 ms) without a new sample, both simulations release movement, jump, fire and Rail power.
 
@@ -154,7 +154,7 @@ SPRUNKI_BASELINE_ROOT=/absolute/path/to/previous/checkout node tests/relay.mjs -
 node tests/relay.mjs --stress
 ```
 
-Each run uses two disposable Chrome profiles. It alternates movement for 30 seconds on loopback and repeats with 60 ms of added send delay, up to 30 ms of jitter and occasional stalls. Compare frame callbacks, renderer task time, outgoing payload bytes and time until both players see Pause take effect. These measurements exclude network headers, GPU time and real Wi-Fi conditions.
+Each run uses two disposable Chrome profiles. It alternates movement for 30 seconds on loopback and repeats with 60 ms and then 190 ms of added send delay, up to 30 ms of jitter and occasional stalls. Compare abrupt guest movement, frame callbacks, renderer task time, outgoing payload bytes and time until both players see Pause take effect. These measurements exclude network headers, GPU time and real Wi-Fi conditions.
 
 To test [local rooms](quest.md) over Wi-Fi, leave the relay variables unset and start `npm run quest`. In a second terminal, use the Mac's private IPv4 address. Both players use the same HTTPS server on port 4443. The relay check blocks external web requests and verifies local signalling.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { guestWalk, platformEdge, walk } from '../src/arcade/rail-walk.mjs'
+import { guestDoors, guestWalk, platformEdge, walk } from '../src/arcade/rail-walk.mjs'
 
 test('guest camera walks on every frame between delayed Rail snapshots at the host speed', () => {
   for (const fps of [30, 60, 90]) {
@@ -62,4 +62,34 @@ test('guest camera respects walls, diagonal speed, lost frames and transfers', (
   assert.deepEqual(camera.position, { x: 4, z: 10 })
   camera.reset()
   assert.equal(camera.position, undefined)
+})
+
+test('guest door panels respond immediately and coast through delayed snapshots', () => {
+  for (const [stage, transition, from] of [['waiting', 'opening', 0], ['ready', 'reopening', 0], ['boarded', 'closing', 1]]) {
+    const panel = guestDoors()
+    panel.request(stage)
+    let last = from
+    for (let frame = 0; frame < 50; frame++) {
+      const shown = panel.update(1 / 60, frame < 30 ? stage : transition, from)
+      const step = (shown - last) * (from ? -1 : 1)
+      assert.ok(step >= 0 && step < 0.024)
+      if (frame < 30) assert.ok(step > 0 && shown < 1 && shown > 0)
+      last = shown
+    }
+    assert.equal(panel.update(0.1, from ? 'ready' : 'boarded', 1 - from), 1 - from)
+  }
+})
+
+test('unaccepted door taps ease back, and changing service clears the preview', () => {
+  const panel = guestDoors()
+  panel.request('waiting')
+  for (let i = 0; i < 10; i++) panel.update(0.1, 'waiting', 0)
+  assert.equal(panel.update(0.05, 'waiting', 0), 0.84)
+  for (let i = 0; i < 20; i++) panel.update(0.05, 'waiting', 0)
+  assert.equal(panel.update(0.05, 'waiting', 0), 0)
+  panel.request('boarded')
+  panel.reset()
+  assert.equal(panel.update(0.01, 'boarded', 1), 1)
+  panel.request('running')
+  assert.equal(panel.update(0.01, 'running', 1), 1)
 })

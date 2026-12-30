@@ -147,3 +147,35 @@ export function nearRider(target, cars, central, below, shops) {
   const aisle = Math.min(door + 3.1, Math.max(door - 1.5, z + (z > door ? -0.9 : 0.9)))
   if (walkable(0, aisle, false, false, false, cars)) return { x: 0, z: aisle }
 }
+
+// Animate the guest's door panels between snapshots. Only the host changes
+// the platform crossing, passenger transfer and departure state.
+export function guestDoors() {
+  let shown, pending = '', remaining = 0
+  return {
+    reset() {
+      shown = undefined
+      pending = ''
+    },
+    request(stage) {
+      if (['waiting', 'arrived', 'ready', 'boarded'].includes(stage)) {
+        pending = stage
+        remaining = 1.2
+      }
+    },
+    update(dt, stage, door) {
+      shown ??= door
+      remaining -= dt
+      if (pending !== stage || remaining <= 0) pending = ''
+      // Leave a visible gap until a close is accepted, and never show a
+      // completely open doorway before the host allows boarding.
+      let target = door
+      if (pending) target = pending === 'boarded' ? 0.16 : 0.84
+      else if (stage === 'opening' || stage === 'reopening') target = Math.max(0.96, door)
+      else if (stage === 'closing') target = 0
+      const step = 1.4 * dt
+      shown += Math.max(-step, Math.min(step, target - shown))
+      return shown
+    },
+  }
+}

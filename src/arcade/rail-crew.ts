@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { emotes } from '../social/rail-wire.mjs'
 import { inspectorKit } from './rail-kit'
 import { createCompanion, createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
@@ -6,7 +7,7 @@ import { group, vec } from './common'
 import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, seats, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
-export type Pose = [number, number, number, Role, boolean]
+export type Pose = [number, number, number, Role, string | false]
 export const angle = (yaw: number) => Math.atan2(Math.sin(yaw), Math.cos(yaw))
 export const partner = (who: Hero) => who === 'J' ? 'E' : 'J'
 
@@ -20,7 +21,8 @@ export const meetYaw = (guest: boolean) => guest ? -0.69 : 0.69 - Math.PI
 // and doorway checks as the local walker. Each verified input advances exactly one tick.
 export function visitor(cars = () => coaches.length) {
   let p = meetAt(false, true)
-  let role: Role = 'walk', yaw = meetYaw(true), wave = 0, remaining = 0
+  let role: Role = 'walk', yaw = meetYaw(true), emote = '', remaining = 0
+  let emoteTime = 0
   let dx = 0, dz = 0, drive = 0, released = 0
   function place(x: number, z: number, next: Role) {
     p = { x, z }
@@ -48,7 +50,7 @@ export function visitor(cars = () => coaches.length) {
     },
     get power() { return role === 'drive' && remaining > 0 ? drive : 0 },
     get position() { return p },
-    pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
+    pose(): Pose { return [p.x, p.z, yaw, role, emoteTime > 0 && emote] },
     platform,
     passage() { place(passageX + 0.52, 10.45, 'walk') },
     meet(x: number, z: number) {
@@ -65,7 +67,7 @@ export function visitor(cars = () => coaches.length) {
       remaining = 0.35
     },
     update(dt: number) {
-      wave -= dt
+      emoteTime -= dt
       remaining -= dt
     },
     step(open: boolean, central: boolean, below: boolean, passage: boolean, scheduled: boolean, shops: boolean) {
@@ -75,7 +77,10 @@ export function visitor(cars = () => coaches.length) {
       else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops)
     },
     act(key: string, open: boolean) {
-      if (key === 'wave') wave = 1.8
+      if (emotes.includes(key)) {
+        emote = key
+        emoteTime = 1.8
+      }
       if (key === 'stand' && role !== 'walk')
         place(0, role === 'drive' ? -1.42 : doorZ(p.z) - 0.46, 'walk')
       if (role !== 'walk') return
@@ -142,7 +147,7 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
   } = {}) => {
     const { coach, inspector = false, indoor, jump = 0, showPet = show } = options
     node.visible = show
-    const [x, z, yaw, role, waving] = pose
+    const [x, z, yaw, role, emote] = pose
     const stairs = x > 6.12
     const seated = role === 'seat0' || role === 'seat1'
     const index = role === 'drive' ? 0 : coachAt(z)
@@ -169,6 +174,13 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     root.rotation.y += angle(direction - root.rotation.y) * smoothing
     kit.visible = inspector
     badge.position.y = inspector ? 1.4 : 1.25
-    animate(time, role === 'walk' ? stride * Math.sin(time * 11) : 0, waving, false, false, 0, seated)
+    const beat = Math.sin(time * 9)
+    const dance = emote === 'dance'
+    const cheer = emote === 'cheer'
+    root.rotation.z = dance ? beat * 0.25 : 0
+    root.rotation.x = emote === 'bow' ? 0.38 * (1 - Math.cos(time * 4)) : 0
+    root.position.y = cheer && !seated ? 0.17 * Math.abs(beat) : 0
+    const step = dance ? beat : role === 'walk' ? stride * Math.sin(time * 11) : 0
+    animate(time, step, emote === 'wave' || dance, cheer, false, cheer ? 0.93 : 0, seated)
   }
 }

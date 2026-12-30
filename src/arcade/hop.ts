@@ -7,7 +7,7 @@ import { rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
 import './hop.css'
 import * as T from 'three'
-import { group, hero, vec, clamp, type Game, type Hero, type Parts, type Player } from './common'
+import { movementLead, group, hero, vec, clamp, type Game, type Hero, type Parts, type Player } from './common'
 import { pickups } from './hop-pickups'
 import {
   course,
@@ -179,6 +179,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
   )
   yield
+  const showMovement = movementLead()
   type Runner = (typeof runners)[number]
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
   let lives = maxLives,
@@ -745,7 +746,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             T.MathUtils.smoothstep(hollow.floor - me.pos.y, 0, 1.45),
           )
         : cameraX
-      const x = clamp(centre, me.pos.x - lead, me.pos.x + lead)
+      const runnerX = me.pos.x + me.lead.position.x
+      const x = clamp(centre, runnerX - lead, runnerX + lead)
       // Frame the higher jumps on the final island without tracking head bob.
       let rise = T.MathUtils.lerp(tall ? 1.8 + 0.82 * fork : 0.28 + 2.06 * fork, 1.23, approach)
       // Frame the bottom of each recovery route before the jump. Anchor
@@ -764,9 +766,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     predict(seat, inputs) {
       const p = runners[seat]
-      p.lead.position.setScalar(0)
       if (!inputs.length || paused || ended || !lives || p.feedback.knocked() ||
-          (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) return
+          (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) {
+        showMovement(p.lead.position, p.pos)
+        return
+      }
       const body = { ...p, pos: p.pos.clone() }
       let at = time
       for (const input of inputs) {
@@ -774,7 +778,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         motionStep(body, input, 1 / 60, at, false)
         if (body.grounded) body.airUsed = false
       }
-      p.lead.position.subVectors(body.pos, p.pos)
+      showMovement(p.lead.position, p.pos, body.pos, Math.max(7, Math.abs(body.vx) + 2))
     },
     update(dt, input, guest) {
       if (paused || ended) return

@@ -115,7 +115,7 @@
 [data-game='blaster'] #tools[data-kit] button[aria-pressed='true']::before {
   content: none;
 }
-[data-game='blaster'] #tools[data-kit] #tool-auto {
+[data-game='blaster'] #tools[data-kit] :is(#tool-auto, #tool-readyAuto:not([aria-pressed=true])) {
   background: #67f3bf;
 }
 [data-game='blaster'] #tools[data-kit] #tool-buy {

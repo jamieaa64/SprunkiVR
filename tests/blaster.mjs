@@ -29,8 +29,14 @@ try {
       const room = { live: true, role, match: { seed: 53942 } }
       const board = blaster({ book: profile, pack, room, sound() {} }, 'J')
       board.teamRank(13)
-      board.action('auto', 0)
-      board.action('auto', 1)
+      board.action('rapid', 0)
+      board.action('spread', 1)
+      const selected = () => board.controls().find(([, , on]) => on)?.[0]
+      if (selected() !== (i ? 'spread' : 'rapid')) throw Error('Wrong personal weapon')
+      board.action('readyAuto', 0)
+      board.action('readyAuto', 0)
+      if (board.pack()[4] !== 0) throw Error('One player started a wave')
+      board.action('readyAuto', 1)
       return board
     })
     for (let tick = 0; tick < 2400; tick++) {
@@ -38,7 +44,11 @@ try {
       const b = { ...a, x: 0, z: Math.cos(tick / 90) }
       const choice = boards[0].pack()[4] === 5 && boards[0].controls()[0][0]
       for (const board of boards) {
-        if (choice) board.action(choice, 1)
+        if (choice) {
+          board.action(choice, 1)
+          if (board.pack()[4] !== 5) throw Error('Upgrade skipped teammate')
+          board.action('readyBoost', 0)
+        }
         board.update(1 / 60, a, b)
       }
       // Predict on just one peer, correct the input, then roll back.
@@ -102,8 +112,9 @@ try {
     for (const key of ['plasma', 'spread', 'rapid', 'chopper']) {
       game.action('again')
       game.action(key)
-      game.action('auto')
-      game.action('auto', 1)
+      game.action(key, 1)
+      game.action('readyAuto')
+      game.action('readyAuto', 1)
       let damaged = false,
         longest = 0,
         maxNotes = 0
@@ -118,6 +129,7 @@ try {
           const choices = game.controls()
           check(choices.length === 6, 'expected two powers and four weapons')
           game.action(choices[0][0])
+          game.action('readyBoost', 1)
         }
         for (let k = 261; k < 299; k += 2) if (a[k + 1] === 6 && a[k] > 0 && a[k] < 6) damaged = true
         longest = Math.max(longest, a[5])

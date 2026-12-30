@@ -18,6 +18,9 @@ const keys = (m, ...fields) =>
 const point = (p) => vector(p, 4, 25) && num(p[3], 0.01, 2)
 const controls = new Set([
   'auto',
+  'readyAuto',
+  'readyManual',
+  'readyBoost',
   'move',
   'start',
   'again',
@@ -117,7 +120,8 @@ export function validMessage(m, sender) {
       if (!int(m.turn, 0, 2147483647)) return false
       if (m.kind === 'settled' || (host && m.kind === 'restart')) return keys(m, 'kind', 'turn')
       return m.kind === (host ? 'move' : 'request') &&
-        keys(m, 'kind', 'turn', 'from', 'to', 'promotion') &&
+        (host ? keys(m, 'kind', 'turn', 'from', 'to', 'promotion', 'elapsed') && int(m.elapsed, 0, 2147483647)
+          : keys(m, 'kind', 'turn', 'from', 'to', 'promotion')) &&
         typeof m.from === 'string' && /^[a-h][1-8]$/.test(m.from) &&
         typeof m.to === 'string' && /^[a-h][1-8]$/.test(m.to) && m.from !== m.to &&
         ['', 'q', 'r', 'b', 'n'].includes(m.promotion)

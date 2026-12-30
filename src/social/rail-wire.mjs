@@ -8,11 +8,12 @@ import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
 export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
+export const emotes = ['wave', 'dance', 'cheer', 'bow']
 export const railActions = [
   'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
-  'meet', 'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
+  'meet', 'transfer', 'lift', 'reverse', 'platform', ...emotes, 'rejoin', 'cabDoor', ...destinations,
 ]
 const travelKeys = [...destinations, 'lift', 'transfer', 'walkway', 'rejoin', 'finishRide']
 const stages = ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready',
@@ -36,7 +37,7 @@ export function validDuty(a) {
 
 function pose(p) {
   return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&
-    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && flag(p[4])
+    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
 }
 
 function service(a, route, career) {

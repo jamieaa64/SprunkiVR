@@ -124,7 +124,6 @@ export function loadout({ book, pack, room, sound }: Parts) {
         : 'Tap ' + lock.name + ' again to keep it'
     if (level > 1)
       return 'Level ' + level + ' · Pick a boost' + (progression() ? ' · ' + points + ' SP' : '')
-    if (pair) return 'Team kit · Everything open'
     if (!mask())
       return progression() ? 'All friends! Try Everything open' : 'Choose at least one attacker'
     return progression()

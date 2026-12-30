@@ -178,8 +178,9 @@ try {
         task, time: performance.now(), bytes: window.bytes, frames: window.framesSeen,
       }), task)
     }))
-    for (const delay of [0, 60]) {
+    for (const delay of [0, 60, 190]) {
       for (const page of pages) await page.evaluate(ms => { window.delay = ms }, delay)
+      if (delay) await guest.waitForTimeout(1200)
       if (!baseline) await guest.evaluate(() => {
         const runners = []
         for (const scene of window.scenes) scene.traverse(node => {
@@ -188,7 +189,15 @@ try {
         if (runners.length !== 2) throw Error('Missing Hop runners')
         window.lead = 0
         window.tracking = true
-        requestAnimationFrame(function check() {
+        window.walkSpikes = 0
+        let previous = null
+        requestAnimationFrame(function check(t) {
+          // The visible guest combines its confirmed body and predicted offset.
+          // Reversals near spawn should never teleport it during a relay stall.
+          const guest = runners[1]
+          const x = guest.children[0].position.x + guest.position.x
+          if (previous && Math.abs(x - previous.x) > 0.08 + (t - previous.t) * 0.009) window.walkSpikes++
+          previous = { x, t }
           window.lead = Math.max(window.lead, ...runners.map(node => node.position.length()))
           if (window.tracking) requestAnimationFrame(check)
         })
@@ -212,11 +221,15 @@ try {
         }
       }) }))
       if (!baseline) {
-        const lead = await guest.evaluate(() => {
+        const [lead, spikes] = await guest.evaluate(() => {
           window.tracking = false
-          return window.lead
+          return [window.lead, window.walkSpikes]
         })
-        console.log('Peak predicted displacement (m)', lead.toFixed(3))
+        console.log('Peak predicted displacement (m)', lead.toFixed(3), 'abrupt guest steps', spikes)
+        if (delay === 190) {
+          assert.ok(lead > 0.7, 'Local movement history ran out under high latency')
+          assert.equal(spikes, 0, 'Abrupt guest movement during delayed delivery')
+        }
         assert.ok(lead > 0, 'Guest never predicted movement with ' + delay + ' ms of delay')
       }
       const sent = performance.now()

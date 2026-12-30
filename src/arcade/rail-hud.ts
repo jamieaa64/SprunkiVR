@@ -83,6 +83,7 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'emotes') return 'wave'
   if (key === 'guidePrev') return 'previous'
   if (key === 'guideNext') return 'next'
   if (key === 'guideSettings' || (key === 'cheats' && label === 'Settings')) return 'options'
@@ -168,7 +169,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['wish', 'line', 'cameras', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
   if (!top && !swatch && !levels && !iconOnly(key)) el.append(label)
