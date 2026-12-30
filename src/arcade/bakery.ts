@@ -1,3 +1,4 @@
+import { finish } from './idle-work'
 import * as T from 'three'
 import { mitten } from '../characters/actions/gestures'
 import { star } from '../characters/actions/festive'
@@ -5,20 +6,25 @@ import { group, vec, clamp, type Parts } from './common'
 import { shapes, cookieTop } from './bakery-art'
 import { eating, servingTime } from './bakery-eating'
 import { counter } from './bakery-board'
-import { pastry, type Brush } from './bakery-icing'
+import { buildPastry, type Brush } from './bakery-icing'
 
-export function bakery(
+export function bakery(...args: Parameters<typeof buildBakery>) {
+  return finish(buildBakery(...args))
+}
+
+export function* buildBakery(
   parent: T.Group,
   sound: Parts['sound'],
   greet: () => void,
   crunch: () => void,
   stock: (recipe: string) => void,
 ) {
-  const root = group(parent)
+  const root = new T.Group()
   root.name = 'Decorating counter'
   root.visible = false
-  const tools = counter(root)
-  const cake = pastry(root, tools.candies)
+  const tools = yield* counter(root)
+  yield
+  const cake = yield* buildPastry(root, tools.candies)
   const meal = eating(root, crunch)
   const baker = group(root),
     actor = group(baker)
@@ -107,7 +113,7 @@ export function bakery(
     time = sent = done = focusX = focusZ = 0
     scooping = icingCursor.visible = drawing = false
     putAway()
-    // pastry() has already prepared a blank cupcake on the first visit.
+    // buildPastry() has already prepared a blank cupcake on the first visit.
     if (!firstVisit) cake.reset(-1)
     firstVisit = false
     Object.assign(brush, { colour: 4, radius: 0.134, topping: -1 })
@@ -351,6 +357,8 @@ export function bakery(
     for (const v of [eye, look]) v.multiplyScalar(root.scale.x).add(root.position)
     return { eye, look, ride: true, fov: T.MathUtils.radToDeg(Math.atan(half) * 2) }
   }
+  yield
+  parent.add(root)
   return {
     start,
     leave: () => action('back'),

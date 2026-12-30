@@ -1,18 +1,26 @@
 import { Group } from 'three'
-import { bakery } from './bakery'
+import { buildBakery } from './bakery'
+import { prepare } from './idle-work'
 import type { Game, Parts } from './common'
 
 // The standalone counter uses the same input, camera and recipes as the shop.
 // It has no city inventory or till. Back returns to its own title screen.
-export function bakeryGame({ sound, band, pack }: Parts): Game {
+export async function prepareBakery({ sound, band }: Omit<Parts, 'pack'>, current: () => boolean) {
   const world = new Group()
-  const counter = bakery(
+  const steps = buildBakery(
     world,
     sound,
     () => band.say('helloOnly', 1),
     () => band.crunch(),
     () => {},
   )
+  const counter = await prepare(steps, current)
+  if (counter) return { world, counter }
+}
+
+export type BakeryStart = NonNullable<Awaited<ReturnType<typeof prepareBakery>>>
+
+export function bakeryGame({ pack }: Parts, { world, counter }: BakeryStart): Game {
   const start = () => counter.start(pack, 0, world)
   start()
   return {

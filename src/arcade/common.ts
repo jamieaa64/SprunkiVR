@@ -6,9 +6,10 @@ import type { resources } from '../characters/resources'
 import type { Band } from '../music'
 import type { profiles } from '../social/saves.mjs'
 import type { Link, Message } from '../social/link'
+import { finish } from './idle-work'
 import { shadow } from '../meadow'
 
-export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'bakery' | 'drop' | 'simon' | 'studio'
+export type Mode = 'vanilla' | 'dino' | 'blaster' | 'hop' | 'city' | 'rail' | 'chess' | 'bakery' | 'simon' | 'studio'
 export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
@@ -38,6 +39,7 @@ export interface Game {
     cancel: () => void
     drag: boolean
   }
+  readonly chessInput?: { cancel: () => void; key: (code: string) => void }
   readonly bakeryOpen?: boolean
   readonly station?: { distance: (ray: T.Ray) => number | undefined }
   panel?: {
@@ -52,7 +54,6 @@ export interface Game {
   result?: () => RoundResult | undefined
   ledger?: () => string[]
   xpProgress?: () => number
-  key?: (code: string, repeat: boolean) => boolean
   action: (key: string, seat?: number) => void
   point?: (ray: T.Ray, down: boolean, seat?: number) => void
   pan?: (dx: number, dy: number, x: number, y: number) => void
@@ -133,11 +134,16 @@ export const box = primitive(boxGeo),
 const flat = new T.MeshLambertMaterial({ vertexColors: true })
 // Collapse static scenery, and share tile geometries between all identical plots.
 export function bake(g: T.Group) {
+  return finish(bakeSteps(g))
+}
+
+export function* bakeSteps(g: T.Group) {
   const pieces: T.BufferGeometry[] = []
   g.updateWorldMatrix(true, true)
   const inv = g.matrixWorld.clone().invert()
-  g.traverse((m) => {
-    if (!(m instanceof T.Mesh)) return
+  const meshes: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = []
+  g.traverse(m => { if (m instanceof T.Mesh) meshes.push(m) })
+  for (const m of meshes) {
     const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld))
     geo.deleteAttribute('uv')
@@ -147,7 +153,8 @@ export function bake(g: T.Group) {
       geo.setAttribute('color', new T.BufferAttribute(colors, 3))
     }
     pieces.push(geo)
-  })
+    if (pieces.length % 64 === 0) yield
+  }
   if (pieces.length) {
     g.clear()
     g.add(new T.Mesh(mergeGeometries(pieces), flat))

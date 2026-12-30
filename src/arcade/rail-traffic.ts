@@ -3,7 +3,7 @@ import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
 import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
 import { passengerLevel, rear, spacing } from './rail-walk.mjs'
-import { carriage } from './rail-car'
+import { carriage, type rollingStock } from './rail-car'
 import { throughTrains } from './rail-through'
 import { sign } from './rail-central'
 import { callingAt, clamp01, connection, dwell, schedule, throughActor, throughService } from './rail-timetable.mjs'
@@ -23,7 +23,7 @@ function visitor(pack: Parts['pack'], id: number) {
   const root = new T.Group()
   const figure = new T.Group()
   figure.add(body)
-  passengerDetail(root, figure)
+  passengerDetail(root, figure, pack)
   return root
 }
 
@@ -39,7 +39,7 @@ function walk(root: T.Group, progress: number, time: number, side: number) {
   root.rotation.z = stride * 0.055
 }
 
-export function traffic(world: T.Group, pack: Parts['pack']) {
+export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<typeof rollingStock>) {
   const express = throughTrains(world)
   const platform = group(world)
   box(platform, '#41546b', -0.27, 0, rear / 2, 1.87, 0.71, 32)
@@ -63,7 +63,7 @@ export function traffic(world: T.Group, pack: Parts['pack']) {
     box(button, '#122039', 0.863, 1.23, -0.785, 0.06, 0.33, 0.26)
     box(button, '#ffc333', 0.807, 1.23, -0.785, 0.065, 0.21, 0.18)
     bake(button)
-    return { root, write, lamp, paint: coachDetail(root, detail, !i), draw: carriage(detail, i) }
+    return { root, write, lamp, paint: coachDetail(root, detail, !i), draw: carriage(detail, i, stock) }
   }))
   const commuters = [-1, 7, -1, 15].map(id => {
     const root = group(world)

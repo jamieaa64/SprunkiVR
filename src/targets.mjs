@@ -137,17 +137,18 @@ export const targets = /** @type {const} */ ({
       test: 'rail',
     },
   },
-  drop: {
-    name: 'Sprunki Drop',
-    subtitle: 'Match four',
-    covers: ['drop'],
+  chess: {
+    name: 'Sprunki Chess',
+    players: heroes,
+    covers: ['chess', ...heroes],
     pack: 'sprunki',
     guide: describe && {
-      kind: 'Falling puzzle',
-      intro: 'Turn falling pairs and connect four matching Sprunkis to wake the gold rings.',
-      detail: 'Groups can bend. Clear three stages solo or race a friend on identical boards in a private room.',
-      source: 'arcade/drop.ts',
-      test: 'drop',
+      kind: 'Board game',
+      visitors: true,
+      intro: 'Command an army as E or J against the computer or a friend on one board or in a private room.',
+      detail: 'Lift a piece and aim at a blue marker. Watch the duel when you capture a rival.',
+      source: 'arcade/chess.ts',
+      test: 'chess',
     },
   },
   bakery: {
@@ -197,6 +198,7 @@ export function includesAsset(id, file) {
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
     ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
+    ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
     file === 'licences/three.txt' ||
     file === 'licences/fredoka.txt' ||
     file === 'band/available' ||

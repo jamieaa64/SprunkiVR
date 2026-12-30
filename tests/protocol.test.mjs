@@ -222,3 +222,19 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(sender === 'host' ? frame : input)))
   }
 })
+
+test('chess rooms restrict invitations, requests, committed moves and rematches', () => {
+  const invite = { type: 'play', mode: 'chess', enabled: false, hero: 'J' }
+  assert.ok(validMessage(invite, 'host'))
+  assert.ok(!validMessage({ ...invite, enabled: true }, 'host'))
+  assert.ok(!validMessage(invite, 'guest'))
+  const m = { type: 'chess', turn: 3, kind: 'request', from: 'a2', to: 'a1', promotion: 'q' }
+  assert.ok(validMessage(m, 'guest'))
+  assert.ok(!validMessage(m, 'host'))
+  assert.ok(validMessage({ ...m, kind: 'move' }, 'host'))
+  for (const extra of [{ turn: -1 }, { from: 'b9' }, { to: ['f3'] }, { promotion: 'k' }, { kind: 'move' }, { text: '' }])
+    assert.ok(!validMessage({ ...m, ...extra }, 'guest'))
+  const restart = { type: 'chess', turn: 4, kind: 'restart' }
+  assert.ok(validMessage(restart, 'host'))
+  assert.ok(!validMessage(restart, 'guest'))
+})

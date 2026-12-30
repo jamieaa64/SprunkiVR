@@ -15,19 +15,28 @@ const probe = {
   name: 'rail-render-test',
   enforce: 'pre',
   transform(source, id) {
+    if (id.endsWith('/arcade/rail-car.ts')) {
+      return inject(source, 'const frame = new T.Group()', `
+        if (window.prepared && ['tube', 'metro', 'mono'].includes(style) && !stars)
+          throw Error('Rebuilt a warmed train on a line switch')
+        const frame = new T.Group()`)
+    }
     if (id.endsWith('/arcade/rail-terrain.ts')) {
       return source + `
         const peak = new T.ConeGeometry(1, 1, 8)
         if (distantShape(peak) !== peak) throw Error('A distant peak lost its tip')
       `
     }
-    if (id.endsWith('/arcade/rail-passengers.ts'))
-      return inject(source, 'paired ? random : Math.random', 'random')
+    if (id.endsWith('/arcade/rail-passengers.ts')) {
+      source = inject(source, 'paired ? random : Math.random', 'random')
+      return inject(source, 'pose = crowdGestures', 'window.bodies++; pose = crowdGestures')
+    }
     if (id.endsWith('/arcade/rail-scenery.ts')) {
       source = inject(source, 'const step = steps.next()', 'window.steps++; const step = steps.next()')
       return inject(source, 'if (!queue.length) return', 'if (!queue.length) { window.prepared = true; return }')
     }
     if (id.endsWith('/arcade/rail.ts')) {
+      source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
       source = inject(source, '      frame = dt', '      dt = 0; frame = dt')
       return inject(source, '  function cancel() {', `
   window.doorState = (stage, amount, seconds = 0) => {
@@ -39,7 +48,7 @@ const probe = {
     time += seconds
   }
   window.monitorVisible = () => monitor.visible
-  window.steps = 0
+  window.opening = [window.bodies, window.steps]
   window.prepared = false
   window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
     trip = lines[line]
@@ -135,6 +144,10 @@ try {
   await tap('other')
   await enter()
   await page.waitForFunction(() => window.prepared)
+  const [bodies, batches] = await page.evaluate(() => window.opening)
+  assert.equal(bodies, 7, 'Open with six riders and one reserve')
+  assert.ok(batches > 1, 'Prepare the active line before the first update')
+  assert.equal(await page.evaluate(() => window.bodies), 19, 'Warm both remaining groups')
   const prepared = await page.evaluate(() => window.steps)
   assert.ok(prepared > 30, 'Expected incremental line preparation')
   const cab = await view('Central cab', 'valley', 0, 0)

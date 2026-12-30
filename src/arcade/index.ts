@@ -6,6 +6,20 @@ import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
 import { vec, type Button, type Mode, type Player, type Parts, type Game } from './common'
 
+export type Preparation = {
+  bakery?: (current: () => boolean) => ReturnType<typeof import('./bakery-game').prepareBakery>
+  hop?: (mask: number, who: Player, current: () => boolean) => ReturnType<typeof import('./hop').prepareHop>
+  rail?: typeof import('./rail').prepareRail
+  chess?: typeof import('./chess').prepareChess
+}
+
+export type Opening = {
+  bakery?: import('./bakery-game').BakeryStart
+  hop?: import('./hop').HopStart
+  rail?: import('./rail').RailStart
+  chess?: import('./chess').ChessStart
+}
+
 export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, base: Omit<Parts, 'pack'>) {
   let show: ReturnType<typeof simon> | undefined
   let cards: Parts['pack']['cards'] = []
@@ -29,12 +43,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let shooter: typeof import('./blaster') | undefined
   let platform: typeof import('./hop') | undefined
   let railway: typeof import('./rail') | undefined
-  let puzzle: typeof import('./drop') | undefined
+  let chessBoard: typeof import('./chess') | undefined
   let counter: typeof import('./bakery-game') | undefined
 
   // Literal build flags let Rollup remove every unselected import from a ZIP.
   // Load before changing scenes so a failed request leaves the picker usable.
-  async function prepare(m: Mode) {
+  async function prepare(m: Mode): Promise<Preparation | undefined> {
     if ((__GAME__ === 'all' || __GAME__ === 'simon') && (m === 'simon' || m === 'studio')) {
       if (show) return
       const { simon } = await import('./simon')
@@ -48,13 +62,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       shooter ??= await import('./blaster')
     } else if ((__GAME__ === 'all' || __GAME__ === 'hop') && m === 'hop') {
       platform ??= await import('./hop')
+      return { hop: (mask, who, current) => platform!.prepareHop(base, mask, who, current) }
     } else if ((__GAME__ === 'all' || __GAME__ === 'rail') && m === 'rail') {
       railway ??= await import('./rail')
       feedback ??= railway.cityFeedback(table)
-    } else if ((__GAME__ === 'all' || __GAME__ === 'drop') && m === 'drop') {
-      puzzle ??= await import('./drop')
+      return { rail: railway.prepareRail }
+    } else if ((__GAME__ === 'all' || __GAME__ === 'chess') && m === 'chess') {
+      chessBoard ??= await import('./chess')
+      zoom ??= chessBoard.cityZoom(strip, camera, point, up)
+      motion ??= chessBoard.cityMotion(zoom)
+      return { chess: chessBoard.prepareChess }
     } else if (__GAME__ === 'bakery' && m === 'bakery') {
       counter ??= await import('./bakery-game')
+      return { bakery: current => counter!.prepareBakery(base, current) }
     } else if (m !== 'vanilla' && m !== 'dino') throw Error('Game unavailable')
   }
   const faceButtons = new Set<XRInputSource>()
@@ -166,9 +186,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
-        // Wait for release on both paths between depot and workshop.
-        // Otherwise one tap can also activate a newly exposed button.
-        const onClick = mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
+        // Wait for release when a menu replaces its buttons under the pointer.
+        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -270,6 +289,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
+        else if (mode === 'chess') chessBoard!.chessButton(el, id, label)
         else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
@@ -294,6 +314,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.release?.()
   }
   function resetInput() {
+    game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
     feedback?.clear()
@@ -345,9 +366,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       document.body.classList.contains('picking')
     )
       return
-    if (game.key?.(e.code, e.repeat)) {
-      e.preventDefault()
-      return
+    if (game.chessInput) {
+      if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
+      if (!e.repeat) game.chessInput.key(e.code)
+      if (e.code.startsWith('Arrow') || e.code === 'Space') {
+        e.preventDefault()
+        return
+      }
     }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
@@ -359,7 +384,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     keys.delete(e.code)
     game?.railInput?.key(e.code, false)
   })
-  function select(m: Mode, who: Player, pack?: Parts['pack'], career = false) {
+  function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
     stop()
     mode = m
     const active = m !== 'vanilla' && m !== 'dino'
@@ -386,29 +411,30 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const { book, room } = parts
     if (m === 'blaster' || m === 'hop' || m === 'rail')
       base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
-    if (m === 'drop') {
-      game = puzzle!.drop(parts)
-    } else if (room.live && (m === 'hop' || m === 'blaster')) {
+    // Only these two games share the board controls. Rail runs its own room.
+    if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
-        ? platform!.duo(platform!.hop(parts, first), room)
+        ? platform!.duo(opening!.hop!.game, room)
         : shooter!.duo(shooter!.blaster(parts, first), room)
     } else {
       game =
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? railway!.rail(parts, who, career)
+            ? railway!.rail(parts, who, opening!.rail!)
             : m === 'bakery'
-              ? counter!.bakeryGame(parts)
+              ? counter!.bakeryGame(parts, opening!.bakery!)
               : m === 'hop'
-                ? platform!.hop(parts, who)
-                : shooter!.blaster(parts, who)
+                ? opening!.hop!.game
+                : m === 'chess'
+                  ? chessBoard!.chess(parts, zoom!, phaseAllowed, opening!.chess!)
+                  : shooter!.blaster(parts, who)
       game.recast?.(pack)
     }
     title.textContent =
       game.title +
-      (m === 'city' || m === 'rail' || m === 'drop' ? '' : ' · ' + who) +
+      (m === 'city' || m === 'rail' || (m === 'chess' && room.live) ? '' : ' · ' + who) +
       (room.live ? '  •  ' + book.current.name + ' + ' + room.peer : '')
     table.add(game.world)
     draw()
@@ -437,7 +463,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       return
     }
     const city = game?.cityInput
-    if (!city || !motion) return
+    if ((!city && !game?.chessInput) || !motion) return
     const inside = buttons.has('roomTurn')
     const tabletop = !game?.station && !buttons.has('exit')
     const pose = frame.getViewerPose(space)
@@ -450,7 +476,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const walk = motion.walk(padX, padZ, viewer)
     padX = walk.x
     padZ = walk.z
-    if (inside) city.viewer(viewer.premultiply(inverse.copy(table.matrixWorld).invert()))
+    if (inside) city?.viewer(viewer.premultiply(inverse.copy(table.matrixWorld).invert()))
     // A grip can only take the table when no pointer is painting or carrying.
     const grips = tabletop && pointer === undefined
       ? sources.filter((s) => !s.hand && s.gripSpace && s.gamepad?.buttons[1]?.pressed)
@@ -468,7 +494,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     motion.grip.reset()
     const right = sources.find((s) => s.handedness === 'right' && !s.hand)?.gamepad
     const turn = motion.steer(pad(right?.axes[2]), pad(right?.axes[3]), dt, inside)
-    if (turn) city.turn(turn)
+    if (turn) city?.turn(turn)
   }
   const ray = new T.Ray(),
     inverse = new T.Matrix4(),
@@ -490,7 +516,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let pointer: number | XRInputSource | undefined
   function point(id: number | XRInputSource, r: T.Ray, down: boolean) {
     if (!game || gripping) return
-    if ((game.cityInput || game.railInput) && typeof id !== 'number' && !id.hand) {
+    if ((game.cityInput || game.chessInput || game.railInput) && typeof id !== 'number' && !id.hand) {
       // A/X and trigger share one press. Letting go of just one of the
       // two buttons must not drop an object or start a second purchase.
       if (down && faceButtons.has(id)) return
@@ -511,7 +537,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       if (typeof id !== 'number') game.panel.point(id, r, down)
       return
     }
+    if (game.chessInput && pointer !== undefined && pointer !== id) return
     const key = hit(r)
+    if (game.chessInput && key && pointer === id && !down) game.chessInput.cancel()
     if ((game.cityInput || game.railInput?.drag) && pointer !== undefined && pointer !== id) return
     const hover = game.cityInput ?? (typeof id === 'number' ? undefined : game.railInput)
     if (hover) {
@@ -554,7 +582,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (typeof id !== 'number') game?.panel?.release(id)
     if (pointer === id) {
       pointer = undefined
-      if (lost) game?.railInput?.cancel()
+      if (lost) {
+        game?.chessInput?.cancel()
+        game?.railInput?.cancel()
+      }
       release()
     }
   }
@@ -614,7 +645,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
     const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
-    zoom?.show(mode === 'city' && !xr && !ride)
+    zoom?.show((mode === 'city' || mode === 'chess') && !xr && !ride, mode === 'chess')
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
     if (xr) {
@@ -624,7 +655,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       const pitch = Math.asin((eye.y - look.y) / distance)
       table.rotation.set(
         ride ? 0 : pitch - 0.285,
-        ride || mode === 'city' ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
+        ride || mode === 'city' || mode === 'chess' ? Math.atan2(look.x - eye.x, eye.z - look.z) : 0,
         0,
       )
       const scale = ride ? 1.55 : 4.45 / distance
@@ -695,7 +726,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       game?.panel?.fingers(id, index, thumb)
     },
     cityTouch(e: PointerEvent, ray: T.Ray) {
-      if (mode !== 'city' || e.pointerType !== 'touch') return false
+      if ((mode !== 'city' && mode !== 'chess') || e.pointerType !== 'touch') return false
       const hold =
         e.type === 'pointerdown' && !bar.hidden ? game?.cityInput?.touchHold(ray) : undefined
       const handled = zoom?.touch(e, ray, hold)

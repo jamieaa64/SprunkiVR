@@ -6,7 +6,7 @@ import { arc, ease, gold, PI, sin, cos, travel } from '../characters/actions/sto
 import { bake, ball, box, disk, group } from './common'
 
 // One troupe per stage, even when both players dance. Build each pair
-// on its entrance, then keep the same figures for replays and scrubbing.
+// half a beat apart. Both enter together and stay available for scrubbing.
 const pairs = [
   ['sky', 'durple'],
   ['raddy', 'wenda'],
@@ -80,17 +80,19 @@ export function danceParty(world: Group) {
     box(stage, '#912a7c', s * 4.68, 1.6, 0, 0.18, 3.51, 0.31)
   }
   bake(stage)
-  const rows: ReturnType<typeof dancer>[][] = []
+  const dancers: ReturnType<typeof dancer>[] = []
   return (t: number) => {
     troupe.visible = t > 0 && t < 8
     if (!troupe.visible) return
     const beat = partyBeat(t)
     const exit = ease(t, 7.48, 8)
     stage.scale.setScalar(ease(beat, 3, 11) * (1 - exit))
-    while (rows.length < pairs.length && beat >= 1 + 2 * rows.length) {
-      const i = rows.length
-      rows.push(pairs[i].map((id, j) => dancer(troupe, id, j ? 1 : -1, i)))
+    while (dancers.length < pairs.length * 2) {
+      const i = Math.floor(dancers.length / 2)
+      const side = dancers.length % 2
+      if (beat < 2 * i + (side ? 1 : 0.5)) break
+      dancers.push(dancer(troupe, pairs[i][side], side ? 1 : -1, i))
     }
-    for (const row of rows) for (const move of row) move(beat, exit)
+    for (const move of dancers) move(beat, exit)
   }
 }

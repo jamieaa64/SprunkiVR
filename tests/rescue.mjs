@@ -22,9 +22,9 @@ try {
     // Load Vite's bank definitions on the isolated simulation page.
     await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course, levelCount, campaignDistance, guardianSlots } =
+    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun } =
       await import('/src/arcade/hop-course.mjs')
-    const { hop, worldCasts } = await import('/src/arcade/hop.ts')
+    const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
     const { validMessage } = await import('/src/social/protocol.mjs')
@@ -60,6 +60,91 @@ try {
           } else if (casts[world] !== base) throw Error('disabled pack entered world')
         }
       }
+    }
+    // Do not wait for real idle time. A checkpoint or room update can
+    // arrive before the first background callback on a busy device.
+    const { rescueParty } = await import('/src/arcade/rescue.ts')
+    const scheduled = new Map()
+    const request = window.requestIdleCallback, cancel = window.cancelIdleCallback
+    let serial = 0
+    try {
+      window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
+      window.cancelIdleCallback = id => scheduled.delete(id)
+      const base = gameCast(7, 0, true)
+      const figures = [], enemies = []
+      const pack = {
+        ...base,
+        figure(i) { figures.push(i); return base.figure(i) },
+        performer(i, night) { enemies.push(i); return base.performer(i, night) },
+      }
+      const party = rescueParty(new T.Group(), { pack, book: profiles(), sound() {} })
+      const route = course(27, 1, guardianSlots(pack.cards))
+      party.arrange(route)
+      party.pose(0)
+      if (enemies.length !== 7 || figures.length) throw Error('Unneeded opening figures')
+      party.approach(10)
+      const [key, step] = scheduled.entries().next().value
+      scheduled.delete(key)
+      step({ didTimeout: true })
+      if (figures.length !== 1) throw Error('Expected one figure per idle callback')
+      party.arrange(route, 127)
+      party.pose(0)
+      if (scheduled.size || figures.length !== 7 || party.count() !== 7)
+        throw Error('Restored followers should reuse the warm figure and cancel old work')
+      party.arrange(route)
+      party.approach(40)
+      party.startAttack(1)
+      party.pose(2)
+      if (figures.slice(7).join() !== '0,13,17') throw Error('Missing emergency helpers')
+      party.cancel()
+      if (scheduled.size) throw Error('Idle work remained after closing Hop')
+      const saved = rescueParty(new T.Group(), { pack, book: profiles(), sound() {} })
+      saved.arrange(route, 127)
+      saved.pose(0)
+      if (enemies.length !== 7) throw Error('Rebuilt enemies for rescued friends')
+      const peer = hop({ pack, book: profiles(), sound() {}, room: { live: true, role: 'guest' } }, 'E')
+      if (enemies.length !== 7) throw Error('Guest built a provisional cast')
+      // Even if the seeds match, the first real frame must show the actors.
+      peer.apply(peer.pack())
+      if (enemies.length !== 14) throw Error('Guest missed the first host cast')
+      peer.close()
+      const next = course(27, 3, guardianSlots(pack.cards))
+      const rigs = new Map()
+      const steps = saved.upcoming(next, pack, rigs)
+      if (steps.next().done || rigs.size !== 1 || saved.count() !== 7)
+        throw Error('Upcoming patrol disturbed the current act')
+      const first = rigs.values().next().value
+      saved.arrange(next, 0, pack, rigs)
+      saved.pose(0)
+      if (!first.root.parent || enemies.length !== 21)
+        throw Error('Partial patrol preparation was discarded or duplicated')
+    } finally {
+      window.requestIdleCallback = request
+      window.cancelIdleCallback = cancel
+    }
+    // Resume the largest saved reunion through the picker path. Interrupted
+    // construction cannot collect anything, change the save or play sounds.
+    {
+      const run = [
+        2, 27, 14, 3, 10, 0, rescueLimit(13), 0, 127, 0,
+        ...Array.from({ length: 13 }, (_, i) => i % 2 ? 63 : 127), 1,
+      ]
+      if (!validRun(run)) throw Error('Invalid reunion fixture')
+      const snapshot = JSON.stringify(run)
+      const opening = {
+        book: { active: 0, current: { run, album: {} } },
+        room: { live: false },
+        sound() { throw Error('Sound before launch') },
+      }
+      let checks = 0
+      if (await prepareHop(opening, 7, 'J', () => ++checks < 12))
+        throw Error('Cancelled opening escaped')
+      const restored = await prepareHop(opening, 7, 'J', () => true)
+      const crowd = restored.game.world.getObjectByName('Rescued friends')
+      if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length !== 91)
+        throw Error('Incomplete saved reunion')
+      if (JSON.stringify(run) !== snapshot) throw Error('Opening changed saved progress')
+      restored.game.close()
     }
     const solo = make()
     const host = make('host'),
@@ -322,6 +407,19 @@ try {
     checkHealing(solo, false, 7)
     checkHealing(solo, false, 9)
     checkHealing(host, true, 7)
+    // Give one campaign an idle callback per simulation tick. Others
+    // exercise the immediate path, including a guest catching up mid-act.
+    function warmCampaign(game) {
+      scheduled.clear()
+      window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
+      window.cancelIdleCallback = id => scheduled.delete(id)
+      try {
+        return play(game, false)
+      } finally {
+        window.requestIdleCallback = request
+        window.cancelIdleCallback = cancel
+      }
+    }
     function play(game, pair) {
       launched.fill(-1)
       const size = game.pack().length
@@ -372,6 +470,15 @@ try {
         const x = frame[6]
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
+        if (game === mixed && scheduled.size) {
+          const [id, work] = scheduled.entries().next().value
+          scheduled.delete(id)
+          const note = game.world.getObjectByName('Hop note 9')
+          const before = note.position.clone()
+          work({ didTimeout: true })
+          check(before.equals(note.position), 'idle scenery moved a live note')
+          check(game.pack().every((v, i) => v === frame[i]), 'idle scenery changed room state')
+        }
         if (!stage) {
           const owner = frame[healthIndex + 50]
           check(level % 2 ? owner >= 0 : owner === -1, 'only Act 1 bosses follow')
@@ -519,7 +626,7 @@ try {
       play(solo, false),
       play(host, true),
       play(prehistoric, false),
-      play(mixed, false),
+      warmCampaign(mixed),
     ]
     for (const game of [solo, host, guest, prehistoric]) {
       const mask = game.foils()

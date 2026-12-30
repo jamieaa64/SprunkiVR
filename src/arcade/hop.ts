@@ -1,3 +1,5 @@
+import { castOffset } from '../characters/lineup.mjs'
+import { finish, idleWork, prepare } from './idle-work'
 import { gameCast, resources } from '../characters/resources'
 import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
@@ -5,7 +7,7 @@ import { rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
 import './hop.css'
 import * as T from 'three'
-import { group, hero, vec, clamp, type Game, type Hero, type Parts } from './common'
+import { group, hero, vec, clamp, type Game, type Hero, type Parts, type Player } from './common'
 import { pickups } from './hop-pickups'
 import {
   course,
@@ -22,7 +24,7 @@ import {
   meadowGuests,
   themes,
 } from './hop-course.mjs'
-import { friendsMeadow, meadowCamera, meadowExit } from './hop-meadow'
+import { friendsMeadow, meadowCamera, meadowExit, type FriendsMeadow } from './hop-meadow'
 import { floorAt, moveRunner } from './hop-terrain.mjs'
 import { hopLand } from './hop-land'
 export { duo } from './duo'
@@ -44,19 +46,41 @@ export function worldCasts(base: Parts['pack'], guardians: number[]) {
   })
 }
 
-export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
+// Keep the opening detached and silent until the picker confirms the
+// request. Both seats construct the runners in the host's order.
+export async function prepareHop(
+  base: Omit<Parts, 'pack'>, mask: number, who: Player, current: () => boolean,
+) {
+  if (who !== 'E' && who !== 'J') throw Error('Missing hero')
+  const { room, book } = base
+  const pack = gameCast(mask, room.live ? 0 : castOffset(book.current.album, 'hop'), true)
+  const first = room.live && room.role === 'guest' ? (who === 'E' ? 'J' : 'E') : who
+  const game = await prepare(createHop({ ...base, pack }, first), current)
+  if (game && current()) return { pack, game }
+}
+
+export type HopStart = NonNullable<Awaited<ReturnType<typeof prepareHop>>>
+
+export function hop(parts: Parts, who: Hero): Game {
+  return finish(createHop(parts, who))
+}
+
+function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Generator<void, Game> {
   const root = new T.Group()
   const world = group(root)
-  let garden: ReturnType<typeof friendsMeadow> | undefined
+  const warmup = idleWork()
+  let reunion: Generator<void> | undefined
   let history = rescueHistory(undefined)
   let arrival = -1
   const lawn = {
     solids: [{ a: 0, b: 10, y: 0, endY: 0, bottom: -6, left: true, right: true, bridge: -1 }],
   }
-  const land = hopLand(world)
+  const land = yield* hopLand(world)
+  yield
   const { notes } = land
   const items = pickups(world)
   const pair = room.live
+  let awaitingRoute = pair && room.role === 'guest'
   const guardians = guardianSlots(pack.cards)
   const casts = worldCasts(pack, guardians)
   let playing = pack
@@ -66,19 +90,41 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     savedAt = -10,
     saveFailed = false
   const protectedTeam = () => !!(boosts & shield) && !(boosts & spent)
+  yield
   const rescue = rescueParty(world, { pack, sound, book })
+  yield
   let seed = 0,
     level = 1,
     freed = 0
   let route: ReturnType<typeof course>
-  function build(next: number, stage: number, friends = 0) {
+  function plan(seed: number, level: number) {
+    const route = course(seed, level, guardians)
+    const rigs = new Map<string, ReturnType<typeof pack.performer>>()
+    const scene = land.plan(route)
+    function* warm() {
+      yield* scene.steps
+      yield* rescue.upcoming(route, casts[route.biome], rigs)
+    }
+    return { seed, route, scene, rigs, warm }
+  }
+  let upcoming: ReturnType<typeof plan> | undefined
+  function* build(next: number, stage: number, friends = 0) {
+    warmup.cancel()
+    reunion = undefined
     seed = next
     level = stage
-    route = course(seed, level, guardians)
-    land.build(route)
+    // Only the host's exact route can consume the prepared scene.
+    const prepared = upcoming?.seed === seed && upcoming.route.level === level
+      ? upcoming
+      : plan(seed, level)
+    upcoming = undefined
+    route = prepared.route
+    yield* prepared.scene.steps
+    land.activate(prepared.scene, route)
+    yield
     items.build(route)
     pack = casts[route.biome]
-    rescue.arrange(route, friends, pack)
+    rescue.arrange(route, friends, pack, prepared.rigs)
   }
   const runners = (pair ? [who, who === 'E' ? ('J' as const) : ('E' as const)] : [who]).map(
     (id, i) => {
@@ -126,6 +172,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       }
     },
   )
+  yield
   type Runner = (typeof runners)[number]
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
   let lives = maxLives,
@@ -208,28 +255,30 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     lives += heal
     p.feedback.react(heal === 2 ? Cue.HealTwo : heal === 1 ? Cue.Heal : Cue.Flag, time)
   }
-  function showMeadow(at: number) {
+  // Reuse the same hidden meadow across acts. During the parade each
+  // idle callback prepares one more visitor. A fast guest can catch up
+  // immediately by finishing the same iterator before revealing it.
+  const meadow = friendsMeadow(root, casts)
+  let garden: FriendsMeadow | undefined
+  function* gather() {
+    garden ??= yield* meadow
+    const guests = meadowGuests(
+      seed, guardians, history, level, rescue.checkpoint(), (slot, biome) => biome * 20 + slot,
+    )
+    yield* garden.gather(route.biome, guests)
+  }
+  function* showMeadow(at: number) {
+    warmup.cancel()
     arrival = at
     world.visible = at < 0
     if (at >= 0) {
-      garden ??= friendsMeadow(root, casts)
-      garden.gather(
-        route.biome,
-        meadowGuests(
-          seed,
-          guardians,
-          history,
-          level,
-          rescue.checkpoint(),
-          (slot, biome) => biome * 20 + slot,
-        ),
-      )
-      garden.pose(time - at)
+      yield* (reunion ?? gather())
+      garden!.pose(time - at)
     }
     if (garden) garden.root.visible = at >= 0
   }
-  function enterMeadow(held = [false, false]) {
-    showMeadow(time)
+  function* enterMeadow(held = [false, false]) {
+    yield* showMeadow(time)
     record = levelDistance * level
     for (const p of runners) {
       respawn(p)
@@ -239,12 +288,12 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       p.waitForRelease = held[p.seat]
     }
   }
-  function reset(nextLevel = false, run?: number[]) {
+  function* reset(nextLevel = false, run?: number[]) {
     ended = ''
     saving = false
     savedAt = -10
     boosts = run?.[9] ?? 0
-    showMeadow(-1)
+    yield* showMeadow(-1)
     if (nextLevel) {
       history[level - 1] = rescue.checkpoint() & (route.act === 1 ? 127 : 63)
       freed += rescue.count()
@@ -256,7 +305,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       freed = run?.[6] ?? 0
       record = ((run?.[2] ?? 1) - 1) * levelDistance
     }
-    build(
+    yield* build(
       nextLevel ? seed : (run?.[1] ?? newSeed()),
       nextLevel ? level + 1 : (run?.[2] ?? 1),
       run?.[8],
@@ -275,7 +324,14 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       respawn(p)
       if (!p.checkpoint) p.safe = 0
     }
-    if (run?.[0] === 2 && run.at(-1)) enterMeadow()
+    // The guest needs a correctly sized frame for duo(), but only the
+    // host knows which cast to show. Skip the provisional patrols entirely.
+    if (awaitingRoute) world.visible = false
+    else if (run?.[0] === 2 && run.at(-1)) yield* enterMeadow()
+    else {
+      yield* rescue.opening()
+      rescue.pose(0)
+    }
     if (nextLevel) save()
     items.pose(time, boosts)
     land.animate(route, time)
@@ -283,7 +339,18 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
     runners.forEach(pose)
   }
   function scenery() {
+    // Act 1 leads straight to Act 2. Act 2 needs the reunion first.
+    // The portal parade and the meadow both leave time for preparation.
+    if (!upcoming && level < levelCount && (arrival >= 0 || (route.act === 1 && rescue.freeing))) {
+      upcoming = plan(seed, level + 1)
+      warmup.schedule(upcoming.warm())
+    }
     if (arrival >= 0) return garden!.pose(time - arrival)
+    if (route.act === 2 && rescue.freeing && !reunion) {
+      reunion = gather()
+      warmup.schedule(reunion)
+    }
+    rescue.approach(Math.max(runners[0].pos.x, runners[1]?.pos.x ?? 0))
     rescue.pose(time)
     items.pose(time, boosts)
     land.animate(route, time)
@@ -455,9 +522,15 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
   // Reopen a solo checkpoint paused so the player can read the location
   // before moving. Room sessions always start fresh and never write it.
   let choosing = !pair && !!book.current.run
-  reset(false, choosing ? book.current.run : undefined)
+  yield* reset(false, choosing ? book.current.run : undefined)
   return {
     world: root,
+    close() {
+      warmup.cancel()
+      upcoming = undefined
+      rescue.cancel()
+      return []
+    },
     get sky() {
       return arrival >= 0 ? '#93dcff' : route.theme.sky
     },
@@ -468,7 +541,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         band.arcadeMode(pack.cards, book.current.sound)
         playing = pack
       }
-      band.nearby(stop || paused || ended || arrival >= 0 ? [] : rescue.nearby(me.pos), time)
+      band.nearby(stop || paused || ended || !world.visible ? [] : rescue.nearby(me.pos), time)
     },
     help: 'Seven worlds, two acts each. In Neon Circuit, jump again while moving to dash. In Robot Works, jump from a piston to reach the next roof. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
@@ -612,7 +685,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         if (key === 'continue') choosing = paused = false
         if (key === 'fresh') {
           choosing = false
-          reset()
+          finish(reset())
           save(true)
           savedAt = -10
         }
@@ -620,7 +693,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       }
       if (key === 'again') {
         choosing = !pair && ended === 'Try again' && !!book.current.run
-        reset(false, choosing ? book.current.run : undefined)
+        finish(reset(false, choosing ? book.current.run : undefined))
       }
       if (key === 'pause') {
         paused = !paused
@@ -686,7 +759,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         advance(runners[0], input, dt)
         if (guest) advance(runners[1], guest, dt)
         if (runners.every((p) => p.pos.x >= meadowExit && p.grounded)) {
-          if (level < levelCount) return reset(true)
+          if (level < levelCount) return finish(reset(true))
           ended = 'Finish!'
           save(true)
         }
@@ -696,8 +769,8 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
           p.player.root.rotation.y = T.MathUtils.damp(p.player.root.rotation.y, -0.52, 6, dt)
         }
         if (rescue.parade(time)) {
-          if (route.act === 1) return reset(true)
-          enterMeadow([input.x >= 0.1, (guest?.x ?? 0) >= 0.1])
+          if (route.act === 1) return finish(reset(true))
+          finish(enterMeadow([input.x >= 0.1, (guest?.x ?? 0) >= 0.1]))
           save()
         }
       } else if (rescue.charging(time - dt)) {
@@ -765,12 +838,13 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
       const meta = data.length - runners.length * 2 - 3
       const changed = seed !== data[meta] || level !== data[meta + 1]
       if (changed) {
-        build(data[meta], data[meta + 1])
+        finish(build(data[meta], data[meta + 1]))
         cameraX = 2
       }
       freed = data[meta + 2]
-      const entering = changed || arrival !== data[meta - 1]
+      const entering = awaitingRoute || changed || arrival !== data[meta - 1]
       if (entering) {
+        awaitingRoute = false
         history = data.slice(meta - levelCount, meta - 1)
         arrival = data[meta - 1]
       }
@@ -818,7 +892,7 @@ export function hop({ pack, sound, room, book, band }: Parts, who: Hero): Game {
         const nearest = runners.reduce((a, b) => (distance(a) <= distance(b) ? a : b))
         item.collect(time, distance(nearest) < 2.6 ? nearest.pos : undefined)
       }
-      if (entering) showMeadow(arrival)
+      if (entering) finish(showMeadow(arrival))
       k = data.length - runners.length * 2
       for (const p of runners) p.feedback.react(data[k++], data[k++])
       runners.forEach(pose)

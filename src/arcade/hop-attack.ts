@@ -7,7 +7,7 @@ const change = 2.14
 // Let every rescued friend take a turn. A player who missed every patrol
 // still gets help and can finish, without being credited with extra rescues.
 export function bossAttack(world: T.Group, pack: Parts['pack']) {
-  const black = dayFigure('black')
+  const black = new T.Group()
   // The shield splits into separate curved panels as the friends arrive.
   const shell = group(world)
   shell.name = 'Rescue shield'
@@ -29,18 +29,22 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
     return { part, angle: angle + Math.PI / 10 }
   })
   const stars = group(world)
-  const visitors: T.Group[] = []
-  function helpers(cast: Parts['pack']) {
-    if (cast === pack && visitors.length) return
+  const slots = [0, 13, 17]
+  const teams = new Map<Parts['pack'], T.Group[]>()
+  let visitors: T.Group[] = []
+  function select(cast: Parts['pack']) {
+    for (const helper of visitors) helper.visible = false
     pack = cast
-    for (const helper of visitors) world.remove(helper)
-    visitors.length = 0
-    for (const i of [0, 13, 17]) {
-      const helper = pack.figure(i)
-      helper.visible = false
-      visitors.push(helper)
-      world.add(helper)
-    }
+    visitors = teams.get(pack) ?? []
+    teams.set(pack, visitors)
+  }
+  function addHelper() {
+    if (visitors.length === slots.length) return false
+    const helper = pack.figure(slots[visitors.length])
+    helper.visible = false
+    visitors.push(helper)
+    world.add(helper)
+    return true
   }
   for (let i = 0; i < 12; i++) {
     const ray = group(stars)
@@ -61,14 +65,16 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
     root.rotation.set(0, 0.33, travel * 2 * Math.PI)
   }
   return {
-    black: black.root,
-    helpers,
+    black,
+    select,
+    addHelper,
     dive,
     pose(age: number, count: number, x: number, main: boolean, health: number) {
       const active = age >= 0 && age < chargeTime
       // The masked rig belongs to the Sprunki Phase 2 bank. Keep the
       // top-hatted disguise when the player chose other packs.
-      black.root.visible = main && pack.key !== 'sprunki'
+      black.visible = main && pack.key !== 'sprunki'
+      if (black.visible && !black.children.length) black.add(dayFigure('black').root)
       shell.visible = health > 0 && age < change + 0.58
       if (shell.visible) {
         const t = Math.max(0, age)
@@ -91,6 +97,8 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
         })
       }
       stars.visible = age > 1 && age < 2.71
+      // A guest can join during the charge before any idle work ran.
+      if (active && !count) while (visitors.length < slots.length) addHelper()
       visitors.forEach((helper, i) => {
         helper.visible = active && !count
         if (!helper.visible) return
