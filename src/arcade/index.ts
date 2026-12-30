@@ -235,6 +235,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     lastScore = text
     score.textContent = text
+    const panelText = game.hud?.(bar) ?? text
     c.clearRect(0, 0, 1800, 240)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -283,7 +284,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       c.fillStyle = '#fffdf5'
       c.font = '700 39px Fredoka,sans-serif'
       c.fillText(text, 900, 89, 1510)
-    } else pill(355, 7, 1090, text)
+    } else pill(355, 7, 1090, panelText)
     const w = Math.min(350, 1800 / actions.length)
     actions.forEach(([id, title, selected], i) => {
       const el = buttons.get(id)!

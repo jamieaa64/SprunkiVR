@@ -5,6 +5,7 @@ import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
 import { rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
+import { jumpHud } from './hop-hud'
 import './hop.css'
 import * as T from 'three'
 import { movementLead, group, hero, vec, clamp, type Game, type Hero, type Parts, type Player } from './common'
@@ -72,6 +73,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   let reunion: Generator<void> | undefined
   let history = rescueHistory(undefined)
   let arrival = -1
+  let visualTime = 0
   const lawn = {
     solids: [{ a: 0, b: 10, y: 0, endY: 0, bottom: -6, left: true, right: true, bridge: -1 }],
   }
@@ -180,6 +182,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   )
   yield
   const showMovement = movementLead()
+  const shownRunner = vec()
   type Runner = (typeof runners)[number]
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
   let lives = maxLives,
@@ -276,6 +279,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   }
   function* showMeadow(at: number) {
     warmup.cancel()
+    visualTime = time
     arrival = at
     world.visible = at < 0
     if (at >= 0) {
@@ -321,7 +325,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       notes.forEach((n, i) => {
         n.reset(!(run[7] & (1 << i)))
       })
-    time = 0
+    time = visualTime = 0
     paused = !!run
     for (const p of runners) {
       p.waitForRelease = false
@@ -350,7 +354,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       upcoming = plan(seed, level + 1)
       warmup.schedule(upcoming.warm())
     }
-    if (arrival >= 0) return garden!.pose(time - arrival)
+    if (arrival >= 0) {
+      if (!pair) garden!.pose(time - arrival)
+      return
+    }
     if (route.act === 2 && rescue.freeing && !reunion) {
       reunion = gather()
       warmup.schedule(reunion)
@@ -517,11 +524,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       boosts = next
       const pull = boosts & magnet ? 1.1 : 0
       for (const item of notes) {
-        if (
-          item.available &&
-          Math.abs(pos.x - item.x) < 0.38 + pull &&
-          Math.abs(pos.y + 0.65 - item.y) < 0.59 + pull
-        ) {
+        if (item.reached(pos, pull)) {
           item.collect(time, pull ? pos : undefined)
           sound(570 + (score % 4) * 89, 1190, 0.16)
           score++
@@ -540,11 +543,14 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   }
   // Reopen a solo checkpoint paused so the player can read the location
   // before moving. Room sessions always start fresh and never write it.
+  const hud = jumpHud()
+  let tip = ''
   let choosing = !pair && !!book.current.run
   yield* reset(false, choosing ? book.current.run : undefined)
   return {
     world: root,
     close() {
+      hud.close()
       warmup.cancel()
       upcoming = undefined
       rescue.cancel()
@@ -595,7 +601,13 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           (score === 1 ? ' note' : ' notes'),
       }
     },
+    hud(bar) {
+      const cumulative = arrival >= 0 || !!ended
+      return hud.draw(bar, lives, rescue.count() + (cumulative ? freed : 0),
+        cumulative ? rescueLimit(level) : rescue.total, score, tip)
+    },
     status() {
+      tip = ''
       const saved = rescue.count()
       const place = route.theme.name + ' · Act ' + route.act
       if (arrival >= 0 && !ended) {
@@ -603,6 +615,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           pair && me.pos.x >= meadowExit
             ? 'Wait for friend'
             : (themes[route.biome + 1]?.name ?? 'Finish') + ' →'
+        tip = saveFailed ? 'Save failed' : goal
         return (
           'Friends Meadow  •  ' +
           (freed + saved) +
@@ -610,7 +623,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           (saveFailed ? 'Save failed' : goal)
         )
       }
-      if (choosing)
+      if (choosing) {
+        tip = place
         return (
           place +
           '  •  ' +
@@ -620,7 +634,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           '  •  ♥ ' +
           lives
         )
-      if (saveFailed && paused) return 'Storage unavailable • Progress is in memory only'
+      }
+      if (saveFailed && paused) {
+        tip = 'Storage unavailable • Progress is in memory only'
+        return tip
+      }
       if (ended === 'Finish!')
         return (
           (freed + saved === rescueLimit(levelCount) ? 'All ' : '') +
@@ -631,10 +649,14 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           notes.length * levelCount
         )
       if (ended) return ended + '  •  ' + place + '  •  ' + (freed + saved) + ' rescued'
-      if (rescue.freeing)
-        return 'Through the portal!  •  ' + (route.act === 1 ? 'Act 2 ahead' : 'Friends Meadow')
-      if (rescue.charging(time))
-        return place + (route.act === 1 ? '  •  Break the shield!' : '  •  Friends, charge!')
+      if (rescue.freeing) {
+        tip = route.act === 1 ? 'Act 2 ahead' : 'Friends Meadow'
+        return 'Through the portal!  •  ' + tip
+      }
+      if (rescue.charging(time)) {
+        tip = route.act === 1 ? 'Break the shield!' : 'Friends, charge!'
+        return place + '  •  ' + tip
+      }
       const progress = pair
         ? runners
             .map(
@@ -677,6 +699,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         ((route.biome && me.pos.x < 1.3) || Math.abs(me.pos.x - route.launchX) < 0.95)
       )
         goal = hint
+      tip = paused ? place : saveFailed && time - savedAt < 1.1 ? 'Save failed' : goal === progress ? '' : goal
       return (
         place +
         '  •  ♥ ' +
@@ -727,6 +750,12 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       runners[i].left = runners[i].right = false
     },
     camera(aspect, xr, dt = 1 / 60) {
+      if (pair && !paused && !ended) {
+        // Correct the animation clock gently when several ticks arrive together.
+        visualTime += dt * (1 + clamp(time - visualTime, -0.1, 0.1))
+        if (arrival >= 0) garden!.pose(Math.max(0, visualTime - arrival))
+        else rescue.showFollowers(visualTime, dt, time)
+      }
       if (arrival >= 0) return meadowCamera(aspect)
       const runnerX = me.pos.x + me.lead.position.x
       const runnerY = me.pos.y + me.lead.position.y
@@ -790,12 +819,17 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) {
         showMovement(p.lead.position, p.pos)
         groundShadow(p, time)
+        if (arrival < 0) for (const note of notes) note.pose(time)
         if (arrival < 0 && !rescue.freeing && !rescue.charging(time)) rescue.showPatrols(false)
         return
       }
       const body = { ...p, pos: p.pos.clone() }
       let at = time
-      if (arrival < 0) rescue.beginPreview()
+      let predictedBoosts = boosts
+      if (arrival < 0) {
+        rescue.beginPreview()
+        for (const note of notes) note.beginPreview()
+      }
       for (const input of inputs) {
         const last = body.pos.y
         body.safe -= 1 / 60
@@ -807,10 +841,17 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         const contact = rescue.collide(body, seat, last, at, true)
         if (contact === 'bounce') rebound(body)
         else if (contact) break
+        predictedBoosts = items.collect(body.pos.x, body.pos.y, predictedBoosts)
+        const pull = predictedBoosts & magnet ? 1.1 : 0
+        for (const note of notes) note.preview(at, body.pos, pull)
       }
       if (arrival < 0) rescue.showPatrols(true)
       showMovement(p.lead.position, p.pos, body.pos, Math.max(7, Math.abs(body.vx) + 2))
       groundShadow(p, at)
+      if (arrival < 0) {
+        shownRunner.addVectors(p.pos, p.lead.position)
+        for (const note of notes) note.pose(at, p.pos, shownRunner)
+      }
     },
     update(dt, input, guest) {
       if (paused || ended) return

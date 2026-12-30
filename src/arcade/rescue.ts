@@ -157,6 +157,7 @@ export function rescueParty(
         if (!crests.has(biome)) crests.set(biome, crest(world, biome))
         m.root.add(crests.get(biome)!)
       }
+      m.root.name = 'Jump patrol ' + mobs.length
       mobs.push(m)
     })
     reset(rescued)
@@ -187,6 +188,8 @@ export function rescueParty(
       owner: -1,
       hit: -10,
       preview: { trail: vec(), hit: -10, owner: -1 },
+      shown: vec(),
+      showing: false,
       start: vec(),
       trail: root.position.clone(),
     }
@@ -237,6 +240,7 @@ export function rescueParty(
       if (m.freed.visible) m.trail.set((m.lo + m.hi) / 2, m.y, 0)
       m.vx = m.vy = m.flight = 0
       m.island = m.home
+      m.showing = false
       m.start.set(0, 0, 0)
       m.root.rotation.set(0, 0, 0)
       m.hit = -10
@@ -377,9 +381,31 @@ export function rescueParty(
       }
     }
   }
+  // Ease the visible party between batches of confirmed ticks. Keep the
+  // trail and portal launch points independent of frame rate on each device.
+  function showFollowers(clock: number, dt: number, time: number) {
+    const walking = escape < 0 && !charging(time)
+    const weight = 1 - Math.exp(-14 * dt)
+    for (const [i, m] of mobs.entries()) {
+      if (!walking || m.owner < 0) {
+        m.showing = false
+        continue
+      }
+      if (!m.showing || m.shown.distanceToSquared(m.trail) > 9) m.shown.copy(m.trail)
+      else m.shown.lerp(m.trail, weight)
+      m.showing = true
+      m.root.position.copy(m.shown)
+      m.root.position.y += 0.058 * Math.abs(Math.sin(14 * clock + i))
+      m.root.rotation.y = 0.31 * Math.sin(i + clock * 3)
+      m.root.rotation.z = 0.096 * Math.sin(clock * 8 + i)
+      const floor = islands.find(([a, b]) => m.shown.x >= a && m.shown.x <= b)
+      m.shade.visible = !!floor
+      if (floor) m.shade.position.set(m.shown.x, floor[2] + 0.015, m.shown.z)
+    }
+  }
   function release(time: number) {
     escape = time
-    for (const m of mobs) m.start.copy(m.root.position)
+    for (const m of mobs) m.start.copy(m.trail)
     sound(520, 1700, 0.65)
   }
   function parade(time: number) {
@@ -509,6 +535,7 @@ export function rescueParty(
     collide,
     beginPreview,
     showPatrols,
+    showFollowers,
     follow,
     release,
     parade,

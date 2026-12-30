@@ -22,7 +22,7 @@ try {
     // Load Vite's bank definitions on the isolated simulation page.
     await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun } =
+    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun, magnet } =
       await import('/src/arcade/hop-course.mjs')
     const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
@@ -307,6 +307,29 @@ try {
       }
       return control(near(tx), grounded)
     }
+    // A guest sees magnet flight before confirmation, including rollback and
+    // the transition to a confirmed catch without a restart or double award.
+    const pickup = make('guest', 'sprunki', 12883)
+    const initial = pickup.pack()
+    initial[6] = -2
+    initial[109] = magnet
+    pickup.apply(initial)
+    const note = pickup.world.getObjectByName('Hop note 0')
+    const pendingMoves = Array(10).fill(control(1))
+    const beforePickup = pickup.pack()
+    pickup.predict(1, pendingMoves)
+    const flight = note.position.clone()
+    check(note.visible && flight.z > 0.1, 'Guest magnet did not start during prediction')
+    check(pickup.pack().every((v, i) => v === beforePickup[i]), 'Preview scored a pickup')
+    pickup.predict(1, [])
+    check(note.visible && note.position.z === 0 && note.scale.x === 0.94, 'Rollback lost the note')
+    pickup.update(dt, control(), pendingMoves.shift())
+    pickup.predict(1, pendingMoves)
+    check(note.position.distanceTo(flight) < 0.001, 'Magnet arc restarted on confirmation')
+    const credited = pickup.pack()[2]
+    for (let i = 0; i < 32; i++) pickup.update(dt, control(), control())
+    check(!note.visible && credited > 0 && pickup.pack()[2] === credited, 'Magnet scored twice')
+    pickup.close()
     // Replay delayed guest inputs across the first rescue. A preview must
     // bounce on the same tick without taking credit or moving the real patrol.
     for (const key of ['sprunki', 'dino']) {
@@ -337,6 +360,16 @@ try {
       lagged.predict(1, [])
       for (const sample of pending) lagged.update(dt, control(), sample)
       check(lagged.pack().every((v, i) => v === expected[i]), 'Stomp diverged on confirmation')
+      const friend = lagged.world.getObjectByName('Jump patrol 0')
+      lagged.camera(0.46, false, dt)
+      for (let i = 0; i < 8; i++) lagged.update(dt, control(), control(1))
+      const batch = lagged.pack()
+      lagged.camera(0.46, false, dt)
+      const rendered = friend.position.clone()
+      lagged.camera(0.46, false, dt)
+      check(friend.position.z !== rendered.z && friend.position.distanceTo(rendered) < 0.15,
+        'Rescued follower stalled or snapped between confirmations in ' + key)
+      check(lagged.pack().every((v, i) => v === batch[i]), 'Follower smoothing changed the simulation')
       live.close()
       lagged.close()
     }

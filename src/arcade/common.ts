@@ -75,6 +75,7 @@ export interface Game {
   }
   controls: () => Button[]
   status: () => string
+  hud?: (bar: HTMLElement) => string
   result?: () => RoundResult | undefined
   ledger?: () => string[]
   xpProgress?: () => number
