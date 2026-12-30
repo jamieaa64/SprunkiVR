@@ -1,5 +1,5 @@
 import type { Scene } from 'three'
-import { questRelay } from './transport.mjs'
+import { roomTransport } from './transport.mjs'
 import { receiver, validMessage, maxPacket } from './protocol.mjs'
 
 export type Message = { type: string; [k: string]: unknown }
@@ -13,6 +13,8 @@ export function link(scene: Scene, events: {
   ended: () => void
   receive: (m: Message) => void
 }) {
+  const transport = __ITCH__ ? undefined : roomTransport(location,
+    import.meta.env.VITE_PURRNET_PROJECT, import.meta.env.VITE_PURRNET_RELAY_URL, import.meta.env.DEV)
   let state: 'idle' | 'busy' | 'hosting' | 'waiting' | 'connected' = 'idle'
   let role: Role = 'host', code = '', error = '', peer = ''
   let match: Match | undefined
@@ -49,7 +51,7 @@ export function link(scene: Scene, events: {
     events.change()
   }
   async function open(name: string, invite?: string) {
-    if (!loadSession || state !== 'idle') return
+    if (!loadSession || !transport || state !== 'idle') return
     const v = ++version
     role = invite ? 'guest' : 'host'
     error = ''
@@ -61,7 +63,7 @@ export function link(scene: Scene, events: {
     try {
       const { start } = await loadSession()
       if (v !== version) return
-      const session = await start(scene, name, invite, {
+      const session = await start(scene, transport, name, invite, {
         ended,
         opened(value) {
           if (v !== version || approved) return
@@ -111,9 +113,7 @@ export function link(scene: Scene, events: {
   if (!__ITCH__) window.addEventListener('pagehide', () => leave())
   return {
     open, decide, leave, send,
-    available: !__ITCH__ && (import.meta.env.DEV || !!questRelay(location) ||
-      !!import.meta.env.VITE_PURRNET_PROJECT?.trim() || !!import.meta.env.VITE_PURRNET_RELAY_URL?.trim() ||
-      ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)),
+    available: !!transport,
     frame() {
       try { match?.frame() }
       catch { leave('Match interrupted. Try again.') }

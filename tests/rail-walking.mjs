@@ -10,11 +10,22 @@ export async function walkingControls(browser, url) {
   const hud = page.locator('#rail-hud')
   const stick = page.locator('#move-stick')
   const highlight = page.locator('#rail-highlight')
+  async function checkTurnButton() {
+    const turn = page.locator('#tool-turn')
+    const button = await turn.boundingBox()
+    const base = await stick.boundingBox()
+    assert.equal(button.x, base.x)
+    assert.ok(button.y > base.y + base.height)
+    assert.ok(button.x + button.width < (await page.locator('#rail-tips').boundingBox()).x)
+    const surface = el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).opacity]
+    assert.deepEqual(await turn.evaluate(surface), await stick.evaluate(surface))
+  }
   try {
     await page.goto(url)
     for (const id of ['other', 'rail', 'hero-J']) await page.tap('#' + id)
     await focus('threshold')
     const door = await highlight.boundingBox()
+    await checkTurnButton()
     await page.tap('#tool-turn')
     await page.waitForSelector('#rail-highlight[data-target="threshold"]', { state: 'hidden' })
     await page.keyboard.press('z')
@@ -54,6 +65,7 @@ export async function walkingControls(browser, url) {
     await page.reload()
     for (const id of ['other', 'rail', 'hero-J']) await page.tap('#' + id)
     await focus('threshold')
+    await checkTurnButton()
     await page.tap('#tool-line')
     await highlight.waitFor({ state: 'hidden' })
     await stick.waitFor({ state: 'hidden' })

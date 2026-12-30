@@ -4,7 +4,22 @@ import { initial, profiles, validMix, unpackTown } from '../src/social/saves.mjs
 import { cast } from '../src/characters/catalog.mjs'
 import { field, home, slots } from '../src/mix.mjs'
 import { town } from '../src/arcade/town.mjs'
-import { localAddress, questRelay } from '../src/social/transport.mjs'
+import { localAddress, questRelay, roomTransport } from '../src/social/transport.mjs'
+
+test('room setup keeps hosted relays, LAN and single-computer testing separate', () => {
+  const wifi = new URL('https://192.168.1.12:4443')
+  const web = new URL('https://games.example.org')
+  const loopback = new URL('http://localhost:4173')
+  assert.equal(roomTransport(web), undefined)
+  assert.equal(roomTransport(wifi, ' ', '', true).relay, 'wss://192.168.1.12:4443/local-room')
+  assert.equal(roomTransport(loopback).relay, 'ws://127.0.0.1:5280')
+  assert.equal(roomTransport(loopback, '', '', true).relay, undefined)
+  for (const site of [web, wifi, loopback]) {
+    assert.deepEqual(roomTransport(site, ' pk_pub_test '), { projectKey: 'pk_pub_test', relay: undefined })
+    assert.equal(roomTransport(site, '', ' https://relay.example.org ').relay, 'https://relay.example.org')
+    assert.throws(() => roomTransport(site, '', 'http://relay.example.org'))
+  }
+})
 
 test('local rooms stay on the private Quest HTTPS address', () => {
   assert.equal(questRelay(new URL('https://10.0.0.8:4443/')), 'wss://10.0.0.8:4443/local-room')

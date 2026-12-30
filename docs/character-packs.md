@@ -32,7 +32,7 @@ The two packs have parallel banks of 20 slots. Indices 0–18 are regular perfor
 
 ## Mixing packs
 
-[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s single Phase 2 switch gates Hop and Blaster. Both use the profile’s selection for that game. Hop swaps the 19 regular slots to the enabled local cast in Fossil Falls and Sunset Skies. Co-op shares only a validated built-in pack choice.
+[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The Phase 2 switch covers Sprunki Jump and Blaster. Jump always starts with the original cast in Meadow and Eclipse. With Dinosaurs enabled, Fossil Falls uses dinosaur patrols and later worlds use the chosen mix. Jump excludes OC Deluxe. Co-op shares only a validated built-in pack choice.
 
 ### OC Deluxe on the web
 

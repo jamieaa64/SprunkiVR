@@ -51,6 +51,9 @@ Use the [environment template](../.env.example) as a checklist. Enter values in 
 | `SPRUNKI_PREVIEW_PASSWORD` | Each environment using a PIN | Five digits for sign-in and the in-game Cheat tools. The website also accepts a four-digit PIN. |
 | `SPRUNKI_PREVIEW_SIGNING_KEY` | Each environment using a PIN | Private random signing key of at least 32 characters. Generate a fresh key for each environment. |
 | `REDIS_URL` | Each environment using a PIN | Redis connection URL for attempt limits and preview passes. Prefer `rediss://`. |
+| `VITE_PURRNET_PROJECT` | Online play, Preview and Production separately | Public project key for [PurrNet’s hosted relay](#use-purrnets-hosted-relay). Included in the browser build. |
+| `VITE_PURRNET_RELAY_URL` | Custom relay only | Public HTTPS directory for [your own relay](#use-your-own-relay). Included in the browser build. |
+| `SPRUNKI_RELAY_ORIGINS` | Custom relay only, server and build | Additional HTTPS and WSS origins for the connection policy. |
 | `SPRUNKI_PICKER_HOST` | Preview, optional | Exact picker hostname such as `dev.games.example.org`. Set it on both the picker and game previews. |
 | `SPRUNKI_PREVIEW_REPO` | Preview, optional | Public GitHub repository in `owner/repo` format. |
 | `SPRUNKI_PREVIEW_TEMPLATE` | Preview, optional | Take an actual branch alias and replace the normalised branch name with `{branch}`. For example, `project-git-codex-city-rail-team.vercel.app` becomes `project-git-{branch}-team.vercel.app`. Use a hostname without `https://` or a path. |
@@ -93,7 +96,9 @@ Once the feature is merged and both addresses are clear, close the unused clean 
 
 ## Multiplayer
 
-Every web build includes [Cheetah](https://purrnet.dev/docs/cheetah/getting-started/your-first-game). Each browser loads it when someone opens or joins a room. The website serves the game files. The browsers connect to the relay directly. The site needs no room API, game database or persistent game process. Redis is only for PIN and preview access.
+Every web build includes [PurrNet Cheetah for Three.js](https://purrnet.dev/docs/cheetah/getting-started/your-first-game?engine=three-js). Each browser loads it when someone opens or joins a room. The website serves the game files. The site needs no room API, game database or persistent game process. Redis is only for PIN and preview access.
+
+For two devices at home, follow [Play together on the same Wi-Fi](../README.md#play-together-on-the-same-wi-fi). That command starts a local relay for room setup. For internet play, choose one of the two options below. Both browsers connect to the selected relay directly. If it is unavailable, the game stays offline.
 
 ### Use PurrNet’s hosted relay
 
@@ -110,3 +115,9 @@ Set `VITE_PURRNET_RELAY_URL` to the HTTPS origin of your compatible [PurrRelay](
 ### Room privacy and saves
 
 Rooms use player hosting so the owner can approve a guest. The relay provider can see connections and handles match traffic. Share the code privately. Check who is joining before accepting a request. The initial is a label anyone can choose. The game has no voice, video or text chat. Closing the host ends the room. Saves stay with their owners. Rail uses the host’s world and unlocks, and each player keeps their own career.
+
+## Browser permissions
+
+[The permissions policy](../vercel.json) allows same-origin WebXR tracking and fullscreen. It disables camera, microphone and geolocation access. The browser may still ask for local network access when you use the Wi-Fi server.
+
+Vite preview, Vercel middleware and the Node server use [the relay configuration](../server/relay-config.mjs) to build the game’s content security policy. Scripts and audio load from the game’s origin. The policy allows WebAssembly for Cheetah, adds the selected relay destinations to `connect-src` and blocks embedding in a frame.

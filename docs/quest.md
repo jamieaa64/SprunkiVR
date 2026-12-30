@@ -10,6 +10,8 @@ To try a local build, connect the computer and headset to the same trusted netwo
 
 For [two players](playing.md#play-together) on trusted Wi-Fi, leave both relay variables unset and open the same printed HTTPS address on both devices. The game and Cheetah room setup share port 4443. The browsers then exchange game traffic directly over WebRTC, which can reveal their network addresses to one another. No router port forwarding is needed. Guest Wi-Fi with device isolation may block play. The optional bookmark below needs internet access for the redirect. Use the printed address directly for offline testing after the build.
 
+On the Mac, look for **Open on this computer and every device on the same Wi-Fi** in the terminal. Bookmark the full link. If your Wi-Fi address changes, use the new link on every device. If the game opens but joining stalls, check that both devices can talk to each other and resolve `.local` names. Allow local network access if prompted. Try disconnecting a VPN that blocks local traffic.
+
 Once in VR, point at an icon, hold the trigger or pinch, aim at a stage spot and release. A quick tap adds or removes a performer. A little dot marks your aim. The game renders solid gloves with blue and orange cuffs. Hand tracking follows the joints, and controllers animate the pointing finger with the trigger. Use the headset’s session controls to leave VR.
 
 ### Switching between local builds

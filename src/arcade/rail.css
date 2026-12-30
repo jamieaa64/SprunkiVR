@@ -151,15 +151,19 @@ body[data-game='rail']:not(.picking) #tools {
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
-[data-game='rail'] #move-stick {
-  bottom: max(54px, calc(env(safe-area-inset-bottom) + 24px));
+[data-game='rail'] #move-stick,
+[data-game='rail'] #tools #tool-turn {
   background: #10294360;
   border: 2px solid #fff9;
   box-shadow: 0 2px 7px #10234042, inset 0 0 0 1px #10234040;
   opacity: .72;
   transition: opacity .12s;
 }
-[data-game='rail'] #move-stick.held { opacity: 1 }
+[data-game='rail'] #move-stick {
+  bottom: calc(var(--rail-bottom) + var(--rail-size) + 8px);
+}
+[data-game='rail'] #move-stick.held,
+[data-game='rail'] #tools #tool-turn:is(:active, :focus-visible, .rail-focus) { opacity: 1 }
 [data-game='rail'] #move-stick span {
   background: #f2fffbce;
   border: 2px solid white;
@@ -196,14 +200,15 @@ body[data-game='rail']:not(.picking) #tools {
 
 /* Rail borrows the launcher row while playing. The same settings action
    remains on the tracked strip and in the controller action order. */
-.picking :is(#rail-fold, #rail-settings),
+.picking :is(#rail-fold, #rail-settings, #tool-emotes),
 [data-game='rail'] #tools #tool-options,
 body:has(#rail-hud:not([hidden])) #help,
-body:has(#rail-hud[hidden]) #rail-settings,
+body:has(#rail-hud[hidden]) :is(#rail-settings, #tool-emotes),
 body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
 #rail-settings[aria-expanded=true] { background: #75ebce }
 #rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
-body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]) {
+body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
+#tool-emotes.rail-focus, #tool-emotes.rail-focus ~ #rail-fold[aria-expanded=false] {
   outline: 4px solid #ffb72e;
 }
 @media (max-width: 720px), (max-height: 580px) {
@@ -226,6 +231,7 @@ body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=
 
 [data-game='rail'] {
   --rail-size: clamp(44px, 5vw, 54px);
+  --rail-bottom: max(8px, env(safe-area-inset-bottom));
   --rail-top: calc(max(2.2vh, env(safe-area-inset-top)) + 66px);
   --rail-left-top: calc(var(--rail-top) + 78px);
   --tablet-height: clamp(155px, min(40vh, 58vw), 240px);
@@ -250,11 +256,12 @@ body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=
 [data-game='rail'] #tools #tool-turn {
   left: var(--stick-gap);
   top: auto;
-  bottom: max(56px, calc(env(safe-area-inset-bottom) + 26px));
-  background: #ffddaf;
+  bottom: var(--rail-bottom);
+  color: white;
+  border-radius: 50%;
 }
-[data-game='rail']:has(#move-stick:not([hidden])) #tools #tool-turn {
-  left: calc(var(--stick-gap) + var(--stick-size) + 9px);
+body:has(#tool-turn) #rail-tips {
+  max-width: calc(100vw - 2 * (var(--stick-gap) + var(--rail-step)));
 }
 [data-game='rail'] #tools #tool-stand {
   top: auto;
@@ -319,11 +326,7 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
   color: white;
   background: #6543d3;
 }
-[data-game='rail'] #tools #tool-emotes {
-  top: calc(var(--rail-top) + var(--rail-step));
-  right: var(--rail-edge);
-  background: #ffde79;
-}
+[data-game='rail'] #tool-emotes { background: #ffde79 }
 [data-game='rail'] #tools #tool-cheats { background: #ffde79 }
 [data-game='rail'] #tools #tool-guide { background: #94e5ff }
 [data-game='rail'] #tools:has(#tool-guide) #tool-back:last-child:nth-child(odd) { grid-column: 1 / -1; width: 100% }
@@ -1057,5 +1060,25 @@ body[data-game='rail']:has(#tools[data-travel]) :is(#game-bar, #rail-tips, #rail
       height: 36px;
       border-radius: 12px;
     }
+  }
+}
+/* Reserve the extra header button in a room. Stack station shortcuts below
+   the name when the two groups would touch on a phone. */
+@media (min-width: 466px) and (max-width: 600px) {
+  body[data-game='rail']:not(.picking):has(#tool-emotes) #game-bar {
+    max-width: min(36vw, calc(100vw - 345px));
+  }
+}
+@media (max-width: 465px) {
+  body[data-game='rail']:not(.picking):has(#tool-emotes) #game-bar {
+    max-width: calc(100vw - 265px);
+  }
+  body:has(#rail-hud[data-outside='true']):has(#tool-emotes) #tools :is(#tool-line, #tool-yard) {
+    position-anchor: auto;
+    top: calc(max(2.2vh, env(safe-area-inset-top)) + 70px);
+    left: 2.3vw;
+  }
+  body:has(#rail-hud[data-outside='true']):has(#tool-emotes) #tools #tool-yard {
+    left: calc(2.3vw + var(--rail-step));
   }
 }

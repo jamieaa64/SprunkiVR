@@ -59,8 +59,10 @@ try {
     try {
       const input = new RunInput()
       let started = false, stopped = false, recovered = false
-      let held = 0
+      let held = 0, invalidReleased = false
       display.runner = (_, tick, x, z, jump, fire) => {
+        if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid runner coordinates')
+        if (recovered && !x && !z && !jump && !fire) invalidReleased = true
         if (x > 0 && jump && fire) held++
         if (held && !x && !z && !jump && !fire) stopped = true
         if (stopped && x < 0) recovered = true
@@ -72,7 +74,7 @@ try {
         // Repeat one held input through a simulated outage. Then keep
         // updating the sequence, even with a steady stick direction.
         if (sim.travel.last >= 60) input.sequence++
-        input.x = input.sequence ? -1 : 1
+        input.x = sim.travel.last >= 90 ? 3 : input.sequence ? -1 : 1
         input.z = 1
         input.fire = input.jump = true
         sim.setInput(input)
@@ -84,6 +86,7 @@ try {
         }
       }
       if (!held || held > 12 || !stopped || !recovered) throw Error('Stale input did not expire and recover')
+      if (!invalidReleased) throw Error('Out-of-range input did not release controls')
       sim.pause()
       const recording = sim.recording()
       const last = sim.travel.last

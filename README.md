@@ -24,7 +24,7 @@ To make a first mix, open **Regular Sprunki Games → Vanilla Phase 1** and drag
 
 Choose [Cards & packs → Game packs](docs/playing.md#my-cards-and-resource-packs) to pick a separate cast for City, Sprunki Jump and Blaster. New profiles start with all available packs on.
 
-To [play together](docs/playing.md#play-together), share a private room code and approve the other player when they join. City and its bakery are solo activities.
+To [play together](docs/playing.md#play-together), share a private room code and approve the other player when they join. [PurrNet Cheetah](https://purrnet.dev/docs/cheetah) connects two players for Vanilla, Dinosaur Jam, Simon Says, Chess, Rail, Jump and Blaster. City and its bakery are solo activities.
 
 Choose **Players** to switch profiles. The game saves progress in cookies and local storage. Return on the same device, browser and site to pick up where you left off. Clearing site data removes your saves.
 
@@ -38,6 +38,18 @@ npm run dev
 ```
 
 Open [the game picker](http://127.0.0.1:5173/). The checkout includes the artwork and recordings. Local play needs no hosting account, API keys or database. For local VR, follow the [Quest guide](docs/quest.md).
+
+### Play together on the same Wi-Fi
+
+Connect both devices to the same trusted Wi-Fi. On the computer hosting the game, install the dependencies with `npm ci` once and make sure OpenSSL is available. Leave `VITE_PURRNET_PROJECT` and `VITE_PURRNET_RELAY_URL` unset. From the repository root, run
+
+```sh
+npm run quest
+```
+
+Open the **same HTTPS link** printed in the terminal on both devices, including the host computer. It uses the computer’s Wi-Fi address and port `4443`. Check the [self-signed certificate](docs/quest.md#wi-fi), then [create or join a room](docs/playing.md#play-together).
+
+The command builds the game and starts PurrNet’s local relay on the same port for room setup. Gameplay travels directly between browsers over WebRTC. Once built, you can play without internet access or port forwarding. For live editing, use `npm run local` instead.
 
 ## Host your own copy
 

@@ -86,6 +86,25 @@ export async function recoverRooms(host, guest) {
     console.log('New approval and game start passed for', game)
   }
   await host.waitForFunction(() => document.querySelector('#rail-partner')?.textContent.includes('Platform'))
+  const viewport = guest.viewportSize()
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1280, 720]]) {
+    await guest.setViewportSize({ width, height })
+    const emotes = guest.locator('header nav #tool-emotes')
+    await emotes.waitFor({ state: 'visible' })
+    const rect = await emotes.boundingBox()
+    const menu = await guest.locator('header nav').boundingBox()
+    const settings = await guest.locator('#rail-settings').boundingBox()
+    assert.ok(Math.abs(rect.y - settings.y) < 5, 'Emotes should share the top row')
+    for (const id of ['game-bar', 'tool-line', 'tool-yard']) {
+      const other = await guest.locator('#' + id).boundingBox()
+      if (other) assert.ok(other.x + other.width <= menu.x || other.y >= menu.y + menu.height,
+        id + ' overlaps the top menu at ' + width)
+    }
+  }
+  await guest.setViewportSize(viewport)
+  await click(guest, 'rail-fold')
+  await guest.locator('#tool-emotes').waitFor({ state: 'hidden' })
+  await click(guest, 'rail-fold')
   await interruptedWalk(host, guest)
   await host.close()
   await wait(guest, 'join')

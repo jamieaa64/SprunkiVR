@@ -22,10 +22,18 @@ Open [the picker](http://127.0.0.1:5173/) and [the dashboard](http://127.0.0.1:5
 | A second checkout | `npm run dev -- --port 5188` |
 | Live edits on trusted Wi-Fi | `npm run local` |
 | The compiled site on this computer | `npm run build` then `npm start` on port 4173 |
-| The compiled site on Quest | `npm run quest` on HTTPS port 4443 |
+| Two devices on Wi-Fi, including Quest | `npm run quest` on HTTPS port 4443 |
 | A tablet on the same network | `npm run tablet -- --host <private-ip>` on HTTP port 4173 |
 
 The HTTPS commands use OpenSSL. They look for a private IPv4 address on `en0` by default. Pass an address after `--` to choose another interface. See [Quest setup](quest.md) for certificates, USB and the emulator.
+
+## Cheetah multiplayer
+
+Start with [two players on the same Wi-Fi](../README.md#play-together-on-the-same-wi-fi) or [set up an internet relay](hosting.md#multiplayer). Choose the relay before building. A public project key or custom relay URL takes precedence even on a private address. Leave both unset to test offline.
+
+- [Vite](../vite.config.mjs) compiles the [Cheetah match](../src/social/match.ts) for two players at 60 ticks per second. Keep the Cheetah, Three.js binding and PurrNet Vite plugin versions together when upgrading. See [Cheetah for Three.js](https://purrnet.dev/docs/cheetah/getting-started/your-first-game?engine=three-js).
+- [Transport selection](../src/social/transport.mjs) tells the [lobby connection](../src/social/link.ts) which rooms are available. [Session setup](../src/social/session.ts) loads the simulation on demand and connects to that relay. Use the same build on both devices.
+- Send continuous controls through `RunInput`. Use [validated messages](../src/social/protocol.mjs) for discrete game events and host decisions such as Rail purchases. Apply rewards and saves on confirmed ticks so a rollback cannot apply them twice.
 
 ## Where to make a change
 
@@ -49,7 +57,7 @@ Only run `node scripts/import-band.mjs` when replacing the source banks. Set `SC
 
 ## Game saves
 
-Games read the active player from [profile storage](../src/social/saves.mjs). A save writes only the section that changed. For example, completing a Hop run updates the distance without rewriting either music mix or the town.
+Games read the active player from [profile storage](../src/social/saves.mjs). A save writes only the section that changed. For example, completing a Sprunki Jump run updates the distance without rewriting either music mix or the town.
 
 | Storage key for the first player | Contents |
 | --- | --- |
@@ -134,7 +142,7 @@ Run `npm run test:city:quest` for two complete stereo train rides in the Quest 3
 
 Build with the [relay variables](hosting.md#multiplayer) unset for the default two-browser tests. Close any loopback signalling service using port 5280. Run the two tests one at a time. They start Cheetah’s temporary loopback signalling service and use Chrome. The multiplayer test checks approval, handoffs, arcade play, Rail saves and a simulated controller. For a live smoke test, run `node tests/relay.mjs --public`. It contacts PurrNet’s shared development relay with two test players and disables direct browser connections.
 
-With no project key, `npm run dev` uses PurrNet’s shared development relay for rooms. The default production build served on loopback uses the local signalling service instead. For manual testing of that build, run `npx purr-relay` in a separate terminal on a trusted network. That service connects browsers directly and can expose their network addresses to each other. Hosted rooms use the relay.
+With both relay variables unset, `npm run dev` on localhost uses PurrNet’s shared development relay. To test a compiled build with two browsers on one computer, run `npm start` after building and `npx purr-relay` in a second terminal on a trusted network. This uses port 5280 for signalling. The Wi-Fi commands already include the local relay on port 4443. Both local methods connect browsers directly and can expose their network addresses to each other.
 
 The host approves one guest. City and Bakery stay solo. Check the following behaviours in a room.
 

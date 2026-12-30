@@ -71,5 +71,5 @@ server.httpServer.on('upgrade', (request, socket, head) => {
   relay.emit('upgrade', request, socket, head)
 })
 server.httpServer.once('close', () => relay.close())
-server.printUrls()
+console.log('Open on this computer and every device on the same Wi-Fi:', origin.href)
 console.log('Local Quest certificate (SHA-256)',new X509Certificate(https.cert).fingerprint256)

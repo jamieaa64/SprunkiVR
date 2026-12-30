@@ -14,8 +14,8 @@ export function railInput(controls: () => Button[], action: (id: string) => void
   let focus = ''
   const input = { x: 0, z: 0, turn: 0, pitch: 0, pad: false }
   function clear() {
+    if (focus) document.getElementById('tool-' + focus)?.classList.remove('rail-focus')
     focus = ''
-    document.querySelector('#tools .rail-focus')?.classList.remove('rail-focus')
   }
   function cancel() {
     clear()

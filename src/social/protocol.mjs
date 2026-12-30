@@ -77,8 +77,6 @@ function walkers(actors) {
   return true
 }
 
-// Match the two fixed pack() layouts. Validate counters, flags, actor indices
-// and transforms before a guest uses them in the renderer or a local record.
 export function sharedButton(key) {
   return controls.has(key) || key === 'release'
 }

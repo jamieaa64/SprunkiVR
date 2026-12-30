@@ -15,6 +15,23 @@ export function questRelay({ protocol, hostname, port }) {
   return 'wss://' + hostname + ':' + port + '/local-room'
 }
 
+// The lobby and the session must agree before a player can create a room.
+// An explicitly configured relay never falls back to a peer connection.
+export function roomTransport(url, project, directory, dev = false) {
+  const projectKey = project?.trim() || undefined
+  const configured = directory?.trim()
+  if (configured) {
+    if (!configured.startsWith('https://')) throw Error('Expected an HTTPS relay directory')
+    return { projectKey, relay: configured }
+  }
+  if (projectKey) return { projectKey, relay: undefined }
+  const local = questRelay(url)
+  if (local) return { projectKey, relay: local }
+  if (dev) return { projectKey, relay: undefined }
+  if (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+    return { projectKey, relay: 'ws://127.0.0.1:5280' }
+}
+
 // The dashboard has a narrower address list than multiplayer. Match only
 // literal IPv4 addresses, never a domain that happens to start with one.
 export function dashboardAddress(host) {

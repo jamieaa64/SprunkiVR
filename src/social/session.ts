@@ -3,12 +3,13 @@ import { Simulation } from '@purrnet/three'
 import { Ray, type Scene } from 'three'
 import { game } from '../game/game.js'
 import { sharedButton } from './protocol.mjs'
-import { questRelay } from './transport.mjs'
 import { invitations } from './approval'
 import { display, Player, RunInput } from './match'
 import type { Game } from '../arcade/common'
 
-export async function start(scene: Scene, name: string, invite: string | undefined, hooks: {
+type Transport = { relay?: string; projectKey?: string }
+
+export async function start(scene: Scene, transport: Transport, name: string, invite: string | undefined, hooks: {
   approve: (letter: string) => Promise<boolean>
   opened: (code: string) => void
   joined: (letter: string) => void
@@ -20,16 +21,9 @@ export async function start(scene: Scene, name: string, invite: string | undefin
   const query = new URLSearchParams(location.search)
   if (query.has('host') || query.has('join') || query.has('wait')) throw Error('Open the game without an invite URL')
   const host = !invite
-  const projectKey = import.meta.env.VITE_PURRNET_PROJECT?.trim()
-  const configured = import.meta.env.VITE_PURRNET_RELAY_URL?.trim()
-  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-  const local = !projectKey && !configured ? questRelay(location) : undefined
-  const relay = configured || local || (!projectKey && loopback && !import.meta.env.DEV ? 'ws://127.0.0.1:5280' : undefined)
-  if (!relay && !projectKey && !import.meta.env.DEV) throw Error('Multiplayer is not configured')
-  if (configured && new URL(configured).protocol !== 'https:') throw Error('Expected an HTTPS relay directory')
   invitations(name, host ? hooks.approve : undefined)
   const sim = await Simulation.load(game, {
-    scene, hosting: 'player-hosted', relay, projectKey,
+    scene, hosting: 'player-hosted', relay: transport.relay, projectKey: transport.projectKey,
     desyncCheck: import.meta.env.DEV,
     // Room codes can occur in transport diagnostics. Never log them.
     print() {}, printErr() {},
@@ -38,6 +32,7 @@ export async function start(scene: Scene, name: string, invite: string | undefin
   let mine: Player | undefined
   let race: Game | undefined
   const input = new RunInput()
+  const prediction: { x: number; z: number; jump: boolean }[] = []
   const runners = [0, 1].map(() => ({ x: 0, z: 0, jump: false, fire: false }))
   let driver: typeof display.rail | undefined
   display.rail = (line, heading, x, z, power, sequence) => {
@@ -114,12 +109,18 @@ export async function start(scene: Scene, name: string, invite: string | undefin
           const ahead = mine.tick - confirmed
           const history = mine.history
           // Keep the available tail even when a stall exceeds the window.
-          const pending = ahead > 0 ? history.slice(-ahead) : []
-          race.predict(host ? 0 : 1, pending.map(sample => ({
-            x: ((sample & 255) - 127) / 127,
-            z: (((sample >> 8) & 255) - 127) / 127,
-            jump: !!(sample & 65536),
-          })))
+          // Both predictors consume these samples synchronously. Reuse their
+          // storage, but decode again after rollback even at the same tick.
+          const count = Math.min(history.length, Math.max(0, ahead))
+          for (let i = 0; i < count; i++) {
+            const sample = history[history.length - count + i]
+            const step = prediction[i] ??= { x: 0, z: 0, jump: false }
+            step.x = ((sample & 255) - 127) / 127
+            step.z = (((sample >> 8) & 255) - 127) / 127
+            step.jump = !!(sample & 65536)
+          }
+          prediction.length = count
+          race.predict(host ? 0 : 1, prediction)
         }
       }
       if (mine && !named) {

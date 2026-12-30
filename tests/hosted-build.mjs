@@ -65,9 +65,11 @@ try {
       },
     })
     const assets = join(cwd, 'dist/assets')
-    const session = (await readdir(assets)).find(name => /^session-.*\.js$/.test(name))
-    assert.ok(session, 'Expected a lazy Cheetah session module')
-    return readFile(join(assets, session), 'utf8')
+    const scripts = (await readdir(assets)).filter(name => name.endsWith('.js'))
+    assert.ok(scripts.some(name => name.startsWith('session-')), 'Expected a lazy Cheetah session module')
+    // The lobby selects the transport before importing the session. Check
+    // every browser chunk for both the public settings and server-only origins.
+    return (await Promise.all(scripts.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
   }
   const hosted = await build({ VITE_PURRNET_PROJECT: 'pk_pub_example' })
   assert.ok(hosted.includes('pk_pub_example'))

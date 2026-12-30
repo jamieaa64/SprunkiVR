@@ -126,6 +126,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let loadout: ReturnType<typeof blasterBoard> | undefined
   let pickingGear = false
   const buttons = new Map<string, HTMLButtonElement>()
+  function clearButtons() {
+    // Rail puts Emotes in the header while retaining the same controller action.
+    buttons.get('emotes')?.remove()
+    strip.replaceChildren()
+    buttons.clear()
+  }
   let actions: Button[] = []
   let lastScore = '',
     padX = 0,
@@ -183,8 +189,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       loadout.draw(actions, text, cards)
     } else delete strip.dataset.kit
     if (changed) {
-      strip.replaceChildren()
-      buttons.clear()
+      clearButtons()
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
@@ -223,7 +228,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           if (id === 'left' || id === 'right') game?.release?.()
         }
         buttons.set(id, button)
-        strip.append(button)
+        if (mode === 'rail' && id === 'emotes') document.getElementById('rail-settings')!.before(button)
+        else strip.append(button)
       }
     }
     if (lastLedger !== summary) {
@@ -348,8 +354,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       releaseGraphics(scene, game.world, ...roots)
       game = undefined
       loadout = undefined
-      strip.replaceChildren()
-      buttons.clear()
+      clearButtons()
       actions = []
       lastScore = lastLedger = ''
       ledger.hidden = xp.hidden = true

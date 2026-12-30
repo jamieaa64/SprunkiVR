@@ -34,7 +34,7 @@ Each ZIP has a JSON record with the commit, branch, uncommitted flag, target, ve
 - Every itch.io target runs solo and includes the profile picker, parental controls, sound and WebXR. Each game and profile has its own saves. A browser that blocks storage in embedded pages can prevent saves.
 - Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster uses day and night recordings for the 19 regular performers. Sprunki Jump uses only night recordings, including the boss. Both games can also use synthesised dinosaur sounds.
 - City loads the bakery and pizzeria counters on demand. The pizzeria is part of City. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
-- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
+- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Sprunki Jump to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
 
 ## Production audio
 
@@ -66,7 +66,7 @@ The first sample measures navigation to two frames after the picker appears. Eac
 
 **Frame timing** separates game entry from a 30-frame sample during play at 1280 × 720 with a 0.5 device scale. Compare the longest callback gap across visits with the median frame interval. Entry begins just before selection and ends two frames after the game appears. Chrome estimates missed refreshes by comparing each gap with the median of 21 idle picker intervals, rounding to the nearest refresh and counting any extra intervals. Totals cover all visits. A dash means an older report did not record that measure. These estimates cannot identify compositor drops or predict headset frame rates.
 
-**Mid-game transitions** runs after the ten rounds, keeping the earlier samples comparable. Rail visits Museum, Rainbow Towers, Cloud Tower and Sprunki Central twice in the same Free Play session. Hop loads a temporary Neon Circuit checkpoint twice, walks through the portal to meet 78 rescued friends and crosses Friends Meadow to Robot Works. Each pass starts from the same checkpoint in a new visit to Hop.
+**Mid-game transitions** runs after the ten rounds, keeping the earlier samples comparable. Rail visits Museum, Rainbow Towers, Cloud Tower and Sprunki Central twice in the same Free Play session. Sprunki Jump loads a temporary Neon Circuit checkpoint twice, walks through the portal to meet 78 rescued friends and crosses Friends Meadow to Robot Works. Each pass starts from the same checkpoint in a new visit to Sprunki Jump.
 
 The peak covers the whole move from station selection or walking right through two frames after arrival. The arrival column narrows that to the last four intervals, or all intervals for a quicker switch. Misses are estimates across both passes. A high peak with a low arrival value points to a pause earlier in the move. Older reports omit this table.
 

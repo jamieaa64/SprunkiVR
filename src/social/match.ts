@@ -74,7 +74,7 @@ export class Player extends Simulated {
   }
 
   @command @withOwnership aim(origin: Vec3, direction: Vec3, down: boolean) {
-    if (!Player.running || origin.lengthSq() > 120000 || Math.abs(direction.lengthSq() - 1) > 0.02) return
+    if (!Player.running || !(origin.lengthSq() <= 120000 && Math.abs(direction.lengthSq() - 1) <= 0.02)) return
     const host = this.host
     View({ verified: true }, () => display.aim(host, origin, direction, down))
   }
@@ -95,7 +95,9 @@ export class Player extends Simulated {
       this.lastSequence = input.sequence
       this.repeats = 0
     } else if (this.repeats < 12) this.repeats++
-    const fresh = this.repeats < 12
+    // A held left/right button can add one to the horizontal stick axis.
+    // Positive bounds also reject non-finite samples before packing history.
+    const fresh = this.repeats < 12 && Math.abs(input.x) <= 2 && Math.abs(input.z) <= 1
     const x = fresh ? Math.min(1, Math.max(-1, input.x)) : 0
     const z = fresh ? Math.min(1, Math.max(-1, input.z)) : 0
     if (!Player.running) {
