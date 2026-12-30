@@ -307,6 +307,39 @@ try {
       }
       return control(near(tx), grounded)
     }
+    // Replay delayed guest inputs across the first rescue. A preview must
+    // bounce on the same tick without taking credit or moving the real patrol.
+    for (const key of ['sprunki', 'dino']) {
+      const live = make('guest', key, 12883), lagged = make('guest', key, 12883)
+      const pending = []
+      launched.fill(-1)
+      let hit = -1
+      for (let tick = 0; tick < 900; tick++) {
+        const next = guide(live.pack(), 1, true)
+        live.update(dt, control(), next)
+        pending.push(next)
+        if (pending.length > 28) lagged.update(dt, control(), pending.shift())
+        lagged.camera(0.46, false, dt)
+        const frame = live.pack()
+        if (hit < 0 && frame[53] === 1) hit = tick
+        if (hit >= 0 && tick === hit + 12) break
+      }
+      check(hit >= 0, 'No first guest stomp in ' + key)
+      const before = lagged.pack(), expected = live.pack()
+      const lead = lagged.world.children.filter(node => node.name === 'Local movement')[1]
+      lagged.predict(1, pending)
+      check(Math.abs(before[16] + lead.position.y - expected[16]) < 0.001,
+        'Predicted stomp height in ' + key + ' ' + (before[16] + lead.position.y) + ' vs ' + expected[16])
+      const first = lagged.camera(0.46, false, dt).eye.x
+      const second = lagged.camera(0.46, false, dt).eye.x
+      check(second > first && second - first < 0.125, 'Camera stalled or jumped between confirmations ' + first + ' -> ' + second)
+      check(lagged.pack().every((v, i) => v === before[i]), 'Preview changed confirmed state')
+      lagged.predict(1, [])
+      for (const sample of pending) lagged.update(dt, control(), sample)
+      check(lagged.pack().every((v, i) => v === expected[i]), 'Stomp diverged on confirmation')
+      live.close()
+      lagged.close()
+    }
     // Leave the first island early and run into the side of its patrol.
     // This should visibly knock the runner back before returning to spawn.
     function checkHit(game, pair) {

@@ -186,6 +186,7 @@ export function rescueParty(
       y,
       owner: -1,
       hit: -10,
+      preview: { trail: vec(), hit: -10, owner: -1 },
       start: vec(),
       trail: root.position.clone(),
     }
@@ -242,54 +243,82 @@ export function rescueParty(
     }
     patrol(0)
   }
-  function patrol(time: number) {
+  // Rebuild this scratch state from the confirmed patrols on each render.
+  // Neither a predicted stomp nor a rollback can award a rescue or play a cue.
+  let previewHealth = 0
+  function beginPreview() {
+    previewHealth = health
+    for (const m of mobs) {
+      m.preview.trail.copy(m.trail)
+      m.preview.hit = m.hit
+      m.preview.owner = m.owner
+    }
+  }
+  function patrol(time: number, preview = false) {
     mobs.forEach((m, i) => {
+      const state = preview ? m.preview : m
+      const hearts = preview ? previewHealth : health
       const stun = route.act === 1 ? 0.55 : 0.44
-      if (m.owner >= 0 || time - m.hit < stun) return
-      if (m.boss && (!health || charge < 0 || charging(time))) {
-        m.trail.set((m.lo + m.hi) / 2, m.y, 0)
+      if (state.owner >= 0 || time - state.hit < stun) return
+      if (m.boss && (!hearts || charge < 0 || charging(time))) {
+        state.trail.set((m.lo + m.hi) / 2, m.y, 0)
         return
       }
       if (m.boss) {
-        const walking = time - (charge + chargeTime) - (bossHearts(route.level) - health) * stun
+        const walking = time - (charge + chargeTime) - (bossHearts(route.level) - hearts) * stun
         const [lane, lift] = bossMotion(route.biome, route.act, walking)
-        m.trail.set(T.MathUtils.lerp(m.lo, m.hi, 0.5 + lane * 0.5), m.y + lift, 0)
+        state.trail.set(T.MathUtils.lerp(m.lo, m.hi, 0.5 + lane * 0.5), m.y + lift, 0)
       } else {
         const [speed, phase] = route.tempos[i]
         const [lane, lift] = patrolMotion(route.kinds[i], time * speed + phase)
-        m.trail.set(T.MathUtils.lerp(m.lo, m.hi, lane), m.y + lift, 0)
+        state.trail.set(T.MathUtils.lerp(m.lo, m.hi, lane), m.y + lift, 0)
       }
     })
   }
-  function collide(p: Runner, seat: number, last: number, time: number) {
+  function collide(p: Runner, seat: number, last: number, time: number, preview = false) {
     for (const m of mobs) {
-      if (m.owner >= 0 || time - m.hit < 0.43) continue
-      if (m.boss && (!health || charge < 0 || charging(time))) continue
-      const top = m.trail.y + (m.boss ? 1.32 : 0.84)
+      const state = preview ? m.preview : m
+      const hearts = preview ? previewHealth : health
+      if (state.owner >= 0 || time - state.hit < 0.43) continue
+      if (m.boss && (!hearts || charge < 0 || charging(time))) continue
+      const top = state.trail.y + (m.boss ? 1.32 : 0.84)
       if (
-        Math.abs(m.trail.x - p.pos.x) > (m.boss ? 0.61 : 0.46) ||
+        Math.abs(state.trail.x - p.pos.x) > (m.boss ? 0.61 : 0.46) ||
         p.pos.y > top ||
-        p.pos.y < m.trail.y - 0.48
+        p.pos.y < state.trail.y - 0.48
       )
         continue
       if (p.vy < 0 && last >= top - 0.2) {
-        m.hit = time
+        state.hit = time
         p.pos.y = top
         p.vy = m.boss ? 7.5 : 6.8
+        if (preview) {
+          if (!m.boss || --previewHealth === 0) state.owner = seat
+          return 'bounce'
+        }
         if (!m.boss || --health === 0) {
           if (m.index === pack.bossIndex) {
             // Defeat Mr Black without assigning a rescuer or spawning a follower.
             sound(330, 57, 0.52)
             return 'bounce'
           }
-          m.owner = seat
+          state.owner = seat
           m.flight = 0.38
-          m.landing = m.trail.x
+          m.landing = state.trail.x
           m.vy = 9 * m.flight
         } else sound(160, 410, 0.2)
         return 'bounce'
       }
-      if (p.safe <= 0) return { knockback: p.pos.x < m.trail.x ? -1 : 1 }
+      if (p.safe <= 0) return { knockback: p.pos.x < state.trail.x ? -1 : 1 }
+    }
+  }
+  function showPatrols(preview: boolean) {
+    for (const m of mobs) {
+      if (m.owner >= 0 || (m.boss && !health)) continue
+      const { trail } = preview ? m.preview : m
+      m.root.position.copy(trail)
+      m.shade.position.x = trail.x
+      if (m.boss) gems.position.set(trail.x + (route.act === 1 ? 0.135 : 0), trail.y + 1.94, 0)
     }
   }
   // Each rescued friend runs to the edge of its own platform, then commits
@@ -478,6 +507,8 @@ export function rescueParty(
     cues,
     patrol,
     collide,
+    beginPreview,
+    showPatrols,
     follow,
     release,
     parade,

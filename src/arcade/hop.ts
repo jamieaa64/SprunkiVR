@@ -362,6 +362,14 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     for (const item of notes) item.pose(time)
   }
   const groundAt = (x: number, feet: number) => floorAt(arrival >= 0 ? lawn : route, x, feet, time)
+  // The shadow shares the local offset but stays on the floor during a bounce.
+  function groundShadow(p: Runner, at: number) {
+    const offset = p.lead.position
+    const floor = floorAt(arrival >= 0 ? lawn : route, p.pos.x + offset.x, p.pos.y + offset.y, at)
+    const { shade } = p.player
+    shade.visible = Number.isFinite(floor)
+    shade.position.y = shade.visible ? floor + 0.02 - offset.y : 0
+  }
   function pose(p: Runner) {
     // Replay E’s footsteps so her companion follows jumps on host and guest alike.
     if (p.rex) {
@@ -386,10 +394,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       rex.root.rotation.y = pos.x < target.x ? -1.03 : 1.03
       rex.animate(time, Math.abs(target.x - pos.x) > 0.08 ? Math.sin(time * 17) : 0)
     }
-    const ground = groundAt(p.pos.x, p.pos.y)
     const { player } = p
-    player.shade.visible = Number.isFinite(ground)
-    player.shade.position.y = player.shade.visible ? ground + 0.02 : 0
+    groundShadow(p, time)
     if (arrival >= 0) {
       p.shield.visible = false
       player.pose(time, p.stride, time - arrival < 1.15)
@@ -468,6 +474,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         : clamp(x, -2.8, rescue.waiting ? 39.27 : rescue.health ? 42.26 : 43.37)
     return { step, impact: moveRunner(arrival >= 0 ? lawn : route, p, targetX, dt, at) }
   }
+  function rebound(p: Runner) {
+    p.airUsed = false
+    p.grace = 0
+    p.grounded = false
+  }
   function advance(p: Runner, input: import('./common').Input, dt: number) {
     const { pos, landing, player } = p
     if (p.feedback.knocked()) {
@@ -498,10 +509,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (contact && contact !== 'bounce') return lose(p, contact.knockback)
       if (contact === 'bounce') {
         if (!pair && !rescue.health && me.checkpoint === route.flags[2].x) saving = true
-        p.airUsed = false
+        rebound(p)
         landing.kick(-4)
-        p.grace = 0
-        p.grounded = false
       }
       const next = items.collect(pos.x, pos.y, boosts)
       if (next !== boosts) sound(560, 1490, 0.35)
@@ -717,8 +726,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     release(i = 0) {
       runners[i].left = runners[i].right = false
     },
-    camera(aspect, xr) {
+    camera(aspect, xr, dt = 1 / 60) {
       if (arrival >= 0) return meadowCamera(aspect)
+      const runnerX = me.pos.x + me.lead.position.x
+      const runnerY = me.pos.y + me.lead.position.y
       // Leave room for a backwards stumble and its heart badge on narrow phones.
       // Frame both paths as a section. Keep the XR table at a fixed
       // scale and avoid moving it up and down with individual jumps.
@@ -735,18 +746,27 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         6.9 / aspect,
       )
       const lead = distance * aspect * Math.tan(T.MathUtils.degToRad(21)) - 1.65
+      // Follow the displayed runner between confirmations. On narrow screens
+      // leave room to ease into turns instead of riding the edge of the clamp.
+      if (pair && !paused && !ended) {
+        const margin = lead * 0.55
+        const target = clamp(clamp(runnerX + 1.53, 1.65, 41), runnerX - margin, runnerX + margin)
+        const next = T.MathUtils.damp(cameraX, target, 8, dt)
+        const step = Math.max(6, Math.abs(me.vx) + 1) * dt
+        cameraX = clamp(cameraX + clamp(next - cameraX, -step, step), runnerX - lead, runnerX + lead)
+        land.scroll(cameraX)
+      }
       // Centre hollows so their front rim cannot hide a runner against a wall.
       const hollow = route.links.find(
-        (l) => l.kind === 'retry' && me.pos.x > l.x && me.pos.x < l.end,
+        (l) => l.kind === 'retry' && runnerX > l.x && runnerX < l.end,
       )
       const centre = hollow
         ? T.MathUtils.lerp(
             cameraX,
-            me.pos.x,
-            T.MathUtils.smoothstep(hollow.floor - me.pos.y, 0, 1.45),
+            runnerX,
+            T.MathUtils.smoothstep(hollow.floor - runnerY, 0, 1.45),
           )
         : cameraX
-      const runnerX = me.pos.x + me.lead.position.x
       const x = clamp(centre, runnerX - lead, runnerX + lead)
       // Frame the higher jumps on the final island without tracking head bob.
       let rise = T.MathUtils.lerp(tall ? 1.8 + 0.82 * fork : 0.28 + 2.06 * fork, 1.23, approach)
@@ -769,16 +789,28 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (!inputs.length || paused || ended || !lives || p.feedback.knocked() ||
           (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) {
         showMovement(p.lead.position, p.pos)
+        groundShadow(p, time)
+        if (arrival < 0 && !rescue.freeing && !rescue.charging(time)) rescue.showPatrols(false)
         return
       }
       const body = { ...p, pos: p.pos.clone() }
       let at = time
+      if (arrival < 0) rescue.beginPreview()
       for (const input of inputs) {
+        const last = body.pos.y
+        body.safe -= 1 / 60
         at += 1 / 60
         motionStep(body, input, 1 / 60, at, false)
         if (body.grounded) body.airUsed = false
+        if (arrival >= 0) continue
+        rescue.patrol(at, true)
+        const contact = rescue.collide(body, seat, last, at, true)
+        if (contact === 'bounce') rebound(body)
+        else if (contact) break
       }
+      if (arrival < 0) rescue.showPatrols(true)
       showMovement(p.lead.position, p.pos, body.pos, Math.max(7, Math.abs(body.vx) + 2))
+      groundShadow(p, at)
     },
     update(dt, input, guest) {
       if (paused || ended) return
@@ -830,8 +862,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       if (saving && lives) save()
       scenery()
-      cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, dt)
-      if (arrival < 0) land.scroll(cameraX)
+      if (!pair) {
+        cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, dt)
+        if (arrival < 0) land.scroll(cameraX)
+      }
       runners.forEach(pose)
     },
     pack: () => [

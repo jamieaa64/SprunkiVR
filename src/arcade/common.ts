@@ -94,6 +94,7 @@ export interface Game {
   camera: (
     aspect: number,
     xr: boolean,
+    dt?: number,
   ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
 export type Parts = {

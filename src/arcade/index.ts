@@ -659,7 +659,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const hideBar = end.active || !!game.station
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
-    const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
+    const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr, dt)
     zoom?.show((mode === 'city' || mode === 'chess') && !xr && !ride, mode === 'chess')
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active
