@@ -19,7 +19,7 @@ const speed = (n: number) => n * (0.22 + 0.78 * Math.abs(n))
 const click = (id: string) => document.getElementById(id)?.click()
 
 export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typeof arcade>,
-  menu: ReturnType<typeof library>, view: ReturnType<typeof viewpoint>, pointer: Pointer) {
+  menu: ReturnType<typeof library>, view: ReturnType<typeof viewpoint>, pointer: Pointer, settings: () => void) {
   const ui = padUI()
   let immersive = false
   const deck = deckInput(
@@ -45,11 +45,12 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   let layout: Layout = 'menu', tip = '', hideModeAt = 0
   function showGuide() {
     if (document.querySelector('dialog[open]')) return
+    cancelMenu()
     release(true)
     if (!menu.open && games.mode !== 'chess') games.resetInput()
     unlock()
     ui.draw('', false, false, false)
-    guide.show(games.mode, menu.open, layout, canLook, look)
+    guide.show(games.mode, menu.open, layout, canLook, look, atFork())
   }
   const modeButton = document.createElement('button')
   modeButton.id = 'pointer-mode'
@@ -66,6 +67,20 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   let repeated = 0, repeatIn = 0
   let dialog: HTMLDialogElement | null = null
   let context = '', canLook = false, look = false, cursor = false, square = false
+  // Decide on release so holding Menu never opens settings or toggles pause
+  // on the way out. Use wall time even on slower touchscreen laptops.
+  const hold = document.createElement('div')
+  hold.id = 'pad-return'
+  hold.textContent = 'Hold Menu for Games'
+  hold.hidden = true
+  document.body.append(hold)
+  let menuSince: number | undefined
+  function cancelMenu() {
+    if (menuSince === undefined) return
+    menuSince = undefined
+    hold.hidden = true
+    guide.progress(0)
+  }
   const motion = games.desktop
   const locked = () => document.pointerLockElement === canvas
   function unlock() {
@@ -94,6 +109,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     }
   }
   function reset() {
+    cancelMenu()
     deck.clear()
     neutral = !deck.enabled
     repeated = previous = 0
@@ -108,6 +124,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset() })
   window.addEventListener('gamepaddisconnected', () => { if (!deck.enabled) reset() })
   function nativeInput() {
+    cancelMenu()
     if (active) {
       neutral = !deck.enabled && interacting
       usingPad(false)
@@ -157,9 +174,25 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     e.preventDefault()
     e.stopPropagation()
   })
-  canvas.addEventListener('wheel', e => {
+  // Only the live main-line choices get direct shortcuts. The route map
+  // uses the same button IDs and retains normal menu navigation.
+  function atFork() {
+    return games.mode === 'rail' && !games.railMenu && games.has('tunnel') && games.has('village')
+  }
+  function chooseRoute(right: boolean) {
+    ui.mark()
+    games.command(right ? 'village' : 'tunnel')
+  }
+  window.addEventListener('wheel', e => {
     if (!deck.enabled || immersive || e.ctrlKey || !e.deltaY || menu.open ||
       document.querySelector('dialog[open]') || games.counter) return
+    if (atFork()) {
+      e.preventDefault()
+      usingPad(true)
+      // The Deck template sends wheel down for LB and wheel up for RB.
+      return chooseRoute(e.deltaY < 0)
+    }
+    if (e.target !== canvas) return
     if (layout === 'city' || layout === 'chess') {
       e.preventDefault()
       e.stopPropagation()
@@ -169,7 +202,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       usingPad(true)
       ui.navigate(0, 0, Math.sign(e.deltaY), true)
     }
-  }, { passive: false })
+  }, { passive: false, capture: true })
   function toggleLook() {
     if (heldBy !== undefined) return
     look = !look
@@ -235,12 +268,38 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const before = previous & ~taps
     const press = (i: number) => down(i) && !(before & (1 << i))
     previous = bits
+    const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
+    const panel = !!modal || menu.open
+    if (!active || menu.open || (modal && !guide.open)) cancelMenu()
+    else if (press(9)) menuSince = performance.now()
+    let tapMenu = false
+    if (menuSince !== undefined) {
+      const progress = (performance.now() - menuSince) / 800
+      if (progress >= 1) {
+        cancelMenu()
+        if (guide.open) guide.back()
+        release(true)
+        unlock()
+        click('games')
+        return
+      }
+      if (!down(9)) {
+        cancelMenu()
+        tapMenu = !guide.open
+      } else if (guide.open) guide.progress(progress)
+      else if (progress >= .15) {
+        hold.hidden = false
+        hold.style.setProperty('--progress', progress * 100 + '%')
+      }
+    }
     if (guide.open) {
-      guide.test((active ? bits : 0) | deck.lights, x, z, rx, ry, dt, connection)
-      if (active && (press(8) || press(1))) guide.back()
+      guide.test((active ? bits : 0) | deck.lights, x, z, rx, ry, connection)
+      if (active && (press(8) || press(1))) {
+        cancelMenu()
+        guide.back()
+      }
       return
     }
-    const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
     const mode = games.mode
     const stage = !games.active, rail = mode === 'rail', city = mode === 'city'
     const chess = mode === 'chess', hop = mode === 'hop', blaster = mode === 'blaster'
@@ -248,7 +307,6 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const gallery = simon && !!document.querySelector('#says-gallery:not([hidden])')
     const train = (rail || city) && games.has('forward') && games.has('brake')
     const table = chess || city && !games.has('exit')
-    const panel = !!modal || menu.open
     const choices = panel || simon || games.gear || games.railMenu || games.has('continue') ||
       chess && !games.has('settings')
     const depot = rail && games.has('kind0')
@@ -323,10 +381,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     }
     if (heldBy !== undefined && !down(heldBy)) release(false)
     if (press(8) && !dialog) return showGuide()
-    if (mapped && press(9) && (locked() || panel)) {
-      if (locked()) return unlock()
-      if (menu.open && !dialog) return menu.padBack()
-    }
+    if (mapped && press(9) && menu.open && !dialog) return menu.padBack()
     if (press(1) || mapped && dialog && press(9)) {
       if (heldBy !== undefined) return release(true)
       ui.mark()
@@ -344,12 +399,17 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       return
     }
     if (!panel && canLook && press(11)) toggleLook()
-    const arrowsX = Number(down(15)) - Number(down(14))
+    const fork = !panel && atFork()
+    if (fork && heldBy === undefined) {
+      const left = press(4) || press(14), right = press(5) || press(15)
+      if (left !== right) chooseRoute(right)
+    }
+    const arrowsX = fork ? 0 : Number(down(15)) - Number(down(14))
     const arrowsY = Number(down(13)) - Number(down(12))
     const horizontal = arrowsX || (choices && !depot ? direction(x) : 0)
     const vertical = arrowsY || (choices && !depot ? direction(z) : 0)
     const shoulders = Number(down(5)) - Number(down(4))
-    const cycle = table && !choices ? 0 : shoulders
+    const cycle = fork || table && !choices ? 0 : shoulders
     const repeat = cycle * 10 + horizontal * 3 + vertical
     repeatIn -= dt
     // Distinct D-pad and stick taps can arrive without an intervening idle frame.
@@ -407,11 +467,12 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       pointer.leave()
       hovering = false
     }
-    if (press(9) && !panel && !games.counter && heldBy === undefined) {
-      if (rail) games.command('options')
+    if (tapMenu && mapped && locked()) return unlock()
+    if (tapMenu && heldBy === undefined) {
+      if (rail && !games.counter && !train) games.command('options')
       else if (hop && games.has('pause')) click('tool-pause')
       else if (blaster && games.has('start')) click('tool-start')
-      else click('help')
+      else settings()
       return
     }
     if (!panel && !games.counter) {

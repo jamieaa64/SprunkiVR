@@ -18,7 +18,7 @@ import { tray } from './tray'
 import { performer } from './performer'
 import { finish, prepare } from './arcade/idle-work'
 import { arcade, type Opening } from './arcade'
-import type { Mode, Player } from './arcade/common'
+import { playSettings, type Mode, type Player } from './arcade/common'
 import { black, cast } from './characters'
 import { deluxe, type DeluxeCard } from './characters/deluxe'
 import { spot, packId } from './characters/packs.mjs'
@@ -54,6 +54,13 @@ async function start() {
   fullscreen(element('fullscreen'))
   const band = new Band()
   audioOutput(band)
+  // The picker detaches its audio button while a game is open. Keep the
+  // same audio chooser and permission handling available from play settings.
+  const output = element('output')
+  function openSetting(id: string) {
+    if (id === 'output') output.click()
+    else element(id).click()
+  }
   const world = runtime(element('scene'))
   await band.prepare()
   const { scene, camera, renderer } = world
@@ -148,6 +155,7 @@ async function start() {
   })
   const games = arcade(scene, camera, renderer, {
     xr: renderer.xr,
+    openSetting,
     book,
     room,
     band,
@@ -782,6 +790,18 @@ async function start() {
       games.clearHover()
       hovered = home
     },
+  }, () => {
+    show('Settings', '')
+    for (const [id, title] of [['help', 'How to play'], ...playSettings]) {
+      const button = document.createElement('button')
+      button.id = 'quick-' + id
+      button.textContent = title
+      button.onclick = () => {
+        dialog.close()
+        openSetting(id)
+      }
+      element('info').append(button)
+    }
   })
   let lookPointer: number | undefined
   let lastX = 0,

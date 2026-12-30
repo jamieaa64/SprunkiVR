@@ -6,6 +6,9 @@ import { steamPowered, specification, perMph, stopDistance, metres } from './rai
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  output: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  vr: 'M5 5h14q3 0 3 4v7q0 3-3 3h-2l-3-3h-4l-3 3H5q-3 0-3-3V9q0-4 3-4ZM7 11h1m8 0h1',
+  games: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
   wish: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.9l-6.2 3.2L7 14.2 2 9.3l6.9-1Z',
   eat: 'M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3q-5 2-5 10h5',
   market: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10q3 5 7 0 3 5 6 0 4 5 7 0M9 21v-6h6v6',

@@ -5,7 +5,7 @@ import { hostFrame, readHostFrame } from './rail-sync'
 import { railTargets } from './rail-targets'
 import { railCamera, views } from './rail-camera'
 import * as T from 'three'
-import { clamp, dragLook, group, vec, type Button, type Game, type Hero, type Parts } from './common'
+import { clamp, dragLook, group, vec, playSettings, type Button, type Game, type Hero, type Parts } from './common'
 import { leverEffort, leverNotch, specification, steamPowered } from './rail-engines.mjs'
 import { categories, depot, paints } from './rail-depot.mjs'
 import { branchX, fork, metres, network, skyX } from './valley.mjs'
@@ -444,6 +444,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
       options.push(['guide', 'How to play'])
       if (dev()) options.push(['cheats', 'Cheats'])
+      if (!xr?.isPresenting) options.push(...playSettings)
       options.push(back)
       return options
     }
@@ -1038,6 +1039,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
   }
   function settingsAction(key: string) {
+    if (settings === 'options' && !xr?.isPresenting && playSettings.some(([id]) => key === id)) {
+      if (key === 'vr') settings = ''
+      return parts.openSetting(key)
+    }
     if (key === 'guide' && settings === 'options') {
       settings = 'guide'
       page = step = 0

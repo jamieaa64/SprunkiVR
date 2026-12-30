@@ -140,3 +140,22 @@ body.using-pad[data-game=hop]:has(#pad-cursor[hidden]) #tools :is(#tool-left, #t
 body:not(.picking) #controller-settings { display: none }
 .picking #sound:has(+ #controller-settings) { margin-right: 0 }
 .picking #controller-settings { margin-right: auto; background: #91f6e7 }
+
+#pad-return {
+  position: fixed;
+  z-index: 100;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 22px;
+  padding: 10px 20px;
+  border: 3px solid var(--ink);
+  background: linear-gradient(90deg, #75ebce var(--progress), #fffdf5 0);
+  box-shadow: 0 4px var(--ink);
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+body:has(#pad-return:not([hidden])) #pad-hints { display: none }
+#info:has(#quick-games) button { width: 100%; margin-top: .55em }
+#quick-games { background: #ffe266 }

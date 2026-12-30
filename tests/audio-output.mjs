@@ -48,6 +48,7 @@ try {
     assert.equal(await page.isVisible('#output'), false)
     await page.click('#settings')
     await page.waitForSelector('#choices #output')
+    await page.waitForSelector('#choices #settings-vr')
     const sizes = picking ? [[320, 568], [844, 390], [390, 844], [375, 667]] : [[1280, 720]]
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })

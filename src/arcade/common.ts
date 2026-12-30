@@ -100,7 +100,12 @@ export interface Game {
     dt?: number,
   ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
+export const playSettings: Button[] = [
+  ['output', 'Audio output'], ['vr', 'Enter VR'], ['games', 'Back to games'],
+]
+
 export type Parts = {
+  openSetting: (id: string) => void
   xr?: T.WebXRManager
   book: ReturnType<typeof profiles>
   room: Link

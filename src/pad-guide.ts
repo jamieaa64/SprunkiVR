@@ -158,7 +158,7 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
   const resume = guide.querySelector<HTMLButtonElement>('#pad-resume')!
   const games = guide.querySelector<HTMLButtonElement>('#pad-games')!
   const lamps = new Map<HTMLElement, number>()
-  let previous = -1, held = 0
+  let previous = -1
   let redraw = () => {}
   native.onclick = () => { deck.select(false); redraw() }
   mapped.onclick = () => { deck.select(true); redraw() }
@@ -172,7 +172,7 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
   return {
     get open() { return guide.open },
     back,
-    show(mode: Mode, picker: boolean, layout: Layout, canLook: boolean, look: boolean) {
+    show(mode: Mode, picker: boolean, layout: Layout, canLook: boolean, look: boolean, fork: boolean) {
       title.textContent = picker ? 'Game library' : layout === 'counter' ? 'Food counter' :
         document.body.hasAttribute('data-deluxe') ? 'OC Deluxe' : titles[mode]
       games.hidden = picker
@@ -182,9 +182,14 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
         mapped.ariaPressed = String(deck.enabled)
         lamps.clear()
         previous = -1
-        held = 0
         games.style.removeProperty('--progress')
         const labels: Labels = { ...layouts[layout] }
+        if (!picker) labels.Menu ??= layout === 'blaster' ? 'Start / pause' : 'Settings'
+        if (fork) {
+          delete labels['LB/RB']
+          labels.LB = 'Left route'
+          labels.RB = 'Right route'
+        }
         if (canLook) {
           labels.R3 = 'Switch mode'
           labels.RS = look ? 'Look' : 'Cursor'
@@ -224,17 +229,14 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
       resume.autofocus = true
       guide.showModal()
     },
-    test(bits: number, x: number, y: number, rx: number, ry: number, dt: number, connection: string) {
+    progress(fraction: number) {
+      games.style.setProperty('--progress', fraction * 100 + '%')
+    },
+    test(bits: number, x: number, y: number, rx: number, ry: number, connection: string) {
       const message = deck.enabled
         ? 'WASD + mouse · A = Space · B = E · X = R · Y = F · View = Tab · Menu = Esc'
         : connection
       if (status.textContent !== message) status.textContent = message
-      // A quick tap should light up Menu without throwing away the game.
-      if (!games.hidden && (held || bits & (1 << 9))) {
-        held = bits & (1 << 9) ? held + dt : 0
-        games.style.setProperty('--progress', Math.min(100, held * 125) + '%')
-        if (held >= .8) return games.click()
-      }
       if (x || y) bits |= 1 << 17
       if (rx || ry) bits |= 1 << 18
       if (previous === bits) return

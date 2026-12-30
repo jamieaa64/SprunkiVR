@@ -1056,7 +1056,12 @@ export function library(
     shelf.replaceChildren()
     // The browser's device dialog is available on screen before entering immersive VR.
     if (settings === 'options' && !renderer.xr.isPresenting) {
-      shelf.append(output)
+      const vr = document.createElement('button')
+      vr.id = 'settings-vr'
+      vr.textContent = 'Enter VR'
+      vr.onclick = () => byId('vr').click()
+      shelf.append(output, vr)
+      if (focus === vr.id) vr.focus()
       if (focus === output.id) output.focus()
       if (__LOCAL_DEV__ && localDev) {
         const tools = document.createElement('button')

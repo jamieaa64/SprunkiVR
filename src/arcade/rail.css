@@ -1082,3 +1082,45 @@ body[data-game='rail']:has(#tools[data-travel]) :is(#game-bar, #rail-tips, #rail
     left: calc(2.3vw + var(--rail-step));
   }
 }
+
+/* Keep the route choices in their touch positions. Shoulder prompts pop up
+   with the live fork, never on the route map or the permanent driving UI. */
+body.using-pad[data-game=rail] #tools:has(#tool-line) :is(#tool-tunnel, #tool-village) {
+  position: relative;
+  animation: rail-choice .18s ease-out;
+}
+body.using-pad[data-game=rail] #tools:has(#tool-line) :is(#tool-tunnel, #tool-village)::before {
+  content: 'LB';
+  display: block;
+  position: absolute;
+  top: -1.55em;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #172d47;
+  color: white;
+  border: 2px solid white;
+  box-shadow: 0 2px 0 #12253e;
+  border-radius: 1em 1em .4em .4em;
+  padding: .17em .75em;
+  font: 800 .78em/1.1 system-ui, sans-serif;
+}
+body.using-pad[data-game=rail] #tools:has(#tool-line) #tool-village::before { content: 'RB' }
+body.using-pad[data-game=rail] #tools:has(#tool-line) :is(#tool-tunnel, #tool-village)[aria-pressed=true]::before {
+  background: #ffe266;
+  color: #162d46;
+}
+@keyframes rail-choice { from { opacity: 0; transform: translateY(12px) } }
+@media (prefers-reduced-motion: reduce) {
+  body.using-pad[data-game=rail] #tools:has(#tool-line) :is(#tool-tunnel, #tool-village) { animation: none }
+}
+body[data-game=rail]:not(.picking) #tools:has(#tool-output) {
+  max-height: calc(100dvh - var(--rail-top) - 10px);
+  overflow-y: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body[data-game=rail] #tools:has(#tool-output) button {
+  height: clamp(42px, 8vh, 68px);
+  width: clamp(122px, 15vw, 154px);
+}
+[data-game=rail] #tools #tool-games { background: #ffe266 }
+[data-game=rail] #tools #tool-vr { background: #6543d3; color: white }

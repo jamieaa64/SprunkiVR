@@ -490,6 +490,35 @@ try {
   assert.equal(await p.innerText('#tool-village'), 'Village')
   assert.ok(await p.evaluate(() => window.railSounds.includes('regen')), 'High Speed uses regenerative braking')
   await shot('fork')
+  const chooseWithPad = async (button, route) => {
+    await p.evaluate(button => {
+      window.testPad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === button })) }
+    }, button)
+    await branch(route)
+  }
+  await chooseWithPad(5, 1)
+  await chooseWithPad(4, -1)
+  await chooseWithPad(15, 1)
+  await chooseWithPad(14, -1)
+  for (const [id, key] of [['tunnel', 'LB'], ['village', 'RB']]) {
+    assert.equal(await p.locator('#tool-' + id).evaluate(b => getComputedStyle(b, '::before').content), '"' + key + '"')
+  }
+  await p.waitForTimeout(200) // Let the route prompts finish their entrance.
+  await shot('fork-pad')
+  await p.evaluate(() => { window.testPad = null })
+  await p.keyboard.press('F1')
+  await p.waitForSelector('#pad-guide[open]')
+  assert.match(await p.innerText('#pad-guide'), /Left route/)
+  await p.tap('#pad-deck')
+  await p.tap('#pad-resume')
+  await p.mouse.wheel(0, -120)
+  await branch(1)
+  await p.mouse.wheel(0, 120)
+  await branch(-1)
+  await p.keyboard.press('F1')
+  await p.tap('#pad-native')
+  await p.tap('#pad-resume')
   await p.click('#tool-village')
   await branch(1)
   await p.setViewportSize({ width: 390, height: 844 })
@@ -740,7 +769,8 @@ try {
   await p.click('#hero-J')
   await mode('walk')
   await money('£20')
-  await p.click('#vr')
+  await tool('options')
+  await tool('vr')
   await p.waitForFunction(() => window.session?.frameRate === 90 && eyes.size === 2)
   const { press } = questControls(p)
   async function xrTool(id) {

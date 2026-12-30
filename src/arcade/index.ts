@@ -195,7 +195,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet'].includes(id)
+        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
