@@ -13,6 +13,8 @@ import { hosted } from '../server/hosted.mjs'
 const pin = String(randomInt(10000, 100000))
 const env = {
   SPRUNKI_PUBLIC_HOSTS: 'games.test',
+  SPRUNKI_FIRST_SPIKE_HOST: 'railway.games.test',
+  SPRUNKI_PARTY_HOST: 'party.games.test',
   SPRUNKI_PICKER_HOST: 'dev.games.test',
   SPRUNKI_PREVIEW_REPO: 'demo/repo',
   SPRUNKI_PREVIEW_TEMPLATE: '{branch}.preview.test',
@@ -101,7 +103,7 @@ try {
   for (const host of [game, hub]) {
     await page.goto(host)
     await page.getByLabel('Enter the 5-digit PIN').waitFor()
-    assert.equal(await page.locator('button[name=branch]').count(), 0)
+    assert.equal(await page.locator('button[name=branch], nav a').count(), 0)
   }
   await page.locator('input').fill(pin)
   const play = page.getByRole('button', { name: /City Rail/ })
@@ -110,6 +112,21 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   if (process.env.ARCADE_PREVIEW)
     await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/preview-picker.png' })
+  const games = page.getByRole('navigation', { name: 'Other games' })
+  assert.deepEqual(await games.getByRole('link').evaluateAll(links => links.map(a => a.href)), [
+    'https://railway.games.test/', 'https://party.games.test/', 'https://party.games.test/play',
+  ])
+  await page.context().route(/^https:\/\/(railway|party)\.games\.test\//, route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Game</title>' }))
+  for (const link of await games.getByRole('link').all()) {
+    const opened = page.waitForEvent('popup')
+    await link.tap()
+    const tab = await opened
+    await tab.waitForLoadState()
+    assert.equal(await tab.evaluate(() => window.opener === null && !document.referrer), true)
+    assert.equal(tab.url(), await link.getAttribute('href'))
+    await tab.close()
+  }
   await play.tap()
   await page.locator('#vanilla').waitFor()
   assert.equal(page.url(), game + '/')

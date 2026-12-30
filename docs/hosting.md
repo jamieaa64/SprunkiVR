@@ -54,8 +54,12 @@ Use the [environment template](../.env.example) as a checklist. Enter values in 
 | `SPRUNKI_PICKER_HOST` | Preview, optional | Exact picker hostname such as `dev.games.example.org`. Set it on both the picker and game previews. |
 | `SPRUNKI_PREVIEW_REPO` | Preview, optional | Public GitHub repository in `owner/repo` format. |
 | `SPRUNKI_PREVIEW_TEMPLATE` | Preview, optional | Take an actual branch alias and replace the normalised branch name with `{branch}`. For example, `project-git-codex-city-rail-team.vercel.app` becomes `project-git-{branch}-team.vercel.app`. Use a hostname without `https://` or a path. |
+| `SPRUNKI_FIRST_SPIKE_HOST` | Picker branch only, optional | First Spike branch hostname, for example `railway.example.org`. Leave empty to hide it. |
+| `SPRUNKI_PARTY_HOST` | Picker branch only, optional | Party hostname, for example `party.example.org`. The TV uses `/` and phones use `/play`. |
 | `SPRUNKI_BRANCH` and `SPRUNKI_REVISION` | Other hosts with a picker | Inject the branch name and full 40-character Git SHA per build. On Vercel leave both unset to use [VERCEL_GIT_COMMIT_REF and VERCEL_GIT_COMMIT_SHA](https://vercel.com/docs/environment-variables/system-environment-variables). |
 | `SPRUNKI_LOCAL_HOST` and `SPRUNKI_LOCAL_ORIGIN` | Production, optional | A dedicated redirect hostname and an HTTPS origin on a private IPv4 address, for example `https://10.0.0.8:4443`. The redirect reveals this address to visitors. Omit both to use the URL printed by `npm run quest`. |
+
+The **Other games** links appear after picker sign-in. Use bare HTTPS hostnames without paths, credentials or query strings. Each opens in a new tab and uses its own access controls. The picker sends no pass to these games. If both hostnames are missing or invalid, the picker shows just the previews.
 
 Protected hosts serve a public `robots.txt` asking crawlers to skip every path. The PIN discourages casual access. Keep private data and secrets out of preview builds. Missing PIN or signing key returns 503 on protected hosts. Missing Redis prevents sign-in and rooms. Both PIN forms share ten tries per minute per address. The in-game keypad grants no access to the picker or local dashboard.
 

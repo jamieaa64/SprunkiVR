@@ -168,3 +168,23 @@ test('the optional headset bookmark is host-specific and cannot redirect to othe
   ])
     assert.equal((await visit({ ...settings, SPRUNKI_LOCAL_ORIGIN: dest })).status, 503)
 })
+
+test('other games use only configured HTTPS hosts and remain separate from branch tickets', async () => {
+  const config = { ...env, SPRUNKI_FIRST_SPIKE_HOST: 'steam.example', SPRUNKI_PARTY_HOST: 'games.example' }
+  const html = async settings => (await picker(settings, connect, null, fetcher)).text()
+  assert.doesNotMatch(await html(env), /Other games/)
+  const gate = await access(hub, route, null, hub, '', config)
+  assert.doesNotMatch(await gate.text(), /Other games|steam\.example|games\.example/)
+  const page = await html(config)
+  assert.match(page, /href="https:\/\/steam\.example\/"/)
+  assert.match(page, /href="https:\/\/games\.example\/play"/)
+  assert.equal(page.match(/rel="noopener noreferrer"/g).length, 3)
+  assert.doesNotMatch(page, /name="ticket"/)
+  assert.equal((await picker(config, connect, 'games.example', fetcher)).status, 409)
+  for (const bad of ['http://other.example', 'me@other.example', 'other.example/path',
+    'other.example?x', 'x.example" onclick="alert(1)', '.bad.example', 'localhost']) {
+    assert.doesNotMatch(await html({ ...env, SPRUNKI_PARTY_HOST: bad }), /Other games/)
+  }
+  const down = await picker(config, async () => { throw Error() }, null)
+  assert.match(await down.text(), /Other games/)
+})
