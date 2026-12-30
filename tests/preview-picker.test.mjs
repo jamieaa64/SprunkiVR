@@ -177,8 +177,9 @@ test('other games use only configured HTTPS hosts and remain separate from branc
   assert.doesNotMatch(await gate.text(), /Other games|steam\.example|games\.example/)
   const page = await html(config)
   assert.match(page, /href="https:\/\/steam\.example\/"/)
-  assert.match(page, /href="https:\/\/games\.example\/play"/)
-  assert.equal(page.match(/rel="noopener noreferrer"/g).length, 3)
+  assert.match(page, /href="https:\/\/games\.example\/"/)
+  assert.doesNotMatch(page, /Join on phone|games\.example\/play/)
+  assert.equal(page.match(/rel="noopener noreferrer"/g).length, 2)
   assert.doesNotMatch(page, /name="ticket"/)
   assert.equal((await picker(config, connect, 'games.example', fetcher)).status, 409)
   for (const bad of ['http://other.example', 'me@other.example', 'other.example/path',

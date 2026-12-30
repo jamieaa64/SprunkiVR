@@ -114,7 +114,7 @@ try {
     await page.screenshot({ path: process.env.ARCADE_PREVIEW + '/preview-picker.png' })
   const games = page.getByRole('navigation', { name: 'Other games' })
   assert.deepEqual(await games.getByRole('link').evaluateAll(links => links.map(a => a.href)), [
-    'https://railway.games.test/', 'https://party.games.test/', 'https://party.games.test/play',
+    'https://railway.games.test/', 'https://party.games.test/',
   ])
   await page.context().route(/^https:\/\/(railway|party)\.games\.test\//, route =>
     route.fulfill({ contentType: 'text/html', body: '<title>Game</title>' }))
