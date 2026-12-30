@@ -118,7 +118,7 @@ export function padUI() {
   }
   // Only the selected target gets a button prompt. The short entry tip
   // fades away and stays gone until the player enters a different activity.
-  function draw(tip: string, show: boolean, held: boolean, center: boolean) {
+  function draw(tip: string, show: boolean, held: boolean, center: boolean, mouse = false) {
     const hide = !tip && !center
     if (hide && overlay.hidden) return
     if (hide !== overlay.hidden) overlay.hidden = hide
@@ -137,7 +137,8 @@ export function padUI() {
           { duration: 3200, fill: 'forwards' })
       }
     }
-    if (cursor.hidden !== (!show && !center)) cursor.hidden = !show && !center
+    const hideCursor = !center && (!show || mouse)
+    if (cursor.hidden !== hideCursor) cursor.hidden = hideCursor
     if (!cursor.hidden) {
       cursor.classList.toggle('held', held)
       cursor.classList.toggle('center', center)
@@ -155,6 +156,11 @@ export function padUI() {
   return {
     focus, mark, navigate, activate, hit, move, draw, scroll,
     get x() { return x }, get y() { return y },
+    followMouse(clientX: number, clientY: number) {
+      mark()
+      x = clientX
+      y = clientY
+    },
     scope(dialog: HTMLDialogElement | null) {
       root = dialog ?? document.body
       mark()

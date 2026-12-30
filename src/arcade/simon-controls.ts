@@ -118,7 +118,7 @@ export function showControls(
     if (!input.value.trim()) return
     if (submit(input.value)) input.value = ''
     paint()
-    if (!immersive && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
+    if (!immersive && !document.body.classList.contains('deck-mode') && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
   }
   form.onsubmit = (event) => {
     event.preventDefault()
@@ -460,7 +460,7 @@ export function showControls(
       review.reset()
       panel.dataset.star = star
       find('label').textContent = names[star]
-      if (!immersive && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
+      if (!immersive && !document.body.classList.contains('deck-mode') && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
     }
     paint()
   }

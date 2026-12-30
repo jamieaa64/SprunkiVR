@@ -101,6 +101,7 @@ try {
   await set([2], [.8, 0])
   await wait('#pad-guide [data-input="2"].lit')
   assert.equal(await p.locator('.pad-tags .lit').count(), 2)
+  assert.match(await p.innerText('#pad-status'), /Standard gamepad connected/)
   await shot('guide')
   await set()
   await press(1)

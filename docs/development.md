@@ -128,7 +128,7 @@ Run `npm test` for the Node tests and `npm run build` for TypeScript and the com
 | --- | --- |
 | Picker, drag and drop, timing or simulated hands | `npm run test:browser` and `npm run test:browser -- --standalone` |
 | Profiles, settings or sound output | `npm run test:settings` and `npm run test:audio` |
-| Standard gamepads and mouse look | `npm run test:gamepad` runs Chrome with simulated gamepad input and touch enabled. Check button labels, stick drift, audio and reconnect on the actual laptop as well. |
+| Standard gamepads and mouse look | `npm run test:gamepad` runs Chrome with simulated standard gamepad input, then the Steam Deck WASD and mouse layout with touch enabled and no gamepad devices. Check button labels, stick drift, audio and reconnect on the actual laptop as well. |
 | Touch controls or switching games | `npm run test:touch`, `npm run test:arcade` and `npm run test:round-end` |
 | Cast or choreography | `npm run test:packs`, `npm run test:dino` and `npm run test:simon` |
 | Arcade rules or interiors | Choose `npm run test:blaster`, `npm run test:rescue`, `npm run test:city`, `npm run test:bakery` or `npm run test:pizza` |

@@ -6,7 +6,7 @@
   width: min(980px, 94vw, 180dvh);
   max-width: 96vw;
   max-height: 94dvh;
-  padding: 1.4em 1.7em;
+  padding: 1em 1.7em;
   color: #fffdf5;
   font-size: clamp(12px, min(1.72vw, 3.2dvh), 19px);
   text-align: center;
@@ -18,12 +18,24 @@
   box-shadow: inset 0 4px #ffffff35, 0 7px #141935, 0 28px 58px #130e374d;
 }
 #pad-guide::backdrop { background: #171433aa; backdrop-filter: blur(5px) }
-.pad-kicker {
-  font-size: .76em;
-  text-transform: uppercase;
-  letter-spacing: .18em;
-  color: #91f6e7;
+.pad-layout {
+  display: inline-flex;
+  gap: .25em;
+  padding: .25em;
+  margin-bottom: .45em;
+  background: #17173e;
+  border-radius: 2em;
 }
+.pad-layout button {
+  font-size: .85em;
+  border: none;
+  box-shadow: none;
+  height: auto;
+  padding: .5em .85em;
+  background: transparent;
+  color: #fff;
+}
+.pad-layout button[aria-pressed=true] { background: #91f6e7; color: var(--ink) }
 #pad-title {
   font-size: 2.2em;
   margin: 0 auto .3em;
@@ -77,3 +89,11 @@
   .pad-map { grid-template-columns: 1fr 1fr; gap: .45em; align-items: start }
   .pad-map svg { grid-area: 1 / 1 / 2 / span 2; width: min(65%, 36dvh); margin: auto }
 }
+
+/* Rearrange the same live controls around the handheld screen. Both the
+   right pad and the right stick emit mouse movement in Steam's template. */
+#pad-guide:not(.deck) .handheld, #pad-guide.deck .xbox { display: none }
+.deck .pad-left { transform: translate(94px, 155px) scale(.64) }
+.deck .pad-right { transform: translate(406px, 155px) scale(.64) }
+.deck .pad-arrows { transform: translate(43px, 129px) scale(.62) translate(-191px, -212px) }
+.deck .pad-face { transform: translate(456px, 129px) scale(.54) translate(-380px, -141px) }

@@ -29,7 +29,7 @@
     "test:hosts": "node tests/preview-pin.mjs && node tests/preview-browser.mjs && node tests/hostnames.mjs",
     "test:settings": "node tests/launcher-settings.mjs",
     "test:audio": "node tests/audio-output.mjs",
-    "test:gamepad": "node tests/gamepad.mjs",
+    "test:gamepad": "node tests/gamepad.mjs && node tests/deck.mjs",
     "test:touch": "node tests/touch-arcade.mjs",
     "test:blaster": "node tests/blaster.mjs",
     "test:arcade": "node tests/arcade-browser.mjs",

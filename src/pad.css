@@ -136,3 +136,7 @@ body.using-pad #move-stick,
 body.using-pad[data-game=hop]:has(#pad-cursor[hidden]) #tools :is(#tool-left, #tool-right, #tool-jump) {
   visibility: hidden;
 }
+
+body:not(.picking) #controller-settings { display: none }
+.picking #sound:has(+ #controller-settings) { margin-right: 0 }
+.picking #controller-settings { margin-right: auto; background: #91f6e7 }

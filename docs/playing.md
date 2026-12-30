@@ -4,11 +4,11 @@ The launcher supports standard gamepads, mouse, keyboard, touch and WebXR. The s
 
 ## Xbox controller on a touchscreen laptop
 
-Plug in the controller, open the game in Chrome and tap the page once for sound. Press the D-pad to bring up the Xbox prompts. Use **A** to select and **B** to go back. In menus, move with the left stick or D-pad, cycle with **LB / RB**, or steer the cursor with the right stick. Use **LT / RT** to scroll long lists. Press **View** (the two squares) or **F1** for a controller diagram showing the current game. Try the sticks and buttons to see what they do. Press **View** or **B** to go back. To return to Games, hold **Menu** (the three lines) while the diagram is open. Solo play pauses while you look. A multiplayer room continues.
+Connect your Xbox controller using a USB data cable or pair a Bluetooth model in Chromebook settings. Open the game in Chrome and tap the page once for sound. Press the D-pad to bring up the Xbox prompts. To check the connection, tap the mint controller beside the speaker in Games and choose **Xbox · Gamepad**. Press a button. Look for **Standard gamepad connected** and a matching light on the drawing. This works directly with a standard controller exposed by Chrome. Use **A** to select and **B** to go back. In menus, move with the left stick or D-pad, cycle with **LB / RB**, or steer the cursor with the right stick. Use **LT / RT** to scroll long lists. Press **View** (the two squares) or **F1** for a controller diagram showing the current game. Try the sticks and buttons to see what they do. Press **View** or **B** to go back. To return to Games, hold **Menu** (the three lines) while the diagram is open. Solo play pauses while you look. A multiplayer room continues.
 
 For a room code, open **Join Server** with the controller to use the on-screen keypad. Open it by touch or mouse if you want to paste a code.
 
-**Cursor** lets you point at buttons and objects. Hold **RT** while moving the right stick to drag. **Look** puts the aim in the centre and moves the camera instead. Click the right stick (**R3**) to switch where the camera can move. On a mouse, click the Cursor / Look switch or press **K**. Press **Esc** to release the mouse. The switch stays out of games with a fixed camera.
+**Cursor** lets you point at buttons and objects. Hold **RT** while moving the right stick to drag. **Look** puts the aim in the centre and moves the camera instead. Click the right stick (**R3**) to switch where the camera can move. On a mouse, click the Cursor / Look switch, press **K** or right-click the scene. On the City building board a regular right-click still cancels the current tool. Press **Esc** to release the mouse. The switch stays out of games with a fixed camera.
 
 | Game | Controls |
 | --- | --- |
@@ -23,6 +23,18 @@ For a room code, open **Join Server** with the controller to use the on-screen k
 | Bakery and Pizza | Use the cursor and **A** to choose tools. Hold **RT** to draw, carry or cut. **B** leaves the counter. |
 
 You can switch to touch, mouse or keyboard at any time. Release the sticks and buttons before switching back. A Steam controller can use the same layout if Chrome reports it as a standard gamepad. A mouse and keyboard mapping uses those controls instead. The game uses one standard controller per browser. Use touch or keyboard for browser permission prompts, fullscreen if required, and free-text searches. VR hand and headset tracking still need a headset.
+
+## Steam Deck in Chrome
+
+With Steam Input set to **Keyboard (WASD) and Mouse**, tap the mint controller beside the speaker in Games. Choose **Steam Deck · WASD**. Move a stick or hold a button to see what Chrome sends on the handheld screen. Tap **Back** to play. Your browser remembers the choice when storage is available.
+
+- The left stick sends **WASD**. The D-pad sends arrow keys. Click the left stick for **Shift**.
+- The right stick and right trackpad both move the mouse. **LT** (right click) switches between cursor and look over the scene where the camera can move. **RT** (left click) clicks, holds or drags. In City, **B** cancels the current tool.
+- **A**, **B**, **X** and **Y** send **Space**, **E**, **R** and **F**. The game uses the same actions shown on the controller guide. Click into a text field to type normally.
+- The bumpers send scroll wheel events. Over the scene they zoom in Chess and City or cycle tools in games such as Rail. In Rail the top and right of the left trackpad send **1** for the horn and **2** for the camera.
+- **View** (Tab) opens or closes the guide. **Menu** (Esc) opens settings or pauses where supported. Hold it in the guide to return to Games.
+
+For a Steam Input gamepad layout or a connected Xbox pad, choose **Xbox · Gamepad** again. This restores ordinary keyboard shortcuts and listens for a standard controller.
 
 ## Players and local saves
 

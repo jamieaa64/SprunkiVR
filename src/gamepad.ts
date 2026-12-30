@@ -1,4 +1,5 @@
 import './pad.css'
+import { deckInput } from './deck-input'
 import { padGuide, type Layout } from './pad-guide'
 import { padUI } from './pad-ui'
 import type { arcade } from './arcade'
@@ -20,7 +21,27 @@ const click = (id: string) => document.getElementById(id)?.click()
 export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typeof arcade>,
   menu: ReturnType<typeof library>, view: ReturnType<typeof viewpoint>, pointer: Pointer) {
   const ui = padUI()
-  const guide = padGuide()
+  let immersive = false
+  const deck = deckInput(
+    () => immersive || suspended || document.hidden,
+    () => !!document.querySelector('#pad-guide[open]') || layout === 'rail' && !menu.open && !dialog,
+  )
+  const guide = padGuide({
+    get enabled() { return deck.enabled },
+    select(on) {
+      if (on === deck.enabled) return
+      reset()
+      deck.select(on)
+      neutral = false
+    },
+  })
+  const openGuide = document.createElement('button')
+  openGuide.id = 'controller-settings'
+  openGuide.title = 'Controller settings'
+  openGuide.setAttribute('aria-label', openGuide.title)
+  openGuide.innerHTML = '<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M5 5h16q3 0 3 4v7q0 3-3 3h-3l-3-3h-4l-3 3H5q-3 0-3-3V9q0-4 3-4Z"/><path d="M6 11h5M8.5 8.5v5M17 12v.1M20 9v.1"/></svg>'
+  openGuide.onclick = () => showGuide()
+  document.getElementById('sound')!.after(openGuide)
   let layout: Layout = 'menu', tip = '', hideModeAt = 0
   function showGuide() {
     if (document.querySelector('dialog[open]')) return
@@ -36,7 +57,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   const shortcut = document.createElement('kbd')
   modeButton.append(shortcut, 'Cursor', document.createElement('span'), 'Look')
   modeButton.setAttribute('aria-label', 'Switch between cursor and look')
-  modeButton.title = 'Press the right stick or K to switch between cursor and look'
+  modeButton.title = 'Switch between cursor and look with K or a right stick click'
   document.body.append(modeButton)
 
   let enabled = true, active = false, suspended = false, neutral = false, interacting = false
@@ -63,7 +84,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     document.body.classList.toggle('using-pad', on)
     document.dispatchEvent(new Event('padchange'))
     if (on) {
-      unlock()
+      if (!deck.enabled) unlock()
       hideModeAt = performance.now() + 3200
     } else {
       previous = repeated = 0
@@ -73,7 +94,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     }
   }
   function reset() {
-    neutral = true
+    deck.clear()
+    neutral = !deck.enabled
     repeated = previous = 0
     motion.x = motion.z = 0
     motion.fire = false
@@ -84,16 +106,28 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   window.addEventListener('blur', () => { suspended = true; reset() })
   window.addEventListener('focus', () => { suspended = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset() })
-  window.addEventListener('gamepaddisconnected', reset)
+  window.addEventListener('gamepaddisconnected', () => { if (!deck.enabled) reset() })
   function nativeInput() {
     if (active) {
-      neutral = interacting
+      neutral = !deck.enabled && interacting
       usingPad(false)
     }
   }
-  window.addEventListener('pointerdown', nativeInput, true)
+  function pointerInput(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && deck.enabled) {
+      if (!locked() && !guide.open) {
+        ui.followMouse(e.clientX, e.clientY)
+        cursor = true
+        square = false
+      }
+      return
+    }
+    if (e.pointerType !== 'mouse') deck.clear()
+    nativeInput()
+  }
+  window.addEventListener('pointerdown', pointerInput, true)
   window.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) nativeInput()
+    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) pointerInput(e)
   }, true)
   function camera(dx: number, dy: number) {
     if (games.active) games.look(dx, dy)
@@ -106,6 +140,36 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     // unsupported embeds the ordinary mouse and drag controls stay intact.
     canvas.requestPointerLock?.()?.catch(() => {})
   }
+  // Steam's left trigger is a secondary mouse click. Leave City's existing
+  // right-click cancel intact for ordinary mouse users on the building board.
+  function secondaryLook() {
+    return !immersive && canLook && !menu.open && !document.querySelector('dialog[open]') &&
+      (locked() || deck.enabled || layout !== 'city')
+  }
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 2 && !(e.buttons & 1) && secondaryLook()) {
+      e.preventDefault()
+      mouseMode()
+    }
+  })
+  canvas.addEventListener('contextmenu', e => {
+    if (e.pointerType === 'touch' || !secondaryLook()) return
+    e.preventDefault()
+    e.stopPropagation()
+  })
+  canvas.addEventListener('wheel', e => {
+    if (!deck.enabled || immersive || e.ctrlKey || !e.deltaY || menu.open ||
+      document.querySelector('dialog[open]') || games.counter) return
+    if (layout === 'city' || layout === 'chess') {
+      e.preventDefault()
+      e.stopPropagation()
+      games.magnify(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+    } else if (layout !== 'menu' && layout !== 'simon' && layout !== 'depot') {
+      e.preventDefault()
+      usingPad(true)
+      ui.navigate(0, 0, Math.sign(e.deltaY), true)
+    }
+  }, { passive: false })
   function toggleLook() {
     if (heldBy !== undefined) return
     look = !look
@@ -113,7 +177,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     cursor = !look
     ui.mark()
   }
-  modeButton.onclick = () => active ? toggleLook() : mouseMode()
+  modeButton.onclick = () => active && !deck.enabled ? toggleLook() : mouseMode()
   window.addEventListener('keydown', e => {
     nativeInput()
     if (e.code === 'F1' && !e.repeat) {
@@ -129,38 +193,50 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     if (locked() && canLook) camera(e.movementX * 0.003, e.movementY * 0.003)
   })
 
+  let connection = 'Press a controller button to connect.'
   function read() {
     if (!enabled) return
     try {
-      return navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
+      const pads = navigator.getGamepads?.()
+      const pad = pads?.find(p => p?.connected && p.mapping === 'standard')
+      connection = pad ? 'Standard gamepad connected · Try the buttons and sticks.' :
+        !pads ? 'Gamepad access unavailable in this browser.' :
+        pads.some(p => p?.connected) ? 'Controller detected without a standard mapping.' :
+          'No gamepad detected yet · Press a controller button.'
+      return pad
     } catch {
+      connection = 'Gamepad access blocked by the browser.'
       enabled = false
     }
   }
   function frame(dt: number, xr: boolean) {
     motion.x = motion.z = 0
     motion.fire = false
+    immersive = xr
     if (xr || suspended || document.hidden) {
       if (xr && guide.open) guide.back()
       if (active || locked()) reset()
       if (!modeButton.hidden) modeButton.hidden = true
       return
     }
-    const pad = read()
-    let bits = 0
+    const mapped = deck.enabled
+    const pad = mapped ? undefined : read()
+    const taps = deck.taps
+    let bits = deck.read()
     pad?.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) bits |= 1 << i })
-    const x = axis(pad?.axes[0]), z = axis(pad?.axes[1])
+    const down = (i: number) => !!(bits & (1 << i))
+    const x = mapped ? Number(down(21)) - Number(down(20)) : axis(pad?.axes[0])
+    const z = mapped ? Number(down(23)) - Number(down(22)) : axis(pad?.axes[1])
     const rx = axis(pad?.axes[2]), ry = axis(pad?.axes[3])
     interacting = !!(bits || x || z || rx || ry)
-    if (!pad && active) reset()
+    if (!mapped && !pad && active) reset()
     if (!interacting) neutral = false
     if (interacting && !neutral) usingPad(true)
-    const before = previous
-    const down = (i: number) => !!(bits & (1 << i))
+    const before = previous & ~taps
     const press = (i: number) => down(i) && !(before & (1 << i))
     previous = bits
     if (guide.open) {
-      guide.test(active ? bits : 0, x, z, rx, ry, dt)
+      guide.test((active ? bits : 0) | deck.lights, x, z, rx, ry, dt, connection)
       if (active && (press(8) || press(1))) guide.back()
       return
     }
@@ -191,11 +267,12 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       if (panel || games.counter || choices) unlock()
     }
     if (!modal) canLook = !choices && !games.counter && (stage || rail || city || chess)
+    if (mapped) look = locked()
     const aiming = active ? look : locked()
     const hideButton = !!modal || !canLook || (!canvas.requestPointerLock && !active)
     if (modeButton.hidden !== hideButton) modeButton.hidden = hideButton
     if (!modeButton.hidden) {
-      const key = active ? 'R3' : 'K'
+      const key = mapped ? 'LT' : active ? 'R3' : 'K'
       if (shortcut.textContent !== key) shortcut.textContent = key
       if (modeButton.ariaPressed !== String(aiming)) {
         modeButton.ariaPressed = String(aiming)
@@ -246,7 +323,11 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     }
     if (heldBy !== undefined && !down(heldBy)) release(false)
     if (press(8) && !dialog) return showGuide()
-    if (press(1)) {
+    if (mapped && press(9) && (locked() || panel)) {
+      if (locked()) return unlock()
+      if (menu.open && !dialog) return menu.padBack()
+    }
+    if (press(1) || mapped && dialog && press(9)) {
       if (heldBy !== undefined) return release(true)
       ui.mark()
       if (dialog) {
@@ -271,6 +352,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const cycle = table && !choices ? 0 : shoulders
     const repeat = cycle * 10 + horizontal * 3 + vertical
     repeatIn -= dt
+    // Distinct D-pad and stick taps can arrive without an intervening idle frame.
+    if (taps & ((15 << 12) | (15 << 20))) repeated = 0
     if (repeat && heldBy === undefined && (repeat !== repeated || repeatIn <= 0)) {
       repeatIn = repeat === repeated ? 0.13 : 0.38
       cursor = false
@@ -317,7 +400,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     px = center ? innerWidth / 2 : ui.x
     py = center ? innerHeight / 2 : ui.y
     const overScene = !panel && !choices && (center || pointing && ui.hit() === canvas)
-    if (!run && (heldBy !== undefined || overScene)) {
+    if (!run && (heldBy !== undefined || overScene && !mapped)) {
       if (heldBy !== undefined || rx || ry || x || z || !hovering || center) pointer.move(px, py)
       hovering = true
     } else if (hovering) {
@@ -341,8 +424,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       } else if (!choices && rail) {
         if (press(2)) games.command('doors')
         if (press(3)) games.command('pilot')
-        if (press(6)) games.command('horn')
-        if (press(7) && look) games.command('view')
+        if (press(6) || mapped && press(24)) games.command('horn')
+        if (press(7) && look || mapped && press(25)) games.command('view')
         if (press(10)) games.command('jump')
       } else if (!choices && stage) {
         if (press(2)) click('mix')
@@ -371,7 +454,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     }
     if (run) motion.x = run
 
-    ui.draw(dialog ? 'B Back' : tip, pointing, heldBy !== undefined, center)
+    ui.draw(dialog ? 'B Back' : tip, pointing, heldBy !== undefined, center, mapped)
   }
   return { frame, locked, showGuide, get reading() { return guide.open } }
 }

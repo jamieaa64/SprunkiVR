@@ -14,7 +14,7 @@ export function spelling(
   panel.append(pads)
   const touch = matchMedia('(any-pointer: coarse)')
   function layout() {
-    const split = navigator.maxTouchPoints > 0 || touch.matches || document.body.classList.contains('using-pad')
+    const split = navigator.maxTouchPoints > 0 || touch.matches || document.body.matches('.using-pad, .deck-mode')
     const mode = split ? 'none' : 'text'
     if (input.inputMode !== mode && document.activeElement === input) input.blur()
     input.inputMode = mode
