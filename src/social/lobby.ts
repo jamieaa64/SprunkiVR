@@ -18,8 +18,7 @@ const cream = '#fffdf5',
   sunny = '#ffe266',
   pink = '#ffaea8'
 
-// The desktop and headset use the same controls and coordinates, including
-// an alphabet for input without a hardware or virtual keyboard.
+// Headsets use the card keyboard. On a screen the room code uses native text editing.
 export function lobby(
   book: SaveBook,
   room: Link,
@@ -36,6 +35,7 @@ export function lobby(
     value = ''
   const secret = 'SPRUNKIDEV'
   let prefix = ''
+  const validCode = (code: string) => /^[2-9A-HJ-NP-Z]{6}$/.test(code)
   const key = (letter: string) => {
     if (!edit) return
     if (letter === 'Backspace') {
@@ -47,7 +47,7 @@ export function lobby(
         book.rename(value)
         edit = ''
       }
-      if (edit === 'join' && multiplayer() && /^[2-9A-HJ-NP-Z]{6}$/.test(value)) {
+      if (edit === 'join' && multiplayer() && validCode(value)) {
         edit = ''
         unlock()
         room.open(book.current.name, value)
@@ -223,7 +223,39 @@ export function lobby(
     return items
   }
   const panel = document.getElementById('social')!
-  function render() {
+  function joinForm() {
+    // Leave the field in place when the phone keyboard resizes the viewport.
+    if (panel.querySelector('form')) return
+    const form = document.createElement('form')
+    form.innerHTML = `
+      <label for="entry">Enter or paste the private code</label>
+      <input id="entry" type="text" autocomplete="off" autocorrect="off"
+        autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+        placeholder="6 characters" aria-describedby="code-hint">
+      <small id="code-hint">Use letters A–Z except I and O, and numbers 2–9.</small>
+      <button type="submit" id="submit-entry">Request to join</button>
+      <button type="button" id="cancel-entry">Back</button>`
+    const field = form.querySelector('input')!
+    const submit = form.querySelector('button')!
+    field.value = value
+    function check() {
+      const code = field.value.trim().toUpperCase()
+      submit.disabled = !validCode(code)
+      value = submit.disabled ? '' : code
+    }
+    check()
+    field.oninput = check
+    form.onsubmit = event => {
+      event.preventDefault()
+      check()
+      if (!submit.disabled) key('Enter')
+    }
+    form.querySelector<HTMLButtonElement>('#cancel-entry')!.onclick = () => key('Escape')
+    panel.replaceChildren(form)
+    field.focus()
+  }
+  function render(immersive: boolean) {
+    if (edit === 'join' && !immersive) return joinForm()
     panel.replaceChildren()
     for (const item of cards()) {
       const el = document.createElement(item.action ? 'button' : 'div')
@@ -250,9 +282,10 @@ export function lobby(
     key,
     close() {
       edit = value = prefix = ''
+      panel.replaceChildren()
     },
     get editing() {
-      return !!edit
+      return edit
     },
   }
 }

@@ -282,7 +282,6 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
-    <div id="rail-partner" hidden></div>
     <div id="rail-goal" hidden><strong></strong><span></span><progress aria-label="Savings"></progress></div>
     <div id="rail-rank" hidden>
       <svg viewBox="0 0 32 38" aria-hidden="true">
@@ -315,7 +314,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     <div id="rail-aim" hidden></div>`
   el.append(diagram, departures, tablet)
   document.body.append(el)
-  const partner = el.querySelector<HTMLElement>('#rail-partner')!
+  const partner = document.createElement('span')
+  partner.id = 'rail-partner'
+  partner.hidden = true
+  if (role) document.getElementById('game-bar')!.append(partner)
   const savings = el.querySelector<HTMLElement>('#rail-goal')!
   const funds = savings.querySelector('progress')!
   const badge = el.querySelector<HTMLElement>('#rail-rank')!
@@ -506,6 +508,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     close() {
       settings.remove()
       fold.remove()
+      partner.remove()
       el.remove()
     },
   }

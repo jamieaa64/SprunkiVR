@@ -51,6 +51,9 @@ export function visitor(cars = () => coaches.length) {
     pose(): Pose { return [p.x, p.z, yaw, role, wave > 0] },
     platform,
     passage() { place(passageX + 0.52, 10.45, 'walk') },
+    meet(x: number, z: number) {
+      place(x, z, 'walk')
+    },
     rejoin() { place(0, 1.04, 'walk') },
     handover() { place(0, 0.42, 'walk') },
     input(heading: number, x: number, z: number, power: number) {

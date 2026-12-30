@@ -692,16 +692,18 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 #rail-hud[data-mode='hall'] #rail-speed { display: none }
 
 #rail-partner {
-  position: absolute;
-  right: calc(var(--rail-edge) + var(--rail-step));
-  top: calc(var(--rail-top) + var(--rail-step) + 5px);
-  border-radius: 10px;
-  background: #162d46ed;
   color: #ffde84;
-  font-size: clamp(13px, 1.2vw, 17px);
-  padding: 6px 11px;
+  font-size: clamp(11px, 1vw, 15px);
+  line-height: 1.12;
 }
-#rail-hud:not([data-menu='']) #rail-partner { display: none }
+body:has(#rail-hud:not([data-menu=''])) #rail-partner { display: none }
+@media (min-width: 900px) and (min-height: 581px) {
+  #game-bar:has(#rail-partner) #rail-partner { grid-area: 1 / 2; align-self: center; margin-left: 12px }
+  #game-bar:has(#rail-partner) #score { grid-column: 1 / -1 }
+}
+@media (max-width: 899px), (max-height: 580px) {
+  body:has(#rail-hud[data-menu='']) #game-bar:has(#rail-partner:not([hidden])) #game-title { display: none }
+}
 [data-game='rail'] #tool-wave[aria-pressed=true] { background: #75ebce }
 
 /* Short screens have space beside the exit, but little above it. */
@@ -1011,3 +1013,27 @@ body:has(#tool-inspector) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-e
 }
 #rail-stub.penalty { color: #b03830 }
 body:not(:has(#tool-inspector)) #rail-stub { display: none }
+
+/* Keep the question and both answers together, above map and cab controls. */
+body[data-game='rail']:not(.picking) #tools[data-travel] {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 430px);
+  max-width: none;
+  padding: 18px 12px;
+  gap: 12px;
+  border-radius: 20px;
+  background: #162d46;
+  box-shadow: 0 8px 32px #0b223577;
+  z-index: 4;
+  pointer-events: auto;
+}
+#tools[data-travel]::before {
+  content: attr(data-travel);
+  flex-basis: 100%;
+  text-align: center;
+  color: white;
+  font-size: clamp(17px, 3.8vw, 21px);
+}
+#tools[data-travel] #tool-travelYes, #tools #tool-meet { background: #75ebce }
+body[data-game='rail']:has(#tools[data-travel]) :is(#game-bar, #rail-tips, #rail-tablet) { display: none }

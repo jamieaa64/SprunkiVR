@@ -12,8 +12,9 @@ export const railActions = [
   'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
-  'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
+  'meet', 'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
 ]
+const travelKeys = [...destinations, 'lift', 'transfer', 'walkway', 'rejoin', 'finishRide']
 const stages = ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready',
   'reopening', 'running', 'docking', 'arrived', 'leaving']
 const number = (v, min, max) => Number.isFinite(v) && v >= min && v <= max
@@ -57,6 +58,10 @@ function stock(a, active, paint, route) {
 }
 
 export function railMessage(kind, a, host) {
+  if (kind === 'travel') {
+    if (!vector(a, 3) || !index(a[0], 1000000) || !travelKeys.includes(a[1])) return false
+    return host ? ['ask', 'wait', 'done', 'cancel'].includes(a[2]) : ['yes', 'no'].includes(a[2])
+  }
   if (typeof kind === 'string' && kind.startsWith('hall')) return hallMessage(kind, a, host)
   if (host) {
     const career = vector(a, 12)

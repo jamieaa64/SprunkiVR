@@ -944,6 +944,42 @@ h2 {
 #social button {
   box-shadow: 0 0.65cqw var(--ink);
 }
+#social input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#room-code {
+  -webkit-user-select: all;
+  user-select: all;
+  cursor: text;
+}
+#social > form {
+  inset: 4% 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 2cqw;
+  padding: 3cqw 1cqw;
+  background: #fffdf5;
+  font-size: 4.5cqw;
+}
+#social form input, #social form button {
+  width: 76cqw;
+  min-height: max(44px, 9cqw);
+  border: .55cqw solid var(--ink);
+  border-radius: 3cqw;
+  color: var(--ink);
+  background: #ffe266;
+  font: inherit;
+}
+#social form input {
+  font-size: max(18px, 5cqw);
+  text-transform: uppercase;
+  text-align: center;
+  background: #85edc1;
+}
+#social form small { font-size: max(12px, 3cqw) }
+#social form button:disabled { background: #ecebe4; box-shadow: none; cursor: default }
+#social #cancel-entry { background: #ffaea8; width: 36cqw }
 #social button:active {
   transform: translateY(0.4cqw);
 }

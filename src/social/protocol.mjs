@@ -202,7 +202,7 @@ export function receiver(sender, clock = () => performance.now()) {
       return null
     }
     const motion =
-      (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction') ||
+      (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction' && m.kind !== 'travel') ||
       m.type === 'walkers' ||
       m.type === 'motion'
     if (!motion && !actions(now)) {

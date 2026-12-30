@@ -116,3 +116,21 @@ export function passengerLevel(distance) {
   const t = Math.min(1, Math.max(0, (1.95 - distance) / 1.45))
   return 0.78 * t * t * (3 - 2 * t)
 }
+
+// Coordinates here move with the train. Aim for a clear spot in the same
+// coach, never a gangway, doorway, bench or the gap beside the platform.
+export function nearRider(target, cars, central, below, shops) {
+  const { x, z } = target
+  if (!Number.isFinite(x) || !Number.isFinite(z) || atDoor(target) || onSteps(target)) return
+  if (onPlatform(target)) {
+    for (const [dx, dz] of [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0]]) {
+      const p = { x: x + dx, z: z + dz }
+      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops)) return p
+    }
+    return
+  }
+  if (coachAt(z) >= cars) return
+  const door = doorZ(z)
+  const aisle = Math.min(door + 3.1, Math.max(door - 1.5, z + (z > door ? -0.9 : 0.9)))
+  if (walkable(0, aisle, false, false, false, cars)) return { x: 0, z: aisle }
+}

@@ -166,6 +166,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       next.every(([, label, on], i) => label === actions[i][1] && on === actions[i][2])
     )
       return
+    if (mode === 'rail' && next.some(([id]) => id === 'travelNo')) strip.dataset.travel = text
+    else delete strip.dataset.travel
     actions = next
     xp.hidden = !game.xpProgress
     if (game.xpProgress) xp.value = game.xpProgress()
@@ -187,7 +189,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
+        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -350,6 +352,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       lastScore = lastLedger = ''
       ledger.hidden = xp.hidden = true
       delete strip.dataset.kit
+      delete strip.dataset.travel
     }
     pickingGear = false
     table.visible = ui.visible = false
