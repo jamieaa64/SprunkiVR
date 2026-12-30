@@ -1482,3 +1482,8 @@ body[data-game='dino'] #names.full .name {
   .shelf:has(#explain:not([hidden])) { margin-top: 3vh; width: min(85dvh, 75vw); }
   #explain:not([hidden]) { font-size: 3.5cqw; }
 }
+
+#choices.heroes:has(#rail-route) { grid-template-rows: auto 1fr auto }
+#choices.heroes:has(#rail-route) img { max-height: 23cqw }
+#choices.heroes #rail-route { grid-column: 1 / -1; padding: 1.4cqw; background: #fffdf5 }
+#choices.heroes #rail-route[aria-pressed=true] { background: #84edbf }
