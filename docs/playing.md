@@ -179,7 +179,9 @@ Simon Says words stay on this device. The Cheat tools keypad sends the PIN to th
 
 ## Sprunki Rail
 
-**Open route.** In solo play, choose **Open route** before choosing a character. Pick a route JSON file such as [Brook Valley](example.rail.json). Choose **Ride** for a window seat with automatic driving or **Drive** for the cab. Tap **Power** to accelerate, **Drive** to coast and **Brake** to stop. Switch views with the camera button. At rest, choose **Reverse** and then **Ride** or **Power** to return. Use **Games** to leave. **Free Play** clears the route selection and opens the usual railway. Choose your file on screen before entering VR. See the [route format](rail-route.md) for details.
+**Open route.** In solo play, choose **Open route** before choosing a character. Pick a route JSON file such as [Brook Valley](example.rail.json). Choose **Ride** for a window seat with automatic driving or **Drive** for the cab. Tap a passenger to say hello. The little map shows your position and direction outside, on the coach wall and in the cab. Tap it or press **L** to enlarge it, then tap again to shrink it.
+
+Drag the gold lever in the cab or tap **Power** to accelerate, **Drive** to coast and **Brake** to stop. Try the horn and lights. Stop before opening the doors and close them before moving off. Switch views with the camera button. At rest, choose **Reverse** and then **Ride** or **Power** to return. Use **Games** to leave. **Free Play** clears the route selection and opens the usual railway. Choose your file on screen before entering VR. See the [route format](rail-route.md) for details.
 
 Choose **Play as J** or **Play as E**. Use an exterior camera to see your own avatar.
 

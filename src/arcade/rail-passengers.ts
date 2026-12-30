@@ -27,6 +27,16 @@ type Rider = {
   partner?: Rider
 }
 
+export function passengerFigure(root: T.Group, pack: Parts['pack'], index: number) {
+  const card = pack.cards[index]
+  const body = group(root)
+  body.add(pack.figure(index))
+  const size = new T.Box3().setFromObject(body).getSize(vec())
+  body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
+  passengerDetail(root, body, pack)
+  return crowdGestures(body, card.color, card.id)
+}
+
 export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], gaze: T.Ray, paired = false) {
   const chat = conversations()
   const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
@@ -53,12 +63,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     let pose: ReturnType<typeof crowdGestures> | undefined
     function prepare() {
       if (pose) return false
-      const body = group(root)
-      body.add(pack.figure(index))
-      const size = new T.Box3().setFromObject(body).getSize(vec())
-      body.scale.setScalar(Math.min(1.42, 1.08 / size.y, 1.08 / size.x, 0.87 / size.z))
-      passengerDetail(root, body, pack)
-      pose = crowdGestures(body, card.color, card.id)
+      pose = passengerFigure(root, pack, index)
       return true
     }
     function gesture(cmd: string, progress: number) {

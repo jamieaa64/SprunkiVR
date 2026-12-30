@@ -17,7 +17,7 @@ export type Opening = {
   bakery?: import('./bakery-game').BakeryStart
   hop?: import('./hop').HopStart
   rail?: import('./rail').RailStart
-  route?: (who: import('./common').Hero, band: Parts['band']) => Game
+  route?: (who: import('./common').Hero, parts: Parts) => Game
   chess?: import('./chess').ChessStart
 }
 
@@ -423,7 +423,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         m === 'city'
           ? town!.city(parts, zoom!)
           : m === 'rail'
-            ? opening?.route ? opening.route(who, parts.band) : railway!.rail(parts, who, opening!.rail!)
+            ? opening?.route ? opening.route(who, parts) : railway!.rail(parts, who, opening!.rail!)
             : m === 'bakery'
               ? counter!.bakeryGame(parts, opening!.bakery!)
               : m === 'hop'

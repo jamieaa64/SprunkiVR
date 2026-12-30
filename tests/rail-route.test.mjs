@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { metres } from '../src/arcade/rail-engines.mjs'
 import { driveRoute, readRoute, routeBytes } from '../src/arcade/rail-route.mjs'
 
 const example = readFileSync(new URL('../docs/example.rail.json', import.meta.url), 'utf8')
@@ -57,4 +58,40 @@ test('reject damaged, oversized or incompatible files before rendering', () => {
     change(f)
     assert.throws(() => readRoute(JSON.stringify(f)))
   }
+})
+
+test('the cab lever takes over, the dial follows position and the doors interlock with traction', () => {
+  const route = readRoute(example)
+  const train = driveRoute(route)
+  const { dial } = train
+  assert.equal(dial.automatic, true)
+  assert.equal(dial.line.stations[dial.next], 'Pine Hill')
+  assert.equal(dial.mph, 22)
+  assert.equal(dial.speed * metres, train.speed)
+  for (const [notch, effort] of [[3, 1], [2, .72], [1, .45], [0, 0], [-1, -.5], [-2, -1]]) {
+    train.select(notch)
+    assert.equal(train.effort, effort)
+    assert.equal(train.notch, notch)
+    assert.equal(dial.automatic, false)
+  }
+  train.action('doors')
+  assert.equal(train.opening, false)
+  for (let i = 0; i < 400; i++) train.update(1 / 60)
+  assert.equal(train.speed, 0)
+  const at = train.distance
+  train.action('doors')
+  train.update(1)
+  train.action('ride')
+  train.select(3)
+  train.update(1)
+  assert.equal(train.distance, at)
+  assert.equal(dial.door, 1)
+  train.action('doors')
+  train.update(1)
+  train.action('reverse')
+  assert.equal(dial.line.stations[dial.next], 'Meadow')
+  assert.ok(Math.abs((dial.line.span - dial.distance) * metres - at) < 1e-6)
+  train.select(2)
+  train.update(.1)
+  assert.ok(train.distance < at)
 })

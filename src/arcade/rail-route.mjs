@@ -1,3 +1,5 @@
+import { handling, leverEffort, leverNotch, manualLimit, metres, stopDistance } from './rail-engines.mjs'
+
 // A viewer for the 0.1 single-run profile. No assets, saves or remote lookups.
 export const routeBytes = 1024 * 1024
 const check = (ok, reason) => { if (!ok) throw Error(reason) }
@@ -74,38 +76,81 @@ export function readRoute(text) {
 }
 
 export function driveRoute(route) {
-  let direction = 1, distance = route.offset, speed = route.journey.moving ? 10 : 0
-  let pilot = route.journey.moving, effort = 0
+  const engine = handling(route.journey.traction === 'steam' ? 'steam' : 'electric')
+  const line = { name: route.name, span: route.length / metres,
+    stations: [route.first.station ?? 'Origin', route.final.station ?? 'Terminus'] }
+  let travel = 0, direction = 1, distance = route.offset, speed = route.journey.moving ? 10 : 0
+  let pilot = route.journey.moving, effort = 0, notch = 0, door = 0, opening = false
   const remaining = () => direction > 0 ? route.length - distance : distance
-  const destination = () => (direction > 0 ? route.final : route.first).station ?? 'Terminus'
+  const destination = () => line.stations[direction > 0 ? 1 : 0]
+  const grade = () => direction * route.sample(distance).edge.dz
+  const brake = engine.brake * metres
+  function select(value) {
+    if (opening || door || !Number.isInteger(value)) return
+    pilot = false
+    notch = Math.max(-2, Math.min(3, value))
+    effort = leverEffort(notch)
+  }
+  // The standard cab and sound effects measure distances in Rail units.
+  // Keep the simulation in metres and convert at the shared interface.
+  const dial = {
+    line,
+    get speed() { return speed / metres },
+    get travel() { return travel / metres },
+    get effort() { return effort },
+    get distance() { return (route.length - remaining()) / metres },
+    get next() { return direction > 0 ? 1 : 0 },
+    get mph() { return Math.round(speed / .44704) },
+    get automatic() { return pilot },
+    get door() { return door },
+    get stage() { return door ? opening ? 'opening' : 'closing' : speed ? 'running' : remaining() ? 'ready' : 'arrived' },
+    get guide() {
+      if (pilot || !speed || remaining() >= 160) return
+      const margin = remaining() - stopDistance(speed, Math.max(.1, brake / 2 + grade() * 9.81 + .08))
+      return Math.round(Math.max(-36, Math.min(36, margin)))
+    },
+    get braking() { return speed && remaining() <= stopDistance(speed, brake) + speed * 1.25 ? 'Stop' : '' },
+    limit: engine.mph, dock: false,
+  }
   return {
+    dial, select,
+    get notch() { return pilot ? leverNotch(effort) : notch },
     get distance() { return distance },
     get speed() { return speed },
     get direction() { return direction },
     get pilot() { return pilot },
     get effort() { return effort },
+    get opening() { return opening },
     remaining, destination,
     action(key) {
-      if (key === 'reverse' && !speed) { direction *= -1; pilot = false; effort = 0 }
-      if (key === 'ride') { pilot = true; effort = 0 }
-      if (key === 'drive') { pilot = false; effort = 0 }
-      if (key === 'go' || key === 'brake') {
+      if (key === 'doors' && !speed) {
+        opening = !opening
         pilot = false
-        effort = key === 'go' ? 1 : -1
+        effort = notch = 0
       }
+      if (opening || door) return
+      if (key === 'reverse' && !speed) { direction *= -1; select(0) }
+      if (key === 'ride' && remaining()) { pilot = true; effort = notch = 0 }
+      if (key === 'drive') select(0)
+      if (key === 'go') select(3)
+      if (key === 'brake') select(-2)
     },
     update(dt) {
-      if (!speed && !pilot && effort <= 0) return
-      const grade = direction * route.sample(distance).edge.dz
-      const target = Math.min(21, Math.sqrt(3.2 * remaining()))
-      if (pilot) effort = Math.max(-1, Math.min(1, (target - speed) * 2))
-      const acceleration = effort * (effort < 0 ? 2.6 : 1.5) - grade * 9.81 - .08
-      speed = Math.max(0, Math.min(26, speed + acceleration * dt))
+      door = Math.max(0, Math.min(1, door + (opening ? dt : -dt)))
+      if (door || opening || (!speed && !pilot && effort <= 0)) return
+      const max = (pilot ? engine.mph : manualLimit(engine.mph, effort)) * .44704
+      const target = Math.min(max, Math.sqrt(3.2 * remaining()))
+      const slope = grade() * 9.81
+      if (pilot) effort = Math.max(-1, Math.min(1, (target - speed) * 2 + (slope + .08) / 1.5))
+      const acceleration = effort * (effort < 0 ? brake : 1.5) - slope - .08
+      const cap = Math.max(max, speed - dt * .5)
+      speed = Math.max(0, Math.min(cap, speed + acceleration * dt))
       // Automatic end protection applies in manual control too.
-      speed = Math.min(speed, Math.sqrt(5.2 * remaining()))
+      speed = Math.min(speed, Math.sqrt(2 * brake * remaining()))
+      travel += Math.min(remaining(), speed * dt)
       if (remaining() < .05) {
         distance = direction > 0 ? route.length : 0
-        speed = effort = 0
+        speed = effort = notch = 0
         pilot = false
       } else distance += direction * Math.min(remaining(), speed * dt)
     },

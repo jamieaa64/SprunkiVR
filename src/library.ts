@@ -286,7 +286,7 @@ export function library(
       if ((__GAME__ === 'all' || __GAME__ === 'rail') && current() && build?.rail && route) {
         const { runRoute } = await import('./arcade/rail-run')
         if (room.state !== 'idle') return
-        game.opening = { route: (hero, band) => runRoute(route, hero, band) }
+        game.opening = { route: (hero, parts) => runRoute(route, hero, parts) }
       } else if (current() && build?.rail)
         game.opening = { rail: await build.rail(book, room, mask, careerMode, current) }
       if (current() && build?.chess)
@@ -1160,20 +1160,26 @@ export function library(
   byId('players').onclick = showPeople
   byId('regular').onclick = () => category(false)
   byId('other').onclick = () => category(true)
-  // Optional local integration. Only the configured builder that opened
-  // this tab may supply a file. The player still chooses their character.
-  if (__LOCAL_DEV__ && window.opener && location.hash === '#rail-route' && import.meta.env.VITE_RAIL_BUILDER) {
-    const builder = window.opener, origin = import.meta.env.VITE_RAIL_BUILDER
+  // A PIN redirect can discard the original fragment. Accept the greeting
+  // only from an explicitly configured builder in the tab that opened us.
+  if ((__GAME__ === 'all' || __GAME__ === 'rail') && window.opener && import.meta.env.VITE_RAIL_BUILDER) {
+    const builder = window.opener
+    const origins = new Set<string>(import.meta.env.VITE_RAIL_BUILDER.split(','))
+    let ready = ''
     const receive = (e: MessageEvent) => {
-      if (e.origin !== origin || e.source !== builder || e.data?.type !== 'rail-route' || typeof e.data.text !== 'string') return
+      if (e.source !== builder || !origins.has(e.origin) || !atShelf()) return
+      if (e.data?.type === 'rail-route-hello') {
+        ready = e.origin
+        builder.postMessage({ type: 'rail-route-ready' }, ready)
+        return
+      }
+      if (e.origin !== ready || e.data?.type !== 'rail-route' || typeof e.data.text !== 'string') return
       window.removeEventListener('message', receive)
-      if (!atShelf()) return
       entry('rail').action()
       void loadRoute(e.data.text)
     }
     window.addEventListener('message', receive)
-    setTimeout(() => window.removeEventListener('message', receive), 30000)
-    builder.postMessage({ type: 'rail-route-ready' }, origin)
+    setTimeout(() => window.removeEventListener('message', receive), 180000)
   }
   document.fonts.ready.then(draw)
   reflect()

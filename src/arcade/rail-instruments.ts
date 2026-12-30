@@ -8,6 +8,12 @@ import { glyph } from './rail-hud'
 import { engine, careerFleet as fleet } from './rail-fleet.mjs'
 import { metres, type service } from './valley.mjs'
 
+// Both timetable services and imported journeys drive the same instruments.
+export type CabReadout = Pick<ReturnType<typeof service>,
+  'mph' | 'limit' | 'next' | 'automatic' | 'distance' | 'stage' | 'braking' | 'guide' | 'dock' | 'door'> & {
+    line: { name: string; stations: string[]; span: number }
+  }
+
 const lampOrder = Object.keys(aspects)
 const ink = '#102338', brass = '#ffbd55', cream = '#fff4d5'
 const analogue = (id: string) => steamPowered(id) || id === 'heritage'
@@ -78,7 +84,7 @@ export function instruments(train: T.Group) {
     c.stroke()
   }
   let last = '', style = '', line = ''
-  return (id: string, trip: ReturnType<typeof service>, active: boolean) => {
+  return (id: string, trip: CabReadout, active: boolean) => {
     if (style !== id) {
       style = id
       for (let i = 0; i < fleet.length; i++) surrounds[i].visible = fleet[i][0] === id

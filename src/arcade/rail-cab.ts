@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
 import { inspectorKit } from './rail-kit'
-import { instruments } from './rail-instruments'
-import type { service } from './valley.mjs'
+import { instruments, type CabReadout } from './rail-instruments'
 import { step, type PanelArt } from './rail-panel'
 import { glyph } from './rail-hud'
 import { coaches, seats } from './rail-walk.mjs'
@@ -198,7 +197,7 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
   const rim = guide.children[0] as T.Mesh
   rim.material = glow
   guide.visible = false
-  return (style: string, trip: ReturnType<typeof service>, lights: boolean, active: boolean, notch: number,
+  return (style: string, trip: CabReadout, lights: boolean, active: boolean, notch: number,
     slide: number, warn: boolean, lesson: boolean, pulse: number) => {
     const auto = trip.automatic
     display(style, trip, active)
