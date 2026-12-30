@@ -31,10 +31,10 @@ try {
     const { resources, gameCast, preparePacks } = await import('/src/characters/resources.ts')
     await preparePacks(7)
     const { profiles } = await import('/src/social/saves.mjs')
-    const make = (role, key = 'sprunki', seed) => {
+    const make = (role, key = 'sprunki', seed, sound = () => {}, host = 'E') => {
       const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)
       const book = profiles()
-      const game = hop({ pack, book, sound() {}, room: { live: !!role, role, match: seed && { seed } } }, 'E')
+      const game = hop({ pack, book, sound, room: { live: !!role, role, match: seed && { seed } } }, host)
       return {
         ...game,
         get sky() {
@@ -307,6 +307,31 @@ try {
       }
       return control(near(tx), grounded)
     }
+    // E on a narrow guest display. J's steps should continue for the
+    // frames between packets, and the pet should follow E's visible lead.
+    const phone = make('guest', 'sprunki', 12883, undefined, 'J')
+    const j = phone.world.getObjectByName('Local movement')
+    const rex = phone.world.getObjectByName("E's T-rex")
+    const x = () => j.position.x + j.children[0].position.x
+    phone.camera(0.46, false, dt)
+    const startX = rex.position.x
+    phone.predict(1, Array(24).fill(control(1)))
+    for (let batch = 0; batch < 6; batch++) {
+      const from = x()
+      for (let i = 0; i < 5; i++) phone.update(dt, control(1), control())
+      const state = phone.pack()
+      let last = from
+      for (let i = 0; i < 5; i++) {
+        phone.camera(0.46, false, dt)
+        const dx = x() - last
+        if (batch > 1) check(dx > 0.03 && dx < 0.1, 'Batched J movement ' + dx)
+        last = x()
+      }
+      check(phone.pack().every((v, i) => v === state[i]), 'Remote animation affected play')
+    }
+    check(rex.position.x > startX + 0.6 && phone.pack()[15] === 0.52,
+      'T-rex waited for E to be confirmed')
+    phone.close()
     // A guest sees magnet flight before confirmation, including rollback and
     // the transition to a confirmed catch without a restart or double award.
     const pickup = make('guest', 'sprunki', 12883)
@@ -333,7 +358,9 @@ try {
     // Replay delayed guest inputs across the first rescue. A preview must
     // bounce on the same tick without taking credit or moving the real patrol.
     for (const key of ['sprunki', 'dino']) {
-      const live = make('guest', key, 12883), lagged = make('guest', key, 12883)
+      const live = make('guest', key, 12883)
+      const effects = []
+      const lagged = make('guest', key, 12883, (...args) => effects.push(args))
       const pending = []
       launched.fill(-1)
       let hit = -1
@@ -350,7 +377,10 @@ try {
       check(hit >= 0, 'No first guest stomp in ' + key)
       const before = lagged.pack(), expected = live.pack()
       const lead = lagged.world.children.filter(node => node.name === 'Local movement')[1]
+      const prior = effects.length
       lagged.predict(1, pending)
+      lagged.predict(1, pending)
+      check(effects.length === prior, 'Predicted stomp made a sound')
       check(Math.abs(before[16] + lead.position.y - expected[16]) < 0.001,
         'Predicted stomp height in ' + key + ' ' + (before[16] + lead.position.y) + ' vs ' + expected[16])
       const first = lagged.camera(0.46, false, dt).eye.x
@@ -358,7 +388,13 @@ try {
       check(second > first && second - first < 0.125, 'Camera stalled or jumped between confirmations ' + first + ' -> ' + second)
       check(lagged.pack().every((v, i) => v === before[i]), 'Preview changed confirmed state')
       lagged.predict(1, [])
-      for (const sample of pending) lagged.update(dt, control(), sample)
+      // Deliver the backlog in packets, drawing four frames per packet.
+      for (let i = 0; i < pending.length; i += 4) {
+        for (const sample of pending.slice(i, i + 4)) lagged.update(dt, control(), sample)
+        for (let j = 0; j < 4; j++) lagged.camera(0.46, false, dt)
+      }
+      check(effects.slice(prior).filter(([a, b]) => a === 880 && b === 145).length === 1,
+        'Expected one confirmed stomp in ' + key)
       check(lagged.pack().every((v, i) => v === expected[i]), 'Stomp diverged on confirmation')
       const friend = lagged.world.getObjectByName('Jump patrol 0')
       lagged.camera(0.46, false, dt)
@@ -386,6 +422,7 @@ try {
         const f = game.pack()
         if (f[9] && f[6] > 4 && f[7] === 0) across = true
         step(control(across ? 1 : f[6] >= 5 ? 0.42 : 1, jump))
+        if (pair) game.camera(0.46, false, dt)
       }
       const impact = game.pack()
       const pet = game.world.getObjectByName("E's T-rex").position

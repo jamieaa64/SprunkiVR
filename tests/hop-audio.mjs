@@ -113,7 +113,9 @@ try {
       frame[53] = 0
       frame[54] = frame[0]
       move(0)
-      check(effects.length === before, 'rescue played a follower sound')
+      check(effects.length === before + 1, 'expected a single stomp on rescue')
+      move(0)
+      check(effects.length === before + 1, 'follower repeated the stomp')
       await ready(6)
       await wait(100)
       check(volume() < 0.01, 'rescued voice still audible')

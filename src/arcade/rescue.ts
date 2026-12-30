@@ -3,6 +3,7 @@ import { bossAttack, chargeTime } from './hop-attack'
 import { bossHearts, bossMotion, patrolMotion, type course } from './hop-course.mjs'
 import { crest } from './hop-guardians'
 import { shadow } from '../meadow'
+import { motionTrail } from './hop-motion'
 import { idleWork } from './idle-work'
 import { ball, bake, clamp, group, vec, type Parts } from './common'
 
@@ -188,8 +189,7 @@ export function rescueParty(
       owner: -1,
       hit: -10,
       preview: { trail: vec(), hit: -10, owner: -1 },
-      shown: vec(),
-      showing: false,
+      path: motionTrail(),
       start: vec(),
       trail: root.position.clone(),
     }
@@ -240,7 +240,7 @@ export function rescueParty(
       if (m.freed.visible) m.trail.set((m.lo + m.hi) / 2, m.y, 0)
       m.vx = m.vy = m.flight = 0
       m.island = m.home
-      m.showing = false
+      m.path.clear()
       m.start.set(0, 0, 0)
       m.root.rotation.set(0, 0, 0)
       m.hit = -10
@@ -279,6 +279,9 @@ export function rescueParty(
       }
     })
   }
+  // One short percussive chirp at the instant a stomp rescues a friend.
+  // Keep it out of movement prediction, which can replay the same contact.
+  const stomp = () => sound(880, 145, 0.18)
   function collide(p: Runner, seat: number, last: number, time: number, preview = false) {
     for (const m of mobs) {
       const state = preview ? m.preview : m
@@ -306,6 +309,7 @@ export function rescueParty(
             sound(330, 57, 0.52)
             return 'bounce'
           }
+          stomp()
           state.owner = seat
           m.flight = 0.38
           m.landing = state.trail.x
@@ -381,26 +385,24 @@ export function rescueParty(
       }
     }
   }
-  // Ease the visible party between batches of confirmed ticks. Keep the
-  // trail and portal launch points independent of frame rate on each device.
-  function showFollowers(clock: number, dt: number, time: number) {
-    const walking = escape < 0 && !charging(time)
-    const weight = 1 - Math.exp(-14 * dt)
+  function friendSize(boss: boolean, age: number) {
+    return T.MathUtils.lerp(boss ? 2.16 : 1.35, 0.68, T.MathUtils.smoothstep(age, 0.01, 0.32))
+  }
+  // Play back the same timeline as the remote runner. Never feed the
+  // displayed position into the next simulated jump or portal launch.
+  function showFollowers(clock: number) {
     for (const [i, m] of mobs.entries()) {
-      if (!walking || m.owner < 0) {
-        m.showing = false
-        continue
-      }
-      if (!m.showing || m.shown.distanceToSquared(m.trail) > 9) m.shown.copy(m.trail)
-      else m.shown.lerp(m.trail, weight)
-      m.showing = true
-      m.root.position.copy(m.shown)
+      const sample = m.path.read(clock)
+      if (!sample) continue
+      const { pos } = sample
+      m.root.position.copy(pos)
+      m.root.scale.setScalar(friendSize(m.boss, clock - m.hit))
       m.root.position.y += 0.058 * Math.abs(Math.sin(14 * clock + i))
       m.root.rotation.y = 0.31 * Math.sin(i + clock * 3)
       m.root.rotation.z = 0.096 * Math.sin(clock * 8 + i)
-      const floor = islands.find(([a, b]) => m.shown.x >= a && m.shown.x <= b)
+      const floor = islands.find(([a, b]) => pos.x >= a && pos.x <= b)
       m.shade.visible = !!floor
-      if (floor) m.shade.position.set(m.shown.x, floor[2] + 0.015, m.shown.z)
+      if (floor) m.shade.position.set(pos.x, floor[2] + 0.015, pos.z)
     }
   }
   function release(time: number) {
@@ -444,6 +446,8 @@ export function rescueParty(
         saved && escape >= 0
           ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1)
           : 0
+      if (saved && escape < 0 && !charging(time)) m.path.push(time, m.trail)
+      else m.path.clear()
       if (saved) {
         prepareFriend(m)
         if (!freed.visible)
@@ -471,9 +475,7 @@ export function rescueParty(
       }
       if (!root.visible) continue
       const beat = Math.sin(time * 8 + i)
-      const scale = boss ? 2.16 : 1.35
-      const shrink = T.MathUtils.smoothstep(age, 0.01, 0.32)
-      let size = saved ? T.MathUtils.lerp(scale, 0.68, shrink) : scale
+      let size = saved ? friendSize(boss, age) : boss ? 2.16 : 1.35
       root.position.copy(m.trail)
       if (!saved) {
         root.rotation.y =
@@ -567,7 +569,10 @@ export function rescueParty(
       for (const m of mobs) {
         m.owner = data[k++]
         const hit = data[k++]
-        if (m.owner < 0 && hit > m.hit && time >= previous) sound(160, 410, 0.2)
+        if (hit > m.hit && time >= previous) {
+          if (m.owner >= 0) stomp()
+          else sound(160, 410, 0.2)
+        }
         m.hit = hit
         m.trail.fromArray(data, k)
         m.start.fromArray(data, k + 3)

@@ -152,6 +152,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     wave: boolean,
     finished: boolean,
     showLives: boolean,
+    offset: T.Vector3,
   ) {
     const age = time - at
     const hurt = knocked()
@@ -175,7 +176,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     shade.position.x += dx
     fx.visible = !finished && (recent || lives < maxLives)
     if (!fx.visible) return
-    fx.position.copy(root.position)
+    fx.position.copy(root.position).add(offset)
     fx.position.x += dx
     fx.position.y += dy
     burst.visible = hurt && age < 0.28

@@ -5,6 +5,7 @@ import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
 import { rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
+import { motionTrail } from './hop-motion'
 import { jumpHud } from './hop-hud'
 import './hop.css'
 import * as T from 'three'
@@ -74,6 +75,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   let history = rescueHistory(undefined)
   let arrival = -1
   let visualTime = 0
+  let soloStep = 1 / 60
+  const buffer = 0.1
+  let playback = -buffer
   const lawn = {
     solids: [{ a: 0, b: 10, y: 0, endY: 0, bottom: -6, left: true, right: true, bridge: -1 }],
   }
@@ -142,7 +146,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         root.add(rex.root)
         rex.root.scale.setScalar(1.55)
       }
-      const trail: { time: number; x: number; y: number }[] = []
       const shield = new T.Mesh(
         new T.TorusGeometry(0.31, 0.028, 6, 28),
         new T.MeshBasicMaterial({ color: '#fff6a2' }),
@@ -155,7 +158,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         player,
         lead,
         rex,
-        trail,
+        yaw: 0,
+        size: 1.32,
         feedback: lifeFeedback(world, player, sound),
         shield,
         seat: i,
@@ -184,6 +188,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   const showMovement = movementLead()
   const shownRunner = vec()
   type Runner = (typeof runners)[number]
+  const remotePath = motionTrail()
+  const footsteps = motionTrail()
+  const companion = runners.find(p => p.rex)
+  let facing = 1
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
   let lives = maxLives,
     score = 0,
@@ -218,6 +226,12 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     saving = false
   }
   function respawn(p: Runner) {
+    if (p === companion) {
+      footsteps.clear()
+      facing = 1
+    }
+    if (p !== me) remotePath.clear()
+    p.lead.position.setScalar(0)
     p.pos.set(
       p.checkpoint || p.spawn,
       route.flags.find((f) => f.x === p.checkpoint)?.y ?? 0,
@@ -226,8 +240,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     p.dash = p.vx = p.vy = p.grace = p.queued = p.stride = 0
     p.facing = 1
     p.landing.reset()
-    p.player.root.rotation.y = 0
-    p.player.root.scale.setScalar(1.32)
+    p.yaw = 0
+    p.size = 1.32
     p.safe = 1.4
     p.grounded = true
     p.airUsed = false
@@ -245,8 +259,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     if (knockback) {
       p.feedback.react(knockback < 0 ? Cue.KnockLeft : Cue.KnockRight, time)
       p.vx = p.vy = p.stride = p.queued = 0
-      p.player.root.rotation.y = 0
-      p.player.root.scale.setScalar(1.32)
+      p.yaw = 0
+      p.size = 1.32
       return
     }
     // A fall is already visible. Show the lost heart back on solid ground.
@@ -280,6 +294,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   function* showMeadow(at: number) {
     warmup.cancel()
     visualTime = time
+    playback = time - buffer
+    remotePath.clear()
+    footsteps.clear()
     arrival = at
     world.visible = at < 0
     if (at >= 0) {
@@ -326,6 +343,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         n.reset(!(run[7] & (1 << i)))
       })
     time = visualTime = 0
+    playback = -buffer
     paused = !!run
     for (const p of runners) {
       p.waitForRelease = false
@@ -368,7 +386,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     land.animate(route, time)
     for (const item of notes) item.pose(time)
   }
-  const groundAt = (x: number, feet: number) => floorAt(arrival >= 0 ? lawn : route, x, feet, time)
   // The shadow shares the local offset but stays on the floor during a bounce.
   function groundShadow(p: Runner, at: number) {
     const offset = p.lead.position
@@ -377,35 +394,40 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     shade.visible = Number.isFinite(floor)
     shade.position.y = shade.visible ? floor + 0.02 - offset.y : 0
   }
+  // The pet follows the path E actually sees, including unconfirmed jumps.
+  // Keep its side at rest so a tiny correction cannot flip it across E.
+  function followE(p: Runner, clock: number, dt: number) {
+    const rex = p.rex!
+    const pos = shownRunner.addVectors(p.pos, p.lead.position)
+    const first = footsteps.push(clock, pos)
+    const target = footsteps.read(clock - 0.24)!.pos
+    const dx = pos.x - target.x
+    if (Math.abs(dx) > 0.08) facing = Math.sign(dx)
+    const x = Math.abs(dx) < 0.55 ? pos.x - facing * 0.55 : target.x
+    const ground = floorAt(arrival >= 0 ? lawn : route, x, target.y + 0.55, clock)
+    const goal = Number.isFinite(ground) ? x : target.x
+    const pet = rex.root.position
+    pet.x = first || Math.abs(goal - pet.x) > 2 ? goal : pet.x + clamp(goal - pet.x, -6 * dt, 6 * dt)
+    const y = Math.max(ground, target.y) + 0.02
+    pet.y = first ? y : pet.y + clamp(y - pet.y, -18 * dt, 14 * dt)
+    pet.z = pos.z + 0.32
+    rex.root.rotation.y = first ? facing * 1.03 : T.MathUtils.damp(rex.root.rotation.y, facing * 1.03, 18, dt)
+    rex.animate(clock, Math.abs(dx) > 0.08 ? Math.sin(clock * 17) : 0)
+  }
   function pose(p: Runner) {
-    // Replay E’s footsteps so her companion follows jumps on host and guest alike.
-    if (p.rex) {
-      const { trail, pos, rex } = p,
-        last = trail.at(-1)
-      if (!last || time < last.time || Math.abs(last.x - pos.x) > 2 || Math.abs(last.y - pos.y) > 2)
-        trail.length = 0
-      if (trail.at(-1)?.time !== time) trail.push({ time, x: pos.x, y: pos.y })
-      while (trail.length > 1 && trail[1].time <= time - 0.24) trail.shift()
-      const target = trail[0]
-      const x =
-        target.x +
-        (Math.abs(target.x - pos.x) < 0.55
-          ? (target.x > pos.x ? 1 : -1) * (0.55 - Math.abs(target.x - pos.x))
-          : 0)
-      const ground = groundAt(x, target.y + 0.55)
-      rex.root.position.set(
-        Number.isFinite(ground) ? x : target.x,
-        Math.max(ground, target.y) + 0.02,
-        pos.z + 0.32,
-      )
-      rex.root.rotation.y = pos.x < target.x ? -1.03 : 1.03
-      rex.animate(time, Math.abs(target.x - pos.x) > 0.08 ? Math.sin(time * 17) : 0)
-    }
+    if (p !== me) remotePath.push(time, p.pos, p.stride, p.yaw, p.size)
+    if (!pair && p.rex) followE(p, time, soloStep)
+    paint(p, time, p.stride, p.yaw, p.size)
+  }
+  function paint(p: Runner, clock: number, stride: number, yaw: number, size: number) {
     const { player } = p
-    groundShadow(p, time)
+    player.root.rotation.y = yaw
+    const width = (3 * 1.32 - size) / 2
+    player.root.scale.set(width, size, width)
+    groundShadow(p, clock)
     if (arrival >= 0) {
       p.shield.visible = false
-      player.pose(time, p.stride, time - arrival < 1.15)
+      player.pose(clock, stride, clock - arrival < 1.15)
       return
     }
     // Show checkpoint protection with a ring instead of flashing the player in VR.
@@ -418,7 +440,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       other && Math.abs(p.pos.x - other.pos.x) < 1.75 && Math.abs(p.pos.y - other.pos.y) < 0.85
     const showLives =
       !close || (p.feedback.at === other.feedback.at ? p === me : p.feedback.at > other.feedback.at)
-    p.feedback.pose(time, lives, ended ? 0 : p.stride, !p.grounded || finished, finished, showLives)
+    p.feedback.pose(Math.max(clock, p.feedback.at), lives, ended ? 0 : stride,
+      !p.grounded || finished, finished, showLives, p.lead.position)
   }
   // Predict only the runner body. Rewards, hits and cues run on verified ticks.
   function motionStep(p: Runner, input: { x: number; jump: boolean }, dt: number, at: number, commit: boolean) {
@@ -487,7 +510,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     p.grounded = false
   }
   function advance(p: Runner, input: import('./common').Input, dt: number) {
-    const { pos, landing, player } = p
+    const { pos, landing } = p
     if (p.feedback.knocked()) {
       if (time - p.feedback.at >= recoilTime) {
         p.feedback.react(Cue.Lost, p.feedback.at)
@@ -532,13 +555,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       record = Math.max(record, (level - 1) * levelDistance + Math.min(42, Math.floor(pos.x)))
     }
-    const stretch = landing.step(dt)
-    player.root.scale.set(
-      1.32 * (1 - stretch * 0.5),
-      1.32 * (1 + stretch),
-      1.32 * (1 - stretch * 0.5),
-    )
-    player.root.rotation.y = T.MathUtils.damp(player.root.rotation.y, p.vx * 0.21, 12, dt)
+    p.size = 1.32 * (1 + landing.step(dt))
+    p.yaw = T.MathUtils.damp(p.yaw, p.vx * 0.21, 12, dt)
     p.stride = p.grounded ? Math.sin(time * 14) * Math.abs(step) : 0.83
   }
   // Reopen a solo checkpoint paused so the player can read the location
@@ -753,8 +771,19 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (pair && !paused && !ended) {
         // Correct the animation clock gently when several ticks arrive together.
         visualTime += dt * (1 + clamp(time - visualTime, -0.1, 0.1))
+        // Keep about six ticks in reserve for jitter. Ease back to that
+        // distance after a stall without skipping a whole packet of movement.
+        const error = time - playback - dt - buffer
+        playback = clamp(playback + dt * clamp(1 + 2 * error, 0.8, 1.25), time - 0.5, time)
+        const other = runners[1 - me.seat]
+        const sample = remotePath.read(playback)
+        if (sample) {
+          other.lead.position.subVectors(sample.pos, other.pos)
+          paint(other, sample.time, sample.stride, sample.yaw, sample.size)
+        }
+        if (companion) followE(companion, visualTime, dt)
         if (arrival >= 0) garden!.pose(Math.max(0, visualTime - arrival))
-        else rescue.showFollowers(visualTime, dt, time)
+        else rescue.showFollowers(playback)
       }
       if (arrival >= 0) return meadowCamera(aspect)
       const runnerX = me.pos.x + me.lead.position.x
@@ -855,6 +884,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     update(dt, input, guest) {
       if (paused || ended) return
+      if (!pair) soloStep = dt
       time += dt
       if (arrival >= 0) {
         advance(runners[0], input, dt)
@@ -867,7 +897,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       } else if (rescue.freeing) {
         for (const p of runners) {
           p.pos.x = T.MathUtils.damp(p.pos.x, 43.5 - p.seat * 0.54, 6, dt)
-          p.player.root.rotation.y = T.MathUtils.damp(p.player.root.rotation.y, -0.52, 6, dt)
+          p.yaw = T.MathUtils.damp(p.yaw, -0.52, 6, dt)
         }
         if (rescue.parade(time)) {
           if (route.act === 1) return finish(reset(true))
@@ -879,7 +909,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         for (const p of runners) {
           if (p.pos.x >= 38.2) {
             p.pos.x = T.MathUtils.damp(p.pos.x, 38.77 + p.seat * 0.45, 6, dt)
-            p.player.root.rotation.y = 0.57
+            p.yaw = 0.57
             p.vx = p.stride = p.queued = 0
             p.safe = 1
           }
@@ -922,8 +952,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         p.safe,
         +p.grounded,
         p.stride,
-        p.player.root.rotation.y,
-        p.player.root.scale.y,
+        p.yaw,
+        p.size,
         +p.left,
         +p.right,
       ]),
@@ -975,9 +1005,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         }
         p.grounded = !!data[k++]
         p.stride = data[k++]
-        p.player.root.rotation.y = data[k++]
-        const size = data[k++]
-        p.player.root.scale.set((3 * 1.32 - size) / 2, size, (3 * 1.32 - size) / 2)
+        p.yaw = data[k++]
+        p.size = data[k++]
         p.left = !!data[k++]
         p.right = !!data[k++]
       }

@@ -189,16 +189,23 @@ try {
         if (runners.length !== 2) throw Error('Missing Hop runners')
         window.lead = 0
         window.tracking = true
-        window.walkSpikes = 0
+        const pet = runners[1].parent.getObjectByName("E's T-rex")
+        if (!pet) throw Error('Missing guest T-rex')
+        window.walkSpikes = [0, 0, 0]
         let previous = null
         requestAnimationFrame(function check(t) {
-          // The visible guest combines its confirmed body and predicted offset.
-          // Reversals near spawn should never teleport it during a relay stall.
-          const guest = runners[1]
-          const x = guest.children[0].position.x + guest.position.x
-          if (previous && Math.abs(x - previous.x) > 0.08 + (t - previous.t) * 0.009) window.walkSpikes++
-          previous = { x, t }
-          window.lead = Math.max(window.lead, ...runners.map(node => node.position.length()))
+          // Both runners now have a display offset. Only the local one
+          // measures prediction. Check what the guest actually sees for all three.
+          const positions = runners.map(node => node.children[0].position.x + node.position.x)
+          positions.push(pet.position.x)
+          if (previous) {
+            const limit = 0.08 + (t - previous.t) * 0.009
+            positions.forEach((x, i) => {
+              if (Math.abs(x - previous.positions[i]) > limit) window.walkSpikes[i]++
+            })
+          }
+          previous = { positions, t }
+          window.lead = Math.max(window.lead, runners[1].position.length())
           if (window.tracking) requestAnimationFrame(check)
         })
       })
@@ -225,10 +232,10 @@ try {
           window.tracking = false
           return [window.lead, window.walkSpikes]
         })
-        console.log('Peak predicted displacement (m)', lead.toFixed(3), 'abrupt guest steps', spikes)
+        console.log('Peak predicted displacement (m)', lead.toFixed(3), 'abrupt steps [J, E, T-rex]', spikes)
         if (delay === 190) {
           assert.ok(lead > 0.7, 'Local movement history ran out under high latency')
-          assert.equal(spikes, 0, 'Abrupt guest movement during delayed delivery')
+          assert.deepEqual(spikes, [0, 0, 0], 'Abrupt movement on guest during delayed delivery')
         }
         assert.ok(lead > 0, 'Guest never predicted movement with ' + delay + ' ms of delay')
       }
