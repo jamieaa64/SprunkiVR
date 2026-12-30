@@ -72,6 +72,43 @@ export function passageStep(p, dx, dz) {
   }
 }
 
+// The host sends positions at 12 Hz. Walk the guest camera locally between
+// those samples, keeping the real walker for interactions, saves and boarding.
+export function guestWalk() {
+  const eye = { x: 0, z: 0 }
+  const timeout = 0.35, maxLead = 1.75 * timeout
+  let active = false, quiet = 0, age = 0
+  return {
+    reset() { active = false; age = 0 },
+    get position() { return active ? eye : undefined },
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops) {
+      age = received ? 0 : age + dt
+      if (!active || Math.hypot(eye.x - host.x, eye.z - host.z) > 1) {
+        eye.x = host.x
+        eye.z = host.z
+        quiet = 0
+        active = true
+      }
+      const moving = (dx || dz) && age < timeout
+      if (moving) {
+        const step = 1.75 * dt / Math.max(1, Math.hypot(dx, dz))
+        if (passage) passageStep(eye, dx * step, dz * step)
+        else walk(eye, dx * step, dz * step, open, central, below, cars, shops)
+      }
+      // Allow the last inputs to reach the host after release. Never keep
+      // walking into a stalled connection. Bound the lead to one input timeout.
+      quiet = moving ? 0 : quiet + dt
+      const x = host.x - eye.x, z = host.z - eye.z
+      const gap = Math.hypot(x, z)
+      const correction = age >= timeout || quiet > 0.2
+        ? (gap < 0.001 ? 1 : 1 - Math.exp(-18 * dt))
+        : gap > maxLead ? 1 - maxLead / gap : 0
+      eye.x += x * correction
+      eye.z += z * correction
+    },
+  }
+}
+
 // Prime the loop just outside earshot. Smoothstep has a flat derivative
 // at both ends, including the point where the band releases a silent voice.
 export function passengerLevel(distance) {

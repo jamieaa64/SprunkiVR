@@ -47,7 +47,7 @@ import { doorMonitor } from './rail-monitor'
 import { cabControls } from './rail-cab'
 import { panelArt } from './rail-panel'
 import { drivingTablet } from './rail-tablet'
-import { hasShops, atDoor, coachAt, coaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
+import { guestWalk, hasShops, atDoor, coachAt, coaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
 
@@ -214,6 +214,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let spin = 0, seatedAt = 0
   let mode: Mode = 'walk', seat = 0, view = 0, walker = startWalk()
   if (paired) walker = meetAt(false, guest)
+  const guestCamera = guest ? guestWalk() : undefined
   let yaw = paired ? meetYaw(guest) : -1.625, pitch = 0.09, radius = 16, time = 0, frame = 0
   let lights = true, comfort = true, fps = false, menu = '', confirm = false, task = 0
   let spoken = true
@@ -698,6 +699,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   }
   function change(next: Mode, nextView = 0) {
     if (next !== mode) {
+      guestCamera?.reset()
       destinationUntil = 0
       waitForNeutral = next !== 'walk'
       notch = 0
@@ -1585,6 +1587,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     remoteTrain = (careerFrame ? careerFleet : fleet)[style]
     store.follow(stock, paint)
     synced = true
+    if (switched || jumped || steps || stairs || passage !== (crossingAt ?? -1) || ride?.id !== service) guestCamera?.reset()
     if (switched) switchLevel(line)
     if (run) trip.useCareer(run)
     trip.setEngine(remoteTrain[0])
@@ -1638,7 +1641,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (!paired) return
     if (guest) {
       const moving = mode === 'walk' && !activeMenu() && !stairs
-      room.match?.railInput(inputLine(), angle(yaw + head), moving ? dx : 0, moving ? dz : 0, power)
+      // Normalise before Cheetah clamps each axis. A diagonal can rotate
+      // past 1 on a single axis, changing its direction on the host.
+      const scale = moving ? 1 / Math.max(1, Math.hypot(dx, dz)) : 0
+      room.match?.railInput(inputLine(), angle(yaw + head), dx * scale, dz * scale, power)
     } else if (time >= packetTime) {
       packetTime = time + 1 / 12
       room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
@@ -1927,8 +1933,14 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const stage = trip.stage
       const reading = menu === 'line' || menu === 'departures'
       const leg = trip.leg, money = trip.money, previousDistance = trip.distance, line = trip.line
-      if (guest) follow(dt)
-      else if (!ride && passage < 0 && (paired || (!shopping && !reading))) {
+      if (guestCamera) {
+        const received = !!incoming
+        follow(dt)
+        if (synced && mode === 'walk' && !stairs && !activeMenu() && !visit.activity) {
+          guestCamera.update(walker, received, dt, dx, dz, passage >= 0, !ride && open(),
+            centralStop(), below(), ride ? 2 : cars(), hasMarket())
+        } else guestCamera.reset()
+      } else if (!ride && passage < 0 && (paired || (!shopping && !reading))) {
         if (trip.away >= 0 && (aboard() || crossing() || (paired && !rider.outside))) trip.rejoin()
         trip.update(dt, drive, bothAboard())
         for (const id of routes) {
@@ -2139,7 +2151,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         return camera.depot(aspect, vr, design, spin, run && upgrade === 4 ? train[previewCoach()] : undefined, zoom)
       }
       const result = camera.place({
-        aspect, vr, yaw, pitch, radius, view, mode, walker, seat, paired, trip, ride,
+        aspect, vr, yaw, pitch, radius, view, mode, walker: guestCamera?.position ?? walker, seat, paired, trip, ride,
         vehicles: ride ? passing.cars(ride.id) : train, count: ride ? 2 : cars(), coach: coach(),
         locomotive: locomotive(), corridor: passage >= 0, reserved, hall: hall(), sky: sky(),
         underground: below(), forward, headingAt, comfort, frame,
