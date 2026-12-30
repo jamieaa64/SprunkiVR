@@ -40,6 +40,7 @@ Start with [two players on the same Wi-Fi](../README.md#play-together-on-the-sam
 | Task | Start here |
 | --- | --- |
 | Add a game or split out an activity | [Follow Bakery from the shop to a standalone game](adding-a-game.md). The [target list](../src/targets.mjs) selects the assets. The [picker](../src/library.ts) and [arcade loader](../src/arcade/index.ts) open the game. |
+| Plan route exchange with other railway games | Read the [open route format proposal](rail-route-exchange.md) for the example journey, scenery rules and compatibility checks. |
 | Change the band or music | [The stage](../src/main.ts) handles placements. [Music](../src/music.ts) schedules the voices. See [assets and timing](#assets-and-timing). |
 | Edit a model or card | Compare both phases in [the dashboard](dashboard.md) and follow the [pack guide](character-packs.md). |
 | Give a performer a new move | [The animation guide](animations.md) covers the command, pose, sound and reuse in other games. |
