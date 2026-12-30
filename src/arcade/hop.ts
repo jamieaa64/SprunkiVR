@@ -1,4 +1,4 @@
-import { castOffset } from '../characters/lineup.mjs'
+import { castOffset, gamePacks } from '../characters/lineup.mjs'
 import { finish, idleWork, prepare } from './idle-work'
 import { gameCast, resources } from '../characters/resources'
 import { createCompanion } from '../characters'
@@ -34,18 +34,25 @@ export { duo } from './duo'
 // Keep rescue bits and co-op slots stable. Only the lookup of each
 // character changes, including its recording, foil and meadow figure.
 export function worldCasts(base: Parts['pack'], guardians: number[]) {
-  return themes.map((_, biome) => {
-    const key = biome === 2 ? 'dino' : biome === 4 ? 'oc-deluxe' : undefined
-    const first = key && base.cards.find((c) => c.pack === key)
-    if (!first || !base.mixed) return base
-    const offset = first.index > 19 ? first.index - 1 : first.index
-    const { cards } = gameCast(key === 'dino' ? 2 : 4, offset, true)
-    const from = guardianSlots(cards)[biome]
-    const to = guardians[biome]
-    ;[cards[to], cards[from]] = [cards[from], cards[to]]
-    cards[19] = base.cards[19]
-    return resources(base.key, cards, true)
-  })
+  const original = base.cards.find(c => c.pack === 'sprunki')
+  const dino = base.cards.find(c => c.pack === 'dino')
+  const vanilla = base.key === 'sprunki' && !base.mixed
+    ? base
+    : gameCast(1, original?.index ?? 0, true)
+  if (!dino) return themes.map(() => vanilla)
+
+  // An older mixed roster may still contain OCs. Only carry the two
+  // playable packs into later worlds, keeping the chosen cast rotation.
+  const later = base.cards.some(c => c.pack === 'oc-deluxe')
+    ? gameCast(original ? 3 : 2, dino.index, true)
+    : base
+  const { cards } = gameCast(2, dino.index, true)
+  const from = guardianSlots(cards)[2]
+  const to = guardians[2]
+  ;[cards[to], cards[from]] = [cards[from], cards[to]]
+  cards[19] = later.cards[19]
+  const fossils = resources(later.key, cards, true)
+  return themes.map((_, biome) => biome < 2 ? vanilla : biome === 2 ? fossils : later)
 }
 
 // Keep the opening detached and silent until the picker confirms the
@@ -55,7 +62,7 @@ export async function prepareHop(
 ) {
   if (who !== 'E' && who !== 'J') throw Error('Missing hero')
   const { room, book } = base
-  const pack = gameCast(mask, room.live ? 0 : castOffset(book.current.album, 'hop'), true)
+  const pack = gameCast(gamePacks(mask, 'hop'), room.live ? 0 : castOffset(book.current.album, 'hop'), true)
   const first = room.live && room.role === 'guest' ? (who === 'E' ? 'J' : 'E') : who
   const game = await prepare(createHop({ ...base, pack }, first), current)
   if (game && current()) return { pack, game }
@@ -91,7 +98,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   let awaitingRoute = pair && room.role === 'guest' && !room.match
   const guardians = guardianSlots(pack.cards)
   const casts = worldCasts(pack, guardians)
-  let playing = pack
+  let playing: Parts['pack'] | undefined
   const slot = book.active
   let boosts = 0,
     saving = false,
@@ -580,8 +587,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     title: 'Sprunki Jump',
     music(stop = false) {
       if (!stop && playing !== pack) {
-        band.leaveArcade()
-        band.arcadeMode(pack.cards, book.current.sound)
+        if (playing) band.leaveArcade()
+        band.arcadeMode(pack.cards, 'Music')
         playing = pack
       }
       band.nearby(stop || paused || ended || !world.visible ? [] : rescue.nearby(me.pos), time)

@@ -1,9 +1,14 @@
 // The saved flags belong to the player. Parental permissions belong to the browser.
 export const packFlags = { sprunki: 1, dino: 2, 'oc-deluxe': 4 }
 export const castGames = ['hop', 'blaster', 'city', 'bakery', 'rail']
+// Jump always opens with the original cast. Old OC-only choices fall back
+// to that cast without rewriting the profile or changing other games.
+export function gamePacks(mask, game) {
+  return game === 'hop' ? (mask & (packFlags.sprunki | packFlags.dino)) || packFlags.sprunki : mask
+}
 export function selectedPacks(album, available, game) {
   const saved = album.games?.[game]?.mix ?? album.mix ?? (album.pack === 'dino' ? 2 : available)
-  return saved & available || packFlags.sprunki
+  return gamePacks(saved & available || packFlags.sprunki, game)
 }
 
 export const castOffset = (album, game) => album.games?.[game]?.offset ?? album.offset ?? 0

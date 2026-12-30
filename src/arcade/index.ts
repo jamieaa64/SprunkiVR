@@ -417,7 +417,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     cards = pack.cards
     const parts = { ...base, pack }
     const { book, room } = parts
-    if (m === 'blaster' || m === 'hop' || m === 'rail')
+    // Jump selects its own music bank after resolving the current world.
+    if (m === 'blaster' || m === 'rail')
       base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
     // Only these two games share the board controls. Rail runs its own room.
     if (room.live && (m === 'hop' || m === 'blaster')) {

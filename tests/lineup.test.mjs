@@ -59,7 +59,9 @@ test('local rewards do not alter either album and permissions are independent of
     },
   }
   const book = profiles(doc)
-  assert.equal(selectedPacks(book.current.album, 7, 'hop'), 7)
+  assert.equal(selectedPacks(book.current.album, 7, 'hop'), 3)
+  assert.equal(selectedPacks({ mix: 4 }, 7, 'hop'), 1)
+  assert.equal(selectedPacks({ mix: 4 }, 7, 'blaster'), 4)
   assert.equal(selectedPacks(book.current.album, 3, 'city'), 3)
   doc.cookie =
     'sprunkivr_controls=' + encodeURIComponent(JSON.stringify({ phase: true, dinoPhase: true }))
@@ -81,7 +83,7 @@ test('local rewards do not alter either album and permissions are independent of
   assert.equal(album.offset, 38)
   assert.equal(selectedPacks(album, 7, 'city'), 1)
   assert.equal(selectedPacks(album, 7, 'blaster'), 7)
-  assert.equal(selectedPacks(album, 7, 'hop'), 6)
+  assert.equal(selectedPacks(album, 7, 'hop'), 2)
   assert.equal(selectedPacks(album, 3, 'hop'), 2)
   assert.equal(album.games.hop.offset, 2)
   assert.ok(isFriend(kit, 'oc-deluxe', 44))

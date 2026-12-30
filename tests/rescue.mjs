@@ -32,7 +32,7 @@ try {
     await preparePacks(7)
     const { profiles } = await import('/src/social/saves.mjs')
     const make = (role, key = 'sprunki', seed, sound = () => {}, host = 'E') => {
-      const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)
+      const pack = key === 'mixed' ? gameCast(3, 0, true) : resources(key)
       const book = profiles()
       const game = hop({ pack, book, sound, room: { live: !!role, role, match: seed && { seed } } }, host)
       return {
@@ -48,16 +48,20 @@ try {
         const base = gameCast(mask, offset, true)
         const slots = guardianSlots(base.cards)
         const casts = worldCasts(base, slots)
-        for (const [world, flag, pack] of [
-          [2, 2, 'dino'],
-          [4, 4, 'oc-deluxe'],
-        ]) {
-          const cards = casts[world].cards.slice(0, 19)
-          if (mask & flag) {
-            if (!cards.every((c) => c.pack === pack && c.index !== 19))
-              throw Error('wrong themed cast')
-            if (flag === 2 && cards[slots[world]].index !== 1) throw Error('missing Triceratops')
-          } else if (casts[world] !== base) throw Error('disabled pack entered world')
+        for (const [world, cast] of casts.entries()) {
+          const cards = cast.cards.slice(0, 19)
+          if (cards.some(c => c.index === 19) || new Set(cards.map(c => c.id)).size !== 19)
+            throw Error('Invalid patrol slots')
+          if (world < 2 || !(mask & 2)) {
+            if (cast.cards.some(c => c.pack !== 'sprunki')) throw Error('Early pack unlock')
+          } else if (world === 2) {
+            if (cards.some(c => c.pack !== 'dino') || cards[slots[world]].index !== 1)
+              throw Error('Fossil Falls lost its dinosaur cast')
+          } else {
+            const equipped = gameCast((mask & 3) || 1, offset, true)
+            if (cast.signature !== equipped.signature) throw Error('Lost equipped cast')
+          }
+          if (cast.cards.some(c => c.pack === 'oc-deluxe')) throw Error('OC entered Jump')
         }
       }
     }
@@ -97,7 +101,7 @@ try {
     try {
       window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
       window.cancelIdleCallback = id => scheduled.delete(id)
-      const base = gameCast(7, 0, true)
+      const base = gameCast(1, 0, true)
       const figures = [], enemies = []
       const pack = {
         ...base,
@@ -167,6 +171,7 @@ try {
       if (await prepareHop(opening, 7, 'J', () => ++checks < 12))
         throw Error('Cancelled opening escaped')
       const restored = await prepareHop(opening, 7, 'J', () => true)
+      if (restored.pack.cards.some(c => c.pack === 'oc-deluxe')) throw Error('Restored an OC in Jump')
       const crowd = restored.game.world.getObjectByName('Rescued friends')
       if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length !== 91)
         throw Error('Incomplete saved reunion')
