@@ -8,7 +8,7 @@ Playful and confident. Show enthusiasm with broad gestures and quick changes of 
 
 ## History and relationships
 
-J began as a silent meadow visitor with a pair of glowing batons. J and [E](e.md) became playable in Blaster and Meadow Hop in version 0.2.
+J began as a silent meadow visitor with a pair of glowing batons. J and [E](e.md) became playable in Blaster and Sprunki Jump in version 0.2.
 
 On the Phase 2 meadow, J keeps the batons closer, tilts his head and presses his lips into an uneasy frown. The usual grin returns in daylight.
 

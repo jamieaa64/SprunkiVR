@@ -6,9 +6,9 @@ The launcher supports mouse, keyboard, touch and WebXR. The standalone itch.io b
 
 Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
-Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Meadow Hop can resume at a saved solo checkpoint.
+Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Hop distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Sprunki Jump can resume at a saved solo checkpoint.
 
-Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Meadow Hop, Blaster and City each have a separate cookie per player. The card album and selected packs stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
+Older profiles upgrade automatically. Vanilla, Dinosaur Jam, Sprunki Jump, Blaster and City each have a separate cookie per player. The card album and selected packs stay with the player across games. Bakery stores designs separately for each player. Simon Says starts a fresh round each time.
 
 Return using the same browser and full address, including the port. Large City maps and Bakery designs live in local storage at that address. If a map is unavailable, City blocks autosaving over it. There is no account or cloud sync.
 
@@ -24,7 +24,7 @@ The launcher sets first-party cookies for up to a year. Browsers send them with 
 
 In **Vanilla** and **Dinosaur Jam** both players can move different characters at the same time, take a character from the other player's hand, drop and throw visitors, shuffle or clear the stage. The room starts from the host's mix. Each device plays the music locally, so there can be a slight timing difference. Leaving restores each player's solo mix.
 
-In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Meadow Hop** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
+In **Sprunki Blaster** both players can move and fire independently through the same waves. In **Sprunki Jump** each camera follows its own runner and both runners must reach the unlocked portal. Stomping a Sprunki makes it follow the runner who landed on it. Both games share lives, score, pause and restart. Team records count towards each local profile. **Sprunki City** stays solo.
 
 ## Headphones and speakers
 
@@ -59,15 +59,15 @@ Choose **Regular Sprunki Games → OC Deluxe** on the website. Pick up to seven 
 
 ## My cards and resource packs
 
-Open **Other Sprunki Games → Cards & packs → Game packs**. Pick **Meadow Hop**, **Blaster** or **City**, then turn packs on or off. Each game starts with all available packs on. Keep at least one on. **Next cast** rotates the 19 regular slots for the selected game. Choose **Done**, then **Back** to play.
+Open **Other Sprunki Games → Cards & packs → Game packs**. Pick **Sprunki Jump**, **Blaster** or **City**, then turn packs on or off. Each game starts with all available packs on. Keep at least one on. **Next cast** rotates the 19 regular slots for the selected game. Choose **Done**, then **Back** to play.
 
 - Each player keeps their own selections. Older profiles keep an explicit selection as the starting point for each game. The album’s **All games** shortcut replaces all selections with just the displayed pack.
 - City uses the selected packs in daylight, including in its shops. Changing residents keeps your town and upgrades.
-- Meadow Hop and Blaster require Phase 2. Co-op uses the host’s Sprunkis, Dinosaurs or both, in a fixed order. Both devices need Phase 2 enabled.
+- Sprunki Jump and Blaster require Phase 2. Co-op uses the host’s Sprunkis, Dinosaurs or both, in a fixed order. Both devices need Phase 2 enabled.
 - **Next cast** lets you meet all 44 regular OC Deluxe performers across different rounds. They earn Blaster XP and friendships. The printed card collection still covers the original two packs. OC Deluxe is available in solo play on the website. Co-op and the itch.io ZIPs use the original two packs.
 
 - Put a performer on a music pad, meet a new resident in City or hit an opponent in Blaster to earn their numbered card.
-- Rescue a zombie in Meadow Hop or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.
+- Rescue a zombie in Sprunki Jump or clear one in Blaster to earn a foil. Playing Mr Black or Meteor earns their special foil. The two special cards and the **See Phase 2** button only appear with Phase 2 allowed.
 - [Print all 40 cards](sprunkivr-cards.pdf) on five landscape A4 sheets. Cut them out or tick the boxes as you play. Each Sprunki card pairs a [community story](characters/README.md) with a Wikipedia fact about its sound. The dinosaur cards use [museum references](dinosaur-reference.md). In the PDF, tap a card for its source. Meteor is fictional.
 
 [Pack data](../src/characters/packs.mjs) keeps the card text, sources and saved slots together. [The model factory](../src/characters/resources.ts) supplies animated performers and lightweight crowd figures. Keep existing slots in order so saves still match. After changing the rigs, run `node scripts/dino-portraits.mjs` with Chrome installed to regenerate both packs’ day and night WebP sheets and the Dinosaur Jam cover.
@@ -82,15 +82,15 @@ Open **Other Sprunki Games → Cards & packs → Game packs**. Pick **Meadow Hop
 2. Choose **Vanilla Phase 1**. The stage is still in Phase 1. Drag the new **Mr Black** tile to a **+** to change the music and timer and transform the whole meadow. J and E look worried as they walk along a stone path beneath three watching eyes. Returning to Phase 1 restores their smiles. You can still drop performers there to roam silently. Shuffle never puts him on stage.
 3. Drag **Mr Black** from the stage or tray into the meadow to return to Phase 1. He roams silently while the other performers keep their places. Drag him back onto a pad to start Phase 2 again. Returning him to the tray, clearing the stage and shuffling all keep the current phase. To hide his tile as well, turn off **Phase 2 gore** in **Parental Controls**.
 
-Sprunki Blaster and Meadow Hop show **Phase 2 required** when the switch is off. Choose a locked game to see the warning and the sum. Turn on **Phase 2 gore**, then choose **Close**. The switch also controls the music stages and album previews. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
+Sprunki Blaster and Sprunki Jump show **Phase 2 required** when the switch is off. Choose a locked game to see the warning and the sum. Turn on **Phase 2 gore**, then choose **Close**. The switch also controls the music stages and album previews. The prompt helps avoid accidental play. It does not restrict access to public asset URLs.
 
 ## Other Sprunki Games
 
-Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Meadow Hop. On Quest, point at the buttons and use the trigger or pinch.
+Use the yellow grid or **Games** in VR to switch games. Pick E or J for Blaster and Sprunki Jump. On Quest, point at the buttons and use the trigger or pinch.
 
-Notes in Blaster start with one bounce off the rim. Meadow Hop has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](../src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
+Notes in Blaster start with one bounce off the rim. Sprunki Jump has momentum, a small window to jump after a ledge, and springy landings. Buildings settle into place and vehicles lean into turns. The cab view stays level. [The motion code](../src/physics.mjs) runs locally with short steps for gravity and impacts. It never moves your tracked head or advances the music clock.
 
-Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or **Right** with your left thumb. Tap **Jump** or **Pause** with your right thumb. In **Blaster**, steer in any direction and tap or hold on the arena to aim. On a **City** train or car ride, move the stick sideways to look around. Let go to centre the stick.
+Touchscreen controls appear automatically. In **Sprunki Jump**, hold **Left** or **Right** with your left thumb. Tap **Jump** or **Pause** with your right thumb. In **Blaster**, steer in any direction and tap or hold on the arena to aim. On a **City** train or car ride, move the stick sideways to look around. Let go to centre the stick.
 
 - **Sprunki Blaster** has five waves of 6, 8, 10, 12 and 14 attackers. Move around the record arena with WASD, the left stick or **Move here**. Yellow pointers guide you to distant attackers. Choose **Auto fire** for automatic targeting or **Start wave** to aim with a tap or trigger. Space also targets the nearest attacker. Pause and choose **New run** to return to solo setup.
   - **Everything open** lends you all four weapons. Toggle portraits to choose the attackers, or **Clear all** and pick a single favourite. In co-op, all characters attack and either player can pick the shared weapon. No profile purchases are available in a room.
@@ -102,8 +102,8 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
   - At each level-up, choose one of two illustrated boosts. **Chord** adds a note or widens the sweep, **Tempo** speeds up attacks, **Jet boots** add 20% movement speed and **Heart** restores a life. Either player can pick for the team. Boosts reset on a new run.
   - Gold stays on each profile. Before a solo run or while paused, buy one extra heart per run for 10 gold. Multiplayer never spends gold.
   - Card rank is permanent across heroes and packs. Clearing Phase 1 earns 1 rank XP. An opponent has a 35% chance of returning as a faster zombie with full health. Clearing it earns 2 more rank XP and a foil. Earn faster notes at 5 rank XP, quicker movement at 15, an extra heart at 30 and a second bounce at 50. The host’s rank sets the team bonuses.
-- **Meadow Hop** takes you through Meadow, Eclipse, Fossil Falls, Crystal Caverns, Sunset Skies, Neon Circuit and Robot Works. Each world has two 43 m acts. A fresh run shuffles the cast, terrain, high paths, notes and patrols. Performers start singing within 4.7 m and reach full volume when you’re beside them.
-  - Use A/D or the arrow keys and Space, or the left stick and trigger. With hand tracking, hold Left or Right with one pinch and jump with the other.
+- **Sprunki Jump** takes you through Meadow, Eclipse, Fossil Falls, Crystal Caverns, Sunset Skies, Neon Circuit and Robot Works. Each world has two 43 m acts. A fresh run shuffles the cast, terrain, high paths, notes and patrols. Performers start singing within 4.7 m and reach full volume when you’re beside them.
+  - Use A/D or the arrow keys and Space, or the left stick and trigger. If you hold both directions, the last key pressed wins. Release it to resume the other direction. With hand tracking, hold Left or Right with one pinch and jump with the other.
   - Look for walkers, jumpers, sprinters and floating performers. Land on their heads to rescue them. Rescued friends stay silent as they follow you and jump the gaps. E’s little T-rex follows her too.
   - On the quiet island, pick up the red magnet and nearby notes will fly towards you. Follow the high path above the magnet for a blue shield. It saves one life on a hit or fall. The team shares both power-ups for the rest of the act.
   - Both **Meadow** acts have ground beneath every jump. Run up the hills and jump over the crates. If you land in a hollow, follow the arrow back up to the left, then try the crossing again. You keep your hearts.
@@ -116,7 +116,7 @@ Touchscreen controls appear automatically. In **Meadow Hop**, hold **Left** or *
   - Mr Black guards every Act 2 portal. He changes his moves in each world. Bounce on him three times to drive him away. He never joins the party. There are 91 friends to rescue across the fourteen acts.
   - After each Act 2 you arrive through the left portal in **Friends Meadow**. All the little friends rescued so far meet up to chat, spin and jump together. Stay as long as you like. Release Right, then walk through the right portal to start the next world with your lives, rescues and notes. Both runners must reach it in co-op. After Robot Works, that portal finishes the 602 m run.
 
-When you run out of lives in **Meadow Hop** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
+When you run out of lives in **Sprunki Jump** or **Sprunki Blaster**, a heart appears with **Game over!** and your round's score. A star marks a win. Choose **Play again** to restart with the same character or **Games** to return to the picker. In a shared game, either player can make the choice for both.
 
 ## Sprunki Chess
 
@@ -210,6 +210,8 @@ The room shows who is **Host** and who is **Guest**. In Rail, both players see t
 In multiplayer, the top left shows your partner’s initial and location. Choose **Map & depot → Go to E** or **Go to J** to move next to them. On a scheduled train use **Route map**. You arrive in their coach’s aisle, even on a moving train. Leave the cab before using this shortcut.
 
 When a shortcut would move both players to another platform, the other player can choose **Go together** or **Stay here**. If nobody answers within 20 seconds, the trip is cancelled.
+
+While walking in Rail, double-tap an empty patch of scenery or press **J** to jump. You land on the same surface, even on a moving train. When you play as E, her little T-rex follows along.
 
 Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or tap the gap to step aboard. Do the same to step off. The yellow switch inside the doorway and the cab’s **Doors** switch close the train after boarding. The yellow line, platform ends, seats, windows and cab partition limit walking. When you step out through the doors, the train waits for you. All available coaches open onto the platform at every station. Walk down the aisle through the gangways even when the train is moving. Follow the signs to the cab in coach 01, the lounge in 02 and the lookout in 03.
 

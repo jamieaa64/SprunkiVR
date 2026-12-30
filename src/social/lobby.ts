@@ -184,7 +184,7 @@ export function lobby(
       card('rename', 'Change name', 22, 305, 405, 87, cream, () => start('name'), 39)
       card(
         'records',
-        'Best   •   Hop ' + book.current.hop + ' m   •   Blaster ' + book.current.blaster,
+        'Best   •   Jump ' + book.current.hop + ' m   •   Blaster ' + book.current.blaster,
         454,
         305,
         725,

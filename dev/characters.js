@@ -233,7 +233,7 @@ function art(pack, card, night) {
     figure('3D portrait', portrait(pack, card, night))
     portraitTile()
   } else if (card.id === 'black' && !night) {
-    figure('Meadow Hop', make('small', 'Original 3D form'))
+    figure('Sprunki Jump', make('small', 'Original 3D form'))
     portraitTile()
   } else {
     const source = new Image()

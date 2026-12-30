@@ -3,7 +3,7 @@ import { clamp, group, type hero, type Parts } from './common'
 
 export const maxLives = 10
 export const recoilTime = 0.84
-// These numeric cues also travel in the host's validated Meadow Hop frame.
+// These numeric cues also travel in the host's validated Sprunki Jump frame.
 export enum Cue {
   None,
   KnockLeft,

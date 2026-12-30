@@ -16,7 +16,7 @@ const server = await createServer({
         export { game } from '/src/game/game.js'
         export { Player, RunInput, display } from '/src/social/match.ts'
         export { invitations } from '/src/social/approval.ts'
-        export { visitor } from '/src/arcade/rail-crew.ts'
+        export { avatar, visitor } from '/src/arcade/rail-crew.ts'
       `
     },
   }],
@@ -29,7 +29,19 @@ try {
   await page.route('**/simulation.html', route => route.fulfill({ contentType: 'text/html', body: '<body></body>' }))
   await page.goto(server.resolvedUrls.local[0] + 'simulation.html')
   const result = await page.evaluate(async () => {
-    const { Simulation, Scene, game, Player, RunInput, display, invitations, visitor } = await import('/test-match.js')
+    const { Simulation, Scene, game, Player, RunInput, display, invitations, avatar, visitor } = await import('/test-match.js')
+    const world = new Scene(), coach = new Scene()
+    const e = avatar(world, [coach], 'E')
+    const place = (x, z, show = false, jump = 0) =>
+      e([x, z, 0, 'walk', false], show, false, 1 / 60, 1, { showPet: true, jump })
+    place(4, 1)
+    const pet = world.getObjectByName("Rail · E's T-rex")
+    if (!pet?.visible || world.getObjectByName('Rail · E').visible) throw Error('Missing first-person companion')
+    for (let i = 1; i <= 60; i++) place(4, 1 - i / 30)
+    if (pet.position.z >= 0 || pet.position.z <= -1) throw Error('Companion did not follow')
+    place(0, 0, true, 0.32)
+    if (pet.parent !== coach || pet.position.y !== 0.4 || coach.getObjectByName('Rail · E').position.y <= 0.7)
+      throw Error('Jump must keep the companion on the carriage floor')
     const rider = visitor()
     rider.rejoin()
     rider.act('drive', false)

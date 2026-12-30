@@ -99,7 +99,7 @@ Every web build includes [Cheetah](https://purrnet.dev/docs/cheetah/getting-star
 
 1. Create or select your own project in the [PurrNet dashboard](https://purrnet.dev/dashboard). On **API keys**, copy its **public** project key starting with `pk_pub_`. Never put a private key in a browser build.
 2. Set `VITE_PURRNET_PROJECT` in the build environment. On Vercel choose the relevant Preview branch for testing and set Production separately when releasing. Leave the two custom relay variables unset.
-3. Rebuild and redeploy. On two browsers running the same build, [create and join a room](playing.md#play-together). Reject the first request, then accept a second request. Open Meadow Hop, move both players and pause. Both screens should show the same distances. End the room and check that both players can return to solo play.
+3. Rebuild and redeploy. On two browsers running the same build, [create and join a room](playing.md#play-together). Reject the first request, then accept a second request. Open Sprunki Jump, move both players and pause. Both screens should show the same distances. End the room and check that both players can return to solo play.
 
 ### Use your own relay
 

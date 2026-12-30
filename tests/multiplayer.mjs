@@ -366,8 +366,10 @@ try {
   await click(host, 'tool-finishRide')
   await approve(guest)
   for (const p of [host, guest]) await railMode(p, 'walk')
-  assert.match(await host.textContent('#rail-role'), /You · Host/)
-  assert.match(await guest.textContent('#rail-role'), /You · Guest/)
+  for (const p of [host, guest]) {
+    assert.equal(await p.getAttribute('#rail-wallet output', 'aria-label'), 'Host’s wallet')
+    assert.doesNotMatch(await p.innerText('#rail-wallet'), /host|guest/i)
+  }
   await click(guest, 'tool-line')
   await click(guest, 'tool-depot')
   await offer('Electric · Owned')

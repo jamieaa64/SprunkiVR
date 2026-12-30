@@ -95,19 +95,21 @@ export function validMessage(m, sender) {
     case 'says':
       return keys(m, 'moves') && validMoves(m.moves)
     case 'rail': {
+      const ack = Object.hasOwn(m, 'ack') ? ['ack'] : []
+      if (ack.length && !int(m.ack, 0, 2147483647)) return false
       const pilot = Object.hasOwn(m, 'pilot') ? ['pilot'] : []
       if (pilot.length && (!Number.isInteger(m.pilot) || m.pilot < 0 || m.pilot >= 19 || m.data?.[8]?.[8] !== true))
         return false
       return (keys(m, 'kind', 'data') || (host && m.kind === 'frame' &&
-        validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock', ...pilot) ||
-          (keys(m, 'kind', 'data', 'clock', 'arrival') && Number.isInteger(m.arrival) &&
+        validRailClock(m.clock) && (keys(m, 'kind', 'data', 'clock', ...ack, ...pilot) ||
+          (keys(m, 'kind', 'data', 'clock', ...ack, 'arrival') && Number.isInteger(m.arrival) &&
             m.arrival > 0 && m.arrival <= arrivalSeconds * 1000 && m.data?.[8]?.[4] === 'waiting' &&
             m.data[8][8] === false && !m.data[8][2] && !m.data[8][3] && !m.data[8][5]) ||
-          (keys(m, 'kind', 'data', 'clock', 'duty', ...pilot) && validDuty(m.duty)) ||
-          ((keys(m, 'kind', 'data', 'clock', 'ride', ...pilot) ||
-            (keys(m, 'kind', 'data', 'clock', 'ride', 'requested', ...pilot) && bool(m.requested))) && Number.isInteger(m.ride) &&
+          (keys(m, 'kind', 'data', 'clock', ...ack, 'duty', ...pilot) && validDuty(m.duty)) ||
+          ((keys(m, 'kind', 'data', 'clock', ...ack, 'ride', ...pilot) ||
+            (keys(m, 'kind', 'data', 'clock', ...ack, 'ride', 'requested', ...pilot) && bool(m.requested))) && Number.isInteger(m.ride) &&
             m.ride >= 0 && m.ride < (m.data?.[0] === false ? 16 : 8)) ||
-          (keys(m, 'kind', 'data', 'clock', 'passage', ...pilot) && Number.isInteger(m.passage) &&
+          (keys(m, 'kind', 'data', 'clock', ...ack, 'passage', ...pilot) && Number.isInteger(m.passage) &&
             m.passage >= 1 && m.passage <= (m.data?.[0] === false ? 5 : 4) &&
             m.passage === (m.data?.[8]?.[13] ?? m.data?.[8]?.[1]))))) && railMessage(m.kind, m.data, host)
     }
@@ -202,7 +204,7 @@ export function receiver(sender, clock = () => performance.now()) {
       return null
     }
     const motion =
-      (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction' && m.kind !== 'travel') ||
+      (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction' && m.kind !== 'travel' && m.kind !== 'jump') ||
       m.type === 'walkers' ||
       m.type === 'motion'
     if (!motion && !actions(now)) {

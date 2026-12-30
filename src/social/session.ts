@@ -40,9 +40,9 @@ export async function start(scene: Scene, name: string, invite: string | undefin
   const input = new RunInput()
   const runners = [0, 1].map(() => ({ x: 0, z: 0, jump: false, fire: false }))
   let driver: typeof display.rail | undefined
-  display.rail = (line, heading, x, z, power) => {
+  display.rail = (line, heading, x, z, power, sequence) => {
     if (host && joined && [heading, x, z, power].every(Number.isFinite))
-      driver?.(line, heading, x, z, power)
+      driver?.(line, heading, x, z, power, Math.max(0, sequence))
   }
   let sampled = 0
   let confirmed = -1, started = false
@@ -157,9 +157,10 @@ export async function start(scene: Scene, name: string, invite: string | undefin
     },
     railDriver(receive?: typeof display.rail) {
       driver = receive
-      input.line = input.heading = input.power = input.x = input.z = 0
+      input.sequence = input.line = input.heading = input.power = input.x = input.z = 0
     },
-    railInput(line: number, heading: number, x: number, z: number, power: number) {
+    railInput(line: number, heading: number, x: number, z: number, power: number, sequence: number) {
+      input.sequence = sequence
       input.line = line
       input.heading = heading
       input.x = x

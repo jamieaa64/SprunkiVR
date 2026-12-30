@@ -440,7 +440,7 @@ try {
           '/.local-packs/oc-deluxe/' + originals[card.number - 1].poses[Number(night)],
         )
       if (card.number === 20 && !night) {
-        assert.match(await page.innerText('#changes'), /Meadow Hop/)
+        assert.match(await page.innerText('#changes'), /Sprunki Jump/)
         assert.match(
           await page
             .locator('#artwork .portrait-tile i')

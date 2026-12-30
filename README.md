@@ -15,14 +15,14 @@ To make a first mix, open **Regular Sprunki Games → Vanilla Phase 1** and drag
 | [OC Deluxe](docs/playing.md#oc-deluxe) | Pick from 44 performers on the web stage or mix them into solo arcade games. |
 | [Simon Says](docs/playing.md#simon-says) | Type `wave then dance` to give a performer a short routine. |
 | [Sprunki City](docs/playing.md#sprunki-city) | Build a railway, ride a train or visit a shop. Tap **Help wanted** to decorate a biscuit, ice a cupcake or make a pizza. |
-| [Meadow Hop](docs/playing.md#other-sprunki-games) | Rescue performers and lead them to the portal. Requires Phase 2. |
+| [Sprunki Jump](docs/playing.md#other-sprunki-games) | Rescue performers and lead them to the portal. Requires Phase 2. |
 | [Sprunki Blaster](docs/playing.md#other-sprunki-games) | Survive five waves. In Progression, spend gold to turn opponents into friends. Requires Phase 2. |
 
 ## Playing with family and friends
 
 **Phase 2 contains gore and scary sounds.** One Phase 2 switch covers every pack. It and multiplayer both start off. Open **Settings** and solve a short addition problem to change them. The switches apply to all three player profiles. Anyone who can solve the sum can change them.
 
-Choose [Cards & packs → Game packs](docs/playing.md#my-cards-and-resource-packs) to pick a separate cast for City, Meadow Hop and Blaster. New profiles start with all available packs on.
+Choose [Cards & packs → Game packs](docs/playing.md#my-cards-and-resource-packs) to pick a separate cast for City, Sprunki Jump and Blaster. New profiles start with all available packs on.
 
 To [play together](docs/playing.md#play-together), share a private room code and approve the other player when they join. City and its bakery are solo activities.
 

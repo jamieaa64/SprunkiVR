@@ -606,9 +606,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           : undefined
     stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+    let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    if (mode === 'hop' && !horizontal) {
+      // Set keeps press order, including when the OS repeats an older key.
+      for (const code of keys) {
+        if (code === 'KeyA' || code === 'ArrowLeft') horizontal = -1
+        if (code === 'KeyD' || code === 'ArrowRight') horizontal = 1
+      }
+    }
     const input = {
       x: T.MathUtils.clamp(
-        stick.axes.x + padX + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+        stick.axes.x + padX + horizontal,
         -1,
         1,
       ),

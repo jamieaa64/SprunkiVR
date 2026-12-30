@@ -49,11 +49,6 @@ body[data-game='rail']:not(.picking) #game-bar {
   font-size: clamp(16px, 1.5vw, 22px);
 }
 body:has(#tool-cameras) #rail-wallet { right: calc(var(--rail-edge) + var(--rail-step)) }
-#rail-role {
-  color: #74ebd3;
-  font-size: 12px;
-  line-height: 1.1;
-}
 #rail-wallet b {
   color: #694521;
   background: #ffcf49;
@@ -613,7 +608,6 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 @media (max-width: 360px) {
   body[data-game='rail']:not(.picking) nav { gap: 4px }
   body[data-game='rail']:not(.picking) #game-bar { font-size: 12px; padding: 4px 5px }
-  #rail-role { line-height: 1 }
 }
 @media (max-height: 640px) and (min-height: 511px) and (min-width: 541px) {
   [data-game='rail'] { --rail-size: 41px }
@@ -715,10 +709,6 @@ body:has(#rail-hud:not([data-menu=''])) #rail-partner { display: none }
   body[data-game='rail']:not(.picking):has(#rail-tablet:not([hidden])) #tools {
     right: calc(var(--rail-edge) + var(--tablet-height) * 5 / 7 + var(--rail-step) + 20px);
   }
-}
-@media (max-width: 410px) {
-  #rail-wallet:has(#rail-role) { padding: 4px 6px; gap: 4px; font-size: 13px }
-  #rail-role { font-size: 10px }
 }
 /* The destination board only opens at a platform. Its stops double as
    ordinary action buttons for keyboard, touch and controller focus. */

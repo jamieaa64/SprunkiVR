@@ -80,7 +80,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   const { notes } = land
   const items = pickups(world)
   const pair = room.live
-  let awaitingRoute = pair && room.role === 'guest'
+  // Cheetah gives both players the seed before loading. Only a snapshot
+  // reader without a match has to wait for the route.
+  let awaitingRoute = pair && room.role === 'guest' && !room.match
   const guardians = guardianSlots(pack.cards)
   const casts = worldCasts(pack, guardians)
   let playing = pack
@@ -328,8 +330,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       respawn(p)
       if (!p.checkpoint) p.safe = 0
     }
-    // The guest needs a correctly sized frame for duo(), but only the
-    // host knows which cast to show. Skip the provisional patrols entirely.
     if (awaitingRoute) world.visible = false
     else if (run?.[0] === 2 && run.at(-1)) yield* enterMeadow()
     else {
@@ -543,7 +543,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     get sky() {
       return arrival >= 0 ? '#93dcff' : route.theme.sky
     },
-    title: 'Meadow Hop',
+    title: 'Sprunki Jump',
     music(stop = false) {
       if (!stop && playing !== pack) {
         band.leaveArcade()

@@ -58,6 +58,7 @@ function stock(a, active, paint, route) {
 }
 
 export function railMessage(kind, a, host) {
+  if (kind === 'jump') return vector(a, 2) && line(a[0]) && index(a[1], 1000000)
   if (kind === 'travel') {
     if (!vector(a, 3) || !index(a[0], 1000000) || !travelKeys.includes(a[1])) return false
     return host ? ['ask', 'wait', 'done', 'cancel'].includes(a[2]) : ['yes', 'no'].includes(a[2])

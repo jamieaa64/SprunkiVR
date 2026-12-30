@@ -62,6 +62,11 @@ try {
       }
     }
     const boards = ['host', 'guest'].map(role => make(role, 'sprunki', 12883))
+    for (const board of boards) {
+      let note = board.world.getObjectByName('Hop note 0')
+      if (!note) throw Error('Missing opening scenery')
+      for (; note; note = note.parent) if (!note.visible) throw Error('Hidden opening scenery')
+    }
     for (let tick = 0; tick < 1200; tick++) {
       const a = { x: 1, z: 0, jump: tick % 60 === 0, fire: false }
       const b = { ...a, jump: tick % 75 === 0 }
@@ -839,7 +844,7 @@ try {
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, fourteen generated acts, themed casts, seven guardians, Mr Black and foils passed',
+    'Sprunki Jump hits, checkpoint healing, solo and shared rescues, fourteen generated acts, themed casts, seven guardians, Mr Black and foils passed',
   )
 } finally {
   await browser.close()

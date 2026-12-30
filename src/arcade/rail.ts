@@ -206,8 +206,15 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   // Zero means no Rail input. Keep the line with the controls so a late tick
   // from one platform can never move the rider on another line.
   const inputLine = () => routes.indexOf(activeLine()) + 1
-  if (paired && !guest) room.match?.railDriver((line, heading, x, z, power) => {
-    if (line === inputLine()) rider.input(heading, x, z, power)
+  let walkSequence = 0, confirmedWalk = 0
+  if (paired && !guest) room.match?.railDriver((line, heading, x, z, power, sequence) => {
+    if (line !== inputLine()) return
+    rider.input(heading, x, z, power)
+    confirmedWalk = sequence
+    // Verified inputs can arrive in batches. Apply each one once, independent
+    // of the host's render rate, and echo the last processed sample.
+    if (!stairs) rider.step(open(), !ride && !run && trip.away < 0 && !metro() && !sky() &&
+      trip.station === 0 && trip.distance === 0, below(), passage >= 0, !!ride, hasShops(trip.line, atStation()))
   })
   // The guideway always carries a monorail. Its free loan never changes ownership.
   const currentTrain = () => run ? careerFleet[run.style] : guest ? remoteTrain : sky() ? engine('mono') : metro() && metroLoan ? engine('metro') :
@@ -244,6 +251,21 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const { eye, look } = camera
   const direction = vec()
   const aim = new T.Ray()
+  const tapDirection = vec()
+  let pressedAt = 0, lastTap = -Infinity, takeoff = -1, peerTakeoff = -1
+  // Vertical motion is cosmetic. Keep the walker on its actual surface,
+  // including on bends and beside closed doors.
+  function jumpHeight(start: number) {
+    const u = (time - start) / 0.5
+    return u < 1 ? 1.28 * u * (1 - u) : 0
+  }
+  function tapScenery() {
+    const now = performance.now()
+    if (now - pressedAt > 240) { lastTap = -Infinity; return }
+    if (now - lastTap < 350 && tapDirection.dot(aim.direction) > 0.99) return action('jump')
+    lastTap = now
+    tapDirection.copy(aim.direction)
+  }
   const { pick, ray } = railTargets({ cabs, train, passing, market, gate, lift, boards, kiosks, interchange })
   // Settings sits over the current screen so closing it restores the same
   // train, map, camera selection or reservation without replaying an action.
@@ -710,6 +732,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   }
   function change(next: Mode, nextView = 0) {
     if (next !== mode) {
+      takeoff = -1
       guestCamera?.reset()
       destinationUntil = 0
       waitForNeutral = next !== 'walk'
@@ -1098,6 +1121,14 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (key === 'nearer' || key === 'farther') radius = clamp(radius + (key === 'nearer' ? -1 : 1), 7, 26)
   }
   function action(key: string): void {
+    lastTap = -Infinity
+    if (key === 'jump') {
+      if (!synced || mode !== 'walk' || view || activeMenu() || stairs || reserved || xr?.isPresenting ||
+          visit.activity || time - takeoff < 0.5) return
+      takeoff = time
+      if (paired) room.send({ type: 'rail', kind: 'jump', data: [routeId(), trip.leg] })
+      return
+    }
     if (travel.active) {
       if (key === 'travelYes') travel.answer(true)
       if (key === 'travelNo' || key === 'back') travel.answer(false)
@@ -1481,7 +1512,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (guest && railActions.includes(key)) {
         if (key === 'stand' || (key === 'pilot' && mode === 'drive')) {
           notch = 0
-          room.match?.railInput(inputLine(), angle(yaw + head), 0, 0, 0)
+          room.match?.railInput(inputLine(), angle(yaw + head), 0, 0, 0, ++walkSequence)
           waitForNeutral = true
         }
         return request(key)
@@ -1538,6 +1569,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   // Recheck the current stop and door cycle before acting on a delayed tap.
   function receive(m: Message) {
     if (!paired || m.type !== 'rail') return
+    if (m.kind === 'jump') {
+      if (Array.isArray(m.data) && m.data[0] === routeId() && m.data[1] === trip.leg &&
+          peer[3] === 'walk' && !stairs && time - peerTakeoff >= 0.5) peerTakeoff = time
+      return
+    }
     if (m.kind === 'travel') {
       travel.receive(m.data)
       return
@@ -1640,6 +1676,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       return
     }
     const frame = readHostFrame(incoming)
+    confirmedWalk = frame.ack
     const { line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door,
       careerFrame, service, crossingAt } = frame
     if (frame.clock) {
@@ -1712,6 +1749,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
     walker = { x, z }
   }
+  function walkingPose(): Pose {
+    const position = guestCamera?.position ?? walker
+    return [position.x, position.z, angle(yaw + head), 'walk', waveUntil > time]
+  }
   function localPose(): Pose {
     const role = mode === 'seat' ? seat ? 'seat1' : 'seat0' : mode
     return [walker.x, walker.z, angle(yaw + head), role, waveUntil > time]
@@ -1723,10 +1764,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       // Normalise before Cheetah clamps each axis. A diagonal can rotate
       // past 1 on a single axis, changing its direction on the host.
       const scale = moving ? 1 / Math.max(1, Math.hypot(dx, dz)) : 0
-      room.match?.railInput(inputLine(), angle(yaw + head), dx * scale, dz * scale, power)
+      room.match?.railInput(inputLine(), angle(yaw + head), dx * scale, dz * scale, power, walkSequence)
     } else if (time >= packetTime) {
       packetTime = time + 1 / 12
-      room.send(hostFrame({ line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
+      room.send(hostFrame({ ack: confirmedWalk, line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
         lights, horn, trip, store, cabDoor, pilot, arrival, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
   }
@@ -1734,6 +1775,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     return menu === 'market' && (pending === 'grip' || pending.startsWith('snack') || pending.startsWith('liftFood') || pending === 'eat')
   }
   function cancel() {
+    lastTap = -Infinity
     concourseShop?.food.cancel()
     swipe.reset()
     pending = ''
@@ -1861,6 +1903,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (down) {
         movement = 0
         swipe.reset()
+        pressedAt = performance.now()
         pending = key || 'greet'
         aim.copy(r)
         lever = key === 'lever'
@@ -1869,6 +1912,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     },
     release() {
       if (visit.activity) return visit.counter?.release()
+      if (pending !== 'greet' || movement >= 0.018) lastTap = -Infinity
       if (pending === 'grip') concourseShop?.use(aim, false)
       else if (carrying() && movement >= 0.018 && concourseShop) {
         if (pending !== 'eat') action(pending)
@@ -1879,7 +1923,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         else if (mode === 'drive') {
           // Ignore a miss on the instrument panel. Leave through the windscreen.
           if (ray.direction.y > -0.1) action('stand')
-        } else if (!greet() && mode === 'seat') action('stand')
+        } else if (greet()) lastTap = -Infinity
+        else if (mode === 'seat') action('stand')
+        else tapScenery()
       }
       pending = ''
       lever = false
@@ -1959,6 +2005,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const heading = yaw + (vr ? head : 0)
       const c = Math.cos(heading), s = Math.sin(heading)
       const dx = x * c - z * s, dz = x * s + z * c
+      if (paired && !guest) rider.update(dt)
       if (!guest && passage >= 0) {
         if (x || z) guidance = 0
         const step = dt * 1.75 / Math.max(1, Math.hypot(x, z))
@@ -1966,7 +2013,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           const turn = clamp(passageX - walker.x, -step, step)
           passageStep(walker, turn, Math.abs(walker.x - passageX) > 0.87 ? 0 : step * guidance)
         } else passageStep(walker, dx * step, dz * step)
-        if (paired) rider.update(dt, false, false, false, true)
         if (walker.z < 0.2 || walker.z > passageLength - 0.2) endPassage(walker.z < 0.2)
       } else if (!guest && stairs) {
         const end = guided ? landing : 0
@@ -1984,7 +2030,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           const step = dt * 1.75 / Math.max(1, Math.hypot(x, z))
           walk(walker, dx * step, dz * step, !ride && open(), centralStop(), below(), ride ? 2 : cars(), hasMarket())
         }
-        if (paired) rider.update(dt, open(), !ride && !run && trip.away < 0 && !metro() && !sky() && trip.station === 0 && trip.distance === 0, below(), false, !!ride, hasShops(trip.line, atStation()))
         if (!activeMenu() && platform() && gate.entered(walker)) {
           action('walkway')
           if (passage < 0) walker.x = 5.42
@@ -2015,11 +2060,12 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const reading = menu === 'line' || menu === 'departures'
       const leg = trip.leg, money = trip.money, previousDistance = trip.distance, line = trip.line
       if (guestCamera) {
+        walkSequence++
         const received = !!incoming
         follow(dt)
         if (synced && mode === 'walk' && !stairs && !activeMenu() && !visit.activity) {
           guestCamera.update(walker, received, dt, dx, dz, passage >= 0, !ride && open(),
-            centralStop(), below(), ride ? 2 : cars(), hasMarket())
+            centralStop(), below(), ride ? 2 : cars(), hasMarket(), walkSequence, confirmedWalk)
         } else guestCamera.reset()
       } else if (!ride && passage < 0 && (paired || (!shopping && !reading))) {
         if (trip.away >= 0 && (aboard() || crossing() || (paired && !rider.outside))) trip.rejoin()
@@ -2103,7 +2149,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         audio?.update(currentTrain()[0], trip, 0, false)
         pa?.update(platformTrip, railwayTime, Infinity, false, band.muted, false)
         corridor.update(lineNumber(), passage, railwayTime, walker.z, changes)
-        friend?.(peer, Math.hypot(walker.x - peer[0], walker.z - peer[1]) > 0.5, false, dt, time, corridor.root)
+        self(walkingPose(), false, false, dt, time, { coach: corridor.root, showPet: true })
+        friend?.(peer, Math.hypot(walker.x - peer[0], walker.z - peer[1]) > 0.5, false, dt, time,
+          { coach: corridor.root, jump: jumpHeight(peerTakeoff) })
         if (paired) hud.partner(partnerRole + ' ' + other, peer[4] ? 'Waving' : 'Concourse')
         hud.update({ mode: 'concourse', amount: trip.money, hint: hint(pad.pad), menu: settings, page, pad: pad.pad,
           store, coach: 1, trip, outside: true, aboard: false, notch: 0, slide: 0, upgrade })
@@ -2186,16 +2234,24 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (tablet.root.hidden !== hideTablet) tablet.root.hidden = hideTablet
       if (tabletActive) tablet.paint(position, trip.door, lights, trip.automatic, steamPowered(design[0]), warn, !!trip.duty.owner, trip.guide)
       const ridingCars = ride ? passing.cars(ride.id) : undefined
-      self(localPose(), !shopping && view >= 2 && !(mode === 'drive' && trip.automatic), below(), dt, time, ridingCars?.[coach()], inspecting())
+      if (indoor.visible && concourseShop) {
+        const { eye } = concourseShop.view
+        self([eye.x, eye.z, 0, 'walk', false], false, false, dt, time, { coach: indoor, indoor: true, showPet: true })
+      } else {
+        const pose = mode === 'walk' ? walkingPose() : localPose()
+        self(pose, !shopping && view >= 2 && !(mode === 'drive' && trip.automatic), below(), dt, time,
+          { coach: ridingCars?.[coachAt(pose[1])], inspector: inspecting(), showPet: !shopping && !reserved })
+      }
       const sameSpot = mode === 'walk' && peer[3] === 'walk' &&
         Math.hypot(walker.x - peer[0], walker.z - peer[1]) < 0.56
       if (shared?.there && indoor.visible && concourseShop) {
         const { other, heading } = shared
         const eye = concourseShop.view.eye
         friend?.([other.x, other.z, heading, 'walk', false],
-          Math.hypot(other.x - eye.x, other.z - eye.z) > 0.45, false, dt, time, indoor, false, true)
+          Math.hypot(other.x - eye.x, other.z - eye.z) > 0.45, false, dt, time, { coach: indoor, indoor: true })
       } else friend?.(peer, !shared?.sharing && !shopping && !sameSpot && !(peer[3] === 'drive' && trip.automatic),
-        below(), dt, time, ridingCars?.[coachAt(peer[1])], !!trip.duty.owner && !inspecting())
+        below(), dt, time, { coach: ridingCars?.[coachAt(peer[1])], inspector: !!trip.duty.owner && !inspecting(),
+          jump: jumpHeight(peerTakeoff) })
       if (!shopping) {
         surroundings.update(platformTrip, view >= 2, dt, time)
         lift.update(platformTrip, sky(), !!run || view >= 2)
@@ -2238,6 +2294,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         underground: below(), forward, headingAt, comfort, frame,
         display: boards.floating.visible ? boards.floating : diagram.floating,
       })
+      if (!vr && !view && mode === 'walk' && !stairs && !reserved && !motion.matches) {
+        const lift = jumpHeight(takeoff)
+        eye.y += lift
+        look.y += lift
+      }
       if (!vr) gaze.set(eye, direction.subVectors(look, eye).normalize())
       if (inspecting() && !activeMenu()) desk.place(trip.duty, eye, look, result.fov, aspect, vr, time, motion.matches)
       if (below()) surroundings.camera(eye.x, view >= 2)

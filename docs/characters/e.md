@@ -8,7 +8,7 @@ Curious and caring. Check back frequently for the little dinosaur.
 
 ## History and relationships
 
-E began as a silent meadow visitor in a green dinosaur outfit, followed by [T-rex](little-rex.md). E and [J](j.md) became playable in Blaster and Meadow Hop in version 0.2.
+E began as a silent meadow visitor in a green dinosaur outfit, followed by [T-rex](little-rex.md). E and [J](j.md) became playable in Blaster and Sprunki Jump in version 0.2.
 
 On the Phase 2 meadow, E raises her inner brows, lowers her head and gives a small worried wave. The usual smile returns in daylight.
 

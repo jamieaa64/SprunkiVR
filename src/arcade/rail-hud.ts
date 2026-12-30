@@ -293,8 +293,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       <strong></strong><span></span><progress></progress>
     </div>
     <div id="rail-wallet">
-      ${role ? '<span id="rail-role">You · ' + role + '<br>Host’s wallet</span>' : '<b aria-hidden="true">★</b>'}
-      <output></output>
+      <b aria-hidden="true">★</b>
+      <output aria-label="${role ? 'Host’s wallet' : 'Wallet'}"></output>
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>

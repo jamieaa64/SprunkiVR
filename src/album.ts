@@ -135,7 +135,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
   const games =
     __GAME__ === 'all'
       ? [
-          ['hop', 'Meadow Hop'],
+          ['hop', 'Sprunki Jump'],
           ['blaster', 'Blaster'],
           ['city', 'City'],
           ['rail', 'Rail'],

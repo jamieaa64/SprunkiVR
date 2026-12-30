@@ -8,7 +8,7 @@ export const display = {
   pulse: () => {},
   begin: (xp: number) => {},
   aim: (host: boolean, origin: Vec3, direction: Vec3, down: boolean) => {},
-  rail: (line: number, heading: number, x: number, z: number, power: number) => {},
+  rail: (line: number, heading: number, x: number, z: number, power: number, sequence: number) => {},
   runner: (host: boolean, tick: number, x: number, z: number, jump: boolean, fire: boolean) => {},
   action: (host: boolean, key: string) => {},
 }
@@ -17,6 +17,7 @@ export class RunInput extends Input {
   x = 0
   z = 0
   line: i32 = 0
+  sequence: i32 = 0
   heading = 0
   power = 0
   fire = false
@@ -92,11 +93,11 @@ export class Player extends Simulated {
         View({ verified: true }, () => display.pulse())
         return
       }
-      const line = input.line
+      const line = input.line, sequence = input.sequence
       if (line < 1 || line > 4) return
       const heading = Math.max(-Math.PI, Math.min(Math.PI, input.heading))
       const power = Math.min(1, Math.max(-1, input.power))
-      View({ verified: true }, () => display.rail(line, heading, x, z, power))
+      View({ verified: true }, () => display.rail(line, heading, x, z, power, sequence))
       return
     }
     const fire = input.fire

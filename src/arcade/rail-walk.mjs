@@ -72,37 +72,50 @@ export function passageStep(p, dx, dz) {
   }
 }
 
-// The host sends positions at 12 Hz. Walk the guest camera locally between
-// those samples, keeping the real walker for interactions, saves and boarding.
+// Walk locally, keeping the host's position authoritative for boarding,
+// interactions and saves. A 12 Hz snapshot already includes all inputs up to
+// its acknowledgement. Replay only the newer steps, even after stick release.
 export function guestWalk() {
-  const eye = { x: 0, z: 0 }
-  const timeout = 0.35, maxLead = 1.75 * timeout
-  let active = false, quiet = 0, age = 0
+  const eye = { x: 0, z: 0 }, target = { x: 0, z: 0 }
+  const pending = []
+  let active = false, age = 0, duration = 0
   return {
-    reset() { active = false; age = 0 },
+    reset() { active = false; age = 0; duration = 0; pending.length = 0 },
     get position() { return active ? eye : undefined },
-    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops) {
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack) {
+      const advance = (p, step) => {
+        if (passage) passageStep(p, step.x, step.z)
+        else walk(p, step.x, step.z, open, central, below, cars, shops)
+      }
       age = received ? 0 : age + dt
-      if (!active || Math.hypot(eye.x - host.x, eye.z - host.z) > 1) {
-        eye.x = host.x
-        eye.z = host.z
-        quiet = 0
+      // Freeze on missing snapshots before falling back to the last safe
+      // position. A brief gap must not throw away the unconfirmed steps.
+      const stalled = age >= 0.35
+      if (!active || received || age >= 0.8) {
+        while (pending.length && (age >= 0.8 || pending[0].sequence <= ack))
+          duration -= pending.shift().dt
+        Object.assign(target, host)
+        for (const step of pending) advance(target, step)
+        if (!active || Math.hypot(eye.x - target.x, eye.z - target.z) > 1)
+          Object.assign(eye, target)
         active = true
       }
-      const moving = (dx || dz) && age < timeout
-      if (moving) {
-        const step = 1.75 * dt / Math.max(1, Math.hypot(dx, dz))
-        if (passage) passageStep(eye, dx * step, dz * step)
-        else walk(eye, dx * step, dz * step, open, central, below, cars, shops)
+      // Bound both memory and prediction if the other player stops confirming.
+      if (!stalled && (dx || dz) && pending.length < 240 && duration < 1.6) {
+        const scale = 1.75 * dt / Math.max(1, Math.hypot(dx, dz))
+        const step = { sequence, dt, x: dx * scale, z: dz * scale }
+        pending.push(step)
+        duration += dt
+        advance(target, step)
+        advance(eye, step)
       }
-      // Allow the last inputs to reach the host after release. Never keep
-      // walking into a stalled connection. Bound the lead to one input timeout.
-      quiet = moving ? 0 : quiet + dt
-      const x = host.x - eye.x, z = host.z - eye.z
+      const x = target.x - eye.x, z = target.z - eye.z
       const gap = Math.hypot(x, z)
-      const correction = age >= timeout || quiet > 0.2
-        ? (gap < 0.001 ? 1 : 1 - Math.exp(-18 * dt))
-        : gap > maxLead ? 1 - maxLead / gap : 0
+      // Cheetah may hold one sample across several verified ticks during
+      // jitter. Don't chase a transient discrepancy while those steps are
+      // still in flight. Reconcile fully once the host catches up.
+      if (pending.length && gap < 1.75 * 0.2) return
+      const correction = gap < 0.001 ? 1 : 1 - Math.exp(-12 * dt)
       eye.x += x * correction
       eye.z += z * correction
     },

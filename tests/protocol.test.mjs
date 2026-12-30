@@ -132,6 +132,12 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const frame = { type: 'rail', kind: 'frame', data }
   const input = { type: 'rail', kind: 'input', data: [false, 0, 0, 1, -1] }
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
+  for (const role of ['host', 'guest']) {
+    const jump = { type: 'rail', kind: 'jump', data: [false, 0] }
+    assert.ok(validMessage(jump, role))
+    assert.ok(!validMessage({ ...jump, data: [false, 0, 5] }, role))
+    assert.ok(!validMessage({ ...jump, data: [false, -1] }, role))
+  }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
   const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
@@ -139,6 +145,9 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
   const arrival = { ...timed, arrival: 4500 }
+  assert.ok(validMessage({ ...arrival, ack: 27 }, 'host'))
+  assert.ok(!validMessage({ ...tap, ack: 27 }, 'guest'))
+  for (const ack of [-1, 1.5, '1', 2147483648]) assert.ok(!validMessage({ ...timed, ack }, 'host'))
   assert.ok(validMessage(arrival, 'host'))
   assert.ok(!validMessage(arrival, 'guest'))
   for (const ms of [-1, 0, 4501, 2.2, '20']) assert.ok(!validMessage({ ...arrival, arrival: ms }, 'host'))
