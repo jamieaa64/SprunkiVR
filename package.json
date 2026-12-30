@@ -4,6 +4,7 @@
   "license": "GPL-2.0-or-later",
   "version": "0.2.0",
   "type": "module",
+  "engines": { "node": ">=24.22.1" },
   "scripts": {
     "dev": "vite",
     "local": "node scripts/quest.mjs --dev",
@@ -11,7 +12,7 @@
     "audio:encode": "node scripts/encode-audio.mjs",
     "zip": "node scripts/release.mjs",
     "test:hosted-build": "node tests/hosted-build.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "vite build && node node_modules/typescript/bin/tsc --noEmit",
     "serve:hosted": "node server/hosted.mjs",
     "preview": "vite preview",
     "prequest": "npm run build",
@@ -48,18 +49,21 @@
     "test:night": "node tests/night.mjs",
     "test:motion": "node tests/stage-motion.mjs",
     "test:multiplayer": "node tests/multiplayer.mjs",
+    "test:cheetah": "node tests/cheetah.mjs",
     "test:relay": "node tests/relay.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.2.0",
+    "@purrnet/cheetah": "0.57.0",
+    "@purrnet/three": "0.57.0",
     "@vercel/functions": "^4.0.1",
     "chess.js": "^1.4.0",
     "js-chess-engine": "^2.4.6",
     "redis": "^5.12.5",
-    "three": "npm:super-three@0.185.0",
-    "ws": "^8.23.2"
+    "three": "npm:super-three@0.185.0"
   },
   "devDependencies": {
+    "@purrnet/vite": "0.57.0",
     "@turbowarp/scaffolding": "0.3.0",
     "@types/three": "^0.185.0",
     "@types/webxr": "^0.5.22",

@@ -83,6 +83,7 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'emotes') return 'wave'
   if (key === 'guidePrev') return 'previous'
   if (key === 'guideNext') return 'next'
   if (key === 'guideSettings' || (key === 'cheats' && label === 'Settings')) return 'options'
@@ -168,7 +169,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['wish', 'line', 'cameras', 'options', 'wave', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'turn', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
   if (!top && !swatch && !levels && !iconOnly(key)) el.append(label)
@@ -284,7 +285,6 @@ export function railHud(diagram: HTMLCanvasElement | undefined, departures: HTML
   const el = document.createElement('div')
   el.id = 'rail-hud'
   el.innerHTML = `
-    <div id="rail-partner" hidden></div>
     <div id="rail-goal" hidden><strong></strong><span></span><progress aria-label="Savings"></progress></div>
     <div id="rail-rank" hidden>
       <svg viewBox="0 0 32 38" aria-hidden="true">
@@ -296,8 +296,8 @@ export function railHud(diagram: HTMLCanvasElement | undefined, departures: HTML
       <strong></strong><span></span><progress></progress>
     </div>
     <div id="rail-wallet">
-      ${role ? '<span id="rail-role">You · ' + role + '<br>Host’s wallet</span>' : '<b aria-hidden="true">★</b>'}
-      <output></output>
+      <b aria-hidden="true">★</b>
+      <output aria-label="${role ? 'Host’s wallet' : 'Wallet'}"></output>
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
     <div id="rail-tips"></div>
@@ -319,7 +319,10 @@ export function railHud(diagram: HTMLCanvasElement | undefined, departures: HTML
   if (departures) el.append(departures)
   el.append(tablet)
   document.body.append(el)
-  const partner = el.querySelector<HTMLElement>('#rail-partner')!
+  const partner = document.createElement('span')
+  partner.id = 'rail-partner'
+  partner.hidden = true
+  if (role) document.getElementById('game-bar')!.append(partner)
   const savings = el.querySelector<HTMLElement>('#rail-goal')!
   const funds = savings.querySelector('progress')!
   const badge = el.querySelector<HTMLElement>('#rail-rank')!
@@ -510,6 +513,7 @@ export function railHud(diagram: HTMLCanvasElement | undefined, departures: HTML
     close() {
       settings.remove()
       fold.remove()
+      partner.remove()
       el.remove()
     },
   }

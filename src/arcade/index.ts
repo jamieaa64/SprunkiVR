@@ -127,6 +127,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let loadout: ReturnType<typeof blasterBoard> | undefined
   let pickingGear = false
   const buttons = new Map<string, HTMLButtonElement>()
+  function clearButtons() {
+    // Rail puts Emotes in the header while retaining the same controller action.
+    buttons.get('emotes')?.remove()
+    strip.replaceChildren()
+    buttons.clear()
+  }
   let actions: Button[] = []
   let lastScore = '',
     padX = 0,
@@ -167,6 +173,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       next.every(([, label, on], i) => label === actions[i][1] && on === actions[i][2])
     )
       return
+    if (mode === 'rail' && next.some(([id]) => id === 'travelNo')) strip.dataset.travel = text
+    else delete strip.dataset.travel
     actions = next
     xp.hidden = !game.xpProgress
     if (game.xpProgress) xp.value = game.xpProgress()
@@ -175,20 +183,19 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       loadout ??= shooter!.blasterBoard(scene)
       strip.dataset.kit = actions.some(([id]) => id === 'open')
         ? 'solo'
-        : actions.some(([id]) => id === 'start')
+        : actions.some(([id]) => id === 'readyManual' || id === 'readyBoost')
           ? 'pair'
           : 'boost'
       strip.dataset.title = text
       loadout.draw(actions, text, cards)
     } else delete strip.dataset.kit
     if (changed) {
-      strip.replaceChildren()
-      buttons.clear()
+      clearButtons()
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop'].includes(id)
+        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -222,7 +229,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           if (id === 'left' || id === 'right') game?.release?.()
         }
         buttons.set(id, button)
-        strip.append(button)
+        if (mode === 'rail' && id === 'emotes') document.getElementById('rail-settings')!.before(button)
+        else strip.append(button)
       }
     }
     if (lastLedger !== summary) {
@@ -234,6 +242,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     lastScore = text
     score.textContent = text
+    const panelText = game.hud?.(bar) ?? text
     c.clearRect(0, 0, 1800, 240)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -282,7 +291,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       c.fillStyle = '#fffdf5'
       c.font = '700 39px Fredoka,sans-serif'
       c.fillText(text, 900, 89, 1510)
-    } else pill(355, 7, 1090, text)
+    } else pill(355, 7, 1090, panelText)
     const w = Math.min(350, 1800 / actions.length)
     actions.forEach(([id, title, selected], i) => {
       const el = buttons.get(id)!
@@ -315,6 +324,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.release?.()
   }
   function resetInput() {
+    base.room.match?.releaseControls()
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
@@ -345,17 +355,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       releaseGraphics(scene, game.world, ...roots)
       game = undefined
       loadout = undefined
-      strip.replaceChildren()
-      buttons.clear()
+      clearButtons()
       actions = []
       lastScore = lastLedger = ''
       ledger.hidden = xp.hidden = true
       delete strip.dataset.kit
+      delete strip.dataset.travel
     }
     pickingGear = false
     table.visible = ui.visible = false
   }
   window.addEventListener('blur', resetInput)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) resetInput()
+  })
   window.addEventListener('keydown', (e) => {
     if (
       !game ||
@@ -410,14 +423,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     cards = pack.cards
     const parts = { ...base, pack }
     const { book, room } = parts
-    if (m === 'blaster' || m === 'hop' || m === 'rail')
+    // Jump selects its own music bank after resolving the current world.
+    if (m === 'blaster' || m === 'rail')
       base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
     // Only these two games share the board controls. Rail runs its own room.
     if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
       game = m === 'hop'
         ? platform!.duo(opening!.hop!.game, room)
-        : shooter!.duo(shooter!.blaster(parts, first), room)
+        : shooter!.duo(shooter!.blaster(parts, first), room, book.current.album.xp)
     } else {
       game =
         m === 'city'
@@ -604,9 +618,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           : undefined
     stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+    let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    if (mode === 'hop' && !horizontal) {
+      // Set keeps press order, including when the OS repeats an older key.
+      for (const code of keys) {
+        if (code === 'KeyA' || code === 'ArrowLeft') horizontal = -1
+        if (code === 'KeyD' || code === 'ArrowRight') horizontal = 1
+      }
+    }
     const input = {
       x: T.MathUtils.clamp(
-        stick.axes.x + padX + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+        stick.axes.x + padX + horizontal,
         -1,
         1,
       ),
@@ -645,7 +667,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const hideBar = end.active || !!game.station
     if (bar.hidden !== hideBar) bar.hidden = hideBar
     if (game.best) base.book.best(mode, game.best())
-    const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr)
+    const { eye, look, fov, ride, train } = game.camera(xr ? 1.55 : innerWidth / innerHeight, xr, dt)
     zoom?.show((mode === 'city' || mode === 'chess') && !xr && !ride, mode === 'chess')
     ui.visible = xr && !game.panel && !end.active && !pickingGear && !game.station
     if (loadout) loadout.face.visible = xr && pickingGear && !end.active

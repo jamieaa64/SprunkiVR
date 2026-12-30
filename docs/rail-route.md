@@ -24,6 +24,8 @@ The experimental [First Spike](https://github.com/keiserjb/first-spike) exporter
 
 For direct handoff, set the [First Spike fork](https://github.com/jamieaa64/first-spike-sprunki-fork) build variable `VITE_RAIL_VIEWER` to the exact Rail origin. Set `VITE_RAIL_BUILDER` on the corresponding Rail preview branch to a comma-separated list of trusted builder origins. Use HTTPS origins without paths or trailing slashes. Loopback HTTP origins work for local development. Rebuild each affected site after changes. Leave these variables unset to use file exchange alone.
 
+For local testing, keep `VITE_RAIL_BUILDER` set when starting the Rail dev or preview server as well as when building. Open Rail on `127.0.0.1` or `localhost` so the popup can stay connected to First Spike.
+
 Choose a train with a route and select **Ride in Sprunki Rail**. The builder opens `/#rail-route` and retries a `rail-route-hello` greeting for up to three minutes so the player can enter the preview PIN. Each end checks both the window and the origin. After receiving `rail-route-ready`, the builder sends one `rail-route` message with a JSON string in `text`. The route stays out of the URL. If the popup is blocked or sign-in takes too long, choose **Export route** and open the file in Rail.
 
 A future City writer can follow a chosen surface train through connected track cells, preserve bridge and tunnel markers, and derive scenery from neighbouring plots. Do that in a read-only adapter. Keep the existing City excursion and its save format separate.

@@ -5,6 +5,7 @@ import { chorus } from '../src/arcade/chorus.mjs'
 import { phrase, schedule, home } from '../src/mix.mjs'
 import { renderDinosaur, sampleRate } from '../src/dino-audio.mjs'
 import { profiles } from '../src/social/saves.mjs'
+import { validBoard } from './board-state.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
 
 test('one unique card per slot, one gated visitor per pack and no untrusted source paths', () => {
@@ -120,13 +121,13 @@ test('only hosts select valid arcade packs and bounded transformation states', (
   data[3] = 1
   data[2] = 4
   data[196] = 4
-  const frame = { type: 'arcade', kind: 'frame', data }
-  assert.ok(validMessage(frame, 'host'))
+  assert.ok(!validMessage({ type: 'arcade', kind: 'frame', data }, 'host'))
+  assert.ok(validBoard(data))
   data[196] = 3
-  assert.ok(!validMessage(frame, 'host'))
+  assert.ok(!validBoard(data))
   data[196] = 5
   data[64] = 3
-  assert.ok(validMessage(frame, 'host'))
+  assert.ok(validBoard(data))
   data[64] = 4
-  assert.ok(!validMessage(frame, 'host'))
+  assert.ok(!validBoard(data))
 })

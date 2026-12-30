@@ -18,8 +18,7 @@ const cream = '#fffdf5',
   sunny = '#ffe266',
   pink = '#ffaea8'
 
-// The desktop and headset use the same controls and coordinates, including
-// an alphabet for input without a hardware or virtual keyboard.
+// Headsets use the card keyboard. On a screen the room code uses native text editing.
 export function lobby(
   book: SaveBook,
   room: Link,
@@ -36,6 +35,7 @@ export function lobby(
     value = ''
   const secret = 'SPRUNKIDEV'
   let prefix = ''
+  const validCode = (code: string) => /^[2-9A-HJ-NP-Z]{6}$/.test(code)
   const key = (letter: string) => {
     if (!edit) return
     if (letter === 'Backspace') {
@@ -47,12 +47,12 @@ export function lobby(
         book.rename(value)
         edit = ''
       }
-      if (edit === 'join' && multiplayer() && value.length === 8) {
+      if (edit === 'join' && multiplayer() && validCode(value)) {
         edit = ''
         unlock()
         room.open(book.current.name, value)
       }
-    } else if (/^[a-zA-Z]$/.test(letter)) {
+    } else if (/^[a-zA-Z]$/.test(letter) || (edit === 'join' && /^[2-9]$/.test(letter))) {
       const next = letter.toUpperCase()
       if (edit === 'name') {
         value = next
@@ -63,7 +63,7 @@ export function lobby(
           studio()
           return
         }
-      } else value = (value + next).slice(0, 8)
+      } else value = (value + next).slice(0, 6)
     }
     redraw()
   }
@@ -96,7 +96,7 @@ export function lobby(
       card(
         'entry',
         (prefix.length > 2 ? prefix : value)
-          .padEnd(edit === 'name' ? 1 : 8, '_')
+          .padEnd(edit === 'name' ? 1 : 6, '_')
           .split('')
           .join(prefix ? '' : '  '),
         250,
@@ -105,17 +105,20 @@ export function lobby(
         91,
         mint,
       )
-      for (let i = 0; i < 28; i++) {
-        const letter = i === 26 ? '⌫' : i === 27 ? 'Back' : String.fromCharCode(65 + i)
+      const keys = edit === 'name' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      const columns = edit === 'name' ? 7 : 9
+      const width = Math.floor(1170 / columns)
+      for (let i = 0; i < keys.length + 2; i++) {
+        const letter = keys[i] ?? (i === keys.length ? '⌫' : 'Back')
         card(
           'letter-' + i,
           letter,
-          20 + (i % 7) * 167,
-          247 + Math.floor(i / 7) * 92,
-          150,
+          20 + (i % columns) * width,
+          247 + Math.floor(i / columns) * 92,
+          width - 12,
           76,
-          i > 25 ? pink : cream,
-          () => key(i === 26 ? 'Backspace' : i === 27 ? 'Escape' : letter),
+          i >= keys.length ? pink : cream,
+          () => key(i === keys.length ? 'Backspace' : i > keys.length ? 'Escape' : letter),
           39,
         )
       }
@@ -181,7 +184,7 @@ export function lobby(
       card('rename', 'Change name', 22, 305, 405, 87, cream, () => start('name'), 39)
       card(
         'records',
-        'Best   •   Hop ' + book.current.hop + ' m   •   Blaster ' + book.current.blaster,
+        'Best   •   Jump ' + book.current.hop + ' m   •   Blaster ' + book.current.blaster,
         454,
         305,
         725,
@@ -196,9 +199,7 @@ export function lobby(
           (!book.available
             ? 'Storage unavailable • progress is temporary'
             : multiplayer()
-              ? room.relay
-                ? 'Private relay  •  two players'
-                : 'Direct Wi-Fi  •  play with people you trust'
+              ? room.available ? 'Private room  •  two players' : 'Multiplayer needs a relay on this site'
               : 'Multiplayer is off · Enable in Settings'),
         20,
         443,
@@ -212,6 +213,7 @@ export function lobby(
         card('player-controls', 'Multiplayer settings', 20, 565, 1160, 132, sunny, controls)
         return items
       }
+      if (!room.available) return items
       card('create', 'Create Server', 20, 565, 566, 132, sunny, () => {
         unlock()
         if (multiplayer()) room.open(name)
@@ -221,7 +223,39 @@ export function lobby(
     return items
   }
   const panel = document.getElementById('social')!
-  function render() {
+  function joinForm() {
+    // Leave the field in place when the phone keyboard resizes the viewport.
+    if (panel.querySelector('form')) return
+    const form = document.createElement('form')
+    form.innerHTML = `
+      <label for="entry">Enter or paste the private code</label>
+      <input id="entry" type="text" autocomplete="off" autocorrect="off"
+        autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+        placeholder="6 characters" aria-describedby="code-hint">
+      <small id="code-hint">Use letters A–Z except I and O, and numbers 2–9.</small>
+      <button type="submit" id="submit-entry">Request to join</button>
+      <button type="button" id="cancel-entry">Back</button>`
+    const field = form.querySelector('input')!
+    const submit = form.querySelector('button')!
+    field.value = value
+    function check() {
+      const code = field.value.trim().toUpperCase()
+      submit.disabled = !validCode(code)
+      value = submit.disabled ? '' : code
+    }
+    check()
+    field.oninput = check
+    form.onsubmit = event => {
+      event.preventDefault()
+      check()
+      if (!submit.disabled) key('Enter')
+    }
+    form.querySelector<HTMLButtonElement>('#cancel-entry')!.onclick = () => key('Escape')
+    panel.replaceChildren(form)
+    field.focus()
+  }
+  function render(immersive: boolean) {
+    if (edit === 'join' && !immersive) return joinForm()
     panel.replaceChildren()
     for (const item of cards()) {
       const el = document.createElement(item.action ? 'button' : 'div')
@@ -248,9 +282,10 @@ export function lobby(
     key,
     close() {
       edit = value = prefix = ''
+      panel.replaceChildren()
     },
     get editing() {
-      return !!edit
+      return edit
     },
   }
 }

@@ -98,7 +98,7 @@ const costumes = [
   ],
   [
     'Black?',
-    'In daylight Black? wears the top hat and white bow tie from Meadow Hop. Deluxe supplies only one costume for this slot.',
+    'In daylight Black? wears the top hat and white bow tie from Sprunki Jump. Deluxe supplies only one costume for this slot.',
     'The original Deluxe costume has a slanted hat, slit pupils and an arrow-tipped tail.',
   ],
   [

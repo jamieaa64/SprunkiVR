@@ -1,5 +1,5 @@
 import { cardStatus, packs, packNames, level, ranks } from './characters/packs.mjs'
-import { castOffset, packFlags, selectedPacks } from './characters/lineup.mjs'
+import { castOffset, gamePacks, packFlags, selectedPacks } from './characters/lineup.mjs'
 import type { Pack, CastPack } from './characters/resources'
 import type { profiles } from './social/saves.mjs'
 
@@ -135,7 +135,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
   const games =
     __GAME__ === 'all'
       ? [
-          ['hop', 'Meadow Hop'],
+          ['hop', 'Sprunki Jump'],
           ['blaster', 'Blaster'],
           ['city', 'City'],
           ['rail', 'Rail'],
@@ -246,7 +246,7 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
         )
         targets[targets.length - 1].pressed = game === id
       })
-      const keys = castKeys.filter((k) => available & packFlags[k])
+      const keys = castKeys.filter((k) => gamePacks(available, game) & packFlags[k])
       keys.forEach((k, i) => {
         const flag = packFlags[k]
         const on = !!(mask & flag)
@@ -270,9 +270,11 @@ export function albumView(book: ReturnType<typeof profiles>, change: () => void,
       label(
         lastPack
           ? 'Keep at least one pack on.'
-          : shared
-            ? 'Co-op uses the host’s Sprunkis and dinosaurs.'
-            : 'Choose the packs for this game.',
+          : game === 'hop'
+            ? 'Originals first. Dinosaurs can join from world 3.'
+            : shared
+              ? 'Co-op uses the host’s Sprunkis and dinosaurs.'
+              : 'Choose the packs for this game.',
         825,
         502,
         656,

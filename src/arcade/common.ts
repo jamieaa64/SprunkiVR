@@ -15,8 +15,32 @@ export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }
 export type RoundResult = { won: boolean; summary: string }
+// Limit large corrections to the local model between renders. Confirmed
+// physics never reads this pose. Discard it on a pause, respawn or warp.
+export function movementLead() {
+  const shown = new T.Vector3()
+  let last = 0
+  return (lead: T.Vector3, origin: T.Vector3, target?: T.Vector3, speed = 7) => {
+    if (!target) {
+      last = 0
+      return lead.setScalar(0)
+    }
+    const now = performance.now()
+    const dt = (now - last) / 1000
+    const delta = lead.subVectors(target, shown)
+    if (last && dt < 0.2 && delta.lengthSq() < 9) {
+      const dy = T.MathUtils.clamp(delta.y, -18 * dt, 14 * dt)
+      delta.setY(0).clampLength(0, speed * dt).setY(dy)
+      shown.add(delta)
+    } else shown.copy(target)
+    last = now
+    return lead.subVectors(shown, origin)
+  }
+}
+
 export interface Game {
   world: T.Group
+  predict?(seat: number, inputs: Pick<Input, 'x' | 'z' | 'jump'>[]): void
   // Finish the session and include any detached scenes in graphics cleanup.
   close?(): T.Object3D[]
   renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void
@@ -51,6 +75,7 @@ export interface Game {
   }
   controls: () => Button[]
   status: () => string
+  hud?: (bar: HTMLElement) => string
   result?: () => RoundResult | undefined
   ledger?: () => string[]
   xpProgress?: () => number
@@ -61,6 +86,7 @@ export interface Game {
   pack?: () => number[]
   apply?: (frame: number[]) => void
   receive?: (m: Message) => void
+  teamRank?: (xp: number) => void
   best?: () => number
   recast?: (pack: Parts['pack']) => void
   music?: (stop?: boolean) => void
@@ -69,6 +95,7 @@ export interface Game {
   camera: (
     aspect: number,
     xr: boolean,
+    dt?: number,
   ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
 export type Parts = {

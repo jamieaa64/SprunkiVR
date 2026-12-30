@@ -560,6 +560,7 @@ export function library(
       return
     }
     if (open && social && people.editing && !e.metaKey && !e.ctrlKey) {
+      if (people.editing === 'join' && !renderer.xr.isPresenting && e.key !== 'Escape') return
       if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
       if (!e.repeat) people.key(e.key)
       return
@@ -1030,7 +1031,7 @@ export function library(
     byId('social').hidden = !social
     album.panel.hidden = !cards
     shelf.hidden = social || cards
-    if (social) people.render()
+    if (social) people.render(renderer.xr.isPresenting)
     const prompt = byId('prompt')
     prompt.textContent =
       settings === 'pin'

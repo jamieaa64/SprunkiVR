@@ -13,7 +13,7 @@ type Snapshot = [Route, number, Pose, Pose, number, number, boolean, number,
   ReturnType<Trip['frame']>, ReturnType<Store['stock']>, boolean?, ReturnType<Run['frame']>?]
 
 type HostState = {
-  line: Route; stairs: number; host: Pose; guest: Pose; style: number; lights: boolean; horn: number
+  ack: number; line: Route; stairs: number; host: Pose; guest: Pose; style: number; lights: boolean; horn: number
   trip: Trip; store: Store; cabDoor: boolean; run?: Run; ride?: number; requested: boolean
   arrival: number; pilot: number; passage: number; railwayTime: number; transfers: Transfer[]
 }
@@ -27,7 +27,7 @@ export function hostFrame(state: HostState): Message {
     trip.frame(), run ? [run.style, run.mask, 1 | (1 << run.paint)] : store.stock(), cabDoor]
   if (run) data.push(run.frame(trip.money))
   return {
-    type: 'rail', kind: 'frame', data,
+    type: 'rail', kind: 'frame', data, ack: state.ack,
     ...(trip.automatic ? { pilot: state.pilot } : {}),
     ...(state.arrival > 0 ? { arrival: Math.ceil(state.arrival * 1000) } : {}),
     ...(trip.duty.owner ? { duty: trip.duty.frame() } : {}),
@@ -45,7 +45,7 @@ export function readHostFrame(message: Message) {
     const [ms, ...changes] = message.clock
     clock = { time: ms / 1000, transfers: changes.map(([from, actor, start, stop = 0]) => [from, actor, start / 1000, stop]) }
   }
-  return { line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame,
+  return { ack: Number(message.ack ?? 0), line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame,
     arrival: typeof message.arrival === 'number' ? message.arrival / 1000 : 0,
     pilot: message.pilot as number | undefined,
     duty: message.duty as number[] | undefined, clock, service: message.ride, crossingAt: message.passage, requested: message.requested === true }

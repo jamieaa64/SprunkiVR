@@ -13,11 +13,17 @@ test('the two-player protocol accepts controls only from their assigned side', (
     { type: 'shuffle' },
     { type: 'toggle', i: 18 },
     { type: 'ready' },
+  ]
+  // RunInput and owned commands are the only path for shared board controls.
+  for (const previous of [
     { type: 'arcade', kind: 'input', data: [-1, 0.35, 1, 0] },
     { type: 'arcade', kind: 'action', data: 'jump' },
     { type: 'arcade', kind: 'point', data: [0, 2, 4, 0, 0, -1, 1] },
     { type: 'arcade', kind: 'up', data: 0 },
-  ]
+  ]) {
+    assert.equal(validMessage(previous, 'guest'), false)
+    assert.equal(validMessage(previous, 'host'), false)
+  }
   for (const m of host.concat(guest)) {
     assert.equal(validMessage(m, 'host'), host.includes(m))
     assert.equal(validMessage(m, 'guest'), guest.includes(m))
@@ -106,7 +112,7 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   const taps = next()
   for (let i = 0; i < 32; i++) assert.ok(taps(valid))
   assert.equal(taps(valid), null)
-  const aim = JSON.stringify({ type: 'arcade', kind: 'input', data: [1, 0, 1, 0] })
+  const aim = JSON.stringify({ type: 'motion', i: 0, p: [1, 0, 1, 1] })
   const stream = next()
   for (let i = 0; i < 2400; i++) {
     now += 1000 / 120
@@ -126,6 +132,12 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const frame = { type: 'rail', kind: 'frame', data }
   const input = { type: 'rail', kind: 'input', data: [false, 0, 0, 1, -1] }
   const tap = { type: 'rail', kind: 'action', data: [false, 0, 'waiting', 'doors'] }
+  for (const role of ['host', 'guest']) {
+    const jump = { type: 'rail', kind: 'jump', data: [false, 0] }
+    assert.ok(validMessage(jump, role))
+    assert.ok(!validMessage({ ...jump, data: [false, 0, 5] }, role))
+    assert.ok(!validMessage({ ...jump, data: [false, -1] }, role))
+  }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
   const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
@@ -133,6 +145,9 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   const waiting = { ...frame, data: [...data.with(8, [...service.with(8, true), 4]), true] }
   const timed = { ...frame, clock: [5000, [0, 11, 1000]] }
   const arrival = { ...timed, arrival: 4500 }
+  assert.ok(validMessage({ ...arrival, ack: 27 }, 'host'))
+  assert.ok(!validMessage({ ...tap, ack: 27 }, 'guest'))
+  for (const ack of [-1, 1.5, '1', 2147483648]) assert.ok(!validMessage({ ...timed, ack }, 'host'))
   assert.ok(validMessage(arrival, 'host'))
   assert.ok(!validMessage(arrival, 'guest'))
   for (const ms of [-1, 0, 4501, 2.2, '20']) assert.ok(!validMessage({ ...arrival, arrival: ms }, 'host'))
@@ -187,7 +202,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
   for (const sender of ['host', 'guest']) {
     for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
-    for (const packet of [input, tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
+    assert.equal(validMessage(input, sender), false)
+    for (const packet of [tap, coast, { ...tap, data: tap.data.with(3, 'skyrail4') }]) assert.equal(validMessage(packet, sender), sender === 'guest')
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
       { ...frame, data: data.slice(0, 9) },
@@ -219,7 +235,12 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...tap, data: tap.data.with(3, 'chat') }, { ...tap, data: [...tap.data, 99] },
     ]) assert.equal(validMessage(packet, sender), false)
     const read = receiver(sender, () => 0)
-    for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(sender === 'host' ? frame : input)))
+    if (sender === 'host') {
+      for (let i = 0; i < 60; i++) assert.ok(read(JSON.stringify(frame)))
+    } else {
+      for (let i = 0; i < 32; i++) assert.ok(read(JSON.stringify(tap)))
+      assert.equal(read(JSON.stringify(tap)), null)
+    }
   }
 })
 
@@ -231,10 +252,23 @@ test('chess rooms restrict invitations, requests, committed moves and rematches'
   const m = { type: 'chess', turn: 3, kind: 'request', from: 'a2', to: 'a1', promotion: 'q' }
   assert.ok(validMessage(m, 'guest'))
   assert.ok(!validMessage(m, 'host'))
-  assert.ok(validMessage({ ...m, kind: 'move' }, 'host'))
+  assert.ok(validMessage({ ...m, kind: 'move', elapsed: 14652 }, 'host'))
+  assert.ok(!validMessage({ ...m, kind: 'move', elapsed: -1 }, 'host'))
+  assert.ok(!validMessage({ ...m, elapsed: 10 }, 'guest'))
   for (const extra of [{ turn: -1 }, { from: 'b9' }, { to: ['f3'] }, { promotion: 'k' }, { kind: 'move' }, { text: '' }])
     assert.ok(!validMessage({ ...m, ...extra }, 'guest'))
   const restart = { type: 'chess', turn: 4, kind: 'restart' }
   assert.ok(validMessage(restart, 'host'))
   assert.ok(!validMessage(restart, 'guest'))
+})
+
+test('shared walking paths and throw velocities are host-only and bounded', () => {
+  const actor = [0, 0.27, -4, 0.43, 1.57, 2, 0.33, 1, 0]
+  const path = (values) => ({ type: 'walkers', actors: [[...actor, ...values]] })
+  const valid = path([2, -4, 1, 3, 0])
+  assert.ok(validMessage(valid, 'host'))
+  assert.ok(!validMessage(valid, 'guest'))
+  assert.ok(!validMessage(path([0, -4, 1, Infinity, 0]), 'host'))
+  assert.ok(!validMessage(path([10, -4, 1, 1, 0]), 'host'))
+  assert.ok(!validMessage(path([1, -4, 1, 1, 0, 0]), 'host'))
 })

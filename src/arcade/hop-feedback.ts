@@ -3,7 +3,7 @@ import { clamp, group, type hero, type Parts } from './common'
 
 export const maxLives = 10
 export const recoilTime = 0.84
-// These numeric cues also travel in the host's validated Meadow Hop frame.
+// These numeric cues also travel in the host's validated Sprunki Jump frame.
 export enum Cue {
   None,
   KnockLeft,
@@ -152,6 +152,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     wave: boolean,
     finished: boolean,
     showLives: boolean,
+    offset: T.Vector3,
   ) {
     const age = time - at
     const hurt = knocked()
@@ -175,7 +176,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     shade.position.x += dx
     fx.visible = !finished && (recent || lives < maxLives)
     if (!fx.visible) return
-    fx.position.copy(root.position)
+    fx.position.copy(root.position).add(offset)
     fx.position.x += dx
     fx.position.y += dy
     burst.visible = hurt && age < 0.28

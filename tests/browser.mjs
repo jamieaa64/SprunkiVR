@@ -71,7 +71,7 @@ try {
   const pageResponse = await page.goto(server.resolvedUrls.local[0])
   const headers = pageResponse.headers()
   assert.match(headers['permissions-policy'], /xr-spatial-tracking=\(self\)/)
-  assert.match(headers['content-security-policy'], /script-src 'self';/)
+  assert.match(headers['content-security-policy'], /script-src 'self' 'wasm-unsafe-eval';/)
   assert.equal(headers['x-content-type-options'], 'nosniff')
   const local = await (await page.request.get(new URL('/band/available', page.url()).href)).json()
   assert.equal(local, !standalone)

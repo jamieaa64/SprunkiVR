@@ -80,7 +80,7 @@ The hood darkens and the eyelids sit low.
 
 ## black
 
-Place Mr Black on a pad to start Phase 2. Drag him into the meadow to restore Phase 1 and see his daytime disguise from Meadow Hop.
+Place Mr Black on a pad to start Phase 2. Drag him into the meadow to restore Phase 1 and see his daytime disguise from Sprunki Jump.
 
 ## meteor
 

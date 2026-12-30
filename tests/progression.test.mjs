@@ -13,7 +13,8 @@ import {
   validRun,
 } from '../src/arcade/hop-course.mjs'
 import { rollOrb, runProgress, xpGoal } from '../src/arcade/blaster-xp.mjs'
-import { validMessage } from '../src/social/protocol.mjs'
+import { validBoard } from './board-state.mjs'
+import { sharedButton } from '../src/social/protocol.mjs'
 
 test('each seeded Hop campaign can be repeated, with all nineteen rescues and safe jumps', () => {
   assert.deepEqual(course(17, 2), course(17, 2))
@@ -141,7 +142,7 @@ test('XP rolls, overflow and one upgrade point per level match a fresh run', () 
 test('co-op only accepts valid XP, drops, upgrade budgets and known choices', () => {
   const data = Array(299).fill(0)
   Object.assign(data, { 1: 1, 2: 3, 3: 1, 4: 5, 196: 1, 197: 2, 202: 1 })
-  const valid = () => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
+  const valid = () => validBoard(data)
   assert.ok(valid())
   for (const [index, bad] of [
     [197, 10],
@@ -168,12 +169,12 @@ test('co-op only accepts valid XP, drops, upgrade budgets and known choices', ()
   // The last two drops of a clear can arrive after the last opponent leaves.
   const final = [...data]
   Object.assign(final, { 1: 50, 3: 5, 4: 2, 197: 4, 198: 25, 202: 50 })
-  assert.ok(validMessage({ type: 'arcade', kind: 'frame', data: final }, 'host'))
+  assert.ok(validBoard(final))
   final[3] = 4
-  assert.equal(validMessage({ type: 'arcade', kind: 'frame', data: final }, 'host'), false)
+  assert.equal(validBoard(final), false)
   for (const key of ['heart', 'tempo', 'chord', 'buy', 'anything']) {
     assert.equal(
-      validMessage({ type: 'arcade', kind: 'action', data: key }, 'guest'),
+      sharedButton(key),
       ['heart', 'tempo', 'chord'].includes(key),
     )
   }
@@ -200,9 +201,9 @@ test('Blaster lineups respect friendship, kit caps and the last unlock', async (
     assert.equal(new Set(offers(w + 1)).size, 2)
   }
   for (const data of ['voice0', 'lineup', 'buy', 'progression', 'open', 'all', 'friends'])
-    assert.equal(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'), false)
+    assert.equal(sharedButton(data), false)
   for (const data of ['boots', ...gear.map((g) => g.id)])
-    assert.ok(validMessage({ type: 'arcade', kind: 'action', data }, 'guest'))
+    assert.ok(sharedButton(data))
 })
 
 test('patrol types and both bosses in every world have distinct movement patterns', () => {

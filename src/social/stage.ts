@@ -30,6 +30,7 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
   const guest = () => room.live && room.role === 'guest'
   let held = home,
     elapsed = 0,
+    sinceWalk = 0,
     previous = '',
     remotePoint: number[] | undefined
   function reset(velocity?: Velocity) {
@@ -64,6 +65,7 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
   function frame(dt: number) {
     if (!room.live) return
     show()
+    sinceWalk += dt
     elapsed += dt
     if (elapsed < 1 / 24) return
     elapsed = 0
@@ -71,17 +73,21 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
     if (i !== home) room.send({ type: 'motion', i, p: point(i) })
     if (guest()) return
     const list = controls.positions()
-    const actors = walkers.actors.flatMap((a, j) => {
-      if (!a.active) return []
-      const data = [j, a.x, a.z, a.motion.height, a.face, a.step, a.speed, +a.talking, a.kiss]
-      if (a.gesture) data.push(meadowMoves.indexOf(a.gesture), a.progress)
-      return [data]
-    })
     const signature = String(list) + controls.night()
     if (signature !== previous) {
       room.send({ type: 'mix', list, night: controls.night(), elapsed: controls.elapsed() })
       previous = signature
+      sinceWalk = 0.125
     }
+    if (sinceWalk < 0.125) return
+    sinceWalk %= 0.125
+    const actors = walkers.actors.flatMap((a, j) => {
+      if (!a.active) return []
+      const data = [j, a.x, a.z, a.motion.height, a.face, a.step, a.speed, +a.talking, a.kiss]
+      if (a.gesture) data.push(meadowMoves.indexOf(a.gesture), a.progress)
+      data.push(a.goal.x, a.goal.z, a.motion.vx, a.motion.vy, a.motion.vz)
+      return [data]
+    })
     room.send({ type: 'walkers', actors })
   }
   function receive(m: Message) {
@@ -99,14 +105,18 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
       }
       if (m.type === 'walkers' && Array.isArray(m.actors)) {
         for (const data of m.actors) {
-          if (!vector(data, 9, 1e6) && !vector(data, 11, 1e6)) continue
+          if (!vector(data, 9, 2e6) && !vector(data, 11, 2e6) &&
+              !vector(data, 14, 2e6) && !vector(data, 16, 2e6)) continue
           const [j, x, z, height, face, step, speed, talking, kiss] = data
           const a = walkers.actors[j]
           if (!a || a.held || (j >= 3 && list[j - 3] !== field)) continue
           Object.assign(a, { active: true, x, z, face, step, speed, talking: !!talking, kiss })
-          a.gesture = meadowMoves[data[9]] ?? ''
-          a.progress = data[10] ?? 0
-          a.motion.height = height
+          const gesture = data.length === 11 || data.length === 16
+          a.gesture = gesture ? meadowMoves[data[9]] : ''
+          a.progress = gesture ? data[10] : 0
+          const [gx, gz, vx, vy, vz] = data.length >= 14 ? data.slice(-5) : [x, z, 0, 0, 0]
+          Object.assign(a.goal, { x: gx, z: gz })
+          Object.assign(a.motion, { height, vx, vy, vz })
         }
         return
       }
@@ -189,7 +199,7 @@ export function sharedStage(room: Link, walkers: ReturnType<typeof visitors>, co
           i,
           slot,
           p: point(i),
-          v: velocity ? [velocity.vx, velocity.vy, velocity.vz] : undefined,
+          ...(velocity ? { v: [velocity.vx, velocity.vy, velocity.vz] } : {}),
         })
     },
     release(i: number) {

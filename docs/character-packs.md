@@ -32,7 +32,7 @@ The two packs have parallel banks of 20 slots. Indices 0–18 are regular perfor
 
 ## Mixing packs
 
-[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The browser’s single Phase 2 switch gates Hop and Blaster. Both use the profile’s selection for that game. Hop swaps the 19 regular slots to the enabled local cast in Fossil Falls and Sunset Skies. Co-op shares only a validated built-in pack choice.
+[Other Games](playing.md#my-cards-and-resource-packs) keeps 19 regular slots plus one boss. `gameCast` interleaves the enabled banks. The first eligible bank supplies the boss. Pass the game slot to `figure` and `performer`. Use the corresponding card’s `pack` and `index` for saved rewards, portraits and audio. The Phase 2 switch covers Sprunki Jump and Blaster. Jump always starts with the original cast in Meadow and Eclipse. With Dinosaurs enabled, Fossil Falls uses dinosaur patrols and later worlds use the chosen mix. Jump excludes OC Deluxe. Co-op shares only a validated built-in pack choice.
 
 ### OC Deluxe on the web
 
@@ -65,7 +65,7 @@ Create the rig once and call `rig.animate` each frame. To compare the night mode
 ## Art, sound and phase changes
 
 - The 19 daytime references in `dev/originals/<id>.svg` are the original idle costumes supplied with the Scratch project. Match the catalogue target to its idle costume in the extracted `project.json`. Copy only that SVG, keep its stable ID and inspect the source before adding it. These references belong exclusively to local Dev tools.
-- `scripts/import-band.mjs` imports the ready, held and used tile icons, both recorded takes, and night artwork from the extracted source. It overwrites the checked-in files in `public/band` and `public/phase2`. Check the diff after an intentional reimport. The game uses the ready icon before dragging in either phase. In Meadow Hop, Mr Black uses his Phase 2 model with the Sprunki pack. If only other packs are in play, he wears his top hat and uses the selected pack’s boss music.
+- `scripts/import-band.mjs` imports the ready, held and used tile icons, both recorded takes, and night artwork from the extracted source. It overwrites the checked-in files in `public/band` and `public/phase2`. Check the diff after an intentional reimport. The game uses the ready icon before dragging in either phase. In Sprunki Jump, Mr Black uses his Phase 2 model with the Sprunki pack. If only other packs are in play, he wears his top hat and uses the selected pack’s boss music.
 - Dinosaur models originate in 3D. The ready tile uses the daytime portrait sheet. Phase 2 changes the model and generated sound. See `src/dino-audio.mjs` for call and music stems. Meteor keeps the same shape. Run `node scripts/dino-portraits.mjs` after intentional art changes and inspect the resulting sheets and cover.
 - The in-game card reads story and fact from the pack. Keep acting notes in [the character profiles](characters/README.md) and [dinosaur performance notes](characters/dinosaurs.md). The dashboard reads these Markdown files. For example, Oren and Pinki are partners in the catalogue. A suggestion for how they might greet each other in a new game belongs in the profile. Changing that paragraph leaves the game untouched.
 

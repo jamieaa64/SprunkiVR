@@ -15,6 +15,7 @@ import {
   cone,
   floor,
   group,
+  movementLead,
   hero,
   note,
   vec,
@@ -30,15 +31,16 @@ import { disco, equipment, foeSigns } from './blaster-world'
 
 export function blaster(parts: Parts, who: Hero): Game {
   const { pack, sound, room, book, band } = parts
-  const world = new T.Group(),
-    kit = loadout(parts)
+  const world = new T.Group()
   disco(world)
   const pair = room.live
   function makePlayer(who: Hero) {
-    const player = hero(world, who, false)
+    const lead = group(world)
+    lead.name = 'Local movement'
+    const player = hero(lead, who, false)
     player.root.scale.setScalar(1.65)
     player.shade.scale.set(1.22, 0.71, 1)
-    const ring = group(world)
+    const ring = group(lead)
     for (let i = 0; i < 12; i++)
       box(
         ring,
@@ -54,20 +56,41 @@ export function blaster(parts: Parts, who: Hero): Game {
 
     return {
       player,
-      showGear: equipment(world),
+      lead,
+      showGear: equipment(lead),
       ring,
       origin: player.root.position,
       aim: vec(),
       goal: vec(),
       cooldown: 0,
+      kit: loadout(parts),
+      ready: false,
       auto: false,
       move: false,
       held: false,
       stride: 0,
     }
   }
+  function walk(origin: T.Vector3, goal: T.Vector3, control: { x: number; z: number }, distance: number) {
+    const stride = vec(control.x, 0, control.z)
+    if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, distance)
+    const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
+    const delta = vec()
+      .subVectors(goal, origin)
+      .setY(0)
+      .clampLength(0, distance)
+    origin
+      .add(delta)
+      .setY(0)
+      .clampLength(0, radius - 0.48).y = 0.02
+    return walking
+  }
   const team = [makePlayer(who)]
   if (pair) team.push(makePlayer(who === 'J' ? 'E' : 'J'))
+  // The roster is shared. Each player chooses their own weapon.
+  const kit = team[0].kit
+  let boost = ''
+  const showMovement = movementLead()
   const me = team[pair && room.role === 'guest' ? 1 : 0]
   const foes = Array.from({ length: pack.bossIndex }, (_, i) => {
     const root = group(world)
@@ -116,29 +139,35 @@ export function blaster(parts: Parts, who: Hero): Game {
     const mesh = root.children[0] as T.Mesh
     mesh.material = new T.MeshBasicMaterial({ color: gear[0].color })
     root.visible = false
-    return { root, dir: vec(), bounced: 0, age: 0, mesh }
+    return { root, dir: vec(), bounced: 0, age: 0, mesh, weapon: 0 }
   })
-  let tint = -1
-  function refreshNotes() {
-    if (tint === kit.weapon) return
-    tint = kit.weapon
-    for (const shot of shots) {
-      const material = shot.mesh.material as T.MeshBasicMaterial
-      material.color.set(gear[tint].color)
-      shot.root.scale.setScalar([1.05, 0.86, 0.72, 1][tint])
-    }
+  function styleShot(shot: (typeof shots)[number], weapon: number) {
+    // A note keeps its original speed, damage and colour across upgrades.
+    shot.weapon = weapon
+    const material = shot.mesh.material as T.MeshBasicMaterial
+    material.color.set(gear[weapon].color)
+    shot.root.scale.setScalar([1.05, 0.86, 0.72, 1][weapon])
   }
   const chorusMix = chorus()
   const orbs = pickups(world)
   let run = runProgress(),
     bought = false
   const album = book.current.album
-  let rank = level(album.xp),
+  // The host supplies only the XP needed to calculate shared perks.
+  // Local albums keep earning independently from the same confirmed hits.
+  let teamXP = album.xp
+  let seed = room.match?.seed
+  function roll() {
+    if (!seed) return Math.random()
+    seed = (seed * 48271) % 2147483647
+    return seed / 2147483647
+  }
+  let rank = level(teamXP),
     perks = bonuses(rank)
   let award = '',
     awardUntil = 0
   function applyRank(after: number) {
-    if (after <= rank || (pair && room.role === 'guest')) return
+    if (after <= rank) return
     const next = bonuses(after)
     lives += next.lives - perks.lives
     rank = after
@@ -150,7 +179,8 @@ export function blaster(parts: Parts, who: Hero): Game {
     const before = level(album.xp)
     book.collect(card.pack, card.index, night, night ? 2 : 1)
     const after = level(album.xp)
-    applyRank(after)
+    teamXP = pair ? teamXP + (night ? 2 : 1) : album.xp
+    applyRank(level(teamXP))
     if (after > before || time >= awardUntil || rare < 1 + Number(night)) {
       award =
         after > before
@@ -218,16 +248,16 @@ export function blaster(parts: Parts, who: Hero): Game {
     }
   }
   const size = (max: number) => (max === 6 ? 2.92 : max === 4 ? 2.03 : 1.46)
-  const delay = () => ((gear[kit.weapon].delay * perks.delay) / 0.18) * 0.84 ** run.tempo
+  const delay = (weapon: number) => ((gear[weapon].delay * perks.delay) / 0.18) * 0.84 ** run.tempo
   function reset() {
     for (const f of foes) f.shade.visible = false
     for (const f of [...foes, ...shots]) f.root.visible = false
-    kit.reset()
+    boost = ''
     remaining = cursor = 0
     run = runProgress()
     bought = false
     orbs.reset()
-    rank = level(album.xp)
+    rank = level(pair ? teamXP : album.xp)
     perks = bonuses(rank)
     lives = perks.lives
     awardUntil = 0
@@ -236,6 +266,8 @@ export function blaster(parts: Parts, who: Hero): Game {
     team.forEach((p, i) => {
       p.player.root.rotation.set(-0.28, 0, 0)
       p.cooldown = p.stride = 0
+      p.kit.reset()
+      p.ready = false
       p.auto = p.held = p.move = false
       p.origin.set(pair ? (i ? 0.79 : -0.79) : 0, 0.02, 0)
       p.goal.copy(p.origin)
@@ -247,8 +279,8 @@ export function blaster(parts: Parts, who: Hero): Game {
     prepareFirst()
   }
   reset()
-  function hit(f: (typeof foes)[number], i: number, dir: T.Vector3) {
-    f.hp = Math.max(0, f.hp - gear[kit.weapon].damage)
+  function hit(f: (typeof foes)[number], i: number, dir: T.Vector3, weapon: number) {
+    f.hp = Math.max(0, f.hp - gear[weapon].damage)
     if (f.hp > 0) {
       f.root.position.addScaledVector(dir, 0.18).clampLength(0, radius)
       sound(380, 270, 0.08)
@@ -256,7 +288,7 @@ export function blaster(parts: Parts, who: Hero): Game {
     }
     earn(i, f.changed)
     if (!f.changed) score++
-    if (!f.changed && Math.random() < 0.35) {
+    if (!f.changed && roll() < 0.35) {
       f.changed = true
       f.hp = f.max
       f.grace = 0.53
@@ -269,7 +301,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       f.root.position.addScaledVector(dir, 0.78).clampLength(0, radius)
       sound(380, 140, 0.26)
     } else {
-      orbs.drop(f.root.position, f.changed)
+      orbs.drop(f.root.position, f.changed, roll())
       launch(f.motion, f.root.position.y, { vx: 1.7 * dir.x, vy: 3.5, vz: 1.7 * dir.z })
       f.life = 0.94
       sound(440, 990, 0.24)
@@ -279,7 +311,8 @@ export function blaster(parts: Parts, who: Hero): Game {
     offset = vec()
   function fire(p: typeof me) {
     const { player, origin, aim, held } = p
-    const style = gear[kit.weapon]
+    const { weapon } = p.kit
+    const style = gear[weapon]
     let target = aim
     if (!held) {
       let near = Infinity
@@ -308,7 +341,7 @@ export function blaster(parts: Parts, who: Hero): Game {
           direction.dot(offset.normalize()) < Math.cos(1.12 + run.chords * 0.14)
         )
           continue
-        hit(f, i, offset)
+        hit(f, i, offset, weapon)
       }
     } else
       for (let n = 0; n < style.notes + run.chords; n++) {
@@ -317,18 +350,19 @@ export function blaster(parts: Parts, who: Hero): Game {
         const shot =
           shots.find((s) => !s.root.visible) ?? shots.reduce((a, b) => (a.age > b.age ? a : b))
         shot.age = 0
-        const theta = angle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (kit.weapon === 1 ? 0.31 : 0.21)
+        const theta = angle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (weapon === 1 ? 0.31 : 0.21)
         shot.dir.set(Math.sin(theta), 0, Math.cos(theta))
+        styleShot(shot, weapon)
         shot.root.position.copy(origin).y = 0.51
         shot.bounced = 0
         shot.root.visible = true
       }
     player.root.rotation.y = angle
-    p.cooldown = delay()
+    p.cooldown = delay(weapon)
     sound(
-      [680, 420, 1010, 280][kit.weapon],
-      kit.weapon === 3 ? 1100 : 320,
-      kit.weapon === 3 ? 0.2 : 0.06,
+      [680, 420, 1010, 280][weapon],
+      weapon === 3 ? 1100 : 320,
+      weapon === 3 ? 0.2 : 0.06,
     )
   }
   const start = () => {
@@ -356,9 +390,15 @@ export function blaster(parts: Parts, who: Hero): Game {
     sky: '#221942',
     title: 'Sprunki Blaster',
     help: 'Everything open lets you choose any attackers and gear. In Progression, spend gold to make friends. Only those still locked attack. Each level earns a skill point (SP) to unlock gear permanently. Pick your boost to continue. Move with WASD or the stick. Tap to aim, or use Auto fire. Follow yellow arrows to distant attackers. Giants have a health bar.',
+    teamRank(xp) {
+      teamXP = xp
+      rank = level(xp)
+      perks = bonuses(rank)
+      lives = perks.lives
+    },
     best: () => score,
     recast: () => {
-      applyRank(level(album.xp))
+      if (!pair) applyRank(level(album.xp))
       if (state === 'ready') { kit.reset(); prepareFirst() }
     },
     music(stop = false) {
@@ -393,11 +433,17 @@ export function blaster(parts: Parts, who: Hero): Game {
     xpProgress: () => (state === 'upgrade' ? 1 : run.xp / run.goal),
     controls() {
       if (state === 'lost' || state === 'won') return [['again', 'Play again', true]]
-      if (state === 'upgrade') return [...kit.choices(run.level), ...kit.weapons(run.level)]
+      if (state === 'upgrade') {
+        const weapons = me.kit.weapons(run.level)
+        if (boost) return [...weapons, ['readyBoost', 'Ready', me.ready]]
+        return [...me.kit.choices(run.level), ...weapons]
+      }
       if (state === 'ready') {
-        const options = [...kit.roster(), ...kit.weapons(1)]
+        const options = [...kit.roster(), ...me.kit.weapons(1)]
         if (canBuy()) options.push(['buy', '♥ +1 · ' + heartPrice + ' gold'])
-        if (kit.ready) options.push(['start', 'Start wave'], ['auto', 'Auto fire', true])
+        if (pair) options.push(['readyManual', 'Ready · Aim', me.ready && !me.auto],
+          ['readyAuto', 'Ready · Auto', me.ready && me.auto])
+        else if (kit.ready) options.push(['start', 'Start wave'], ['auto', 'Auto fire', true])
         return options
       }
       const controls: import('./common').Button[] = [
@@ -427,7 +473,13 @@ export function blaster(parts: Parts, who: Hero): Game {
     },
     status: () => {
       const next = ranks[level(album.xp)]
-      if (state === 'upgrade' || state === 'ready') return kit.heading(run.level)
+      if (pair && (state === 'ready' || boost)) {
+        const other = team[0] === me ? team[1] : team[0]
+        if (me.ready) return 'Waiting for teammate'
+        if (boost) return 'Team boost · ' + me.kit.choices(run.level).find(([id]) => id === boost)![1].split('\n')[0]
+        return other.ready ? 'Teammate ready · Pick your weapon' : 'Pick your weapon'
+      }
+      if (state === 'upgrade' || state === 'ready') return me.kit.heading(run.level)
       const progress =
         'Rank ' +
         level(album.xp) +
@@ -449,14 +501,28 @@ export function blaster(parts: Parts, who: Hero): Game {
       if (key === 'again' || (key === 'lineup' && !pair && state === 'paused')) return reset()
       if (
         (state === 'ready' || state === 'upgrade') &&
-        kit.act(key, run.level, state === 'ready')
+        p.kit.act(key, run.level, state === 'ready')
       ) {
-        if (state === 'ready') prepareFirst()
-        // Clear old notes so switching kit cannot change damage in flight.
-        if (gear[kit.weapon].id === key) for (const b of shots) b.root.visible = false
+        p.ready = false
+        if (!pair && state === 'ready') prepareFirst()
+        return
+      }
+      if (pair && state === 'ready') {
+        if (key !== 'readyManual' && key !== 'readyAuto') return
+        p.auto = key === 'readyAuto'
+        p.ready = true
+        if (team.every(q => q.ready)) start()
         return
       }
       if (state === 'upgrade') {
+        if (pair) {
+          if (!boost && offers(run.level).includes(key)) boost = key
+          else if (!boost || key !== 'readyBoost') return
+          p.ready = true
+          if (!team.every(q => q.ready)) return
+          key = boost
+          boost = ''
+        }
         if (!offers(run.level).includes(key) || !run.spend(key)) return
         kit.clear()
         if (key === 'heart') lives++
@@ -519,21 +585,20 @@ export function blaster(parts: Parts, who: Hero): Game {
       team[i].held = false
     },
     camera(aspect) {
-      refreshNotes()
       for (const p of team)
         p.showGear(
           p.origin,
           p.player.root.rotation.y,
-          kit.weapon,
+          p.kit.weapon,
           p.cooldown,
-          delay(),
+          delay(p.kit.weapon),
           p.player.root.visible,
         )
       for (const f of foes)
         f.signs(f.root.position, me.origin, f.root.visible && !f.life ? f.hp : 0, f.max, aspect)
       const cam = board(Math.max(0.72, aspect), 4.7, 7.5, 0.96, 41)
-      cam.eye.add(me.origin)
-      cam.look.add(me.origin)
+      cam.eye.add(me.origin).add(me.lead.position)
+      cam.look.add(me.origin).add(me.lead.position)
       return cam
     },
     pack: () => [
@@ -643,6 +708,17 @@ export function blaster(parts: Parts, who: Hero): Game {
       for (let i = paid; i < run.collected; i++) book.earnGold()
       if (state === 'upgrade' && previous !== state) sound(430, 1340, 0.46)
     },
+    predict(seat, inputs) {
+      const p = team[seat]
+      if (!inputs.length || state !== 'live') {
+        showMovement(p.lead.position, p.origin)
+        return
+      }
+      const pos = p.origin.clone(), goal = p.goal.clone()
+      const distance = perks.speed * (1 + 0.2 * run.boots) / 60
+      for (const input of inputs) walk(pos, goal, input, distance)
+      showMovement(p.lead.position, p.origin, pos, distance * 90)
+    },
     update(dt, input, guest) {
       if (state !== 'live') for (const p of team) p.player.pose(time + 0.4, 0, state === 'won')
       if (state !== 'live') return
@@ -653,17 +729,7 @@ export function blaster(parts: Parts, who: Hero): Game {
         const { origin, goal, player, ring, auto, held } = p
         p.cooldown -= dt
         const control = i ? guest! : input
-        const stride = vec(control.x, 0, control.z)
-        if (stride.lengthSq()) goal.copy(origin).addScaledVector(stride, dt * speed)
-        const walking = Math.hypot(origin.x - goal.x, origin.z - goal.z) > 0.015
-        const delta = vec()
-          .subVectors(goal, origin)
-          .setY(0)
-          .clampLength(0, dt * speed)
-        origin
-          .add(delta)
-          .setY(0)
-          .clampLength(0, radius - 0.48).y = 0.02
+        const walking = walk(origin, goal, control, dt * speed)
         ring.position.copy(origin)
         p.stride = walking ? Math.sin(time * 12) : 0
         player.pose(time, p.stride, p.cooldown > 0.11)
@@ -673,7 +739,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       for (const b of shots) {
         if (!b.root.visible) continue
         b.age += dt
-        b.root.position.addScaledVector(b.dir, dt * (kit.weapon === 2 ? 19 : 14))
+        b.root.position.addScaledVector(b.dir, dt * (b.weapon === 2 ? 19 : 14))
         if (reflectRim(b.root.position, b.dir, radius + 0.8)) {
           if (b.bounced >= perks.bounces) {
             b.root.visible = false
@@ -691,7 +757,7 @@ export function blaster(parts: Parts, who: Hero): Game {
           )
             continue
           b.root.visible = false
-          hit(f, i, b.dir)
+          hit(f, i, b.dir, b.weapon)
           break
         }
       }
@@ -758,6 +824,7 @@ export function blaster(parts: Parts, who: Hero): Game {
       if (remaining) spawn()
       const active = foes.some((f) => f.root.visible)
       if (run.points > 0 && (wave < 5 || foes.some((f) => f.root.visible && !f.life))) {
+        for (const p of team) p.ready = false
         state = 'upgrade'
         for (const p of team) {
           p.held = false

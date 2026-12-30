@@ -360,7 +360,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
       cab.update!(style, dial, lights, driving() && !view, trip.notch, slide, false, false, 0)
       passengers.update(dt, time, trip.pilot, driving() && !view, walker)
       hero([walker.x, walker.z, yaw, driving() ? 'drive' : walking() ? 'walk' : seat ? 'seat1' : 'seat0', false],
-        view >= 2 && !(driving() && trip.pilot), false, dt, time, undefined, inspecting())
+        view >= 2 && !(driving() && trip.pilot), false, dt, time, { inspector: inspecting(), showPet: true })
       if (stopHorn && time >= hornUntil) { stopHorn(); stopHorn = undefined }
       if (band.effectsOutput) {
         audio ??= runningSound(band.effectsOutput)

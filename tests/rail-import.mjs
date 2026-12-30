@@ -4,13 +4,23 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
+process.env.VITE_RAIL_BUILDER = 'https://builder.test'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
-  const p = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  // A cross-origin popup must retain its opener for First Spike to send the route.
+  const builder = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  await builder.route('https://builder.test/', route => route.fulfill({
+    contentType: 'text/html', body: `<a target="_blank" rel="opener" href="${server.resolvedUrls.local[0]}#rail-route">Ride</a>`,
+  }))
+  await builder.goto('https://builder.test/')
+  const popup = builder.waitForEvent('popup')
+  await builder.getByRole('link').tap()
+  const p = await popup
   const errors = []
   p.on('pageerror', error => errors.push(error.message))
-  await p.goto(server.resolvedUrls.local[0])
+  await p.waitForLoadState()
+  assert.equal(await p.evaluate(() => !!window.opener), true)
   const open = async buffer => {
     const selected = p.waitForEvent('filechooser')
     await p.tap('#rail-route')

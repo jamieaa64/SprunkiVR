@@ -81,7 +81,7 @@ try {
   await page.waitForSelector('#tool-jump')
   assert.match(await page.textContent('#score'), /♥ 10/)
   assert.equal(await card.count(), 0)
-  console.log('Meadow Hop loss, mobile controls and fresh round from Games passed')
+  console.log('Sprunki Jump loss, mobile controls and fresh round from Games passed')
 
   await page.setViewportSize({ width: 1280, height: 720 })
   await tap('games')

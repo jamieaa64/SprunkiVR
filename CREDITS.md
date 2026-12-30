@@ -47,6 +47,7 @@ To rebuild a release, check out its revision and run `npm ci` followed by `npm r
 
 | Component | Licence and copyright |
 | --- | --- |
+| [PurrNet Cheetah](https://github.com/PurrNet/Cheetah) and its Three.js binding | [MIT](public/licences/cheetah.txt), Romer Intelligence |
 | [Three.js](https://threejs.org/) via super-three | [MIT](public/licences/three.txt), Three.js authors |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) via Fontsource | [SIL Open Font License 1.1](public/licences/fredoka.txt), The Fredoka Project Authors |
 | [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) | [MIT](public/licences/js-chess-engine.txt), Josef Jadrny |

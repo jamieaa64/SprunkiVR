@@ -89,8 +89,8 @@ export const targets = /** @type {const} */ ({
     },
   },
   hop: {
-    name: 'Meadow Hop',
-    subtitle: '7 worlds • 14 acts',
+    name: 'Sprunki Jump',
+    subtitle: 'Platformer • 14 acts',
     players: heroes,
     covers: ['hop', ...heroes],
     music: { night: true, boss: true },
@@ -199,6 +199,7 @@ export function includesAsset(id, file) {
   return (
     ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
     ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
+    (id === 'all' && file === 'licences/cheetah.txt') ||
     file === 'licences/three.txt' ||
     file === 'licences/fredoka.txt' ||
     file === 'band/available' ||

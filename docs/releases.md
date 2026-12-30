@@ -4,7 +4,7 @@ For the public website, follow the [hosting guide](hosting.md). For itch.io, bui
 
 ## Build a ZIP
 
-Install Node.js 22.12 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release. A source archive can build a ZIP, but its record shows **Source archive** and has no Git revision or change tracking.
+Install Node.js 24.22.1 or later, npm, `zip` and `unzip`. Run `npm ci` in a fresh checkout. Check `git status -sb` before packaging. The build includes uncommitted changes, so use a clean commit for a release. A source archive can build a ZIP, but its record shows **Source archive** and has no Git revision or change tracking.
 
 To package just the decorating counter, run
 
@@ -32,9 +32,9 @@ Each ZIP has a JSON record with the commit, branch, uncommitted flag, target, ve
 
 - The website uses `npm run build`. The launcher uses the deployed middleware for preview access and a room server for multiplayer.
 - Every itch.io target runs solo and includes the profile picker, parental controls, sound and WebXR. Each game and profile has its own saves. A browser that blocks storage in embedded pages can prevent saves.
-- Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster uses day and night recordings for the 19 regular performers. Meadow Hop uses only night recordings, including the boss. Both games can also use synthesised dinosaur sounds.
+- Vanilla and Dinosaur Jam use the shared music stage. Night scenery loads only for the selected mixer with Phase 2 enabled. Dinosaur Jam synthesises its music. Blaster uses day and night recordings for the 19 regular performers. Sprunki Jump uses only night recordings, including the boss. Both games can also use synthesised dinosaur sounds.
 - City loads the bakery and pizzeria counters on demand. The pizzeria is part of City. The standalone Bakery opens the same decorating activity without the City economy, customers or till.
-- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Hop to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
+- Arcade code and styles load on first selection. The shared renderer, character rigs, save validation and stage remain in the main bundle. **Games** ends the current round. It releases the outgoing game scene, mixer models and decoded loops. Pause within Blaster or Sprunki Jump to resume an unfinished round. Profile progress, saved towns, mixes, records and Simon’s tab history survive a trip to the picker.
 
 ## Production audio
 
@@ -62,11 +62,11 @@ On the computer running Vite, open **Dev tools → Performance → Run performan
 
 Each server runs one test at a time. The selector shows the last twenty reports and compares the selected run with the preceding one. Wi-Fi viewers can read reports. The complete JSON records live under `performance/` in the releases folder.
 
-The first sample measures navigation to two frames after the picker appears. Each of ten rounds visits Simon Says, City, its Bakery, Blaster, Meadow Hop, Rail, Chess, Vanilla and Dinosaur Jam, returning to the picker between games. Bakery timing includes the trip into the shop. The other launch times include character selection where relevant. The return column shows the median of rounds 2–10. Page timing entries give request counts and encoded body bytes between samples, including scripted actions. Worker-internal requests and HTTP headers are outside that total.
+The first sample measures navigation to two frames after the picker appears. Each of ten rounds visits Simon Says, City, its Bakery, Blaster, Sprunki Jump, Rail, Chess, Vanilla and Dinosaur Jam, returning to the picker between games. Bakery timing includes the trip into the shop. The other launch times include character selection where relevant. The return column shows the median of rounds 2–10. Page timing entries give request counts and encoded body bytes between samples, including scripted actions. Worker-internal requests and HTTP headers are outside that total.
 
 **Frame timing** separates game entry from a 30-frame sample during play at 1280 × 720 with a 0.5 device scale. Compare the longest callback gap across visits with the median frame interval. Entry begins just before selection and ends two frames after the game appears. Chrome estimates missed refreshes by comparing each gap with the median of 21 idle picker intervals, rounding to the nearest refresh and counting any extra intervals. Totals cover all visits. A dash means an older report did not record that measure. These estimates cannot identify compositor drops or predict headset frame rates.
 
-**Mid-game transitions** runs after the ten rounds, keeping the earlier samples comparable. Rail visits Museum, Rainbow Towers, Cloud Tower and Sprunki Central twice in the same Free Play session. Hop loads a temporary Neon Circuit checkpoint twice, walks through the portal to meet 78 rescued friends and crosses Friends Meadow to Robot Works. Each pass starts from the same checkpoint in a new visit to Hop.
+**Mid-game transitions** runs after the ten rounds, keeping the earlier samples comparable. Rail visits Museum, Rainbow Towers, Cloud Tower and Sprunki Central twice in the same Free Play session. Sprunki Jump loads a temporary Neon Circuit checkpoint twice, walks through the portal to meet 78 rescued friends and crosses Friends Meadow to Robot Works. Each pass starts from the same checkpoint in a new visit to Sprunki Jump.
 
 The peak covers the whole move from station selection or walking right through two frames after arrival. The arrival column narrows that to the last four intervals, or all intervals for a quicker switch. Misses are estimates across both passes. A high peak with a low arrival value points to a pause earlier in the move. Older reports omit this table.
 

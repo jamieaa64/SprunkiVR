@@ -54,7 +54,7 @@ try {
     ]) {
       const pack = resources(key)
       const effects = []
-      band.arcadeMode(pack.cards, 'Music')
+      band.dinosaurSound('Calls')
       const game = hop(
         {
           pack,
@@ -66,7 +66,6 @@ try {
         'E',
       )
       const frame = game.pack()
-      const id = course(frame.at(-7), frame.at(-6), guardianSlots(pack.cards)).patrols.get(1)
       const listener = role === 'host' ? 6 : 15
       if (role === 'guest') {
         game.music()
@@ -74,8 +73,20 @@ try {
         game.apply(frame)
       }
       game.music()
+      check(band.lineup.every(c => c.pack === 'sprunki'), 'opening should use vanilla audio')
+      if (key === 'dino') {
+        frame[frame.length - 6] = 5 // Fossil Falls, Act 1
+        game.apply(frame)
+        game.music()
+      }
+      const id = course(frame.at(-7), frame.at(-6), guardianSlots(pack.cards)).patrols.get(1)
       await ready()
       await wait(120)
+      if (key === 'dino') {
+        check(band.lineup[id].pack === 'dino', 'dinosaur music bank not active')
+        check(band.stems[0].gain.value < 0.001 && band.stems[1].gain.value > 0.25,
+          'expected music without calls')
+      }
       const first = band.voices.get(20 + id)
       const opening = first.gain.gain.value / first.trim
       check(opening < 0.01, 'audible at spawn ' + opening)
@@ -113,7 +124,9 @@ try {
       frame[53] = 0
       frame[54] = frame[0]
       move(0)
-      check(effects.length === before, 'rescue played a follower sound')
+      check(effects.length === before + 1, 'expected a single stomp on rescue')
+      move(0)
+      check(effects.length === before + 1, 'follower repeated the stomp')
       await ready(6)
       await wait(100)
       check(volume() < 0.01, 'rescued voice still audible')
@@ -137,6 +150,7 @@ try {
       game.music(true)
       band.leaveArcade()
       check(!band.voices.size && !band.running, 'exit')
+      check(band.sound === 'Calls', 'Jump changed the saved dinosaur sound mode')
     }
     return results
   })

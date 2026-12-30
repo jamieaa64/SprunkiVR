@@ -6,12 +6,14 @@ Before starting a feature, read [the branch workflow](hosting.md#branch-workflow
 
 ## Start a development server
 
-Install Node.js 22.12 or later and npm. From the repository root, run
+Install Node.js 24.22.1 or later and npm. From the repository root, run
 
 ```sh
 npm ci
 npm run dev
 ```
+
+The Cheetah Vite plugin downloads its matching compiler on first use and generates the match module under `src/game/`. Keep these generated files out of Git. Run `npm run build` for a production build and type check. Set `PURR_TOOLCHAINS` to a writable cache directory if the default cache is unavailable.
 
 Open [the picker](http://127.0.0.1:5173/) and [the dashboard](http://127.0.0.1:5173/__dev/) in separate tabs. Use the port Vite prints if 5173 is busy. Try changing a display name in [the game list](../src/targets.mjs). Check the picker and the matching dashboard page, then undo the edit. Leave the game ID alone. Saved data and release tools use it.
 
@@ -20,16 +22,25 @@ Open [the picker](http://127.0.0.1:5173/) and [the dashboard](http://127.0.0.1:5
 | A second checkout | `npm run dev -- --port 5188` |
 | Live edits on trusted Wi-Fi | `npm run local` |
 | The compiled site on this computer | `npm run build` then `npm start` on port 4173 |
-| The compiled site on Quest | `npm run quest` on HTTPS port 4443 |
+| Two devices on Wi-Fi, including Quest | `npm run quest` on HTTPS port 4443 |
 | A tablet on the same network | `npm run tablet -- --host <private-ip>` on HTTP port 4173 |
 
 The HTTPS commands use OpenSSL. They look for a private IPv4 address on `en0` by default. Pass an address after `--` to choose another interface. See [Quest setup](quest.md) for certificates, USB and the emulator.
+
+## Cheetah multiplayer
+
+Start with [two players on the same Wi-Fi](../README.md#play-together-on-the-same-wi-fi) or [set up an internet relay](hosting.md#multiplayer). Choose the relay before building. A public project key or custom relay URL takes precedence even on a private address. Leave both unset to test offline.
+
+- [Vite](../vite.config.mjs) compiles the [Cheetah match](../src/social/match.ts) for two players at 60 ticks per second. Keep the Cheetah, Three.js binding and PurrNet Vite plugin versions together when upgrading. See [Cheetah for Three.js](https://purrnet.dev/docs/cheetah/getting-started/your-first-game?engine=three-js).
+- [Transport selection](../src/social/transport.mjs) tells the [lobby connection](../src/social/link.ts) which rooms are available. [Session setup](../src/social/session.ts) loads the simulation on demand and connects to that relay. Use the same build on both devices.
+- Send continuous controls through `RunInput`. Use [validated messages](../src/social/protocol.mjs) for discrete game events and host decisions such as Rail purchases. Apply rewards and saves on confirmed ticks so a rollback cannot apply them twice.
 
 ## Where to make a change
 
 | Task | Start here |
 | --- | --- |
 | Add a game or split out an activity | [Follow Bakery from the shop to a standalone game](adding-a-game.md). The [target list](../src/targets.mjs) selects the assets. The [picker](../src/library.ts) and [arcade loader](../src/arcade/index.ts) open the game. |
+| Plan route exchange with other railway games | Read the [open route format proposal](rail-route-exchange.md) for the example journey, scenery rules and compatibility checks. |
 | Change the band or music | [The stage](../src/main.ts) handles placements. [Music](../src/music.ts) schedules the voices. See [assets and timing](#assets-and-timing). |
 | Edit a model or card | Compare both phases in [the dashboard](dashboard.md) and follow the [pack guide](character-packs.md). |
 | Give a performer a new move | [The animation guide](animations.md) covers the command, pose, sound and reuse in other games. |
@@ -47,7 +58,7 @@ Only run `node scripts/import-band.mjs` when replacing the source banks. Set `SC
 
 ## Game saves
 
-Games read the active player from [profile storage](../src/social/saves.mjs). A save writes only the section that changed. For example, completing a Hop run updates the distance without rewriting either music mix or the town.
+Games read the active player from [profile storage](../src/social/saves.mjs). A save writes only the section that changed. For example, completing a Sprunki Jump run updates the distance without rewriting either music mix or the town.
 
 | Storage key for the first player | Contents |
 | --- | --- |
@@ -130,11 +141,37 @@ Run `npm run test:rail` for Rail controls, station visits, career and simulated 
 
 Run `npm run test:city:quest` for two complete stereo train rides in the Quest 3 emulator. It checks both eye viewports, all three views, controller and pinch input, turn shading and station stops on the starter loop and in a nine-district city with twelve trains. Set `ARCADE_PREVIEW` to an output directory to save stereo screenshots. The log shows median draws per eye and triangles across both eyes. The measured FPS comes from the host browser. Check the 90 Hz target and ride comfort on a physical Quest.
 
-The relay test requires Docker and the `redis:7` image. It runs two Chrome clients against separate servers with WebRTC disabled. The multiplayer test checks room approval, handoffs, arcade play and a simulated controller. To test the Mac's Wi-Fi addresses, start the tablet and Quest servers, then run
+Build with the [relay variables](hosting.md#multiplayer) unset for the default two-browser tests. Close any loopback signalling service using port 5280. Run the two tests one at a time. They start Cheetah’s temporary loopback signalling service and use Chrome. The multiplayer test checks approval, handoffs, arcade play, Rail saves and a simulated controller. For a live smoke test, run `node tests/relay.mjs --public`. It contacts PurrNet’s shared development relay with two test players and disables direct browser connections.
+
+With both relay variables unset, `npm run dev` on localhost uses PurrNet’s shared development relay. To test a compiled build with two browsers on one computer, run `npm start` after building and `npx purr-relay` in a second terminal on a trusted network. This uses port 5280 for signalling. The Wi-Fi commands already include the local relay on port 4443. Both local methods connect browsers directly and can expose their network addresses to each other.
+
+The host approves one guest. City and Bakery stay solo. Check the following behaviours in a room.
+
+- In Vanilla and Dino, take and release characters from both sides. Guests advance walks and throws locally between host corrections at about 8 Hz. Held characters use the hand position.
+- In Sprunki Jump and Blaster, both browsers advance their boards from the same starting conditions and confirmed inputs at 60 Hz. Cheetah rolls back the recent inputs. Each browser redraws its own runner from the last confirmed position with up to 72 predicted steps and smooths large corrections on the local model. Jump previews moving patrols and rebounds against temporary copies, and tracks the visible runner with the camera each frame. Rescue ownership, hits, rewards, sounds and saves use confirmed ticks.
+- In Rail, switch drivers and engage Auto while moving. The guest sends movement, heading and throttle. Between host updates at up to 12 Hz, the guest train coasts for up to 150 ms. Only the host settles fares, purchases and unlocks. Check the guest's own wallet after leaving.
+- In Simon Says, each routine starts on the same confirmed command for both players. Only recognised action numbers travel. In Chess, both animations finish before the next clock starts. The host includes the moving side’s elapsed milliseconds with each legal move.
+
+Run `npm run test:cheetah` to check the compiled match, input expiry and repeatability. A held control gets a new sequence number every frame. After 12 ticks (200 ms) without a new sample, both simulations release movement, jump, fire and Rail power.
+
+Run `npm run test:relay -- --recovery` separately on loopback. It uses the same two browsers to leave and rejoin rooms across the multiplayer games. In Rail it suspends the guest, interrupts traffic in both directions and checks the guest stops on the host’s screen. It then checks that input resumes and that closing the host returns the guest to the lobby. After the room closes, the host creates a new code and approves the guest again.
+
+For a longer Sprunki Jump comparison, build the previous version of the game in a separate checkout. Run these commands from this checkout, one at a time, with port 5280 free.
 
 ```sh
-SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer
-node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"
+SPRUNKI_BASELINE_ROOT=/absolute/path/to/previous/checkout node tests/relay.mjs --stress
+node tests/relay.mjs --stress
 ```
+
+Each run uses two disposable Chrome profiles. It alternates movement for 30 seconds on loopback and repeats with 60 ms and then 190 ms of added send delay, up to 30 ms of jitter and occasional stalls. Compare abrupt guest movement, frame callbacks, renderer task time, outgoing payload bytes and time until both players see Pause take effect. These measurements exclude network headers, GPU time and real Wi-Fi conditions.
+
+To test [local rooms](quest.md) over Wi-Fi, leave the relay variables unset and start `npm run quest`. In a second terminal, use the Mac's private IPv4 address. Both players use the same HTTPS server on port 4443. The relay check blocks external web requests and verifies local signalling.
+
+```sh
+SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:relay
+SPRUNKI_TEST_LAN="$(ipconfig getifaddr en0)" npm run test:multiplayer
+```
+
+To check the separate HTTP tablet site, start the tablet server and run `node tests/tablet.mjs "http://$(ipconfig getifaddr en0):4173/"`.
 
 These tests drive a browser on the Mac. Check touch gestures on a tablet and tracking on a headset before reporting device results.

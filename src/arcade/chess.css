@@ -37,3 +37,15 @@
   [data-game='chess'] #game-bar { font-size: 14px }
   [data-game='chess'] #tools button { padding-inline: 6px }
 }
+
+[data-game='chess'][data-chess-turn] #score {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 640px), (max-height: 470px) {
+  [data-game='chess'][data-chess-turn] #game-bar { clip-path: inset(50%) }
+}

@@ -42,11 +42,25 @@ try {
       if (shelf.children.some(figure => figure.visible)) throw Error('Rematch left a captured piece')
     }
     const check = match()
-    const host = chessRoom({ role: 'host', send() {} }, () => check.board, move => check.play(move), () => {})
+    const sent = []
+    const host = chessRoom({ role: 'host', send(m) { sent.push(m) } },
+      () => check.board, move => check.play(move), () => {}, { w: 9.125, b: 0 })
+    const copy = match()
+    const clocks = { w: 10, b: 0 }
+    const guest = chessRoom({ role: 'guest', send() {} }, () => copy.board,
+      move => copy.play(move), () => {}, clocks)
     host.play({ from: 'e2', to: 'e4' })
+    guest.receive(sent[0], false)
+    if (clocks.w !== 9.125 || clocks.b || guest.running || host.running) throw Error('Clock during move')
+    guest.landed()
+    guest.receive({ type: 'chess', kind: 'settled', turn: 1 }, false)
+    if (!guest.running || guest.waiting) throw Error('Black clock did not start after landing')
     const request = { type: 'chess', kind: 'request', turn: 1, from: 'd7', to: 'd5', promotion: '' }
     host.receive(request, false)
     host.receive({ type: 'chess', kind: 'settled', turn: 1 }, false)
+    host.receive(request, false)
+    if (host.canReset || check.board.turn() !== 'b') throw Error('Remote landing skipped the local animation')
+    host.landed()
     host.receive({ ...request, turn: 0 }, false)
     host.receive({ ...request, to: 'd2' }, false)
     if (check.board.turn() !== 'b') throw Error('Accepted an early, stale or illegal request')

@@ -1,7 +1,7 @@
 import type { Button } from './common'
 
 const bindings: Record<string, string> = {
-  KeyI: 'inspector', Space: 'context', KeyF: 'aim', KeyH: 'horn', KeyR: 'pilot', KeyG: 'cabDoor', KeyC: 'view',
+  KeyJ: 'jump', KeyI: 'inspector', Space: 'context', KeyF: 'aim', KeyH: 'horn', KeyR: 'pilot', KeyG: 'cabDoor', KeyC: 'view',
   KeyZ: 'turn', KeyB: 'stand', KeyX: 'doors', KeyU: 'transfer', KeyV: 'route', KeyL: 'line', KeyM: 'options', KeyT: 'depot', Escape: 'back',
 }
 const axis = (n = 0) => Math.abs(n) < 0.17 ? 0 : n
@@ -14,8 +14,8 @@ export function railInput(controls: () => Button[], action: (id: string) => void
   let focus = ''
   const input = { x: 0, z: 0, turn: 0, pitch: 0, pad: false }
   function clear() {
+    if (focus) document.getElementById('tool-' + focus)?.classList.remove('rail-focus')
     focus = ''
-    document.querySelector('#tools .rail-focus')?.classList.remove('rail-focus')
   }
   function cancel() {
     clear()

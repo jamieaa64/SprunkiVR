@@ -92,3 +92,21 @@ test('a grab interrupts both sides of a chat and a dropped dinosaur follows E', 
   const [, e, rex] = sim.actors
   assert.ok(Math.hypot(e.x - rex.x, e.z - rex.z) < 0.87)
 })
+
+test('visitor follows the shared path without choosing new goals or moving a held character', () => {
+  const cast = stroll(['J', 'E', 'T-rex'], () => 0.5)
+  const a = cast.actors[0]
+  Object.assign(a, { x: 0, z: -4, goal: { x: 0.06, z: -4 }, speed: 0.6 })
+  cast.follow(0.05)
+  assert.equal(a.x, 0.03)
+  a.held = true
+  cast.follow(0.05)
+  assert.equal(a.x, 0.03)
+  a.held = false
+  cast.follow(0.1)
+  assert.equal(a.x, 0.06)
+  assert.equal(a.step, 1.08)
+  Object.assign(a.motion, { vx: 1, vy: 2 })
+  cast.follow(0.05)
+  assert.ok(a.motion.height > 0 && a.x > 0.06)
+})

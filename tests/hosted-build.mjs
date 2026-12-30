@@ -12,6 +12,8 @@ try {
   const excluded = (await readFile('.vercelignore', 'utf8')).split('\n')
   for (const name of [
     'dev/',
+    'src/game/',
+    'src/purr.generated.d.ts',
     '.local-packs/',
     '.agent/',
     '.playwright-cli/',
@@ -43,7 +45,7 @@ try {
     'vite.config.mjs',
     'vercel.json',
   ]) {
-    await cp(name, join(cwd, name), { recursive: true, filter: (file) => !excluded.includes(file) })
+    await cp(name, join(cwd, name), { recursive: true, filter: (file) => !excluded.includes(file) && !excluded.includes(file + '/') })
   }
   for (const name of [
     'dev',
@@ -54,10 +56,23 @@ try {
     await assert.rejects(readFile(join(cwd, name)), { code: 'ENOENT' })
   }
   await symlink(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
-  execFileSync('npm', ['run', 'build'], {
-    cwd,
-    env: { ...process.env, VERCEL: '1', VERCEL_ENV: 'production' },
-  })
+  async function build(env) {
+    execFileSync('npm', ['run', 'build'], {
+      cwd,
+      env: {
+        ...process.env, VERCEL: '1', VERCEL_ENV: 'production',
+        VITE_PURRNET_PROJECT: '', VITE_PURRNET_RELAY_URL: '', SPRUNKI_RELAY_ORIGINS: '', ...env,
+      },
+    })
+    const assets = join(cwd, 'dist/assets')
+    const scripts = (await readdir(assets)).filter(name => name.endsWith('.js'))
+    assert.ok(scripts.some(name => name.startsWith('session-')), 'Expected a lazy Cheetah session module')
+    // The lobby selects the transport before importing the session. Check
+    // every browser chunk for both the public settings and server-only origins.
+    return (await Promise.all(scripts.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
+  }
+  const hosted = await build({ VITE_PURRNET_PROJECT: 'pk_pub_example' })
+  assert.ok(hosted.includes('pk_pub_example'))
   await checkOutput(join(cwd, 'dist'))
   const files = await readdir(join(cwd, 'dist'), { recursive: true })
   // Two OC takes are already in the built-in bank.
@@ -65,6 +80,8 @@ try {
   assert.equal(files.filter((path) => path.endsWith('.mp3')).length, 65 + 129 + effects)
   assert.equal(files.filter(path => path.startsWith('rail/') && path.endsWith('.mp3')).length, effects)
   assert.ok(files.includes('licences/rail.txt'))
+  assert.ok(files.includes('licences/cheetah.txt'))
+  assert.ok(files.some(name => name.endsWith('.wasm')))
   assert.ok(files.includes('covers/oc-deluxe.webp'))
   const pack = files.filter((path) => path.startsWith('oc-deluxe/'))
   assert.equal(pack.filter((path) => path.endsWith('.webp')).length, 44)
@@ -72,7 +89,13 @@ try {
   assert.equal(pack.length, 173)
   assert.ok(!files.some((path) => path.includes('.local-packs') || path.endsWith('.sb3')))
   assert.ok(!files.some((path) => path.endsWith('.wav')))
-  console.log('Local production build passed without any dashboard sources')
+  const custom = await build({
+    VITE_PURRNET_RELAY_URL: 'https://directory.games.example.org',
+    SPRUNKI_RELAY_ORIGINS: 'https://eu.games.example.org,wss://eu.games.example.org:8000',
+  })
+  assert.ok(custom.includes('https://directory.games.example.org'))
+  assert.ok(!custom.includes('pk_pub_example') && !custom.includes('eu.games.example.org'))
+  console.log('Hosted and independent relay builds passed without dashboard sources')
 } finally {
   await rm(cwd, { recursive: true, force: true })
 }

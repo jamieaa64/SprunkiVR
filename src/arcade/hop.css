@@ -1,6 +1,61 @@
-@media (max-width: 360px) {
-  [data-game='hop'] #game-bar {
-    max-width: 44vw;
+body[data-game='hop'] #game-bar {
+  top: max(2.2vh, env(safe-area-inset-top));
+  left: max(2.5vw, env(safe-area-inset-left));
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+[data-game='hop'] #game-title { display: none }
+[data-game='hop'] #score {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#jump-hud {
+  display: flex;
+  gap: 0.4em;
+  font-size: clamp(15px, 4.6vw, 22px);
+}
+#jump-hud :is(span, small) {
+  display: flex;
+  align-items: center;
+  background: #fffdf5;
+  border: max(2px, 0.13em) solid var(--ink);
+  border-radius: 2em;
+  box-shadow: 0 0.13em var(--ink);
+  padding: 0.25em 0.55em 0.25em 0.32em;
+  gap: 0.23em;
+  white-space: nowrap;
+}
+#jump-hud svg { width: 1.22em; height: 1.22em }
+#jump-hud small {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+  width: max-content;
+  max-width: 62vw;
+  white-space: normal;
+  padding: 0.3em 0.7em;
+  background: #fff2a7;
+}
+#jump-hud small:empty { display: none }
+#jump-notes {
+  position: fixed;
+  right: max(2.5vw, env(safe-area-inset-right));
+  top: calc(max(2.2vh, env(safe-area-inset-top)) + 66px);
+}
+@supports (top: anchor(bottom)) {
+  [data-game='hop'] nav { anchor-name: --jump-nav }
+  #jump-notes {
+    position-anchor: --jump-nav;
+    top: calc(anchor(bottom) + 13px);
+  }
+  @media (min-width: 740px) {
+    #jump-notes { top: anchor(top); right: calc(anchor(left) + 12px) }
   }
 }
 /* Keep the outside buttons under each thumb, with a clear gap between hands. */

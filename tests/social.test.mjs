@@ -4,10 +4,31 @@ import { initial, profiles, validMix, unpackTown } from '../src/social/saves.mjs
 import { cast } from '../src/characters/catalog.mjs'
 import { field, home, slots } from '../src/mix.mjs'
 import { town } from '../src/arcade/town.mjs'
-import { invite, endpoint } from '../server/invitations.mjs'
-import { localAddress } from '../src/social/transport.mjs'
+import { localAddress, questRelay, roomTransport } from '../src/social/transport.mjs'
 
-test('only loopback and private IPv4 can use direct multiplayer', () => {
+test('room setup keeps hosted relays, LAN and single-computer testing separate', () => {
+  const wifi = new URL('https://192.168.1.12:4443')
+  const web = new URL('https://games.example.org')
+  const loopback = new URL('http://localhost:4173')
+  assert.equal(roomTransport(web), undefined)
+  assert.equal(roomTransport(wifi, ' ', '', true).relay, 'wss://192.168.1.12:4443/local-room')
+  assert.equal(roomTransport(loopback).relay, 'ws://127.0.0.1:5280')
+  assert.equal(roomTransport(loopback, '', '', true).relay, undefined)
+  for (const site of [web, wifi, loopback]) {
+    assert.deepEqual(roomTransport(site, ' pk_pub_test '), { projectKey: 'pk_pub_test', relay: undefined })
+    assert.equal(roomTransport(site, '', ' https://relay.example.org ').relay, 'https://relay.example.org')
+    assert.throws(() => roomTransport(site, '', 'http://relay.example.org'))
+  }
+})
+
+test('local rooms stay on the private Quest HTTPS address', () => {
+  assert.equal(questRelay(new URL('https://10.0.0.8:4443/')), 'wss://10.0.0.8:4443/local-room')
+  for (const origin of ['http://10.0.0.8:4443', 'https://10.0.0.8:4173', 'https://127.0.0.1:4443',
+    'https://games.example.org:4443', 'https://10.0.0.8.example.org:4443', 'https://198.51.100.1:4443'])
+    assert.equal(questRelay(new URL(origin)), undefined)
+})
+
+test('only loopback and private IPv4 are local addresses', () => {
   for (const port of ['4173', '4443', '5173'])
     assert.equal(localAddress('local.example.org', port), false)
   for (const host of [
@@ -161,131 +182,6 @@ test('invalid save data and blocked cookies leave a usable temporary profile', (
   for (const mix of [[3, 3], [slots, home], [2.5, home], [field - 1, home], [], null])
     assert.equal(validMix(mix, 2), false)
   assert.equal(validMix([field, field, home, home, 0], 5), true)
-})
-
-const offer = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'
-test('only the owner decides a specific request and only the accepted guest sees the answer', async () => {
-  const store = new Map()
-  const call = (q) => invite(store, q, 0)
-  const { code, token } = await call({ op: 'create', name: 'J' })
-  assert.match(code, /^[A-Z]{8}$/)
-  const join = { op: 'join', code, offer, name: 'E' }
-  const check = { op: 'check', code, token }
-  assert.ok((await call({ op: 'list' })).error)
-  assert.ok((await call({ ...join, offer: offer + 'm=audio 9 RTP/AVP 0\r\n' })).error)
-  const first = await call(join)
-  assert.ok((await call(join)).error)
-  assert.ok((await call({ ...check, token: first.token })).error)
-  const pending = await call(check)
-  assert.equal(pending.name, 'E')
-  const approve = { op: 'accept', code, token, request: pending.request, answer: offer }
-  assert.ok((await call({ ...approve, token: first.token })).error)
-  assert.equal((await call({ ...approve, op: 'reject' })).status, 'done')
-  const poll = { op: 'poll', code, token: first.token }
-  assert.equal((await call(poll)).status, 'rejected')
-  const second = await call(join)
-  assert.ok((await call(approve)).error)
-  assert.equal((await call({ ...poll, token: second.token })).status, 'waiting')
-  const next = await call(check)
-  assert.equal((await call({ ...approve, request: next.request })).status, 'done')
-  assert.equal((await call(poll)).answer, undefined)
-  assert.equal((await call({ ...poll, token: second.token })).answer, offer)
-  assert.ok((await call(join)).error)
-  assert.ok((await invite(store, { ...poll, token: second.token }, 30001)).error)
-})
-
-test('a guest can withdraw, and pending requests and unused codes expire', async () => {
-  const store = new Map()
-  const { code, token } = await invite(store, { op: 'create', name: 'J' }, 0)
-  const join = { op: 'join', code, name: 'E', offer }
-  const guest = await invite(store, join, 1)
-  const check = { op: 'check', code, token }
-  assert.equal((await invite(store, { op: 'withdraw', code, token: guest.token }, 2)).status, 'left')
-  assert.deepEqual(await invite(store, check, 3), {})
-  assert.ok((await invite(store, join, 4)).token)
-  assert.deepEqual(await invite(store, check, 90005), {})
-  assert.ok((await invite(store, join, 300000)).error)
-})
-
-test('the room service refuses reads, cross-origin requests and oversized posts', async () => {
-  const service = endpoint(new Map())
-  const headers = { host: 'game.test', origin: 'https://game.test', 'content-type': 'application/json' }
-  async function send(options) {
-    const res = {
-      headers: {},
-      setHeader(k, v) {
-        this.headers[k] = v
-      },
-      end() {},
-    }
-    await service(
-      { method: 'POST', headers, socket: { encrypted: true }, body: { op: 'list' }, ...options },
-      res,
-    )
-    assert.equal(res.headers['Cache-Control'], 'private, no-store')
-    return res.statusCode
-  }
-  assert.equal(await send({ method: 'GET' }), 405)
-  assert.equal(await send({ headers: { ...headers, origin: 'https://other.test' } }), 403)
-  assert.equal(await send({ body: { op: 'join', offer: 'x'.repeat(16000) } }), 413)
-})
-
-test('approval arriving during a guest poll cannot be mistaken for expiry', async () => {
-  const store = new Map()
-  const { code, token } = await invite(store, { op: 'create', name: 'J' })
-  const guest = await invite(store, { op: 'join', name: 'E', code, offer })
-  const { request } = await invite(store, { op: 'check', code, token })
-  const concurrent = {
-    async get(key) {
-      const result = store.get(key)
-      if (key === code + '-join')
-        await invite(store, { op: 'accept', code, token, request, answer: offer })
-      return result
-    },
-  }
-  const decision = await invite(concurrent, { op: 'poll', code, token: guest.token })
-  assert.equal(decision.status, 'accepted')
-})
-
-test('hosted room validates transport, operation and byte budget before accessing Redis', async () => {
-  let transactions = 0
-  const service = endpoint(
-    {
-      transact: async () => {
-        transactions++
-        return {}
-      },
-    },
-    true,
-  )
-  const send = async (body, origin = 'https://game.test') => {
-    const res = { setHeader() {}, end() {} }
-    await service(
-      {
-        method: 'POST',
-        headers: { host: 'game.test', origin, 'content-type': 'application/json' },
-        socket: { encrypted: true, remoteAddress: '127.0.0.1' },
-        body,
-      },
-      res,
-    )
-    return res.statusCode
-  }
-  const create = { op: 'create', name: 'E', relay: true }
-  assert.equal(await send(create, 'http://game.test'), 403)
-  assert.equal(await send({ ...create, name: '😀'.repeat(4100) }), 413)
-  for (const invalid of [
-    { ...create, name: 'AA' },
-    { ...create, offer: 'x' },
-    { ...create, relay: false },
-    { op: 'unknown', relay: true },
-    { op: 'check', code: 'ABCDEFGH', relay: true, token: 'bad' },
-    { op: 'join', code: 'ABCDEFGH', relay: true, name: 'E', text: 'hi' },
-  ])
-    assert.equal(await send(invalid), 400)
-  assert.equal(transactions, 0)
-  assert.equal(await send(create), 200)
-  assert.equal(transactions, 1)
 })
 
 test('Blaster friends, mode and earned equipment stay with one local profile', () => {

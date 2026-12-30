@@ -119,6 +119,27 @@ export function stroll(names, random = Math.random) {
     rounds++
     return true
   }
+  function stride(a, dt, d, pet) {
+    if (d > 0.001 && a.speed > 0) {
+      const dx = (a.goal.x - a.x) / d,
+        dz = (a.goal.z - a.z) / d
+      const step = Math.min(d, dt * a.speed)
+      a.x += dx * step
+      a.z += dz * step
+      a.step += step * 18
+      a.face = dx * (pet ? 1.15 : 0.79)
+    }
+  }
+  // Guests integrate motion, leaving random goals and encounters to the host.
+  function follow(dt) {
+    for (const a of actors) {
+      if (!a.active || a.held) continue
+      if (moving(a.motion)) {
+        const impact = flight(a.motion, a, dt, bounds)
+        if (impact > 0.85) a.landing.kick(-Math.min(5, impact))
+      } else stride(a, dt, distance(a, a.goal), a === actors[2])
+    }
+  }
   function tick(dt) {
     soon -= dt
     romantic -= dt
@@ -155,14 +176,7 @@ export function stroll(names, random = Math.random) {
       a.pause = Math.max(0, a.pause - dt)
       const d = distance(a, a.goal)
       a.speed = a.pause ? 0 : Math.min(d / Math.max(0.001, dt), pet ? 0.89 : a.meeting ? 0.64 : 0.33)
-      if (d > 0.001 && a.speed > 0) {
-        const dx = (a.goal.x - a.x) / d,
-          dz = (a.goal.z - a.z) / d
-        a.x += dx * dt * a.speed
-        a.z += dz * dt * a.speed
-        a.step += a.speed * dt * 18
-        a.face = dx * (pet ? 1.15 : 0.79)
-      }
+      stride(a, dt, d, pet)
       if (d < 0.025) {
         a.speed = 0
         if (a.meeting)
@@ -199,5 +213,5 @@ export function stroll(names, random = Math.random) {
       }
     }
   }
-  return { actors, leave, drop, tick }
+  return { actors, leave, drop, tick, follow }
 }

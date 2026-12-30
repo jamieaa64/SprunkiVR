@@ -56,19 +56,41 @@ function courseNote(world: T.Group, index: number) {
   const root = note(world, '#ffb000', 0, 0, 0, 0.94)
   root.name = 'Hop note ' + index
   let target: T.Vector3 | undefined
-  let start = 0,
-    fromY = 0,
-    duration = 0
+  let start = 0, duration = 0
+  let previewAt = -1, previewDuration = 0
+  const height = (time: number, x: number, y: number) => y + 0.08 * Math.sin(time * 4 + x)
+  function flight(x: number, y: number, at: number, runner: T.Vector3) {
+    return 0.24 + 0.08 * Math.hypot(x - runner.x, height(at, x, y) - runner.y, runner.z)
+  }
+  function draw(x: number, y: number, runner: T.Vector3, at: number, t: number) {
+    root.visible = t >= 0 && t < 1 && Math.abs(runner.x - x) <= 4
+    if (!root.visible) return
+    const arc = Math.sin(Math.PI * t)
+    const pull = t * t * (3 - 2 * t)
+    root.position.set(
+      T.MathUtils.lerp(x, runner.x, pull),
+      T.MathUtils.lerp(height(at, x, y), runner.y + 0.68, pull) + 0.56 * arc,
+      (runner.z + 0.48) * pull + 0.24 * arc,
+    )
+    root.rotation.y = 0.55 * Math.sin(at * 3 + x) * (1 - t)
+    root.rotation.z = -0.13 + 0.58 * arc * Math.sign(runner.x - x)
+    root.scale.setScalar((0.94 + 0.22 * arc) * (1 - T.MathUtils.smoothstep(t, 0.72, 1)))
+  }
   return {
     x: 0,
     y: 0,
     available: true,
     reset(available: boolean) {
       target = undefined
+      previewAt = -1
       root.visible = this.available = available
       root.position.set(this.x, this.y, 0)
       root.rotation.set(0, 0, -0.13)
       root.scale.setScalar(0.94)
+    },
+    reached(pos: T.Vector3, pull: number) {
+      return this.available && Math.abs(pos.x - this.x) < 0.38 + pull &&
+        Math.abs(pos.y + 0.65 - this.y) < 0.59 + pull
     },
     collect(time: number, runner?: T.Vector3) {
       this.available = false
@@ -76,31 +98,33 @@ function courseNote(world: T.Group, index: number) {
       root.visible = !!runner
       if (!runner) return
       start = time
-      fromY = root.position.y
-      duration = 0.24 + 0.08 * root.position.distanceTo(runner)
+      duration = flight(this.x, this.y, time, runner)
     },
-    pose(time: number) {
+    beginPreview() {
+      previewAt = -1
+    },
+    preview(time: number, pos: T.Vector3, pull: number) {
+      if (previewAt >= 0 || !this.reached(pos, pull)) return
+      previewAt = time
+      previewDuration = pull ? flight(this.x, this.y, time, pos) : 0
+    },
+    // Only the visual changes during replay. A corrected path restores the
+    // note, and a confirmed catch continues the same arc on the local clock.
+    pose(time: number, local?: T.Vector3, shown?: T.Vector3) {
       if (this.available) {
-        root.position.y = this.y + 0.08 * Math.sin(time * 4 + this.x)
-        root.rotation.y = 0.55 * Math.sin(time * 3 + this.x)
-      } else if (target) {
-        const t = (time - start) / duration
-        if (t >= 1 || t < 0 || Math.abs(target.x - this.x) > 4) {
-          target = undefined
-          root.visible = false
+        if (shown && previewAt >= 0) {
+          if (previewDuration) draw(this.x, this.y, shown, previewAt, (time - previewAt) / previewDuration)
+          else root.visible = false
           return
         }
-        // Lift out of the row, then sweep in front of the runner's chest.
-        const arc = Math.sin(Math.PI * t)
-        const pull = t * t * (3 - 2 * t)
-        root.position.set(
-          T.MathUtils.lerp(this.x, target.x, pull),
-          T.MathUtils.lerp(fromY, target.y + 0.68, pull) + 0.56 * arc,
-          (target.z + 0.48) * pull + 0.24 * arc,
-        )
-        root.rotation.y = 0.55 * Math.sin(start * 3 + this.x) * (1 - t)
-        root.rotation.z = -0.13 + 0.58 * arc * Math.sign(target.x - this.x)
-        root.scale.setScalar((0.94 + 0.22 * arc) * (1 - T.MathUtils.smoothstep(t, 0.72, 1)))
+        root.visible = true
+        root.position.set(this.x, height(time, this.x, this.y), 0)
+        root.rotation.set(0, 0.55 * Math.sin(time * 3 + this.x), -0.13)
+        root.scale.setScalar(0.94)
+      } else if (target) {
+        if (shown && target !== local) return
+        draw(this.x, this.y, shown ?? target, start, (time - start) / duration)
+        if (!shown && !root.visible) target = undefined
       }
     },
   }

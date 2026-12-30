@@ -440,7 +440,7 @@ try {
           '/.local-packs/oc-deluxe/' + originals[card.number - 1].poses[Number(night)],
         )
       if (card.number === 20 && !night) {
-        assert.match(await page.innerText('#changes'), /Meadow Hop/)
+        assert.match(await page.innerText('#changes'), /Sprunki Jump/)
         assert.match(
           await page
             .locator('#artwork .portrait-tile i')
@@ -450,15 +450,17 @@ try {
       }
       assert.doesNotMatch(await page.innerText('#profile'), /undefined|NaN/)
     }
-  // Default to all three packs. Only Blaster gets the OC-only selection.
+  // Jump offers the two original packs. Only Blaster gets the OC-only selection.
   await page.goto(server.resolvedUrls.local[0])
   await click('other')
   await click('cards')
   await click('mix-packs')
   for (const game of ['hop', 'city', 'blaster']) {
     await click('packs-' + game)
-    for (const key of ['sprunki', 'dino', 'oc-deluxe'])
+    for (const key of ['sprunki', 'dino'])
       assert.equal(await page.getAttribute('#mix-' + key, 'aria-pressed'), 'true')
+    if (game === 'hop') assert.equal(await page.locator('#mix-oc-deluxe').count(), 0)
+    else assert.equal(await page.getAttribute('#mix-oc-deluxe', 'aria-pressed'), 'true')
   }
   await click('mix-sprunki')
   await click('mix-dino')

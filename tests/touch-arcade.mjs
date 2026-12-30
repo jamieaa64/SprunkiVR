@@ -34,11 +34,13 @@ try {
   await phone.goto(server.resolvedUrls.local[0])
   await tap('vanilla')
   const firstName = phone.locator('.name').first()
-  assert.equal(await firstName.isVisible(), true)
+  // The stage and its name tray load asynchronously after selection.
+  await firstName.waitFor({ state: 'visible' })
   await tap('tray-names')
   assert.equal(await firstName.isVisible(), false)
   await tap('games')
   await tap('dino')
+  await phone.locator('#dino-sound').waitFor()
   assert.equal(await firstName.isVisible(), false)
   await tap('tray-names')
   assert.equal(await firstName.isVisible(), true)
@@ -76,6 +78,18 @@ try {
     }
     assert.ok(left.x < width * 0.1 && left.x + left.width < right.x && right.x + right.width < width / 2)
     assert.ok(pause.x > width / 2 && pause.x + pause.width < jump.x && jump.x + jump.width > width * 0.9)
+    assert.equal(await phone.isVisible('#game-title'), false)
+    assert.deepEqual(await phone.locator('#jump-hud b').allTextContents(), ['10', '0/7', '0'])
+    const nav = await phone.locator('header nav').boundingBox()
+    const badges = await phone.locator('#jump-hud span').evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()))
+    for (const [i, b] of badges.entries()) {
+      assert.ok(b.left >= 0 && b.right <= width && b.top >= 0 && b.bottom < height / 3)
+      for (const other of [nav, ...badges.slice(0, i)])
+        assert.ok(b.right <= other.x || b.left >= other.x + other.width ||
+          b.bottom <= other.y || b.top >= other.y + other.height, JSON.stringify({ b, other }))
+    }
+    assert.ok(badges[2].left > width / 2)
     await snap('hop-' + width)
   }
   const run = await center('#tool-right')
@@ -96,6 +110,16 @@ try {
   assert.equal(await phone.getAttribute('#tool-left', 'aria-pressed'), 'true')
   await fingers('touchCancel')
   await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'false')
+  await fingers('touchStart', await center('#tool-left'))
+  await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'true')
+  // A phone can hide the page before delivering pointercancel or blur.
+  await phone.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    try { document.dispatchEvent(new Event('visibilitychange')) }
+    finally { delete document.hidden }
+  })
+  await phone.waitForFunction(() => document.querySelector('#tool-left').ariaPressed === 'false')
+  await fingers('touchEnd')
   await tap('tool-pause')
   assert.equal(await phone.textContent('#tool-pause'), 'Resume')
   await tap('tool-pause')
@@ -104,6 +128,7 @@ try {
   await tap('games')
   assert.equal(await stick.isVisible(), false)
   await tap('blaster')
+  assert.equal(await phone.locator('#jump-hud').count(), 0)
   await tap('hero-J')
   await tap('tool-start')
   await stick.waitFor()

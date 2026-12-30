@@ -8,12 +8,14 @@ import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
 export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
+export const emotes = ['wave', 'dance', 'cheer', 'bow']
 export const railActions = [
   'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
-  'transfer', 'lift', 'reverse', 'platform', 'wave', 'rejoin', 'cabDoor', ...destinations,
+  'meet', 'transfer', 'lift', 'reverse', 'platform', ...emotes, 'rejoin', 'cabDoor', ...destinations,
 ]
+const travelKeys = [...destinations, 'lift', 'transfer', 'walkway', 'rejoin', 'finishRide']
 const stages = ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready',
   'reopening', 'running', 'docking', 'arrived', 'leaving']
 const number = (v, min, max) => Number.isFinite(v) && v >= min && v <= max
@@ -35,7 +37,7 @@ export function validDuty(a) {
 
 function pose(p) {
   return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&
-    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && flag(p[4])
+    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
 }
 
 function service(a, route, career) {
@@ -57,6 +59,11 @@ function stock(a, active, paint, route) {
 }
 
 export function railMessage(kind, a, host) {
+  if (kind === 'jump') return vector(a, 2) && line(a[0]) && index(a[1], 1000000)
+  if (kind === 'travel') {
+    if (!vector(a, 3) || !index(a[0], 1000000) || !travelKeys.includes(a[1])) return false
+    return host ? ['ask', 'wait', 'done', 'cancel'].includes(a[2]) : ['yes', 'no'].includes(a[2])
+  }
   if (typeof kind === 'string' && kind.startsWith('hall')) return hallMessage(kind, a, host)
   if (host) {
     const career = vector(a, 12)
@@ -75,8 +82,6 @@ export function railMessage(kind, a, host) {
       pose(a[2]) && pose(a[3]) && index(a[4], career ? careerFleet.length - 1 : lastTrain) && index(a[5], 5) && flag(a[6]) &&
       index(a[7], 255) && service(a[8], a[0], career) && (career || stock(a[9], a[4], a[5], a[0]))
   }
-  if (kind === 'input')
-    return vector(a, 5) && line(a[0]) && yaw(a[1]) && a.slice(2).every(v => number(v, -1, 1))
   return kind === 'action' && vector(a, 4) && line(a[0]) && index(a[1], 1000000) &&
     stages.includes(a[2]) && railActions.includes(a[3])
 }

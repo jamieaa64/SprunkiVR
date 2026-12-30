@@ -3,8 +3,8 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
-// Exercise the actual game simulation at a fixed step. Only send ordinary
-// movement and jump inputs to the host. The second world gets network frames.
+// Exercise the actual game simulation at a fixed step. Compare both roles
+// using the same inputs. Local snapshots also let us isolate rare encounters.
 const server = await createServer({ server: { host: '127.0.0.1', port: 5193 } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
@@ -22,19 +22,19 @@ try {
     // Load Vite's bank definitions on the isolated simulation page.
     await import('/@vite/client')
     const T = await import('/node_modules/three/build/three.module.js')
-    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun } =
+    const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun, magnet } =
       await import('/src/arcade/hop-course.mjs')
     const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
-    const { validMessage } = await import('/src/social/protocol.mjs')
+    const { validBoard } = await import('/tests/board-state.mjs')
     const { resources, gameCast, preparePacks } = await import('/src/characters/resources.ts')
     await preparePacks(7)
     const { profiles } = await import('/src/social/saves.mjs')
-    const make = (role, key = 'sprunki') => {
-      const pack = key === 'mixed' ? gameCast(7, 0, true) : resources(key)
+    const make = (role, key = 'sprunki', seed, sound = () => {}, host = 'E') => {
+      const pack = key === 'mixed' ? gameCast(3, 0, true) : resources(key)
       const book = profiles()
-      const game = hop({ pack, book, sound() {}, room: { live: !!role, role } }, 'E')
+      const game = hop({ pack, book, sound, room: { live: !!role, role, match: seed && { seed } } }, host)
       return {
         ...game,
         get sky() {
@@ -48,19 +48,50 @@ try {
         const base = gameCast(mask, offset, true)
         const slots = guardianSlots(base.cards)
         const casts = worldCasts(base, slots)
-        for (const [world, flag, pack] of [
-          [2, 2, 'dino'],
-          [4, 4, 'oc-deluxe'],
-        ]) {
-          const cards = casts[world].cards.slice(0, 19)
-          if (mask & flag) {
-            if (!cards.every((c) => c.pack === pack && c.index !== 19))
-              throw Error('wrong themed cast')
-            if (flag === 2 && cards[slots[world]].index !== 1) throw Error('missing Triceratops')
-          } else if (casts[world] !== base) throw Error('disabled pack entered world')
+        for (const [world, cast] of casts.entries()) {
+          const cards = cast.cards.slice(0, 19)
+          if (cards.some(c => c.index === 19) || new Set(cards.map(c => c.id)).size !== 19)
+            throw Error('Invalid patrol slots')
+          if (world < 2 || !(mask & 2)) {
+            if (cast.cards.some(c => c.pack !== 'sprunki')) throw Error('Early pack unlock')
+          } else if (world === 2) {
+            if (cards.some(c => c.pack !== 'dino') || cards[slots[world]].index !== 1)
+              throw Error('Fossil Falls lost its dinosaur cast')
+          } else {
+            const equipped = gameCast((mask & 3) || 1, offset, true)
+            if (cast.signature !== equipped.signature) throw Error('Lost equipped cast')
+          }
+          if (cast.cards.some(c => c.pack === 'oc-deluxe')) throw Error('OC entered Jump')
         }
       }
     }
+    const boards = ['host', 'guest'].map(role => make(role, 'sprunki', 12883))
+    for (const board of boards) {
+      let note = board.world.getObjectByName('Hop note 0')
+      if (!note) throw Error('Missing opening scenery')
+      for (; note; note = note.parent) if (!note.visible) throw Error('Hidden opening scenery')
+    }
+    for (let tick = 0; tick < 1200; tick++) {
+      const a = { x: 1, z: 0, jump: tick % 60 === 0, fire: false }
+      const b = { ...a, jump: tick % 75 === 0 }
+      for (const board of boards) {
+        if (tick === 300 || tick === 330) board.action('pause', 1)
+        if (tick === 600) board.action('again')
+        board.update(1 / 60, a, b)
+      }
+      // Predict on just one peer, correct the input, then roll back.
+      // Any change to the real board will diverge from the untouched peer.
+      const lead = boards[0].world.getObjectByName('Local movement')
+      boards[0].predict(0, Array(6).fill({ x: 1, z: 0, jump: true }))
+      if (tick === 1 && !lead.position.length()) throw Error('No predicted movement')
+      boards[0].predict(0, [b])
+      boards[0].predict(0, [])
+      if (lead.position.length()) throw Error('Stale prediction')
+      const left = boards[0].pack(), right = boards[1].pack()
+      const mismatch = left.findIndex((n, i) => n !== right[i])
+      if (mismatch !== -1) throw Error('Hop diverged on tick ' + tick + ' at ' + mismatch)
+    }
+    for (const board of boards) board.close?.()
     // Do not wait for real idle time. A checkpoint or room update can
     // arrive before the first background callback on a busy device.
     const { rescueParty } = await import('/src/arcade/rescue.ts')
@@ -70,7 +101,7 @@ try {
     try {
       window.requestIdleCallback = fn => { scheduled.set(++serial, fn); return serial }
       window.cancelIdleCallback = id => scheduled.delete(id)
-      const base = gameCast(7, 0, true)
+      const base = gameCast(1, 0, true)
       const figures = [], enemies = []
       const pack = {
         ...base,
@@ -140,6 +171,7 @@ try {
       if (await prepareHop(opening, 7, 'J', () => ++checks < 12))
         throw Error('Cancelled opening escaped')
       const restored = await prepareHop(opening, 7, 'J', () => true)
+      if (restored.pack.cards.some(c => c.pack === 'oc-deluxe')) throw Error('Restored an OC in Jump')
       const crowd = restored.game.world.getObjectByName('Rescued friends')
       if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length !== 91)
         throw Error('Incomplete saved reunion')
@@ -280,6 +312,108 @@ try {
       }
       return control(near(tx), grounded)
     }
+    // E on a narrow guest display. J's steps should continue for the
+    // frames between packets, and the pet should follow E's visible lead.
+    const phone = make('guest', 'sprunki', 12883, undefined, 'J')
+    const j = phone.world.getObjectByName('Local movement')
+    const rex = phone.world.getObjectByName("E's T-rex")
+    const x = () => j.position.x + j.children[0].position.x
+    phone.camera(0.46, false, dt)
+    const startX = rex.position.x
+    phone.predict(1, Array(24).fill(control(1)))
+    for (let batch = 0; batch < 6; batch++) {
+      const from = x()
+      for (let i = 0; i < 5; i++) phone.update(dt, control(1), control())
+      const state = phone.pack()
+      let last = from
+      for (let i = 0; i < 5; i++) {
+        phone.camera(0.46, false, dt)
+        const dx = x() - last
+        if (batch > 1) check(dx > 0.03 && dx < 0.1, 'Batched J movement ' + dx)
+        last = x()
+      }
+      check(phone.pack().every((v, i) => v === state[i]), 'Remote animation affected play')
+    }
+    check(rex.position.x > startX + 0.6 && phone.pack()[15] === 0.52,
+      'T-rex waited for E to be confirmed')
+    phone.close()
+    // A guest sees magnet flight before confirmation, including rollback and
+    // the transition to a confirmed catch without a restart or double award.
+    const pickup = make('guest', 'sprunki', 12883)
+    const initial = pickup.pack()
+    initial[6] = -2
+    initial[109] = magnet
+    pickup.apply(initial)
+    const note = pickup.world.getObjectByName('Hop note 0')
+    const pendingMoves = Array(10).fill(control(1))
+    const beforePickup = pickup.pack()
+    pickup.predict(1, pendingMoves)
+    const flight = note.position.clone()
+    check(note.visible && flight.z > 0.1, 'Guest magnet did not start during prediction')
+    check(pickup.pack().every((v, i) => v === beforePickup[i]), 'Preview scored a pickup')
+    pickup.predict(1, [])
+    check(note.visible && note.position.z === 0 && note.scale.x === 0.94, 'Rollback lost the note')
+    pickup.update(dt, control(), pendingMoves.shift())
+    pickup.predict(1, pendingMoves)
+    check(note.position.distanceTo(flight) < 0.001, 'Magnet arc restarted on confirmation')
+    const credited = pickup.pack()[2]
+    for (let i = 0; i < 32; i++) pickup.update(dt, control(), control())
+    check(!note.visible && credited > 0 && pickup.pack()[2] === credited, 'Magnet scored twice')
+    pickup.close()
+    // Replay delayed guest inputs across the first rescue. A preview must
+    // bounce on the same tick without taking credit or moving the real patrol.
+    for (const key of ['sprunki', 'dino']) {
+      const live = make('guest', key, 12883)
+      const effects = []
+      const lagged = make('guest', key, 12883, (...args) => effects.push(args))
+      const pending = []
+      launched.fill(-1)
+      let hit = -1
+      for (let tick = 0; tick < 900; tick++) {
+        const next = guide(live.pack(), 1, true)
+        live.update(dt, control(), next)
+        pending.push(next)
+        if (pending.length > 28) lagged.update(dt, control(), pending.shift())
+        lagged.camera(0.46, false, dt)
+        const frame = live.pack()
+        if (hit < 0 && frame[53] === 1) hit = tick
+        if (hit >= 0 && tick === hit + 12) break
+      }
+      check(hit >= 0, 'No first guest stomp in ' + key)
+      const before = lagged.pack(), expected = live.pack()
+      const lead = lagged.world.children.filter(node => node.name === 'Local movement')[1]
+      const prior = effects.length
+      lagged.predict(1, pending)
+      lagged.predict(1, pending)
+      check(effects.length === prior, 'Predicted stomp made a sound')
+      check(Math.abs(before[16] + lead.position.y - expected[16]) < 0.001,
+        'Predicted stomp height in ' + key + ' ' + (before[16] + lead.position.y) + ' vs ' + expected[16])
+      const first = lagged.camera(0.46, false, dt).eye.x
+      const second = lagged.camera(0.46, false, dt).eye.x
+      check(second > first && second - first < 0.125, 'Camera stalled or jumped between confirmations ' + first + ' -> ' + second)
+      check(lagged.pack().every((v, i) => v === before[i]), 'Preview changed confirmed state')
+      lagged.predict(1, [])
+      // Deliver the backlog in packets, drawing four frames per packet.
+      for (let i = 0; i < pending.length; i += 4) {
+        for (const sample of pending.slice(i, i + 4)) lagged.update(dt, control(), sample)
+        for (let j = 0; j < 4; j++) lagged.camera(0.46, false, dt)
+      }
+      check(effects.slice(prior).filter(([a, b]) => a === 880 && b === 145).length === 1,
+        'Expected one confirmed stomp in ' + key)
+      check(lagged.pack().every((v, i) => v === expected[i]), 'Stomp diverged on confirmation')
+      const friend = lagged.world.getObjectByName('Jump patrol 0')
+      lagged.camera(0.46, false, dt)
+      for (let i = 0; i < 8; i++) lagged.update(dt, control(), control(1))
+      const batch = lagged.pack()
+      lagged.camera(0.46, false, dt)
+      const rendered = friend.position.clone()
+      lagged.camera(0.46, false, dt)
+      check(friend.position.z !== rendered.z && friend.position.distanceTo(rendered) < 0.15,
+        'Rescued follower stalled or snapped between confirmations in ' + key)
+      check(lagged.pack().every((v, i) => v === batch[i]), 'Follower smoothing changed the simulation')
+      live.close()
+      lagged.close()
+    }
     // Leave the first island early and run into the side of its patrol.
     // This should visibly knock the runner back before returning to spawn.
     function checkHit(game, pair) {
@@ -293,6 +427,7 @@ try {
         const f = game.pack()
         if (f[9] && f[6] > 4 && f[7] === 0) across = true
         step(control(across ? 1 : f[6] >= 5 ? 0.42 : 1, jump))
+        if (pair) game.camera(0.46, false, dt)
       }
       const impact = game.pack()
       const pet = game.world.getObjectByName("E's T-rex").position
@@ -305,7 +440,7 @@ try {
         'side contact before respawn: ' + impact.slice(0, 10),
       )
       if (pair) {
-        const valid = (data) => validMessage({ type: 'arcade', kind: 'frame', data }, 'host')
+        const valid = (data) => validBoard(data)
         check(valid(impact), 'shared hit frame')
         const bad = impact.slice()
         bad[impact.length - 6] = levelCount + 1
@@ -364,7 +499,7 @@ try {
         if (f[6] >= flag - 0.17 && f[9] && (!pair || (f[15] >= flag - 0.17 && f[18]))) {
           check(f[1] === healed, 'checkpoint bonus ' + f.slice(0, 20))
           if (pair) {
-            check(validMessage({ type: 'arcade', kind: 'frame', data: f }, 'host'), 'valid heal')
+            check(validBoard(f), 'valid heal')
             guest.apply(f)
             check(guest.pack()[1] === healed, 'guest sees shared lives')
             const cues = [guest.pack().at(-4), guest.pack().at(-2)]
@@ -488,7 +623,7 @@ try {
         states.add(level * 10 + stage)
         if (pair) {
           check(
-            validMessage({ type: 'arcade', kind: 'frame', data: frame }, 'host'),
+            validBoard(frame),
             'valid rescue data',
           )
           guest.apply(frame)
@@ -523,7 +658,7 @@ try {
               check(names(guest) === names(game), 'same visitors')
               const forged = frame.with(-8, frame[0] + 1)
               check(
-                !validMessage({ type: 'arcade', kind: 'frame', data: forged }, 'host'),
+                !validBoard(forged),
                 'future arrival',
               )
             } else if ((level === 4 && game === solo) || (level === 10 && game === mixed)) {
@@ -817,7 +952,7 @@ try {
   for (const [name, base64] of Object.entries(shots))
     writeFileSync(process.env.ARCADE_PREVIEW + '/' + name + '.png', Buffer.from(base64, 'base64'))
   console.log(
-    'Meadow Hop hits, checkpoint healing, solo and shared rescues, fourteen generated acts, themed casts, seven guardians, Mr Black and foils passed',
+    'Sprunki Jump hits, checkpoint healing, solo and shared rescues, fourteen generated acts, themed casts, seven guardians, Mr Black and foils passed',
   )
 } finally {
   await browser.close()

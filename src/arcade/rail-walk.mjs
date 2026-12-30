@@ -72,10 +72,110 @@ export function passageStep(p, dx, dz) {
   }
 }
 
+// Walk locally, keeping the host's position authoritative for boarding,
+// interactions and saves. A 12 Hz snapshot already includes all inputs up to
+// its acknowledgement. Replay only the newer steps, even after stick release.
+export function guestWalk() {
+  const eye = { x: 0, z: 0 }, target = { x: 0, z: 0 }
+  const pending = []
+  let active = false, age = 0, duration = 0
+  return {
+    reset() { active = false; age = 0; duration = 0; pending.length = 0 },
+    get position() { return active ? eye : undefined },
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack) {
+      const advance = (p, step) => {
+        if (passage) passageStep(p, step.x, step.z)
+        else walk(p, step.x, step.z, open, central, below, cars, shops)
+      }
+      age = received ? 0 : age + dt
+      // Freeze on missing snapshots before falling back to the last safe
+      // position. A brief gap must not throw away the unconfirmed steps.
+      const stalled = age >= 0.35
+      if (!active || received || age >= 0.8) {
+        while (pending.length && (age >= 0.8 || pending[0].sequence <= ack))
+          duration -= pending.shift().dt
+        Object.assign(target, host)
+        for (const step of pending) advance(target, step)
+        if (!active || Math.hypot(eye.x - target.x, eye.z - target.z) > 1)
+          Object.assign(eye, target)
+        active = true
+      }
+      // Bound both memory and prediction if the other player stops confirming.
+      if (!stalled && (dx || dz) && pending.length < 240 && duration < 1.6) {
+        const scale = 1.75 * dt / Math.max(1, Math.hypot(dx, dz))
+        const step = { sequence, dt, x: dx * scale, z: dz * scale }
+        pending.push(step)
+        duration += dt
+        advance(target, step)
+        advance(eye, step)
+      }
+      const x = target.x - eye.x, z = target.z - eye.z
+      const gap = Math.hypot(x, z)
+      // Cheetah may hold one sample across several verified ticks during
+      // jitter. Don't chase a transient discrepancy while those steps are
+      // still in flight. Reconcile fully once the host catches up.
+      if (pending.length && gap < 1.75 * 0.2) return
+      const correction = gap < 0.001 ? 1 : 1 - Math.exp(-12 * dt)
+      eye.x += x * correction
+      eye.z += z * correction
+    },
+  }
+}
+
 // Prime the loop just outside earshot. Smoothstep has a flat derivative
 // at both ends, including the point where the band releases a silent voice.
 export function passengerLevel(distance) {
   if (distance >= 2.2) return -1
   const t = Math.min(1, Math.max(0, (1.95 - distance) / 1.45))
   return 0.78 * t * t * (3 - 2 * t)
+}
+
+// Coordinates here move with the train. Aim for a clear spot in the same
+// coach, never a gangway, doorway, bench or the gap beside the platform.
+export function nearRider(target, cars, central, below, shops) {
+  const { x, z } = target
+  if (!Number.isFinite(x) || !Number.isFinite(z) || atDoor(target) || onSteps(target)) return
+  if (onPlatform(target)) {
+    for (const [dx, dz] of [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0]]) {
+      const p = { x: x + dx, z: z + dz }
+      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops)) return p
+    }
+    return
+  }
+  if (coachAt(z) >= cars) return
+  const door = doorZ(z)
+  const aisle = Math.min(door + 3.1, Math.max(door - 1.5, z + (z > door ? -0.9 : 0.9)))
+  if (walkable(0, aisle, false, false, false, cars)) return { x: 0, z: aisle }
+}
+
+// Animate the guest's door panels between snapshots. Only the host changes
+// the platform crossing, passenger transfer and departure state.
+export function guestDoors() {
+  let shown, pending = '', remaining = 0
+  return {
+    reset() {
+      shown = undefined
+      pending = ''
+    },
+    request(stage) {
+      if (['waiting', 'arrived', 'ready', 'boarded'].includes(stage)) {
+        pending = stage
+        remaining = 1.2
+      }
+    },
+    update(dt, stage, door) {
+      shown ??= door
+      remaining -= dt
+      if (pending !== stage || remaining <= 0) pending = ''
+      // Leave a visible gap until a close is accepted, and never show a
+      // completely open doorway before the host allows boarding.
+      let target = door
+      if (pending) target = pending === 'boarded' ? 0.16 : 0.84
+      else if (stage === 'opening' || stage === 'reopening') target = Math.max(0.96, door)
+      else if (stage === 'closing') target = 0
+      const step = 1.4 * dt
+      shown += Math.max(-step, Math.min(step, target - shown))
+      return shown
+    },
+  }
 }

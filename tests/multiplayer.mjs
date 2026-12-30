@@ -1,4 +1,6 @@
 import { questControls, questRuntime } from './quest-controls.mjs'
+import { createRelay } from '../node_modules/@purrnet/vite/relay/relay.mjs'
+import { once } from 'node:events'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -7,7 +9,7 @@ const hosted = process.env.SPRUNKI_TEST_RELAY === '1'
 const lan = process.env.SPRUNKI_TEST_LAN
 if (lan) assert.match(lan, /^(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/)
 const server =
-  lan || hosted ? null : await preview({ preview: { host: '127.0.0.1', port: 4197, strictPort: true } })
+  lan || hosted ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({
   channel: 'chrome',
   args: [
@@ -17,6 +19,11 @@ const browser = await chromium.launch({
     '--disable-renderer-backgrounding',
   ],
 })
+const relay = lan || hosted ? null : createRelay({ iceServers: [] })
+if (relay) {
+  relay.listen(5280, '127.0.0.1')
+  await once(relay, 'listening')
+}
 const errors = []
 const homeRail = { balance: 137, style: 2, trains: 6, colours: 3, paint: 1, unlocked: false }
 const hostRail = { balance: 902, style: 8, trains: 259, colours: 5, paint: 0, unlocked: false }
@@ -30,11 +37,8 @@ const railSave = p => p.evaluate(() => {
   const raw = document.cookie.split('; ').find(c => c.startsWith('sprunkivr_p0_rail='))
   return raw && JSON.parse(decodeURIComponent(raw.split('=')[1]))
 })
-// Reproduce the brief missing records observed between Vercel requests.
-// The second session and the two Wi-Fi previews run without simulated misses.
-const misses = new Set(lan ? [] : ['check', 'join', 'poll', 'accept', 'reject'])
 const host = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
-const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const guest = await browser.newPage({ ignoreHTTPSErrors: !!lan, viewport: { width: 1280, height: 720 } })
 const click = (p, id) => p.locator('#' + id).click()
 const wait = (p, selector) => p.locator(selector).first().waitFor({ state: 'visible' })
 const status = (p, pattern) =>
@@ -76,20 +80,16 @@ try {
         Object.defineProperty(window, 'RTCPeerConnection', { value: undefined })
       })
     }
-    if (!lan)
-      await p.route('**/api/room', (route) => {
-        const { op } = route.request().postDataJSON()
-        if (!misses.delete(op)) return route.continue()
-        const error =
-          op === 'accept' || op === 'reject' ? 'Request withdrawn' : 'Code expired or unavailable'
-        return route.fulfill({ json: { error } })
-      })
+    await p.route('**/api/{room,relay}', route => {
+      errors.push(Error('Unexpected legacy room request'))
+      return route.abort()
+    })
     p.on('pageerror', (e) => {
       errors.push(e)
       console.error(e)
     })
     p.on('console', (m) => {
-      if (m.type() === 'error') console.log(m.text().slice(0, 140))
+      if (m.type() === 'error') console.log(m.text().slice(0, 300).replace(/[2-9A-HJ-NP-Z]{6}/g, '[code]'))
     })
     await p.addInitScript(save => {
       if (!document.cookie.split('; ').some(c => c.startsWith('sprunkivr_p0_rail=')))
@@ -101,11 +101,9 @@ try {
     }, p === host ? hostCareer : guestCareer)
     await p.goto(
       lan
-        ? p === host
-          ? 'https://' + lan + ':4443/'
-          : 'http://' + lan + ':4173/'
+        ? 'https://' + lan + ':4443/'
         : hosted
-          ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW) + '?relay=1'
+          ? (p === host ? process.env.HOST_PREVIEW : process.env.GUEST_PREVIEW)
           : server.resolvedUrls.local[0],
     )
     await allowMultiplayer(p)
@@ -133,10 +131,17 @@ try {
   console.log('Cookie reload, one-letter names and separate profiles passed')
   await click(host, 'create')
   const code = await host.textContent('#room-code')
-  assert.match(code, /^[A-Z]{8}$/)
+  assert.match(code, /^[2-9A-HJ-NP-Z]{6}$/)
+  await click(guest, 'join')
+  assert.equal(await guest.locator('#social [id^=letter-]').count(), 0)
+  assert.ok(await guest.locator('input#entry').evaluate(el => document.activeElement === el))
+  await guest.locator('#entry').fill('I01OOO')
+  assert.ok(await guest.locator('#submit-entry').isDisabled())
+  await click(guest, 'cancel-entry')
   const request = async () => {
     await click(guest, 'join')
-    await guest.keyboard.type(code)
+    assert.equal(await guest.inputValue('#entry'), '')
+    await guest.keyboard.insertText(' ' + code.toLowerCase() + ' ')
     await click(guest, 'submit-entry')
     await wait(host, '#accept')
     assert.match(await host.textContent('#room-hint'), /^E wants/)
@@ -152,11 +157,9 @@ try {
   await wait(guest, '#leave-room')
   assert.match(await host.textContent('#room-title'), /Host J \(you\).*Guest E/)
   assert.match(await guest.textContent('#room-title'), /Host J.*Guest E \(you\)/)
-  assert.equal(misses.size, 0)
-  if (!lan) console.log('Fresh invitation, polling and approval recovered after transient misses')
   console.log(
     'Private request, reject, second request and approved ' +
-      (hosted ? 'relay' : 'WebRTC') +
+      (hosted ? 'Cheetah relay' : lan ? 'Cheetah LAN' : 'Cheetah loopback') +
       ' session passed',
   )
   await click(host, 'choose-game')
@@ -244,6 +247,12 @@ try {
   await click(host, 'hero-J')
   await teammate(host, 'Guest E · Platform')
   await teammate(guest, 'Host J · Platform')
+  const approve = async p => {
+    await wait(p, '#tool-travelYes')
+    assert.match(await p.getAttribute('#tools', 'data-travel'), /Go together/)
+    await click(p, 'tool-travelYes')
+    for (const player of [host, guest]) await player.locator('#tool-travelNo').waitFor({ state: 'detached' })
+  }
   const wallet = (p, amount) => p.waitForFunction(expected =>
     document.querySelector('#rail-wallet output')?.textContent === expected, '£' + amount)
   const offer = pattern => guest.waitForFunction(expected =>
@@ -347,11 +356,20 @@ try {
   await guest.waitForFunction(() => document.querySelector('#rail-tips').textContent.includes('Getting off at Valley Park'))
   await click(host, 'tool-alight')
   await guest.waitForFunction(() => document.querySelector('#rail-tips').textContent.includes('The host chooses the stop'))
+  // Leave the rear seat for the host's moving coach, without moving the host.
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-meet')
+  await wait(guest, '#rail-hud[data-mode=aisle][data-coach="1"][data-stage=running]')
+  await teammate(host, 'Guest E · Coach 1')
+  await railMode(host, 'passenger')
   await click(host, 'tool-line')
   await click(host, 'tool-finishRide')
+  await approve(guest)
   for (const p of [host, guest]) await railMode(p, 'walk')
-  assert.match(await host.textContent('#rail-role'), /You · Host/)
-  assert.match(await guest.textContent('#rail-role'), /You · Guest/)
+  for (const p of [host, guest]) {
+    assert.equal(await p.getAttribute('#rail-wallet output', 'aria-label'), 'Host’s wallet')
+    assert.doesNotMatch(await p.innerText('#rail-wallet'), /host|guest/i)
+  }
   await click(guest, 'tool-line')
   await click(guest, 'tool-depot')
   await offer('Electric · Owned')
@@ -381,20 +399,34 @@ try {
   await offer('Wooden · Owned')
   await click(guest, 'tool-back')
   assert.deepEqual(await railSave(guest), homeRail)
+  await click(guest, 'tool-emotes')
   await click(guest, 'tool-wave')
   await teammate(host, 'E · Waving')
+  await click(host, 'tool-emotes')
+  await click(host, 'tool-dance')
+  await teammate(guest, 'J · Dancing')
   await shot(host, 'wave')
   await shot(guest, 'arrival')
   await click(guest, 'tool-line')
   await click(guest, 'tool-lift')
+  await click(host, 'tool-travelNo')
+  for (const p of [host, guest]) {
+    await p.locator('#tool-travelNo').waitFor({ state: 'detached' })
+    assert.equal(await p.getAttribute('#rail-hud', 'data-coach'), '1')
+  }
+  await click(guest, 'tool-line')
+  await click(guest, 'tool-lift')
+  await approve(host)
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-coach="3"]')
   await click(host, 'tool-line')
   await click(host, 'tool-lift')
+  await approve(guest)
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-coach="1"]')
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
   await click(guest, 'tool-tab-metro')
   await click(guest, 'tool-metro2')
+  await approve(host)
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-line="City Metro"]')
     await status(p, 'Rainbow Towers')
@@ -404,6 +436,7 @@ try {
   await click(host, 'tool-line')
   await click(host, 'tool-departures')
   await click(host, 'tool-walkway')
+  await approve(guest)
   for (const p of [host, guest]) await railMode(p, 'concourse')
   await click(host, 'tool-cross')
   for (const p of [host, guest]) {
@@ -415,6 +448,7 @@ try {
   await click(guest, 'tool-stations')
   await click(guest, 'tool-tab-skyrail')
   await click(guest, 'tool-skyrail4')
+  await approve(host)
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-line="Skyrail"]')
     await status(p, 'Cloud Tower')
@@ -424,6 +458,7 @@ try {
   await click(host, 'tool-stations')
   await click(host, 'tool-tab-valley')
   await click(host, 'tool-valley0')
+  await approve(guest)
   await wait(guest, '#rail-hud[data-line="Valley Line"]')
   await guest.keyboard.press('x')
   await wait(host, '#rail-hud[data-stage="boarding"]')
@@ -433,6 +468,11 @@ try {
   await status(host, 'Both players')
   await guest.keyboard.press('Space')
   await teammate(host, 'E · Coach 1')
+  await click(guest, 'tool-doors')
+  await wait(host, '#rail-hud[data-stage="ready"]')
+  await wait(guest, '#rail-hud[data-stage="ready"]')
+  await click(guest, 'tool-doors')
+  await wait(host, '#rail-hud[data-stage="boarded"]')
   for (const p of [host, guest]) await wallet(p, 820)
   assert.deepEqual(await railSave(host), { ...hostRail, trains: 1023, balance: 820, paint: 1, colours: 7 })
   assert.deepEqual(await railSave(guest), homeRail)
@@ -488,12 +528,14 @@ try {
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
   await click(guest, 'tool-valley1')
+  await approve(host)
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-pilot="true"][data-outside="true"]')
   const secondDriver = await host.getAttribute('#rail-hud', 'data-driver')
   assert.notEqual(secondDriver, firstDriver)
   assert.equal(await guest.getAttribute('#rail-hud', 'data-driver'), secondDriver)
   await click(host, 'tool-line')
   await click(host, 'tool-rejoin')
+  await approve(guest)
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-pilot="true"][data-aboard="true"]')
     assert.equal(await p.getAttribute('#rail-hud', 'data-driver'), secondDriver)
@@ -524,7 +566,8 @@ try {
     await click(p, 'tool-back')
   }
   await guest.keyboard.press('x')
-  await wait(host, '#rail-hud[data-stage="boarding"]')
+  // Both clients must have the boarding prompt before using their own doors.
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-stage="boarding"]')
   await host.keyboard.press('Space')
   await guest.keyboard.press('Space')
   await wait(guest, '#rail-hud[data-aboard="true"]')
@@ -696,21 +739,34 @@ try {
   await click(host, 'album-back')
   await click(host, 'blaster')
   await click(host, 'hero-E')
-  await wait(guest, '#tool-auto')
-  for (const player of [host, guest]) assert.match(await player.textContent('#city-ledger'), /Dino/)
-  await click(host, 'tool-start')
+  for (const player of [host, guest]) {
+    await wait(player, '#tool-readyAuto')
+    assert.match(await player.textContent('#city-ledger'), /Dino/)
+  }
+  await click(host, 'tool-rapid')
+  await click(guest, 'tool-spread')
+  await wait(host, '#tool-rapid[aria-pressed=true]')
+  await wait(guest, '#tool-spread[aria-pressed=true]')
+  await click(host, 'tool-readyManual')
+  await status(host, 'Waiting for teammate')
+  await status(guest, 'Teammate ready')
+  assert.equal(await guest.getAttribute('#tool-spread', 'aria-pressed'), 'true')
+  await click(guest, 'tool-readyManual')
   await Promise.all([wait(host, '#tool-again'), wait(guest, '#tool-again')])
   const result = (p) => p.getAttribute('#round-end', 'aria-label')
   assert.match(await result(host), /Game over! Wave 1 of 5/)
   assert.equal(await result(host), await result(guest))
   await click(guest, 'tool-again')
   for (const player of [host, guest]) {
-    await wait(player, '#tool-auto')
+    await wait(player, '#tool-readyAuto')
     assert.equal(await player.locator('#round-end').count(), 0)
     assert.match(await player.textContent('#city-ledger'), /♥ 3/)
   }
   console.log('Both players saw the same result and the guest restarted the round')
-  await click(guest, 'tool-auto')
+  await click(guest, 'tool-plasma')
+  await click(guest, 'tool-readyAuto')
+  await status(guest, 'Waiting for teammate')
+  await click(host, 'tool-readyManual')
   await status(host, '[1-9] tagged')
   await status(guest, '[1-9] tagged')
   await Promise.all([wait(host, '#tool-heart'), wait(guest, '#tool-heart')])
@@ -718,6 +774,8 @@ try {
   const before = await stats(host)
   assert.deepEqual(await stats(guest), before)
   await click(guest, 'tool-heart')
+  await status(guest, 'Waiting for teammate')
+  await click(host, 'tool-readyBoost')
   await Promise.all([wait(host, '#tool-start'), wait(guest, '#tool-start')])
   for (const p of [host, guest]) {
     assert.equal((await stats(p))[3], '♥ ' + (Number(before[3].slice(2)) + 1))
@@ -734,7 +792,7 @@ try {
   await click(host, 'blaster')
   await click(host, 'hero-J')
   for (const p of [host, guest]) {
-    await wait(p, '#tool-auto')
+    await wait(p, '#tool-readyAuto')
     assert.match(await p.textContent('#city-ledger'), /Mixed/)
   }
   // Loading Blaster must not route subsequent Rail games through its board.
@@ -803,8 +861,8 @@ try {
   await menuTap(300, 775)
   const nextCode = await host.textContent('#room-code')
   await click(guest, 'join')
-  for (const letter of nextCode) await click(guest, 'letter-' + (letter.charCodeAt(0) - 65))
-  await click(guest, 'submit-entry')
+  await guest.locator('#entry').fill(nextCode.toLowerCase())
+  await guest.keyboard.press('Enter')
   const attached = (selector) => host.locator(selector).waitFor({ state: 'attached' })
   await attached('#accept')
   await menuTap(315, 620)
@@ -823,9 +881,10 @@ try {
   console.log('Quest controller created a room, accepted a guest and cleared the shared stage')
 } catch (e) {
   for (const p of [host, guest])
-    console.log((await p.locator('body').innerText()).slice(0, 380).replace(/[A-Z]{8}/g, '[code]'))
+    console.log((await p.locator('body').innerText()).slice(0, 380).replace(/[2-9A-HJ-NP-Z]{6}/g, '[code]'))
   throw e
 } finally {
   await browser.close()
+  relay?.close()
   await server?.close()
 }
