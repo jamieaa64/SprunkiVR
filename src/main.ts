@@ -31,6 +31,7 @@ import { visitors } from './visitors'
 import { viewpoint } from './view'
 import { library } from './library'
 import { targets } from './targets.mjs'
+import { desktopControls } from './gamepad'
 import { tracking } from './tracking'
 import { makeTimer } from './timer'
 
@@ -539,7 +540,12 @@ async function start() {
   const raycaster = new T.Raycaster()
   const mouse = new T.Vector2()
   function mouseRay(e: PointerEvent) {
-    mouse.set((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight)
+    return e.pointerType === 'mouse' && controls.locked()
+      ? screenRay(innerWidth / 2, innerHeight / 2)
+      : screenRay(e.clientX, e.clientY)
+  }
+  function screenRay(x: number, y: number) {
+    mouse.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight)
     raycaster.setFromCamera(mouse, camera)
     return raycaster.ray
   }
@@ -759,18 +765,36 @@ async function start() {
     canvas.style.cursor = 'default'
     refresh()
   }
+  // A virtual pointer goes through the same ray, grab and release logic as
+  // touch. It never captures a browser pointer or fabricates trusted events.
+  const padPointer = -2
+  const controls = desktopControls(canvas, games, menu, view, {
+    down: (x, y) => grab(padPointer, screenRay(x, y)),
+    move: (x, y) => move(padPointer, screenRay(x, y)),
+    up(x, y, lost) {
+      if (!lost) release(padPointer, screenRay(x, y))
+      else {
+        games.up(padPointer, true)
+        if (drag?.id === padPointer) cancel()
+      }
+    },
+    leave() {
+      games.clearHover()
+      hovered = home
+    },
+  })
   let lookPointer: number | undefined
   let lastX = 0,
     lastY = 0
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || renderer.xr.isPresenting) return
     // The first finger can be holding the walking stick outside the canvas.
-    if (lookPointer === undefined) {
+    if (lookPointer === undefined && !controls.locked()) {
       lookPointer = e.pointerId
       lastX = e.clientX
       lastY = e.clientY
     }
-    canvas.setPointerCapture(e.pointerId)
+    if (!controls.locked()) canvas.setPointerCapture(e.pointerId)
     const ray = mouseRay(e)
     if (!games.cityTouch(e, ray)) grab(e.pointerId, ray)
   }
@@ -949,7 +973,7 @@ async function start() {
       show('VR didn’t start', 'Check the browser’s VR permission and try Enter VR again.')
     }
   }
-  element('help').onclick = () =>
+  element('help').onclick = () => {
     show(
       'How to play',
       games.help ??
@@ -967,6 +991,14 @@ async function start() {
                 ? 'To allow Phase 2, open Parental Controls in Games, solve the sum and turn on Phase 2 gore. Drag Mr Black onto the stage for Phase 2 or into the meadow for Phase 1. SprunkiVR is based on Sprunki by NyankoBfLol.'
                 : 'Built-in synths'),
     )
+    const guide = document.createElement('button')
+    guide.textContent = 'Controller guide · F1'
+    guide.onclick = () => {
+      dialog.close()
+      controls.showGuide()
+    }
+    element('info').prepend(guide)
+  }
   const audioMode = element('dino-sound')
   audioMode.textContent = '↻ ' + book.current.sound
   audioMode.onclick = () => {
@@ -1043,6 +1075,7 @@ async function start() {
   }
   world.run((dt, time, xrFrame) => {
     room.frame()
+    controls.frame(dt, renderer.xr.isPresenting)
     const trackingPaused = xrFrame && !xrInput(xrFrame, dt)
     // The renderer still draws when tracking pauses or the picker skips animation.
     stageScene.visible = !menu.open && !games.active
@@ -1054,6 +1087,7 @@ async function start() {
       xr: renderer.xr.isPresenting,
       night,
     }
+    if (controls.reading && !room.live) return
     if (games.active && !menu.open) {
       games.update(dt, frame.xr)
       updateTimer(frame.xr)

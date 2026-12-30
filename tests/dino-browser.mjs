@@ -79,6 +79,8 @@ try {
   assert.deepEqual(await lineup(), ['Oren'])
   await page.reload()
   await tap('dino')
+  // The saved sound label is already in the hidden footer while the cast loads.
+  await page.waitForSelector('body[data-game="dino"]:not(.picking) #dino-sound')
   assert.match(await audio(), /Blend/)
   assert.equal((await lineup()).length, 7)
   await tap('clear')

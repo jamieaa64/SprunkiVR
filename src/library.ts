@@ -554,7 +554,7 @@ export function library(
       return
     }
     if (open && social && people.editing && !e.metaKey && !e.ctrlKey) {
-      if (people.editing === 'join' && !renderer.xr.isPresenting && e.key !== 'Escape') return
+      if (people.editing === 'join' && document.querySelector('#social form') && e.key !== 'Escape') return
       if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
       if (!e.repeat) people.key(e.key)
       return
@@ -1146,6 +1146,13 @@ export function library(
     confirmed,
     roomChanged,
     remoteMenu: () => games(false),
+    padBack() {
+      if (!drawer.hidden) return showTools(false)
+      if (social && people.editing) return people.key('Escape')
+      if (editing) return closeControls()
+      if (cards) return (document.getElementById('mix-done') ?? document.getElementById('album-back'))?.click()
+      back()
+    },
     get phaseAllowed() {
       return !!(allowed & 1)
     },

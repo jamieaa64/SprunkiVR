@@ -1,6 +1,28 @@
 # Playing SprunkiVR
 
-The launcher supports mouse, keyboard, touch and WebXR. The standalone itch.io builds run in single-player mode and store progress separately for each game.
+The launcher supports standard gamepads, mouse, keyboard, touch and WebXR. The standalone itch.io builds run in single-player mode and store progress separately for each game.
+
+## Xbox controller on a touchscreen laptop
+
+Plug in the controller, open the game in Chrome and tap the page once for sound. Press the D-pad to bring up the Xbox prompts. Use **A** to select and **B** to go back. In menus, move with the left stick or D-pad, cycle with **LB / RB**, or steer the cursor with the right stick. Use **LT / RT** to scroll long lists. Press **View** (the two squares) or **F1** for a controller diagram showing the current game. Try the sticks and buttons to see what they do. Press **View** or **B** to go back. To return to Games, hold **Menu** (the three lines) while the diagram is open. Solo play pauses while you look. A multiplayer room continues.
+
+For a room code, open **Join Server** with the controller to use the on-screen keypad. Open it by touch or mouse if you want to paste a code.
+
+**Cursor** lets you point at buttons and objects. Hold **RT** while moving the right stick to drag. **Look** puts the aim in the centre and moves the camera instead. Click the right stick (**R3**) to switch where the camera can move. On a mouse, click the Cursor / Look switch or press **K**. Press **Esc** to release the mouse. The switch stays out of games with a fixed camera.
+
+| Game | Controls |
+| --- | --- |
+| Vanilla, OC Deluxe and Dinosaur Jam | **A** picks a performer. Drag from a tile to a pad with **RT**. **X** shuffles. **Y** toggles names or changes dinosaur sounds. Move with the left stick and click it to reset the view. |
+| Simon Says | Choose letters on the split keyboard with the D-pad and **A**. **X** deletes a letter and **Y** runs the command. |
+| Jump | Run with the left stick or D-pad. **A** jumps. **B** pauses or resumes. |
+| Blaster | Choose gear with the D-pad and **A**. Move with the left stick, aim with the right stick and hold **RT** to fire. **X** targets the nearest attacker. **Y** toggles automatic fire. **B** pauses or resumes. |
+| Chess | Start at e2 as White or e7 as Black. Move the highlight with the D-pad and press **A** on the piece and destination. **B** cancels. **X** opens settings. **Y** undoes a move when available. Pan with the left stick and zoom with **LB / RB**. |
+| City | Pan with the left stick and zoom with **LB / RB**. Choose tools with the D-pad and **A**. Hold **RT** to paint, pick up a neighbour or enter a building. **B** returns to building or leaves a ride or room. |
+| Rail | Look with the right stick, walk or change lever position with the left. Click the left stick to jump. **A** uses the target. **X** operates doors, **Y** toggles autopilot, **LT** sounds the horn and **RT** changes the view in Look mode. Browse actions with **LB / RB**. **Menu** opens settings. |
+| City trains, including visits from Rail | **Y** goes forward and **X** stops. Use the bumpers to find Points, views and cab controls. |
+| Bakery and Pizza | Use the cursor and **A** to choose tools. Hold **RT** to draw, carry or cut. **B** leaves the counter. |
+
+You can switch to touch, mouse or keyboard at any time. Release the sticks and buttons before switching back. A Steam controller can use the same layout if Chrome reports it as a standard gamepad. A mouse and keyboard mapping uses those controls instead. The game uses one standard controller per browser. Use touch or keyboard for browser permission prompts, fullscreen if required, and free-text searches. VR hand and headset tracking still need a headset.
 
 ## Players and local saves
 

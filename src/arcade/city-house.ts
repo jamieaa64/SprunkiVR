@@ -501,9 +501,10 @@ function interior(
       yaw += drag.yaw
       pitch = clamp(pitch + drag.pitch, -1.24, 0.89)
     },
-    turn(angle = Math.PI / 4) {
+    turn(angle = Math.PI / 4, tilt = 0) {
       pressed = undefined
       yaw += angle
+      pitch = clamp(pitch + tilt, -1.24, 0.89)
     },
     stock: counter?.display,
     serve: pizzeria?.serve,
@@ -567,7 +568,7 @@ export function house(
     release: () => scene?.release(),
     update: (dt: number, input: Input, time: number) => scene?.update(dt, input, time),
     pan: (dx: number, dy = 0, x = 0.5, y = 0.5) => scene?.pan(dx, dy, x, y),
-    turn: (angle?: number) => scene?.turn(angle),
+    turn: (angle?: number, tilt?: number) => scene?.turn(angle, tilt),
     viewer: (pose?: T.Matrix4) => scene?.viewer(pose),
     target: (ray: T.Ray) => scene?.target(ray),
     status: () => scene!.status(),

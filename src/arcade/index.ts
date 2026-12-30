@@ -32,6 +32,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
+  const desktop = { x: 0, z: 0, fire: false }
   const strip = document.getElementById('tools')!,
     title = document.getElementById('game-title')!,
     score = document.getElementById('score')!
@@ -627,17 +628,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     const input = {
       x: T.MathUtils.clamp(
-        stick.axes.x + padX + horizontal,
+        stick.axes.x + padX + horizontal + desktop.x,
         -1,
         1,
       ),
       z: T.MathUtils.clamp(
-        stick.axes.z + padZ + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
+        stick.axes.z + padZ + desktop.z + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
         -1,
         1,
       ),
       jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
-      fire: keys.has('Space') || trigger,
+      fire: keys.has('Space') || trigger || desktop.fire,
     }
     game.update(Math.min(0.05, dt), input)
     if (mode === 'rail') {
@@ -739,6 +740,29 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   return {
     prepare,
     select,
+    desktop,
+    get counter() { return !!game?.station },
+    get railMenu() { return !!game?.railInput?.menu },
+    get gear() { return pickingGear },
+    has: (id: string) => buttons.has(id),
+    chessKey: (key: string) => game?.chessInput?.key(key),
+    command(id: string) {
+      if (game?.station && id === 'back') {
+        game.station.leave()
+        if (mode === 'bakery') document.getElementById('games')!.click()
+      } else game?.action(id)
+    },
+    look(dx: number, dy: number) {
+      if (game?.station) return
+      if (game?.railInput) game.railInput.look(dx, dy)
+      else if (buttons.has('roomTurn')) game?.cityInput?.turn(dx, -dy)
+      else if (buttons.has('exit')) game?.pan?.(-dx / Math.PI, 0, 0.5, 0.5)
+      else if (mode === 'city' || mode === 'chess') {
+        zoom?.rotate(dx)
+        zoom?.incline(-dy)
+      }
+    },
+    magnify: (scale: number) => zoom?.magnify(scale),
     receive(m: import('../social/link').Message) {
       game?.receive?.(m)
     },

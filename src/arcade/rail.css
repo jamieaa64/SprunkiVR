@@ -163,7 +163,7 @@ body[data-game='rail']:not(.picking) #tools {
   bottom: calc(var(--rail-bottom) + var(--rail-size) + 8px);
 }
 [data-game='rail'] #move-stick.held,
-[data-game='rail'] #tools #tool-turn:is(:active, :focus-visible, .rail-focus) { opacity: 1 }
+[data-game='rail'] #tools #tool-turn:is(:active, :focus-visible, .pad-focus) { opacity: 1 }
 [data-game='rail'] #move-stick span {
   background: #f2fffbce;
   border: 2px solid white;
@@ -183,7 +183,7 @@ body[data-game='rail']:not(.picking) #tools {
   mask-composite: intersect;
   box-shadow: inset 0 0 3px #163d57a6;
 }
-[data-game='rail'] #tools .rail-focus { outline: 4px solid #ffb72e }
+[data-game='rail'] #tools .pad-focus { outline: 4px solid #ffb72e }
 @media (max-width: 850px), (max-height: 490px) {
   body[data-game='rail']:not(.picking) #game-bar { padding: 7px 10px; font-size: 13px; max-width: 49vw }
   [data-game='rail'] #game-title { display: none }
@@ -207,8 +207,8 @@ body:has(#rail-hud[hidden]) :is(#rail-settings, #tool-emotes),
 body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
 #rail-settings[aria-expanded=true] { background: #75ebce }
 #rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
-body:has(#tool-options.rail-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
-#tool-emotes.rail-focus, #tool-emotes.rail-focus ~ #rail-fold[aria-expanded=false] {
+body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
+#tool-emotes.pad-focus, #tool-emotes.pad-focus ~ #rail-fold[aria-expanded=false] {
   outline: 4px solid #ffb72e;
 }
 @media (max-width: 720px), (max-height: 580px) {
@@ -606,7 +606,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   top: 4px;
   right: 9px;
 }
-[data-game='rail'] #tools button[id^=tool-paint]:is(:focus-visible,.rail-focus) {
+[data-game='rail'] #tools button[id^=tool-paint]:is(:focus-visible,.pad-focus) {
   box-shadow: 0 0 0 5px #ffbf34;
 }
 @media (max-width: 850px), (max-height: 490px) {

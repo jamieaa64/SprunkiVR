@@ -192,7 +192,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const guide = railGuide(!!run, paired)
   let page = 0, step = 0
   const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, action, guide)
-  const inputs = railInput(controls, action)
+  const inputs = railInput(action)
   const swipe = walkingSwipe()
   const highlight = railFocus(hud.focus)
   let trip = lines[run?.line ?? 'valley']
@@ -717,8 +717,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (trip.effort < 0) return 'Ease off the brake'
       return 'Brake one notch when the marker reaches green'
     }
-    if (pad && mode === 'drive') return time < seatedAt + 5 ? 'Nudge left stick to shift · X doors · LT horn · RT camera' : ''
-    if (pad) return 'Left stick to move · Right to look · A to use · LB / RB to select'
+    if (pad && mode === 'drive') return time < seatedAt + 5 ? 'Nudge left stick to shift' : ''
+    if (pad) return ''
     if (trip.detached) return 'Waiting for the train · Map → Back aboard'
     if (outside()) {
       if (open()) return 'Walk in or tap the open doorway'
@@ -1826,6 +1826,16 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       target(ray) {
         if (!settings && !visit.activity && menu === 'market') return concourseShop?.food.target(ray)
       },
+      get menu() { return !!activeMenu() && (menu !== 'market' || !!settings) && !visit.activity },
+      look(dx, dy) {
+        if (visit.activity) return visit.look(-dx)
+        if (settings) return
+        if (menu === 'depot') spin += dx
+        if (menu === 'market') return concourseShop?.look(dx, dy)
+        if (activeMenu()) return
+        yaw += dx
+        pitch = clamp(pitch + dy, -0.95, 1.1)
+      },
       get walking() { return !visit.activity && mode === 'walk' && (!activeMenu() || (!settings && menu === 'market')) && !stairs && !reserved },
       swipe(dx, dy) {
         if (menu === 'market' && carrying()) return
@@ -1974,14 +1984,14 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       travel.tick()
       perf.check(fps)
       const vr = !!xr?.isPresenting
-      const pad = inputs.read(vr)
+      const pad = !vr && document.body.classList.contains('using-pad')
       if (visit.activity) {
-        visit.look(-(input.x + pad.turn) * dt * 1.76)
+        visit.look(-(input.x + inputs.turn) * dt * 1.76)
         visit.update(dt)
       }
       if (menu === 'market' && concourseShop && !visit.activity && !visit.busy && !settings) {
-        concourseShop.look(pad.turn * dt * 2.1, pad.pitch * dt * 1.6)
-        const gate = concourseShop.move(input.x + pad.x, input.z + pad.z, dt, vr ? head : 0)
+        concourseShop.look(inputs.turn * dt * 2.1, 0)
+        const gate = concourseShop.move(input.x, input.z, dt, vr ? head : 0)
         if (gate) action(gate)
       }
       const working = menu === 'market' && !!(visit.activity || visit.busy)
@@ -2008,15 +2018,14 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       stand.visible = shopping
       landscape.visible = !shopping
       if (shopping) {
-        if (!settings) spin += (input.x + pad.x + pad.turn) * dt * 2
+        if (!settings) spin += (input.x + inputs.turn) * dt * 2
         if (mode !== 'walk') waitForNeutral = true
       }
       if (!activeMenu() && !visit.activity) {
-        yaw += pad.turn * dt * 2.1
-        pitch = clamp(pitch + pad.pitch * dt * 1.6, -0.95, 1.1)
+        yaw += inputs.turn * dt * 2.1
       }
       const blocked = visit.activity || settings
-      const x = blocked ? 0 : clamp(input.x + pad.x, -1, 1), z = blocked ? 0 : clamp(input.z + pad.z, -1, 1)
+      const x = blocked ? 0 : clamp(input.x, -1, 1), z = blocked ? 0 : clamp(input.z, -1, 1)
       if (Math.abs(z) < 0.17 && !x) waitForNeutral = false
       if (mode === 'drive' && !activeMenu() && !lever && !waitForNeutral && Math.abs(z) > 0.5) {
         selectNotch(notch - Math.sign(z))
@@ -2174,7 +2183,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         friend?.(peer, Math.hypot(walker.x - peer[0], walker.z - peer[1]) > 0.5, false, dt, time,
           { coach: corridor.root, jump: jumpHeight(peerTakeoff) })
         if (paired) hud.partner(partnerRole + ' ' + other, peer[4] ? gestures[peer[4]] : 'Concourse')
-        hud.update({ mode: 'concourse', amount: trip.money, hint: hint(pad.pad), menu: settings, page, pad: pad.pad,
+        hud.update({ mode: 'concourse', amount: trip.money, hint: hint(pad), menu: settings, page, pad,
           store, coach: 1, trip, outside: true, aboard: false, notch: 0, slide: 0, upgrade })
         return
       }
@@ -2297,7 +2306,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         hud.partner(partnerRole + ' ' + other, peer[4] ? gestures[peer[4]] : location)
       }
       const activity = reserved ? 'reserved' : ride ? (mode === 'walk' ? 'aisle' : 'passenger') : hall() ? 'hall' : mode
-      hud.update({ mode: activity, arriving: !!arrival, amount: synced ? trip.money : undefined, hint: hint(pad.pad), menu: activeMenu(), page, pad: pad.pad,
+      hud.update({ mode: activity, arriving: !!arrival, amount: synced ? trip.money : undefined, hint: hint(pad), menu: activeMenu(), page, pad,
         pilot, goal, openMap, fittedLuxury, store, coach: coach() + 1, trip: shown(), outside: outside(), aboard: aboard(), notch: position, slide, upgrade })
     },
     camera(aspect, vr) {

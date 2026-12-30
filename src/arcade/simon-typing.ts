@@ -14,7 +14,7 @@ export function spelling(
   panel.append(pads)
   const touch = matchMedia('(any-pointer: coarse)')
   function layout() {
-    const split = navigator.maxTouchPoints > 0 || touch.matches
+    const split = navigator.maxTouchPoints > 0 || touch.matches || document.body.classList.contains('using-pad')
     const mode = split ? 'none' : 'text'
     if (input.inputMode !== mode && document.activeElement === input) input.blur()
     input.inputMode = mode
@@ -23,6 +23,7 @@ export function spelling(
     pads.hidden = !split || input.form!.hidden
   }
   touch.addEventListener('change', layout, { signal })
+  document.addEventListener('padchange', layout, { signal })
 
   // Some phone browsers still show their keyboard when a label or field
   // focuses by touch. Leave keyboard navigation and mouse selection intact.

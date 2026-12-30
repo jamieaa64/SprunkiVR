@@ -50,12 +50,14 @@ export interface Game {
   readonly cityInput?: {
     target: (ray: T.Ray) => T.Object3D | T.Box3 | undefined
     viewer: (pose: T.Matrix4 | undefined) => void
-    turn: (angle: number) => void
+    turn: (angle: number, pitch?: number) => void
     touchHold: (ray: T.Ray) => 'train' | 'building' | 'grab' | undefined
   }
   readonly railInput?: {
     target: (ray: T.Ray) => T.Object3D | undefined
     walking: boolean
+    readonly menu: boolean
+    look: (dx: number, dy: number) => void
     swipe: (dx: number, dy: number) => void
     focus: (camera?: T.PerspectiveCamera) => void
     key: (code: string, down: boolean) => void
@@ -65,7 +67,7 @@ export interface Game {
   }
   readonly chessInput?: { cancel: () => void; key: (code: string) => void }
   readonly bakeryOpen?: boolean
-  readonly station?: { distance: (ray: T.Ray) => number | undefined }
+  readonly station?: { leave: () => void; distance: (ray: T.Ray) => number | undefined }
   panel?: {
     point: (id: XRInputSource, ray: T.Ray, down: boolean) => void
     fingers: (id: XRInputSource, index: T.Vector3, thumb: T.Vector3) => void

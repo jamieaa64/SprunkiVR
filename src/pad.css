@@ -1,0 +1,138 @@
+#pad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  user-select: none;
+}
+#pad-hints {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 97vw;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 2px solid #fff9;
+  color: white;
+  background: #182139f2;
+  border-radius: 16px;
+  font: 500 clamp(14px, 1.3vw, 18px)/1.15 Fredoka, sans-serif;
+  box-shadow: 0 2px 5px #15132e55;
+}
+#pad-hints:empty { display: none }
+#pad-hints b, #pointer-mode kbd {
+  background: #e1edf9;
+  color: #162339;
+  border-radius: 7px;
+  font: 700 .88em/1.5 system-ui, sans-serif;
+  min-width: 1.5em;
+  text-align: center;
+  padding: 0 .38em;
+}
+#pad-hints b:is([data-key=A],[data-key=B],[data-key=X],[data-key=Y]) {
+  border-radius: 50%;
+  padding: 0;
+}
+#pad-hints b[data-key=A] { background: #77ed93 }
+#pad-hints b[data-key=B] { background: #ff8985 }
+#pad-hints b[data-key=X] { background: #72caff }
+#pad-hints b[data-key=Y] { background: #ffe266 }
+#pad-cursor {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  box-sizing: border-box;
+  border: 3px solid white;
+  background: #16233950;
+  box-shadow: 0 0 0 2px #182139, inset 0 0 0 1px #182139, 0 3px 8px #182139;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+#pad-cursor::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: white;
+}
+#pad-cursor.held { border-color: #72ff90; background: #177653aa }
+#pad-cursor.center { opacity: .8 }
+body .pad-focus {
+  outline: 4px solid #7635df !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 8px #ffed73 !important;
+}
+#pointer-mode {
+  transition: opacity .3s;
+  position: fixed;
+  z-index: 4;
+  right: 2.5vw;
+  top: max(82px, 11vh);
+  border: 2px solid #fff9;
+  border-radius: 20px;
+  background: #182139e8;
+  color: white;
+  box-shadow: 0 2px 4px #18213945;
+  padding: 4px 10px;
+  gap: 7px;
+  font-size: 14px;
+  min-height: 0;
+  height: auto;
+}
+#pointer-mode span {
+  display: block;
+  width: 28px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #384760;
+}
+#pointer-mode span::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffe266;
+}
+#pointer-mode[aria-pressed=true] span::before { margin-left: auto; background: #77ed93 }
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  body:not(.using-pad) #pointer-mode { display: none }
+}
+@media (max-width: 750px), (max-height: 500px) {
+  #pointer-mode { display: none }
+  #pad-hints { gap: 2px 8px; padding: 3px 7px }
+}
+
+body[data-game=rail] #pointer-mode { top: calc(var(--rail-top) + var(--rail-step)) }
+body.using-pad #rail-aim { display: none }
+#pad-accept {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 3px solid #172340;
+  border-radius: 50%;
+  background: #77ed93;
+  box-shadow: 0 2px #172340, inset 0 2px #ffffff80;
+  color: #14243a;
+  font: 800 18px/1 system-ui, sans-serif;
+}
+#pad-hints b + b { margin-left: 10px }
+#pointer-mode.quiet { opacity: 0; pointer-events: none }
+body.using-pad #pointer-mode { pointer-events: none }
+
+/* Leave the touch controls in place for an immediate handover. The right
+   stick can still bring back the individual Jump buttons for pointing. */
+body.using-pad #move-stick,
+body.using-pad[data-game=hop]:has(#pad-cursor[hidden]) #tools :is(#tool-left, #tool-right, #tool-jump) {
+  visibility: hidden;
+}

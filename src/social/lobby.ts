@@ -18,7 +18,7 @@ const cream = '#fffdf5',
   sunny = '#ffe266',
   pink = '#ffaea8'
 
-// Headsets use the card keyboard. On a screen the room code uses native text editing.
+// Keep the code keypad open for the whole edit, even if the next letter is tapped.
 export function lobby(
   book: SaveBook,
   room: Link,
@@ -67,7 +67,9 @@ export function lobby(
     }
     redraw()
   }
+  let keypad = false
   const start = (mode: 'name' | 'join') => {
+    keypad = document.body.classList.contains('using-pad')
     edit = mode
     prefix = value = ''
     redraw()
@@ -255,7 +257,7 @@ export function lobby(
     field.focus()
   }
   function render(immersive: boolean) {
-    if (edit === 'join' && !immersive) return joinForm()
+    if (edit === 'join' && !immersive && !keypad) return joinForm()
     panel.replaceChildren()
     for (const item of cards()) {
       const el = document.createElement(item.action ? 'button' : 'div')
