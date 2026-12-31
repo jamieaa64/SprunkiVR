@@ -25,13 +25,14 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   const deck = deckInput(
     () => immersive || suspended || document.hidden,
     () => !!document.querySelector('#pad-guide[open]') || layout === 'rail' && !menu.open && !dialog,
+    mouseMode,
   )
   const guide = padGuide({
     get enabled() { return deck.enabled },
-    select(on) {
-      if (on === deck.enabled) return
-      reset()
-      deck.select(on)
+    get profile() { return deck.profile },
+    select(profile) {
+      if (profile !== deck.profile) reset()
+      deck.select(profile)
       neutral = false
     },
   })
@@ -55,10 +56,12 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   const modeButton = document.createElement('button')
   modeButton.id = 'pointer-mode'
   modeButton.hidden = true
-  const shortcut = document.createElement('kbd')
-  modeButton.append(shortcut, 'Cursor', document.createElement('span'), 'Look')
+  modeButton.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 3l16 10-7 1-4 7z"/>
+    <g><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></g>
+  </svg><kbd></kbd>`
+  const shortcut = modeButton.querySelector('kbd')!
   modeButton.setAttribute('aria-label', 'Switch between cursor and look')
-  modeButton.title = 'Switch between cursor and look with K or a right stick click'
   document.body.append(modeButton)
 
   let enabled = true, active = false, suspended = false, neutral = false, interacting = false
@@ -232,6 +235,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     try {
       const pads = navigator.getGamepads?.()
       const pad = pads?.find(p => p?.connected && p.mapping === 'standard')
+      deck.detect(pad?.id)
       connection = pad ? 'Standard gamepad connected · Try the buttons and sticks.' :
         !pads ? 'Gamepad access unavailable in this browser.' :
         pads.some(p => p?.connected) ? 'Controller detected without a standard mapping.' :
@@ -330,8 +334,11 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const hideButton = !!modal || !canLook || (!canvas.requestPointerLock && !active)
     if (modeButton.hidden !== hideButton) modeButton.hidden = hideButton
     if (!modeButton.hidden) {
-      const key = mapped ? 'LT' : active ? 'R3' : 'K'
-      if (shortcut.textContent !== key) shortcut.textContent = key
+      const key = mapped || active || deck.profile === 'gamepad' ? 'R3' : ''
+      if (shortcut.textContent !== key || !modeButton.title) {
+        shortcut.textContent = key
+        modeButton.title = 'Cursor / look · ' + (mapped ? 'Bind R3 to K, or use LT' : key || 'K')
+      }
       if (modeButton.ariaPressed !== String(aiming)) {
         modeButton.ariaPressed = String(aiming)
         hideModeAt = performance.now() + 3200
@@ -398,7 +405,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       else click('games')
       return
     }
-    if (!panel && canLook && press(11)) toggleLook()
+    if (!mapped && !panel && canLook && press(11)) toggleLook()
     const fork = !panel && atFork()
     if (fork && heldBy === undefined) {
       const left = press(4) || press(14), right = press(5) || press(15)

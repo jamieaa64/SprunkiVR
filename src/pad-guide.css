@@ -97,3 +97,19 @@
 .deck .pad-right { transform: translate(406px, 155px) scale(.64) }
 .deck .pad-arrows { transform: translate(43px, 129px) scale(.62) translate(-191px, -212px) }
 .deck .pad-face { transform: translate(456px, 129px) scale(.54) translate(-380px, -141px) }
+
+#pad-guide:not(.mapped) .deck-numbers { display: none }
+.pad-tags kbd {
+  margin-left: auto;
+  border-radius: .5em;
+  font: 700 .78em/1.5 system-ui, sans-serif;
+  background: #ffffff21;
+  padding: 0 .42em;
+  white-space: nowrap;
+}
+#pad-guide.mapped .pad-tags > div { gap: .4em; padding-inline: .48em; font-size: .92em }
+#pad-guide.mapped .pad-tags .lit kbd { background: #ffffffad }
+@media (max-width: 580px) {
+  #pad-guide .pad-layout button { padding-inline: .55em }
+  #pad-guide.mapped .pad-tags > div { flex-wrap: wrap }
+}

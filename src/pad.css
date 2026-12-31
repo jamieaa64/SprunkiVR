@@ -26,7 +26,7 @@
   box-shadow: 0 2px 5px #15132e55;
 }
 #pad-hints:empty { display: none }
-#pad-hints b, #pointer-mode kbd {
+#pad-hints b {
   background: #e1edf9;
   color: #162339;
   border-radius: 7px;
@@ -76,32 +76,39 @@ body .pad-focus {
   right: 2.5vw;
   top: max(82px, 11vh);
   border: 2px solid #fff9;
-  border-radius: 20px;
+  border-radius: 50%;
   background: #182139e8;
   color: white;
   box-shadow: 0 2px 4px #18213945;
-  padding: 4px 10px;
-  gap: 7px;
-  font-size: 14px;
+  padding: 0;
+  width: 40px;
+  height: 40px;
   min-height: 0;
-  height: auto;
 }
-#pointer-mode span {
-  display: block;
-  width: 28px;
-  padding: 3px;
-  border-radius: 12px;
-  background: #384760;
+#pointer-mode svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.1;
+  fill: none;
 }
-#pointer-mode span::before {
-  content: '';
-  display: block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ffe266;
+#pointer-mode svg > path { fill: currentColor }
+#pointer-mode[aria-pressed=true] { color: #77ed93 }
+#pointer-mode[aria-pressed=true] svg > path, #pointer-mode[aria-pressed=false] g,
+#pointer-mode kbd:empty { display: none }
+#pointer-mode kbd {
+  position: absolute;
+  right: -6px;
+  bottom: -7px;
+  border-radius: 8px;
+  padding: 0 4px;
+  background: #fffdf5;
+  color: #162339;
+  font: 800 11px/16px system-ui, sans-serif;
+  box-shadow: 0 1px 3px #182139aa;
 }
-#pointer-mode[aria-pressed=true] span::before { margin-left: auto; background: #77ed93 }
 @media (any-pointer: coarse) and (not (any-pointer: fine)) {
   body:not(.using-pad) #pointer-mode { display: none }
 }
@@ -128,7 +135,7 @@ body.using-pad #rail-aim { display: none }
 }
 #pad-hints b + b { margin-left: 10px }
 #pointer-mode.quiet { opacity: 0; pointer-events: none }
-body.using-pad #pointer-mode { pointer-events: none }
+body.using-pad:not(.deck-mode) #pointer-mode { pointer-events: none }
 
 /* Leave the touch controls in place for an immediate handover. The right
    stick can still bring back the individual Jump buttons for pointing. */

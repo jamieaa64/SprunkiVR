@@ -290,6 +290,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const hall = () => centralStop() && walker.x > 6.12
   const otherLine = () => below() || sky() ? 'Valley Line' : 'Underground'
   const bothAboard = () => aboard() && (!paired || (guest ? peer[0] <= insideEdge : rider.aboard))
+  // The switches work on either side. Never close across a player or
+  // separate two players, even when a guest request arrives a frame late.
+  const canClose = () => !paired || bothAboard() || (outside() && (guest ? peer[0] >= platformEdge : rider.outside))
   const driver = () => mode === 'drive' ? who : paired && peer[3] === 'drive' ? other : ''
   const crossing = () => mode === 'walk' && atDoor(walker)
   const aboard = () => !outside() && !crossing()
@@ -552,10 +555,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (hall()) list.push(['platform', 'To train'])
     if (aboard()) {
       if (inspecting()) list.push(['inspector', 'Return inspector kit'])
-      if (mode !== 'drive' && (!trip.duty.owner || inspecting()) && !crossing()) {
-        if (trip.stage === 'boarded' && bothAboard()) list.push(['doors', 'Close doors'])
-        else if (['waiting', 'arrived', 'ready'].includes(trip.stage)) list.push(['doors', 'Open doors'])
-      }
       if (mode !== 'walk') list.push(['cameras', 'Camera · ' + cameraNames()[view]],
         ['stand', mode === 'drive' ? 'Exit cab' : 'Leave seat'])
       if (trip.dock && !trip.automatic) list.push(['dock', 'Auto Dock'])
@@ -1527,15 +1526,18 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       else trip.duty.doors(player)
       return
     }
+    if (key === 'doors') {
+      if (crossing()) return flash('Clear the doorway before closing the doors')
+      if (trip.stage === 'boarding' || trip.stage === 'leaving') return flash('Wait for passengers')
+      if (trip.stage === 'boarded' && !canClose()) return flash('Both players need to be on the same side')
+    }
     if (paired) {
-      if (key === 'doors' && trip.stage === 'boarded' && !bothAboard())
-        return flash('Both players need to board')
       if (driver() === other && ['pilot', 'drive', 'route', 'dock', 'lights'].includes(key))
         return flash(other + ' is driving')
       if ((key === 'seat0' || key === 'seat1') && peer[3] === key && coachAt(peer[1]) === coach())
         return flash(other + ' is sitting here')
       if (guest && railActions.includes(key)) {
-        if (key === 'doors' && !crossing()) doorPanels?.request(trip.stage)
+        if (key === 'doors') doorPanels?.request(trip.stage)
         if (key === 'stand' || (key === 'pilot' && mode === 'drive')) {
           notch = 0
           room.match?.railInput(inputLine(), angle(yaw + head), 0, 0, 0, ++walkSequence)
@@ -1557,8 +1559,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       yaw = -1.625
     }
     if (key === 'doors') {
-      if (crossing()) return flash('Clear the doorway before closing the doors')
-      if (trip.stage === 'boarded' && !aboard()) return flash('Step aboard before closing the doors')
       if (trip.stage === 'running' && mode !== 'drive') return
       const opened = trip.action('doors')
       if (opened) until = 0
@@ -1665,7 +1665,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (key === 'doors') {
       if (stage !== trip.stage || !trip.duty.doors(2)) return
       if (stage === 'running' && rider.role !== 'drive') return
-      if (stage === 'boarded' && (!rider.aboard || !aboard())) return
+      if (stage === 'boarded' && !canClose()) return
       trip.action('doors')
       return
     }
@@ -2143,7 +2143,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const openMap = shopping && time < openingLine
       diagram.update(shown(), openMap && !motion.matches ? Math.floor(Math.max(0, time + 4 - openingLine) * 2) : 5)
       if (!guest && money !== trip.money) save()
-      if (paired && time < until && bothAboard() && message === 'Both players need to board') until = 0
+      if (paired && time < until && canClose() && message === 'Both players need to be on the same side') until = 0
       const approach = trip.line.span - 52
       if ((!trip.detached || trip.next === trip.away) && line === trip.line && previousDistance < approach && trip.distance >= approach) {
         const stop = trip.line.stations[trip.next]

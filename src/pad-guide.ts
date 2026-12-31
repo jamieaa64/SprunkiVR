@@ -1,5 +1,5 @@
 import type { Mode } from './arcade/common'
-import { deckKeys } from './deck-input'
+import { deckKeys, type Profile } from './deck-input'
 import './pad-guide.css'
 
 // The drawing and the action tags share the browser's standard button indices.
@@ -59,14 +59,21 @@ const titles: Record<Mode, string> = {
   blaster: 'Sprunki Blaster', bakery: 'Bakery',
 }
 
-export function padGuide(deck: { readonly enabled: boolean; select(on: boolean): void }) {
+const bindings: Partial<Record<keyof Labels, string>> = {
+  LS: 'WASD', RS: 'Mouse', L3: 'Shift', R3: 'K', 'D-pad': '↑↓←→',
+  A: 'Space', B: 'E', X: 'R', Y: 'F', Menu: 'Esc',
+  LB: 'Wheel ↓', RB: 'Wheel ↑', 'LB/RB': 'Wheel', LT: 'RMB', RT: 'LMB',
+}
+
+export function padGuide(deck: { readonly enabled: boolean; readonly profile: Profile; select(profile: Profile): void }) {
   const guide = document.createElement('dialog')
   guide.id = 'pad-guide'
   guide.setAttribute('aria-labelledby', 'pad-title')
   guide.innerHTML = `
     <div class="pad-layout" role="group" aria-label="Input layout">
-      <button id="pad-native">Xbox · Gamepad</button>
-      <button id="pad-deck">Steam Deck · WASD</button>
+      <button id="pad-native">Xbox</button>
+      <button id="pad-handheld">Deck · Gamepad</button>
+      <button id="pad-deck">Deck · WASD</button>
     </div>
     <h2 id="pad-title"></h2>
     <div class="pad-map">
@@ -96,7 +103,7 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
             <text id="deck-keys" x="250" y="210" fill="#ffe266" font-size="30"></text>
           </g>
           <rect x="43" y="201" width="66" height="62" rx="12" fill="#62769c"/>
-          <g fill="#fff" stroke="none" font-size="17" text-anchor="middle">
+          <g class="deck-numbers" fill="#fff" stroke="none" font-size="17" text-anchor="middle">
             <text x="76" y="223" data-input="24">1</text>
             <text x="95" y="238" data-input="25">2</text>
             <text x="76" y="254" data-input="26">3</text>
@@ -150,6 +157,7 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
     </div>`
   document.body.append(guide)
   const native = guide.querySelector<HTMLButtonElement>('#pad-native')!
+  const handheld = guide.querySelector<HTMLButtonElement>('#pad-handheld')!
   const mapped = guide.querySelector<HTMLButtonElement>('#pad-deck')!
   const status = guide.querySelector<HTMLParagraphElement>('#pad-status')!
   const title = guide.querySelector('h2')!
@@ -160,8 +168,10 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
   const lamps = new Map<HTMLElement, number>()
   let previous = -1
   let redraw = () => {}
-  native.onclick = () => { deck.select(false); redraw() }
-  mapped.onclick = () => { deck.select(true); redraw() }
+  let drawn: Profile
+  native.onclick = () => { deck.select('xbox'); redraw() }
+  handheld.onclick = () => { deck.select('gamepad'); redraw() }
+  mapped.onclick = () => { deck.select('wasd'); redraw() }
   guide.oncontextmenu = e => { if (deck.enabled) e.preventDefault() }
   function back() { guide.close() }
   resume.onclick = back
@@ -177,8 +187,11 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
         document.body.hasAttribute('data-deluxe') ? 'OC Deluxe' : titles[mode]
       games.hidden = picker
       redraw = () => {
-        guide.classList.toggle('deck', deck.enabled)
-        native.ariaPressed = String(!deck.enabled)
+        drawn = deck.profile
+        guide.classList.toggle('deck', drawn !== 'xbox')
+        guide.classList.toggle('mapped', deck.enabled)
+        native.ariaPressed = String(drawn === 'xbox')
+        handheld.ariaPressed = String(drawn === 'gamepad')
         mapped.ariaPressed = String(deck.enabled)
         lamps.clear()
         previous = -1
@@ -196,12 +209,8 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
           if (layout === 'rail' && look) labels.RT = 'Camera'
         }
         if (deck.enabled) {
-          delete labels.R3
           delete labels['LT/RT']
-          if (canLook) {
-            labels.LT = 'Switch mode'
-            labels.RS = 'Cursor / look'
-          }
+          if (canLook) labels.LT = 'Alt. look'
           if (layout === 'rail') {
             labels['1'] = 'Horn'
             labels['2'] = 'Camera'
@@ -220,6 +229,12 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
             cap.textContent = key
             cap.dataset.key = key
             row.append(cap, action)
+            const binding = deck.enabled && bindings[key]
+            if (binding) {
+              const hint = document.createElement('kbd')
+              hint.textContent = binding
+              row.append(hint)
+            }
             side.append(row)
             lamps.set(row, maskFor(key))
           }
@@ -233,16 +248,21 @@ export function padGuide(deck: { readonly enabled: boolean; select(on: boolean):
       games.style.setProperty('--progress', fraction * 100 + '%')
     },
     test(bits: number, x: number, y: number, rx: number, ry: number, connection: string) {
+      if (drawn !== deck.profile) redraw()
       const message = deck.enabled
-        ? 'WASD + mouse · A = Space · B = E · X = R · Y = F · View = Tab · Menu = Esc'
-        : connection
+        ? 'Steam Input · Set Right Stick Click to K for R3 · View = Tab'
+        : drawn === 'gamepad' && connection.startsWith('No gamepad')
+          ? 'Choose a Gamepad layout in Steam Input and press A, or try Deck · WASD.'
+          : connection
       if (status.textContent !== message) status.textContent = message
       if (x || y) bits |= 1 << 17
       if (rx || ry) bits |= 1 << 18
       if (previous === bits) return
       previous = bits
-      if (deck.enabled) {
-        const text = deckKeys(bits)
+      if (drawn !== 'xbox') {
+        const text = deck.enabled ? deckKeys(bits) :
+          keys.filter((_, i) => bits & (1 << i)).join(' + ') ||
+          (x || y ? 'LS' : rx || ry ? 'RS' : 'Try a button')
         display.textContent = text
         display.setAttribute('font-size', String(Math.min(30, 330 / text.length)))
       }

@@ -4,13 +4,13 @@ The launcher supports standard gamepads, mouse, keyboard, touch and WebXR. The s
 
 ## Xbox controller on a touchscreen laptop
 
-Connect your Xbox controller using a USB data cable or pair a Bluetooth model in Chromebook settings. Open the game in Chrome and tap the page once for sound. Press the D-pad to bring up the Xbox prompts. To check the connection, tap the mint controller beside the speaker in Games and choose **Xbox · Gamepad**. Press a button. Look for **Standard gamepad connected** and a matching light on the drawing. This works directly with a standard controller exposed by Chrome. Use **A** to select and **B** to go back. In menus, move with the left stick or D-pad, cycle with **LB / RB**, or steer the cursor with the right stick. Use **LT / RT** to scroll long lists. Press **View** (the two squares) or **F1** for a controller diagram showing the current game. Try the sticks and buttons to see what they do. Press **View** or **B** to go back. Solo play pauses while you look at the diagram. A multiplayer room continues.
+Connect your Xbox controller using a USB data cable or pair a Bluetooth model in Chromebook settings. Open the game in Chrome and tap the page once for sound. Press the D-pad to bring up the Xbox prompts. To check the connection, tap the mint controller beside the speaker in Games and choose **Xbox**. Press a button. Look for **Standard gamepad connected** and a matching light on the drawing. This works directly with a standard controller exposed by Chrome. Use **A** to select and **B** to go back. In menus, move with the left stick or D-pad, cycle with **LB / RB**, or steer the cursor with the right stick. Use **LT / RT** to scroll long lists. Press **View** (the two squares) or **F1** for a controller diagram showing the current game. Try the sticks and buttons to see what they do. Press **View** or **B** to go back. Solo play pauses while you look at the diagram. A multiplayer room continues.
 
 Hold **Menu** (the three lines) for **0.8 seconds** during play or in the diagram to return to Games. The bar fills as you hold. Tap **Menu** for Settings, or for the game’s own pause or start control in Jump and Blaster.
 
 For a room code, open **Join Server** with the controller to use the on-screen keypad. Open it by touch or mouse if you want to paste a code.
 
-**Cursor** lets you point at buttons and objects. Hold **RT** while moving the right stick to drag. **Look** puts the aim in the centre and moves the camera instead. Click the right stick (**R3**) to switch where the camera can move. On a mouse, click the Cursor / Look switch, press **K** or right-click the scene. On the City building board a regular right-click still cancels the current tool. Press **Esc** to release the mouse. The switch stays out of games with a fixed camera.
+**Cursor** lets you point at buttons and objects. Hold **RT** while moving the right stick to drag. **Look** puts the aim in the centre and moves the camera instead. Click the right stick (**R3**) to switch where the camera can move. On a mouse, click the pointer or crosshair icon, press **K** or right-click the scene. On the City building board a regular right-click still cancels the current tool. Press **Esc** to release the mouse. The switch stays out of games with a fixed camera.
 
 | Game | Controls |
 | --- | --- |
@@ -28,7 +28,11 @@ You can switch to touch, mouse or keyboard at any time. Release the sticks and b
 
 ## Steam Deck in Chrome
 
-With Steam Input set to **Keyboard (WASD) and Mouse**, tap the mint controller beside the speaker in Games. Choose **Steam Deck · WASD**. Move a stick or hold a button to see what Chrome sends on the handheld screen. Tap **Back** to play. Your browser remembers the choice when storage is available.
+Open the mint controller beside the speaker in Games, or press **F1**. Choose the layout that matches Steam Input for Chrome. The browser remembers your choice. If Chrome names the Steam Deck explicitly, the guide can show the handheld automatically. A generic gamepad or ordinary keyboard and mouse input cannot identify the device.
+
+**Deck · Gamepad** uses the Xbox bindings, including **R3** to switch between cursor and look. Choose a gamepad layout in Steam Input and press **A**. Check for **Standard gamepad connected** and the matching button lighting up on the diagram.
+
+**Deck · WASD** works with Steam Input’s **Keyboard (WASD) and Mouse** layout. For the same stick click as Xbox, change **Right Stick Click** to the keyboard key **K** in Steam Input. Leave the stick movement set to **Joystick Mouse**. Press the stick in the guide and check that **R3** lights up and the screen shows **K**. With the original left-click binding, the browser sees the same click as **RT**.
 
 - The left stick sends **WASD**. The D-pad sends arrow keys. Click the left stick for **Shift**.
 - The right stick and right trackpad both move the mouse. **LT** (right click) switches between cursor and look over the scene where the camera can move. **RT** (left click) clicks, holds or drags. In City, **B** cancels the current tool.
@@ -36,7 +40,7 @@ With Steam Input set to **Keyboard (WASD) and Mouse**, tap the mint controller b
 - The bumpers send scroll wheel events. Over the scene they zoom in Chess and City or cycle tools in games such as Rail. At a Rail fork, **LB** (wheel down) chooses left and **RB** (wheel up) chooses right. In Rail the top and right of the left trackpad send **1** for the horn and **2** for the camera.
 - **View** (Tab) opens or closes the guide. **Menu** (Esc) opens settings or pauses where supported. Hold it during play or in the guide to return to Games.
 
-For a Steam Input gamepad layout or a connected Xbox pad, choose **Xbox · Gamepad** again. This restores ordinary keyboard shortcuts and listens for a standard controller.
+For a connected Xbox pad, choose **Xbox** again. This restores ordinary keyboard shortcuts and listens for a standard controller.
 
 ## Players and local saves
 
@@ -221,7 +225,7 @@ Choose **Play as J** or **Play as E**. Use an exterior camera to see your own av
 
 **Two players.** [Join a room](#play-together) and have the host pick **Other Sprunki Games → Sprunki Rail**. The guest gets the other character. Find each other by the letter above your heads, or check the coach number under the station name. Tap the hand beside **Settings** at the top for **Wave**, **Dance**, **Cheer** or **Bow**. You each control your own camera and can sit opposite one another.
 
-For a normal departure, both players need to be aboard before closing the doors. A passenger can tap **Close doors** once everyone has boarded. If someone has the inspector kit, they control the doors. Either player can take the empty cab. Leave it to swap drivers, or switch on **Auto** to ride together. When the cab is occupied, the driver controls Auto, the lights and the route. Step off together at Central to use the lift or stairs. Both players change lines together.
+In a room, both players must be on the same side of the doors to close them. Both must board to depart. If someone has the inspector kit, they control the doors. Either player can take the empty cab. Leave it to swap drivers, or switch on **Auto** to ride together. When the cab is occupied, the driver controls Auto, the lights and the route. Step off together at Central to use the lift or stairs. Both players change lines together.
 
 **Ticket inspector.** Board your train in coach 01. Tap the green cap or the portable ticket machine to the right of the cab door, or press I. In solo play this switches on Auto. In a room either player can take the kit while the other drives. The inspector opens and closes the passenger doors with the yellow switch or X. Auto waits at the platform. If the driver tries the doors, a low tone sounds in the cab and the switches flash to call the inspector.
 
@@ -251,7 +255,7 @@ When a shortcut would move both players to another platform, the other player ca
 
 While walking in Rail, double-tap an empty patch of scenery or press **J** to jump. You land on the same surface, even on a moving train. When you play as E, her little T-rex follows along.
 
-Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or tap the gap to step aboard. Do the same to step off. The yellow switch inside the doorway and the cab’s **Doors** switch close the train after boarding. The yellow line, platform ends, seats, windows and cab partition limit walking. When you step out through the doors, the train waits for you. All available coaches open onto the platform at every station. Walk down the aisle through the gangways even when the train is moving. Follow the signs to the cab in coach 01, the lounge in 02 and the lookout in 03.
+Start on the platform at Sprunki Central. Select the yellow door button or the red doors. Walk through the open doorway or tap the gap to step aboard. Do the same to step off. Once passengers finish boarding, tap the yellow switch on either side of the doorway to close or reopen the doors. Keep the doorway clear. The cab’s **Doors** switch works too. The yellow line, platform ends, seats, windows and cab partition limit walking. When you step out through the doors, the train waits for you. All available coaches open onto the platform at every station. Walk down the aisle through the gangways even when the train is moving. Follow the signs to the cab in coach 01, the lounge in 02 and the lookout in 03.
 
 **Departures.** Tap the blue board beside the front or rear door, or choose **Map & depot → Departures**. The railway clock starts at 08:00:00 each time you play. Platform 1 is yours. You decide when to leave. Platform 2 serves the other direction, with a 12-second stop for passengers to get off and board. Trains run every 60 seconds on the Valley Line, 42 on the Underground, 46 on City Metro and 50 on Skyrail. You can watch them from Orbit. The timetable keeps running while you read it.
 
