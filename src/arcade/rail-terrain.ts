@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { districtFinish } from './rail-surfaces'
 import { bake } from './common'
 
 const distantBall = new T.IcosahedronGeometry(1, 0)
@@ -40,7 +41,7 @@ export function terrain(detail: T.Group, ground: T.Group) {
 
 type Tile = ReturnType<typeof terrain>
 export function groundBatch(parent: T.Group, capacity: number) {
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), capacity)
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), districtFinish(), capacity)
   mesh.frustumCulled = false
   // Keep one copy of each used template for graphics disposal. Each
   // section only needs the current district attached to the moving line.

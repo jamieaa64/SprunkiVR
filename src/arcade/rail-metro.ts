@@ -1,3 +1,4 @@
+import { platformFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
 import * as T from 'three'
@@ -145,6 +146,7 @@ function stop(parent: T.Group, id: number) {
   metroHall(g, id, colour)
   bake(g)
   bake(roof)
+  platformFinish('metro', g, roof)
   return { root, roof, board: departureBoard(root, rear / 2) }
 }
 

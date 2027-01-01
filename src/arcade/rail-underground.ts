@@ -1,3 +1,4 @@
+import { platformFinish } from './rail-surfaces'
 import { stages } from './pieces'
 import * as T from 'three'
 import { cavernHall } from './rail-architecture'
@@ -145,6 +146,7 @@ function* station(parent: T.Group, name: string, id: number) {
   yield
   bake(nearWall)
   bake(farWall)
+  platformFinish('tube', g, roof, nearWall, farWall)
   return { root, roof, left, right, board }
 }
 

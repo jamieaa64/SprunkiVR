@@ -54,8 +54,8 @@ const probe = {
     trip.follow(data)
     time += seconds
   }
-  window.passage = (z,angle,tilt) => {
-    walker = { x: 0, z }
+  window.passage = (z,angle,tilt,x=0) => {
+    walker = { x, z }
     change('walk')
     yaw = angle
     pitch = tilt
@@ -115,6 +115,9 @@ const probe = {
   window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
     trip = lines[line]
     const { calls, span } = trip.line
+    // The receiver rejects old frames. Wrap to the next service cycle
+    // when revisiting an earlier leg after looking further up the line.
+    while (leg < trip.leg) leg += calls.length
     // A completed Free Play leg always earns a stop bonus. Without it
     // the service looks like a map jump and its riders vanish on the CCTV.
     const bonus = !distance && leg ? 50 : 0
@@ -340,6 +343,27 @@ try {
     }
     if (label === 'Coastal') assert.ok(stats.calls < 155 && stats.triangles < 195000)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
+  }
+  for (const [name, leg, distance, camera] of [
+    ['Shingle', 0, 210, [2, 2, 32, -1.1, .41]],
+    ['Coast road', 0, 745, [6, 1, 80, -.92, .56]],
+    ['Estuary', 0, 992, [5, 1, 54, .95, .49]],
+    ['Headland', 1, 312, [4, 4, 95, 1.22, .7]],
+    ['Rock cutting', 1, 285, [4, 1, 31, -1.23, .14]],
+    ['Sea stacks', 1, 397, [5, 3, 96, .98, .19]],
+    ['Cove', 1, 511, [4, 2, 40, -.9, .35]],
+    ['Pier', 3, 1150, [3, 2, 74, -.98, .56]],
+  ]) {
+    await view(name, 'seaside', leg, distance, camera)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, name + '.jpg') })
+  }
+  await compare('Sunset Pier', { x: 470, y: 147, width: 380, height: 126 },
+    ['seaside', 3, 1199.999, [4, 1, 72, -.97, .5]], ['seaside', 4, 0, [4, 1, 72, -.97, .5]], 500)
+  for (const route of ['seaside', 'valley', 'metro', 'skyrail', 'underground', 'distance', 'newyork']) {
+    await view(route + ' platform', route, 0, 0, 6)
+    await page.evaluate(() => window.passage(4.7, -.62, .06, 4.4))
+    await frames()
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, route + '.jpg') })
   }
   // Switch in the same loaded scene. The VR preference must not change
   // this camera. Compare submitted work, not simulated GPU frame times.

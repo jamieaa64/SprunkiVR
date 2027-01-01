@@ -9,6 +9,7 @@ import { excursion, tube, heritage } from './rail-classic'
 import { commuter, commuterDoors } from './rail-commuter'
 import { valleyLocal } from './rail-valley-local'
 import { mainline, subway } from './rail-specials'
+import { coachFinish, coat, vehicleShade } from './rail-surfaces'
 import { castle } from './rail-bricks'
 
 function wheels(b: Body, style: string) {
@@ -19,6 +20,8 @@ function wheels(b: Body, style: string) {
     if (end < 0 && steam && b.lead) continue
     const axle = end * 2.84
     box(g, ink, s * 0.756, 0.105, axle, 0.26, 0.206, 1.569)
+    box(g, steel, s * .925, .15, axle, .064, .052, 1.28)
+    for (const y of [.005, .063, .121]) box(g, '#485365', s * .928, y, axle, .11, .035, .28)
     for (const z of [axle - 0.42, axle + 0.42]) {
       disk(g, ink, s * 0.762, radius - 0.22, z, radius, 0.251).rotation.z = Math.PI / 2
       disk(g, steam ? gold : steel, s * 0.893, radius - 0.22, z, radius * 0.714, 0.049).rotation.z = Math.PI / 2
@@ -75,6 +78,10 @@ function door(parent: T.Group, style: string, side: number) {
   } else if (style === 'brick') {
     for (const y of [0.546, 0.877]) smallDisk(panel, '#ef412b', 0.044, y, 0, 0.119, 0.058).rotation.z = Math.PI / 2
   } else {
+    for (const edge of sides) {
+      box(panel, ink, 0, (base + 1.86) / 2, edge * .244, .071, 1.86 - base, .022)
+      box(panel, steel, 0, .433, edge * .257, .073, .021, .027)
+    }
     box(panel, trim, 0, 0.471, 0, 0.077, 0.041, 0.602)
     if (tall) box(panel, tint, 0, 1.12, 0, 0.057, 0.042, 0.62)
   }
@@ -153,15 +160,15 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   } else fittings(shell, style, lead, glassFloor, index >= 3)
   bake(shell)
   bake(paint)
-  const finish = new T.MeshLambertMaterial()
-  for (const mesh of paint.children) (mesh as T.Mesh).material = finish
+  if (style !== 'pacific') coat(coachFinish('body'), shell)
+  const finish = coachFinish('paint')
+  coat(finish, paint)
   bake(glass)
-  for (const mesh of glass.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({
-    vertexColors: true, transparent: true, opacity: style === 'mono' ? 0.55 : 0.69, depthWrite: false,
-  })
+  if (glass.children.length) coat(coachFinish('glass', style === 'mono' ? .55 : .63), glass)
   bake(lights)
   for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
   const panels = sides.map(s => bake(door(frame, style === 'pacific' && !lead ? 'teak' : style, s)))
+  if (style !== 'pacific') coat(coachFinish('door'), ...panels)
   return { frame, lights, finish, panels, display, paint }
 }
 
@@ -185,9 +192,9 @@ export function rollingStock() {
     const source = prepare(style, index)
     const frame = source.frame.clone()
     const copy = (part: T.Group) => frame.children[source.frame.children.indexOf(part)] as T.Group
-    const finish = source.finish.clone()
+    const finish = coachFinish('paint')
     const paint = copy(source.paint)
-    for (const mesh of paint.children) (mesh as T.Mesh).material = finish
+    coat(finish, paint)
     return { frame, lights: copy(source.lights), panels: source.panels.map(copy), finish, paint, display: undefined }
   }
   // The first two cars also run on the opposite track in Career mode.
@@ -284,7 +291,10 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   }
   bake(shell)
   bake(end)
+  coat(coachFinish('body'), connection, cap, shell, end)
+  const shade = vehicleShade(root)
   return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
+    shade.visible = style !== 'pacific' && style !== 'mono' && !preview
     ledge.visible = style !== 'pacific'
     shell.visible = style !== 'pacific'
     connection.visible = style !== 'pacific' && !preview && index < cars - 1

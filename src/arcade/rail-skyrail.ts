@@ -1,3 +1,4 @@
+import { platformFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
 import * as T from 'three'
@@ -65,6 +66,7 @@ function station(parent: T.Group, name: string, id: number) {
   skyHall(g, id, tint)
   bake(g)
   bake(cover)
+  platformFinish('skyrail', g, cover)
   bake(glass)
   for (const mesh of glass.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({
     vertexColors: true, transparent: true, opacity: 0.29, depthWrite: false,

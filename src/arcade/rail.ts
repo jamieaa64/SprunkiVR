@@ -1,3 +1,4 @@
+import { surfaceDetail } from './rail-surfaces'
 import { loadingBudget } from './idle-work'
 import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from './rail-navigation.mjs'
 import { hallLink } from './rail-hall-link'
@@ -2181,6 +2182,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       travel.tick()
       const vr = !!xr?.isPresenting
       const low = graphics.low(vr)
+      surfaceDetail.value = !low
       perf.check(fps, undefined, low)
       const pad = !vr && document.body.classList.contains('using-pad')
       if (visit.activity) {

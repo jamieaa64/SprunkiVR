@@ -2,6 +2,7 @@
 // interactive study. Reuse Rail's moving track and world origin.
 import * as T from 'three'
 import { downland, foliage, landMaterial, terrainNoise, tidalWater } from './rail-daylight.mjs'
+import { milepost, shore } from './rail-shore.mjs'
 import { TAU, V, cyl, lerp, merge, rng, sph, tex } from './rail-study.mjs'
 export function country(world, coast) {
   const rt = rng(7)
@@ -160,41 +161,7 @@ export function country(world, coast) {
     }
     return merge(l)
   })()
-  const skyU = {
-    top: { value: new T.Color() },
-    hor: { value: new T.Color() },
-    sun: { value: V(0, 1, 0) },
-    sunC: { value: new T.Color() },
-    t: { value: 0 },
-    night: { value: 0 },
-    low: { value: false },
-    cl: { value: new T.Color() },
-  }
-  const skyM = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: skyU,
-    vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
-    fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,sunC,cl;uniform float t,night;uniform bool low;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){if(low && i==3)break;s+=a*n(p);p=p*2.07+3.1;a*=.5;}return s;}
- void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.48));float s=max(dot(v,normalize(sun)),0.);c+=sunC*(pow(s,900.)*14.+pow(s,24.)*.22+pow(s,5.)*.1);
-  if(v.y>.015){vec2 q=v.xz/(v.y+.12)*1.15+vec2(t*.004,t*.002);float a=fb(q),b=low ? a : fb(q+normalize(sun).xz*.12);float k=smoothstep(.5,.78,a)*smoothstep(.015,.2,v.y);c=mix(c,cl*(.72+clamp((a-b)*3.,-.25,.5))+sunC*pow(s,8.)*.15,k*.88);
-   vec3 g=floor(v*260.);float st=step(.9975,fract(sin(dot(g,vec3(12.9,78.2,37.7)))*43758.5));c+=night*st*(1.-k)*.7;}
-  gl_FragColor=vec4(c,1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
- }`,
-  })
-
-  skyU.cl.value.setHex(0xfff9ef)
-  skyU.top.value.setHex(0x2966ac)
-  skyU.hor.value.setHex(0xc9dce6)
-  skyU.sun.value.set(-0.45, 0.65, 0.35).normalize()
-  skyU.sunC.value.setHex(0xffe9c8)
-  const sky = new T.Mesh(sph(1000, 32, 20), skyM)
-  sky.frustumCulled = false
-  sky.renderOrder = 5
-  world.add(sky)
+  let reduced = false
 
   // A small white swatch leaves the steel, timber and buildings untinted.
   // Other triangles get planar mapping in metres, across the tile seams.
@@ -276,17 +243,17 @@ export function country(world, coast) {
     base = new T.Matrix4()
   let previous
   return {
-    surface,
+    surface, noise,
     begin(distance, first, leg, time, low) {
       strip.position.z = distance
-      clock.value = skyU.t.value = time
-      tide(distance, low)
+      clock.value = time
+      tide(distance, low, leg)
       hills(distance)
       const key = first + '-' + leg
-      if (previous === key && skyU.low.value === low) return false
+      if (previous === key && reduced === low) return false
       previous = key
-      if (skyU.low.value !== low) {
-        skyU.low.value = low
+      if (reduced !== low) {
+        reduced = low
         // Each crown is a seeded sequence of leaf cards. Submit a shorter
         // prefix on Low without replacing geometry or moving the trees.
         for (const geo of [gOak, gElm, gBush]) {
@@ -317,9 +284,9 @@ export function country(world, coast) {
         const sea = coast && side === 1
         for (let i = 0; i < 50; i++) {
           spot(side * (3.8 + rand() * 3.6) - 1.5, -0.62, rand() * 60 - 30, 0.75 + rand())
-          if (!skyU.low.value) add(grass)
+          if (!reduced) add(grass)
         }
-        if (!skyU.low.value) {
+        if (!reduced) {
           for (let patch = 0; patch < 4; patch++) {
             const centre = verge() * 56 - 28
             for (let i = 0; i < 4; i++) {
@@ -331,9 +298,10 @@ export function country(world, coast) {
             }
           }
         }
+        const meadow = sea && shore(milepost(worldTile * 60 + 30)).foot > 60
         for (let i = 0; i < 12; i++) {
-          if (!sea) {
-            spot(side * (13 + rand() * 22), -0.87, rand() * 56 - 28, 0.36 + rand() * 0.72)
+          if (!sea || (meadow && i < 5)) {
+            spot(side * ((sea ? 34 : 13) + rand() * (sea ? 11 : 22)), sea ? -.64 : -.87, rand() * 56 - 28, 0.36 + rand() * 0.72)
             add(i % 2 ? oak : elm)
             add(trunk)
             const scale = dummy.scale.x
@@ -342,12 +310,58 @@ export function country(world, coast) {
             dummy.updateMatrix()
             add(shade)
           }
-          if (i !== 7 && rand() > 0.25) {
+          if (i !== 7 && rand() > (sea ? 0.83 : 0.25)) {
             spot(side * 9.35 - 1.5, -0.69, 5 * i - 28, 0.8 + rand() * 0.65)
             add(hedge)
           }
         }
       }
     },
+  }
+}
+
+// A single sky follows the eye across outdoor lines. Render after opaque
+// surfaces so sheltered platforms only shade the visible patch of sky.
+export function railwaySky(world) {
+  const skyU = {
+    top: { value: new T.Color() },
+    hor: { value: new T.Color() },
+    sun: { value: V(0, 1, 0) },
+    sunC: { value: new T.Color() },
+    t: { value: 0 },
+    night: { value: 0 },
+    low: { value: false },
+    cl: { value: new T.Color() },
+  }
+  const skyM = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyU,
+    vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
+    fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,sunC,cl;uniform float t,night;uniform bool low;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){if(low && i==3)break;s+=a*n(p);p=p*2.07+3.1;a*=.5;}return s;}
+ void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.48));float s=max(dot(v,normalize(sun)),0.);c+=sunC*(pow(s,900.)*14.+pow(s,24.)*.22+pow(s,5.)*.1);
+  if(v.y>.015){vec2 q=v.xz/(v.y+.12)*1.15+vec2(t*.004,t*.002);float a=fb(q),b=low ? a : fb(q+normalize(sun).xz*.12);float k=smoothstep(.5,.78,a)*smoothstep(.015,.2,v.y);c=mix(c,cl*(.72+clamp((a-b)*3.,-.25,.5))+sunC*pow(s,8.)*.15,k*.88);
+   vec3 g=floor(v*260.);float st=step(.9975,fract(sin(dot(g,vec3(12.9,78.2,37.7)))*43758.5));c+=night*st*(1.-k)*.7;}
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`,
+  })
+
+  skyU.cl.value.setHex(0xfff9ef)
+  skyU.top.value.setHex(0x2966ac)
+  skyU.hor.value.setHex(0xc9dce6)
+  skyU.sun.value.set(-0.45, 0.65, 0.35).normalize()
+  skyU.sunC.value.setHex(0xffe9c8)
+  const sky = new T.Mesh(sph(1000, 32, 20), skyM)
+  sky.frustumCulled = false
+  sky.renderOrder = 5
+  world.add(sky)
+  return (visible, time, low, country) => {
+    sky.visible = visible
+    skyU.t.value = time
+    skyU.low.value = low
+    skyU.hor.value.setHex(country ? 0xc9dce6 : 0x91d9ff)
   }
 }

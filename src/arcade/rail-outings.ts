@@ -1,29 +1,61 @@
 import * as T from 'three'
-import { bake, box, cone, disk, group } from './common'
+import { coastTiles } from './rail-coast'
+import { inlet, milepost } from './rail-shore.mjs'
+import { bake, box, group } from './common'
 import { country } from './rail-country.mjs'
-import { stationMaterial } from './rail-daylight.mjs'
+import { platformFinish } from './rail-surfaces'
+import { tunnelMaterial } from './rail-daylight.mjs'
 import { beam, sides } from './rail-body'
 import { sign } from './rail-central'
 import { lineSignals } from './rail-signals'
 import { distanceLine, newYorkLine, outingX, seasideLine, type service } from './valley.mjs'
 
 type Trip = ReturnType<typeof service>
+const dryTiles = [0, 1, 2, 4, 5, 6, 8, 9]
 const steel = '#354c54', ivory = '#fff5dc', timber = '#83523b'
-const colours = ['#ae4536', '#137979', '#e89732', '#335989', '#834673']
 
 function station(parent: T.Group, line: Trip['line']) {
   const root = group(parent), g = group(root), canopy = group(root)
   const ny = line === newYorkLine, length = line === distanceLine ? 115 : 37
   const mid = length / 2 - 10
-  box(g, ny ? '#445261' : '#957461', 3.85, 0, mid, 5.36, 0.76, length)
+  box(g, ny ? '#445261' : '#957461', 3.85, -.19, mid, 5.36, 1.14, length)
   box(g, ny ? '#b6bec2' : '#eadac3', 3.85, 0.38, mid, 5.36, 0.04, length)
   box(g, '#ffba22', 1.42, 0.408, mid, 0.32, 0.019, length)
+  box(g, '#fff7dc', 1.225, .402, mid, .109, .017, length)
+  box(g, '#72604d', 1.16, .295, mid, .064, .088, length)
+  const enamel = ny ? '#13594d' : line === seasideLine ? '#1c6870' : '#225646'
+  const brass = '#d4ab60'
   const signs: ((name: string) => void)[] = []
   for (let z = -5; z < length - 10; z += 9) {
     box(g, steel, 5.95, 1.76, z, 0.21, 2.86, 0.25)
     box(g, ny ? '#0f715e' : '#296061', 5.95, 0.8, z, 0.36, 0.8, 0.42)
     box(canopy, steel, 4.36, 3.25, z, 4.82, 0.16, 0.16)
     beam(canopy, steel, [5.95, 2.5, z], [4.84, 3.25, z], 0.095)
+    for (const y of [1.19, 2.86, 3.13]) box(g, brass, 5.95, y, z, .31, .063, .35)
+    box(canopy, steel, 3.26, 3.19, z, .31, .08, 3.2)
+    if (!ny) {
+      // Cast-iron brackets with a curved lower chord and pendant valance.
+      let last: [number, number, number] = [5.9, 2.39, z]
+      for (let i = 1; i <= 6; i++) {
+        const x = 5.9 - i * .56
+        const y = 2.39 + .77 * Math.sqrt(1 - (1 - i / 6) ** 2)
+        beam(canopy, enamel, last, [x, y, z], .085)
+        box(canopy, enamel, x, (3.2 + y) / 2, z, .053, 3.2 - y, .064)
+        last = [x, y, z]
+      }
+      box(canopy, enamel, 1.92, 3.22, z, .18, .26, .25)
+      if (z + 9 < length - 10) {
+        for (let i = 0; i < 9; i++) {
+          const at = z + .5 + i
+          box(canopy, ivory, 1.86, 3.295, at, .07, .24, .24).rotation.x = .785
+        }
+        // Keep the rear entrance clear for passengers and the shop.
+        if (z !== 4) {
+          box(g, enamel, 6.43, .88, z + 4.5, .11, .93, 9)
+          box(g, brass, 6.43, 1.37, z + 4.5, .16, .065, 9)
+        }
+      }
+    }
     if (ny) {
       box(g, ivory, 6.46, 1.85, z, 0.1, 3.1, 9)
       for (let i = 0; i < 3; i++) box(g, i === 1 ? '#268289' : steel, 6.38, 2.41 + i * 0.13, z, 0.06, 0.105, 9)
@@ -31,15 +63,27 @@ function station(parent: T.Group, line: Trip['line']) {
     }
     signs.push(sign(root, '', 5.76, 2.1, z, 3.56, ny ? '#101820' : '#124555', -Math.PI / 2, 0.62))
     box(canopy, '#fff5aa', 3.26, 3.126, z, 0.21, 0.059, 3)
-    box(g, steel, 5.89, 0.59, z + 1.25, 0.55, 0.39, 1.74)
-    box(g, timber, 5.89, 0.83, z + 1.25, 0.62, 0.09, 1.91)
+    if (z + 3 < length - 10) {
+      const seat = z + 1.61
+      for (const d of sides) {
+        box(g, steel, 5.87, .59, seat + d * .76, .51, .4, .075)
+        box(g, steel, 6.14, 1.02, seat + d * .76, .065, .61, .073)
+        box(g, enamel, 5.87, .99, seat + d * .76, .55, .06, .078)
+      }
+      for (let i = 0; i < 4; i++) {
+        const stain = i % 2 ? '#aa6341' : timber
+        box(g, stain, 5.62 + i * .15, .82, seat, .138, .069, 1.98)
+        box(g, stain, 6.09, .91 + i * .123, seat, .059, .107, 1.98)
+      }
+    }
   }
-  box(canopy, ny ? steel : '#22757b', 4.44, 3.42, mid, 5.24, 0.17, length)
+  for (const x of [2.12, 4.58, 6.44]) box(canopy, steel, x, 3.31, mid, .1, .16, length)
+  box(canopy, brass, 1.793, 3.44, mid, .026, .052, length)
+  box(canopy, ny ? steel : enamel, 4.44, 3.42, mid, 5.24, 0.17, length)
   box(canopy, ivory, 1.84, 3.4, mid, 0.08, 0.24, length)
   bake(g)
   bake(canopy)
-  const finish = stationMaterial(ny, true)
-  for (const part of [g, canopy]) (part.children[0] as T.Mesh).material = finish
+  platformFinish(ny ? 'subway' : 'rail', g, canopy)
   return (z: number, stop: number, cutaway: boolean) => {
     root.visible = Math.abs(z) < (ny ? 380 : 670)
     root.position.z = z
@@ -71,7 +115,12 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const bridge = variant === 3 || variant === 7
   if (bridge) {
+    // Seat both trusses on abutments and a continuous deck, including
+    // the end post formerly missing from the last diagonal.
+    box(g, steel, -1.5, -.71, 0, 8.55, .31, 60)
+    for (const z of [-29.5, 29.5]) box(g, '#73645b', -1.5, -2.6, z, 9.3, 3.91, 1)
     for (const x of [-5.65, 2.65]) {
+      box(g, '#763d36', x, 2, 30, .22, 4.45, .22)
       box(g, steel, x, -0.3, 0, 0.32, 0.94, 60)
       for (const y of [0.42, 0.81, 4.36]) box(g, '#773c2d', x, y, 0, 0.37, 0.067, 60)
       box(g, '#9e422f', x, 4.2, 0, 0.28, 0.32, 60)
@@ -90,57 +139,11 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
       }
     }
   } else {
-    box(g, '#7c9b52', -1.5, -2.46, 0, 25, 3.7, 60)
-    if (variant === 2) {
-      box(g, '#947057', 0, 5.2, 0, 42, 1.12, 5.8)
-      for (const x of [-6, 4]) box(g, '#937361', x, 2, 0, 1.54, 6, 5.8)
-      for (const z of [-2.8, 2.8]) box(g, '#ae8264', 0, 6, z, 42, 0.86, 0.29)
-    }
+    const width = coast ? 20.5 : 25
+    box(g, '#7c9b52', width / 2 - 14, -2.46, 0, width, 3.7, 60)
   }
   for (const side of sides) {
-    if (coast && side === 1) {
-      if (!bridge) {
-        box(g, '#edd399', 15, -2.96, 0, 11, 2.32, 60)
-        box(g, '#eac687', 19.63, -3.08, 0, 5.42, 0.44, 60).rotation.z = -0.496
-        if (variant % 3 === 0) for (let i = 0; i < 7; i++) {
-          const z = i * 4 - 14
-          box(g, colours[i % 5], 14, -0.48, z, 2.74, 2.76, 3.2)
-          box(g, ivory, 12.6, -0.78, z, 0.09, 2.06, 1.35)
-          for (const d of sides) box(g, ivory, 14, 1.14, z + d * 0.88, 3.12, 0.16, 2).rotation.x = d * 0.36
-        }
-      }
-      const x = 43 + random() * 60
-      if (variant % 3 !== 2) {
-        const boat = group(g, x, -4.05, random() * 25 - 12)
-        boat.rotation.y = (random() - 0.5) * 1.83
-        boat.scale.setScalar(0.85 + random() * 0.54)
-        disk(boat, colours[variant % colours.length], 0, 0.21, 0, 1.32, 0.78).scale.z = 3.1
-        disk(boat, ivory, 0, 0.63, 0, 1.36, 0.14).scale.z = 3.1
-        box(boat, timber, 0, 4.68, 0, 0.092, 9.37, 0.092)
-        box(boat, ivory, 0, 0.79, -0.46, 1.76, 0.39, 2.84)
-        for (const d of sides) {
-          const sail = cone(boat, d < 0 ? '#fff9df' : '#f5d595', 0, 4.36, 1.02 * d, 1.36, 6.16, 3)
-          sail.scale.x = 0.18
-          sail.scale.z = 1.32
-          sail.rotation.x = -d * 0.31
-          beam(boat, ivory, [0, 0.72, d * 3.93], [0, 8.85, 0], 0.044)
-        }
-        box(boat, '#be4b31', 0, 9.18, -0.63, 0.065, 0.49, 1.25)
-      }
-      if (variant === 5) {
-        disk(g, '#837364', 30, -3, -14, 7, 3)
-        for (let j = 0; j < 5; j++) disk(g, j % 2 ? '#c53d31' : ivory, 30, j * 2.5, -14, 2 - j * 0.15, 2.5)
-        disk(g, '#ffe482', 30, 12, -14, 1.56, 1.52)
-        cone(g, steel, 30, 13.52, -14, 2, 1.61)
-        for (const y of [11.11, 12.81]) disk(g, steel, 30, y, -14, 2.26, 0.19)
-        for (let j = 0; j < 10; j++) {
-          const angle = Math.PI * j / 5
-          box(g, steel, 30 + 1.53 * Math.cos(angle), 12, -14 + 1.53 * Math.sin(angle), 0.083, 1.76, 0.083)
-        }
-        for (let j = 0; j < 4; j++) box(g, steel, 28.14 + j * 0.15, j * 2.5, -14, 0.23, 1.04, 0.59)
-      }
-      continue
-    }
+    if (coast && side === 1) continue
     const x = side * 8 - 1.5
     box(g, '#829653', side * 111, -2.6, 0, 202, 3, 60)
     for (let i = 0; i < 5; i++) {
@@ -194,7 +197,7 @@ function subway(g: T.Group, roof: T.Group, open: boolean) {
 export function* outing(world: T.Group, line: Trip['line']) {
   const ny = line === newYorkLine, size = ny ? 46 : 60
   const detail = ny ? undefined : country(world, line === seasideLine)
-  const tunnelFinish = ny ? stationMaterial(true, false) : undefined
+  const tunnelFinish = ny ? tunnelMaterial() : undefined
   const slots = ny ? 12 : 24
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
   const at = (s: number) => outingX(line, s)
@@ -236,6 +239,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     roofs.push(roof)
     yield
   }
+  const shore = line === seasideLine && detail ? yield* coastTiles(world, detail.noise, slots) : undefined
   const copies = (set: T.Group[]) => {
     const result: T.Group[] = []
     for (let i = 0; i < slots; i++) {
@@ -252,7 +256,6 @@ export function* outing(world: T.Group, line: Trip['line']) {
     if (source.children.length) originals.set(source, (source.children[0] as T.Mesh).geometry)
   const towers: T.Group[] = []
   if (!ny) {
-
     const mast = group(world)
     pylon(mast)
     bake(mast)
@@ -271,6 +274,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     upcoming(distance - line.span, next, cutaway)
     signals(trip)
     const first = Math.floor(distance / size) - slots / 2
+    if (shore) shore.pavilion.visible = false
     const plant = detail?.begin(distance, first, leg, time, low)
     for (let i = 0; i < slots; i++) {
       const n = first + i, s = (n + 0.5) * size
@@ -278,7 +282,9 @@ export function* outing(world: T.Group, line: Trip['line']) {
       const worldTile = n + leg * line.span / size
       const period = line.span / size
       const tile = (n + period) % period
-      const variant = ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
+      const coastBridge = shore && inlet(milepost(worldTile * size + size / 2))
+      const variant = shore ? (coastBridge ? 3 : dryTiles[(worldTile + 16) % dryTiles.length])
+        : ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
       const z = distance - s
       // Leave an extra tile beyond the fog and allow for the rear coach.
       const onScreen = low ? Math.abs(z - 40) < (ny ? 207 : 365) : ny ? Math.abs(z) < 244 : Math.abs(z - 40) < 645
@@ -291,6 +297,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
       }
       place(rails[i], track[j], 0, onScreen)
       place(ground[i], terrain[variant], at(s), onScreen)
+      if (shore) shore.tiles[i].visible = onScreen
       // Shear along the chord so the full width of neighbouring fields joins.
       if (!ny && (onScreen || plant)) {
         const a = at(s - size / 2), b = at(s + size / 2)
@@ -298,6 +305,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
         patch.matrixAutoUpdate = false
         patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
+        if (shore && shore.tiles[i].visible) shore.place(i, worldTile, patch.matrix)
         if (plant && Math.abs(i - slots / 2 + 1) <= (low ? 5 : 8)) detail?.plant(patch, variant, worldTile, distance)
       }
       place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)

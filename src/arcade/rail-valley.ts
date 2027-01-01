@@ -1,3 +1,4 @@
+import { platformFinish } from './rail-surfaces'
 import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
 import { pieces, stages } from './pieces'
 import * as T from 'three'
@@ -72,6 +73,7 @@ function* platform(world: T.Group, name: string, id: number) {
   yield
   bake(g)
   bake(roof)
+  platformFinish('valley', g, roof)
   return { station, roof }
 }
 

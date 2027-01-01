@@ -86,6 +86,23 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     ...makeRider(slots[slot]), glance: attention(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
     seat: seat % 2, row: Math.floor(seat / 2), groupId,
   })))
+  // The whole queue shares one soft contact shadow draw. Keep each patch
+  // on the paving as passengers bob and remove it when they board.
+  const shadows = new T.InstancedMesh(new T.PlaneGeometry(1.23, .94).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `varying vec2 point;
+        void main(){
+          point=uv*2.-1.;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `varying vec2 point;
+        void main(){gl_FragColor=vec4(.09,.06,.11,.58*pow(max(0.,1.-dot(point,point)),3.));}`,
+    }), riders.length)
+  shadows.frustumCulled = false
+  shadows.count = 0
+  world.add(shadows)
+  const shadowMatrix = new T.Matrix4()
   // Swap the reserve with an offstage performer. The ticket, conversation
   // and seat belong to the role, so nobody disappears mid-journey.
   let reserve = makeRider(driver)
@@ -389,9 +406,14 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         }
       }
     }
+    shadows.count = 0
+    shadows.instanceMatrix.needsUpdate = true
     chat(dt, actors)
     for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars, glance } of riders) {
       if (!root.visible) continue
+      if (root.parent === world && root.position.x > 1.56 && root.position.x < 6.16) {
+        shadows.setMatrixAt(shadows.count++, shadowMatrix.makeTranslation(root.position.x + .058, .41, root.position.z))
+      }
       root.scale.z = root.parent === world ? 1 : 1 / (root.parent?.scale.z ?? 1)
       const b = a.partner
       let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
@@ -485,6 +507,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
   }
   function hide() {
+    shadows.count = 0
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }

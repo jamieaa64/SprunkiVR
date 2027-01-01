@@ -1,6 +1,8 @@
 // Route-local shaders. Everything follows Rail's moving origin, so textures
 // stay put when the camera moves and a track tile is recycled.
 import * as T from 'three'
+import { coastLength, step, waterline } from './rail-shore.mjs'
+import { seasideLine } from './valley.mjs'
 import { fbm, lerp, rng, sst, tex } from './rail-study.mjs'
 
 // A small periodic height field. R/G hold the slopes for ripples and B the
@@ -51,8 +53,20 @@ export function terrainNoise() {
 // One plane for the entire coast or the river under each viaduct. Use the
 // reflected sky direction at each sample instead of a second scene render.
 export function tidalWater(world, noise, coast, clock) {
+  // Encode one shoreline sample per terrain row. Hardware interpolation
+  // follows the same sloping edges as the beach without a depth pre-pass.
+  let profile
+  if (coast) {
+    const count = 2 * coastLength / step
+    const bytes = new Uint8Array(count)
+    for (let i = 0; i < count; i++) bytes[i] = Math.round((waterline(i * step) + 32) * 1.4)
+    profile = new T.DataTexture(bytes, count, 1, T.RedFormat)
+    profile.wrapS = T.RepeatWrapping
+    profile.magFilter = profile.minFilter = T.LinearFilter
+    profile.needsUpdate = true
+  }
   const material = new T.ShaderMaterial({
-    uniforms: { waves: { value: noise }, clock, travel: { value: 0 }, low: { value: false } },
+    uniforms: { profile: { value: profile }, origin: { value: 0 }, waves: { value: noise }, clock, travel: { value: 0 }, low: { value: false } },
     vertexShader: `
     varying vec3 eye; varying vec2 place;
     void main(){
@@ -63,15 +77,17 @@ export function tidalWater(world, noise, coast, clock) {
     }`,
     fragmentShader: `
     varying vec3 eye; varying vec2 place;
-    uniform sampler2D waves; uniform float travel,clock; uniform bool low;
+    uniform sampler2D waves,profile; uniform float travel,clock,origin; uniform bool low;
     void main(){
       vec2 p=place-vec2(0.,travel);
       vec3 v=normalize(eye);
       float range=length(eye);
       vec2 wind=vec2(clock*.063,-clock*.024);
-      vec3 a=texture2D(waves,p*vec2(.019,.008)+wind*.22).rgb;
-      vec3 b=texture2D(waves,p*vec2(.069,.029)+wind*.48).rgb;
-      vec3 c=low ? vec3(.5) : texture2D(waves,p*vec2(.217,.083)-wind).rgb;
+      // Whole wave periods per station interval prevent the surface
+      // from jumping as the train origin moves to the next platform.
+      vec3 a=texture2D(waves,p*vec2(.019,10./1200.)+wind*.22).rgb;
+      vec3 b=texture2D(waves,p*vec2(.069,35./1200.)+wind*.48).rgb;
+      vec3 c=low ? vec3(.5) : texture2D(waves,p*vec2(.217,100./1200.)-wind).rgb;
       vec2 slope=(a.xy-.5)*.29+(b.xy-.5)*.23+(c.xy-.5)*.145;
       vec3 normal=normalize(vec3(slope.x,1.,slope.y));
       vec3 ray=reflect(v,normal);
@@ -81,8 +97,8 @@ export function tidalWater(world, noise, coast, clock) {
       ${
         coast
           ? `
-      float bend=clamp((mod(-p.y,600.)-90.)/420.,0.,1.)*3.14159265;
-      bank=abs(p.x-18.*sin(bend)*sin(bend)*sin(2.*bend))-21.9;`
+      float coastX=texture2D(profile,vec2((origin-p.y+${step/2})/${2*coastLength}.0,.5)).r*255./1.4-32.;
+      bank=p.x-coastX;`
           : `
       bank=9.6-abs(mod(p.y,60.)-30.)*.08;`
       }
@@ -103,11 +119,12 @@ export function tidalWater(world, noise, coast, clock) {
     }`,
   })
   // The shared texture lives in shader uniforms outside the standard map slots.
-  material.addEventListener('dispose', () => noise.dispose())
+  material.addEventListener('dispose', () => { noise.dispose(); profile?.dispose() })
   const surface = new T.Mesh(new T.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), material)
   surface.position.y = -4.12
   world.add(surface)
-  return (distance, low) => {
+  return (distance, low, leg) => {
+    material.uniforms.origin.value = (leg % seasideLine.calls.length) * seasideLine.span
     material.uniforms.low.value = low
     material.uniforms.travel.value = distance
   }
@@ -285,11 +302,10 @@ export function foliage(material, clock) {
   }
 }
 
-// Platforms and subway sections are baked together. Derive tile grout and
-// pools of light from the same local spacing as the fluorescent fittings.
-export function stationMaterial(subway, platform) {
+// Tunnel lights follow the fluorescent fittings in the baked sections.
+export function tunnelMaterial() {
   const m = new T.MeshLambertMaterial({ vertexColors: true })
-  m.customProgramCacheKey = () => 'platform-' + subway + '-' + platform
+  m.customProgramCacheKey = () => 'subway-tunnel'
   m.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 localPoint;\n' +
@@ -301,27 +317,6 @@ export function stationMaterial(subway, platform) {
         `
     vec3 p=localPoint;
     float trainLight;
-    ${
-      platform
-        ? `
-     float dz=abs(mod(p.z+9.5,9.)-4.5);
-     trainLight=exp(-.123*dz*dz-.097*(p.x-3.26)*(p.x-3.26));
-     float pillar=length(vec2(p.x-5.95,dz));
-     float ao=.55+.45*smoothstep(.08,.92,pillar);
-     float wall=step(6.30,p.x);
-     vec2 ceramic=vec2(p.z,mix(p.x,p.y,wall))*mix(vec2(1.5),vec2(2.,4.),wall);
-     ceramic.x+=.5*wall*mod(floor(ceramic.y),2.);
-     vec2 edge=abs(fract(ceramic+.5)-.5);
-     vec2 grout=smoothstep(vec2(.008),vec2(.023)+fwidth(ceramic)*.53,edge);
-     float tile=1.-.32*(1.-grout.x*grout.y)*(1.-smoothstep(.12,.55,fwidth(ceramic.x)));
-     if(p.y<.406||wall>.5)outgoingLight*=tile*ao;
-     if(p.x>1.26 && p.x<1.58 && p.y>.41 && p.y<.43){
-       vec2 bumps=fract(p.xz*16.)-.5;
-       outgoingLight*=.78+.22*smoothstep(.16,.32,length(bumps));
-     }
-     outgoingLight*=${subway ? 'vec3(.36,.45,.51)+trainLight*vec3(.79,.713,.52)' : 'vec3(.74,.77,.8)+vec3(.34,.27,.16)*trainLight'};
-    `
-        : `
      float dz=abs(mod(p.z,9.2)-4.6);
      float dx=p.x-.24;
      trainLight=exp(-.18*dz*dz-.058*dx*dx);
@@ -332,8 +327,6 @@ export function stationMaterial(subway, platform) {
      float edge=1.-smoothstep(.015,.08,abs(fract((p.y+.18)*2.)-.5));
      if(abs(p.x)>2. && p.y>.0)outgoingLight*=1.-.18*edge;
      outgoingLight+=vec3(.081,.055,.024)*trainLight*exp(-abs(3.59-p.y)*1.46);
-    `
-    }
     if(p.y>3.05 && p.y<3.46 && diffuseColor.r>.88)outgoingLight+=vec3(1.15,.98,.62);
     #include <opaque_fragment>
    `,
