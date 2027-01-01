@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { bake, box, disk, group, vec, type Parts } from './common'
+import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { sign } from './rail-central'
-import { spacing } from './rail-walk.mjs'
+import { saloonLength, spacing } from './rail-walk.mjs'
 
 const menu = ['Tea', 'Sandwich', 'Juice', 'Cake']
 function snack(parent: T.Group, id: number, x: number, y: number, z: number) {
@@ -14,6 +14,63 @@ function snack(parent: T.Group, id: number, x: number, y: number, z: number) {
     const layers = id === 1 ? ['#edb667', '#7cb640', '#ee5943', '#ffdf9b'] : ['#8c4f2a', '#fff6e2', '#9a5035', '#f980a7']
     layers.forEach((colour, i) => box(parent, colour, x, y + i * 0.026 + 0.013, z, 0.141, 0.026, 0.143))
   }
+}
+
+// Facing seats flank the table at 2.265 m. Move the food and hand
+// together in the diner's own space, even when the coach is on a bend.
+function diner(parent: T.Group, pack: Parts['pack'], id: number, item: number, side: number, rear = false) {
+  const seat = group(parent, side * 0.632, 0.694, rear ? 2.94 : 1.59)
+  const facing = group(seat)
+  facing.rotation.y = rear ? Math.PI : 0
+  const body = group(facing)
+  const figure = pack.figure(id)
+  const bounds = new T.Box3().setFromObject(figure)
+  const size = bounds.getSize(vec())
+  const scale = Math.min(0.88 / size.y, 0.59 / size.x, 0.52 / size.z)
+  figure.scale.multiplyScalar(scale)
+  figure.position.y -= bounds.min.y * scale
+  body.add(figure)
+  const inward = rear ? side : -side
+  const plate = group(facing, inward * 0.076, 0.268, 0.523)
+  disk(plate, '#154948', 0, 0, 0, 0.14, 0.012)
+  disk(plate, '#fffbdf', 0, 0.009, 0, 0.127, 0.013)
+  bake(plate)
+  const hand = group(facing)
+  const food = group(hand)
+  const drink = item % 2 === 0
+  const mouth = Math.max(0.36, size.y * scale * 0.49)
+  snack(food, item, 0, 0, 0)
+  bake(food)
+  ball(hand, pack.cards[id].color, inward * 0.092, 0.059, 0, 0.059, 0.062, 0.064)
+  return {
+    seat, plate,
+    animate(time: number, reduced: boolean) {
+      // Stagger sips and bites. Hold at the mouth, then lower to the saucer.
+      const phase = (time + item * 1.83 + (rear ? 0.6 : 0)) % (drink ? 5.8 : 4.9)
+      const lift = !plate.visible || reduced ? 0 :
+        T.MathUtils.smoothstep(phase, 0.3, 1.24) * (1 - T.MathUtils.smoothstep(phase, 1.93, 2.85))
+      plate.position.z = 0.523 / seat.scale.z
+      hand.visible = plate.visible
+      hand.position.set(inward * (0.076 - lift * 0.06), 0.29 + lift * (mouth - (drink ? 0.39 : 0.34)), 0.523 / seat.scale.z * (1 - lift) + 0.257 * lift)
+      hand.rotation.x = drink ? -0.62 * lift : 0
+      body.rotation.x = lift * (drink ? -0.042 : 0.091)
+      body.rotation.y = inward * (0.27 - lift * 0.18 + (reduced ? 0 : 0.085 * Math.sin(time * 1.7 + id)))
+    },
+  }
+}
+
+function table(parent: T.Group, side: number) {
+  const g = group(parent, side * 0.644, 0, 2.265)
+  disk(g, '#263449', 0, 0.68, 0, 0.044, 0.524)
+  box(g, '#80442a', 0, 0.908, 0, 0.63, 0.064, 0.632)
+  box(g, '#f5d497', 0, 0.943, 0, 0.62, 0.012, 0.62)
+  box(g, '#a73836', 0, 0.951, 0, 0.622, 0.004, 0.126)
+  disk(g, '#377677', side * 0.208, 1.013, 0, 0.046, 0.123)
+  for (const s of [-1, 1]) {
+    disk(g, '#467d48', side * 0.208, 1.116, s * 0.018, 0.006, 0.12)
+    ball(g, s > 0 ? '#ffb548' : '#f05551', side * 0.208, 1.182, s * 0.025, 0.042, 0.044, 0.043)
+  }
+  return bake(g)
 }
 
 // A round belongs to the server carrying this basket. No wallet or tickets
@@ -42,29 +99,29 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
   }
   box(basket, '#c57636', 0, 0.295, 0, 0.46, 0.033, 0.039)
   bake(basket)
+  // Prefer the upright members of the selected cast for the dining booths.
+  // When the player uses a different pack, use that pack's regulars.
+  const cast = pack.cards.slice(0, pack.bossIndex).map((_, i) => i)
+  const pick = (id: string) => {
+    const preferred = cast.findIndex(i => pack.cards[i].id === id)
+    const upright = preferred >= 0 ? preferred : cast.findIndex(i => pack.cards[i].pack === 'sprunki')
+    return cast.splice(Math.max(0, upright), 1)[0]
+  }
+  const lunch = ['clukr', 'sky', 'brud', 'raddy'].map((id, i) =>
+    diner(cafe, pack, pick(id), i, i < 2 ? -1 : 1, !!(i % 2)))
   const diners = menu.map((item, i) => {
     const portion = group(basket)
     snack(portion, i, i % 2 ? 0.114 : -0.114, 0.025, i < 2 ? -0.068 : 0.068)
     bake(portion)
     const side = i % 2 ? -1 : 1
     const coach = i + 4
-    const seat = group(train[coach], side * 0.615, 0.68, 1.59)
-    const figure = pack.figure(i + 2)
-    const bounds = new T.Box3().setFromObject(figure)
-    const size = bounds.getSize(vec())
-    const scale = Math.min(0.88 / size.y, 0.72 / size.x)
-    figure.scale.multiplyScalar(scale)
-    figure.position.y -= bounds.min.y * scale
-    figure.rotation.y = -side * 1.22
-    seat.add(figure)
-    const order = group(seat)
-    sign(order, item, -side * 0.215, 0.984, 0, 0.58, '#973e25', -side * Math.PI / 2, 0.184)
-    const plate = group(seat)
-    disk(plate, '#f4ecd0', -side * 0.234, 0.235, 0.23, 0.125, 0.031)
-    snack(plate, i, -side * 0.234, 0.25, 0.23)
-    bake(plate)
-    return { seat, order, portion, plate, figure, coach, item, z: coach * spacing + 1.59 }
+    const guest = diner(train[coach], pack, pick(['vineria', 'pinki', 'simon', 'garnold'][i]), i, side)
+    const order = group(guest.seat)
+    sign(order, item, -side * 0.235, 0.984, 0, 0.58, '#973e25', -side * Math.PI / 2, 0.184)
+    const furniture = table(train[coach], side)
+    return { ...guest, furniture, order, portion, coach, item, z: coach * spacing + 1.59 }
   })
+  const tables = [-1, 1].map(side => table(cafe, side))
   let held = false, leg = -1, served = 0
   const next = () => diners.find(d => !d.plate.visible)
   const nearby = (z: number) => diners.find(d => !d.plate.visible && Math.abs(z - d.z) < 1.33)
@@ -111,8 +168,13 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
       served++
       return 'Thank you! · ' + served + ' / 4 served'
     },
-    update(active: boolean, aboard: boolean, current: number, time: number) {
-      cafe.visible = active
+    update(active: boolean, aboard: boolean, current: number, time: number, focus: number, teak: boolean, reduced: boolean) {
+      cafe.visible = active && Math.abs(focus - 3) <= 2
+      for (const t of tables) t.visible = !teak
+      for (const guest of lunch) {
+        guest.seat.scale.z = teak ? 1 / saloonLength : 1
+        if (cafe.visible) guest.animate(time, reduced)
+      }
       if (!active || current !== leg) {
         served = 0
         leg = current
@@ -122,8 +184,10 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
         }
       }
       for (const d of diners) {
-        d.seat.visible = active
-        d.figure.rotation.z = Math.sin(time * 4 + d.coach) * (d.plate.visible ? 0.12 : 0.03)
+        d.seat.visible = active && Math.abs(focus - d.coach) <= 2
+        d.furniture.visible = d.seat.visible && !teak
+        d.seat.scale.z = teak ? 1 / saloonLength : 1
+        if (d.seat.visible) d.animate(time, reduced)
       }
       if (!active || !aboard) held = false
       if (!held) {

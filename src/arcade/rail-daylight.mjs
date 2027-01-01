@@ -96,7 +96,7 @@ export function tidalWater(world, noise, coast, clock) {
       float foam=smoothstep(.99,1.48,crest*.54+b.b+.52*c.b)*(1.-smoothstep(1.,13.,bank));
       foam=max(foam,(1.-smoothstep(-1.3,.6,bank+crest*.45))*(.47+c.b));
       water=mix(water,vec3(.82,.97,.93),clamp(foam,0.,1.));
-      water=mix(water,vec3(.585,.716,.79),smoothstep(68.,low ? 205. : 300.,range));
+      water=mix(water,vec3(.585,.716,.79),smoothstep(low ? 124. : 248.,low ? 240. : 500.,range));
       gl_FragColor=vec4(water,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -104,7 +104,7 @@ export function tidalWater(world, noise, coast, clock) {
   })
   // The shared texture lives in shader uniforms outside the standard map slots.
   material.addEventListener('dispose', () => noise.dispose())
-  const surface = new T.Mesh(new T.PlaneGeometry(800, 960).rotateX(-Math.PI / 2), material)
+  const surface = new T.Mesh(new T.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), material)
   surface.position.y = -4.12
   world.add(surface)
   return (distance, low) => {
@@ -196,9 +196,9 @@ export function downland(world, coast, noise) {
     step = 8
   for (const side of coast ? [-1] : [-1, 1]) {
     const base = positions.length / 3
-    for (let j = 0; j <= 1200 / step; j++) {
-      const z = j * step - 600,
-        phase = ((z + 600) % 600) / 600
+    for (let j = 0; j <= 1920 / step; j++) {
+      const z = j * step - 960,
+        phase = ((z + 1200) % 600) / 600
       for (let i = 0; i <= cols; i++) {
         const x = 78 + i * 11
         const ridge = (k, scale) => lerp(fbm(k, phase * scale), fbm(k, (phase - 1) * scale), phase)
@@ -243,7 +243,7 @@ export function downland(world, coast, noise) {
      float trees=texture2D(pattern,hill.xz/vec2(17.,30.)).b;
      float vale=texture2D(pattern,hill.xz/vec2(58.,100.)).b;
      outgoingLight*=.59+.41*trees+.44*vale;
-     outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.08+.32*smoothstep(79.,178.,abs(hill.x)));
+     outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.025+.17*smoothstep(100.,280.,abs(hill.x)));
      #include <opaque_fragment>
    `,
       )

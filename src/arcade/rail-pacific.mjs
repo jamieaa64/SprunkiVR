@@ -1595,9 +1595,9 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     [0.5, 0.1, 1.82, -7.42, 0.24, 2.24, -6.72, 0.48, -6.28, PI + 0.2, 0.62],
     [0.95, 0.12, 2.12, -7.12, 0.34, 2.28, -6.38, 0.5, -6.1, PI + 0.25, 0.36],
     [1.5, -0.42, 2.2, -6.12, 0.4, 2.32, -6.0, 0.62, -5.98, PI * 1.5, 0.2],
-    [1.95, 0.0, 2.13, -5.36, 0.3, 2.36, -6.02, 0.56, -5.92, TAU - 0.3, 0.28],
-    [2.25, 0.0, 2.1, -4.78, 0.18, 2.28, -5.5, 0.5, -5.72, TAU - 0.25, 0.46],
-    [2.6, 0.0, 2.16, -5.35, 0.3, 2.36, -6.02, 0.56, -5.92, TAU - 0.3, 0.24],
+    [1.95, 0.0, 2.13, -5.36, -0.32, 2.36, -6.08, 0.56, -5.92, TAU - 0.3, 0.28],
+    [2.25, 0.0, 2.1, -4.78, -0.46, 2.32, -5.53, 0.5, -5.72, TAU - 0.25, 0.46],
+    [2.6, 0.0, 2.16, -5.35, -0.32, 2.36, -6.08, 0.56, -5.92, TAU - 0.3, 0.24],
     [3.1, -0.4, 2.05, -6.1, 0.4, 2.3, -6.0, 0.62, -5.98, PI * 1.5, 0.2],
     [3.7, 0.1, 1.84, -7.0, 0.3, 2.36, -6.32, 0.52, -6.05, PI + 0.25, 0.42],
   ]
@@ -1625,12 +1625,14 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   const tools = firingTools(Kit, mt, tender.userData.lump, train[0], loco, shovel, doorL)
   const loadedAt = 1.88,
     finishedAt = 3.7
-  let manual = false,
+  let inCab = false,
+    manual = false,
     target = 0
-  function crewStep(dt, time) {
+  function crewStep(dt, time, parked) {
     const c = crew,
       pt = c.t
-    if (c.rest > 0) {
+    if (parked) c.rest = 0
+    else if (c.rest > 0) {
       c.rest -= dt
       if (c.rest <= 0) {
         c.t = 0
@@ -1657,8 +1659,10 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       if (cross(2.9)) c.ev.push('shut')
       if (c.t >= finishedAt) {
         c.t = 0
-        if (manual) target = 0
-        else if (++c.n >= 7) c.rest = 11
+        if (manual) {
+          target = 0
+          manual = false
+        } else if (++c.n >= 7) c.rest = 11
       }
     }
     for (const f of coalFly)
@@ -1682,10 +1686,13 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     const reach = sst(-6.2, -7.42, k[2])
     Bl = V(k[0] + reach * 0.24, k[1], k[2] - reach * 0.64)
     H = V(k[3], k[4], k[5] - reach * 0.64)
-    if (manual) tools.pose(c.t, dt, Bl, H)
-    const hip = V(k[6] - 0.75 + sway, FY + 0.93 - k[9] * 0.22, k[7])
+    if (manual || parked) tools.pose(c.t, dt, Bl, H)
+    const hip = V(k[6] - 0.99 + sway, FY + 0.93 - k[9] * 0.22, k[7])
     let yaw = k[8],
       lean = k[9]
+    // Turn across the footplate with the blade instead of facing the backhead
+    // throughout the throw. Keep the grip outside the firehole.
+    yaw += sst(1.46, 1.94, c.t) * (1 - sst(2.6, 3.07, c.t)) * 0.8
     if (r > 0) {
       Bl.lerp(V(0.36, 1.56, -5.72), r)
       H.lerp(V(0.3, 2.36, -5.98), r)
@@ -1697,13 +1704,20 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     shovel.quaternion.setFromRotationMatrix(m4.lookAt(Bl, H, V(0, 1, 0)))
     load.visible = !c.rest && c.t > 0.45 && c.t < 2.22
     const dir = Bl.clone().sub(H).normalize(),
-      mid = H.clone().addScaledVector(dir, 0.45),
+      mid = H.clone().addScaledVector(dir, 0.35),
       hl = mid,
       hr = H.clone()
     if (r > 0.02) {
       const wipe = sst(0.2, 1, Math.sin(time * 0.8) * 0.8 + 0.3) * r
       const hd = V(hip.x - 0.1, hip.y + 0.86, hip.z + 0.14)
       hl.lerp(V(hip.x + 0.33, hip.y + 0.02, hip.z + 0.05), r).lerp(hd, wipe)
+    }
+    if (manual || parked) {
+      hip.set(-0.71, FY + 0.93, -5.99)
+      yaw = 0.75
+      lean = 0.05
+      hl.set(-0.5, FY + 0.62, -5.78)
+      hr.set(-0.93, FY + 0.62, -5.89)
     }
     fireman.pose({ hip, yaw, lean, hands: [hl, hr], hy: r * Math.sin(time * 0.5) * 0.6 })
     // driver: hand to the regulator, leans out to sight the road, pulls the whistle cord
@@ -1936,11 +1950,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       return manual && target === loadedAt
     },
     pickTool(ray, bounds) {
-      return manual && target !== finishedAt ? tools.hit(ray, target === loadedAt, bounds) : ''
+      return inCab && target !== finishedAt ? tools.hit(ray, target === loadedAt, bounds) : ''
     },
     hoverTool: tools.hover,
     grab() {
-      if (manual && !target) target = loadedAt
+      if (inCab && !target) {
+        // The player can take the working shovel or scoop from the scuttle.
+        manual = true
+        crew.t = crew.rest = crew.n = 0
+        target = loadedAt
+      }
     },
     moveShovel: tools.move,
     dropShovel(cancel = false) {
@@ -1955,13 +1974,15 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       timer = 0
     },
     update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low) {
-      fittings(active, count, walkZ, focus, preview, view, lights, otherZ, travel)
+      fittings(active, count, walkZ, focus, preview, lights, otherZ, travel)
       shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active
-      const takingOver = active && hideDriver && view === 0
-      if (manual !== takingOver) {
-        manual = takingOver
+      const driving = active && hideDriver && view === 0
+      if (driving && !inCab && !speed) crew.t = crew.rest = crew.n = 0
+      inCab = driving
+      if (manual && !inCab) {
+        manual = false
         tools.drop()
         target = crew.t = crew.rest = crew.n = 0
       }
@@ -1990,16 +2011,18 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       for (const a of tAx) a.rotation.x = (th * DR) / 0.635
       for (const [i, car] of coaches.entries()) {
         const { b, w, distant } = car.userData
-        const simple = low && !preview && Math.abs(focus - i - 1) > 1 && !(view === 11 && i < 2)
+        const simple = low && !preview && Math.abs(focus - i - 1) > 1
         distant.visible = simple
         for (const bogie of b) bogie.visible = !simple
         if (!simple) for (const wheel of w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
       }
       driver.g.visible = !hideDriver
-      fireman.g.visible = view !== 7 && !manual
+      fireman.g.visible = true
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
       crew.ev.length = 0
-      crewStep(dt, seconds)
+      // Park the blade by the scuttle when standing in the cab. Once
+      // under way the fireman takes over between the player's throws.
+      crewStep(dt, seconds, inCab && !manual && !speed && !crew.t)
       const heat = 0.93 + 0.09 * Math.max(0, effort) + 0.22 * crew.fired
       const flicker = 0.88 + 0.15 * Math.sin(seconds * 13) * Math.sin(seconds * 7.3) + 0.09 * Math.sin(seconds * 31)
       fireU.t.value = seconds

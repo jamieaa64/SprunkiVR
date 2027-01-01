@@ -575,18 +575,18 @@ export function railwayFittings(Kit, train, engine, sky) {
     parent.add(coach)
     return { coach, doors, back, room, outline }
   })
-  return (active, count, walkZ, focus, preview, view, lights, otherZ, travel) => {
+  return (active, count, walkZ, focus, preview, lights, otherZ, travel) => {
     // Breaks in the passing tree line move through the beam at train speed.
     materials.daylight.value = 0.84 + 0.16 * Math.sin(travel * 0.62) + 0.08 * Math.sin(travel * 1.74)
     materials.lamps.value = lights ? 1 : 0
     materials.light.color.setScalar(lights ? 1 : 0.29)
     for (const [i, update] of joints.entries()) {
-      const near = Math.abs(focus - i) <= 1 || (i === 0 && view === 13) || (i === 1 && view === 14)
+      const near = Math.abs(focus - i) <= 1
       update(active && !preview && i + 1 < count, near)
       const { coach, doors, back, room, outline } = coaches[i]
       coach.visible = active
       if (!active) continue
-      room.visible = preview || Math.abs(focus - i - 1) <= 1 || (view === 11 && i < 2)
+      room.visible = preview || Math.abs(focus - i - 1) <= 1
       outline.visible = !room.visible
       back.visible = i + 2 === count
       const z = (i + 1) * spacing + 4.16

@@ -84,18 +84,7 @@ export const glyph: Record<string, string> = {
   angle1: 'M3 4h18v16H3zM4 15l5-5 4 4 3-3 4 4M3 17h18',
   angle2: 'M7 14V4h10v10zM8 9h8M7 18l-3 4m13-4 3 4M10 19h4',
   angle3: 'M4 15C-4 3 24 1 21 13q-2 7-14 5m3-3-3 3 3 4M15 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  angle4: 'M3 4h18v16H3zM8 7v10M16 7v10M6 9h12M6 15h12',
-  angle5: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
-  angle7: 'M12 2C13 8 4 9 5 16a7 7 0 0 0 14-1l-2-6-2 3zM10 20l2-6 2 6',
-  angle8: 'M3 20v-3a5 5 0 0 1 10 0v3M4 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M15 5a3 3 0 1 1 0 6m1 3q5 0 5 6',
-  angle9: 'M2 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0M12 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0M7 14h10',
-  angle10: 'M2 10h20l-3 8H5zM4 10l4-5 3 3 5-4 4 6M7 20h1m8 0h1',
-  angle11: 'M2 6h20v12H2zM2 13h20M7 6v7m5-7v7m5-7v7M5 20h2m10 0h2',
-  angle13: 'M2 7h7v10H2zM15 7h7v10h-7zM9 12h6M5 20h2m10 0h2',
-  angle14: 'M1 6h8v12H1zM15 6h8v12h-8zM9 10h6M9 14h6M12 6v12',
-  angle15: 'M3 9h18v6H3zM6 6v12M18 6v12',
-  angle12: 'M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M10 2h4M8 12h8m-4-3v6',
-  angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
+  angle4: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
 }
 
 const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)

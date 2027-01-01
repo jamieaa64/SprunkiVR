@@ -47,16 +47,17 @@ function engineRoom(g: T.Group, wood: boolean) {
 const rows = [-1.59, 1.59, 2.94]
 const seatColour = (z: number, fabric: string) => z < 0 ? '#ffb42e' : fabric
 
-function express(g: T.Group, s: number, lead: boolean) {
+function express(g: T.Group, s: number, lead: boolean, facing = false) {
   const x = s * 0.633
   for (const z of rows) {
-    const back = z + Math.sign(z) * 0.395
+    const direction = facing && z === 1.59 ? -1 : Math.sign(z)
+    const back = z + direction * 0.395
     box(g, iron, x, 0.525, z, 0.38, 0.21, 0.47)
     box(g, seatColour(z, '#218fab'), x, 0.634, z, 0.564, 0.126, 0.714)
     // The front pair sits directly below the cab-door switch.
     const top = lead && z < 0 ? 1.205 : 1.48
-    box(g, '#185379', x, (0.54 + top) / 2, back, 0.57, top - 0.54, 0.134).rotation.x = Math.sign(z) * 0.12
-    box(g, '#dce9ef', x, top - 0.084, back + Math.sign(z) * 0.043, 0.452, 0.172, 0.18)
+    box(g, '#185379', x, (0.54 + top) / 2, back, 0.57, top - 0.54, 0.134).rotation.x = direction * 0.12
+    box(g, '#dce9ef', x, top - 0.084, back + direction * 0.043, 0.452, 0.172, 0.18)
     for (const edge of sides) box(g, iron, x + edge * 0.274, 0.766, z, 0.064, 0.08, 0.555)
   }
   for (const d of sides) {
@@ -179,7 +180,7 @@ function throne(g: T.Group, s: number) {
     box(g, i % 2 ? '#dc3936' : '#ffcf29', s * 0.673, 1.986, i * 0.58, 0.053, 0.285, 0.285).rotation.x = Math.PI / 4
 }
 
-export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: boolean) {
+export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: boolean, dining: boolean) {
   const classic = style === 'heritage' || steamPowered(style)
   const floor = style === 'mono' ? '#193657' : style === 'brick' ? '#3682d5' : '#546578'
   if (classic) {
@@ -191,6 +192,10 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
   if (style === 'heritage') box(g, '#75304a', 0, 0.424, 0, 0.655, 0.006, 7.94)
   for (const s of sides) {
     box(g, trim, s * 0.31, 0.429, 0, 0.038, 0.006, 7.93)
+    if (dining && !classic && style !== 'brick' && style !== 'mono') {
+      express(g, s, false, true)
+      continue
+    }
     switch (style) {
       case 'express': express(g, s, lead); break
       case 'coast': case 'electric': commuterSeats(g, s); break

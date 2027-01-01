@@ -2,15 +2,15 @@ import * as T from 'three'
 import { clamp, vec } from './common'
 import { depotScale } from './rail-car'
 import { branchX, skyX, outingX, type service } from './valley.mjs'
-import { depth, footplatePose, level, rear, saloonZ, seats, type startWalk } from './rail-walk.mjs'
+import { depth, footplatePose, level, rear, saloonZ, spacing, seats, type startWalk } from './rail-walk.mjs'
 import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
-export const views = ['Seat', 'Window', 'Chase', 'Orbit', 'Aerial', 'Trackside', 'Platform']
+export const views = ['Seat', 'Window', 'Chase', 'Explore', 'Trackside']
 const up = vec(0, 1, 0)
 
 type View = {
-  aspect: number; vr: boolean; yaw: number; pitch: number; radius: number; view: number
+  aspect: number; vr: boolean; yaw: number; pitch: number; explore: { radius: number; height: number; along: number }; view: number
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
   trip: ReturnType<typeof service>; ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; mainline: boolean; detailed: boolean; locomotive: boolean
@@ -43,14 +43,14 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       return { eye, look, fov: 47, ride: true, train: true }
     },
     place(options: View) {
-      const { aspect, vr, yaw: angle, pitch, radius, view, mode, walker, seat, paired, trip, ride,
+      const { aspect, vr, yaw: angle, pitch, explore, view, mode, walker, seat, paired, trip, ride,
         vehicles, count, coach, locomotive, corridor, reserved, hall, sky, underground, forward,
         headingAt, comfort, frame, display } = options
       const tilt = vr ? 0 : pitch
       const long = options.detailed && count > 3
       let fov = 76
-      const anchor = vehicles[Math.min(count - 1, view === 11 || view === 14 && count > 2 ? 1 : view >= 7 || options.detailed && view === 3 ? 0 : view >= 2 && view <= 4 ? 1 : coach)]
-      let rotation = view === 5 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
+      const anchor = vehicles[Math.min(count - 1, view === 2 ? 1 : coach)]
+      let rotation = view === 4 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
       offset.copy(anchor.position)
       if (corridor) {
         rotation = 0
@@ -124,62 +124,33 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         look.set(Math.sin(dir), -Math.tan(down), -Math.cos(dir)).add(eye)
       } else {
         look.set(0, 1.03, 0)
-        if (options.detailed && view >= 7) {
-          // Inspect the same moving geometry used on the line.
-          if (view === 7) {
-            eye.set(0.18, 1.35, -1.25)
-            look.set(0, 1.18, -2.08)
-            fov = 47
-          } else if (view === 8) {
-            eye.set(0.77, 1.93, -0.43)
-            look.set(-0.12, 1.36, -1.97)
-            fov = 65
-          } else if (view === 9) {
-            eye.set(-3.23, 0.76, -6.87)
-            look.set(-0.7, 0.57, -6.17)
-            fov = 51
-          } else if (view === 10) {
-            eye.set(-3.03, 3.7, 4.94)
-            look.set(0, 1.57, 1.79)
-            fov = 55
-          } else if (view === 11) {
-            eye.set(-5.73, 1.75, -4.2)
-            look.set(0, 1.13, 5.8)
-            fov = 49
-          } else if (view === 13 || view === 14) {
-            const z = view === 13 || count < 3 ? (long ? 4.57 : 4.505) : 4.525 * anchor.scale.z
-            // Look under the buffer heads to see the two knuckles engage.
-            eye.set(-0.69, 0.014, z - 0.051)
-            look.set(0, 0.162, z)
-            fov = 48
-          } else if (view === 15) {
-            eye.set(-2.24, 0.19, -0.97)
-            look.set(0, 0.163, -0.32)
-            fov = 40
-          } else {
-            eye.set(-2.54, 1.91, -13.41)
-            look.set(0, 1.34, -8.9)
-            fov = 45
-          }
-          if (aspect < 1) fov += 29
-        } else if (view === 6) {
-          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
-          look.set(1.65, 0.93, 0.46)
-          eye.set(5.9, 3.24 + 3.2 * portrait, -2.91 - portrait)
-          fov = 68 + 33 * portrait
-        } else if (view === 2) eye.set(count > 3 ? 8 : 3.2, count > 3 ? 10 : 5.6, long ? 102 : count > 3 ? 68 : 19)
+        if (view === 2) eye.set(count > 3 ? 8 : 3.2, count > 3 ? 10 : 5.6, long ? 102 : count > 3 ? 68 : 19)
         else if (view === 3) {
-          // Start ahead of the train, clear of the station canopy. Bring
-          // the engine into the frame even on a narrow portrait display.
-          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
-          look.z = (options.detailed ? -2.88 : count === 1 ? 0 : -5) - portrait * 4
-          eye.set((ride ? 1 : -1) * (0.77 - 0.39 * portrait), 0.39 + 0.11 * portrait, -0.64 - 0.27 * portrait).multiplyScalar(count === 1 ? radius * 0.61 : radius).add(look)
-          if (options.detailed) {
-            eye.set(-0.51, 0.116, -0.85).multiplyScalar(radius * (0.89 + portrait * 0.56)).add(look)
-            fov = 39 + 35 * portrait
+          const { along, radius, height } = explore
+          const index = clamp(Math.floor(along / spacing), 0, count - 1)
+          const car = vehicles[index], next = vehicles[index + 1]
+          // Interpolate the two moving cars, including the short tender
+          // before the first full-length coach. Extrapolate over each end.
+          offset.copy(car.position)
+          let heading = car.rotation.y
+          if (along >= 0 && index < count - 1) {
+            const t = along / spacing - index
+            const fraction = long && !index ? saloonZ(along) / saloonZ(spacing) : t
+            offset.lerp(next.position, fraction)
+            heading += fraction * Math.atan2(Math.sin(next.rotation.y - heading), Math.cos(next.rotation.y - heading))
+          } else {
+            offset.add(direction.set(0, 0, (along - index * spacing) * car.scale.z).applyAxisAngle(up, heading))
           }
-        } else if (view === 4) { if (count > 3) look.z = 18; eye.set(count > 3 ? 35 : 11, count > 3 ? 44 : 23, count > 3 ? 34 : 13) }
-        else {
+          if (!vr) rotation = heading
+          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
+          look.y = height
+          eye.set((ride ? 1 : -1) * (0.77 - 0.39 * portrait), 0.39 + 0.11 * portrait, -0.64 - 0.27 * portrait)
+          if (options.detailed) eye.set(-0.51, 0.116, -0.85)
+          eye.setLength(radius * (options.detailed ? 0.89 + portrait * 0.56 : 1)).add(look)
+          if (options.detailed) fov = 39 + 35 * portrait
+          // Widen the lens for close work in the cab and under the buffers.
+          fov += (82 - fov) * (1 - T.MathUtils.smoothstep(radius, 0.55, 4))
+        } else {
           if (ride) {
             const travel = ride.train.travel
             if (travel - state.trackside > 14 || state.trackside - travel > 22) state.trackside = travel + 22
@@ -191,8 +162,9 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         }
         direction.copy(eye).sub(look)
         const bearing = Math.atan2(direction.x, direction.z) + angle
-        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, view === 13 || view === 14 ? -0.42 : 0.02, 1.48)
+        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, view === 3 ? -1.42 : 0.02, 1.52)
         eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
+        if (view === 3) eye.y = Math.max(-0.12, eye.y)
       }
       eye.applyAxisAngle(up, rotation).add(offset)
       look.applyAxisAngle(up, rotation).add(offset)

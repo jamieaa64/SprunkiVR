@@ -15,7 +15,7 @@ export function railGuide(career: boolean, paired: boolean) {
       'Power past the platform and you miss the stop and its fares.'],
     ['cameras', 'Ride and look around',
       'Tap the robot on the dashboard to let a driver take over.',
-      'While seated, tap the film camera to change views. Drag in Orbit to look around.',
+      'While seated, tap the film camera to change views. Use Explore to orbit, zoom and move along the train.',
       'Tap the scenery to return. Use the red exit button to stand up.'],
     ['line', 'Explore the lines',
       'Use the map to pick a station. Your train can continue on Auto.',

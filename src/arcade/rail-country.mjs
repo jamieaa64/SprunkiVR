@@ -238,7 +238,7 @@ export function country(world, coast) {
       alphaTest: map ? 0.38 : 0,
     })
     if (map) foliage(material, clock)
-    const trees = new T.InstancedMesh(geometry, material, 16 * count)
+    const trees = new T.InstancedMesh(geometry, material, 17 * count)
     trees.frustumCulled = false
     strip.add(trees)
     return trees
@@ -267,7 +267,7 @@ export function country(world, coast) {
   const shade = new T.InstancedMesh(
     new T.PlaneGeometry(11, 9).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ map: shadeMap, color: 0x11221e, transparent: true, depthWrite: false }),
-    16 * 24,
+    17 * 24,
   )
   shade.frustumCulled = false
   strip.add(shade)

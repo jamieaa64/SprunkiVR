@@ -6,14 +6,14 @@ type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
 // Keep one decoded copy per clip for this game. Switching trains silences
 // the previous vehicle even when its recordings are still loading.
-export function railRecordings(bus: GainNode, effects: GainNode) {
-  const ctx = bus.context
+export function railRecordings(mix: { engine: AudioNode; fire: AudioNode; track: AudioNode }, effects: GainNode) {
+  const ctx = effects.context
   const controller = new AbortController()
   const requested = new Set<string>()
   const clips = new Map<string, AudioBuffer>()
   const playing = new Map<string, Playing>()
   const output = ctx.createGain()
-  output.connect(bus)
+  output.connect(mix.track)
   // The wheel recording has a bright wash above the tread rumble.
   // Keep the rail joints, door mechanisms and traction clips unfiltered.
   const tread = ctx.createBiquadFilter()
@@ -28,7 +28,7 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
   for (const time of [0.048, 0.113]) {
     const delay = ctx.createDelay(0.2)
     delay.delayTime.value = time
-    tunnel.connect(delay).connect(bus)
+    tunnel.connect(delay).connect(mix.track)
   }
 
   async function load(name: string) {
@@ -58,7 +58,8 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
     node.playbackRate.value = rate
     gain.gain.value = 0
     gain.gain.setTargetAtTime(level, ctx.currentTime, offset || loop ? 0.066 : 0.009)
-    node.connect(gain).connect(name === 'roll' ? tread : output)
+    const powered = name === voice.horn || name === voice.drive || name === voice.idle || name === 'gear'
+    node.connect(gain).connect(name === 'roll' ? tread : name === 'boiler' ? mix.fire : powered ? mix.engine : output)
     node.onended = () => {
       if (playing.get(name)?.node === node) playing.delete(name)
       node.disconnect()

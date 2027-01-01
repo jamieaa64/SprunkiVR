@@ -41,7 +41,7 @@ function station(parent: T.Group, line: Trip['line']) {
   const finish = stationMaterial(ny, true)
   for (const part of [g, canopy]) (part.children[0] as T.Mesh).material = finish
   return (z: number, stop: number, cutaway: boolean) => {
-    root.visible = Math.abs(z) < 380
+    root.visible = Math.abs(z) < (ny ? 380 : 670)
     root.position.z = z
     canopy.visible = !cutaway
     if (root.visible) for (const write of signs) write(line.stations[stop])
@@ -195,7 +195,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
   const ny = line === newYorkLine, size = ny ? 46 : 60
   const detail = ny ? undefined : country(world, line === seasideLine)
   const tunnelFinish = ny ? stationMaterial(true, false) : undefined
-  const slots = ny ? 12 : 16
+  const slots = ny ? 12 : 24
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
   const at = (s: number) => outingX(line, s)
   for (let i = 0; i < 10; i++) {
@@ -257,7 +257,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     pylon(mast)
     bake(mast)
     towers.push(mast)
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const copy = mast.clone()
       world.add(copy)
       towers.push(copy)
@@ -281,7 +281,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
       const variant = ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
       const z = distance - s
       // Leave an extra tile beyond the fog and allow for the rear coach.
-      const onScreen = low ? Math.abs(z - 40) < (ny ? 207 : 307) : Math.abs(z) < (ny ? 244 : 405)
+      const onScreen = low ? Math.abs(z - 40) < (ny ? 207 : 365) : ny ? Math.abs(z) < 244 : Math.abs(z - 40) < 645
       const place = (target: T.Group, source: T.Group, x: number, show: boolean) => {
         target.visible = show
         if (!show) return
@@ -298,10 +298,10 @@ export function* outing(world: T.Group, line: Trip['line']) {
         patch.matrixAutoUpdate = false
         patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
-        if (plant && (!low || (i >= 2 && i <= 12))) detail?.plant(patch, variant, worldTile, distance)
+        if (plant && Math.abs(i - slots / 2 + 1) <= (low ? 5 : 8)) detail?.plant(patch, variant, worldTile, distance)
       }
       place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)
     }
-    for (const [i, tower] of towers.entries()) tower.position.set(-58, -1, distance - 120 * (Math.floor(distance / 120) + i - 4))
+    for (const [i, tower] of towers.entries()) tower.position.set(-58, -1, distance - 120 * (Math.floor(distance / 120) + i - 6))
   }
 }

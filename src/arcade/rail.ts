@@ -3,6 +3,7 @@ import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } fr
 import { hallLink } from './rail-hall-link'
 import { hostFrame, readHostFrame } from './rail-sync'
 import { railTargets } from './rail-targets'
+import { explorer } from './rail-explore'
 import { railCamera, views } from './rail-camera'
 import * as T from 'three'
 import { clamp, dragLook, group, vec, playSettings, type Button, type Game, type Hero, type Parts } from './common'
@@ -207,6 +208,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const guide = railGuide(!!run, paired)
   let page = 0, step = 0
   const hud = railHud(diagram.canvas, boards.canvas, role, tablet.root, action, guide)
+  const explore = explorer()
   const inputs = railInput(action)
   const swipe = walkingSwipe()
   const highlight = railFocus(hud.focus)
@@ -247,7 +249,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let guestCamera = guest ? guestWalk() : undefined
   let doorPanels = guest ? guestDoors() : undefined
   let meetingUntil = 0
-  let yaw = paired ? meetYaw(guest) : -1.625, pitch = 0.09, radius = 16, time = 0, frame = 0
+  let yaw = paired ? meetYaw(guest) : -1.625, pitch = 0.09, time = 0, frame = 0
   let lights = true, comfort = true, fps = false, menu = '', confirm = false, task = 0
   let spoken = true
   let pa: ReturnType<typeof ambience> | undefined
@@ -314,7 +316,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const openHall = () => market.open(trip.line.stations[atStation()], atStation() === 0)
   const canVisitCity = () => !inRoom && hasMarket() && atStation() === 0
   const locomotive = () => steamPowered(currentTrain()[0])
-  const foodTrain = () => !run && !ride && trip === lines.distance && ['express', 'electric', 'coast', 'gotham', 'rivet', 'metro', 'local'].includes(currentTrain()[0])
+  const foodTrain = () => !run && !ride && trip === lines.distance && ['pacific', 'express', 'electric', 'coast', 'gotham', 'rivet', 'metro', 'local'].includes(currentTrain()[0])
   const serving = () => foodTrain() && mode === 'walk' && aboard() && !inspecting() && !view && passage < 0
   const centralStop = () => !run && platform() && trip.away < 0 && classicCentral() && trip.station === 0
   const atLift = () => !run && platform() && (trip.detached ? trip.away : trip.station) === 0 && !stairs
@@ -338,7 +340,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const canChoose = () => trip.away < 0 && trip.split && trip.distance < fork
   const showTablet = () => mode === 'drive' && (view !== 0 || detailed()) && !activeMenu()
   const showFork = () => trip.forkAhead > 0 && driver() !== other
-  const cameraNames = () => (detailed() ? [...views, 'Firebox', 'Cab crew', 'Valve gear', 'Coal tender', 'Coaches', 'Smokebox', 'Tender coupling', 'Coach coupling', 'Drawbar'] : views).map((name, i) => mode !== 'drive' ? name :
+  const cameraNames = () => views.map((name, i) => mode !== 'drive' ? name :
     i === 0 ? 'Cab' : i === 1 && detailed() ? 'Look ahead' : name)
   const workshop = () => !!run && upgrade >= 0
   // Reuse delivered fares so a driver can retry the first trip after quitting.
@@ -477,7 +479,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         ['comfort', 'Comfort', comfort], ['fps', 'FPS', fps]]
       if (ride) options.shift()
       options.push(['voice', 'Announcements', spoken])
-      if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
       options.push(['graphics', 'Graphics'], ['guide', 'How to play'])
       if (dev()) options.push(['cheats', 'Cheats'])
       if (!xr?.isPresenting) options.push(...playSettings)
@@ -555,6 +556,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (!guest) list.push(['finishRide', 'My platform'])
       return [...list, back]
     }
+    if (view === 3 && xr?.isPresenting && !menu)
+      return [['cameras', 'Camera · Explore'], ...explore.controls,
+        ...(!ride && showFork() ? arrows() : []), ['return', mode === 'drive' ? 'Cab' : 'Seat']]
     if (ride && !menu) {
       const list: Button[] = [['line', 'Route map']]
       if (mode === 'seat') list.unshift(['cameras', 'Camera · ' + cameraNames()[view]], ['stand', 'Leave seat'])
@@ -700,6 +704,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
     if (!menu && time < destinationUntil) return destinationHint
     if (ride && menu === 'line') return 'Platform 2 · ' + labels[lineNumber()]
+    if (view === 3 && xr?.isPresenting && !menu) return 'Choose a control to move around the train'
     if (ride && !menu) {
       if (mode === 'walk') return '0' + (coach() + 1) + ' · Gold seats · ' + (coach() ? 'Forward to 01' : 'Back to 02')
       if (time < seatedAt + 4) return 'Tap × or move to leave your seat'
@@ -776,9 +781,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (mode === 'drive' && !view && detailed() && !monitor.visible) {
       if (pending === 'shovel') return 'Release over the firebox'
       if (detailedEngine?.loaded) return 'Tap the firebox to tip the coal'
-      if (time < seatedAt + 6) return 'Drag the shovel to the firebox'
+      if (time < seatedAt + 6) return trip.speed ? 'Your fireman is shovelling · Take the shovel to help' : 'Drag the shovel to the firebox'
     }
     if (showTablet()) return ''
+    if (view === 3) return 'Drag to orbit · Pinch or scroll to zoom'
     if (view) return 'Tap the scenery to return to ' + (mode === 'drive' ? 'the cab' : 'your seat')
     if (mode === 'seat') return time < seatedAt + 3.5 ? 'Tap × to leave your seat' : ''
     if (trip.automatic) return 'Autopilot is driving · Move the lever to take over'
@@ -799,6 +805,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       seatedAt = time
     }
     view = nextView
+    if (view === 3) explore.reset(ride ? 2 : cars(), detailed())
     mode = next
     yaw = pitch = 0
     camera.state.cut = true
@@ -946,7 +953,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     const design = currentTrain()
     if (design[0] === 'pacific') detailedEngine?.whistle()
     else if (steamPowered(design[0])) steam.whistle()
-    stopHorn = audio?.horn([1, 0.73, 1.38][run?.horn ?? 0]) ?? band.horn(design[4], steamPowered(design[0]))
+    stopHorn = audio?.horn([1, 0.73, 1.38][run?.horn ?? 0]) ?? band.horn(design[4], steamPowered(design[0]), audio?.hornOutput)
   }
   function request(key: string) {
     room.send({ type: 'rail', kind: 'action', data: [routeId(), trip.leg, trip.stage, key] })
@@ -1221,7 +1228,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         fps = false
         comfort = lights = true
         seat = task = 0
-        radius = 16
         change('walk')
         yaw = -1.625
         pitch = 0.09
@@ -1261,10 +1267,13 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
     if (key === 'comfort') comfort = !comfort
     if (key === 'fps') { fps = !fps; perf.restart() }
-    if (key === 'nearer' || key === 'farther') radius = clamp(radius + (key === 'nearer' ? -1 : 1), 7, 26)
   }
   function action(key: string): void {
     lastTap = -Infinity
+    if (view === 3 && !activeMenu()) {
+      if (key === 'return') return change(mode)
+      if (explore.adjust(key)) return
+    }
     if (key === 'jump') {
       if (!synced || mode !== 'walk' || view || activeMenu() || stairs || reserved || xr?.isPresenting ||
           visit.activity || time - takeoff < 0.5) return
@@ -1410,7 +1419,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         }
         return
       }
-      if (!['line', 'departures', 'cameras', 'back'].includes(key) && !/^angle[0-6]$/.test(key)) return
+      if (!['line', 'departures', 'cameras', 'back'].includes(key) && !/^angle[0-4]$/.test(key)) return
     }
     if (!menu && key === 'aim') {
       aim.set(eye, direction.subVectors(look, eye).normalize())
@@ -1959,6 +1968,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     lastTap = -Infinity
     concourseShop?.food.cancel()
     detailedEngine?.dropShovel(true)
+    explore.cancel()
     swipe.reset()
     pending = ''
     movement = head = 0
@@ -1969,7 +1979,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     world: session,
     get station() { return visit.counter },
     get sightDistance() {
-      if (trip === lines.distance || trip === lines.seaside) return lowDetail() ? 210 : 330
+      if (trip === lines.distance || trip === lines.seaside) return lowDetail() ? 245 : 510
       return lowDetail() ? 130 : 165
     },
     get sky() { return visit.activity ? visit.counter ? '#ffe5bd' : '#77d9ff' : (below() || trip === lines.newyork) && menu !== 'depot' ? '#0e1324' : trip === lines.distance || trip === lines.seaside ? '#c9dce6' : '#91d9ff' },
@@ -2001,7 +2011,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         if (menu === 'market') return concourseShop?.look(dx, dy)
         if (activeMenu()) return
         yaw += dx
-        pitch = clamp(pitch + dy, -0.95, 1.1)
+        pitch = clamp(pitch + dy, view === 3 ? -1.55 : -0.95, view === 3 ? 1.52 : 1.1)
       },
       get walking() { return !visit.activity && mode === 'walk' && (!activeMenu() || (!settings && menu === 'market')) && !stairs && !reserved },
       swipe(dx, dy) {
@@ -2022,6 +2032,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           if (code === 'KeyW' || code === 'ArrowUp') return visit.action('forward')
           if (code === 'KeyS' || code === 'ArrowDown' || code === 'Space') return visit.action('brake')
           if (code === 'KeyV') return visit.action('junction')
+        }
+        if (down && view === 3 && !activeMenu()) {
+          if (code === 'Equal' || code === 'NumpadAdd') explore.adjust('nearer')
+          if (code === 'Minus' || code === 'NumpadSubtract') explore.adjust('farther')
+          if (code === 'BracketLeft' || code === 'BracketRight') explore.adjust(code === 'BracketLeft' ? 'lower' : 'raise')
         }
         inputs.key(code, down)
         if (!down || mode !== 'drive' || activeMenu()) return
@@ -2115,6 +2130,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     },
     release() {
       if (visit.activity) return visit.counter?.release()
+      if (explore.pinching) pending = ''
       if (pending !== 'greet' || movement >= 0.018) lastTap = -Infinity
       if (pending === 'shovel') detailedEngine?.dropShovel(!!activeMenu() || monitor.visible)
       else if (pending === 'grip') concourseShop?.use(aim, false)
@@ -2145,11 +2161,12 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         return concourseShop.look(turn.yaw, -turn.pitch)
       }
       if (menu === 'depot') spin += dx * Math.PI * 2
+      if (explore.pinching) { pending = ''; return }
       if (lever || pending === 'shovel' || menu) return
       movement += Math.hypot(dx, dy)
       const drag = dragLook(dx, dy, x, y, camera.state.aspect, camera.state.fov)
       yaw += drag.yaw
-      pitch = clamp(pitch - drag.pitch, -0.95, 1.1)
+      pitch = clamp(pitch - drag.pitch, view === 3 ? -1.55 : -0.95, view === 3 ? 1.52 : 1.1)
     },
     update(dt, input) {
       frame = dt
@@ -2205,7 +2222,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         selectNotch(notch - Math.sign(z))
         waitForNeutral = true
       }
-      if (mode === 'seat' && !activeMenu() && !waitForNeutral && (x || z)) action('stand')
+      if (view === 3 && !activeMenu() && x) explore.adjust(x < 0 ? 'nose' : 'tail', Math.abs(x) * dt * 5)
+      if (mode === 'seat' && !activeMenu() && !waitForNeutral && ((x && view !== 3) || z)) action('stand')
       const heading = yaw + (vr ? head : 0)
       const c = Math.cos(heading), s = Math.sin(heading)
       const dx = x * c - z * s, dz = x * s + z * c
@@ -2326,7 +2344,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           flash('Missed ' + line.stations[trip.station] + '! · Next ' + line.stations[trip.next])
           monitor.missed(time)
         } else sound(530, 910, 0.44)
-        if (view === 5) camera.state.trackside -= trip.line.span
+        if (view === 4) camera.state.trackside -= trip.line.span
       }
       const d = trip.distance
       marker.visible = !ride && mode === 'drive' && !trip.automatic && trip.stage === 'running' && trip.line.span - d < 95
@@ -2386,7 +2404,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (trip.stage === 'opening' || trip.door > 0) usedDoors = true
       const pacificModel = design[0] === 'pacific'
       if (pacificModel) detailedEngine ??= buildPacific(train, pack, pilot)
-      if (view >= views.length && !detailed() && !shopping) change(mode)
       cabs[0].footplate(pacificModel)
       const visibleDoor = doorPanels?.update(dt, trip.stage, trip.door) ?? trip.door
       for (let i = 0; i < train.length; i++) {
@@ -2413,14 +2430,15 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         stand.position.y = (scale - 1) * 0.22
       }
       const inCab = mode === 'drive' && !view && !shopping
+      const focus = view === 3 ? Math.min(cars() - 1, coachAt(explore.state.along)) : coach()
       if (foodTrain()) dining ??= buffet(train, pack)
-      dining?.update(foodTrain() && !shopping, serving(), trip.leg, time)
+      dining?.update(foodTrain() && !shopping, serving(), trip.leg, time, focus, pacificModel, motion.matches)
       if (monitor.update(inCab && !activeMenu() && !visit.activity, trip, locomotive(), time, pacificModel)) sound(142, 63, 0.09)
       const tick = reading && !paired ? 0 : dt
       steam.update(pacificModel ? '' : design[0], motionState.travel, motionState.speed, tick, shopping, inCab)
       const firing = detailedEngine?.update(pacificModel, tick, motionState.travel, motionState.speed,
-        trip.effort, shopping, view, lights || shopping, inCab || view === 7, paint ? paints[paint][1] : '#257044',
-        cars(), mode === 'walk' && !outside() ? walker.z : -10, coach(),
+        trip.effort, shopping, view, lights || shopping, inCab, paint ? paints[paint][1] : '#257044',
+        cars(), mode === 'walk' && !outside() ? walker.z : -10, focus,
         paired && peer[3] === 'walk' && peer[0] <= insideEdge ? peer[1] : -10, low)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
       const entering = crowd.pilot(trip.automatic ? pilot : -1, dt, time, shopping || inCab || pacificModel)
@@ -2445,13 +2463,14 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         pa ??= ambience(band.effectsOutput)
         pa.update(platformTrip, railwayTime, nearest, outside(), band.muted || shopping || !!visit.activity, spoken)
         const volume = trip.detached ? clamp(1 - Math.abs(shift) / 40, 0, 1) : outside() ? 0.82 : view >= 2 ? 1 : 0.72
-        if (firing?.length && !ride && !shopping) audio.fire(firing, inCab || view === 7 || view === 8)
+        if (firing?.length && !ride && !shopping) audio.fire(firing)
         if (ride) audio.update(passing.style(lineNumber(), ride.id), ride.train, view >= 2 ? 1 : 0.72, false)
         else {
           const approach = incomingTrain ? 1 - incomingTrain.shift * 0.035 : 1
           audio.update(currentTrain()[0], trip, shopping || visit.activity || (!paired && reading) ? 0 : volume * approach, opening, motionState)
         }
       }
+      explore.show(!vr && view === 3 && !activeMenu() && !visit.activity)
       const tabletActive = showTablet()
       tablet.panel.visible = tabletActive && vr
       const hideTablet = !tabletActive || vr
@@ -2512,7 +2531,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         return camera.depot(aspect, vr, design, spin, run && upgrade === 4 ? train[previewCoach()] : undefined, zoom)
       }
       const result = camera.place({
-        aspect, vr, yaw, pitch, radius, view, mode, walker: guestCamera?.position ?? walker, seat, paired, trip, ride,
+        aspect, vr, yaw, pitch, explore: explore.state, view, mode, walker: guestCamera?.position ?? walker, seat, paired, trip, ride,
         vehicles: ride ? passing.cars(ride.id) : train, count: ride ? 2 : cars(), coach: coach(),
         detailed: detailed(), mainline: pacific(currentTrain()[0]), locomotive: locomotive(), corridor: passage >= 0, reserved, hall: hall(), sky: sky(),
         underground: below(), forward, headingAt, comfort, frame,
@@ -2525,6 +2544,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       }
       if (serving()) dining?.carry(world, eye, look, head, aspect, time)
       if (!vr) gaze.set(eye, direction.subVectors(look, eye).normalize())
+      audio?.listen(gaze, ride ? passing.cars(ride.id) : train, ride ? 2 : cars(), detailed(), !outside() && !view)
       if (inspecting() && !activeMenu()) desk.place(trip.duty, eye, look, result.fov, aspect, vr, time, motion.matches)
       if (below()) surroundings.camera(eye.x, view >= 2)
       return result
@@ -2541,6 +2561,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       pa?.close()
       audio?.close()
       perf.reset()
+      explore.close()
       hud.close()
       if (!world.parent) session.add(world)
       return [...surroundings.detached(), ...visit.roots]

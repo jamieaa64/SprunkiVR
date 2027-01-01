@@ -150,7 +150,7 @@ function vehicle(style: string, index: number, stars: number, through = false) {
       }
     }
     if (stars >= 4) box(shell, '#771439', 0, 0.414, 0, 0.562, 0.016, 7.96)
-  } else fittings(shell, style, lead, glassFloor)
+  } else fittings(shell, style, lead, glassFloor, index >= 3)
   bake(shell)
   bake(paint)
   const finish = new T.MeshLambertMaterial()

@@ -260,7 +260,7 @@ export class Band {
   }
 
   // A sustained two-note horn through the same mute and output as the band.
-  horn(hz: number, whistle: boolean) {
+  horn(hz: number, whistle: boolean, output: AudioNode = this.master!) {
     const ctx = this.ctx
     if (!ctx || this.muted) return
     const now = ctx.currentTime
@@ -274,7 +274,7 @@ export class Band {
       gain.gain.linearRampToValueAtTime(0.065, now + 0.043)
       gain.gain.setValueAtTime(0.052, now + 0.36)
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.63)
-      osc.connect(gain).connect(this.master!)
+      osc.connect(gain).connect(output)
       osc.start()
       osc.stop(now + 0.64)
       return osc

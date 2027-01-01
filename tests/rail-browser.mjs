@@ -575,7 +575,7 @@ try {
   await tool('tunnel')
   await branch(-1)
   await p.setViewportSize({ width: 1100, height: 650 })
-  for (const name of ['Window', 'Chase', 'Orbit', 'Aerial', 'Trackside', 'Platform']) {
+  for (const name of ['Window', 'Chase', 'Explore', 'Trackside']) {
     await tool('cameras')
     await p.waitForSelector('#rail-tablet', { state: 'hidden' })
     await p.getByRole('button', { name, exact: true }).tap()
@@ -587,12 +587,16 @@ try {
     await p.tap('#rail-lights')
     await p.waitForSelector('#rail-lights[aria-label="Lights on"]')
     await shot(name)
-    if (name === 'Orbit') {
+    if (name === 'Explore') {
       await p.tap('#rail-doors')
       await status('Doors locked')
       await p.setViewportSize({ width: 390, height: 844 })
       await checkShortcuts()
-      await shot('orbit-phone')
+      const panel = await p.locator('#rail-explore').boundingBox()
+      const tablet = await p.locator('#rail-tablet').boundingBox()
+      const fork = await p.locator('#tool-tunnel').boundingBox()
+      assert.ok(panel.x + panel.width < tablet.x && panel.y + panel.height < fork.y)
+      await shot('explore-phone')
       const slider = await p.getByRole('slider', { name: 'Driving lever' }).boundingBox()
       const x = slider.x + slider.width / 2
       await p.touchscreen.tap(x, slider.y + slider.height * 0.58)
@@ -917,7 +921,15 @@ try {
   await press(0, 2.83, -3.52)
   await mode('drive')
   assert.equal(await pressed('pilot'), 'false')
-  // Chase uses the same tracked tablet as Orbit. Aim at the light switch.
+  // Exercise the train-relative camera using only the tracked controls.
+  await xrTool('cameras')
+  await xrTool('angle3')
+  await xrTool('tail')
+  await xrTool('lower')
+  await xrTool('nearer')
+  await xrTool('return')
+  await p.waitForSelector('#tool-line', { state: 'attached' })
+  // Chase uses the same tracked tablet as Explore. Aim at the light switch.
   await xrTool('cameras')
   await xrTool('angle2')
   await p.waitForSelector('#rail-lights[aria-label="Lights on"]', { state: 'attached' })

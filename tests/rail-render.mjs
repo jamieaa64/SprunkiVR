@@ -35,6 +35,11 @@ const probe = {
       source = inject(source, 'const step = steps.next()', 'window.steps++; const step = steps.next()')
       return inject(source, 'if (!queue.length) return', 'if (!queue.length) { window.prepared = true; return }')
     }
+    if (id.endsWith('/arcade/rail-buffet.ts')) {
+      source = inject(source, 'const hand = group(facing)', 'const hand = group(facing); window.diningHands.push(hand)')
+      return inject(source, 'const cafe = group(train[3])', 'window.diningHands = []; const cafe = group(train[3])')
+    }
+    if (id.endsWith('/arcade/rail-acoustics.ts')) return source + '\nwindow.trainAcoustics = trainAcoustics'
     if (id.endsWith('/arcade/rail.ts')) {
       source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
       source = inject(source, '      frame = dt', '      dt = window.stepTime || 0; window.stepTime = 0; frame = dt')
@@ -87,12 +92,13 @@ const probe = {
     window.stepTime = 0.03
     window.motion = () => [trip.stage, trip.speed, trip.leg, trip.money, monitor.visible]
   }
-  window.diningWalk = (coach, z) => {
-    loans.set('distance', 'express')
+  window.mealTime = seconds => { time = seconds }
+  window.diningWalk = (coach, z, style) => {
+    loans.set('distance', style ?? 'express')
     walker = { x: 0, z: coach * spacing + z }
     change('walk')
-    yaw = coach === 3 ? -Math.PI / 2 : coach % 2 ? -2.15 : 2.15
-    pitch = 0.32
+    yaw = style ? Math.PI : coach === 3 ? -Math.PI / 2 : coach % 2 ? -2.15 : 2.15
+    pitch = style ? 0.22 : 0.32
   }
   window.monitorVisible = () => monitor.visible
   window.coalThrows = 0
@@ -107,7 +113,14 @@ const probe = {
     const bonus = !distance && leg ? 50 : 0
     trip.follow([leg, calls[leg % calls.length], distance, 0, distance ? 'docking' : 'arrived',
       0, 0, -1, false, bonus, 0, leg * span + distance, bonus])
-    change('drive', view)
+    // Explore targets use the same logical distance as the in-game slider.
+    if (Array.isArray(view)) {
+      change('drive', 3)
+      const [along, height, radius, bearing, elevation] = view
+      Object.assign(explore.state, { along, height, radius })
+      angle = bearing - Math.atan2(-0.51, -0.85)
+      tilt = elevation - 0.116
+    } else change('drive', view)
     yaw = angle
     pitch = tilt
     menu = ''
@@ -126,6 +139,7 @@ const probe = {
       return inject(source, '      renderer.render(scene, camera)', `
       window.firstUpdate ??= performance.now() - start
       renderer.render(scene, camera)
+      window.fogStart = scene.fog?.near
       window.fogRange = scene.fog?.far
       window.renderStats = renderer.info`)
     }
@@ -203,6 +217,37 @@ try {
   assert.equal(await page.evaluate(() => window.bodies), 19, 'Warm both remaining groups')
   const prepared = await page.evaluate(() => window.steps)
   assert.ok(prepared > 30, 'Expected incremental line preparation')
+  // Render a fixed tone through each actual Web Audio path. Wait for
+  // the distance envelopes to settle before comparing stereo energy.
+  const levels = await page.evaluate(async () => {
+    const cars = Array.from({ length: 8 }, (_, i) => ({
+      position: { x: 0, y: 0, z: i * 12 }, rotation: { y: 0 }, scale: { z: 1.5 },
+    }))
+    async function read(source, z, x = 0, facing = -1) {
+      const ctx = new OfflineAudioContext(2, 24000, 48000)
+      const bus = ctx.createGain()
+      bus.connect(ctx.destination)
+      const mix = window.trainAcoustics(bus)
+      const tone = ctx.createOscillator()
+      tone.connect(mix[source])
+      mix.listen({ origin: { x, y: 1.4, z }, direction: { x: 0, z: facing } }, cars, 8, true, !x)
+      tone.start()
+      const result = await ctx.startRendering()
+      return [0, 1].map(n => Math.sqrt(result.getChannelData(n).slice(-4800).reduce((v, a) => v + a * a, 0) / 4800))
+    }
+    const levels = {}
+    for (const source of ['engine', 'fire', 'track']) {
+      levels[source] = [(await read(source, 0))[0], (await read(source, 84))[0]]
+    }
+    levels.left = await read('engine', -6, 4)
+    levels.right = await read('engine', -6, 4, 1)
+    return levels
+  })
+  console.log('Rail audio RMS', levels)
+  assert.ok(levels.engine[0] > 10 * levels.engine[1])
+  assert.ok(levels.fire[0] > 20 * levels.fire[1])
+  assert.ok(levels.track[1] > levels.track[0])
+  assert.ok(levels.left[0] > 3 * levels.left[1] && levels.right[1] > 3 * levels.right[0])
   const cab = await view('Central cab', 'valley', 0, 0)
   assert.ok(cab.calls < 95 && cab.triangles < 80000)
   assert.equal(await page.evaluate(() => window.inset), undefined, 'Closed cab drew an inset')
@@ -264,12 +309,17 @@ try {
   await compare('Crystal Lake', { x: 904, y: 178, width: 92, height: 100 },
     ['skyrail', 2, 399.999, 3, 0.04, -0.18], ['skyrail', 3, 0, 3, 0.04, -0.18], 75)
   for (const [label, route, distance, camera] of [
-    ['Pacific', 'distance', 516, 3], ['Firebox', 'distance', 550, 7], ['Cab crew', 'distance', 442, 8],
-    ['Valve gear', 'distance', 567, 9], ['Tender', 'distance', 716, 10], ['Teak', 'distance', 893, 11],
-    ['Smokebox', 'distance', 566, 12],
-    ['Tender coupling', 'distance', 184, 13], ['Coach coupling', 'distance', 271, 14],
-    ['Drawbar', 'distance', 188, 15], ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
-    ['Viaduct', 'distance', 835, 4], ['Coastal', 'seaside', 320, 3],
+    ['Pacific', 'distance', 516, 3], ['Firebox', 'distance', 550, [-2.08, 1.18, 0.94, 0.2, 0.16]],
+    ['Cab crew', 'distance', 442, [-1.97, 1.36, 2.02, 0.49, 0.32]],
+    ['Valve gear', 'distance', 567, [-6.17, 0.57, 3.73, -1.78, 0.06]],
+    ['Tender', 'distance', 716, [1.79, 1.57, 5.49, -0.77, 0.46]],
+    ['Teak', 'distance', 893, [13, 1.13, 13, -2.62, 0.052]],
+    ['Smokebox', 'distance', 566, [-8.9, 1.34, 5.86, -2.63, 0.11]],
+    ['Tender coupling', 'distance', 184, [4.55, 0.162, 0.87, -1.64, -0.18]],
+    ['Coach coupling', 'distance', 271, [13.575, 0.162, 0.87, -1.64, -0.18]],
+    ['Drawbar', 'distance', 188, [-0.32, 0.163, 2.62, -1.85, 0.012]],
+    ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
+    ['Viaduct', 'distance', 835, [18, 1.03, 65, 1.14, 0.84]], ['Coastal', 'seaside', 320, 3],
     ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
   ]) {
     const stats = await view(label, route, 0, distance, camera)
@@ -295,11 +345,12 @@ try {
   }
   const pose = ['distance', 0, 516, 3]
   const full = await view('Screen High', ...pose)
+  assert.ok(await page.evaluate(() => window.fogStart > 250), 'Nearby fields stay clear on High')
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Pacific High.jpg') })
   await graphics('vrHigh')
-  assert.equal(await page.evaluate(() => window.fogRange), 330)
+  assert.equal(await page.evaluate(() => window.fogRange), 510)
   await graphics('screenLow')
-  assert.equal(await page.evaluate(() => window.fogRange), 210)
+  assert.equal(await page.evaluate(() => window.fogRange), 245)
   const light = await view('Screen Low', ...pose)
   assert.ok(light.calls < full.calls * 0.9, 'Distant bogies should share a draw per coach')
   assert.ok(light.triangles < full.triangles * 0.85, 'Low should reduce geometry at the same camera')
@@ -319,7 +370,7 @@ try {
   await tap('tool-back')
   await page.setViewportSize({ width: 1152, height: 648 })
   const restored = await view('Screen restored', ...pose)
-  assert.equal(await page.evaluate(() => window.fogRange), 330)
+  assert.equal(await page.evaluate(() => window.fogRange), 510)
   assert.equal(restored.calls, full.calls)
   assert.ok(Math.abs(restored.triangles - full.triangles) < 500)
   await view('Coach interior', 'distance', 0, 172)
@@ -393,14 +444,38 @@ try {
     if (key === 'Space') {
       await page.setViewportSize({ width: 844, height: 390 })
       await frames()
-      const last = await page.locator('#tool-angle15').boundingBox()
-      assert.ok(last.y + last.height <= 390, 'Drawbar camera fits landscape phones')
+      assert.equal(await page.locator('[id^=tool-angle]').count(), 5)
+      const last = await page.locator('#tool-angle4').boundingBox()
+      assert.ok(last.y + last.height <= 390, 'Camera menu fits landscape phones')
       await page.setViewportSize({ width: 1152, height: 648 })
     }
-    await tap('tool-angle8')
-    await page.waitForSelector('#tool-cameras[aria-label*="Cab crew"]')
+    await tap('tool-angle3')
+    await page.waitForSelector('#tool-cameras[aria-label*="Explore"]')
     if (key === 'f') {
-      await page.evaluate(() => window.advanceFrames(29))
+      const before = await page.inputValue('#explore-2')
+      const client = await page.context().newCDPSession(page)
+      const gesture = (type, gap) => client.send('Input.dispatchTouchEvent', { type,
+        touchPoints: gap ? [{ x: 530 - gap, y: 295 }, { x: 530 + gap, y: 295 }] : [] })
+      await gesture('touchStart', 60)
+      await gesture('touchMove', 105)
+      await gesture('touchMove', 125)
+      await gesture('touchEnd')
+      await client.detach()
+      await frames()
+      assert.ok(await page.isVisible('#rail-explore'))
+      const radius = await page.inputValue('#explore-2')
+      assert.ok(+radius > +before, 'Pinching zooms without leaving Explore')
+      await page.mouse.move(550, 330)
+      await page.mouse.wheel(0, -220)
+      await frames()
+      assert.ok(+await page.inputValue('#explore-2') > +radius)
+      await page.getByRole('button', { name: 'Backwards', exact: true }).click()
+      assert.ok(+await page.inputValue('#explore-0') > -2.88)
+      await tap('tool-cameras')
+      await tap('tool-angle0')
+      const throws = (await shovelState())[1]
+      await page.evaluate(() => window.roll())
+      assert.ok((await shovelState())[1] > throws, 'The fireman shovels while the player drives')
       if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Crew.jpg') })
     }
   }
@@ -412,6 +487,32 @@ try {
   assert.ok(speed > 19)
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Miss.jpg') })
   await view('Dining service', 'distance', 1, 825)
+  await page.evaluate(() => window.advanceFrames(85))
+  const lunch = () => page.evaluate(() => window.diningHands.slice(0, 4).map(hand => {
+    for (let node = hand; node; node = node.parent) if (!node.visible) return -1
+    return hand.position.z
+  }))
+  for (const style of ['pacific', 'express']) {
+    await page.evaluate(id => {
+      window.diningWalk(3, 1.42, id)
+    }, style)
+    await frames()
+    const diners = await lunch()
+    assert.equal(diners.filter(z => z > 0).length, 4, 'Coach 04 has four diners on ' + style)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Lunch-' + style + '.jpg') })
+    // Sample a full dining cycle. A single pair of frames can land
+    // in two rests or at the same height on the way up and down.
+    const samples = []
+    for (let t = 0; t < 6; t += 0.5) {
+      await page.evaluate(n => window.mealTime(n), t)
+      await frames(2)
+      samples.push(await lunch())
+    }
+    for (let i = 0; i < diners.length; i++) {
+      const reach = samples.map(frame => frame[i])
+      assert.ok(Math.max(...reach) - Math.min(...reach) > 0.22, 'Diner ' + i + ' eats or drinks on ' + style)
+    }
+  }
   for (const [coach, text] of ['Pick up basket', 'Serve tea', 'Serve sandwich', 'Serve juice', 'Serve cake'].entries()) {
     await page.evaluate(i => window.diningWalk(i + 3, i ? 1.22 : 0), coach)
     await frames()
@@ -421,6 +522,7 @@ try {
     else if (coach === 1) await page.keyboard.press('Space')
     else await tap('tool-buffet')
     await frames()
+    if (coach) assert.ok(await page.evaluate(i => window.diningHands[i + 3].visible, coach), 'Diner received ' + text)
   }
   assert.match(await page.textContent('#rail-tips'), /All served/)
   await view('Central return', 'valley', 8, 0)
@@ -436,7 +538,7 @@ try {
   // by uniforms, so a missing disposal will otherwise leak across visits.
   await page.evaluate(() => window.seek('seaside', 0, 320, 3))
   await frames()
-  await page.evaluate(() => window.seek('distance', 0, 740, 8))
+  await page.evaluate(() => window.seek('distance', 0, 740, 3))
   await frames()
   const final = await leave()
   const stopped = await page.evaluate(() => window.steps)

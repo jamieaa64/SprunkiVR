@@ -651,7 +651,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         // The seated XR world is scaled up around the tracked head.
         const scale = xr ? 1.55 : 1
         const sight = game.sightDistance ?? 165
-        scene.fog.near = (sight > 165 ? 104 : 76) * scale
+        scene.fog.near = sight * (sight > 200 ? 0.55 : 0.64) * scale
         scene.fog.far = sight * scale
         const far = Math.ceil((sight + 6) * scale)
         if (xr && camera.far !== far) {

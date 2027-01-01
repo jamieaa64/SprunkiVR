@@ -58,7 +58,8 @@ export function firingTools(Kit, mt, lump, train, loco, shovel, door) {
   }
   function hit(ray, loaded, bounds) {
     localRay(ray)
-    if (loaded && local.intersectsBox(opening)) {
+    if (local.intersectsBox(opening)) {
+      if (!loaded) return ''
       bounds?.copy(opening).applyMatrix4(model)
       return 'firebox'
     }

@@ -1,3 +1,4 @@
+import { trainAcoustics } from './rail-acoustics'
 import { railRecordings } from './rail-recordings'
 import { pacific, steamPowered } from './rail-engines.mjs'
 import type { service } from './valley.mjs'
@@ -26,15 +27,16 @@ export function runningSound(output: GainNode) {
   const ctx = output.context
   const bus = ctx.createGain()
   bus.connect(output)
-  const recordings = railRecordings(bus, output)
+  const mix = trainAcoustics(bus)
+  const recordings = railRecordings(mix, output)
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   const sources = new Set<AudioScheduledSourceNode>()
-  function layer(kind: 'noise' | 'sine' | 'triangle', q = 1) {
+  function layer(kind: 'noise' | 'sine' | 'triangle', q = 1, destination = mix.track) {
     const gain = ctx.createGain()
     gain.gain.value = 0
-    gain.connect(bus)
+    gain.connect(destination)
     let source: AudioScheduledSourceNode, pitch: AudioParam
     if (kind === 'noise') {
       const hiss = ctx.createBufferSource()
@@ -57,16 +59,16 @@ export function runningSound(output: GainNode) {
     source.onended = () => { sources.delete(source); gain.disconnect() }
     return { source, pitch, volume: gain.gain }
   }
-  function continuous(kind: Parameters<typeof layer>[0], q = 1) {
-    const { source, pitch, volume } = layer(kind, q)
+  function continuous(kind: Parameters<typeof layer>[0], q = 1, destination = mix.track) {
+    const { source, pitch, volume } = layer(kind, q, destination)
     source.start()
     return (hz: number, level: number) => {
       pitch.setTargetAtTime(hz, ctx.currentTime, 0.045)
       volume.setTargetAtTime(level, ctx.currentTime, 0.055)
     }
   }
-  function hit(kind: Parameters<typeof layer>[0], hz: number, end: number, level: number, duration: number, delay = 0) {
-    const { source, pitch, volume } = layer(kind, 0.8)
+  function hit(kind: Parameters<typeof layer>[0], hz: number, end: number, level: number, duration: number, delay = 0, destination = mix.track) {
+    const { source, pitch, volume } = layer(kind, 0.8, destination)
     const t = ctx.currentTime + delay
     pitch.setValueAtTime(hz, t)
     pitch.exponentialRampToValueAtTime(end, t + duration)
@@ -77,21 +79,21 @@ export function runningSound(output: GainNode) {
     source.stop(t + duration)
   }
   const roll = continuous('noise', 1.35), axleTone = continuous('sine')
-  const motor = continuous('triangle'), gear = continuous('sine'), brake = continuous('noise', 14)
-  const draught = continuous('noise', 0.7)
+  const motor = continuous('triangle', 1, mix.engine), gear = continuous('sine', 1, mix.engine), brake = continuous('noise', 14)
+  const draught = continuous('noise', 0.7, mix.fire)
   let aperture = 0, tension = 0
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
-    horn: recordings.horn,
-    fire(events: string[], close: boolean) {
-      const volume = close ? 0.36 : 0.09
+    listen: mix.listen, horn: recordings.horn, hornOutput: mix.engine,
+    fire(events: string[]) {
+      const volume = 0.36
       for (const event of events) {
-        if (event === 'scoop') hit('noise', 1600, 260, volume, 0.36)
+        if (event === 'scoop') hit('noise', 1600, 260, volume, 0.36, 0, mix.fire)
         else if (event === 'throw') {
-          for (let i = 0; i < 7; i++) hit('noise', 740 + i * 140, 123, volume / 3, 0.17, i * 0.024)
+          for (let i = 0; i < 7; i++) hit('noise', 740 + i * 140, 123, volume / 3, 0.17, i * 0.024, mix.fire)
         } else {
-          hit('triangle', 455, 150, volume * 0.38, 0.21)
-          hit('noise', 1730, 326, volume * 0.48, 0.14)
+          hit('triangle', 455, 150, volume * 0.38, 0.21, 0, mix.fire)
+          hit('noise', 1730, 326, volume * 0.48, 0.14, 0, mix.fire)
         }
       }
     },
@@ -140,8 +142,8 @@ export function runningSound(output: GainNode) {
         if (steam && stroke !== exhaust && speed > 0) {
           const recorded = recordings.stroke(stroke, speed, pull, beats)
           const pressure = (stroke % 2 ? 0.29 : 0.4) * (0.45 + pull)
-          if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed))
-          else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed))
+          if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed), 0, mix.engine)
+          else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed), 0, mix.engine)
         }
         const sliding = trip.stage === 'running' && (aperture === 0 || aperture === 1) && trip.door !== aperture
         if (sliding || (stage !== trip.stage && ['opening', 'reopening', 'closing'].includes(trip.stage))) {
