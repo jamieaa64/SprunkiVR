@@ -1,0 +1,342 @@
+// Route-local shaders. Everything follows Rail's moving origin, so textures
+// stay put when the camera moves and a track tile is recycled.
+import * as T from 'three'
+import { fbm, lerp, rng, sst, tex } from './rail-study.mjs'
+
+// A small periodic height field. R/G hold the slopes for ripples and B the
+// height for cloud shadows, breakers, sediment and grass clumps.
+export function terrainNoise() {
+  const n = 256,
+    random = rng(523)
+  const h = new Float32Array(n * n)
+  for (let size = 8; size <= n; size *= 2) {
+    const field = Float32Array.from({ length: size * size }, () => random() - 0.5)
+    const at = (x, y) => field[(y % size) * size + (x % size)]
+    const weight = 0.8 * Math.pow(8 / size, 0.78)
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = (i * size) / n,
+          y = (j * size) / n,
+          a = Math.floor(x),
+          b = Math.floor(y)
+        const dx = x - a,
+          dy = y - b
+        const u = dx * dx * (3 - 2 * dx),
+          v = dy * dy * (3 - 2 * dy)
+        h[j * n + i] +=
+          weight *
+          ((at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v)
+      }
+  }
+  return tex(
+    n,
+    n,
+    (g) => {
+      const im = g.createImageData(n, n)
+      const get = (x, y) => h[((y + n) % n) * n + ((x + n) % n)]
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const k = 4 * (y * n + x)
+          im.data[k] = 128 + 1090 * (get(x + 1, y) - get(x - 1, y))
+          im.data[k + 1] = 128 + 1090 * (get(x, y + 1) - get(x, y - 1))
+          im.data[k + 2] = 128 + 215 * get(x, y)
+          im.data[k + 3] = 255
+        }
+      g.putImageData(im, 0, 0)
+    },
+    { rep: [1, 1], srgb: false },
+  )
+}
+
+// One plane for the entire coast or the river under each viaduct. Use the
+// reflected sky direction at each sample instead of a second scene render.
+export function tidalWater(world, noise, coast, clock) {
+  const material = new T.ShaderMaterial({
+    uniforms: { waves: { value: noise }, clock, travel: { value: 0 } },
+    vertexShader: `
+    varying vec3 eye; varying vec2 place;
+    void main(){
+      vec4 p=modelMatrix*vec4(position,1.);
+      place=position.xz;
+      eye=p.xyz-cameraPosition;
+      gl_Position=projectionMatrix*viewMatrix*p;
+    }`,
+    fragmentShader: `
+    varying vec3 eye; varying vec2 place;
+    uniform sampler2D waves; uniform float travel,clock;
+    void main(){
+      vec2 p=place-vec2(0.,travel);
+      vec3 v=normalize(eye);
+      float range=length(eye);
+      vec2 wind=vec2(clock*.063,-clock*.024);
+      vec3 a=texture2D(waves,p*vec2(.019,.008)+wind*.22).rgb;
+      vec3 b=texture2D(waves,p*vec2(.069,.029)+wind*.48).rgb;
+      vec3 c=texture2D(waves,p*vec2(.217,.083)-wind).rgb;
+      vec2 slope=(a.xy-.5)*.29+(b.xy-.5)*.23+(c.xy-.5)*.145;
+      vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+      vec3 ray=reflect(v,normal);
+      float sky=pow(1.-max(0.,dot(-v,normal)),4.);
+      vec3 reflected=mix(vec3(.74,.84,.89),vec3(.14,.39,.67),sqrt(max(0.,ray.y)));
+      float bank;
+      ${
+        coast
+          ? `
+      float bend=clamp((mod(-p.y,600.)-90.)/420.,0.,1.)*3.14159265;
+      bank=abs(p.x-18.*sin(bend)*sin(bend)*sin(2.*bend))-21.9;`
+          : `
+      bank=9.6-abs(mod(p.y,60.)-30.)*.08;`
+      }
+      if(bank< -2.6)bank=12.;
+      float depth=smoothstep(-1.,34.,bank+7.*a.b+4.*b.b);
+      vec3 sea=mix(vec3(.027,.49,.43),vec3(.004,.17,.236),depth)*(.68+.51*a.b+.27*b.b);
+      vec3 water=mix(sea,reflected,.092+.36*sky);
+      float glare=clamp(dot(ray,normalize(vec3(-.45,.65,.35))),0.,1.);
+      water+=vec3(1.,.92,.72)*(pow(glare,310.)*4.+pow(glare,24.)*.23);
+      float crest=sin(1.56*bank+clock*1.53+3.5*a.b+b.b);
+      float foam=smoothstep(.99,1.48,crest*.54+b.b+.52*c.b)*(1.-smoothstep(1.,13.,bank));
+      foam=max(foam,(1.-smoothstep(-1.3,.6,bank+crest*.45))*(.47+c.b));
+      water=mix(water,vec3(.82,.97,.93),clamp(foam,0.,1.));
+      water=mix(water,vec3(.585,.716,.79),smoothstep(68.,300.,range));
+      gl_FragColor=vec4(water,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  })
+  // The shared texture lives in shader uniforms outside the standard map slots.
+  material.addEventListener('dispose', () => noise.dispose())
+  const surface = new T.Mesh(new T.PlaneGeometry(800, 960).rotateX(-Math.PI / 2), material)
+  surface.position.y = -4.12
+  world.add(surface)
+  return (distance) => {
+    material.uniforms.travel.value = distance
+  }
+}
+
+const trackLight = `
+ vec2 uv=ground.xz;
+ float x=abs(abs(uv.x+1.5)-1.5);
+ float rail=abs(x-.752);
+ float gap=abs(fract(uv.y+.5)-.5);
+ float grain=texture2D(detail,uv*vec2(.08,.63)).b;
+ if(ground.y < -.315){
+    float occlusion=.54+.46*smoothstep(.1,.26,gap);
+    occlusion*=.62+.38*smoothstep(.04,.24,rail);
+    outgoingLight*=occlusion*(1.-.47*smoothstep(1.42,2.04,x));
+ } else if(ground.y < -.288) {
+    // Sleeper end grain and cast iron chairs.
+    outgoingLight*=.37+1.16*grain;
+    float chair=(1.-smoothstep(.118,.134,rail))*(1.-smoothstep(.084,.104,gap));
+    outgoingLight=mix(outgoingLight,vec3(.048,.038,.034),chair);
+    float stud=length(vec2(rail-.092,gap-.052));
+    outgoingLight+=vec3(.19,.17,.15)*(1.-smoothstep(.009,.021,stud));
+ } else {
+    float crown=smoothstep(-.231,-.214,ground.y);
+    outgoingLight=mix(vec3(.113,.073,.054)*(.65+grain),vec3(.46,.49,.5)+.27*grain,crown);
+    outgoingLight+=crown*.22*(1.-smoothstep(.0,.024,abs(rail-.017)));
+ }
+`
+const fieldLight = `
+ vec2 uv=ground.xz;
+ float y=ground.y;
+ if(y<-.59 && y>-1.13) {
+    float mottling=texture2D(detail,uv/vec2(18.,30.)).b;
+    float clump=texture2D(detail,uv/60.+.6).b;
+    float near=1.-smoothstep(8.,12.,abs(uv.x+1.5));
+    float furrow=abs(fract(uv.x*.755+.34*clump)-.5);
+    float rows=1.-smoothstep(.0,.19,furrow);
+    float fade=1.-smoothstep(0.,.32,fwidth(uv.x));
+    float fence=abs(abs(uv.x+1.5)-8.);
+    float shadow=(1.-smoothstep(.04,.35,abs(fence-.31)))*.24;
+    float hedge=1.-smoothstep(.0,1.14,abs(abs(uv.x+1.5)-9.35));
+    outgoingLight*=vec3(.91,.99,.9)*(.46+.6*mottling+.52*clump-.185*rows*fade*(1.-near)-shadow-.29*hedge);
+    outgoingLight+=vec3(.044,.031,.008)*mottling;
+ } else if(y< -1.34 && uv.x>10.) {
+    float sand=texture2D(detail,uv*.114).b;
+    outgoingLight*=vec3(.98,.94,.88)*(.71+.41*sand)*(.63+.37*smoothstep(-4.12,-3.15,y));
+
+ }
+`
+// Baked geometry has no UVs. Keep gradients in metres, including on curves.
+export function landMaterial(map, noise, track) {
+  const m = new T.MeshLambertMaterial({ map, vertexColors: true })
+  m.customProgramCacheKey = () => (track ? 'running-rail' : 'fields')
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.detail = { value: noise }
+    shader.vertexShader =
+      'varying vec3 ground;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+    ground=position;
+    ${track ? 'ground.x=offsetX;' : ''}`,
+      )
+    if (track) shader.vertexShader = 'attribute float offsetX;\n' + shader.vertexShader
+    shader.fragmentShader =
+      'varying vec3 ground; uniform sampler2D detail;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        (track ? trackLight : fieldLight) + '\n#include <opaque_fragment>',
+      )
+  }
+  return m
+}
+
+// The valley walls are continuous across route tiles. Wrap the two ends of
+// the noise domain over 600 metres, the same period as the centreline.
+export function downland(world, coast, noise) {
+  const positions = [],
+    colours = [],
+    indices = []
+  const rock = new T.Color(0x597469),
+    sun = new T.Color(0x95a151),
+    moor = new T.Color(0x274c43)
+  const tint = new T.Color()
+  const cols = 20,
+    step = 8
+  for (const side of coast ? [-1] : [-1, 1]) {
+    const base = positions.length / 3
+    for (let j = 0; j <= 1200 / step; j++) {
+      const z = j * step - 600,
+        phase = ((z + 600) % 600) / 600
+      for (let i = 0; i <= cols; i++) {
+        const x = 78 + i * 11
+        const ridge = (k, scale) => lerp(fbm(k, phase * scale), fbm(k, (phase - 1) * scale), phase)
+        const broad = ridge(i * 0.14 + side * 8, 5.5)
+        const field = ridge(i * 0.39 + side * 13, 19)
+        const rise = sst(78, 152, x)
+        const height = -2.8 + (5 + 34 * broad + 8 * field + Math.max(x - 171, 0) * 0.29) * rise
+        positions.push(side * x, height, z)
+        tint
+          .copy(moor)
+          .lerp(sun, sst(0.34, 0.7, field))
+          .lerp(rock, sst(9, 21, height))
+        tint.multiplyScalar(0.6 + 0.56 * field)
+        colours.push(...tint.toArray())
+        const p = base + j * (cols + 1) + i
+        if (i && j) {
+          const a = p - cols - 2,
+            b = p - cols - 1,
+            c = p - 1
+          if (side === 1) indices.push(a, c, p, a, p, b)
+          else indices.push(a, p, c, a, b, p)
+        }
+      }
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const material = new T.MeshLambertMaterial({ vertexColors: true })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.pattern = { value: noise }
+    shader.vertexShader =
+      'varying vec3 hill;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nhill=position;')
+    shader.fragmentShader =
+      'varying vec3 hill; uniform sampler2D pattern;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+     float trees=texture2D(pattern,hill.xz/vec2(17.,30.)).b;
+     float vale=texture2D(pattern,hill.xz/vec2(58.,100.)).b;
+     outgoingLight*=.59+.41*trees+.44*vale;
+     outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.08+.32*smoothstep(79.,178.,abs(hill.x)));
+     #include <opaque_fragment>
+   `,
+      )
+  }
+  const mesh = new T.Mesh(geo, material)
+  world.add(mesh)
+  return (distance) => {
+    mesh.position.z = distance - Math.round(distance / 600) * 600
+  }
+}
+
+// Alpha-cutout foliage needs some light through the leaves even where a
+// card faces away from the sun. Shade the bottom of the canopy as a mass.
+export function foliage(material, clock) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.wind = clock
+    shader.vertexShader =
+      'varying float sunlight; uniform float wind;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+     vec3 base=instanceMatrix[3].xyz;
+     float phase=base.x*.8+base.z*.47+wind*1.9;
+     float tip=clamp(position.y*.21,.0,1.);
+     transformed.x+=.074*tip*(sin(phase+.46*position.y)+.3*sin(phase*2.17+position.z));
+     sunlight=.5+.33*normal.y+.14*sin(phase-wind*1.9)+.19*tip;
+   `,
+      )
+    shader.fragmentShader =
+      'varying float sunlight;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+    outgoingLight*=mix(vec3(.38,.52,.53),vec3(1.24,1.15,.76),sunlight);
+    outgoingLight+=vec3(.095,.092,.013)*pow(max(0.,sunlight),3.)*diffuseColor.g;
+    #include <opaque_fragment>
+   `,
+      )
+  }
+}
+
+// Platforms and subway sections are baked together. Derive tile grout and
+// pools of light from the same local spacing as the fluorescent fittings.
+export function stationMaterial(subway, platform) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true })
+  m.customProgramCacheKey = () => 'platform-' + subway + '-' + platform
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 localPoint;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n localPoint=position;')
+    shader.fragmentShader =
+      'varying vec3 localPoint;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+    vec3 p=localPoint;
+    float trainLight;
+    ${
+      platform
+        ? `
+     float dz=abs(mod(p.z+9.5,9.)-4.5);
+     trainLight=exp(-.123*dz*dz-.097*(p.x-3.26)*(p.x-3.26));
+     float pillar=length(vec2(p.x-5.95,dz));
+     float ao=.55+.45*smoothstep(.08,.92,pillar);
+     float wall=step(6.30,p.x);
+     vec2 ceramic=vec2(p.z,mix(p.x,p.y,wall))*mix(vec2(1.5),vec2(2.,4.),wall);
+     ceramic.x+=.5*wall*mod(floor(ceramic.y),2.);
+     vec2 edge=abs(fract(ceramic+.5)-.5);
+     vec2 grout=smoothstep(vec2(.008),vec2(.023)+fwidth(ceramic)*.53,edge);
+     float tile=1.-.32*(1.-grout.x*grout.y)*(1.-smoothstep(.12,.55,fwidth(ceramic.x)));
+     if(p.y<.406||wall>.5)outgoingLight*=tile*ao;
+     if(p.x>1.26 && p.x<1.58 && p.y>.41 && p.y<.43){
+       vec2 bumps=fract(p.xz*16.)-.5;
+       outgoingLight*=.78+.22*smoothstep(.16,.32,length(bumps));
+     }
+     outgoingLight*=${subway ? 'vec3(.36,.45,.51)+trainLight*vec3(.79,.713,.52)' : 'vec3(.74,.77,.8)+vec3(.34,.27,.16)*trainLight'};
+    `
+        : `
+     float dz=abs(mod(p.z,9.2)-4.6);
+     float dx=p.x-.24;
+     trainLight=exp(-.18*dz*dz-.058*dx*dx);
+     float rail=exp(-pow(abs(abs(abs(p.x+1.5)-1.5)-.752)*23.,2.));
+     float grime=fract(sin(dot(floor(p.xz*18.),vec2(12.9898,78.233)))*43758.54);
+     outgoingLight*=vec3(.19,.26,.31)+vec3(1.38,1.27,.91)*trainLight;
+     if(p.y<-.20)outgoingLight=outgoingLight*(.68+.46*grime)+vec3(.18,.19,.18)*trainLight*rail;
+     float edge=1.-smoothstep(.015,.08,abs(fract((p.y+.18)*2.)-.5));
+     if(abs(p.x)>2. && p.y>.0)outgoingLight*=1.-.18*edge;
+     outgoingLight+=vec3(.081,.055,.024)*trainLight*exp(-abs(3.59-p.y)*1.46);
+    `
+    }
+    if(p.y>3.05 && p.y<3.46 && diffuseColor.r>.88)outgoingLight+=vec3(1.15,.98,.62);
+    #include <opaque_fragment>
+   `,
+      )
+  }
+  return m
+}

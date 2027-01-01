@@ -267,8 +267,14 @@ try {
     ['Viaduct', 'distance', 835, 4], ['Coastal', 'seaside', 320, 3],
     ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
   ]) {
-    await view(label, route, 0, distance, camera)
-    if (label === 'Pacific') assert.ok(await page.evaluate(() => window.roll()) > 1)
+    const stats = await view(label, route, 0, distance, camera)
+    if (label === 'Pacific') {
+      // The moving scenery, shadows and all eight vehicles share the frame.
+      // Catch accidental per-tree draws or a second full-scene reflection.
+      assert.ok(stats.calls < 610 && stats.triangles < 485000)
+      assert.ok(await page.evaluate(() => window.roll()) > 1)
+    }
+    if (label === 'Coastal') assert.ok(stats.calls < 155 && stats.triangles < 195000)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
   }
   await view('Coach interior', 'distance', 0, 172)
@@ -345,13 +351,17 @@ try {
   }
   const initial = await leave()
   await enter()
+  // Visit both water shaders a second time. Their noise textures are held
+  // by uniforms, so a missing disposal will otherwise leak across visits.
+  await page.evaluate(() => window.seek('seaside', 0, 320, 3))
+  await frames()
   await page.evaluate(() => window.seek('distance', 0, 740, 8))
   await frames()
   const final = await leave()
   const stopped = await page.evaluate(() => window.steps)
   await page.waitForTimeout(250)
   assert.equal(await page.evaluate(() => window.steps), stopped, 'Line preparation continued after exit')
-  assert.ok(final.geometries <= initial.geometries + 2 && final.textures <= initial.textures + 2,
+  assert.ok(final.geometries <= initial.geometries + 2 && final.textures <= initial.textures,
     'Rail resources grew across visits ' + JSON.stringify({ initial, final }))
   assert.deepEqual(errors, [])
   console.log('Rail rendering passed', { initial, final })

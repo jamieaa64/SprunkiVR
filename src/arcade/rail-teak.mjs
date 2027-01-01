@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { V, tex, box, cyl, tor, PI, rng } from './rail-study.mjs'
-import { saloonLight, grainNormal } from './rail-finish.mjs'
+import { saloonLight, grainNormal, windowLight } from './rail-finish.mjs'
 import { spacing } from './rail-walk.mjs'
 
 const sides = [-1, 1],
@@ -90,7 +90,8 @@ function fabrics(sky) {
     { rep: [1, 16] },
   )
   const mat = (opts) => new T.MeshLambertMaterial({ vertexColors: true, ...opts })
-  const lamps = { value: 1 }
+  const lamps = { value: 1 },
+    daylight = { value: 1 }
   const relief = grainNormal(wood)
   const varnish = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -104,11 +105,12 @@ function fabrics(sky) {
   })
   return {
     lamps,
+    daylight,
     plain: mat({}),
-    wood: saloonLight(varnish, lamps),
-    cloth: saloonLight(mat({ map: cloth }), lamps),
-    rug: saloonLight(mat({ map: rug }), lamps),
-    coach: saloonLight(mat({}), lamps),
+    wood: saloonLight(varnish, lamps, daylight),
+    cloth: saloonLight(mat({ map: cloth }), lamps, daylight),
+    rug: saloonLight(mat({ map: rug }), lamps, daylight),
+    coach: saloonLight(mat({}), lamps, daylight),
     brass: new T.MeshStandardMaterial({ color: 0xd9a957, roughness: 0.32, metalness: 0.82, envMap: sky }),
     light: new T.MeshBasicMaterial({ vertexColors: true }),
     glass: mat({ transparent: true, opacity: 0.24, depthWrite: false }),
@@ -534,6 +536,7 @@ export function railwayFittings(Kit, train, engine, sky) {
 
   // Sliding glazed vestibule doors close the endless sightline through the
   // train. Approaching from either end parts the leaves before the crossing.
+  interior.add(windowLight(materials.daylight))
   const door = pieces()
   door.panel(0, 0.786, 0, 0.397, 0.686)
   door.block(teak, 0, 1.781, 0, 0.399, 0.146, 0.064, 'wood')
@@ -572,7 +575,9 @@ export function railwayFittings(Kit, train, engine, sky) {
     parent.add(coach)
     return { coach, doors, back, room, outline }
   })
-  return (active, count, walkZ, focus, preview, view, lights, otherZ) => {
+  return (active, count, walkZ, focus, preview, view, lights, otherZ, travel) => {
+    // Breaks in the passing tree line move through the beam at train speed.
+    materials.daylight.value = 0.84 + 0.16 * Math.sin(travel * 0.62) + 0.08 * Math.sin(travel * 1.74)
     materials.lamps.value = lights ? 1 : 0
     materials.light.color.setScalar(lights ? 1 : 0.29)
     for (const [i, update] of joints.entries()) {

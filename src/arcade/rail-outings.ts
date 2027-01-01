@@ -1,13 +1,14 @@
 import * as T from 'three'
-import { bake, ball, box, cone, disk, group } from './common'
+import { bake, box, cone, disk, group } from './common'
 import { country } from './rail-country.mjs'
+import { stationMaterial } from './rail-daylight.mjs'
 import { beam, sides } from './rail-body'
 import { sign } from './rail-central'
 import { lineSignals } from './rail-signals'
 import { distanceLine, newYorkLine, outingX, seasideLine, type service } from './valley.mjs'
 
 type Trip = ReturnType<typeof service>
-const steel = '#354c54', ivory = '#fff5dc', water = '#2c9eae', timber = '#83523b'
+const steel = '#354c54', ivory = '#fff5dc', timber = '#83523b'
 const colours = ['#ae4536', '#137979', '#e89732', '#335989', '#834673']
 
 function station(parent: T.Group, line: Trip['line']) {
@@ -37,6 +38,8 @@ function station(parent: T.Group, line: Trip['line']) {
   box(canopy, ivory, 1.84, 3.4, mid, 0.08, 0.24, length)
   bake(g)
   bake(canopy)
+  const finish = stationMaterial(ny, true)
+  for (const part of [g, canopy]) (part.children[0] as T.Mesh).material = finish
   return (z: number, stop: number, cutaway: boolean) => {
     root.visible = Math.abs(z) < 380
     root.position.z = z
@@ -67,18 +70,23 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
   let seed = variant * 109 + 43
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const bridge = variant === 3 || variant === 7
-  if (coast || bridge) for (let i = 0; i < 20; i++)
-    box(g, i % 3 ? '#5eb6bb' : '#b1dbd7', (coast ? 24 : -10) + random() * (coast ? 100 : 20), -4.11,
-      random() * 56 - 28, 0.29, 0.02, 1 + random() * 4)
   if (bridge) {
     for (const x of [-5.65, 2.65]) {
       box(g, steel, x, -0.3, 0, 0.32, 0.94, 60)
+      for (const y of [0.42, 0.81, 4.36]) box(g, '#773c2d', x, y, 0, 0.37, 0.067, 60)
       box(g, '#9e422f', x, 4.2, 0, 0.28, 0.32, 60)
       for (let i = 0; i < 12; i++) {
         const z = -30 + i * 5
         box(g, '#763d36', x, 2, z, 0.22, 4.45, 0.22)
         beam(g, '#ad5038', [x, i % 2 ? 4.2 : 0, z], [x, i % 2 ? 0 : 4.2, z + 5], 0.21)
-        if (i % 3 === 0) box(g, '#90796a', x, -2.3, z, 1.2, 4, 2.2)
+        for (const y of [0.14, 4.04]) {
+          box(g, '#78392c', x, y, z, 0.29, 0.49, 0.54)
+          box(g, '#bb7458', x, y, z, 0.32, 0.105, 0.37)
+        }
+        if (i % 3 === 0) {
+          box(g, '#90796a', x, -2.3, z, 1.2, 4, 2.2)
+          box(g, '#766252', x, -0.88, z, 1.58, 0.39, 2.6)
+        }
       }
     }
   } else {
@@ -93,7 +101,7 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
     if (coast && side === 1) {
       if (!bridge) {
         box(g, '#edd399', 15, -2.96, 0, 11, 2.32, 60)
-        for (let j = 0; j < 3; j++) box(g, ivory, 21 + j * 3, -4.09, 0, 0.65, 0.06, 60)
+        box(g, '#eac687', 19.63, -3.08, 0, 5.42, 0.44, 60).rotation.z = -0.496
         if (variant % 3 === 0) for (let i = 0; i < 7; i++) {
           const z = i * 4 - 14
           box(g, colours[i % 5], 14, -0.48, z, 2.74, 2.76, 3.2)
@@ -102,14 +110,34 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
         }
       }
       const x = 43 + random() * 60
-      box(g, '#d95338', x, -3.67, 0, 3, 1, 8)
-      box(g, timber, x, 0, 0, 0.13, 9, 0.13)
-      cone(g, ivory, x, 0.63, 1.18, 1.38, 6.89, 2).scale.x = 0.15
+      if (variant % 3 !== 2) {
+        const boat = group(g, x, -4.05, random() * 25 - 12)
+        boat.rotation.y = (random() - 0.5) * 1.83
+        boat.scale.setScalar(0.85 + random() * 0.54)
+        disk(boat, colours[variant % colours.length], 0, 0.21, 0, 1.32, 0.78).scale.z = 3.1
+        disk(boat, ivory, 0, 0.63, 0, 1.36, 0.14).scale.z = 3.1
+        box(boat, timber, 0, 4.68, 0, 0.092, 9.37, 0.092)
+        box(boat, ivory, 0, 0.79, -0.46, 1.76, 0.39, 2.84)
+        for (const d of sides) {
+          const sail = cone(boat, d < 0 ? '#fff9df' : '#f5d595', 0, 4.36, 1.02 * d, 1.36, 6.16, 3)
+          sail.scale.x = 0.18
+          sail.scale.z = 1.32
+          sail.rotation.x = -d * 0.31
+          beam(boat, ivory, [0, 0.72, d * 3.93], [0, 8.85, 0], 0.044)
+        }
+        box(boat, '#be4b31', 0, 9.18, -0.63, 0.065, 0.49, 1.25)
+      }
       if (variant === 5) {
         disk(g, '#837364', 30, -3, -14, 7, 3)
         for (let j = 0; j < 5; j++) disk(g, j % 2 ? '#c53d31' : ivory, 30, j * 2.5, -14, 2 - j * 0.15, 2.5)
         disk(g, '#ffe482', 30, 12, -14, 1.56, 1.52)
         cone(g, steel, 30, 13.52, -14, 2, 1.61)
+        for (const y of [11.11, 12.81]) disk(g, steel, 30, y, -14, 2.26, 0.19)
+        for (let j = 0; j < 10; j++) {
+          const angle = Math.PI * j / 5
+          box(g, steel, 30 + 1.53 * Math.cos(angle), 12, -14 + 1.53 * Math.sin(angle), 0.083, 1.76, 0.083)
+        }
+        for (let j = 0; j < 4; j++) box(g, steel, 28.14 + j * 0.15, j * 2.5, -14, 0.23, 1.04, 0.59)
       }
       continue
     }
@@ -119,8 +147,6 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
       box(g, ['#aabb54', '#d3ac54', '#649052', '#bb8745'][(i + variant) % 4],
         side * (26 + 29 * i), -1, 0, 29, 0.36, 60)
       box(g, '#406c3e', side * (26 + 29 * i), -0.24, 29, 29, 1.44, 1.7)
-      if (i < 2) ball(g, i ? '#538474' : '#749886', side * (125 + random() * 65), -12,
-        random() * 56 - 28, 55 + random() * 44, 28 + random() * 45, 58)
     }
     if (bridge) continue
     for (let i = 0; i < 13; i++) {
@@ -133,7 +159,16 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
     if (variant % 2 === 0) {
       box(g, ivory, side * 39, 1.7, 3, 9, 5, 13)
       for (const d of sides) box(g, '#994d35', side * 39 + d * 2.5, 5, 3, 5.7, 0.24, 14).rotation.z = -d * 0.42
-      for (const z of [-1, 3, 7]) box(g, steel, side * 34.45, 2.36, z, 0.2, 1.95, 1.56)
+      const front = side * 34.44
+      box(g, '#734739', side * 40, 5.43, 6.4, 1.02, 3.36, 1.35)
+      box(g, '#4d3b33', side * 40, 7.1, 6.4, 1.21, 0.28, 1.49)
+      for (const z of [-1, 3, 7]) {
+        box(g, '#785a45', front, 1.58, z, 0.21, 2.35, 1.92)
+        box(g, '#365567', front - side * 0.11, 1.58, z, 0.08, 2.04, 1.62)
+        box(g, ivory, front - side * 0.16, 1.58, z, 0.1, 2.09, 0.071)
+        box(g, ivory, front - side * 0.16, 1.73, z, 0.1, 0.09, 1.62)
+        box(g, '#ab8869', front - side * 0.16, 0.42, z, 0.43, 0.16, 2.15)
+      }
     }
   }
 }
@@ -159,6 +194,7 @@ function subway(g: T.Group, roof: T.Group, open: boolean) {
 export function* outing(world: T.Group, line: Trip['line']) {
   const ny = line === newYorkLine, size = ny ? 46 : 60
   const detail = ny ? undefined : country(world, line === seasideLine)
+  const tunnelFinish = ny ? stationMaterial(true, false) : undefined
   const slots = ny ? 12 : 16
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
   const at = (s: number) => outingX(line, s)
@@ -167,8 +203,14 @@ export function* outing(world: T.Group, line: Trip['line']) {
     const start = i * size, centre = start + size / 2
     for (let j = 0; j < 12; j++) {
       const a = start + j * size / 12, b = a + size / 12
-      const strip = (colour: string, x: number, y: number, w: number, h: number) =>
-        beam(rails, colour, [at(a) + x, y, centre - a], [at(b) + x, y, centre - b], w, h)
+      // Shear in plan so the rail head stays level and the ballast edges
+      // meet exactly. Rotating a vertical beam also rolled it on curves.
+      const strip = (colour: string, x: number, y: number, w: number, h: number) => {
+        const part = box(rails, colour, x, y, 0, w, h, b - a)
+        part.matrixAutoUpdate = false
+        part.matrix.set(w, 0, at(a) - at(b), x + (at(a) + at(b)) / 2,
+          0, h, 0, y, 0, 0, b - a, centre - (a + b) / 2, 0, 0, 0, 1)
+      }
       strip(ny ? '#39414c' : '#766f66', -1.5, -0.54, 7, 0.42)
       for (const x of [-3, 0]) {
         for (const d of sides) strip('#97a1a9', x + 0.752 * d, -0.279, 0.095, 0.13)
@@ -180,13 +222,15 @@ export function* outing(world: T.Group, line: Trip['line']) {
       }
     }
     bake(rails)
-    detail?.surface(rails, true)
+    detail?.surface(rails, (z: number) => at(centre - z))
     yield
     if (ny) subway(ground, roof, i === 0 || i === 9)
     else countryside(ground, i, line === seasideLine)
     bake(ground)
-    detail?.surface(ground, false)
+    detail?.surface(ground)
     bake(roof)
+    if (tunnelFinish) for (const part of [ground, rails, roof])
+      (part.children[0] as T.Mesh).material = tunnelFinish
     track.push(rails)
     terrain.push(ground)
     roofs.push(roof)
@@ -208,7 +252,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     if (source.children.length) originals.set(source, (source.children[0] as T.Mesh).geometry)
   const towers: T.Group[] = []
   if (!ny) {
-    box(world, water, 0, -4.2, 0, 800, 0.15, 960)
+
     const mast = group(world)
     pylon(mast)
     bake(mast)

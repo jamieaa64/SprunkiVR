@@ -1,9 +1,14 @@
 // Grass, stone, tree crowns and the sky shader adapted from the supplied
 // interactive study. Reuse Rail's moving track and world origin.
 import * as T from 'three'
+import { downland, foliage, landMaterial, terrainNoise, tidalWater } from './rail-daylight.mjs'
 import { TAU, V, cyl, lerp, merge, rng, sph, tex } from './rail-study.mjs'
 export function country(world, coast) {
   const rt = rng(7)
+  const noise = terrainNoise()
+  const clock = { value: 0 }
+  const hills = downland(world, coast, noise)
+  const tide = tidalWater(world, noise, coast, clock)
   const speck = (g, w, h, n, cols, r0, r1, round) => {
     for (let i = 0; i < n; i++) {
       g.fillStyle = cols[(rt() * cols.length) | 0]
@@ -30,8 +35,8 @@ export function country(world, coast) {
   const tBallast = tex(512, 512, (g, w, h) => {
     g.fillStyle = '#4c4640'
     g.fillRect(0, 0, w, h)
-    speck(g, w, h, 5200, ['#8d857a', '#77706a', '#a39a8e', '#65594e', '#584f47', '#9a8a78', '#b1a99e'], 3, 8, 1)
-    speck(g, w, h, 900, ['#2d2925aa'], 1, 4, 1)
+    speck(g, w, h, 11900, ['#8d857a', '#77706a', '#a39a8e', '#65594e', '#584f47', '#9a8a78', '#b1a99e'], 1.7, 5.6, 1)
+    speck(g, w, h, 9000, ['#322d27a8', '#e9dfcf74', '#8d7b6cab'], 0.45, 1.8, 1)
   })
   tBallast.wrapS = tBallast.wrapT = T.RepeatWrapping
   const tLeaf = tex(256, 256, (g, w, h) => {
@@ -66,7 +71,7 @@ export function country(world, coast) {
       const [c, s, nm] = f(r, i)
       const g = new T.PlaneGeometry(s, s).toNonIndexed()
       g.rotateZ(r() * 6)
-      g.rotateX(r() * 3)
+      g.rotateX((r() - 0.5) * 1.82)
       g.rotateY(r() * 6)
       g.translate(...c)
       const N = g.attributes.normal
@@ -159,7 +164,8 @@ export function country(world, coast) {
  }`,
   })
 
-  skyU.top.value.setHex(0x3873b4)
+  skyU.cl.value.setHex(0xfff9ef)
+  skyU.top.value.setHex(0x2966ac)
   skyU.hor.value.setHex(0xc9dce6)
   skyU.sun.value.set(-0.45, 0.65, 0.35).normalize()
   skyU.sunC.value.setHex(0xffe9c8)
@@ -175,21 +181,27 @@ export function country(world, coast) {
     ctx.fillStyle = 'white'
     ctx.fillRect(0, 0, 16, 16)
   }
+  const trackMaterial = landMaterial(tBallast, noise, true)
+  const fieldMaterial = landMaterial(tGrass, noise, false)
   function surface(group, track) {
     const mesh = group.children[0],
       geo = mesh.geometry
     const { position: p, color: c } = geo.attributes
     const uv = new T.BufferAttribute(new Float32Array(p.count * 2), 2)
+    const offset = track ? new T.BufferAttribute(new Float32Array(p.count), 1) : null
     for (let i = 0; i < p.count; i++) {
+      if (track) offset.setX(i, p.getX(i) - track(p.getZ(i)))
       const y = p.getY(i)
       const textured = track ? Math.abs(y + 0.33) < 0.002 : y < -0.6 && y > -1.12
       if (textured) {
-        uv.setXY(i, p.getX(i) / 4, p.getZ(i) / 4)
+        const size = track ? 3 : 4
+        uv.setXY(i, p.getX(i) / size, p.getZ(i) / size)
         if (track) c.setXYZ(i, 1, 1, 1)
       } else uv.setXY(i, 8 / 512, 1 - 8 / 512)
     }
     geo.setAttribute('uv', uv)
-    mesh.material = new T.MeshLambertMaterial({ map: track ? tBallast : tGrass, vertexColors: true })
+    if (offset) geo.setAttribute('offsetX', offset)
+    mesh.material = track ? trackMaterial : fieldMaterial
   }
 
   // One instanced draw per species across all landscape tiles. Only rebuild
@@ -203,6 +215,7 @@ export function country(world, coast) {
       side: map ? T.DoubleSide : T.FrontSide,
       alphaTest: map ? 0.38 : 0,
     })
+    if (map) foliage(material, clock)
     const trees = new T.InstancedMesh(geometry, material, 16 * count)
     trees.frustumCulled = false
     strip.add(trees)
@@ -213,6 +226,28 @@ export function country(world, coast) {
   const hedge = batch(gBush, 24, 0x577632, tLeaf),
     trunk = batch(gTrunk, 24, 0x52351e)
   const grass = batch(gTuft, 100, 0x91a944, tTuft)
+  // Broad, dappled shadows under each crown, submitted together. Keep the
+  // trees and their shadows on the same strip as the origin advances.
+  const shadeMap = tex(128, 128, (ctx) => {
+    const r = rng(112)
+    const image = ctx.createImageData(128, 128)
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const d = Math.hypot((x - 64) / 64, (y - 64) / 64)
+        const shade = 0.62 * Math.exp(-d * d * 5) + 0.38 * Math.max(0, 1 - d * d)
+        const at = 4 * (y * 128 + x)
+        image.data[at] = image.data[at + 1] = image.data[at + 2] = 255
+        image.data[at + 3] = Math.max(0, shade * (156 + 74 * r()))
+      }
+    ctx.putImageData(image, 0, 0)
+  })
+  const shade = new T.InstancedMesh(
+    new T.PlaneGeometry(11, 9).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: shadeMap, color: 0x11221e, transparent: true, depthWrite: false }),
+    16 * 24,
+  )
+  shade.frustumCulled = false
+  strip.add(shade)
   const dummy = new T.Object3D(),
     matrix = new T.Matrix4(),
     base = new T.Matrix4()
@@ -221,7 +256,9 @@ export function country(world, coast) {
     surface,
     begin(distance, first, leg, time) {
       strip.position.z = distance
-      skyU.t.value = time
+      clock.value = skyU.t.value = time
+      tide(distance)
+      hills(distance)
       const key = first + '-' + leg
       if (previous === key) return false
       previous = key
@@ -254,6 +291,11 @@ export function country(world, coast) {
             spot(side * (13 + rand() * 22), -0.87, rand() * 56 - 28, 0.36 + rand() * 0.72)
             add(i % 2 ? oak : elm)
             add(trunk)
+            const scale = dummy.scale.x
+            dummy.position.add(V(1.35 * scale, 0.069, -1.66 * scale))
+            dummy.rotation.y = 0.76
+            dummy.updateMatrix()
+            add(shade)
           }
           if (i !== 7 && rand() > 0.25) {
             spot(side * 9.35 - 1.5, -0.69, 5 * i - 28, 0.8 + rand() * 0.65)

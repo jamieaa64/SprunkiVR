@@ -2,7 +2,7 @@
 // Keep the source model in metres (+Z forward). Only the mounts below
 // convert it into Rail space. All animation runs on the game's clock.
 import * as T from 'three'
-import { skyReflection, groundShadows } from './rail-finish.mjs'
+import { skyReflection, groundShadows, fireBed, grainNormal, locomotiveLight } from './rail-finish.mjs'
 import { railwayFittings, saloonEnd } from './rail-teak.mjs'
 import { PI, TAU, lerp, clamp, sst, rng, noise, hash, fbm, V, tex, merge, box, cyl, sph, tor } from './rail-study.mjs'
 
@@ -70,6 +70,8 @@ export function buildPacific(train, pack, pilot) {
 
   /* ───────── materials ───────── */
   const sky = skyReflection()
+  const enamelRelief = grainNormal(tGrime)
+  enamelRelief.wrapS = enamelRelief.wrapT = T.RepeatWrapping
   const M = (color, rough = 0.5, metal = 0, o = {}) =>
     new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal ? sky : null, ...o })
   const paint = (c, r = 0.24) =>
@@ -78,17 +80,23 @@ export function buildPacific(train, pack, pilot) {
       roughness: r,
       metalness: 0,
       envMap: sky,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.14,
+      normalMap: enamelRelief,
+      normalScale: new T.Vector2(0.044, 0.044),
+      clearcoat: 0.57,
+      clearcoatRoughness: 0.22,
       roughnessMap: tGrime,
     })
   const mt = {
     green: paint(0x257044),
     black: paint(0x0c0c0d, 0.34),
-    soot: M(0x1d1d1e, 0.72, 0.25, { roughnessMap: tGrime }),
+    soot: M(0x201e1c, 0.76, 0.34, {
+      roughnessMap: tGrime,
+      normalMap: enamelRelief,
+      normalScale: new T.Vector2(0.58, 0.58),
+    }),
     frame: M(0x17110f, 0.6, 0.3),
     red: paint(0xa8160f),
-    steel: M(0xb9bcc0, 0.26, 0.95),
+    steel: M(0xb9bcc0, 0.36, 0.93, { roughnessMap: tGrime }),
     iron: M(0x5d5f62, 0.42, 0.85),
     tyre: M(0xc4c6c8, 0.22, 1),
     brass: M(0xd2a23c, 0.2, 1),
@@ -101,9 +109,10 @@ export function buildPacific(train, pack, pilot) {
       opacity: 0.22,
       depthWrite: false,
     }),
-    cglass: M(0x9fb0ad, 0.06, 0, {
+    cglass: M(0xa5c6c6, 0.115, 0.28, {
+      envMapIntensity: 0.85,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.32,
       depthWrite: false,
       emissive: 0xffb45a,
       emissiveIntensity: 0,
@@ -112,7 +121,12 @@ export function buildPacific(train, pack, pilot) {
     coal: M(0x141416, 0.36, 0.12, { flatShading: true }),
     wood: M(0xffffff, 0.85, 0, { map: tWood }),
     cabin: M(0x223a32, 0.66, 0.12, { roughnessMap: tGrime }),
-    floor: M(0x4b3a29, 0.9, 0, { map: tWood }),
+    floor: M(0x906845, 0.7, 0, {
+      map: tWood,
+      roughnessMap: tGrime,
+      normalMap: grainNormal(tWood),
+      normalScale: new T.Vector2(0.13, 0.08),
+    }),
     lamp: M(0xffffff, 0.3, 0, { emissive: 0xfff0c8, emissiveIntensity: 1.4 }),
     ash: M(0xa98a5c, 0.55),
     roof: M(0xb9bab4, 0.7),
@@ -907,7 +921,11 @@ export function buildPacific(train, pack, pilot) {
       k.add(mt.iron, sph(0.014, 6, 4), [Math.cos(a) * 0.9, BY + Math.sin(a) * 0.9, CZ - 0.035])
     }
     // floor, regulator, gauges, pipework
-    k.add(mt.floor, box(2.6, 0.05, 1.95), [0, FY - 0.025, -5.6])
+    for (let i = 0; i < 10; i++) {
+      const z = -4.716 - 0.195 * i
+      k.add(mt.floor, box(2.6, 0.05, 0.193), [0, FY - 0.025, z])
+      for (const s of [1, -1]) k.add(mt.iron, cyl(0.013, 0.013, 0.005, 6), [s * 0.708, FY, z])
+    }
     k.add(mt.steel, cyl(0.05, 0.05, 0.1, 16), [0, 3.12, CZ - 0.08], Z)
     const handle = new Kit()
     handle.add(mt.steel, box(1.5, 0.045, 0.03), [0.02, 0, 0])
@@ -1065,20 +1083,23 @@ export function buildPacific(train, pack, pilot) {
     }
   }
   /* firebox interior */
-  const fireU = { t: { value: 0 }, heat: { value: 1 } }
+  const fireU = { t: { value: 0 }, heat: { value: 1 }, stoked: { value: 0 } }
+  const spill = { value: 1 }
+  fireBed(loco, CZ, fireU)
   const fireGLSL = `float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){return .5*n(p)+.25*n(p*2.03+3.)+.125*n(p*4.1+7.)+.0625*n(p*8.3);}
 vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.36,.03)*smoothstep(.45,.95,x)*1.3+vec3(1.,.72,.3)*smoothstep(.95,1.4,x)*2.;}`
   {
     const mat = new T.ShaderMaterial({
-      side: T.DoubleSide,
+      // Leave the opening clear so the bed and the flames can be seen.
+      side: T.BackSide,
       uniforms: fireU,
       vertexShader: `varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec3 p;uniform float t,heat;${fireGLSL}
   void main(){float f;if(p.y<-.55){vec3 q=vec3(p.x*7.,p.z*7.,0.);float c=n(q)*.6+n(q*2.3)*.4;f=.12+.8*smoothstep(.35,.62,c)+.22*n(vec3(p.xz*3.,t*2.));}
     else{float y=p.y+.6;f=fb(vec3(p.x*3.4,y*2.1-t*3.6,p.z*3.+t*.6))*2.7-.62-y*.34;f+=.12*sin(t*17.+p.x*4.)*n(vec3(t*5.,p.x,0.));}
-    gl_FragColor=vec4(ramp(f*heat),1.);
+    gl_FragColor=vec4(ramp(f*heat)*.38+vec3(.11,.009,0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`,
@@ -1095,7 +1116,12 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       uniforms: fireU,
       vertexShader: `varying vec2 u;varying float s;void main(){u=uv;s=position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec2 u;varying float s;uniform float t,heat;${fireGLSL}
-  void main(){float a=fb(vec3(u.x*5.+s*9.,u.y*2.4-t*4.2,s*4.+t))*1.9-u.y*1.15;a*=smoothstep(0.,.2,u.x)*smoothstep(1.,.8,u.x);gl_FragColor=vec4(ramp(a*heat)*.2,1.);
+  void main(){
+    vec2 q=vec2(u.x*12.+s*21.,u.y*4.-t*3.2);
+    float swirl=n(vec3(q*.7,t*1.6));
+    float a=fb(vec3(q+vec2(2.*swirl,0.),t*.74+s*9.))*1.95-(u.y-.18)*1.57;
+    a*=smoothstep(.01,.24,u.x)*(1.-smoothstep(.76,.99,u.x));
+    gl_FragColor=vec4(ramp(a*heat)*.126,smoothstep(.25,.76,a));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`,
@@ -1103,11 +1129,11 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     const l = []
     for (let i = 0; i < 4; i++) {
       const g = new T.PlaneGeometry(1.6, 1.1)
-      g.translate(0, 0, i * 0.4)
+      g.translate(0, 0, i * 0.191)
       l.push(g.toNonIndexed())
     }
     const f = new T.Mesh(merge(l), fm)
-    f.position.set(0, 2.2, CZ + 0.45)
+    f.position.set(0, 2.24, CZ + 0.065)
     loco.add(f)
   }
   const glow = new T.Mesh(
@@ -1153,7 +1179,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     doorL.position.set(-0.31, FHY, CZ - 0.12)
     loco.add(doorL)
   }
-  LK.build(loco)
+  const body = LK.build()
+  for (const mesh of body.children) {
+    // Keep the switchable lamps shared. Link the new shell enamel to
+    // the player's paint colour, including depot previews.
+    if (mesh.material === mt.lamp) continue
+    const paint = mesh.material === mt.green
+    locomotiveLight(mesh, spill)
+    if (paint) mesh.material.color = mt.green.color
+  }
+  loco.add(body)
   /* lettering */
   for (const s of [1, -1]) {
     const n = decal(1.0, 0.36, 512, 184, (g, w, h) => gilt(g, 'S729', w / 2, h / 2, 170))
@@ -1751,7 +1786,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         if (Math.abs(c) > 1.6) g.clearRect(x, y, ww * sx, 0.68 * sy)
       }
     })
-    const sm = new T.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.32, side: T.DoubleSide, color: 0xffffff })
+    const sm = new T.MeshStandardMaterial({
+      map,
+      alphaTest: 0.5,
+      roughness: 0.5,
+      side: T.DoubleSide,
+      color: 0xffffff,
+      envMap: sky,
+      envMapIntensity: 0.18,
+      roughnessMap: tGrime,
+    })
     const sg = new T.PlaneGeometry(CL, 2.25)
     for (const s of [1, -1]) {
       k.add(sm, sg, [s * W, 2.32, 0], [0, (s * PI) / 2, 0])
@@ -1890,7 +1934,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       timer = 0
     },
     update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ) {
-      fittings(active, count, walkZ, focus, preview, view, lights, otherZ)
+      fittings(active, count, walkZ, focus, preview, view, lights, otherZ, travel)
       shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active
@@ -1929,11 +1973,13 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
       crew.ev.length = 0
       crewStep(dt, seconds)
-      const heat = 0.94 + 0.14 * Math.max(0, effort) + 0.16 * crew.fired
+      const heat = 0.93 + 0.09 * Math.max(0, effort) + 0.22 * crew.fired
       const flicker = 0.88 + 0.15 * Math.sin(seconds * 13) * Math.sin(seconds * 7.3) + 0.09 * Math.sin(seconds * 31)
       fireU.t.value = seconds
       fireU.heat.value = heat
-      fireLight.intensity = (0.55 + 1.1 * crew.door) * flicker * heat
+      fireU.stoked.value = crew.fired
+      spill.value = flicker * heat * (0.62 + crew.fired * 0.55)
+      fireLight.intensity = (0.42 + 0.88 * crew.door) * flicker * heat
       fireLight.distance = 2.1
       fireLight.position.x = 0.04 * Math.sin(seconds * 9)
       glow.material.opacity = 0.23 * flicker
