@@ -47,11 +47,23 @@ const probe = {
     trip.follow(data)
     time += seconds
   }
+  window.passage = (z,angle,tilt) => {
+    walker = { x: 0, z }
+    change('walk')
+    yaw = angle
+    pitch = tilt
+  }
   window.footplate = () => {
     walker = { x: 0, z: 0.18 }
     change('walk')
     yaw = 0
     pitch = 0.17
+  }
+  window.advanceFrames = async count => {
+    while (count-- > 0) {
+      window.stepTime = 0.05
+      await new Promise(requestAnimationFrame)
+    }
   }
   window.roll = async () => {
     const data = trip.frame()
@@ -60,10 +72,7 @@ const probe = {
     data[10] = 1
     trip.follow(data)
     const start = trip.distance
-    for (let i = 0; i < 46; i++) {
-      window.stepTime = 0.05
-      await new Promise(requestAnimationFrame)
-    }
+    await window.advanceFrames(46)
     return trip.distance - start
   }
   window.passStop = () => {
@@ -127,6 +136,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1152, height: 648 }, hasTouch: true })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  page.on('console', line => {
+    if (line.type() === 'error' && /shader error|VALIDATE_STATUS|failed to compile/i.test(line.text())) errors.push(line.text())
+  })
   const frames = (n = 3) => page.evaluate(async count => {
     while (count-- > 0) await new Promise(resolve => requestAnimationFrame(resolve))
   }, n)
@@ -249,7 +261,9 @@ try {
   for (const [label, route, distance, camera] of [
     ['Pacific', 'distance', 516, 3], ['Firebox', 'distance', 550, 7], ['Cab crew', 'distance', 442, 8],
     ['Valve gear', 'distance', 567, 9], ['Tender', 'distance', 716, 10], ['Teak', 'distance', 893, 11],
-    ['Smokebox', 'distance', 566, 12], ['Express cab', 'distance', 658, 0],
+    ['Smokebox', 'distance', 566, 12],
+    ['Tender coupling', 'distance', 184, 13], ['Coach coupling', 'distance', 271, 14],
+    ['Drawbar', 'distance', 188, 15], ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
     ['Viaduct', 'distance', 835, 4], ['Coastal', 'seaside', 320, 3],
     ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
   ]) {
@@ -257,22 +271,49 @@ try {
     if (label === 'Pacific') assert.ok(await page.evaluate(() => window.roll()) > 1)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
   }
+  await view('Coach interior', 'distance', 0, 172)
+  for (const [name, z, angle = Math.PI, tilt = 0.13] of [
+    ['Cab walk', 0, 0], ['Coal chute', -0.36, -2.91, 0.49], ['Passage', 1.66], ['Tank end', 3.68],
+    ['Through tender', 4.49], ['Saloon', 5.64], ['Lamp', 6.65, 2.4, 0.31],
+    ['Table', 9.46, 2.72, 0.19], ['Gangway', 12.16], ['Mid crossing', 13.57], ['Return', 15.67, 0],
+  ]) {
+    await page.evaluate(args => window.passage(...args), [z,angle,tilt])
+    await frames()
+    assert.ok(await page.evaluate(() => window.renderStats.render.triangles > 5000), name)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,name+'.jpg')})
+  }
   await view('Board the engine', 'distance', 0, 0)
+  await page.evaluate(() => window.doorState('boarding', 1))
+  await frames()
+  assert.equal(await page.evaluate(() => window.monitorVisible()), false)
+  assert.equal(await page.textContent('#tool-coal'), 'Scoop coal')
+  await tap('tool-coal')
+  await page.evaluate(() => window.advanceFrames(44))
+  assert.equal(await page.textContent('#tool-coal'), 'Fire boiler')
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Shovel.jpg') })
+  // Throw by tapping the firehole itself, with the camera at the driving position.
+  await page.touchscreen.tap(590, 406)
+  await page.evaluate(() => window.advanceFrames(9))
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Firing.jpg') })
+  await page.evaluate(() => window.advanceFrames(34))
+  assert.equal(await page.textContent('#tool-coal'), 'Scoop coal')
   for (const key of ['Space', 'f']) {
     await page.evaluate(() => window.footplate())
     await frames()
     await page.keyboard.press(key)
     await page.waitForSelector('#rail-hud[data-mode=drive]')
     await tap('tool-cameras')
+    if (key === 'Space') {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await frames()
+      const last = await page.locator('#tool-angle15').boundingBox()
+      assert.ok(last.y + last.height <= 390, 'Drawbar camera fits landscape phones')
+      await page.setViewportSize({ width: 1152, height: 648 })
+    }
     await tap('tool-angle8')
     await page.waitForSelector('#tool-cameras[aria-label*="Cab crew"]')
     if (key === 'f') {
-      await page.evaluate(async () => {
-        for (let i = 0; i < 29; i++) {
-          window.stepTime = 0.05
-          await new Promise(requestAnimationFrame)
-        }
-      })
+      await page.evaluate(() => window.advanceFrames(29))
       if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Crew.jpg') })
     }
   }

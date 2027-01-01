@@ -4,7 +4,7 @@ import { inspectorKit } from './rail-kit'
 import { createCompanion, createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, saloonZ, seats, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, footplatePose, level, onPlatform, passageStep, passageX, rear, saloonZ, seats, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
 export type Pose = [number, number, number, Role, string | false]
@@ -159,6 +159,11 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     else if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
     else if (role === 'drive') target.set(0, 0.48, -2.74)
     else target.set(x, 0.4 + rise, onPlatform({ x }) ? (train[1].scale.z > 1 ? saloonZ(z) : z) : z - doorZ(z))
+    if (!index && parent === train[0] && role === 'walk' && train[0].userData.footplate) {
+      const local = footplatePose(x, z)
+      target.x = local.x
+      target.y += local.rise
+    }
     rex?.(parent, target, showPet && role === 'walk', !indoor && !onPlatform({ x }), dt, time)
     if (!show) { previous = ''; return }
     if (role === 'walk') target.y += jump

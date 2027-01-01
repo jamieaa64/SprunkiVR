@@ -65,7 +65,9 @@ export function doorMonitor(train: T.Group[], pack: Parts['pack']) {
       angry = trip.stage === 'running' && elapsed < 3 && !trip.detached
       protest.visible = angry
       unit.scale.setScalar(angry ? 1.42 : 1)
-      if (detailed) unit.position.set(-1.37, 1.53, -2.72)
+      // Only the short missed-stop reaction interrupts the open steam cab.
+      unit.rotation.y = detailed ? -0.34 : 0
+      if (detailed) unit.position.set(-0.34, 1.57, -1.32)
       else unit.position.set(-0.4, angry ? 1.51 : 1.43, -3.51)
       if (angry) {
         const phase = elapsed * 4
@@ -82,7 +84,7 @@ export function doorMonitor(train: T.Group[], pack: Parts['pack']) {
         return bang
       }
       const watching = trip.door > 0 || trip.stage === 'opening' || trip.stage === 'reopening'
-      if (!active || (!watching && !unit.visible)) {
+      if (detailed || !active || (!watching && !unit.visible)) {
         unit.visible = false
         hideAt = 0
         return

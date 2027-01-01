@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, vec } from './common'
 import { depotScale } from './rail-car'
 import { branchX, skyX, outingX, type service } from './valley.mjs'
-import { depth, level, rear, saloonZ, seats, type startWalk } from './rail-walk.mjs'
+import { depth, footplatePose, level, rear, saloonZ, seats, type startWalk } from './rail-walk.mjs'
 import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
@@ -49,7 +49,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       const tilt = vr ? 0 : pitch
       const long = options.detailed && count > 3
       let fov = 76
-      const anchor = vehicles[Math.min(count - 1, view === 11 ? 1 : view >= 7 || options.detailed && view === 3 ? 0 : view >= 2 && view <= 4 ? 1 : coach)]
+      const anchor = vehicles[Math.min(count - 1, view === 11 || view === 14 && count > 2 ? 1 : view >= 7 || options.detailed && view === 3 ? 0 : view >= 2 && view <= 4 ? 1 : coach)]
       let rotation = view === 5 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
       offset.copy(anchor.position)
       if (corridor) {
@@ -68,7 +68,13 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         fov = aspect < 1 ? 93 : 74
       } else if (!view || view === 1) {
         let dir = angle, down = tilt
-        if (view === 1) {
+        if (view === 1 && mode === 'drive' && options.detailed) {
+          // Lean out beside the spectacle plate to see along the boiler.
+          eye.set(-1.27, 1.87, -1.88)
+          dir += 0.04
+          down += 0.16
+          fov = 77
+        } else if (view === 1) {
           eye.set(0.73, 1.34, -0.47)
           dir += 2.21
           down += 0.22
@@ -87,15 +93,17 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
             rotation = headingAt(s)
           }
           const rise = hall ? depth * (Number(underground) - level(walker.z)) : 0
-          eye.set(walker.x, 1.42 + rise, 0)
+          if (options.detailed && walker.z < 5 && walker.x <= 0.73) {
+            const at = footplatePose(walker.x, walker.z)
+            eye.set(at.x, 1.42 + at.rise, 0)
+          } else eye.set(walker.x, 1.42 + rise, 0)
           fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
         } else if (mode === 'drive') {
           if (options.detailed) {
-            // Lean out beside the spectacle plate to see along the boiler.
-            eye.set(-1.27, 1.87, -1.88)
-            dir += 0.04
-            down += 0.16
-            fov = 77
+            eye.set(-0.64, 1.74, -0.48)
+            dir += 0.34
+            down += 0.14
+            fov = clamp(2 * Math.atan(0.91 / aspect) * 180 / Math.PI, 73, 108)
           } else if (options.mainline) {
             eye.set(-0.43, 2.04, -2.55)
             dir += 0.08
@@ -138,6 +146,16 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
             eye.set(-5.73, 1.75, -4.2)
             look.set(0, 1.13, 5.8)
             fov = 49
+          } else if (view === 13 || view === 14) {
+            const z = view === 13 || count < 3 ? (long ? 4.57 : 4.505) : 4.525 * anchor.scale.z
+            // Look under the buffer heads to see the two knuckles engage.
+            eye.set(-0.69, 0.014, z - 0.051)
+            look.set(0, 0.162, z)
+            fov = 48
+          } else if (view === 15) {
+            eye.set(-2.24, 0.19, -0.97)
+            look.set(0, 0.163, -0.32)
+            fov = 40
           } else {
             eye.set(-2.54, 1.91, -13.41)
             look.set(0, 1.34, -8.9)
@@ -173,7 +191,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         }
         direction.copy(eye).sub(look)
         const bearing = Math.atan2(direction.x, direction.z) + angle
-        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, 0.02, 1.48)
+        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, view === 13 || view === 14 ? -0.42 : 0.02, 1.48)
         eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
       }
       eye.applyAxisAngle(up, rotation).add(offset)

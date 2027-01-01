@@ -36,8 +36,16 @@ function door(parent: T.Group, style: string, side: number) {
   const panel = group(parent, 1.084)
   if (style === 'electric') return commuterDoors(panel, side)
   const tint = doorColours[style]
-  if (style === 'teak' || style === 'pacific') {
-    const trim = style === 'teak' ? '#bb8646' : '#9b8a4e'
+  if (style === 'pacific') {
+    // Half-height cab gates give a clear sightline over the footplate.
+    box(panel, '#244c3a', 0, 0.947, 0, 0.033, 0.482, 0.647)
+    for (const y of [0.755, 1.14]) box(panel, '#9c8554', 0.018, y, 0, 0.008, 0.009, 0.54)
+    for (const end of sides) box(panel, '#9c8554', 0.018, 0.947, end * 0.27, 0.008, 0.39, 0.009)
+    box(panel, '#c39045', 0, 1.206, 0, 0.055, 0.032, 0.644)
+    return panel
+  }
+  if (style === 'teak') {
+    const trim = '#bb8646'
     box(panel, tint, 0, 0.714, 0, 0.055, 0.68, 0.65)
     box(panel, tint, 0, 1.855, 0, 0.055, 0.387, 0.65)
     for (const edge of sides) {
@@ -86,15 +94,6 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   switch (style) {
     // The detailed Pacific has its own animated body, axles and teak coaches.
     case 'pacific':
-      if (last) box(shell, '#623717', 0, 1.41, 3.954, 2.05, 1.51, 0.07)
-      if (lead) {
-        box(shell, ink, 0, 0.34, -0.24, 2.05, 0.12, 2.12)
-        box(shell, '#513b2f', 0, 0.49, -0.83, 1.96, 0.18, 0.43)
-        for (const side of sides) {
-          box(shell, '#23633b', side * 1.012, 2.09, 0, 0.09, 0.11, 1.45)
-          for (const end of sides) box(shell, '#23633b', side * 1.012, 1.25, end * 0.69, 0.08, 1.76, 0.08)
-        }
-      }
       break
     case 'swift':
       if (lead) mainline(car, frame)
@@ -122,11 +121,14 @@ function vehicle(style: string, index: number, stars: number, through = false) {
     fixed.position.set(-1.055, 0, -s * 0.326)
   }
   const glassFloor = style === 'mono' && !lead && !last
-  if (!glassFloor && !(lead && style === 'pacific')) {
+  if (!glassFloor && style !== 'pacific') {
     box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
     box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
   }
-  if (stars && !(lead && steamPowered(style))) {
+  if (style === 'pacific') {
+    if (!lead && stars) for (const side of sides)
+      box(paint, gold, side * 1.039, 0.672, 0, 0.014, stars * 0.011, 8.51)
+  } else if (stars && !(lead && steamPowered(style))) {
     // A simple local railcar. Keep both gold player seats clear of the
     // four ticketed places in the two rows behind the doors.
     for (const s of sides) {
@@ -148,7 +150,7 @@ function vehicle(style: string, index: number, stars: number, through = false) {
       }
     }
     if (stars >= 4) box(shell, '#771439', 0, 0.414, 0, 0.562, 0.016, 7.96)
-  } else if (style !== 'pacific' || !lead) fittings(shell, style, lead, glassFloor)
+  } else fittings(shell, style, lead, glassFloor)
   bake(shell)
   bake(paint)
   const finish = new T.MeshLambertMaterial()
@@ -284,11 +286,11 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   bake(end)
   return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
     ledge.visible = style !== 'pacific'
-    connection.scale.z = lead && style === 'pacific' && cars > 3 ? 1.075 : 1
-    connection.visible = !preview && index < cars - 1
-    cap.visible = !last && (preview || index === cars - 1 && index < coaches.length - 1)
+    shell.visible = style !== 'pacific'
+    connection.visible = style !== 'pacific' && !preview && index < cars - 1
+    cap.visible = style !== 'pacific' && !last && (preview || index === cars - 1 && index < coaches.length - 1)
     const through = index === coaches.length - 1 && cars > coaches.length
-    end.visible = !through
+    end.visible = style !== 'pacific' && !through
     const key = style + stars + (through ? ':through' : '')
     // Build only the designs actually used during this visit. The depot
     // can browse the cabs without building unused coaches.
@@ -306,7 +308,14 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
     current.display?.(stop)
     current.finish.color.set(colour)
     current.lights.visible = lights
-    current.panels[1].position.z = 0.326 + door * 0.67
-    current.panels[0].position.z = -current.panels[1].position.z
+    for (const [i, panel] of current.panels.entries()) {
+      const side = i ? 1 : -1
+      if (style === 'pacific' && lead) {
+        const swing = door * 1.52
+        panel.rotation.y = side * swing
+        panel.position.x = 1.084 - 0.326 * Math.sin(swing)
+        panel.position.z = side * (0.652 - 0.326 * Math.cos(swing))
+      } else panel.position.z = side * (0.326 + door * 0.67)
+    }
   }
 }

@@ -7,6 +7,17 @@ export const spacing = 9.05
 // saloons start beyond the first gangway and have longer window bays.
 export const saloonLength = 1.5
 export const saloonZ = z => z + Math.max(0, z - spacing / 2) * (saloonLength - 1)
+// Ease the aisle across beside the water tank and back into the centred
+// gangway. Keep collision, input and network coordinates in logical metres.
+export function footplatePose(x, z) {
+  function ease(a, b) {
+    const t = Math.min(1, Math.max(0, (z - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  const side = ease(-0.27, 0.58) * (1 - ease(3.36, 4.18))
+  const rise = (0.24 + 0.063 * (1 - side)) * (1 - ease(3.21, 4.29))
+  return { x: x * (1 - 0.76 * side) + side * 0.493, rise }
+}
 export const rear = (coaches.length - 1) * spacing
 export const coachAt = z => Math.max(0, Math.min(longCoaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing

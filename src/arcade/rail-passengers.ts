@@ -11,7 +11,7 @@ import { actorId, origin, destination } from './rail-career.mjs'
 import { connection, labels, routes } from './rail-timetable.mjs'
 import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
-import { passengerLevel, spacing } from './rail-walk.mjs'
+import { passengerLevel, spacing, saloonZ } from './rail-walk.mjs'
 
 type Position = { x: number; z: number }
 type Rider = {
@@ -290,7 +290,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.z = z + coach * spacing
       actor.ticket = t === 1 || dash ? i : -1
       root.visible = !trip.detached || Math.abs(trip.offset) < 100
-      root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? actor.z + trip.offset : z)
+      root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? platformZ(actor.z) + trip.offset : z)
       root.rotation.z = stride * 0.05
       rider.seat = seat % 2
       if (dash && t === 0) sprint(root, transfer, time)
@@ -306,6 +306,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const rider of riders) if (!rider.root.visible) rider.actor.place = ''
   }
 
+  const platformZ = (z: number) => train[1].scale.z > 1 ? saloonZ(z) : z
   function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, inspector?: Position, now = time) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
@@ -334,7 +335,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         actor.x = riding ? (seat ? 0.54 : -0.54) : 2.25 + seat * 0.52
         const z = riding ? (extra ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
         actor.z = z + coach * spacing
-        root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : actor.z)
+        root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : platformZ(actor.z))
         root.rotation.z = 0
         continue
       }
@@ -376,7 +377,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.place = place
       actor.x = x
       actor.z = z + coach * spacing
-      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
+      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : platformZ(actor.z) + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
       actor.ticket = seated || dash || ((boarding || leaving) && t === 1) ? slot : -1
       if (dash && t === 0) sprint(root, transfer, time)
@@ -391,6 +392,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     chat(dt, actors)
     for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars, glance } of riders) {
       if (!root.visible) continue
+      root.scale.z = root.parent === world ? 1 : 1 / (root.parent?.scale.z ?? 1)
       const b = a.partner
       let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
       if (!a.place && stage === 'leaving') yaw = 1.65

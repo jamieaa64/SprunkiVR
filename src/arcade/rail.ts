@@ -333,7 +333,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const canChoose = () => trip.away < 0 && trip.split && trip.distance < fork
   const showTablet = () => mode === 'drive' && (view !== 0 || detailed()) && !activeMenu()
   const showFork = () => trip.forkAhead > 0 && driver() !== other
-  const cameraNames = () => (detailed() ? [...views, 'Firebox', 'Cab crew', 'Valve gear', 'Coal tender', 'Coaches', 'Smokebox'] : views).map((name, i) => i === 0 && mode === 'drive' ? 'Cab' : name)
+  const cameraNames = () => (detailed() ? [...views, 'Firebox', 'Cab crew', 'Valve gear', 'Coal tender', 'Coaches', 'Smokebox', 'Tender coupling', 'Coach coupling', 'Drawbar'] : views).map((name, i) => mode !== 'drive' ? name :
+    i === 0 ? 'Cab' : i === 1 && detailed() ? 'Look ahead' : name)
   const workshop = () => !!run && upgrade >= 0
   // Reuse delivered fares so a driver can retry the first trip after quitting.
   const firstTrip = () => run?.style === 8 && !run.total && trip.leg === 0 && trip.away < 0 && !ride
@@ -583,6 +584,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (mode === 'walk') list.push(turn)
     const order = serving() && dining?.button(walker.z)
     if (order) list.push(['buffet', order])
+    if (mode === 'drive' && detailed() && !view) list.push(['coal', detailedEngine?.coalLabel() ?? 'Scoop coal'])
     if (hall()) list.push(['platform', 'To train'])
     if (aboard()) {
       if (inspecting()) list.push(['inspector', 'Return inspector kit'])
@@ -817,6 +819,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     notch = next
   }
   function localKey(r: T.Ray, bounds?: T.Box3) {
+    if (mode === 'drive' && !view && detailed()) {
+      return !monitor.visible && detailedEngine?.hitFirehole(r, bounds) ? 'coal' : ''
+    }
     if (serving() && dining?.hit(r, walker.z, bounds)) return 'buffet'
     if (inspecting() && !ride && (desk.hit(r) || crowd.ticket(trip, coach(), r) >= 0)) {
       if (bounds) crowd.focus(r, bounds)
@@ -1396,6 +1401,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       key = localKey(aim)
       if (!key && greet()) return
       if (!key) key = view ? 'return' : mode === 'walk' ? 'context' : 'stand'
+    }
+    if (!menu && mode === 'drive' && !view && detailed() && key === 'coal') {
+      detailedEngine?.stoke()
+      return
     }
     if (!menu && serving() && dining && (key === 'buffet' || key === 'context' && dining.button(walker.z))) {
       const result = dining.use(walker.z)
@@ -2356,7 +2365,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const pacificModel = design[0] === 'pacific'
       if (pacificModel) detailedEngine ??= buildPacific(train, pack, pilot)
       if (view >= views.length && !detailed() && !shopping) change(mode)
-      cabs[0].footplate(pacificModel, mode === 'walk' && !view && !shopping)
+      cabs[0].footplate(pacificModel)
       const visibleDoor = doorPanels?.update(dt, trip.stage, trip.door) ?? trip.door
       for (let i = 0; i < train.length; i++) {
         const car = train[i]
@@ -2388,7 +2397,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const tick = reading && !paired ? 0 : dt
       steam.update(pacificModel ? '' : design[0], motionState.travel, motionState.speed, tick, shopping, inCab)
       const firing = detailedEngine?.update(pacificModel, tick, motionState.travel, motionState.speed,
-        trip.effort, shopping, view, lights || shopping, inCab || view === 7, paint ? paints[paint][1] : '#257044')
+        trip.effort, shopping, view, lights || shopping, inCab || view === 7, paint ? paints[paint][1] : '#257044',
+        cars(), mode === 'walk' && !outside() ? walker.z : -10, coach(),
+        paired && peer[3] === 'walk' && peer[0] <= insideEdge ? peer[1] : -10)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
       const entering = crowd.pilot(trip.automatic ? pilot : -1, dt, time, shopping || inCab || pacificModel)
       const opening = cabDoor || entering

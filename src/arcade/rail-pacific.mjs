@@ -2,6 +2,8 @@
 // Keep the source model in metres (+Z forward). Only the mounts below
 // convert it into Rail space. All animation runs on the game's clock.
 import * as T from 'three'
+import { skyReflection, groundShadows } from './rail-finish.mjs'
+import { railwayFittings, saloonEnd } from './rail-teak.mjs'
 import { PI, TAU, lerp, clamp, sst, rng, noise, hash, fbm, V, tex, merge, box, cyl, sph, tor } from './rail-study.mjs'
 
 export function buildPacific(train, pack, pilot) {
@@ -67,25 +69,7 @@ export function buildPacific(train, pack, pilot) {
   )
 
   /* ───────── materials ───────── */
-  // A small studio reflection gives the steel tyres, brass and enamel
-  // highlights without changing the lighting of any other Rail service.
-  const sky = tex(256, 128, (ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, 0, 0, h)
-    for (const [t, c] of [
-      [0, '#6d96b4'],
-      [0.28, '#d3eaff'],
-      [0.49, '#ffffff'],
-      [0.505, '#655f4d'],
-      [0.7, '#46413d'],
-      [1, '#22211e'],
-    ])
-      gradient.addColorStop(t, c)
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(120, 18, 30, 29)
-  })
-  sky.mapping = T.EquirectangularReflectionMapping
+  const sky = skyReflection()
   const M = (color, rough = 0.5, metal = 0, o = {}) =>
     new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal ? sky : null, ...o })
   const paint = (c, r = 0.24) =>
@@ -96,7 +80,7 @@ export function buildPacific(train, pack, pilot) {
       envMap: sky,
       clearcoat: 0.7,
       clearcoatRoughness: 0.14,
-      roughnessMap: null,
+      roughnessMap: tGrime,
     })
   const mt = {
     green: paint(0x257044),
@@ -127,7 +111,7 @@ export function buildPacific(train, pack, pilot) {
     gauge: M(0xf8f5e6, 0.4, 0, { emissive: 0x554d33, emissiveIntensity: 0.35 }),
     coal: M(0x141416, 0.36, 0.12, { flatShading: true }),
     wood: M(0xffffff, 0.85, 0, { map: tWood }),
-    cabin: M(0x53623c, 0.6),
+    cabin: M(0x223a32, 0.66, 0.12, { roughnessMap: tGrime }),
     floor: M(0x4b3a29, 0.9, 0, { map: tWood }),
     lamp: M(0xffffff, 0.3, 0, { emissive: 0xfff0c8, emissiveIntensity: 1.4 }),
     ash: M(0xa98a5c, 0.55),
@@ -785,6 +769,8 @@ export function buildPacific(train, pack, pilot) {
     }
   }
   /* cab */
+  const needles = [],
+    regulator = new T.Group()
   const CZ = -4.72,
     FY = 1.5,
     FHY = 2.08 // backhead plane, floor, firehole height
@@ -819,6 +805,19 @@ export function buildPacific(train, pack, pilot) {
           [h[3], h[0]],
         ])
           k.add(mt.brass, bar([s * (w + 0.002), a[1], a[0]], [s * (w + 0.002), b[1], b[0]], 0.011))
+      // Inside window runners, cornice and recessed panels on the cab sides.
+      k.add(mt.frame, box(0.086, 0.223, 1.94), [s * 1.327, 3.212, -5.545])
+      k.add(mt.wood, box(0.093, 0.064, 1.932), [s * 1.308, 3.094, -5.545])
+      for (const y of [2.489, 3.014]) {
+        k.add(mt.frame, box(0.056, 0.048, 1.19), [s * 1.302, y, -5.56])
+        k.add(mt.brass, box(0.013, 0.014, 1.216), [s * 1.269, y, -5.56])
+      }
+      for (const z of [-5.016, -5.56, -6.121]) k.add(mt.brass, box(0.061, 0.548, 0.027), [s * 1.296, 2.751, z])
+      for (const y of [1.581, 2.357]) {
+        k.add(mt.black, box(0.034, 0.031, 1.45), [s * 1.313, y, -5.458])
+        for (let j = 0; j < 8; j++) k.add(mt.iron, cyl(0.016, 0.016, 0.039, 6), [s * 1.282, y, -4.844 - j * 0.178], X)
+      }
+      for (const z of [-4.741, -5.322, -6.176]) k.add(mt.black, box(0.034, 0.811, 0.032), [s * 1.31, 1.97, z])
       k.add(mt.steel, bar([s * (w + 0.03), 1.55, -6.35], [s * (w + 0.03), 2.7, -6.38], 0.016))
       k.add(mt.glass, box(0.12, 0.42, 0.012), [s * (w + 0.07), 2.75, -5.55])
       const L = [
@@ -853,7 +852,7 @@ export function buildPacific(train, pack, pilot) {
     k.add(mt.black, shell(roof(0.02), roof(0.02), -4.5, -6.85))
     {
       const g = shell(roof(0).reverse(), roof(0).reverse(), -4.5, -6.85)
-      k.add(mt.white, g)
+      k.add(mt.floor, g)
     }
     k.add(mt.black, box(0.9, 0.03, 0.7), [0, 3.965, -5.6])
     // cab front (spectacle plate) around the firebox
@@ -872,6 +871,17 @@ export function buildPacific(train, pack, pilot) {
     ]
     k.add(mt.green, ext(shape(o, [h, wn(1), wn(-1)]), 0.03), [0, 0, -4.64])
     k.add(mt.cabin, ext(shape(o, [h, wn(1), wn(-1)]), 0.006), [0, 0, -4.647])
+    for (const s of [1, -1]) {
+      const rim = wn(s)
+      for (let i = 0; i < rim.length; i++) {
+        const p = rim[i],
+          q = rim[(i + 1) % rim.length]
+        k.add(mt.brass, bar([...p, -4.665], [...q, -4.665], 0.018))
+      }
+      for (const y of [1.576, 2.86]) k.add(mt.iron, box(0.31, 0.037, 0.026), [s * 1.16, y, -4.664])
+      k.add(mt.copper, cyl(0.021, 0.021, 1.33, 10), [s * 1.193, 2.233, -4.694])
+      for (const y of [1.636, 2.24, 2.812]) k.add(mt.brass, cyl(0.036, 0.036, 0.074, 6), [s * 1.193, y, -4.694])
+    }
     // backhead with firehole
     const b = []
     for (let i = 0; i <= 24; i++) {
@@ -899,7 +909,15 @@ export function buildPacific(train, pack, pilot) {
     // floor, regulator, gauges, pipework
     k.add(mt.floor, box(2.6, 0.05, 1.95), [0, FY - 0.025, -5.6])
     k.add(mt.steel, cyl(0.05, 0.05, 0.1, 16), [0, 3.12, CZ - 0.08], Z)
-    k.add(mt.steel, box(1.5, 0.045, 0.03), [0.02, 3.12, CZ - 0.13], [0, 0, 0.06])
+    const handle = new Kit()
+    handle.add(mt.steel, box(1.5, 0.045, 0.03), [0.02, 0, 0])
+    for (const s of [1, -1]) {
+      handle.add(mt.brass, cyl(0.038, 0.038, 0.176, 12), [s * 0.72, 0, -0.079], Z)
+      handle.add(mt.wood, cyl(0.029, 0.031, 0.127, 12), [s * 0.72, 0, -0.112], Z)
+    }
+    handle.build(regulator)
+    regulator.position.set(0, 3.12, CZ - 0.13)
+    loco.add(regulator)
     k.add(mt.copper, cyl(0.02, 0.02, 0.16, 10), [0.74, 3.17, CZ - 0.18], Z)
     const G = [
       [0.0, 3.5, 0.1],
@@ -908,25 +926,51 @@ export function buildPacific(train, pack, pilot) {
       [0.5, 3.28, 0.07],
       [-0.52, 3.28, 0.075],
     ]
-    for (const [x, y, r] of G) {
+    const dials = [
+      ['BOILER', 250],
+      ['VACUUM', 30],
+      ['STEAM', 250],
+      ['MPH', 120],
+      ['CHEST', 250],
+    ]
+    for (const [index, [x, y, r]] of G.entries()) {
       k.add(mt.brass, cyl(r, r, 0.06, 28), [x, y, CZ - 0.08], Z)
       k.add(mt.gauge, cyl(r * 0.86, r * 0.86, 0.065, 28), [x, y, CZ - 0.08], Z)
-      const a = 0.6 + x
-      k.add(
-        mt.dark,
-        box(0.008, r * 0.8, 0.004),
-        [x + Math.sin(a) * r * 0.3, y + Math.cos(a) * r * 0.3, CZ - 0.115],
-        [0, 0, -a],
-      )
-      for (let i = 0; i < 9; i++) {
-        const t = lerp(-2.2, 2.2, i / 8)
-        k.add(
-          mt.dark,
-          box(0.005, 0.014, 0.003),
-          [x + Math.sin(t) * r * 0.72, y + Math.cos(t) * r * 0.72, CZ - 0.114],
-          [0, 0, -t],
-        )
-      }
+      const [name, limit] = dials[index]
+      const face = decal(r * 1.69, r * 1.69, 256, 256, (g) => {
+        g.translate(128, 128)
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.strokeStyle = '#342518'
+        g.beginPath()
+        g.arc(0, 0, 121, 0, TAU)
+        g.stroke()
+        for (let j = 0; j <= 50; j++) {
+          const t = lerp(-2.25, 2.25, j / 50)
+          g.save()
+          g.rotate(t)
+          g.fillStyle = j >= 45 ? '#c52e17' : '#241609'
+          g.fillRect(-2, -117, j % 10 ? 2.5 : 5, j % 10 ? 10 : 21)
+          g.restore()
+          if (j % 10 === 0) {
+            g.font = 'bold 22px Georgia'
+            g.fillStyle = '#191613'
+            g.fillText(Math.round((j * limit) / 50), Math.sin(t) * 78, -Math.cos(t) * 78)
+          }
+        }
+        g.font = 'bold 18px Georgia'
+        g.fillText(name, 0, 58)
+        g.font = 'bold 14px Georgia'
+        g.fillText('S 729', 0, 85)
+      })
+      face.rotation.y = PI
+      face.position.set(x, y, CZ - 0.114)
+      loco.add(face)
+      const needle = new T.Mesh(box(0.008, r * 0.9, 0.005).translate(0, r * 0.3, 0), mt.dark)
+      needle.position.set(x, y, CZ - 0.118)
+      loco.add(needle)
+      needles.push(needle)
+      k.add(mt.brass, cyl(0.011, 0.011, 0.012, 10), [x, y, CZ - 0.122], Z)
       k.add(
         mt.copper,
         pipe(
@@ -976,9 +1020,43 @@ export function buildPacific(train, pack, pilot) {
       for (const y of [2.45, 2.75]) k.add(mt.brass, cyl(0.045, 0.045, 0.05, 12), [s * 0.78, y, CZ - 0.16], Z)
       for (const y of [2.45, 2.75]) k.add(mt.red, tor(0.05, 0.01, 6, 16), [s * 0.78, y, CZ - 0.2])
     }
+    // Pipe unions, handwheel spokes, water glass guards and washout plugs.
+    for (const s of [1, -1]) {
+      for (const y of [2.45, 2.75]) {
+        for (let i = 0; i < 3; i++)
+          k.add(mt.red, box(0.099, 0.009, 0.009), [s * 0.78, y, CZ - 0.202], [0, 0, (i * PI) / 3])
+        k.add(mt.brass, cyl(0.016, 0.016, 0.045, 6), [s * 0.78, y, CZ - 0.205], Z)
+      }
+      for (const y of [1.66, 1.915, 2.21, 2.599, 2.871]) {
+        const x = s * (0.889 - (y - 1.66) * 0.121)
+        k.add(mt.brass, cyl(0.04, 0.04, 0.057, 6), [x, y, CZ - 0.124])
+        k.add(mt.iron, cyl(0.035, 0.035, 0.054, 6), [s * 0.598, y, CZ - 0.063], Z)
+      }
+      for (const d of [-1, 1]) k.add(mt.brass, cyl(0.007, 0.007, 0.365, 6), [s * 0.36 + 0.047 * d, 2.718, CZ - 0.121])
+      k.add(mt.copper, bar([s * 0.36, 2.538, CZ - 0.091], [s * 0.36, 2.362, CZ - 0.091], 0.015))
+      k.add(mt.brass, cyl(0.042, 0.042, 0.114, 6), [s * 0.36, 2.38, CZ - 0.111], Z)
+    }
+    for (let j = 0; j < 16; j++) {
+      const t = (TAU * j) / 16
+      k.add(mt.steel, cyl(0.011, 0.011, 0.016, 6), [Math.cos(t) * 0.29, FHY + Math.sin(t) * 0.211, CZ - 0.083], Z)
+    }
     // screw reverser and brake on the driver's side, seats
     k.add(mt.iron, box(0.16, 0.75, 0.2), [0.92, 1.85, -5.0])
     k.add(mt.steel, tor(0.13, 0.013, 8, 24), [0.92, 2.3, -5.06], [0.9, 0, 0])
+    for (let i = 0; i < 3; i++) {
+      const a = (i * PI) / 3,
+        dx = 0.13 * Math.cos(a),
+        dy = 0.13 * Math.sin(a)
+      k.add(
+        mt.steel,
+        bar(
+          [0.92 - dx, 2.3 - 0.622 * dy, -5.06 - 0.783 * dy],
+          [0.92 + dx, 2.3 + 0.622 * dy, -5.06 + 0.783 * dy],
+          0.009,
+        ),
+      )
+    }
+    k.add(mt.brass, cyl(0.025, 0.025, 0.113, 8), [1.05, 2.35, -5.109], [0.9, 0, 0])
     k.add(mt.brass, cyl(0.03, 0.03, 0.5, 10), [0.72, 2.45, CZ - 0.2], X)
     k.add(mt.brass, box(0.03, 0.18, 0.03), [0.6, 2.52, CZ - 0.24])
     for (const s of [1, -1]) {
@@ -1064,6 +1142,13 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       ),
     )
     k.add(mt.steel, cyl(0.015, 0.015, 0.2, 8), [0.5, 0.05, -0.06], Z)
+    for (const s of [1, -1]) {
+      k.add(mt.iron, box(0.392, 0.024, 0.026), [0.289, s * 0.112, 0.032])
+      for (const x of [0.135, 0.442]) k.add(mt.steel, cyl(0.014, 0.014, 0.036, 6), [x, s * 0.112, 0.046], Z)
+    }
+    k.add(mt.iron, cyl(0.028, 0.028, 0.299, 12), [0, 0, 0])
+    k.add(mt.black, bar([0.476, 0, 0.04], [0.63, 0, 0.102], 0.021))
+    k.add(mt.brass, cyl(0.016, 0.016, 0.142, 10), [0.617, 0, 0.105])
     k.build(doorL)
     doorL.position.set(-0.31, FHY, CZ - 0.12)
     loco.add(doorL)
@@ -1265,8 +1350,8 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         k.add(mt.iron, box(0.05, 0.2, 0.04), [s * 1.09, 1.1, c - 0.5])
       }
     }
-    k.add(mt.black, box(2.66, 0.06, 7.05), [0, 1.38, z(-10.1)])
-    k.add(mt.frame, box(1.7, 0.5, 6.4), [0, 1.1, z(-10.3)])
+    k.add(mt.black, box(2.66, 0.06, 7.05), [0, 1.29, z(-10.1)])
+    k.add(mt.frame, box(1.7, 0.5, 6.4), [0, 1.01, z(-10.3)])
     // tank body with turned-in top
     const prof = [
       [W, 1.41],
@@ -1293,10 +1378,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         false,
       ),
     )
-    for (const s of [-1, 1]) {
-      k.add(mt.cabin, box(0.62, 2.08, 6.06), [s * 1.01, 2.06, z(-10.53)])
-      for (const y of [1.16, 2.76]) k.add(mt.brass, box(0.045, 0.04, 6.12), [s * 0.68, y, z(-10.53)])
-    }
     k.add(
       mt.black,
       ext(
@@ -1338,8 +1419,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       k.add(mt.black, box(0.2, 0.025, 0.32), [s * 1.2, 0.55, z(-6.95)])
       k.add(mt.black, box(0.2, 0.025, 0.32), [s * 1.2, 0.95, z(-6.95)])
       k.add(mt.black, box(0.02, 0.9, 0.34), [s * 1.1, 0.95, z(-6.95)])
-      k.add(mt.black, cyl(0.12, 0.15, 0.3, 18), [s * 0.876, 1.06, z(-13.77)], Z)
-      k.add(mt.steel, cyl(0.23, 0.23, 0.03, 24), [s * 0.876, 1.06, z(-14.03)], Z)
     }
     k.add(mt.red, box(2.5, 0.4, 0.05), [0, 1.1, z(-13.62)])
     k.add(mt.floor, box(2.6, 0.05, 1.15), [0, FY - 0.025, z(-6.98)])
@@ -1350,7 +1429,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     k.add(mt.black, cyl(0.28, 0.28, 0.14, 24), [0.45, 3.34, z(-12.6)])
     k.add(mt.black, box(0.7, 0.1, 1.8), [-0.75, 3.32, z(-12.5)])
     k.add(mt.black, box(2.1, 0.42, 0.03), [0, 3.42, z(-11.65)])
-    // corridor connection
     k.build(tender)
     // coal: heap plus a run of loose lumps down onto the shovelling plate
     const heap = (x, zz) =>
@@ -1393,10 +1471,10 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         zz = -11.6 + r() * 4.05
         y = heap(x, zz) + 0.01
       } else {
-        x = 0.98 + (r() * 2 - 1) * 0.25
+        x = 0.414 + (r() * 2 - 1) * 0.37
         const t = r()
-        zz = -7.45 + t * 0.2
-        y = 1.8 + (1 - t) * 0.42 * r()
+        zz = -7.02 + t * 0.83
+        y = 1.81 + (1 - t) * 0.32 * r()
         s *= 0.8
       }
       m4.compose(V(x, y, z(zz)), q0.setFromEuler(e0.set(r() * 6, r() * 6, r() * 6)), V(s, s, s))
@@ -1506,6 +1584,12 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     coalFly.push({ o, v: V(), l: 0 })
   }
   let whistling = 0
+  // Hold the loaded blade in front of the firehole until the second press.
+  const loadedAt = 1.88
+  const fireTarget = new T.Box3(V(-0.28, 0.966, -2.132), V(0.28, 1.365, -1.876))
+  const firehole = new T.Box3()
+  let manual = false,
+    target = 0
   function crewStep(dt, time) {
     const c = crew,
       pt = c.t
@@ -1516,7 +1600,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         c.n = 0
       }
     } else {
-      c.t += dt
+      c.t = manual ? Math.min(target, c.t + dt) : c.t + dt
       const cross = (x) => pt < x && c.t >= x
       if (cross(0.3)) c.ev.push('scoop')
       if (cross(1.35)) c.ev.push('door')
@@ -1533,7 +1617,8 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       if (cross(2.9)) c.ev.push('shut')
       if (c.t >= 3.7) {
         c.t = 0
-        if (++c.n >= 7) c.rest = 11
+        if (manual) target = 0
+        else if (++c.n >= 7) c.rest = 11
       }
     }
     for (const f of coalFly)
@@ -1553,8 +1638,17 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     let H, Bl
     const r = c.rest > 0 ? sst(0, 1, c.rest) * sst(11, 10, c.rest) : 0
     const k = key(c.rest > 0 ? 0 : c.t)
-    Bl = V(k[0], k[1], k[2])
-    H = V(k[3], k[4], k[5])
+    // Reach the shovelling plate at the front of the bunker on the scoop.
+    const reach = sst(-6.2, -7.42, k[2])
+    Bl = V(k[0] + reach * 0.24, k[1], k[2] - reach * 0.64)
+    H = V(k[3], k[4], k[5] - reach * 0.64)
+    if (manual) {
+      // Lower the grip towards the driver's hands while keeping the blade
+      // on the same arc from bunker to firehole.
+      H.x += 0.23
+      H.y -= 0.33
+      H.sub(Bl).setLength(0.92).add(Bl)
+    }
     const hip = V(k[6] - 0.75 + sway, FY + 0.93 - k[9] * 0.22, k[7])
     let yaw = k[8],
       lean = k[9]
@@ -1589,7 +1683,10 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       roll: -lk * 0.42,
       hands: [
         V(1.33, 2.52, -5.42).lerp(V(0.92, 2.38, -5.1), (1 - lk) * 0.8),
-        V(0.74, 3.12, CZ - 0.24).lerp(V(0.62, 3.3, -5.2), wh),
+        V(0.72 * Math.cos(regulator.rotation.z), 3.12 + 0.72 * Math.sin(regulator.rotation.z), CZ - 0.29).lerp(
+          V(0.62, 3.3, -5.2),
+          wh,
+        ),
       ],
       hy: lk * 0.12 - 2.51 * (1 - lk),
     })
@@ -1644,7 +1741,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       g.fillText('1', w * 0.12, 1.5 * sy * 1.24)
       g.fillText('1', w * 0.88, 1.5 * sy * 1.24)
 
-      g.clearRect((CL / 2 - 1.54) * sx, 0, 3.08 * sx, h)
+      g.clearRect((CL / 2 - 1.415) * sx, 0, 2.83 * sx, h)
       for (const [c, ww] of win) {
         if (Math.abs(c) < 1.6) continue
         const x = (c + CL / 2 - ww / 2) * sx,
@@ -1666,10 +1763,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       k.add(mt.iron, bar([s * 1.1, 0.98, 4.6], [s * 1.1, 0.5, 2.2], 0.025))
       k.add(mt.iron, bar([s * 1.1, 0.5, 2.2], [s * 1.1, 0.5, -2.2], 0.025))
       k.add(mt.iron, bar([s * 1.1, 0.5, -2.2], [s * 1.1, 0.98, -4.6], 0.025))
-      for (const e of [1, -1]) {
-        k.add(mt.black, cyl(0.1, 0.13, 0.35, 14), [s * 0.876, 1.06, e * (h2 + 0.1)], Z)
-        k.add(mt.steel, cyl(0.22, 0.22, 0.03, 20), [s * 0.876, 1.06, e * (h2 + 0.3)], Z)
-      }
     }
     const rf = (e, o = 0) => {
       const p = []
@@ -1702,7 +1795,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       ),
     )
     for (let i = 0; i < 8; i++) k.add(mt.roof, cyl(0.1, 0.13, 0.1, 12), [0, 3.95, (i - 3.5) * 2.12])
-    k.add(mt.black, box(2.5, 0.1, CL), [0, 1.18, 0])
+    k.add(mt.black, box(2.5, 0.1, CL), [0, 0.986, 0])
     k.add(mt.black, box(0.9, 0.45, 1.6), [0.5, 0.75, 0.4])
     k.add(mt.black, cyl(0.25, 0.25, 1.4, 16), [-0.6, 0.75, -0.6], Z)
     const body = k.build(new T.Group())
@@ -1757,15 +1850,17 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   loco.rotation.y = tender.rotation.y = PI
   loco.scale.set(0.76, 0.665, 0.665)
   loco.position.set(0, -0.22, -5.22)
-  tender.scale.set(0.767, 0.665, 0.521)
-  tender.position.set(0, -0.22, 2.25)
+  tender.scale.set(0.767, 0.665, 0.59)
+  tender.position.set(0, -0.22, 2.3)
   for (const [i, car] of coaches.entries()) {
     train[i + 1].add(car)
     car.scale.set(0.746, 0.567, 8 / CL)
-    car.children[0].scale.y = 1.29
+    car.children[0].scale.set(1, 1.29, saloonEnd / 4)
     car.children[0].position.y = -0.424
     car.position.y = -0.22
   }
+  const fittings = railwayFittings(Kit, train, engine, sky)
+  const shadows = groundShadows(train)
   const plume = Array.from({ length: 46 }, () => {
     const m = new T.SpriteMaterial({ map: tPuff, transparent: true, depthWrite: false })
     const cloud = new T.Sprite(m)
@@ -1778,13 +1873,32 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     seconds = 0,
     wheelTravel = 0
   return {
+    hitFirehole(ray, bounds) {
+      firehole.copy(fireTarget).applyMatrix4(train[0].matrix)
+      if (!ray.intersectsBox(firehole)) return false
+      bounds?.copy(firehole)
+      return true
+    },
+    coalLabel() {
+      return target === loadedAt ? 'Fire boiler' : target ? 'Firing…' : 'Scoop coal'
+    },
+    stoke() {
+      if (manual) target = target ? 3.7 : loadedAt
+    },
     whistle() {
       whistling = 0.55
       timer = 0
     },
-    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel) {
+    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ) {
+      fittings(active, count, walkZ, focus, preview, view, lights, otherZ)
+      shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active
+      const takingOver = active && hideDriver && view === 0
+      if (manual !== takingOver) {
+        manual = takingOver
+        target = crew.t = crew.rest = crew.n = 0
+      }
       if (!active) return []
       mt.green.color.set(enamel)
       seconds += dt
@@ -1792,12 +1906,26 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       const th = wheelTravel / (DR * 0.665)
       cutoff = 0.23 + 0.55 * Math.max(0, effort)
       motion(th)
+      // Regulator travel and instrument movements follow the simulated
+      // controls. Gauge sweep is illustrative, not a pressure simulation.
+      regulator.rotation.z = 0.06 - 0.35 * Math.max(0, effort)
+      const swings = [
+        0.92 - 0.24 * effort + 0.06 * crew.fired,
+        0.9 - 2.6 * Math.max(0, -effort),
+        1.6 * effort,
+        -1.95 + 0.137 * speed,
+        0.76 + 0.16 * crew.fired,
+      ]
+      needles.forEach((n, i) => {
+        n.rotation.z = lerp(n.rotation.z, swings[i], 1 - Math.exp(-dt * 7))
+      })
       small[0].rotation.x = small[1].rotation.x = (th * DR) / 0.4825
       small[2].rotation.x = (th * DR) / 0.559
       for (const a of tAx) a.rotation.x = (th * DR) / 0.635
       for (const car of coaches) for (const wheel of car.userData.w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
       driver.g.visible = !hideDriver
-      fireman.g.visible = view !== 7
+      fireman.g.visible = view !== 7 && !manual
+      shovel.visible = !manual || target > 0
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
       crew.ev.length = 0
       crewStep(dt, seconds)

@@ -102,7 +102,6 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   const instruments = group(booth)
   const update = coach === 0 ? driver(booth, instruments, art, target) : undefined
   bake(instruments)
-  const nameplate = !coach ? sign(train, 'DRIVE', 0, 1.82, -0.84, 0.46, 0.118, '#331e12', '#ffdf87') : undefined
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
   return {
@@ -132,11 +131,13 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
       return ray.intersectPlane(plane, hit) ? Math.round(clamp((hit.y - neutral) / step, -2, 3)) : undefined
     },
     nextCoach, update, kit, signal,
-    footplate(active: boolean, boarding: boolean) {
-      footplate = active
+    footplate(active: boolean) {
+      train.userData.footplate = footplate = active
       booth.visible = !active
-      if (nameplate) nameplate.visible = active && boarding
-      if (kit) kit.position.set(0.72, active ? 1.69 : 1.48, active ? -0.98 : -2.05)
+      if (kit) {
+        kit.scale.setScalar(active ? 0.56 : 1)
+        kit.position.set(0.72, active ? 1.69 : 1.48, active ? -0.98 : -2.05)
+      }
     },
   }
 }

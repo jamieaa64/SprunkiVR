@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { atDoor, coachAt, coaches, footplatePose, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
@@ -302,4 +302,18 @@ test('all eight long-distance cars line up on straight platforms and have a cont
   walk(p, 2, 0, true, false, false, 8)
   assert.ok(onPlatform(p))
   assert.ok(!walkable(0, p.z, true, false, false, 3))
+})
+
+test('the Pacific side passage clears the bunker and returns to the gangway without a camera jump', () => {
+  for (const x of [-0.25, 0, 0.25]) {
+    let prior = footplatePose(x, -0.36)
+    for (let i = -35; i <= 455; i++) {
+      const z = i / 100, pose = footplatePose(x, z)
+      if (z >= 0.6 && z <= 3.35) assert.ok(pose.x > 0.26 && pose.x < 0.76)
+      assert.ok(Math.hypot(pose.x - prior.x, pose.rise - prior.rise) < 0.018)
+      prior = pose
+    }
+    assert.equal(prior.x, x)
+    assert.equal(prior.rise, 0)
+  }
 })
