@@ -6,6 +6,8 @@ import { steamPowered, specification, perMph, stopDistance, metres } from './rai
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  graphics: 'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M15 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+  screen: 'M2 4h20v13H2zM12 17v4M7 21h10',
   output: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
   vr: 'M5 5h14q3 0 3 4v7q0 3-3 3h-2l-3-3h-4l-3 3H5q-3 0-3-3V9q0-4 3-4ZM7 11h1m8 0h1',
   games: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
@@ -95,6 +97,8 @@ export const glyph: Record<string, string> = {
 const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'screenHigh' || key === 'screenLow') return 'screen'
+  if (key === 'vrHigh' || key === 'vrLow') return 'vr'
   if (key === 'emotes') return 'wave'
   if (key === 'guidePrev') return 'previous'
   if (key === 'guideNext') return 'next'
@@ -480,7 +484,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           write(paint, store.paintName() + ownership(store.paintCost()))
         }
       }
-      const expanded = menu === 'options' || menu === 'cheats' || menu === 'guide'
+      const expanded = menu === 'options' || menu === 'graphics' || menu === 'cheats' || menu === 'guide'
       if (settings.getAttribute('aria-expanded') !== String(expanded)) {
         settings.setAttribute('aria-expanded', String(expanded))
         settings.title = expanded ? 'Close Rail settings' : 'Rail settings'

@@ -48,13 +48,14 @@ export function groundBatch(parent: T.Group, capacity: number) {
   templates.visible = false
   parent.add(mesh, templates)
   const matrix = new T.Matrix4()
-  let from = -1, to = -1, branch = false, dirty = false
+  let from = -1, to = -1, branch = false, reduced = false, dirty = false
   return {
     // Positions are relative to the origin of the leg. Only a different
-    // station pair or branch needs new instance data, never the camera.
-    begin(distance: number, station: number, next: number, split = false) {
+    // station pair, detail setting or branch needs new instance data, never the camera.
+    begin(distance: number, station: number, next: number, low: boolean, split = false) {
       mesh.position.z = distance
-      dirty = station !== from || next !== to || split !== branch
+      dirty = station !== from || next !== to || split !== branch || low !== reduced
+      reduced = low
       from = station
       to = next
       branch = split
@@ -77,6 +78,8 @@ export function groundBatch(parent: T.Group, capacity: number) {
         full.geometry = near.geometry
         simple.geometry = far.geometry
       }
+      // Switch to the existing simplified skyline closer to the train on Low.
+      lod.levels[1].distance = reduced ? 52 : 89
       const { x, z } = section.position
       for (const { position, size, colour } of tile.slabs) {
         matrix.makeScale(size.x, size.y, size.z).setPosition(x + position.x, position.y, z + position.z - start)

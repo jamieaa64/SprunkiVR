@@ -64,6 +64,27 @@ export function country(world, coast) {
       g.stroke()
     }
   })
+  // Small groups of oxeye daisies and poppies grow in the grass along
+  // the fence line. A separate seed keeps the tree positions identical.
+  const flowers = tex(192, 128, (g, w, h) => {
+    const r = rng(911)
+    for (let i = 0; i < 16; i++) {
+      const x = 9 + r() * (w - 18), y = 12 + r() * 76
+      g.strokeStyle = i % 2 ? '#657433' : '#9bae40'
+      g.lineWidth = 2
+      g.beginPath()
+      g.moveTo(x + (r() - 0.5) * 37, h)
+      g.quadraticCurveTo(x - 9, h - 22, x, y)
+      g.stroke()
+      const poppy = i % 4 === 0
+      g.fillStyle = poppy ? '#ec4225' : '#fff9d8'
+      g.beginPath()
+      g.ellipse(x, y, poppy ? 8 : 6, poppy ? 6 : 4, r() - 0.5, 0, TAU)
+      g.fill()
+      g.fillStyle = poppy ? '#492014' : '#ffb719'
+      g.fillRect(x - 2, y - 2, 4, 4)
+    }
+  })
   const cards = (n, f, seed) => {
     const r = rng(seed),
       l = []
@@ -146,6 +167,7 @@ export function country(world, coast) {
     sunC: { value: new T.Color() },
     t: { value: 0 },
     night: { value: 0 },
+    low: { value: false },
     cl: { value: new T.Color() },
   }
   const skyM = new T.ShaderMaterial({
@@ -154,9 +176,9 @@ export function country(world, coast) {
     fog: false,
     uniforms: skyU,
     vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
-    fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,sunC,cl;uniform float t,night;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.07+3.1;a*=.5;}return s;}
+    fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,sunC,cl;uniform float t,night;uniform bool low;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){if(low && i==3)break;s+=a*n(p);p=p*2.07+3.1;a*=.5;}return s;}
  void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.48));float s=max(dot(v,normalize(sun)),0.);c+=sunC*(pow(s,900.)*14.+pow(s,24.)*.22+pow(s,5.)*.1);
-  if(v.y>.015){vec2 q=v.xz/(v.y+.12)*1.15+vec2(t*.004,t*.002);float a=fb(q),b=fb(q+normalize(sun).xz*.12);float k=smoothstep(.5,.78,a)*smoothstep(.015,.2,v.y);c=mix(c,cl*(.72+clamp((a-b)*3.,-.25,.5))+sunC*pow(s,8.)*.15,k*.88);
+  if(v.y>.015){vec2 q=v.xz/(v.y+.12)*1.15+vec2(t*.004,t*.002);float a=fb(q),b=low ? a : fb(q+normalize(sun).xz*.12);float k=smoothstep(.5,.78,a)*smoothstep(.015,.2,v.y);c=mix(c,cl*(.72+clamp((a-b)*3.,-.25,.5))+sunC*pow(s,8.)*.15,k*.88);
    vec3 g=floor(v*260.);float st=step(.9975,fract(sin(dot(g,vec3(12.9,78.2,37.7)))*43758.5));c+=night*st*(1.-k)*.7;}
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
@@ -226,6 +248,7 @@ export function country(world, coast) {
   const hedge = batch(gBush, 24, 0x577632, tLeaf),
     trunk = batch(gTrunk, 24, 0x52351e)
   const grass = batch(gTuft, 100, 0x91a944, tTuft)
+  const blooms = batch(gTuft, 32, 0xffffff, flowers)
   // Broad, dappled shadows under each crown, submitted together. Keep the
   // trees and their shadows on the same strip as the origin advances.
   const shadeMap = tex(128, 128, (ctx) => {
@@ -254,14 +277,24 @@ export function country(world, coast) {
   let previous
   return {
     surface,
-    begin(distance, first, leg, time) {
+    begin(distance, first, leg, time, low) {
       strip.position.z = distance
       clock.value = skyU.t.value = time
-      tide(distance)
+      tide(distance, low)
       hills(distance)
       const key = first + '-' + leg
-      if (previous === key) return false
+      if (previous === key && skyU.low.value === low) return false
       previous = key
+      if (skyU.low.value !== low) {
+        skyU.low.value = low
+        // Each crown is a seeded sequence of leaf cards. Submit a shorter
+        // prefix on Low without replacing geometry or moving the trees.
+        for (const geo of [gOak, gElm, gBush]) {
+          const cards = geo.attributes.position.count / 6
+          geo.setDrawRange(0, 6 * (low ? Math.ceil(cards * 0.55) : cards))
+        }
+        grass.visible = blooms.visible = !low
+      }
       for (const mesh of strip.children) {
         mesh.count = 0
         mesh.instanceMatrix.needsUpdate = true
@@ -270,7 +303,7 @@ export function country(world, coast) {
     },
     plant(tile, variant, worldTile, distance) {
       if (variant === 3 || variant === 7) return
-      const rand = rng(worldTile + 237)
+      const rand = rng(worldTile + 237), verge = rng(worldTile + 695)
       base.copy(tile.matrix)
       base.elements[14] -= distance
       const add = (mesh) => mesh.setMatrixAt(mesh.count++, matrix.multiplyMatrices(base, dummy.matrix))
@@ -284,7 +317,19 @@ export function country(world, coast) {
         const sea = coast && side === 1
         for (let i = 0; i < 50; i++) {
           spot(side * (3.8 + rand() * 3.6) - 1.5, -0.62, rand() * 60 - 30, 0.75 + rand())
-          add(grass)
+          if (!skyU.low.value) add(grass)
+        }
+        if (!skyU.low.value) {
+          for (let patch = 0; patch < 4; patch++) {
+            const centre = verge() * 56 - 28
+            for (let i = 0; i < 4; i++) {
+              dummy.position.set(side * (5.2 + 2.2 * verge()) - 1.5, -0.61, centre + verge() * 3 - 1.5)
+              dummy.scale.setScalar(0.7 + verge() * 0.87)
+              dummy.rotation.y = verge() * TAU
+              dummy.updateMatrix()
+              add(blooms)
+            }
+          }
         }
         for (let i = 0; i < 12; i++) {
           if (!sea) {

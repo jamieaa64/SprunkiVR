@@ -10,7 +10,7 @@ import { valleyLine, cavernLine, metroLine, skyrailLine, type service } from './
 type Trip = ReturnType<typeof service>
 type Scene = {
   root: T.Group
-  update: (trip: Trip, cutaway: boolean, dt: number, time: number) => void
+  update: (trip: Trip, cutaway: boolean, dt: number, time: number, low: boolean) => void
   camera?: (x: number, cutaway: boolean) => void
 }
 
@@ -19,7 +19,7 @@ function* build(line: Trip['line'], root: T.Group): Generator<void, Scene> {
   if (line === cavernLine) return { root, ...(yield* underground(root)) }
   if (line === metroLine) {
     const metro = yield* cityMetro(root)
-    return { root, update: (trip, cutaway, _, time) => metro(time, trip, cutaway) }
+    return { root, update: (trip, cutaway, _, time, low) => metro(time, trip, cutaway, low) }
   }
   if (line === skyrailLine) return { root, update: yield* skyrail(root) }
   return { root, update: yield* outing(root, line) }
@@ -62,14 +62,14 @@ export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, 
   }
   timer = window.setTimeout(warm, 150)
   return {
-    update(trip: Trip, cutaway: boolean, dt: number, time: number) {
+    update(trip: Trip, cutaway: boolean, dt: number, time: number, low: boolean) {
       const scene = lines.get(trip.line)!.finish()
       if (active !== scene) {
         active?.root.removeFromParent()
         parent.add(scene.root)
         active = scene
       }
-      scene.update(trip, cutaway, dt, time)
+      scene.update(trip, cutaway, dt, time, low)
     },
     camera(x: number, cutaway: boolean) { active?.camera?.(x, cutaway) },
     detached() {

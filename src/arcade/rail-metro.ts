@@ -193,7 +193,7 @@ export function* cityMetro(parent: T.Group) {
     sections.push({ s, root, scenery, bore, tunnel: false })
   }
   const signals = lineSignals(parent, span, 1.74, 13)
-  return (time: number, trip: ReturnType<typeof service>, cutaway: boolean) => {
+  return (time: number, trip: ReturnType<typeof service>, cutaway: boolean, low: boolean) => {
     const { distance, station, next } = trip
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
@@ -204,7 +204,7 @@ export function* cityMetro(parent: T.Group) {
     park.root.position.z = distance - (station === 4 ? 0 : span)
     park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
     park.ring.rotation.x = time * 0.13
-    const changed = floor.begin(distance, station, next)
+    const changed = floor.begin(distance, station, next, low)
     for (const section of sections) {
       const { s, root, scenery, bore } = section
       root.position.z = distance - s

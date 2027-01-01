@@ -1865,10 +1865,26 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     }
     wk.add(mt.iron, cyl(0.07, 0.07, 2, 10), [0, 0, 0], X)
     const wg = wk.build(new T.Group())
+    // At a distance keep the wheel rims, axles and frame silhouette in a
+    // single draw per coach. Nearby coaches retain the moving wheelsets.
+    const running = new Kit()
+    for (const e of [6.5, -6.5]) {
+      for (const s of [1, -1])
+        running.add(mt.vc, box(0.135, 0.265, 3.2), [s, 0.6, e], [0, 0, 0], 1, 0x292b2c)
+      for (const z of [e - 1.295, e + 1.295]) {
+        running.add(mt.vc, cyl(0.07, 0.07, 2, 6), [0, 0.535, z], X, 1, 0x25282c)
+        for (const s of [1, -1]) {
+          running.add(mt.vc, cyl(0.535, 0.535, 0.12, 12), [s * GA, 0.535, z], X, 1, 0x656364)
+          running.add(mt.vc, cyl(0.46, 0.46, 0.13, 12), [s * GA, 0.535, z], X, 1, 0x262426)
+        }
+      }
+    }
+    const outline = running.build()
     for (let i = 0; i < train.length - 1; i++) {
       const c = new T.Group()
-      c.add(body.clone())
-      c.userData = { off: -14.4 - CL / 2 - i * (CL + 0.68), b: [], w: [] }
+      const distant = outline.clone()
+      c.add(body.clone(), distant)
+      c.userData = { off: -14.4 - CL / 2 - i * (CL + 0.68), b: [], w: [], distant }
       for (const e of [6.5, -6.5]) {
         const b = bg.clone()
         b.position.z = e
@@ -1938,7 +1954,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       whistling = 0.55
       timer = 0
     },
-    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ) {
+    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low) {
       fittings(active, count, walkZ, focus, preview, view, lights, otherZ, travel)
       shadows(active && !preview)
       engine.visible = active
@@ -1972,7 +1988,13 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       small[0].rotation.x = small[1].rotation.x = (th * DR) / 0.4825
       small[2].rotation.x = (th * DR) / 0.559
       for (const a of tAx) a.rotation.x = (th * DR) / 0.635
-      for (const car of coaches) for (const wheel of car.userData.w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
+      for (const [i, car] of coaches.entries()) {
+        const { b, w, distant } = car.userData
+        const simple = low && !preview && Math.abs(focus - i - 1) > 1 && !(view === 11 && i < 2)
+        distant.visible = simple
+        for (const bogie of b) bogie.visible = !simple
+        if (!simple) for (const wheel of w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
+      }
       driver.g.visible = !hideDriver
       fireman.g.visible = view !== 7 && !manual
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
@@ -1999,7 +2021,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         p.cloud.position.set(p.whistle ? -0.266 : 0, 2.54, p.whistle ? -2.23 : -8.51)
         p.cloud.material.rotation = rt() * TAU
         p.cloud.material.color.setScalar(p.whistle ? 1 : 0.86 - 0.4 * crew.fired)
-        timer += p.whistle ? 0.06 : Math.max(0.035, 0.708 / Math.max(1.5, speed))
+        timer += (low ? 1.8 : 1) * (p.whistle ? 0.06 : Math.max(0.035, 0.708 / Math.max(1.5, speed)))
       }
       for (const p of plume) {
         const c = p.cloud,

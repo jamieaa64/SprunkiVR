@@ -43,6 +43,7 @@ export function trainPerformance(xr?: T.WebXRManager) {
   let session: XRSession | null = null
   let previousRate = 0,
     previousDetail = 0,
+    reduced = false,
     slowFrames = 0
   function reset() {
     if (session) xr?.setFoveation(previousDetail)
@@ -53,11 +54,12 @@ export function trainPerformance(xr?: T.WebXRManager) {
     session = null
     slowFrames = frames = fps = since = 0
   }
-  function check(showFPS: boolean, train?: { slow: boolean }) {
+  function check(showFPS: boolean, train?: { slow: boolean }, low = false) {
     const active = xr?.getSession() ?? null
     if (active !== session) {
       if (session) xr?.setFoveation(previousDetail)
       session = active
+      reduced = false
       // VR may start while the player is already driving on the flat screen.
       if (session && train) train.slow = true
       since = frames = fps = slowFrames = 0
@@ -65,6 +67,11 @@ export function trainPerformance(xr?: T.WebXRManager) {
       previousDetail = xr?.getFoveation() ?? 0.25
       if (session?.supportedFrameRates?.includes(90) && previousRate !== 90)
         session.updateTargetFrameRate?.(90).catch(() => {})
+    }
+    if (session && reduced !== low) {
+      reduced = low
+      slowFrames = frames = since = 0
+      xr?.setFoveation(low ? Math.max(previousDetail, 0.5) : previousDetail)
     }
     if (!showFPS && !session) return
     const now = performance.now()
@@ -74,10 +81,10 @@ export function trainPerformance(xr?: T.WebXRManager) {
     fps = Math.round((1000 * frames) / (now - since))
     since = now
     frames = 0
-    // Only reduce peripheral shading detail after sustained missed frames.
+    // Allow a further reduction in peripheral shading after sustained missed frames.
     if (!session || !xr || !session.frameRate) return
     slowFrames = fps < session.frameRate * 0.9 ? slowFrames + 1 : 0
-    if (slowFrames === 2) xr.setFoveation(Math.max(previousDetail, 0.55))
+    if (slowFrames === 2) xr.setFoveation(Math.max(previousDetail, reduced ? 0.7 : 0.55))
   }
   return {
     check, reset,

@@ -277,7 +277,7 @@ body:has(#tool-turn) #rail-tips {
 }
 [data-game='rail'] #tools #tool-stand svg { width: 63%; height: 63%; stroke-width: 2.6 }
 body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge) + var(--rail-step) + 10px)) }
-#rail-hud[data-menu='options'] #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
+#rail-hud:is([data-menu='options'], [data-menu='graphics']) #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
 #rail-tablet {
   position: absolute;
   right: var(--rail-edge);
@@ -331,8 +331,8 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
 [data-game='rail'] #tools #tool-guide { background: #94e5ff }
 [data-game='rail'] #tools:has(#tool-guide) #tool-back:last-child:nth-child(odd) { grid-column: 1 / -1; width: 100% }
 #rail-hud:is([data-menu='cheats'], [data-menu='emotes']) #rail-wallet { display: none }
-[data-game='rail'] #tools:has(#tool-wave) #tool-back { grid-column: 1 / -1; width: 100% }
-body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) {
+[data-game='rail'] #tools:is(:has(#tool-wave), :has(#tool-screenHigh)) #tool-back { grid-column: 1 / -1; width: 100% }
+body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   left: auto;
@@ -346,14 +346,14 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
   box-shadow: 0 8px 26px #0b22364f;
   pointer-events: auto;
 }
-[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) button {
+[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) button {
   height: clamp(48px, 9vh, 74px);
   width: clamp(110px, 13vw, 135px);
   flex-direction: column;
   gap: 3px;
   padding: 0 6px;
 }
-[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) svg {
+[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) svg {
   width: 1.6em;
   height: 1.6em;
 }
@@ -580,7 +580,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 }
 @media (max-height: 510px) {
   [data-game='rail'] { --rail-size: 40px }
-  body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) {
+  body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) {
     grid-template-columns: repeat(4, 1fr);
     top: 26%;
   }
@@ -596,11 +596,11 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   background: #ffffff66;
   box-shadow: none;
 }
-[data-game='rail'] #tools:has(#tool-comfort) button[aria-pressed=true] {
+[data-game='rail'] #tools:is(:has(#tool-comfort), :has(#tool-screenHigh)) button[aria-pressed=true] {
   background: #75ebce;
   position: relative;
 }
-[data-game='rail'] #tools:has(#tool-comfort) button[aria-pressed=true]::after {
+[data-game='rail'] #tools:is(:has(#tool-comfort), :has(#tool-screenHigh)) button[aria-pressed=true]::after {
   content: '✓';
   position: absolute;
   top: 4px;

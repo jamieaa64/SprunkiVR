@@ -314,7 +314,7 @@ export function* valley(world: T.Group) {
   }
   const signals = lineSignals(world, span, 1.74, 13)
   const points = junction(world)
-  return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number, _time: number, low: boolean) => {
     const { distance, station, next, split } = trip
     for (let i = 0; i < platforms.length; i++) {
       const { station: stop, roof } = platforms[i]
@@ -322,7 +322,7 @@ export function* valley(world: T.Group) {
       stop.position.z = distance - (i === station ? 0 : span)
       stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
     }
-    const changed = floor.begin(distance, station, next, split)
+    const changed = floor.begin(distance, station, next, low, split)
     for (const { variant, start, g, main, split: branch, scenery } of sections) {
       g.position.z = distance - start
       g.visible = Math.abs(g.position.z - 10) < 208

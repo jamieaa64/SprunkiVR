@@ -221,9 +221,9 @@ export function* skyrail(parent: T.Group) {
     tiles.push({ tile, s, streets })
   }
   const signals = lineSignals(parent, span, 1.82, 13, skyX)
-  return (trip: ReturnType<typeof service>, cutaway: boolean) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean, _dt: number, _time: number, low: boolean) => {
     const { station, distance, next } = trip
-    const changed = ground.begin(distance, station, next)
+    const changed = ground.begin(distance, station, next, low)
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
       tile.visible = Math.abs(tile.position.z) < 208

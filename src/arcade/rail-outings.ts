@@ -265,13 +265,13 @@ export function* outing(world: T.Group, line: Trip['line']) {
   }
   const current = station(world, line), upcoming = station(world, line)
   const signals = lineSignals(world, line.span, 1.74, 11, at)
-  return (trip: Trip, cutaway: boolean, _dt: number, time: number) => {
+  return (trip: Trip, cutaway: boolean, _dt: number, time: number, low: boolean) => {
     const { distance, leg, station, next } = trip
     current(distance, station, cutaway)
     upcoming(distance - line.span, next, cutaway)
     signals(trip)
     const first = Math.floor(distance / size) - slots / 2
-    const plant = detail?.begin(distance, first, leg, time)
+    const plant = detail?.begin(distance, first, leg, time, low)
     for (let i = 0; i < slots; i++) {
       const n = first + i, s = (n + 0.5) * size
       const j = (n + 20) % 10
@@ -280,7 +280,8 @@ export function* outing(world: T.Group, line: Trip['line']) {
       const tile = (n + period) % period
       const variant = ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
       const z = distance - s
-      const onScreen = Math.abs(z) < (ny ? 244 : 405)
+      // Leave an extra tile beyond the fog and allow for the rear coach.
+      const onScreen = low ? Math.abs(z - 40) < (ny ? 207 : 307) : Math.abs(z) < (ny ? 244 : 405)
       const place = (target: T.Group, source: T.Group, x: number, show: boolean) => {
         target.visible = show
         if (!show) return
@@ -297,7 +298,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
         patch.matrixAutoUpdate = false
         patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
-        if (plant) detail?.plant(patch, variant, worldTile, distance)
+        if (plant && (!low || (i >= 2 && i <= 12))) detail?.plant(patch, variant, worldTile, distance)
       }
       place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)
     }

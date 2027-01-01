@@ -35,6 +35,7 @@ import { angle, avatar, meetAt, meetYaw, partner, visitor, type Pose } from './r
 import { destinations, emotes, railActions } from '../social/rail-wire.mjs'
 import type { Message } from '../social/link'
 import { careerFleet, engine, fleet } from './rail-fleet.mjs'
+import { railGraphics } from './rail-graphics'
 import { blinkers, trainPerformance } from './train-comfort'
 import { railGuide } from './rail-guide'
 import { ownership, railHud, todo, upgradeInfo } from './rail-hud'
@@ -189,6 +190,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const lift = skyLift(landscape)
   const shade = blinkers(world)
   const perf = trainPerformance(xr)
+  const graphics = railGraphics()
+  const lowDetail = () => graphics.low(!!xr?.isPresenting)
   const diagram = lineMap(train, i => {
     if (activeMenu() === 'line' && !ride) proposeMove(activeLine() + i)
   })
@@ -287,7 +290,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const { pick, ray } = railTargets({ cabs, train, passing, market, gate, lift, boards, kiosks, interchange })
   // Settings sits over the current screen so closing it restores the same
   // train, map, camera selection or reservation without replaying an action.
-  let settings: '' | 'options' | 'cheats' | 'guide' = ''
+  let settings: '' | 'options' | 'cheats' | 'guide' | 'graphics' = ''
   const travel = travelRequests(room, guest, other, travelLabel,
     () => synced && !stairs && !arrival && !reserved && passage < 0 && !visit.activity && !visit.busy && !settings,
     () => [activeLine(), trip.leg, atStation(), ride?.id].join('/'), key => {
@@ -457,6 +460,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     const back: Button = ['back', 'Back']
     const react: Button = ['emotes', 'Emotes', time < emoteUntil]
     if (menu === 'emotes') return [['wave', 'Wave'], ['dance', 'Dance'], ['cheer', 'Cheer'], ['bow', 'Bow'], back]
+    if (settings === 'graphics') return [...graphics.controls(), back]
     if (settings === 'guide') return [
       ['guidePrev', 'Previous tip'], ['guideNext', 'Next tip'], ['guideSettings', 'Settings'], back,
     ]
@@ -472,7 +476,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (ride) options.shift()
       options.push(['voice', 'Announcements', spoken])
       if (view === 3) options.push(['nearer', 'Zoom in'], ['farther', 'Zoom out'])
-      options.push(['guide', 'How to play'])
+      options.push(['graphics', 'Graphics'], ['guide', 'How to play'])
       if (dev()) options.push(['cheats', 'Cheats'])
       if (!xr?.isPresenting) options.push(...playSettings)
       options.push(back)
@@ -608,6 +612,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (confirm) return run ? 'Clear this player’s Career?' : 'Clear this player’s Free Play progress?'
       return xr?.isPresenting ? todo[task] : 'Cheat tools'
     }
+    if (settings === 'graphics') return 'Graphics · ' + (xr?.isPresenting ? 'VR ' : 'Screen ') + (lowDetail() ? 'Low' : 'High')
     if (settings) return 'Settings'
     if (arrival && !menu) return trip.line.stations[trip.station] + ' · ' + currentTrain()[1] + ' arriving'
     if (stairs) return stairs > 0 ? '↓ Underground · Cavern Line' : '↑ Valley Line'
@@ -666,6 +671,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (!menu && !settings && serving() && dining) return dining.hint(walker.z)
     if (menu === 'emotes') return 'Choose an emote'
     if (settings === 'cheats') return run ? 'Only this career is affected' : 'Only this player’s Free Play progress is affected'
+    if (settings === 'graphics') return 'High for detail · Low for smoother play'
     if (settings) return ''
     if (arrival && !menu) return 'Wait for the train to stop · Tap the doors to open'
     if (menu === 'market' && shared?.there && concourseShop?.food.held)
@@ -1153,6 +1159,15 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (settings === 'options' && !xr?.isPresenting && playSettings.some(([id]) => key === id)) {
       if (key === 'vr') settings = ''
       return parts.openSetting(key)
+    }
+    if (key === 'graphics' && settings === 'options') {
+      settings = 'graphics'
+      return
+    }
+    if (settings === 'graphics' && key !== 'options') {
+      if (key === 'back') settings = 'options'
+      else graphics.choose(key)
+      return
     }
     if (key === 'guide' && settings === 'options') {
       settings = 'guide'
@@ -1963,7 +1978,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   return {
     world: session,
     get station() { return visit.counter },
-    get sightDistance() { return trip === lines.distance || trip === lines.seaside ? 330 : 165 },
+    get sightDistance() {
+      if (trip === lines.distance || trip === lines.seaside) return lowDetail() ? 210 : 330
+      return lowDetail() ? 130 : 165
+    },
     get sky() { return visit.activity ? visit.counter ? '#ffe5bd' : '#77d9ff' : (below() || trip === lines.newyork) && menu !== 'depot' ? '#0e1324' : trip === lines.distance || trip === lines.seaside ? '#c9dce6' : '#91d9ff' },
     get title() { return visit.activity ? visit.title : who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
     get help() { return guide.map(([, title, ...steps]) => [title, ...steps].join('\n')).join('\n\n') },
@@ -2147,8 +2165,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       frame = dt
       time += dt
       travel.tick()
-      perf.check(fps)
       const vr = !!xr?.isPresenting
+      const low = graphics.low(vr)
+      perf.check(fps, undefined, low)
       const pad = !vr && document.body.classList.contains('using-pad')
       if (visit.activity) {
         visit.look(-(input.x + inputs.turn) * dt * 1.76)
@@ -2412,7 +2431,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const firing = detailedEngine?.update(pacificModel, tick, motionState.travel, motionState.speed,
         trip.effort, shopping, view, lights || shopping, inCab || view === 7, paint ? paints[paint][1] : '#257044',
         cars(), mode === 'walk' && !outside() ? walker.z : -10, coach(),
-        paired && peer[3] === 'walk' && peer[0] <= insideEdge ? peer[1] : -10)
+        paired && peer[3] === 'walk' && peer[0] <= insideEdge ? peer[1] : -10, low)
       const position = mode === 'drive' && !trip.automatic ? notch : leverNotch(trip.effort)
       const entering = crowd.pilot(trip.automatic ? pilot : -1, dt, time, shopping || inCab || pacificModel)
       const opening = cabDoor || entering
@@ -2468,7 +2487,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         below(), dt, time, { coach: ridingCars?.[coachAt(peer[1])], inspector: !!trip.duty.owner && !inspecting(),
           jump: jumpHeight(peerTakeoff) })
       if (!shopping) {
-        surroundings.update(platformTrip, view >= 2, dt, time)
+        surroundings.update(platformTrip, view >= 2, dt, time, low)
         lift.update(platformTrip, sky(), !!run || view >= 2)
         kiosks.update(platformTrip)
         market.update(platformTrip)

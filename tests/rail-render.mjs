@@ -126,6 +126,7 @@ const probe = {
       return inject(source, '      renderer.render(scene, camera)', `
       window.firstUpdate ??= performance.now() - start
       renderer.render(scene, camera)
+      window.fogRange = scene.fog?.far
       window.renderStats = renderer.info`)
     }
   },
@@ -281,6 +282,46 @@ try {
     if (label === 'Coastal') assert.ok(stats.calls < 155 && stats.triangles < 195000)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
   }
+  // Switch in the same loaded scene. The VR preference must not change
+  // this camera. Compare submitted work, not simulated GPU frame times.
+  const graphics = async key => {
+    await tap('rail-settings')
+    await tap('tool-graphics')
+    await tap('tool-' + key)
+    await page.waitForSelector('#tool-' + key + '[aria-pressed=true]')
+    await tap('tool-back')
+    await tap('tool-back')
+    await frames()
+  }
+  const pose = ['distance', 0, 516, 3]
+  const full = await view('Screen High', ...pose)
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Pacific High.jpg') })
+  await graphics('vrHigh')
+  assert.equal(await page.evaluate(() => window.fogRange), 330)
+  await graphics('screenLow')
+  assert.equal(await page.evaluate(() => window.fogRange), 210)
+  const light = await view('Screen Low', ...pose)
+  assert.ok(light.calls < full.calls * 0.9, 'Distant bogies should share a draw per coach')
+  assert.ok(light.triangles < full.triangles * 0.85, 'Low should reduce geometry at the same camera')
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Pacific Low.jpg') })
+  await view('Coast Low', 'seaside', 0, 320, 3)
+  await view('Valley Low', 'valley', 0, 125, 3)
+  assert.equal(await page.evaluate(() => window.fogRange), 130)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('rail-settings')
+  await tap('tool-graphics')
+  assert.equal(await page.getAttribute('#tool-vrHigh', 'aria-pressed'), 'true')
+  await tap('tool-screenHigh')
+  await tap('tool-vrLow')
+  await frames()
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Rail graphics.jpg') })
+  await tap('tool-back')
+  await tap('tool-back')
+  await page.setViewportSize({ width: 1152, height: 648 })
+  const restored = await view('Screen restored', ...pose)
+  assert.equal(await page.evaluate(() => window.fogRange), 330)
+  assert.equal(restored.calls, full.calls)
+  assert.ok(Math.abs(restored.triangles - full.triangles) < 500)
   await view('Coach interior', 'distance', 0, 172)
   for (const [name, z, angle = Math.PI, tilt = 0.13] of [
     ['Cab walk', 0, 0], ['Coal chute', -0.36, -2.91, 0.49], ['Passage', 1.66], ['Tank end', 3.68],

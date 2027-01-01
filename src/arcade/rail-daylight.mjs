@@ -52,7 +52,7 @@ export function terrainNoise() {
 // reflected sky direction at each sample instead of a second scene render.
 export function tidalWater(world, noise, coast, clock) {
   const material = new T.ShaderMaterial({
-    uniforms: { waves: { value: noise }, clock, travel: { value: 0 } },
+    uniforms: { waves: { value: noise }, clock, travel: { value: 0 }, low: { value: false } },
     vertexShader: `
     varying vec3 eye; varying vec2 place;
     void main(){
@@ -63,7 +63,7 @@ export function tidalWater(world, noise, coast, clock) {
     }`,
     fragmentShader: `
     varying vec3 eye; varying vec2 place;
-    uniform sampler2D waves; uniform float travel,clock;
+    uniform sampler2D waves; uniform float travel,clock; uniform bool low;
     void main(){
       vec2 p=place-vec2(0.,travel);
       vec3 v=normalize(eye);
@@ -71,7 +71,7 @@ export function tidalWater(world, noise, coast, clock) {
       vec2 wind=vec2(clock*.063,-clock*.024);
       vec3 a=texture2D(waves,p*vec2(.019,.008)+wind*.22).rgb;
       vec3 b=texture2D(waves,p*vec2(.069,.029)+wind*.48).rgb;
-      vec3 c=texture2D(waves,p*vec2(.217,.083)-wind).rgb;
+      vec3 c=low ? vec3(.5) : texture2D(waves,p*vec2(.217,.083)-wind).rgb;
       vec2 slope=(a.xy-.5)*.29+(b.xy-.5)*.23+(c.xy-.5)*.145;
       vec3 normal=normalize(vec3(slope.x,1.,slope.y));
       vec3 ray=reflect(v,normal);
@@ -96,7 +96,7 @@ export function tidalWater(world, noise, coast, clock) {
       float foam=smoothstep(.99,1.48,crest*.54+b.b+.52*c.b)*(1.-smoothstep(1.,13.,bank));
       foam=max(foam,(1.-smoothstep(-1.3,.6,bank+crest*.45))*(.47+c.b));
       water=mix(water,vec3(.82,.97,.93),clamp(foam,0.,1.));
-      water=mix(water,vec3(.585,.716,.79),smoothstep(68.,300.,range));
+      water=mix(water,vec3(.585,.716,.79),smoothstep(68.,low ? 205. : 300.,range));
       gl_FragColor=vec4(water,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -107,7 +107,8 @@ export function tidalWater(world, noise, coast, clock) {
   const surface = new T.Mesh(new T.PlaneGeometry(800, 960).rotateX(-Math.PI / 2), material)
   surface.position.y = -4.12
   world.add(surface)
-  return (distance) => {
+  return (distance, low) => {
+    material.uniforms.low.value = low
     material.uniforms.travel.value = distance
   }
 }
