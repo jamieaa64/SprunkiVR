@@ -60,6 +60,13 @@ const probe = {
     yaw = angle
     pitch = tilt
   }
+  window.relativeEye = () => eye.clone().applyMatrix4(train[0].matrix.clone().invert()).toArray()
+  window.explorePose = () => [explore.state.radius, ...explore.state.position.toArray(), yaw, pitch, notch]
+  window.switchPoint = auto => {
+    const pos = train[0].getObjectByName(auto ? 'Auto switch' : 'Drive switch').getWorldPosition(vec())
+    const p = pos.project(window.railCamera)
+    return [Math.round((1+p.x)*innerWidth/2), Math.round((1-p.y)*innerHeight/2)]
+  }
   window.footplate = () => {
     walker = { x: 0, z: 0.18 }
     change('walk')
@@ -97,8 +104,8 @@ const probe = {
     loans.set('distance', style ?? 'express')
     walker = { x: 0, z: coach * spacing + z }
     change('walk')
-    yaw = style ? Math.PI : coach === 3 ? -Math.PI / 2 : coach % 2 ? -2.15 : 2.15
-    pitch = style ? 0.22 : 0.32
+    yaw = coach === 3 && !style ? -Math.PI / 2 : Math.PI
+    pitch = style ? 0.22 : coach === 3 ? 0.32 : 0.04
   }
   window.monitorVisible = () => monitor.visible
   window.coalThrows = 0
@@ -113,7 +120,7 @@ const probe = {
     const bonus = !distance && leg ? 50 : 0
     trip.follow([leg, calls[leg % calls.length], distance, 0, distance ? 'docking' : 'arrived',
       0, 0, -1, false, bonus, 0, leg * span + distance, bonus])
-    // Explore targets use the same logical distance as the in-game slider.
+    // Use Orbit to inspect fixed points along the train at reproducible angles.
     if (Array.isArray(view)) {
       change('drive', 3)
       const [along, height, radius, bearing, elevation] = view
@@ -139,6 +146,7 @@ const probe = {
       return inject(source, '      renderer.render(scene, camera)', `
       window.firstUpdate ??= performance.now() - start
       renderer.render(scene, camera)
+      window.railCamera = camera
       window.fogStart = scene.fog?.near
       window.fogRange = scene.fog?.far
       window.renderStats = renderer.info`)
@@ -220,7 +228,7 @@ try {
   // Render a fixed tone through each actual Web Audio path. Wait for
   // the distance envelopes to settle before comparing stereo energy.
   const levels = await page.evaluate(async () => {
-    const cars = Array.from({ length: 8 }, (_, i) => ({
+    const cars = Array.from({ length: 6 }, (_, i) => ({
       position: { x: 0, y: 0, z: i * 12 }, rotation: { y: 0 }, scale: { z: 1.5 },
     }))
     async function read(source, z, x = 0, facing = -1) {
@@ -230,14 +238,14 @@ try {
       const mix = window.trainAcoustics(bus)
       const tone = ctx.createOscillator()
       tone.connect(mix[source])
-      mix.listen({ origin: { x, y: 1.4, z }, direction: { x: 0, z: facing } }, cars, 8, true, !x)
+      mix.listen({ origin: { x, y: 1.4, z }, direction: { x: 0, z: facing } }, cars, cars.length, true, !x)
       tone.start()
       const result = await ctx.startRendering()
       return [0, 1].map(n => Math.sqrt(result.getChannelData(n).slice(-4800).reduce((v, a) => v + a * a, 0) / 4800))
     }
     const levels = {}
     for (const source of ['engine', 'fire', 'track']) {
-      levels[source] = [(await read(source, 0))[0], (await read(source, 84))[0]]
+      levels[source] = [(await read(source, 0))[0], (await read(source, 60))[0]]
     }
     levels.left = await read('engine', -6, 4)
     levels.right = await read('engine', -6, 4, 1)
@@ -318,13 +326,14 @@ try {
     ['Tender coupling', 'distance', 184, [4.55, 0.162, 0.87, -1.64, -0.18]],
     ['Coach coupling', 'distance', 271, [13.575, 0.162, 0.87, -1.64, -0.18]],
     ['Drawbar', 'distance', 188, [-0.32, 0.163, 2.62, -1.85, 0.012]],
-    ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
+    ['Chase', 'distance', 516, 2], ['Rear', 'distance', 516, 8], ['Aerial', 'distance', 516, 4],
+    ['Platform', 'distance', 0, 6], ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
     ['Viaduct', 'distance', 835, [18, 1.03, 65, 1.14, 0.84]], ['Coastal', 'seaside', 320, 3],
     ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
   ]) {
     const stats = await view(label, route, 0, distance, camera)
     if (label === 'Pacific') {
-      // The moving scenery, shadows and all eight vehicles share the frame.
+      // The moving scenery, shadows and all six vehicles share the frame.
       // Catch accidental per-tree draws or a second full-scene reflection.
       assert.ok(stats.calls < 610 && stats.triangles < 485000)
       assert.ok(await page.evaluate(() => window.roll()) > 1)
@@ -435,6 +444,25 @@ try {
   await page.setViewportSize({ width: 1152, height: 648 })
   await frames()
   assert.equal(await page.locator('#tool-coal').count(), 0)
+  await page.evaluate(() => window.footplate())
+  await frames()
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,'Switch.jpg')})
+  const pressSwitch = async auto => {
+    const [x, y] = await page.evaluate(flag => window.switchPoint(flag), auto)
+    await page.touchscreen.tap(x, y)
+    await frames()
+  }
+  const pilot = () => page.getAttribute('#rail-hud', 'data-pilot')
+  await pressSwitch(true)
+  assert.equal(await pilot(), 'true')
+  await page.evaluate(() => window.advanceFrames(10))
+  await pressSwitch(false)
+  assert.equal(await pilot(), 'false')
+  assert.equal(await page.getAttribute('#rail-hud', 'data-mode'), 'drive')
+  await pressSwitch(true)
+  assert.equal(await pilot(), 'true')
+  await pressSwitch(false)
+  assert.equal(await pilot(), 'false')
   for (const key of ['Space', 'f']) {
     await page.evaluate(() => window.footplate())
     await frames()
@@ -444,15 +472,17 @@ try {
     if (key === 'Space') {
       await page.setViewportSize({ width: 844, height: 390 })
       await frames()
-      assert.equal(await page.locator('[id^=tool-angle]').count(), 5)
-      const last = await page.locator('#tool-angle4').boundingBox()
+      assert.equal(await page.locator('[id^=tool-angle]').count(), 9)
+      if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,'Cameras.jpg')})
+      const last = await page.locator('#tool-back').boundingBox()
       assert.ok(last.y + last.height <= 390, 'Camera menu fits landscape phones')
       await page.setViewportSize({ width: 1152, height: 648 })
     }
     await tap('tool-angle3')
-    await page.waitForSelector('#tool-cameras[aria-label*="Explore"]')
+    await page.waitForSelector('#tool-cameras[aria-label*="Orbit"]')
     if (key === 'f') {
-      const before = await page.inputValue('#explore-2')
+      const pose = () => page.evaluate(() => window.explorePose())
+      const [before] = await pose()
       const client = await page.context().newCDPSession(page)
       const gesture = (type, gap) => client.send('Input.dispatchTouchEvent', { type,
         touchPoints: gap ? [{ x: 530 - gap, y: 295 }, { x: 530 + gap, y: 295 }] : [] })
@@ -462,21 +492,60 @@ try {
       await gesture('touchEnd')
       await client.detach()
       await frames()
-      assert.ok(await page.isVisible('#rail-explore'))
-      const radius = await page.inputValue('#explore-2')
-      assert.ok(+radius > +before, 'Pinching zooms without leaving Explore')
+      assert.equal(await page.isVisible('#rail-explore'), false)
+      const [radius] = await pose()
+      assert.ok(radius < before, 'Pinching zooms without leaving Orbit')
       await page.mouse.move(550, 330)
       await page.mouse.wheel(0, -220)
       await frames()
-      assert.ok(+await page.inputValue('#explore-2') > +radius)
-      await page.getByRole('button', { name: 'Backwards', exact: true }).click()
-      assert.ok(+await page.inputValue('#explore-0') > -2.88)
+      assert.ok((await pose())[0] < radius)
+      await tap('tool-cameras')
+      await tap('tool-angle7')
+      await page.waitForSelector('#rail-explore')
+      assert.equal(await page.locator('#rail-explore input').count(), 0)
+      if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,'Fly.jpg')})
+      const buttons = await page.locator('#rail-explore button').evaluateAll(list => list.map(el => {
+        const rect = el.getBoundingClientRect()
+        return [rect.x, rect.y]
+      }))
+      assert.equal(new Set(buttons.map(b => b.join())).size, 6, 'All pad directions are separate')
+      const start = await pose()
+      await page.keyboard.down('w')
+      await page.evaluate(() => window.advanceFrames(6))
+      await page.keyboard.up('w')
+      const moved = await pose()
+      assert.ok(moved[1] > start[1] && moved[3] > start[3] && moved[2] < start[2])
+      assert.equal(moved[6], start[6], 'Flying leaves the throttle alone')
+      await page.getByRole('button', { name: 'Fly up' }).tap()
+      await frames()
+      assert.ok((await pose())[2] > moved[2])
+      const point = await pose()
+      await page.mouse.move(530, 310)
+      await page.mouse.down()
+      await page.mouse.move(655, 352, { steps: 5 })
+      await page.mouse.up()
+      const turned = await pose()
+      assert.deepEqual(turned.slice(1, 4), point.slice(1, 4), 'Free look keeps the same relative position')
+      assert.notEqual(turned[4], point[4])
+      await tap('rail-fold')
+      await frames()
+      assert.equal(await page.isVisible('#rail-explore'), false)
+      assert.equal(await page.isVisible('#rail-tablet'), false)
+      await tap('rail-fold')
+      await page.waitForSelector('#rail-explore')
       await tap('tool-cameras')
       await tap('tool-angle0')
       const throws = (await shovelState())[1]
       await page.evaluate(() => window.roll())
       assert.ok((await shovelState())[1] > throws, 'The fireman shovels while the player drives')
       if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Crew.jpg') })
+      await tap('tool-cameras')
+      await tap('tool-angle7')
+      await frames()
+      const relative = await page.evaluate(() => window.relativeEye())
+      assert.ok(await page.evaluate(() => window.roll()) > 1)
+      const travelled = await page.evaluate(() => window.relativeEye())
+      assert.ok(travelled.every((v, i) => Math.abs(v - relative[i]) < 0.001), 'Fly travels with the engine')
     }
   }
   await view('Pass a station', 'distance', 0, 2999)
@@ -514,17 +583,20 @@ try {
     }
   }
   for (const [coach, text] of ['Pick up basket', 'Serve tea', 'Serve sandwich', 'Serve juice', 'Serve cake'].entries()) {
-    await page.evaluate(i => window.diningWalk(i + 3, i ? 1.22 : 0), coach)
+    await page.evaluate(i => window.diningWalk(3 + Math.ceil(i / 2), i ? 0.38 : 0), coach)
     await frames()
-    assert.equal(await page.textContent('#tool-buffet'), text)
+    assert.equal(await page.getAttribute('#tool-buffet', 'aria-label'), text)
+    assert.equal(await page.textContent('#tool-buffet'), '')
+    assert.equal(await page.locator('#tool-buffet svg').count(), 1)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, text + '.jpg') })
     if (!coach) await page.keyboard.press('f')
     else if (coach === 1) await page.keyboard.press('Space')
+    else if (coach === 2) await page.touchscreen.tap(709, 232)
     else await tap('tool-buffet')
     await frames()
     if (coach) assert.ok(await page.evaluate(i => window.diningHands[i + 3].visible, coach), 'Diner received ' + text)
   }
-  assert.match(await page.textContent('#rail-tips'), /All served/)
+  assert.match(await page.textContent('#rail-tips'), /4\/4/)
   await view('Central return', 'valley', 8, 0)
 
   async function leave() {

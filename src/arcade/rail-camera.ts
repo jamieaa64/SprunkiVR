@@ -1,16 +1,17 @@
 import * as T from 'three'
 import { clamp, vec } from './common'
+import { fly, orbit, type explorer } from './rail-explore'
 import { depotScale } from './rail-car'
 import { branchX, skyX, outingX, type service } from './valley.mjs'
 import { depth, footplatePose, level, rear, saloonZ, spacing, seats, type startWalk } from './rail-walk.mjs'
 import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
-export const views = ['Seat', 'Window', 'Chase', 'Explore', 'Trackside']
+export const views = ['Seat', 'Window', 'Chase', 'Orbit', 'Aerial', 'Trackside', 'Platform', 'Fly', 'Rear']
 const up = vec(0, 1, 0)
 
 type View = {
-  aspect: number; vr: boolean; yaw: number; pitch: number; explore: { radius: number; height: number; along: number }; view: number
+  aspect: number; vr: boolean; yaw: number; pitch: number; explore: ReturnType<typeof explorer>['state']; view: number
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
   trip: ReturnType<typeof service>; ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; mainline: boolean; detailed: boolean; locomotive: boolean
@@ -49,8 +50,8 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       const tilt = vr ? 0 : pitch
       const long = options.detailed && count > 3
       let fov = 76
-      const anchor = vehicles[Math.min(count - 1, view === 2 ? 1 : coach)]
-      let rotation = view === 4 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
+      const anchor = vehicles[Math.min(count - 1, view === fly ? 0 : view === 8 ? count - 1 : view >= 2 && view <= 4 ? 1 : coach)]
+      let rotation = view === 5 || (vr && view >= 2) ? (ride ? Math.PI : 0) : anchor.rotation.y
       offset.copy(anchor.position)
       if (corridor) {
         rotation = 0
@@ -122,10 +123,29 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           fov = 85
         }
         look.set(Math.sin(dir), -Math.tan(down), -Math.cos(dir)).add(eye)
+      } else if (view === fly) {
+        eye.copy(explore.position)
+        look.copy(eye).add(direction.set(Math.sin(angle), -Math.tan(tilt), -Math.cos(angle)))
+        fov = aspect < 1 ? 94 : 72
       } else {
         look.set(0, 1.03, 0)
-        if (view === 2) eye.set(count > 3 ? 8 : 3.2, count > 3 ? 10 : 5.6, long ? 102 : count > 3 ? 68 : 19)
-        else if (view === 3) {
+        if (view === 2) {
+          eye.set(3.2, 5.6, 19)
+          if (count > 3) {
+            // Sit just beyond the tender, keeping the locomotive in view.
+            eye.set(4.4, 4.7, 6)
+            look.z = -11
+          }
+        } else if (view === 4) eye.set(11, 23, 13)
+        else if (view === 6) {
+          const portrait = clamp((1.35 - aspect) / 0.9, 0, 1)
+          look.set(1.65, 0.93, 0.46)
+          eye.set(5.9, 3.24 + 3.2 * portrait, -2.91 - portrait)
+          fov = 68 + 33 * portrait
+        } else if (view === 8) {
+          eye.set(3.2, 7.1, 15)
+          look.z = -10
+        } else if (view === orbit) {
           const { along, radius, height } = explore
           const index = clamp(Math.floor(along / spacing), 0, count - 1)
           const car = vehicles[index], next = vehicles[index + 1]
@@ -162,9 +182,9 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         }
         direction.copy(eye).sub(look)
         const bearing = Math.atan2(direction.x, direction.z) + angle
-        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, view === 3 ? -1.42 : 0.02, 1.52)
+        const elevation = clamp(Math.asin(direction.y / direction.length()) + tilt, view === orbit ? -1.42 : 0.02, 1.52)
         eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
-        if (view === 3) eye.y = Math.max(-0.12, eye.y)
+        if (view === orbit) eye.y = Math.max(-0.12, eye.y)
       }
       eye.applyAxisAngle(up, rotation).add(offset)
       look.applyAxisAngle(up, rotation).add(offset)

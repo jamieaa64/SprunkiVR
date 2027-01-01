@@ -1,9 +1,47 @@
 import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
+import { glyph } from './rail-hud'
 import { sign } from './rail-central'
 import { saloonLength, spacing } from './rail-walk.mjs'
 
 const menu = ['Tea', 'Sandwich', 'Juice', 'Cake']
+// Face the aisle from either direction and reuse the same pictogram on
+// the action button, the table and the controller strip.
+function requestBubble(parent: T.Group, item: string, side: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#fff9df'
+  ctx.strokeStyle = '#152d46'
+  ctx.lineWidth = 6
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.roundRect(6, 6, 116, 100, 34)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#152d46'
+  ctx.fill(new Path2D('M47 103L64 125L81 103Z'))
+  ctx.translate(23, 15)
+  ctx.scale(3.4, 3.4)
+  ctx.lineWidth = 1.65
+  if (item === 'Sandwich') {
+    ctx.fillStyle = '#e89a4a'
+    ctx.fillRect(3, 14, 18, 6)
+    ctx.fillStyle = '#82b847'
+    ctx.fillRect(2, 11, 20, 4)
+    ctx.fillStyle = '#ffcc73'
+    ctx.fill(new Path2D('M2 11 12 3l10 8Z'))
+  }
+  ctx.stroke(new Path2D(glyph[item.toLowerCase()]))
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const bubble = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false }))
+  bubble.position.set(-side * 0.245, 0.93, 0)
+  bubble.scale.setScalar(0.34)
+  parent.add(bubble)
+  return bubble
+}
+
 function snack(parent: T.Group, id: number, x: number, y: number, z: number) {
   if (id % 2 === 0) {
     disk(parent, id ? '#ffa330' : '#f5f4ee', x, y + 0.067, z, 0.061, 0.134)
@@ -114,17 +152,16 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
     snack(portion, i, i % 2 ? 0.114 : -0.114, 0.025, i < 2 ? -0.068 : 0.068)
     bake(portion)
     const side = i % 2 ? -1 : 1
-    const coach = i + 4
+    const coach = 4 + Math.floor(i / 2)
     const guest = diner(train[coach], pack, pick(['vineria', 'pinki', 'simon', 'garnold'][i]), i, side)
-    const order = group(guest.seat)
-    sign(order, item, -side * 0.235, 0.984, 0, 0.58, '#973e25', -side * Math.PI / 2, 0.184)
+    const order = requestBubble(guest.seat, item, side)
     const furniture = table(train[coach], side)
-    return { ...guest, furniture, order, portion, coach, item, z: coach * spacing + 1.59 }
+    return { ...guest, furniture, order, portion, coach, item, key: 'buffet' + i, z: coach * spacing + 1.59 }
   })
   const tables = [-1, 1].map(side => table(cafe, side))
   let held = false, leg = -1, served = 0
-  const next = () => diners.find(d => !d.plate.visible)
-  const nearby = (z: number) => diners.find(d => !d.plate.visible && Math.abs(z - d.z) < 1.33)
+  const nearby = (z: number, key = '') => diners.find(d => !d.plate.visible &&
+    (!key || key === d.key) && Math.abs(z - d.z) < 1.55)
   const atCounter = (z: number) => Math.abs(z - 3 * spacing) < 1.2
   const target = new T.Box3()
   return {
@@ -133,17 +170,24 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
         target.min.set(-0.91, 0.91, -0.7)
         target.max.set(-0.3, 1.82, 0.7)
         target.applyMatrix4(train[3].matrix)
-      } else {
-        const diner = held && nearby(z)
-        if (!diner) return false
-        const x = diner.seat.position.x
-        target.min.set(x - 0.37, 0.68, 1.22)
-        target.max.set(x + 0.37, 1.86, 1.96)
-        target.applyMatrix4(train[diner.coach].matrix)
+        if (ray.intersectsBox(target)) {
+          bounds?.copy(target)
+          return 'buffet'
+        }
+      } else if (held) {
+        for (const diner of diners) {
+          if (diner.plate.visible || Math.abs(z - diner.z) >= 1.55) continue
+          const x = diner.seat.position.x
+          target.min.set(x - 0.37, 0.68, 1.22)
+          target.max.set(x + 0.37, 1.91, 1.96)
+          target.applyMatrix4(train[diner.coach].matrix)
+          if (ray.intersectsBox(target)) {
+            bounds?.copy(target)
+            return diner.key
+          }
+        }
       }
-      if (!ray.intersectsBox(target)) return false
-      bounds?.copy(target)
-      return true
+      return ''
     },
     button(z: number) {
       if (atCounter(z)) return held ? 'Return basket' : served < 4 ? 'Pick up basket' : ''
@@ -151,22 +195,20 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
       return diner ? 'Serve ' + diner.item.toLowerCase() : ''
     },
     hint(z: number) {
-      if (served === 4) return held ? 'All served! Return the basket to coach 04' : 'Round complete · 4 happy passengers'
-      if (!held) return 'Buffet · Pick up the basket in coach 04'
-      const diner = nearby(z) ?? next()!
-      return served + '/4 served · ' + diner.item + ' in coach 0' + (diner.coach + 1)
+      if (!held || nearby(z)) return ''
+      return served === 4 ? '✓  4/4   ·   🧺  04' : '🧺  ' + served + '/4   ·   0' + (diners.find(d => !d.plate.visible)!.coach + 1)
     },
-    use(z: number) {
+    use(z: number, key: string) {
       if (atCounter(z)) {
         held = !held
-        return held ? 'Basket ready · Walk towards coach 05' : 'Basket returned'
+        return held ? '🧺  →  05' : '🧺  ✓'
       }
-      const diner = nearby(z)
+      const diner = nearby(z, key === 'context' || key === 'buffet' ? '' : key)
       if (!held || !diner) return ''
       diner.plate.visible = true
       diner.order.visible = diner.portion.visible = false
       served++
-      return 'Thank you! · ' + served + ' / 4 served'
+      return '✓  ' + served + ' / 4'
     },
     update(active: boolean, aboard: boolean, current: number, time: number, focus: number, teak: boolean, reduced: boolean) {
       cafe.visible = active && Math.abs(focus - 3) <= 2

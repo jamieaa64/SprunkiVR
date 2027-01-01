@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { travelRequests } from '../src/arcade/rail-travel.ts'
-import { coachAt, nearRider, onPlatform, walkable, spacing } from '../src/arcade/rail-walk.mjs'
+import { coachAt, longCoaches, nearRider, onPlatform, walkable, spacing } from '../src/arcade/rail-walk.mjs'
 import { validMessage } from '../src/social/protocol.mjs'
 
 test('meeting a moving rider uses a clear aisle in their actual coach', () => {
-  for (const cars of [1, 2, 3, 8]) {
+  for (const cars of [1, 2, 3, longCoaches.length]) {
     for (let coach = 0; coach < cars; coach++) {
       for (const local of [-2, -1.59, -0.2, 0, 0.48, 2.8, 3.68]) {
         const target = { x: 0, z: coach * spacing + local }

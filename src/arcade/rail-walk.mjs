@@ -1,7 +1,7 @@
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
-export const longCoaches = [...coaches, 'Dining', 'Saloon', 'Saloon', 'Saloon', 'Observation']
+export const longCoaches = [...coaches, 'Dining', 'Saloon', 'Observation']
 export const spacing = 9.05
 // Keep the saved, walkable coach coordinates stable. The full-length teak
 // saloons start beyond the first gangway and have longer window bays.

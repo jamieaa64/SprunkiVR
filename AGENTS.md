@@ -59,6 +59,11 @@ Read the instructions along the path to each file you edit. Use [the developer g
 | Local dashboard or packaging | [dev](dev/AGENTS.md), [scripts](scripts/AGENTS.md) and [release checks](docs/releases.md#verification) |
 | Player help, reference material or tests | [docs](docs/AGENTS.md) and [tests](tests/AGENTS.md) |
 
+## Game controls and prompts
+
+- Prefer objects in the world, gestures and recognisable pictures over persistent written instructions. A Sprunki asking for a sandwich should show a sandwich symbol. Use the same picture on the matching action.
+- Keep the play area clear. Show controls only when useful, give icons accessible names and retain short text where a symbol would be ambiguous. Check small screens, keyboard, touch, gamepad and VR.
+
 ## Preserve the shared contracts
 
 - Keep the launcher and standalone games in the same source tree. Register content once and check both entrances. Keep local dashboard code and the emulator out of web and itch.io builds.

@@ -207,6 +207,10 @@ body:has(#rail-hud[hidden]) :is(#rail-settings, #tool-emotes),
 body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
 #rail-settings[aria-expanded=true] { background: #75ebce }
 #rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
+/* One tap for a clear exterior shot. A menu or travel invitation always
+   restores controls, even if the top row was previously folded. */
+body[data-game='rail']:not(.picking):has(#rail-fold[aria-expanded=false]):has(#rail-hud[data-exterior])
+  :is(#game-bar, #rail-hud, #tools:not([data-travel])) { display: none }
 body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
 #tool-emotes.pad-focus, #tool-emotes.pad-focus ~ #rail-fold[aria-expanded=false] {
   outline: 4px solid #ffb72e;
@@ -1049,67 +1053,74 @@ body[data-game=rail] #tools:has(#tool-output) button {
 [data-game='rail'] #tools:has(#tool-kind0) #tool-kind6 { grid-column: span 7 }
 [data-game='rail'] #tools:has(#tool-kind0) #tool-kind7 { grid-column: span 8 }
 [data-game='rail'] #tools:has(#tool-kind0) #tool-spawn { grid-column: 16 / -1; background: #75ebce }
-[data-game='rail'] #tools #tool-buffet { background: #ffcf70; padding: 0 15px }
+[data-game='rail'] #tools #tool-buffet { background: #ffcf70; padding: 0; width: 52px; height: 52px }
+[data-game='rail'] #tools #tool-buffet svg { width: 32px; height: 32px }
 body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   max-height: 80dvh;
   overflow-y: auto;
 }
 
-#rail-explore {
-  position: absolute;
-  left: 2.3vw;
-  bottom: var(--rail-bottom);
-  width: min(276px, 48vw);
-  background: #162d46f2;
-  border-radius: 16px;
-  padding: 6px 9px;
-  color: #fffaf0;
+/* The camera picker is transient. Keep the entire grid within thumb reach. */
+body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px;
+}
+[data-game='rail'] #tools:has(#tool-angle0) button {
+  width: clamp(84px, 23vw, 108px);
+  height: clamp(44px, 9dvh, 65px);
   font-size: 14px;
-  pointer-events: auto;
+  gap: 1px;
 }
-#rail-explore > div {
+[data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: 1 / -1; width: 100% }
+#rail-hud[data-menu='cameras'] #rail-tips { display: none }
+#rail-explore {
+  --key: clamp(38px, min(10vw, 11vh), 50px);
+  position: absolute;
+  left: var(--rail-edge);
+  bottom: var(--rail-bottom);
   display: grid;
-  grid-template-columns: 77px 32px minmax(0, 1fr) 32px;
-  align-items: center;
-  min-height: 39px;
+  grid-template-areas: '. forward . up' 'left . right .' '. backwards . down';
+  grid-template-columns: repeat(4, var(--key));
+  gap: 2px;
+  pointer-events: none;
 }
-#rail-explore input {
-  margin: 0 6px;
-  width: calc(100% - 12px);
-  height: 32px;
-  accent-color: #64eac8;
-  cursor: pointer;
-  touch-action: none;
-}
+#rail-explore[hidden] { display: none }
 #rail-explore button {
-  background: #e1f2ff;
-  color: #132d49;
+  pointer-events: auto;
+  touch-action: none;
+  background: #152e47c9;
+  color: white;
+  width: var(--key);
+  height: var(--key);
   padding: 0;
-  width: 32px;
-  height: 32px;
-  font-size: 21px;
-  box-shadow: none;
-  border: 0;
-  border-radius: 11px;
-  touch-action: manipulation;
+  border: 1.5px solid #ffffff91;
+  border-radius: 34%;
+  box-shadow: 0 2px 3px #0c254555;
+  font-size: 18px;
+  line-height: 1;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
-#rail-explore button:active { background: #ffce53 }
-@media (max-width: 880px), (max-height: 510px) {
-  #rail-hud:has(#rail-explore:not([hidden])) #rail-tips { display: none }
-  #rail-explore { width: min(250px, 45vw); font-size: 12px }
-  #rail-explore > div { grid-template-columns: 61px 32px minmax(0, 1fr) 32px; min-height: 35px }
+#rail-explore [data-move=ahead] { grid-area: forward }
+#rail-explore [data-move=leftward] { grid-area: left }
+#rail-explore [data-move=rightward] { grid-area: right }
+#rail-explore [data-move=astern] { grid-area: backwards }
+#rail-explore [data-move=raise] { grid-area: up }
+#rail-explore [data-move=lower] { grid-area: down }
+#rail-explore :is([data-move=raise], [data-move=lower]) {
+  border-radius: 50%;
+  color: #83ffdb;
+  font-size: 25px;
 }
-@media (max-width: 560px) {
-  #rail-explore { width: min(245px, 72vw) }
-  #rail-hud:has(#rail-tablet:not([hidden])) #rail-explore {
-    width: calc(100vw - var(--tablet-height) * 5 / 7 - 3 * var(--rail-edge));
-    padding-inline: 5px;
-  }
-  #rail-explore > div { grid-template-columns: 53px 32px minmax(0, 1fr) 32px }
-  #rail-explore label { padding: 0 5px; line-height: 1 }
+#rail-explore button:active { background: #77f2cc; color: #142a44 }
+@media (max-height: 510px) and (min-width: 540px) {
+  body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) { grid-template-columns: repeat(5, 1fr) }
+  [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: auto }
+  [data-game='rail'] #tools:has(#tool-angle0) button { width: min(16vw, 102px); height: 54px }
 }
-@media (max-height: 490px) {
-  #rail-hud[data-menu='cameras'] #rail-tips { display: none }
+@media (max-width: 365px) {
+  #rail-explore { --key: 34px }
 }
 @media (max-width: 940px) and (min-height: 491px) {
   body:has(#tool-tunnel, #tool-dock) #rail-explore { bottom: calc(148px + env(safe-area-inset-bottom)) }

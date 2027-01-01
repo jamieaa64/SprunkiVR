@@ -53,7 +53,7 @@ export function railTargets(targets: Targets) {
     ray.copy(r).applyMatrix4(inverse.copy(train[i].matrix).invert())
     const hit = cabs[i].pick(ray, driving, outside, bounds)
     if (hit) bounds?.applyMatrix4(train[i].matrix)
-    if (hit === 'pilot' && slide > 0.2) return 'drive'
+    if (hit === 'pilot' && !train[i].userData.footplate && slide > 0.2) return 'drive'
     return hit
   }
   return { pick, ray }

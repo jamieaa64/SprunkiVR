@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atDoor, coachAt, coaches, footplatePose, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { atDoor, coachAt, coaches, longCoaches, footplatePose, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
@@ -291,15 +291,17 @@ test('a missed call expires those tickets and keeps through passengers aboard', 
   assert.equal(run.fares, 10)
 })
 
-test('all eight long-distance cars line up on straight platforms and have a continuous aisle', () => {
+test('the engine and five long-distance coaches line up on straight platforms and have a continuous aisle', () => {
   for (const line of [distanceLine, seasideLine]) {
     for (let s = -80; s <= 80; s++) assert.equal(outingX(line, s), outingX(line, line.span + s))
     assert.notEqual(outingX(line, 212), 0)
   }
   const p = { x: 0, z: 0 }
-  walk(p, 0, 7 * spacing, false, false, false, 8)
-  assert.equal(coachAt(p.z), 7)
-  walk(p, 2, 0, true, false, false, 8)
+  assert.equal(longCoaches.length, 6)
+  walk(p, 0, 5 * spacing, false, false, false, longCoaches.length)
+  assert.equal(coachAt(p.z), 5)
+  assert.ok(!walkable(0, 6 * spacing, true, false, false, longCoaches.length))
+  walk(p, 2, 0, true, false, false, longCoaches.length)
   assert.ok(onPlatform(p))
   assert.ok(!walkable(0, p.z, true, false, false, 3))
 })

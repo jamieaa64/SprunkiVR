@@ -84,12 +84,28 @@ export const glyph: Record<string, string> = {
   angle1: 'M3 4h18v16H3zM4 15l5-5 4 4 3-3 4 4M3 17h18',
   angle2: 'M7 14V4h10v10zM8 9h8M7 18l-3 4m13-4 3 4M10 19h4',
   angle3: 'M4 15C-4 3 24 1 21 13q-2 7-14 5m3-3-3 3 3 4M15 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  angle4: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
+  angle4: 'M3 4h18v16H3zM8 7v10M16 7v10M6 9h12M6 15h12',
+  angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
+  angle7: 'M2 11 22 2 13 22l-3-9-8-2M10 13 22 2',
+  angle8: 'M4 4h16v13H4zM5 11h14M8 14h.4m7.2 0h.4M7 17l-2 4m12-4 2 4',
+  ahead: 'M12 21V3M4 11l8-8 8 8',
+  astern: 'M12 3v18M4 13l8 8 8-8',
+  leftward: 'M21 12H3M11 4l-8 8 8 8',
+  rightward: 'M3 12h18M13 4l8 8-8 8',
+  raise: 'M4 19l8-7 8 7M4 11l8-7 8 7',
+  lower: 'M4 5l8 7 8-7M4 13l8 7 8-7',
+  basket: 'M2 10h20l-3 10H5zM6 10l4-7m8 7-4-7M9 14v2m6-2v2',
+  tea: 'M3 9h14v4q0 6-7 6t-7-6zM17 10q8 0 2 5h-2M3 21h15M7 6q-2-2 0-4m5 4q-2-2 0-4',
+  sandwich: 'M2 11 12 3l10 8H2zM2 11v3l4 1 4-1 4 3 4-3 4 1v-4M3 15v5h18v-5M9 8h.2m4-1h.2',
+  juice: 'M4 7h15l-2 14H6zM5 12h13M12 12l3-10h6M8 16h1',
+  cake: 'M3 11l14-6 4 5v10H3zM3 11h18M3 16h18M11 7a2 2 0 1 1 0-4 2 2 0 1 1 0 4',
+  angle5: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
 }
 
-const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['buffet', 'ahead', 'astern', 'leftward', 'rightward', 'raise', 'lower', 'eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'buffet') return label.startsWith('Serve ') ? label.slice(6) : label.startsWith('Return') ? 'back' : 'basket'
   if (key === 'screenHigh' || key === 'screenLow') return 'screen'
   if (key === 'vrHigh' || key === 'vrLow') return 'vr'
   if (key === 'emotes') return 'wave'
@@ -260,7 +276,7 @@ export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · 
 
 type HudState = {
   pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
-  page: number; arriving?: boolean
+  page: number; arriving?: boolean; exterior?: boolean
   mode: string; amount?: number; hint: string; menu: string; pad: boolean
   store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
@@ -277,9 +293,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const fold = document.createElement('button')
   fold.id = 'rail-fold'
   fold.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>'
+  let exterior = false
   function expand(open: boolean) {
     fold.setAttribute('aria-expanded', String(open))
-    fold.title = open ? 'Hide top menu' : 'Show top menu'
+    fold.title = (open ? 'Hide ' : 'Show ') + (exterior ? 'camera controls' : 'top menu')
     fold.setAttribute('aria-label', fold.title)
   }
   expand(true)
@@ -384,6 +401,11 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     },
     update(state: HudState) {
       const { mode, amount, hint, menu, pad, store, coach, trip, outside, aboard, notch, slide, upgrade } = state
+      if (exterior !== !!state.exterior) {
+        exterior = !!state.exterior
+        el.toggleAttribute('data-exterior', exterior)
+        expand(fold.getAttribute('aria-expanded') === 'true')
+      }
       const mph = mode === 'concourse' ? 0 : trip.mph
       const max = mode === 'concourse' ? 0 : trip.limit
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))

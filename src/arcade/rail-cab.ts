@@ -83,10 +83,28 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
     sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI) : undefined
   // Use the same coach-local picking transform as the rest of the train.
   const doors = targets.slice(2)
-  if (!coach) {
-    target('drive', -0.08, 1.4, -1.36, 1.15, 1.32, 1.08)
+  // Brass switch box beside the driver's perch, facing the gangway.
+  const selector = !coach ? group(train) : undefined
+  const switches: T.Box3[] = []
+  let lamp: T.MeshBasicMaterial | undefined
+  if (selector) {
+    selector.scale.setScalar(0.8)
+    box(selector, '#40291e', 0, -0.82, -0.067, 0.073, 1.55, 0.08)
+    box(selector, '#d19b4b', 0, 0, -0.015, 0.353, 0.684, 0.083)
+    box(selector, navy, 0, 0, 0.024, 0.32, 0.65, 0.028)
+    for (const [key, y] of [['drive', 0.151], ['pilot', -0.151]] as const) {
+      const rim: T.Mesh = disk(selector, '#ffda80', 0, y, 0.051, 0.144, 0.042)
+      rim.rotation.x = Math.PI / 2
+      if (key === 'pilot') rim.material = lamp = new T.MeshBasicMaterial()
+      const face = sign(selector, key === 'drive' ? 'depot' : 'pilot', 0, y, 0.074, 0.233, 0.233,
+        key === 'drive' ? '#ffcb51' : '#8ddaff', navy)
+      face.name = key === 'drive' ? 'Drive switch' : 'Auto switch'
+      const bounds = new T.Box3()
+      doors.push({ key, box: bounds })
+      switches.push(bounds)
+    }
     target('inspector', 0.72, 1.69, -0.98, 0.46, 0.59, 0.38)
-    doors.push(...targets.splice(-2))
+    doors.push(...targets.splice(-1))
   }
   const kit = coach === 0 ? inspectorKit(train) : undefined
   if (kit) {
@@ -108,8 +126,8 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
     pick(ray: T.Ray, driving: boolean, outside: boolean, bounds?: T.Box3) {
       let closest = Infinity, key = ''
       for (const item of footplate ? doors : targets) {
-        const dashboard = item.box.max.z < -3
-        if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
+        const control = footplate && (item.key === 'drive' || item.key === 'pilot')
+        if ((!control && (item.box.max.z < -3) !== driving) || (outside && item.box.max.x < 1)) continue
         if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
         const distance = hit.distanceTo(ray.origin)
         // The tall seat hit area extends above its backrest. Aiming at the
@@ -131,7 +149,24 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
       return ray.intersectPlane(plane, hit) ? Math.round(clamp((hit.y - neutral) / step, -2, 3)) : undefined
     },
     nextCoach, update, kit, signal,
-    footplate(active: boolean) {
+    footplate(active: boolean, seated: boolean, auto: boolean) {
+      if (selector) {
+        selector.visible = active
+        // Swing the box to the window once seated to clear the gauges.
+        // When boarding, keep it on the aisle side of the relief driver.
+        if (active && (!footplate || selector.userData.seated !== seated)) {
+          selector.userData.seated = seated
+          selector.rotation.y = seated ? 0.24 : 0
+          if (seated) selector.position.set(-0.758, 1.67, -1.5)
+          else selector.position.set(-0.27, 1.63, -1.15)
+          selector.updateMatrix()
+          switches.forEach((bounds, i) => {
+            const center = vec(0, i ? -0.151 : 0.151, 0.074).applyMatrix4(selector.matrix)
+            bounds.setFromCenterAndSize(center, vec(0.33, 0.24, 0.1))
+          })
+        }
+      }
+      lamp?.color.set(auto ? '#44ff94' : '#d85343')
       train.userData.footplate = footplate = active
       booth.visible = !active
       if (kit) {

@@ -1,109 +1,133 @@
-import { clamp, type Button } from './common'
-import { spacing } from './rail-walk.mjs'
+import type { Group, Vector3 } from 'three'
+import { clamp, vec, type Button } from './common'
+import { saloonZ, spacing } from './rail-walk.mjs'
 
-// The focus travels in logical coach metres. The camera converts these to
-// the actual positions of the two neighbouring cars, including on bends.
+export const orbit = 3, fly = 7
+
+// The engine leads the moving room. Find the actual closest coach on bends
+// to keep the right interior and diners visible during flight.
+const point = vec()
+export function nearestCar(position: Vector3, train: Group[], count: number) {
+  point.copy(position).applyMatrix4(train[0].matrix)
+  let nearest = 0
+  for (let i = 1; i < count; i++)
+    if (point.distanceToSquared(train[i].position) < point.distanceToSquared(train[nearest].position)) nearest = i
+  return nearest
+}
+
+// Flight is local to the engine. The train supplies translation and heading,
+// but looking around never swings the eye around a target.
 export function explorer() {
   const panel = document.createElement('div')
   panel.id = 'rail-explore'
   panel.hidden = true
-  const state = { along: 0, height: 1.03, radius: 16 }
-  const controls: Button[] = [
-    ['nose', 'Forward'], ['tail', 'Backwards'], ['lower', 'Lower'], ['raise', 'Higher'],
-    ['farther', 'Zoom out'], ['nearer', 'Zoom in'],
+  const position = vec()
+  const state = { radius: 16, height: 1.03, along: 0, position }
+  const flight: Button[] = [
+    ['ahead', 'Fly forward'], ['leftward', 'Fly left'], ['rightward', 'Fly right'],
+    ['astern', 'Fly backwards'], ['raise', 'Fly up'], ['lower', 'Fly down'],
   ]
-  const rows = ['Along train', 'Height', 'Zoom'].map((title, i) => {
-    const row = document.createElement('div')
-    const label = document.createElement('label')
-    const slider = document.createElement('input')
-    slider.type = 'range'
-    slider.id = 'explore-' + i
-    label.htmlFor = slider.id
-    label.textContent = title
-    const button = (n: number, sign: string) => {
-      const el = document.createElement('button')
-      const [key, name] = controls[n]
-      el.textContent = sign
-      el.title = name
-      el.setAttribute('aria-label', name)
-      el.onclick = () => adjust(key)
-      return el
-    }
-    slider.step = '0.01'
-    slider.oninput = () => {
-      if (!i) state.along = slider.valueAsNumber
-      if (i === 1) state.height = slider.valueAsNumber
-      if (i === 2) state.radius = Math.exp(-slider.valueAsNumber)
-    }
-    row.append(label, button(i * 2, i ? '−' : '‹'), slider, button(i * 2 + 1, i ? '+' : '›'))
-    panel.append(row)
-    return slider
-  })
-  document.getElementById('rail-hud')!.append(panel)
-  function reset(count: number, detailed: boolean) {
-    rows[0].min = detailed ? '-10' : '-4.5'
-    rows[0].max = String((count - 0.5) * spacing)
-    rows[1].min = '0.06'
-    rows[1].max = '3.4'
-    rows[2].min = '-4.6'
-    rows[2].max = '1.3'
-    state.along = detailed ? -2.88 : count === 1 ? 0 : spacing - 5
-    state.height = 1.03
-    state.radius = 16
-    sync()
-  }
-  function sync() {
-    rows[0].valueAsNumber = state.along
-    rows[1].valueAsNumber = state.height
-    rows[2].valueAsNumber = -Math.log(state.radius)
-  }
+  const zoom: Button[] = [['nearer', 'Zoom in'], ['farther', 'Zoom out']]
+  const held = new Map<number, string>()
+  let view = 0, pinch = 0, dolly = 0, end = 0
   function adjust(key: string, amount = 1) {
-    if (key === 'nose' || key === 'tail') {
-      const stride = clamp(state.radius * 0.22, 0.09, spacing)
-      state.along = clamp(state.along + (key === 'nose' ? -1 : 1) * stride * amount, +rows[0].min, +rows[0].max)
-    } else if (key === 'lower' || key === 'raise') {
-      state.height = clamp(state.height + (key === 'lower' ? -0.14 : 0.14) * amount, 0.06, 3.4)
-    } else if (key === 'nearer' || key === 'farther') {
-      state.radius = clamp(state.radius * Math.exp((key === 'nearer' ? -0.28 : 0.28) * amount), 0.28, 99)
+    if (key === 'nearer' || key === 'farther') {
+      const delta = (key === 'nearer' ? 1 : -1) * amount
+      if (view === fly) dolly += delta * 0.65
+      else state.radius = clamp(state.radius * Math.exp(-0.23 * delta), 0.28, 99)
+    } else if (view === fly && flight.some(([id]) => id === key)) {
+      taps.add(key)
     } else return false
-    sync()
     return true
+  }
+  // Short taps nudge, holding moves continuously. Use separate pointer IDs
+  // so a second finger can turn the camera or change altitude.
+  const taps = new Set<string>()
+  for (const [i, [key, name]] of flight.entries()) {
+    const button = document.createElement('button')
+    button.setAttribute('aria-label', name)
+    button.title = name
+    button.dataset.move = key
+    button.textContent = ['▲', '◀', '▶', '▼', '⇧', '⇩'][i]
+    button.onpointerdown = e => {
+      if (e.button) return
+      button.setPointerCapture(e.pointerId)
+      held.set(e.pointerId, key)
+      taps.add(key)
+    }
+    button.onlostpointercapture = e => held.delete(e.pointerId)
+    button.onpointercancel = e => { held.delete(e.pointerId); taps.delete(key) }
+    button.onclick = e => { if (!e.detail) adjust(key) }
+    panel.append(button)
+  }
+  document.getElementById('rail-hud')!.append(panel)
+  function cancel() {
+    held.clear()
+    taps.clear()
+    pinch = dolly = 0
   }
   const events = new AbortController()
   const options = { signal: events.signal, passive: false }
-  let pinch = 0
+  window.addEventListener('blur', cancel, options)
   document.addEventListener('wheel', e => {
-    if (panel.hidden || e.defaultPrevented || !(e.target instanceof HTMLCanvasElement)) return
+    if (!view || e.defaultPrevented || !(e.target instanceof HTMLCanvasElement)) return
     e.preventDefault()
     adjust(e.deltaY > 0 ? 'farther' : 'nearer', Math.min(2, Math.abs(e.deltaY) / (e.deltaMode ? 3 : 100)))
-  }, options)
-  document.addEventListener('touchmove', e => {
-    if (panel.hidden || !pinch || e.touches.length !== 2) return
-    e.preventDefault()
-    const gap = separation(e)
-    if (gap > 5) {
-      state.radius = clamp(state.radius * pinch / gap, 0.28, 99)
-      sync()
-      pinch = gap
-    }
   }, options)
   function separation(e: TouchEvent) {
     const [a, b] = e.touches
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
   }
   document.addEventListener('touchstart', e => {
-    if (!panel.hidden && e.touches.length === 2 && Array.from(e.touches).every(t => t.target instanceof HTMLCanvasElement))
+    if (view && e.touches.length === 2 && Array.from(e.touches).every(t => t.target instanceof HTMLCanvasElement))
       pinch = separation(e)
   }, options)
-  function cancel() { pinch = 0 }
-  document.addEventListener('touchend', cancel, options)
-  document.addEventListener('touchcancel', cancel, options)
+  document.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return
+    e.preventDefault()
+    const gap = separation(e)
+    if (gap > 5) {
+      adjust('nearer', Math.log(gap / pinch) / 0.23)
+      pinch = gap
+    }
+  }, options)
+  const endPinch = () => { pinch = 0 }
+  document.addEventListener('touchend', endPinch, options)
+  document.addEventListener('touchcancel', endPinch, options)
+  function step(key: string, dt: number) {
+    for (const value of held.values()) if (value === key) return Math.max(dt, taps.has(key) ? 0.033 : 0)
+    return taps.has(key) ? 0.033 : 0
+  }
   return {
-    state, reset, controls, adjust, cancel,
+    state, flight, zoom, adjust, cancel,
+    reset(count: number, detailed: boolean) {
+      cancel()
+      state.radius = 16
+      state.along = detailed ? -2.88 : count === 1 ? 0 : spacing - 5
+      state.height = 1.03
+      position.set(-5, 2.65, detailed ? -13 : -8)
+      end = (count - 1) * spacing
+      end = (detailed && count > 3 ? saloonZ(end) : end) + 35
+    },
+    move(x: number, z: number, lift: number, yaw: number, pitch: number, dt: number) {
+      // Slow down near the train for a closer look at the motion and cab.
+      const speed = clamp(Math.max(Math.abs(position.x), position.y) * 1.8, 2.4, 19)
+      const side = (x * dt + step('rightward', dt) - step('leftward', dt)) * speed
+      const forward = (-z * dt + step('ahead', dt) - step('astern', dt)) * speed + dolly
+      const up = (lift * dt + step('raise', dt) - step('lower', dt)) * Math.min(7, speed)
+      const run = forward * Math.cos(pitch)
+      position.x = clamp(position.x + side * Math.cos(yaw) + run * Math.sin(yaw), -80, 80)
+      position.z = clamp(position.z + side * Math.sin(yaw) - run * Math.cos(yaw), -60, end)
+      position.y = clamp(position.y + up - forward * Math.sin(pitch), -0.2, 65)
+      dolly = 0
+      taps.clear()
+    },
     get pinching() { return pinch > 0 },
-    show(on: boolean) {
-      if (!on) cancel()
-      if (panel.hidden === on) panel.hidden = !on
+    show(next: number, vr: boolean) {
+      if (next !== view) cancel()
+      view = next
+      const hide = vr || view !== fly
+      if (panel.hidden !== hide) panel.hidden = hide
     },
     close: () => events.abort(),
   }
