@@ -13,6 +13,15 @@ fleet.push(['electric', 'Electric', '#fafcf4', '#008168', 384])
 export const careerFleet = [...fleet, fleet[8]]
 careerFleet[8] = ['local', 'Valley Local', '#fff2cd', '#147dc5', 296]
 fleet.push(careerFleet[8])
+// Append identical slots to both catalogues. City's saved indices stay separate.
+fleet.push(
+  ['pacific', 'Flying Sprunkiman', '#096547', '#f8ca66', 284],
+  ['swift', 'Blue Skimmer', '#2352a1', '#f3bf65', 355],
+  ['coast', 'Sunbeam', '#fffcee', '#ffca0b', 410],
+  ['gotham', 'Hudson Star', '#c6d4de', '#17629b', 345],
+  ['rivet', 'Borough Red', '#9d3444', '#ffd078', 302],
+)
+careerFleet.push(...fleet.slice(careerFleet.length))
 export const lastTrain = fleet.length - 1
 export const trainMask = (1 << fleet.length) - 1
 export const engine = id => careerFleet.find(([key]) => key === id) ?? fleet[1]

@@ -36,7 +36,7 @@ test('guests can reach, lift and release within bounds without sending a wallet,
     assert.ok(validMessage(m, 'guest'))
     assert.equal(validMessage(m, 'host'), false)
   }
-  for (const m of [input([8]), input([0, 1, 3, 4, 0, [], false]), input([...step, 'name']),
+  for (const m of [input([14]), input([0, 1, 3, 4, 0, [], false]), input([...step, 'name']),
     request('serve', 1), request('order', 0, 0, 5), request('pay', 1), request('lift', 6, 2),
     request('lift', 0, 0), request('release', 1, 13, [0, 1, 2]),
     request('release', 1, 1, [1, 0, Infinity]), request('release', 1, 0, [9, 0, 0])])

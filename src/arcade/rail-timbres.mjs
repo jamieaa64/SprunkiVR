@@ -1,6 +1,26 @@
 // Rate changes preserve the movement of the recorded mechanism. Doors
 // have their own timing, independent of throttle and wheel speed.
 export const timbres = /** @type {const} */ ({
+  pacific: {
+    idle: 'boiler', drive: 'exhaust', rate: 0.78, brake: 'shoes', brakeRate: 0.84, joints: 0.87,
+    doors: ['latch', 'shut'], doorRate: 0.86, horn: 'whistle', hornRate: 0.76,
+  },
+  swift: {
+    idle: 'pump', drive: 'puff', rate: 0.87, brake: 'shoes', brakeRate: 0.92, joints: 0.71,
+    doors: ['latch', 'shut'], doorRate: 1.07, horn: 'whistle', hornRate: 0.88,
+  },
+  coast: {
+    idle: 'fan', drive: 'inverter', rate: 1.02, brake: 'regen', brakeRate: 1.06, joints: 0.63,
+    doors: ['slide', 'seal'], doorRate: 1.11, horn: 'reed', hornRate: 1.14,
+  },
+  gotham: {
+    idle: 'fan', drive: 'traction', rate: 1.11, brake: 'regen', brakeRate: 1.17, joints: 0.94,
+    doors: ['open', 'close'], doorRate: 0.99, horn: 'air', hornRate: 1.18,
+  },
+  rivet: {
+    idle: 'gear', drive: 'pull', rate: 0.92, brake: 'brake', brakeRate: 0.76, joints: 1.26,
+    doors: ['open', 'shut'], doorRate: 0.86, horn: 'air', hornRate: 0.92,
+  },
   steam: {
     idle: 'pump', drive: 'exhaust', rate: 0.94, brake: 'shoes', brakeRate: 0.76, joints: 1,
     doors: ['latch', 'shut'], doorRate: 0.92, horn: 'whistle', hornRate: 0.65,

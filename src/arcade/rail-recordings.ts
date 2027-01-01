@@ -1,6 +1,6 @@
 import { handling, steamPowered } from './rail-engines.mjs'
 import { samplesFor, timbres } from './rail-timbres.mjs'
-import { cavernLine, type service } from './valley.mjs'
+import { cavernLine, newYorkLine, type service } from './valley.mjs'
 
 type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
@@ -147,7 +147,7 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
       const engine = trip.career?.engine ?? handling(id)
       const pace = Math.min(1, speed / 10)
       const steam = steamPowered(id)
-      tunnel.gain.setTargetAtTime(trip.line === cavernLine ? 0.19 : 0, ctx.currentTime, 0.15)
+      tunnel.gain.setTargetAtTime(trip.line === cavernLine || trip.line === newYorkLine ? 0.19 : 0, ctx.currentTime, 0.15)
       if (idle !== 'gear' || !speed)
         loop(idle, (idle === 'pump' ? 0.125 : steam ? 0.067 : 0.021) * (1 - 0.94 * pace), rate * (0.9 + pace * 0.17))
       if (voice.joints) loop('roll', 0.143 * pace, (0.53 + speed * 0.042) * (steam ? 0.86 : 1))
@@ -196,8 +196,8 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
     joint(speed: number) {
       return !!voice.joints && start('joint', 0.235 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
     },
-    stroke(stroke: number, speed: number, pull: number) {
-      const beat = stroke % 4
+    stroke(stroke: number, speed: number, pull: number, beats = 4) {
+      const beat = stroke % beats
       const stress = beat === 0 ? 1 : beat === 2 ? 0.88 : 0.72
       const rate = voice.rate * (1 + speed * 0.052 + beat * 0.022 + 0.033 * Math.sin(stroke * 2.12))
       return start(voice.drive, stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)

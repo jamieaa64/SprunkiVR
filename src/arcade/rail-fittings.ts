@@ -193,11 +193,11 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
     box(g, trim, s * 0.31, 0.429, 0, 0.038, 0.006, 7.93)
     switch (style) {
       case 'express': express(g, s, lead); break
-      case 'electric': commuterSeats(g, s); break
+      case 'coast': case 'electric': commuterSeats(g, s); break
       case 'mono': pod(g, s); break
-      case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
+      case 'rivet': case 'gotham': case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
       case 'wood': timber(g, s); break
-      case 'steam': case 'heritage': saloon(g, s, style === 'heritage'); break
+      case 'pacific': case 'swift': case 'steam': case 'heritage': saloon(g, s, style === 'heritage'); break
       case 'brick': throne(g, s); break
     }
   }

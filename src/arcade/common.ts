@@ -45,6 +45,7 @@ export interface Game {
   close?(): T.Object3D[]
   renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void
   sky: string
+  sightDistance?: number
   title: string
   help: string
   readonly cityInput?: {

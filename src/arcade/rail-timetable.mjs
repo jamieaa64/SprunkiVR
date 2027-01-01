@@ -1,12 +1,12 @@
 import { perMph } from './rail-engines.mjs'
-import { valleyLine, cavernLine, metroLine, skyrailLine } from './valley.mjs'
+import { valleyLine, cavernLine, metroLine, skyrailLine, distanceLine, seasideLine, newYorkLine } from './valley.mjs'
 
 // One clock for the whole network. Services are one station apart.
 // At any instant a train dwells or advances exactly one stop per period.
-export const routes = [valleyLine, cavernLine, metroLine, skyrailLine]
-export const labels = ['Valley Line', 'Underground', 'City Metro', 'Skyrail']
-const periods = [60, 42, 46, 50]
-const first = [6, 13, 3, 12]
+export const routes = [valleyLine, cavernLine, metroLine, skyrailLine, distanceLine, seasideLine, newYorkLine]
+export const labels = ['Valley Line', 'Underground', 'City Metro', 'Skyrail', 'Long Distance', 'Seaside', 'New York Underground']
+const periods = [60, 42, 46, 50, 136, 82, 56]
+const first = [6, 13, 3, 12, 7, 9, 5]
 export const dwell = 12
 export const clamp01 = n => Math.max(0, Math.min(1, n))
 export function clock(time) {
@@ -46,7 +46,7 @@ export function throughService(line, time, local = schedule(line, time)) {
   const speed = line.span / period
   const passing = since >= -6 && since <= 3
   return {
-    name: ['Freight', 'Night Mail', 'City Express', 'Sky Express'][index],
+    name: ['Freight', 'Night Mail', 'City Express', 'Sky Express', 'North Mail', 'Coastal Limited', 'Crosstown'][index],
     position: since * speed, speed, passing,
     at: time - since + (since > 3 ? period : 0),
   }
@@ -65,6 +65,8 @@ export function callingAt(trip) {
 // Walkways join existing stations without changing their save or map IDs.
 // Each end names the other line and the platform reached on foot.
 const links = [
+  [[4, 1], [5, 1]], [[4, 2], [5, 2]], [[4, 3], [6, 3]], [[4, 4], [6, 4]],
+  [[5, 3], [6, 1]], [[5, 4], [6, 2]],
   [[0, 1], [3, 2]], [[0, 2], [1, 2]], [[0, 4], [2, 3]], [[0, 5], [2, 4]],
   [[1, 1], [2, 1]], [[1, 3], [3, 3]], [[1, 4], [3, 4]], [[2, 2], [3, 1]],
 ]
@@ -98,7 +100,7 @@ export function connectionStage(from, start, now, stop = 0) {
 // Rotate four pack slots per line so a connecting rider has time to finish
 // the next leg before appearing on another inbound service.
 const parties = [[11, 2, 3, 0], [8, 4, 6, 1], [5, 9, 10, 12], [16, 13, 14, 17]]
-export const throughActor = (line, cycle) => parties[line][cycle % 4]
+export const throughActor = (line, cycle) => parties[line % parties.length][(cycle + 4) % 4]
 
 // Each arrival has one through passenger. Rotate the interchange along the
 // line. These journeys are derived from the shared clock, even off screen.
@@ -158,15 +160,15 @@ export function passengerService(trip, id, now) {
 }
 
 export function validRailClock(data) {
-  if (!Array.isArray(data) || data.length < 1 || data.length > 5 ||
+  if (!Array.isArray(data) || data.length < 1 || data.length > routes.length + 1 ||
       !Number.isSafeInteger(data[0]) || data[0] < 0 || data[0] > 1e10) return false
   const seen = new Set()
   for (let i = 1; i < data.length; i++) {
     const row = data[i]
     if (!Array.isArray(row) || (row.length !== 3 && row.length !== 4) || !row.every(Number.isSafeInteger)) return false
     const [from, actor, start, stop = 0] = row
-    if (from < 0 || from > 3 || seen.has(from) || !routes[from].stations[stop] || actor < 0 || actor >= 19 ||
-        start < 0 || start > data[0] || data[0] - start > 150000) return false
+    if (from < 0 || from >= routes.length || seen.has(from) || !routes[from].stations[stop] || actor < 0 || actor >= 19 ||
+        start < 0 || start > data[0] || data[0] - start > Math.max(150000, 2 * periods[interchange(from, stop)[0]] * 1000 + 24000)) return false
     seen.add(from)
   }
   return true

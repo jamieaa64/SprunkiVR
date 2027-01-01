@@ -2,9 +2,10 @@ import { careerFleet as fleet } from './rail-fleet.mjs'
 import { handling, perMph, steamPowered } from './rail-engines.mjs'
 
 // Indexed by permanent fleet ID. Prices never depend on purchase order.
-const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0, 325]
-export const careerOrder = [8, 2, 3, 9, 0, 1, 5, 6, 7, 4]
-export const careerLine = id => id === 4 ? 'skyrail' : id === 7 ? 'metro' :
+const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0, 325, 1450, 1750, 750, 950, 820]
+export const careerOrder = [8, 2, 3, 9, 0, 1, 5, 6, 7, 4, 10, 11, 12, 13, 14]
+export const careerLine = id => id >= 13 ? 'newyork' : id === 12 ? 'seaside' :
+  id >= 10 ? 'distance' : id === 4 ? 'skyrail' : id === 7 ? 'metro' :
   id === 5 || id === 6 ? 'underground' : 'valley'
 export const careerName = id => fleet[id][1]
 const locomotive = id => Number(steamPowered(fleet[id][0]))
@@ -31,6 +32,7 @@ const tuning = [
   [7, 7, 4], // Metro
   [4, 4, 3], // Valley Local
   [6, 5, 5], // Electric
+  [5, 6, 3], [6, 6, 3], [5, 5, 4], [6, 7, 4], [5, 6, 4],
 ]
 const limits = tuning.map((parts, id) => [...parts, 2 - locomotive(id), 4, 1, 1])
 const bounded = (v, max) => Number.isInteger(v) && v >= 0 && v <= max
@@ -207,6 +209,11 @@ export function career(saved) {
       run.tickets = []
       run.rewards = run.delivered = run.fares = 0
       run.board(leg)
+    },
+    miss(leg) {
+      const here = leg % 4 || 4
+      run.tickets = run.tickets.map(ticket => destination(ticket) === here ? 0 : ticket)
+      run.rewards = run.delivered = run.fares = 0
     },
     settle(leg, attended) {
       let fares = 0

@@ -37,7 +37,7 @@ const probe = {
     }
     if (id.endsWith('/arcade/rail.ts')) {
       source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
-      source = inject(source, '      frame = dt', '      dt = 0; frame = dt')
+      source = inject(source, '      frame = dt', '      dt = window.stepTime || 0; window.stepTime = 0; frame = dt')
       return inject(source, '  function cancel() {', `
   window.doorState = (stage, amount, seconds = 0) => {
     const data = trip.frame()
@@ -46,6 +46,42 @@ const probe = {
     data[5] = amount
     trip.follow(data)
     time += seconds
+  }
+  window.footplate = () => {
+    walker = { x: 0, z: 0.18 }
+    change('walk')
+    yaw = 0
+    pitch = 0.17
+  }
+  window.roll = async () => {
+    const data = trip.frame()
+    data[3] = 10
+    data[4] = 'running'
+    data[10] = 1
+    trip.follow(data)
+    const start = trip.distance
+    for (let i = 0; i < 46; i++) {
+      window.stepTime = 0.05
+      await new Promise(requestAnimationFrame)
+    }
+    return trip.distance - start
+  }
+  window.passStop = () => {
+    const data = trip.frame()
+    data[2] = trip.line.span + 19.92
+    data[3] = 20
+    data[4] = 'running'
+    data[10] = 1
+    trip.follow(data)
+    window.stepTime = 0.03
+    window.motion = () => [trip.stage, trip.speed, trip.leg, trip.money, monitor.visible]
+  }
+  window.diningWalk = (coach, z) => {
+    loans.set('distance', 'express')
+    walker = { x: 0, z: coach * spacing + z }
+    change('walk')
+    yaw = coach === 3 ? -Math.PI / 2 : coach % 2 ? -2.15 : 2.15
+    pitch = 0.32
   }
   window.monitorVisible = () => monitor.visible
   window.opening = [window.bodies, window.steps]
@@ -210,6 +246,55 @@ try {
     ['skyrail', 1, 399.999, 0, 0.11, -0.27], ['skyrail', 2, 0, 0, 0.11, -0.27], 450)
   await compare('Crystal Lake', { x: 904, y: 178, width: 92, height: 100 },
     ['skyrail', 2, 399.999, 3, 0.04, -0.18], ['skyrail', 3, 0, 3, 0.04, -0.18], 75)
+  for (const [label, route, distance, camera] of [
+    ['Pacific', 'distance', 516, 3], ['Firebox', 'distance', 550, 7], ['Cab crew', 'distance', 442, 8],
+    ['Valve gear', 'distance', 567, 9], ['Tender', 'distance', 716, 10], ['Teak', 'distance', 893, 11],
+    ['Smokebox', 'distance', 566, 12], ['Express cab', 'distance', 658, 0],
+    ['Viaduct', 'distance', 835, 4], ['Coastal', 'seaside', 320, 3],
+    ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
+  ]) {
+    await view(label, route, 0, distance, camera)
+    if (label === 'Pacific') assert.ok(await page.evaluate(() => window.roll()) > 1)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
+  }
+  await view('Board the engine', 'distance', 0, 0)
+  for (const key of ['Space', 'f']) {
+    await page.evaluate(() => window.footplate())
+    await frames()
+    await page.keyboard.press(key)
+    await page.waitForSelector('#rail-hud[data-mode=drive]')
+    await tap('tool-cameras')
+    await tap('tool-angle8')
+    await page.waitForSelector('#tool-cameras[aria-label*="Cab crew"]')
+    if (key === 'f') {
+      await page.evaluate(async () => {
+        for (let i = 0; i < 29; i++) {
+          window.stepTime = 0.05
+          await new Promise(requestAnimationFrame)
+        }
+      })
+      if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Crew.jpg') })
+    }
+  }
+  await view('Pass a station', 'distance', 0, 2999)
+  await page.evaluate(() => window.passStop())
+  await frames()
+  const [stage, speed, leg, money, visible] = await page.evaluate(() => window.motion())
+  assert.deepEqual([stage, leg, money, visible], ['running', 1, 0, true])
+  assert.ok(speed > 19)
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Miss.jpg') })
+  await view('Dining service', 'distance', 1, 825)
+  for (const [coach, text] of ['Pick up basket', 'Serve tea', 'Serve sandwich', 'Serve juice', 'Serve cake'].entries()) {
+    await page.evaluate(i => window.diningWalk(i + 3, i ? 1.22 : 0), coach)
+    await frames()
+    assert.equal(await page.textContent('#tool-buffet'), text)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, text + '.jpg') })
+    if (!coach) await page.keyboard.press('f')
+    else if (coach === 1) await page.keyboard.press('Space')
+    else await tap('tool-buffet')
+    await frames()
+  }
+  assert.match(await page.textContent('#rail-tips'), /All served/)
   await view('Central return', 'valley', 8, 0)
 
   async function leave() {
@@ -219,6 +304,8 @@ try {
   }
   const initial = await leave()
   await enter()
+  await page.evaluate(() => window.seek('distance', 0, 740, 8))
+  await frames()
   const final = await leave()
   const stopped = await page.evaluate(() => window.steps)
   await page.waitForTimeout(250)

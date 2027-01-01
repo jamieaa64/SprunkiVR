@@ -5,8 +5,9 @@ import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 // Guest actions are requests. Only a host can place a rider, allocate the
 // driving seat, choose rolling stock or advance the service.
 // Keep the Valley and Underground wire identifiers stable.
-const line = v => typeof v === 'boolean' || v === 'metro' || v === 'skyrail'
-export const destinations = ['valley', 'underground', 'metro', 'skyrail'].flatMap((name, i) =>
+const extra = ['metro', 'skyrail', 'distance', 'seaside', 'newyork']
+const line = v => typeof v === 'boolean' || extra.includes(v)
+export const destinations = ['valley', 'underground', ...extra].flatMap((name, i) =>
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const emotes = ['wave', 'dance', 'cheer', 'bow']
 export const railActions = [
@@ -36,14 +37,14 @@ export function validDuty(a) {
 }
 
 function pose(p) {
-  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 26.66) &&
+  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 71.91) &&
     yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
 }
 
 function service(a, route, career) {
   return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
     index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
-    number(a[2], 0, route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? maxCareerSpeed : 17) && stages.includes(a[4]) &&
+    number(a[2], 0, route === 'distance' ? 3020 : route === 'seaside' ? 1220 : route === 'newyork' ? 480 : route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? maxCareerSpeed : 33) && stages.includes(a[4]) &&
     number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
     flag(a[8]) && (career ? index(a[9], 280) && a[9] % 5 === 0 : [0, 50, 75, 150, 175].includes(a[9])) && number(a[10], -1, 1) &&
     number(a[11], 0, 1e9) && index(a[12], 999999)
@@ -55,13 +56,16 @@ function stock(a, active, paint, route) {
   // High Speed and blue are always available. Each urban line can lend its own train.
   return index(style, lastTrain) && index(trains, trainMask) && index(colours, 63) &&
     !!(trains & 2) && !!(trains & (1 << style)) && !!(colours & 1) && !!(colours & (1 << paint)) &&
-    (route === 'skyrail' ? active === 4 : active === style || (route === true && active === 5) || (route === 'metro' && active === 7))
+    (route === 'skyrail' ? active === 4 : active === style || (route === true && active === 5) || (route === 'metro' && active === 7) ||
+      (route === 'distance' && active === 10) || (route === 'seaside' && active === 12) || (route === 'newyork' && active === 13))
 }
 
 export function railMessage(kind, a, host) {
+  if (kind === 'separate') return vector(a, 1) && (host ? a[0] === 'spawn' : a[0] === 'spawn' || destinations.includes(a[0]) || a[0] === 'join')
   if (kind === 'jump') return vector(a, 2) && line(a[0]) && index(a[1], 1000000)
   if (kind === 'travel') {
     if (!vector(a, 3) || !index(a[0], 1000000) || !travelKeys.includes(a[1])) return false
+    if (destinations.includes(a[1]) && (host ? ['hostOnly', 'guestOnly'].includes(a[2]) : a[2] === 'stay')) return true
     return host ? ['ask', 'wait', 'done', 'cancel'].includes(a[2]) : ['yes', 'no'].includes(a[2])
   }
   if (typeof kind === 'string' && kind.startsWith('hall')) return hallMessage(kind, a, host)

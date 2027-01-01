@@ -5,7 +5,7 @@ import type { service } from './valley.mjs'
 import type { Pose } from './rail-crew'
 import type { Transfer } from './rail-board'
 
-type Route = boolean | 'metro' | 'skyrail'
+type Route = boolean | 'metro' | 'skyrail' | 'distance' | 'seaside' | 'newyork'
 type Run = ReturnType<typeof career>
 type Trip = ReturnType<typeof service>
 type Store = ReturnType<typeof depot>

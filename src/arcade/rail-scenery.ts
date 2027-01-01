@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { outing } from './rail-outings'
+import { routes } from './rail-timetable.mjs'
 import { valley } from './rail-valley'
 import { underground } from './rail-underground'
 import { cityMetro } from './rail-metro'
@@ -19,7 +21,8 @@ function* build(line: Trip['line'], root: T.Group): Generator<void, Scene> {
     const metro = yield* cityMetro(root)
     return { root, update: (trip, cutaway, _, time) => metro(time, trip, cutaway) }
   }
-  return { root, update: yield* skyrail(root) }
+  if (line === skyrailLine) return { root, update: yield* skyrail(root) }
+  return { root, update: yield* outing(root, line) }
 }
 
 // Yield between stations and scenery batches. If a player jumps early,
@@ -43,7 +46,7 @@ export function prepareLine(line: Trip['line']) {
 }
 
 export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, models: Iterator<void>) {
-  const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, line === first.line ? first : prepareLine(line)]))
+  const lines = new Map(routes.map(line => [line, line === first.line ? first : prepareLine(line)]))
   // One idle budget for both riders, shared train bodies and the other lines.
   const queue = [{ advance: () => models.next().done }, ...lines.values()]
   let active: Scene | undefined

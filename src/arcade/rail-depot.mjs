@@ -20,6 +20,9 @@ export const categories = [
   group(2, 'Underground', 'underground'),
   group(3, 'Metro', 'metro'),
   group(4, 'Monorail', 'skyrail'),
+  group(5, 'Long Distance', 'distance'),
+  group(6, 'Seaside', 'seaside'),
+  group(7, 'New York', 'newyork'),
   { id: 0, label: 'All', bays: careerOrder },
 ]
 const tabFor = bay => categories.find(tab => tab.bays.includes(bay)) ?? categories[0]
@@ -51,10 +54,10 @@ export function depot(saved) {
       tab = tabFor(initial)
     },
     get candidate() { return candidate },
-    browse(id) {
+    browse(id, freePlay = false) {
       const next = categories.find(item => item.id === id)
       if (!next) return
-      tab = next
+      tab = freePlay && id === 5 ? { ...next, bays: [...next.bays, 1, 9] } : next
       if (!tab.bays.includes(candidate)) candidate = tab.bays.includes(initial) ? initial : tab.bays[0]
     },
     inspect(id) {
@@ -66,6 +69,14 @@ export function depot(saved) {
     },
     preview(i) {
       if (Number.isInteger(i) && paints[i]) tint = i
+    },
+    // Guest trains are session-only. A locked colour can never be bought here.
+    spawn() {
+      if (cost()) return false
+      initial = candidate
+      style = freeSlots[candidate]
+      paint = tint
+      return true
     },
     apply(trip) {
       if (!trip.spend(cost())) return false

@@ -4,7 +4,7 @@ import { inspectorKit } from './rail-kit'
 import { createCompanion, createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, seats, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, level, onPlatform, passageStep, passageX, rear, saloonZ, seats, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
 export type Pose = [number, number, number, Role, string | false]
@@ -19,7 +19,7 @@ export const meetYaw = (guest: boolean) => guest ? -0.69 : 0.69 - Math.PI
 
 // The host applies stick input in train coordinates, using the same bounds
 // and doorway checks as the local walker. Each verified input advances exactly one tick.
-export function visitor(cars = () => coaches.length) {
+export function visitor(cars = () => coaches.length, footplate = () => false) {
   let p = meetAt(false, true)
   let role: Role = 'walk', yaw = meetYaw(true), emote = '', remaining = 0
   let emoteTime = 0
@@ -75,6 +75,7 @@ export function visitor(cars = () => coaches.length) {
       const step = 1.75 / 60 / Math.max(1, Math.hypot(dx, dz))
       if (passage) passageStep(p, dx * step, dz * step)
       else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops)
+      if (!passage && footplate() && this.aboard) p.z = Math.max(-0.39, p.z)
     },
     act(key: string, open: boolean) {
       if (emotes.includes(key)) {
@@ -82,7 +83,7 @@ export function visitor(cars = () => coaches.length) {
         emoteTime = 1.8
       }
       if (key === 'stand' && role !== 'walk')
-        place(0, role === 'drive' ? -1.42 : doorZ(p.z) - 0.46, 'walk')
+        place(0, role === 'drive' ? (footplate() ? 0.42 : -1.42) : doorZ(p.z) - 0.46, 'walk')
       if (role !== 'walk') return
       if (open && key === 'board' && !this.aboard && this.coach < cars()) place(0, doorZ(p.z) + 0.18, 'walk')
       if (open && key === 'exitTrain' && this.aboard) platformAtDoor()
@@ -151,13 +152,13 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     const stairs = x > 6.12
     const seated = role === 'seat0' || role === 'seat1'
     const index = role === 'drive' ? 0 : coachAt(z)
-    const parent = coach ?? (stairs || onPlatform({ x }) ? world : train[index])
+    const parent = coach ?? (role === 'walk' && (stairs || onPlatform({ x })) ? world : train[index])
     const seat = seats[role === 'seat1' ? 1 : 0]
     const rise = stairs ? depth * (Number(below) - level(z)) : 0
     if (indoor) target.set(x, 0, z)
     else if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
     else if (role === 'drive') target.set(0, 0.48, -2.74)
-    else target.set(x, 0.4 + rise, onPlatform({ x }) ? z : z - doorZ(z))
+    else target.set(x, 0.4 + rise, onPlatform({ x }) ? (train[1].scale.z > 1 ? saloonZ(z) : z) : z - doorZ(z))
     rex?.(parent, target, showPet && role === 'walk', !indoor && !onPlatform({ x }), dt, time)
     if (!show) { previous = ''; return }
     if (role === 'walk') target.y += jump

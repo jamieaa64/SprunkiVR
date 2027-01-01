@@ -1124,3 +1124,23 @@ body[data-game=rail] #tools:has(#tool-output) button {
 }
 [data-game=rail] #tools #tool-games { background: #ffe266 }
 [data-game=rail] #tools #tool-vr { background: #6543d3; color: white }
+
+/* Two rows of route tabs leave room for the longer names. */
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind1 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind3 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind5 { grid-column: span 11 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind6 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind7 { grid-column: span 8 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-spawn { grid-column: 16 / -1; background: #75ebce }
+[data-game='rail'] #tools #tool-buffet { background: #ffcf70; padding: 0 15px }
+body[data-game='rail']:not(.picking) #tools:is(:has(#tool-tab-valley),:has(#tool-kind0)) {
+  max-height: 80dvh;
+  overflow-y: auto;
+}
+[data-game='rail'] #tools #tool-tab-newyork { grid-column: span 2 }
+body[data-game='rail']:not(.picking) #tools:has(#tool-angle12) {
+  max-height: 78dvh;
+  overflow-y: auto;
+  grid-template-columns: repeat(3, 1fr);
+}
+[data-game='rail'] #tools:has(#tool-angle12) button { width: clamp(87px, 26vw, 122px); height: clamp(43px, 11dvh, 63px) }

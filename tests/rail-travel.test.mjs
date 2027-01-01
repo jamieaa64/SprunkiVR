@@ -5,7 +5,7 @@ import { coachAt, nearRider, onPlatform, walkable, spacing } from '../src/arcade
 import { validMessage } from '../src/social/protocol.mjs'
 
 test('meeting a moving rider uses a clear aisle in their actual coach', () => {
-  for (let cars = 1; cars <= 3; cars++) {
+  for (const cars of [1, 2, 3, 8]) {
     for (let coach = 0; coach < cars; coach++) {
       for (const local of [-2, -1.59, -0.2, 0, 0.48, 2.8, 3.68]) {
         const target = { x: 0, z: coach * spacing + local }
@@ -74,4 +74,30 @@ test('ignoring a trip cancels it and late replies do nothing', t => {
   host.receive([id, 'lift', 'yes'])
   assert.equal(moves, 0)
   assert.equal(host.active, false)
+})
+
+test('Stay here sends only the proposer on their way and cancellation leaves both in place', () => {
+  for (const fromGuest of [true, false]) {
+    const splits = [], sent = [], moves = []
+    const player = guest => travelRequests({ send(m) { sent.push(m) } }, guest, guest ? 'J' : 'E',
+      key => key, () => true, () => 'seaside/3', key => moves.push(key), () => {},
+      (key, mover) => splits.push([guest, key, mover]), key => key === 'distance4')
+    const host = player(false), visitor = player(true)
+    function relay(toGuest) {
+      const packet = sent.shift()
+      assert.ok(validMessage(packet, toGuest ? 'host' : 'guest'))
+      ;(toGuest ? visitor : host).receive(packet.data)
+    }
+    for (const cancel of [true, false]) {
+      host.propose('distance4', fromGuest)
+      relay(true)
+      const guestReplies = cancel === fromGuest
+      ;(guestReplies ? visitor : host).answer(false)
+      if (guestReplies) relay(false)
+      relay(true)
+      assert.ok(!host.active && !visitor.active)
+      assert.deepEqual(moves, [])
+      assert.deepEqual(splits, cancel ? [] : [[false, 'distance4', fromGuest], [true, 'distance4', fromGuest]])
+    }
+  }
 })

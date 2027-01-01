@@ -13,9 +13,15 @@ SprunkiVR is an independent fan game based on **Sprunki** by [NyankoBfLol](https
 
 The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitcherMan and names playernameleafy2 as the creator of Sprunki OC Real. The web game adapts the characters into 3D, converts 44 tray icons to WebP and encodes the playable sounds as MP3s. It reuses the SprunkiVR Mr Black tile for the phase switch. The project archive, original recordings and reference costumes stay outside the repository and game builds.
 
+## Rail models
+
+The Flying Sprunkiman adapts JavaScript from the contributor-supplied Claude HTML study *LNER Class A3 4472*. The locomotive, valve motion, tender, fire shader, shovelling keyframes, teak coach construction, sky and procedural plants and textures are adapted in `rail-pacific.mjs`, `rail-country.mjs` and `rail-study.mjs`. The game uses its own train simulation, cast, interactive doors, walking, camera controls, sound and scenery layout. We changed the gauge and proportions, added a passage through the tender, fitted Sprunki crew and replaced the name, lettering and number with fictional markings. The supplied file includes no explicit redistribution licence. Confirm rights to the adapted study before public release.
+
+Blue Skimmer is an original procedural interpretation of a streamlined British Pacific. Sunbeam, Hudson Star and Borough Red draw on British commuter trains and New York subway rolling stock.
+
 ## Rail sound effects
 
-The [rail recording credits](public/licences/rail.txt) list the CC0 and public-domain mechanical recordings and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) recordings by Work With Sounds and PascalHD. These include the [steam whistle](https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg) by Work With Sounds, recorded by Konrad Gutkowski and Julian Blaschke. We trimmed, layered and retuned the whistle for Steam and Wooden. The game synthesises its own warning notes and mixes the recordings with speed-dependent sound effects.
+The [rail recording credits](public/licences/rail.txt) list the CC0 and public-domain mechanical recordings and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) recordings by Work With Sounds and PascalHD. These include the [steam whistle](https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg) by Work With Sounds, recorded by Konrad Gutkowski and Julian Blaschke. We trimmed, layered and retuned the whistle for Steam, Wooden, Flying Sprunkiman and Blue Skimmer. The game synthesises its own warning notes and mixes the recordings with speed-dependent sound effects.
 
 ## Project history
 

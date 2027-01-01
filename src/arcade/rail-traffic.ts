@@ -1,7 +1,7 @@
 import { passengerDetail, coachDetail } from './rail-detail'
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
-import { branchX, skyX, skyrailLine, type service } from './valley.mjs'
+import { branchX, skyX, outingX, skyrailLine, type service } from './valley.mjs'
 import { passengerLevel, rear, spacing } from './rail-walk.mjs'
 import { carriage, type rollingStock } from './rail-car'
 import { throughTrains } from './rail-through'
@@ -10,8 +10,8 @@ import { callingAt, clamp01, connection, dwell, schedule, throughActor, throughS
 import type { Transfer } from './rail-board'
 
 type Trip = ReturnType<typeof service>
-const styles = [['electric', 'express'], ['tube', 'heritage'], ['metro', 'metro'], ['mono', 'mono']]
-const colours = [['#0d876b', '#2d75da'], ['#ffa024', '#a42337'], ['#ad40c0', '#ffc655'], ['#19beba', '#e96243']]
+const styles = [['electric', 'express'], ['tube', 'heritage'], ['metro', 'metro'], ['mono', 'mono'], ['express', 'electric'], ['coast', 'electric'], ['gotham', 'rivet']]
+const colours = [['#0d876b', '#2d75da'], ['#ffa024', '#a42337'], ['#ad40c0', '#ffc655'], ['#19beba', '#e96243'], ['#6b2432', '#0c876c'], ['#149eab', '#2b64b2'], ['#225a92', '#952e3a']]
 
 function visitor(pack: Parts['pack'], id: number) {
   const body = pack.figure(id)
@@ -104,7 +104,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
     const local = schedule(line, time)
     const { phase, cycle, distance: progress, index, doors } = local
     const sky = line === skyrailLine, gap = sky ? 3.8 : 3
-    const track = (s: number) => (sky ? skyX(s) : trip.split ? branchX(s, -1) : 0) - gap
+    const track = (s: number) => (sky ? skyX(s) : trip.split ? branchX(s, -1) : outingX(line, s)) - gap
     for (const [i, p] of platforms.entries()) {
       p.position.set(-gap - 1.85, 0, distance - i * line.span)
       p.visible = Math.abs(p.position.z) < 214
@@ -115,7 +115,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
     const serviceAtStop = aboardService ? Number(phase >= dwell) :
       Number(distance > line.span / 2) + Number(approach)
     const fast = throughService(line, time, local)
-    let nearest = express(trip, index, fast, track)
+    let nearest = express(trip, index >= 4 ? 2 : index, fast, track)
     for (let k = 0; k <= 2; k++) {
       const front = distance + rear + progress - k * line.span
       if (front < -212 || front > 226) continue

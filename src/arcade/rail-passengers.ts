@@ -29,7 +29,7 @@ type Rider = {
 
 export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], gaze: T.Ray, paired = false) {
   const chat = conversations()
-  const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
+  const count = Math.min(6, Math.floor(pack.bossIndex / 3))
   // Room players start with the same pack slots and boarding order.
   let seed = 27
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647

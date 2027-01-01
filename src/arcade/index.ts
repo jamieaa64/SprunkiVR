@@ -648,10 +648,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         scene.fog.color.set(game.sky)
         // The seated XR world is scaled up around the tracked head.
         const scale = xr ? 1.55 : 1
-        scene.fog.near = 76 * scale
-        scene.fog.far = 165 * scale
-        if (xr && camera.far !== 265) {
-          camera.far = 265
+        const sight = game.sightDistance ?? 165
+        scene.fog.near = (sight > 165 ? 104 : 76) * scale
+        scene.fog.far = sight * scale
+        const far = Math.ceil((sight + 6) * scale)
+        if (xr && camera.far !== far) {
+          camera.far = far
           camera.updateProjectionMatrix()
         }
       }
@@ -708,7 +710,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       camera.position.copy(eye)
       camera.lookAt(look)
       const near = ride ? 0.03 : 0.35
-      const far = mode === 'rail' ? 171 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
+      const far = mode === 'rail' ? (game.sightDistance ?? 165) + 6 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
       if (camera.fov !== fov || camera.near !== near || camera.far !== far) {
         camera.far = far
         camera.near = near

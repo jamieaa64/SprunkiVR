@@ -1,6 +1,11 @@
 // Valley Line tuning. These are gameplay values, independent of City's
 // vehicle dimensions and saved fleet indexes. Rates use track units per s².
 const engines = {
+  pacific: { mph: 96, pull: 0.94, brake: 1.55, coast: 0.075 },
+  swift: { mph: 112, pull: 1.14, brake: 1.84, coast: 0.062 },
+  coast: { mph: 78, pull: 1.58, brake: 2.23, coast: 0.13 },
+  gotham: { mph: 55, pull: 1.98, brake: 2.91, coast: 0.15 },
+  rivet: { mph: 48, pull: 1.49, brake: 2.37, coast: 0.17 },
   local:    { mph: 30, pull: 1, brake: 1.47, coast: 0.14 },
   electric: { mph: 46, pull: 1.59, brake: 2.44, coast: 0.14 },
   express:  { mph: 58, pull: 1.25, brake: 2.1, coast: 0.12 },
@@ -24,7 +29,8 @@ export function manualLimit(mph, effort) {
 }
 
 export const handling = style => Object.hasOwn(engines, style) ? engines[style] : engines.express
-export const steamPowered = style => style === 'steam' || style === 'wood'
+export const pacific = style => style === 'pacific' || style === 'swift'
+export const steamPowered = style => pacific(style) || style === 'steam' || style === 'wood'
 export const metres = 1.55
 export const perMph = 0.44704 / metres
 export const stopDistance = (speed, brake) => speed ** 2 / (2 * brake)

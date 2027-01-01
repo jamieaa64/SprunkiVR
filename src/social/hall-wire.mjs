@@ -8,7 +8,7 @@ const xyz = (a, n) => tuple(a, 3) && a.every(v => num(v, -n, n))
 const position = a => num(a[0], -11, 11) && num(a[1], -4, 12) && num(a[2], -Math.PI, Math.PI)
 
 export function hallMessage(kind, data, host) {
-  if (!Array.isArray(data) || !int(data[0], 7)) return false
+  if (!Array.isArray(data) || !int(data[0], 13)) return false
   if (host) {
     if (kind !== 'hallState' || !tuple(data, 6)) return false
     const [, ack, pose, food, crew, credit] = data

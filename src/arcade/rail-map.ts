@@ -37,8 +37,8 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     const { stations } = trip.line
     const underground = trip.line === cavernLine
     const sky = trip.line === skyrailLine, metro = trip.line === metroLine
-    const linear = underground || metro || sky
-    const key = Math.min(5, lit) * 10000 + (sky ? 3000 : metro ? 2000 : underground ? 1000 : 0) + station * 100 + next * 10 + route
+    const linear = trip.line.branch < 0
+    const key = Math.min(5, lit) * 10000000 + trip.line.span * 1000 + station * 100 + next * 10 + route
     if (key === last) return
     last = key
     const branch = [station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)

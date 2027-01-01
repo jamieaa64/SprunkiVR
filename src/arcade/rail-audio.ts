@@ -1,10 +1,15 @@
 import { railRecordings } from './rail-recordings'
-import { steamPowered } from './rail-engines.mjs'
+import { pacific, steamPowered } from './rail-engines.mjs'
 import type { service } from './valley.mjs'
 
 // Motor fundamental, gearing, running noise resonance, rail joint spacing,
 // door actuator frequency and closing bell. A zero interval means rubber tyres.
 const voices: Record<string, number[]> = {
+  pacific: [42, 2, 145, 8.8, 134, 0],
+  swift: [49, 3, 195, 9.2, 142, 0],
+  coast: [72, 13, 303, 8.2, 267, 988],
+  gotham: [85, 17, 334, 6.1, 280, 1046],
+  rivet: [52, 11, 271, 5.4, 178, 831],
   local: [56, 10, 268, 5.2, 175, 0],
   electric: [68, 16, 318, 6.8, 246, 932],
   express: [53, 13, 235, 8, 296, 880],
@@ -73,10 +78,23 @@ export function runningSound(output: GainNode) {
   }
   const roll = continuous('noise', 1.35), axleTone = continuous('sine')
   const motor = continuous('triangle'), gear = continuous('sine'), brake = continuous('noise', 14)
-  let aperture = 0
+  const draught = continuous('noise', 0.7)
+  let aperture = 0, tension = 0
   let stage = '', axle = 0, exhaust = 0, door = false, previous = -1
   return {
     horn: recordings.horn,
+    fire(events: string[], close: boolean) {
+      const volume = close ? 0.36 : 0.09
+      for (const event of events) {
+        if (event === 'scoop') hit('noise', 1600, 260, volume, 0.36)
+        else if (event === 'throw') {
+          for (let i = 0; i < 7; i++) hit('noise', 740 + i * 140, 123, volume / 3, 0.17, i * 0.024)
+        } else {
+          hit('triangle', 455, 150, volume * 0.38, 0.21)
+          hit('noise', 1730, 326, volume * 0.48, 0.14)
+        }
+      }
+    },
     prepare: recordings.prepare, preview: recordings.preview, stopPreview: recordings.stopPreview,
     update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean,
       motion: Pick<ReturnType<typeof service>, 'speed' | 'effort' | 'travel'> = trip) {
@@ -88,7 +106,10 @@ export function runningSound(output: GainNode) {
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)
       const pull = Math.max(0, effort), pitch = base + ratio * speed
       const joint = interval ? Math.floor(travel / interval) : 0
-      const stroke = Math.floor(travel / (Math.PI * 0.38 / 2))
+      const beats = pacific(id) ? 6 : 4
+      const radius = id === 'pacific' ? 1.016 * 0.665 : pacific(id) ? 0.61 : 0.38
+      const stroke = Math.floor(travel * beats / (2 * Math.PI * radius))
+      draught(310 + pull * 390, id === 'pacific' ? 0.078 + 0.04 * pull + 0.017 * Math.cos(travel * beats / radius) : 0)
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
         // Keep load and gearing audible after the recorded acceleration
@@ -107,8 +128,17 @@ export function runningSound(output: GainNode) {
           hit('noise', resonance * 2, 80, 0.24, 0.14)
           hit('triangle', base * 2, base, 0.076, 0.12, Math.min(0.18, 0.78 / speed))
         }
+        const load = effort > 0.15 ? 1 : effort < -0.15 ? -1 : 0
+        if (pacific(id) && load && tension !== load && speed > 0) {
+          // Slack travels down the consist as the buffers compress or draw hooks take load.
+          for (let n = 0; n < 4; n++) {
+            hit('noise', 690, 95, 0.32 / (n + 1), 0.16, n * 0.094)
+            hit('sine', 169, 71, 0.11 / (n + 1), 0.21, n * 0.094)
+          }
+        }
+        if (load || !speed) tension = load
         if (steam && stroke !== exhaust && speed > 0) {
-          const recorded = recordings.stroke(stroke, speed, pull)
+          const recorded = recordings.stroke(stroke, speed, pull, beats)
           const pressure = (stroke % 2 ? 0.29 : 0.4) * (0.45 + pull)
           if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed))
           else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed))

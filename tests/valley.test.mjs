@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
-import { branchX, conversations, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
+import { branchX, conversations, distanceLine, seasideLine, outingX, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
 
 function until(train, condition) {
   for (let i = 0; i < 12000; i++) {
@@ -71,13 +72,15 @@ test('the fork locks until the next platform and both routes join the same track
   }
 })
 
-test('a missed stop still allows docking and alighting before the next boarding', () => {
+test('a short overshoot still allows docking and alighting before the next boarding', () => {
   const train = service()
   for (let leg = 1; leg <= 3; leg++) {
     depart(train)
     train.action('doors')
     assert.equal(train.stage, 'running')
-    until(train, () => train.distance > span && !train.speed)
+    until(train, () => train.distance + train.speed ** 2 / (2 * 2.1) >= span + 8)
+    train.action('brake')
+    until(train, () => !train.speed)
     assert.equal(train.dock, true)
     train.action('dock')
     until(train, () => train.stage === 'arrived')
@@ -255,4 +258,48 @@ test('the Valley Line calls at both branches on a round trip and locks in the ch
   assert.deepEqual(names, ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Highbridge',
     'Starfish Bay', 'Highbridge', 'Millbrook', 'Valley Park', 'Sprunki Central'])
   assert.equal(trip.money, 8 * 95)
+})
+
+test('full power carries the train through consecutive stations without collecting rewards', () => {
+  const train = service(70, 'pacific', distanceLine)
+  depart(train)
+  const balance = train.money
+  for (const leg of [1, 2, 3, 4, 5]) {
+    until(train, () => train.leg === leg)
+    assert.equal(train.stage, 'running')
+    assert.equal(train.station, distanceLine.calls[leg])
+    assert.equal(train.next, distanceLine.calls[leg + 1])
+    assert.ok(train.speed > 25)
+    assert.equal(train.power, 1)
+    assert.equal(train.money, balance)
+    assert.ok(Math.abs(train.travel - leg * distanceLine.span - train.distance) < 0.001)
+  }
+  train.action('pilot')
+  until(train, () => train.leg === 6)
+  assert.equal(train.speed, 0)
+  assert.equal(train.stage, 'arrived')
+})
+
+test('a missed call expires those tickets and keeps through passengers aboard', () => {
+  const run = career()
+  run.tickets = [101, 202, 303, 401]
+  run.miss(1)
+  assert.deepEqual(run.tickets, [0, 202, 303, 0])
+  assert.equal(run.fares + run.delivered + run.rewards, 0)
+  run.settle(2, true)
+  assert.equal(run.delivered, 1)
+  assert.equal(run.fares, 10)
+})
+
+test('all eight long-distance cars line up on straight platforms and have a continuous aisle', () => {
+  for (const line of [distanceLine, seasideLine]) {
+    for (let s = -80; s <= 80; s++) assert.equal(outingX(line, s), outingX(line, line.span + s))
+    assert.notEqual(outingX(line, 212), 0)
+  }
+  const p = { x: 0, z: 0 }
+  walk(p, 0, 7 * spacing, false, false, false, 8)
+  assert.equal(coachAt(p.z), 7)
+  walk(p, 2, 0, true, false, false, 8)
+  assert.ok(onPlatform(p))
+  assert.ok(!walkable(0, p.z, true, false, false, 3))
 })

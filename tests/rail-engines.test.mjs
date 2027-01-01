@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fleet } from '../src/arcade/rail-fleet.mjs'
 import { handling, leverEffort, leverNotch, perMph, stopDistance } from '../src/arcade/rail-engines.mjs'
-import { service, span } from '../src/arcade/valley.mjs'
+import { network, service, span } from '../src/arcade/valley.mjs'
 
-function ready(style) {
-  const train = service(0, style)
+function ready(style, line = network().distance.line) {
+  const train = service(0, style, line)
   train.action('doors')
   for (let i = 0; i < 120; i++) train.update(0.05)
   train.action('doors')
@@ -19,7 +19,7 @@ test('six lever settings give distinct speeds, coasting and two braking rates on
   for (const [id] of fleet) {
     const speeds = [1, 2, 3].map(notch => {
       const train = ready(id)
-      for (let i = 0; i < 480; i++) train.update(0.05, -leverEffort(notch))
+      for (let i = 0; i < 720; i++) train.update(0.05, -leverEffort(notch))
       return train.mph
     })
     assert.ok(speeds[0] < speeds[1] && speeds[1] < speeds[2], id)
@@ -35,7 +35,7 @@ test('six lever settings give distinct speeds, coasting and two braking rates on
   }
 })
 
-test('all nine engines have distinct performance and the advertised braking distance', () => {
+test('all engines have distinct performance and the advertised braking distance', () => {
   assert.ok(handling('express').mph > handling('electric').mph)
   assert.ok(handling('electric').pull > handling('express').pull)
   const specifications = new Set()
@@ -44,7 +44,7 @@ test('all nine engines have distinct performance and the advertised braking dist
     const train = ready(id)
     train.update(0.05, -1)
     assert.equal(train.speed, 0.05 * engine.pull)
-    for (let i = 0; i < 500; i++) train.update(0.05, -1)
+    for (let i = 0; i < 720; i++) train.update(0.05, -1)
     assert.equal(train.mph, engine.mph)
     specifications.add(train.mph)
     const top = train.speed
@@ -52,9 +52,9 @@ test('all nine engines have distinct performance and the advertised braking dist
     assert.equal(train.speed, top - 0.05 * engine.coast)
     const start = train.distance
     const stop = stopDistance(train.speed, engine.brake)
-    for (let i = 0; i < 1500 && train.speed; i++) train.update(0.01, 1)
+    for (let i = 0; i < 2400 && train.speed; i++) train.update(0.01, 1)
     assert.equal(train.speed, 0)
-    assert.ok(Math.abs(train.distance - start - stop) < 0.1, id)
+    assert.ok(Math.abs(train.distance - start - stop) < top * 0.0051, id)
   }
   assert.equal(specifications.size, fleet.length)
 })
@@ -76,7 +76,7 @@ test('every engine can make a full return service, obey the boards and maintain 
 })
 
 test('a change at speed preserves momentum and a missed stop still lets the driver reverse to dock', () => {
-  const train = ready('mono')
+  const train = ready('mono', network().valley.line)
   for (let i = 0; i < 260; i++) train.update(0.05, -1)
   const top = train.speed
   train.setEngine('wood')
@@ -85,7 +85,7 @@ test('a change at speed preserves momentum and a missed stop still lets the driv
   let warning = false
   for (let i = 0; i < 2000 && train.speed; i++) {
     if (train.braking === 'Stop') warning = true
-    train.update(0.05, -1)
+    train.update(0.05, train.distance + stopDistance(train.speed, handling('wood').brake) >= span + 8 ? 1 : -1)
   }
   assert.ok(warning && train.dock && train.travel > span)
   const over = train.travel

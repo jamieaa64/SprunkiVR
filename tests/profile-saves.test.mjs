@@ -319,7 +319,7 @@ test('Rail depot inventory persists separately by player on the web and in stand
     const inventory = { style: 0, trains: 3, colours: 33 }
     assert.ok(book.saveRail(50, 5, false, inventory))
     assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 256 }), false)
-    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 1025 }), false)
+    assert.equal(book.saveRail(0, 0, true, { ...inventory, trains: 32769 }), false)
     assert.equal(book.saveRail(0, 6, false, inventory), false)
     book.select(1)
     assert.equal(book.current.rail, undefined)
@@ -357,7 +357,7 @@ test('Rail careers stay separate from Free Play, the other slots and standalone 
       assert.equal(book.current.railGoal, undefined)
       assert.ok(book.saveRailGoal([8, slot, 1]))
       assert.equal(book.saveRailGoal([8, 3, 2]), false)
-      assert.equal(book.saveRailGoal([10, -1, 0]), false)
+      assert.equal(book.saveRailGoal([15, -1, 0]), false)
       assert.ok(book.saveRail(90 + slot, 1, false))
       assert.ok(book.saveCareer([45 + slot, 7, [1, 0, 1, 0, 1, 1, 0], 4, 0]))
       assert.equal(book.saveCareer([132, 10, [1, 0, 0, 0, 0, 0, 0], 4, 0]), false)

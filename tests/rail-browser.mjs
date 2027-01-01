@@ -67,7 +67,7 @@ try {
       assert.equal(await p.locator('#tool-next,#tool-previous').count(), ids.length > 1 ? 2 : 0)
     }
     const surface = [8, 2, 3, 9, 0, 1]
-    assert.deepEqual(await tabs.allTextContents(), ['Trains', 'Underground', 'Metro', 'Monorail', 'All'])
+    assert.deepEqual(await tabs.allTextContents(), ['Trains', 'Underground', 'Metro', 'Monorail', 'Long Distance', 'Seaside', 'New York', 'All'])
     await check(1, surface, selected)
     assert.equal(await p.locator('#tools [id^=tool-bay].locked').count(), career ? 5 : 0)
     await tool('kind2')
@@ -82,8 +82,8 @@ try {
     await tool('kind4')
     await check(4, [4], 4)
     await tool('kind0')
-    await check(0, [...surface, 5, 6, 7, 4], 4)
-    assert.equal(await p.locator('#tools [id^=tool-bay].locked').count(), career ? 9 : 0)
+    await check(0, [...surface, 5, 6, 7, 4, 10, 11, 12, 13, 14], 4)
+    assert.equal(await p.locator('#tools [id^=tool-bay].locked').count(), career ? 14 : 0)
     await tool('kind1')
     await check(1, surface, selected)
   }
@@ -721,7 +721,7 @@ try {
   await tool('back')
   await tool('depot')
   await tool('kind0')
-  for (const train of ['High Speed', 'Echo', 'Lantern', 'Metro', 'Monorail', 'Valley Local', 'Wooden', 'Bricks', 'Electric']) {
+  for (const train of ['High Speed', 'Echo', 'Lantern', 'Metro', 'Monorail', 'Flying Sprunkiman', 'Blue Skimmer', 'Sunbeam', 'Hudson Star', 'Borough Red', 'Valley Local', 'Wooden', 'Bricks', 'Electric']) {
     await tool('next')
     await p.waitForSelector('#rail-offer strong:text("' + train + ' · Owned")')
     await shot(train)

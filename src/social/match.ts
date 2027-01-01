@@ -106,7 +106,7 @@ export class Player extends Simulated {
         return
       }
       const line = input.line, sequence = input.sequence
-      if (line < 1 || line > 4) return
+      if (line < 1 || line > 7) return
       const heading = Math.max(-Math.PI, Math.min(Math.PI, input.heading))
       const power = fresh ? Math.min(1, Math.max(-1, input.power)) : 0
       View({ verified: true }, () => display.rail(line, heading, x, z, power, sequence))

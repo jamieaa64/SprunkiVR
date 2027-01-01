@@ -258,6 +258,39 @@ try {
   const offer = pattern => guest.waitForFunction(expected =>
     document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
   await wallet(guest, 902)
+  // Declining station travel releases only the person who asked. Both
+  // directions work, and a guest can launch stock without changing a save.
+  const destination = async (p, route, stop) => {
+    for (const key of ['line', 'stations', 'tab-' + route, route + stop]) await click(p, 'tool-' + key)
+  }
+  await destination(guest, 'distance', 1)
+  await click(host, 'tool-travelNo')
+  await wait(guest, '#rail-hud[data-line="Long Distance"]')
+  await wait(host, '#rail-hud[data-line="Valley Line"]')
+  await click(guest, 'tool-yard')
+  await click(guest, 'tool-bay11')
+  await click(guest, 'tool-spawn')
+  await wait(guest, '#rail-hud[data-arriving]')
+  await guest.locator('#rail-hud[data-arriving]').waitFor({ state: 'detached' })
+  await destination(host, 'seaside', 2)
+  await click(guest, 'tool-travelNo')
+  await wait(host, '#rail-hud[data-line="Seaside"]')
+  await wait(guest, '#rail-hud[data-line="Long Distance"]')
+  await destination(host, 'newyork', 3)
+  await approve(guest)
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-line="New York Underground"]')
+  await click(guest, 'tool-yard')
+  await click(guest, 'tool-bay14')
+  await click(guest, 'tool-spawn')
+  await teammate(host, 'Travelling separately')
+  await wait(guest, '#rail-hud[data-arriving]')
+  await guest.locator('#rail-hud[data-arriving]').waitFor({ state: 'detached' })
+  await destination(host, 'valley', 0)
+  await approve(guest)
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-line="Valley Line"]')
+  assert.deepEqual(await railSave(guest), homeRail)
+  await wallet(guest, 902)
+  console.log('Independent stations, guest spawning and reunion passed')
   // The guest can use the counter without moving the host, loading a
   // private City snapshot or changing either player's save.
   await click(guest, 'tool-line')
@@ -485,7 +518,7 @@ try {
   await guest.keyboard.press('x')
   await wait(host, '#rail-hud[data-stage="boarded"]')
   for (const p of [host, guest]) await wallet(p, 820)
-  assert.deepEqual(await railSave(host), { ...hostRail, trains: 1023, balance: 820, paint: 1, colours: 7 })
+  assert.deepEqual(await railSave(host), { ...hostRail, trains: 32767, balance: 820, paint: 1, colours: 7 })
   assert.deepEqual(await railSave(guest), homeRail)
   await host.mouse.click(478, 469)
   await railMode(host, 'seat')

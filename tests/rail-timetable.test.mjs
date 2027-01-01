@@ -5,7 +5,7 @@ import { meeting } from '../src/arcade/rail-meeting.mjs'
 import { platformCall } from '../src/arcade/rail-voice.mjs'
 import { network } from '../src/arcade/valley.mjs'
 
-test('on all four lines the service arrives at rest, opens, closes and runs exactly one span', () => {
+test('on every line the service arrives at rest, opens, closes and runs exactly one span', () => {
   for (const line of routes) {
     const { departure, period } = schedule(line, 0)
     const arrival = departure - 12
@@ -24,7 +24,7 @@ test('on all four lines the service arrives at rest, opens, closes and runs exac
       const { distance, speed, doors } = at(tick / 20)
       assert.ok(distance >= previous && distance <= line.span)
       if (speed > 0) assert.equal(doors, 0)
-      assert.ok(distance - previous < 1)
+      assert.ok(distance - previous <= line.span / (period - 18) / 20 + 1e-8)
       previous = distance
     }
     assert.ok(line.span - previous < 0.01)
@@ -73,7 +73,7 @@ test('platform signs use the selected branch, both directions and the nearer pla
 
 test('rail clock accepts only bounded timestamps and known connecting riders', () => {
   assert.ok(validRailClock([8200, [0, 18, 8100], [2, 0, 0]]))
-  for (const bad of [null, [], [Infinity], [-1], [42, [0, 3, 43]], [123, [4, 0, 0]], [12, [0, 19, 0]],
+  for (const bad of [null, [], [Infinity], [-1], [42, [0, 3, 43]], [123, [7, 0, 0]], [12, [0, 19, 0]],
     [200000, [0, 2, 0]], [1, [2, 2, 0], [2, 3, 1]], [45, [2, 1, 0, 'hello']], [2, [0, 1.2, 0]]])
     assert.equal(validRailClock(bad), false)
 })
@@ -89,7 +89,7 @@ test('the platform voice is bounded, distinct per station and consistent at shar
       else sounds.add(Array.from(data.slice(25000, 25200)).join(','))
     }
   }
-  assert.equal(sounds.size, 17)
+  assert.equal(sounds.size, 29)
 })
 
 test('a Platform 2 seat stays with its train through both termini and leaves the personal service untouched', () => {

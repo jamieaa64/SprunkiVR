@@ -5,7 +5,7 @@ import { instruments } from './rail-instruments'
 import type { service } from './valley.mjs'
 import { step, type PanelArt } from './rail-panel'
 import { glyph } from './rail-hud'
-import { coaches, seats } from './rail-walk.mjs'
+import { longCoaches as coaches, seats } from './rail-walk.mjs'
 
 const navy = '#142a44'
 const neutral = 0.98, faceZ = -3.505
@@ -56,6 +56,7 @@ function mount(parent: T.Group, face: HTMLCanvasElement, x: number, y: number, z
 export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   const trim = group(train)
   const hit = vec()
+  let footplate = false
   const targets: { key: string; box: T.Box3 }[] = []
   function target(key: string, x: number, y: number, z: number, w: number, h: number, d: number) {
     targets.push({ key, box: new T.Box3().setFromCenterAndSize(vec(x, y, z), vec(w, h, d)) })
@@ -80,23 +81,34 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   if (coach > 0) sign(train, '↑  CAB  ·  01', 0, 1.99, -3.88, 1.14, 0.19)
   const nextCoach = coach < coaches.length - 1 ?
     sign(train, '0' + (coach + 2) + '  ·  ' + coaches[coach + 1], 0, 1.99, 3.88, 1.14, 0.19, navy, '#fff4b8', Math.PI) : undefined
+  // Use the same coach-local picking transform as the rest of the train.
+  const doors = targets.slice(2)
+  if (!coach) {
+    target('drive', -0.08, 1.4, -1.36, 1.15, 1.32, 1.08)
+    target('inspector', 0.72, 1.69, -0.98, 0.46, 0.59, 0.38)
+    doors.push(...targets.splice(-2))
+  }
   const kit = coach === 0 ? inspectorKit(train) : undefined
   if (kit) {
     kit.position.set(0.72, 1.48, -2.05)
-    box(trim, '#332640', 0.72, 1.54, -2.192, 0.47, 0.88, 0.05)
+    box(kit, '#332640', 0, 0.06, -0.142, 0.47, 0.88, 0.05)
     target('inspector', 0.72, 1.54, -2.053, 0.44, 0.74, 0.25)
   }
   const signal: T.Mesh = disk(train, '#ff7435', 0.781, 1.25, -0.78, 0.164, 0.034)
   signal.rotation.z = Math.PI / 2
   signal.material = new T.MeshBasicMaterial({ color: '#ff613a' })
   signal.visible = false
-  const update = coach === 0 ? driver(train, trim, art, target) : undefined
+  const booth = group(train)
+  const instruments = group(booth)
+  const update = coach === 0 ? driver(booth, instruments, art, target) : undefined
+  bake(instruments)
+  const nameplate = !coach ? sign(train, 'DRIVE', 0, 1.82, -0.84, 0.46, 0.118, '#331e12', '#ffdf87') : undefined
   bake(trim)
   const plane = new T.Plane(vec(0, 0, 1), -faceZ)
   return {
     pick(ray: T.Ray, driving: boolean, outside: boolean, bounds?: T.Box3) {
       let closest = Infinity, key = ''
-      for (const item of targets) {
+      for (const item of footplate ? doors : targets) {
         const dashboard = item.box.max.z < -3
         if (dashboard !== driving || (outside && item.box.max.x < 1)) continue
         if (item.box.containsPoint(ray.origin) || !ray.intersectBox(item.box, hit)) continue
@@ -120,6 +132,12 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
       return ray.intersectPlane(plane, hit) ? Math.round(clamp((hit.y - neutral) / step, -2, 3)) : undefined
     },
     nextCoach, update, kit, signal,
+    footplate(active: boolean, boarding: boolean) {
+      footplate = active
+      booth.visible = !active
+      if (nameplate) nameplate.visible = active && boarding
+      if (kit) kit.position.set(0.72, active ? 1.69 : 1.48, active ? -0.98 : -2.05)
+    },
   }
 }
 

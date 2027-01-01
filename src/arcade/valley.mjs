@@ -30,6 +30,23 @@ export const skyrailLine = {
   calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 400, limit: 50, splits: [], branch: -1, end: 4,
 }
 
+const direct = (name, stops, span, limit) => ({
+  name, stations: ['Sprunki Central', ...stops], span, limit,
+  calls: [0, 1, 2, 3, 4, 3, 2, 1], splits: [], branch: -1, end: 4,
+})
+export const distanceLine = direct('Long Distance', ['Foxglove', 'River Vale', 'Cairn Moor', 'Northport'], 3000, 105)
+export const seasideLine = direct('Seaside', ['Salt Marsh', 'Gull Point', 'Beach Huts', 'Sunset Pier'], 1200, 75)
+export const newYorkLine = direct('New York Underground', ['Canal Street', 'Union Square', 'Midtown', 'Harlem'], 460, 45)
+
+// Long sweeping bends with straight platforms at either end.
+export function outingX(line, s) {
+  if (line !== distanceLine && line !== seasideLine) return 0
+  const local = s - Math.floor(s / 600) * 600
+  if (local <= 90 || local >= 510) return 0
+  const angle = (local - 90) * Math.PI / 420
+  return 18 * Math.sin(angle) ** 2 * Math.sin(angle * 2)
+}
+
 // Flat approaches leave the whole train straight at either platform.
 // Both beams, the coaches and the walking camera sample this same curve.
 export function skyX(s) {
@@ -48,6 +65,9 @@ export function network(balance = 0, style = 'express') {
     underground: service(balance, 'tube', cavernLine, wallet),
     metro: service(balance, 'metro', metroLine, wallet),
     skyrail: service(balance, 'mono', skyrailLine, wallet),
+    distance: service(balance, 'pacific', distanceLine, wallet),
+    seaside: service(balance, 'coast', seasideLine, wallet),
+    newyork: service(balance, 'gotham', newYorkLine, wallet),
   }
 }
 export const fork = 220
@@ -180,7 +200,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     run?.resetTrip(leg)
     route = alternate ? 1 : -1
     resetDoors()
-    speed = power = effort = transfer = dwell = bonus = 0
+    distance = speed = power = effort = transfer = dwell = bonus = 0
     automatic = accurate = false
     express = true
     stage = 'waiting'
@@ -321,12 +341,23 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       speed = Math.min(cap, Math.max(0, speed + acceleration * dt))
       distance += speed * dt
       if (mph() > limit() + 0.01) clean = false
-      // Catch a missed stop gently enough to keep the train within dock range.
+      // Auto keeps its safety brake. Manual drivers can pass the docking window.
       const safe = Math.sqrt(Math.max(0, (span + 17 - distance) * 2 * engine.brake))
-      if (speed > safe) {
+      if (automatic && speed > safe) {
         smooth = false
         speed = safe
         effort = -1
+      }
+      if (distance > span + 20) {
+        station = next()
+        if (station === line.end && line.branch >= 0) route = -route
+        leg++
+        distance -= span
+        accurate = smooth = clean = arriving = false
+        bonus = 0
+        // Expire missed tickets without issuing replacements or collecting fares.
+        run?.miss(leg)
+        duty.reset()
       }
       if (gap > 0 && (gap -= dt) <= 0) taps = 0
       hold = Math.max(0, hold - dt)
@@ -346,7 +377,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     }
     // Keep the wheel angle continuous across the distance reset at a stop,
     // including the short reverse motion when docking after an overshoot.
-    travel += (leg !== previousLeg ? span : distance) - before
+    travel += (leg !== previousLeg ? span + distance : distance) - before
   }
   // The guest mirrors the host's wallet across both lines. Send the balance
   // directly so purchases and missed frames need no special handling.

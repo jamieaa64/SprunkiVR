@@ -1,9 +1,14 @@
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
+export const longCoaches = [...coaches, 'Dining', 'Saloon', 'Saloon', 'Saloon', 'Observation']
 export const spacing = 9.05
+// Keep the saved, walkable coach coordinates stable. The full-length teak
+// saloons start beyond the first gangway and have longer window bays.
+export const saloonLength = 1.5
+export const saloonZ = z => z + Math.max(0, z - spacing / 2) * (saloonLength - 1)
 export const rear = (coaches.length - 1) * spacing
-export const coachAt = z => Math.max(0, Math.min(coaches.length - 1, Math.round(z / spacing)))
+export const coachAt = z => Math.max(0, Math.min(longCoaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing
 export const kioskX = 1.68, kioskZ = -1.83
 export const platformEdge = 1.48
@@ -30,11 +35,12 @@ export function walkable(x, z, open, central = false, below = false, cars = coac
     if (x >= 7.4 && z >= -2.4 && z <= rear + 2.4) return true
     return Math.abs(z - (below ? rear : 0)) <= 1.12
   }
+  const back = Math.max(rear, (cars - 1) * spacing)
   if (x >= platformEdge)
     return !(x < kioskX + 0.48 && Math.abs(z - doorZ(z) - kioskZ) < 0.49) &&
-      x <= 6.12 && z >= -7.72 && z <= rear + 8.55 &&
-      !(x > 4.65 && (z < -5.7 || z > rear + 4.62)) &&
-      !(Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
+      x <= 6.12 && z >= -7.72 && z <= back + 8.55 &&
+      !(x > 4.65 && (z < -5.7 || z > back + 4.62)) &&
+      !(cars <= 3 && Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
   const local = z - doorZ(z)
   if (z > (cars - 1) * spacing + 3.68) return false
   if (x > insideEdge) return open && Math.abs(local) <= 0.39
