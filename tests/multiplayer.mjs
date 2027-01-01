@@ -261,7 +261,8 @@ try {
   // Declining station travel releases only the person who asked. Both
   // directions work, and a guest can launch stock without changing a save.
   const destination = async (p, route, stop) => {
-    for (const key of ['line', 'stations', 'tab-' + route, route + stop]) await click(p, 'tool-' + key)
+    const type = route === 'newyork' ? 'underground' : 'trains'
+    for (const key of ['line', 'stations', 'type-' + type, 'tab-' + route, route + stop]) await click(p, 'tool-' + key)
   }
   await destination(guest, 'distance', 1)
   await click(host, 'tool-travelNo')
@@ -457,7 +458,7 @@ try {
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-coach="1"]')
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
-  await click(guest, 'tool-tab-metro')
+  await click(guest, 'tool-type-metro')
   await click(guest, 'tool-metro2')
   await approve(host)
   for (const p of [host, guest]) {
@@ -479,7 +480,7 @@ try {
   }
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
-  await click(guest, 'tool-tab-skyrail')
+  await click(guest, 'tool-type-skyrail')
   await click(guest, 'tool-skyrail4')
   await approve(host)
   for (const p of [host, guest]) {
@@ -489,6 +490,7 @@ try {
   }
   await click(host, 'tool-line')
   await click(host, 'tool-stations')
+  await click(host, 'tool-type-trains')
   await click(host, 'tool-tab-valley')
   await click(host, 'tool-valley0')
   await approve(guest)

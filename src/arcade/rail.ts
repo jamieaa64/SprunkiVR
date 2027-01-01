@@ -39,6 +39,7 @@ import { railGraphics } from './rail-graphics'
 import { blinkers, trainPerformance } from './train-comfort'
 import { railGuide } from './rail-guide'
 import { ownership, railHud, todo, upgradeInfo } from './rail-hud'
+import { stationPicker } from './rail-destinations'
 import { lineMap } from './rail-map'
 import { railInput } from './rail-input'
 import { walkingSwipe } from './rail-swipe.mjs'
@@ -55,6 +56,7 @@ import { travelRequests } from './rail-travel'
 import { guestDoors, guestWalk, nearRider, hasShops, atDoor, coachAt, coaches, longCoaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
+export { stationBoard } from './rail-station-board'
 
 const up = vec(0, 1, 0)
 type Mode = 'walk' | 'seat' | 'drive'
@@ -211,7 +213,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let trip = lines[run?.line ?? 'valley']
   type Line = keyof typeof lines
   const routes: Line[] = ['valley', 'underground', 'metro', 'skyrail', 'distance', 'seaside', 'newyork']
-  let destination: Line = 'valley'
+  const picker = stationPicker(lines, id => !!run && run.forLine(id) === undefined)
   let stairs = 0, guided = false, loan = true, metroLoan = true
   const metro = () => trip === lines.metro
   const below = () => trip === lines.underground
@@ -561,13 +563,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (paired) list.push(react)
       return [...list, ['options', 'Settings']]
     }
-    if (menu === 'stations') {
-      const choices = routes.map((id, i): Button => ['tab-' + id,
-        (run && run.forLine(id) === undefined ? '🔒 ' : '') + labels[i], destination === id])
-      lines[destination].line.stations.forEach((name, i) =>
-        choices.push([destination + i, name, trip === lines[destination] && (trip.away >= 0 ? trip.away : trip.station) === i]))
-      return [...choices, back]
-    }
+    if (menu === 'stations') return picker.controls(!!xr?.isPresenting, activeLine(),
+      trip.away >= 0 ? trip.away : trip.distance === 0 ? trip.station : -1)
     if (menu === 'line') {
       // Keep the pair together when the map controls wrap on small screens.
       const options: Button[] = canChoose() ? arrows() : []
@@ -646,7 +643,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       return 'Platform 2 · ' + clock(service.departure) + ' · ' + service.status
     }
     if (menu === 'departures') return 'Departures · ' + clock(railwayTime)
-    if (menu === 'stations') return labels[routes.indexOf(destination)] + ' · Choose a station'
+    if (menu === 'stations') return picker.title(!!xr?.isPresenting)
     if (menu === 'line') return 'Next stop · ' + stations[trip.next]
     if (trip.away >= 0) {
       const progress = trip.next === trip.away ? Math.max(0, Math.round((span - trip.distance) * metres)) + ' m away' : 'Train to ' + stations[trip.next]
@@ -736,7 +733,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (menu === 'depot' && sky()) return 'Free on Skyrail · Choose a train for the Valley Line'
     if (menu === 'depot') return pad ? 'Move the stick to rotate' : 'Drag to rotate'
     if (menu === 'cameras') return 'Choose a view'
-    if (menu === 'stations') return inRoom ? 'Invite ' + other + ' to come along' : 'Choose a line and tap a stop to travel'
+    if (menu === 'stations') return inRoom ? 'Invite ' + other + ' to come along' : ''
     if (menu === 'line' && trip.away >= 0) return 'Wait here or jump back aboard'
     if (menu === 'line' && aboard()) return 'Tap a stop to leave the train on Auto'
     if (menu === 'line' && run) return 'Tap a stop to travel · Workshop for upgrades'
@@ -1476,25 +1473,18 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (menu === 'line' && key === 'rejoin') return proposeMove(key)
     if (key === 'stations' && synced) {
       usedTerminal = true
-      destination = activeLine()
+      picker.open(activeLine())
       menu = 'stations'
       pending = ''
       until = 0
       return
     }
     if (menu === 'stations') {
-      if (destinations.includes(key)) return proposeMove(key)
-      const line = routes.find(id => key === 'tab-' + id)
-      if (line) {
-        if (run && run.forLine(line) === undefined) {
-          action('trains')
-          store.browse(routes.indexOf(line) + 1)
-          return
-        }
-        destination = line
-        until = 0
-        return
-      }
+      until = 0
+      if (picker.choose(key, !!xr?.isPresenting, activeLine(), line => {
+        action('trains')
+        store.browse(routes.indexOf(line) + 1)
+      }, proposeMove)) return
     }
     if (hall() && key === 'platform') return guest ? request(key) : toPlatform()
     if (!synced && key === 'depot') return flash('Waiting for the host')

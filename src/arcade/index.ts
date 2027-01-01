@@ -317,6 +317,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       else if (mode === 'rail') railway!.railTile(c, id, title, x, w - 14, selected)
       else pill(x, 126, w - 14, title, selected)
     })
+    if (changed && mode === 'rail' && buttons.has('type-trains') && !renderer.xr.isPresenting)
+      railway!.stationBoard(strip, buttons)
     map.needsUpdate = true
   }
   function release() {
