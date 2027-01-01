@@ -1,4 +1,4 @@
-import { platformFinish } from './rail-surfaces'
+import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
 import { pieces, stages } from './pieces'
 import * as T from 'three'
@@ -297,6 +297,7 @@ export function* valley(world: T.Group) {
   track(straight, 0, 0, -1)
   track(straight, 0, -3, -1)
   bake(straight)
+  trackFinish('track', straight)
   for (let start = -220; start < span + 220; start += 20) {
     const g = group(world)
     const main = straight.clone()
@@ -308,6 +309,7 @@ export function* valley(world: T.Group) {
       track(split, start, 0, 1, true)
       if (start >= 280 && start < 340) tunnel(split)
       bake(split)
+      trackFinish('track', split)
     }
     const variant = ((start + span) / 20) % 3
     const scenery = group(g)

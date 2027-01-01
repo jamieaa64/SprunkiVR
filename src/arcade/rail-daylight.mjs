@@ -1,6 +1,7 @@
 // Route-local shaders. Everything follows Rail's moving origin, so textures
 // stay put when the camera moves and a track tile is recycled.
 import * as T from 'three'
+import { grade } from './rail-light.mjs'
 import { coastLength, step, waterline } from './rail-shore.mjs'
 import { seasideLine } from './valley.mjs'
 import { fbm, lerp, rng, sst, tex } from './rail-study.mjs'
@@ -193,7 +194,7 @@ export function landMaterial(map, noise, track) {
       'varying vec3 ground; uniform sampler2D detail;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
-        (track ? trackLight : fieldLight) + '\n#include <opaque_fragment>',
+        (track ? trackLight : fieldLight) + grade + '\n#include <opaque_fragment>',
       )
   }
   return m
@@ -261,6 +262,7 @@ export function downland(world, coast, noise) {
      float vale=texture2D(pattern,hill.xz/vec2(58.,100.)).b;
      outgoingLight*=.59+.41*trees+.44*vale;
      outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.025+.17*smoothstep(100.,280.,abs(hill.x)));
+     ${grade}
      #include <opaque_fragment>
    `,
       )
@@ -295,7 +297,12 @@ export function foliage(material, clock) {
         '#include <opaque_fragment>',
         `
     outgoingLight*=mix(vec3(.38,.52,.53),vec3(1.24,1.15,.76),sunlight);
+    // Thin leaf cards transmit the sun when viewed against the sky.
+    vec3 towardTree=transformDirectionByInverseViewMatrix(-normalize(vViewPosition),viewMatrix);
+    float transmission=pow(max(0.,dot(towardTree,normalize(vec3(-.45,.65,.35)))),4.);
+    outgoingLight+=vec3(.68,.52,.089)*transmission*diffuseColor.g*smoothstep(.27,.86,sunlight);
     outgoingLight+=vec3(.095,.092,.013)*pow(max(0.,sunlight),3.)*diffuseColor.g;
+    ${grade}
     #include <opaque_fragment>
    `,
       )
@@ -328,6 +335,7 @@ export function tunnelMaterial() {
      if(abs(p.x)>2. && p.y>.0)outgoingLight*=1.-.18*edge;
      outgoingLight+=vec3(.081,.055,.024)*trainLight*exp(-abs(3.59-p.y)*1.46);
     if(p.y>3.05 && p.y<3.46 && diffuseColor.r>.88)outgoingLight+=vec3(1.15,.98,.62);
+    ${grade}
     #include <opaque_fragment>
    `,
       )

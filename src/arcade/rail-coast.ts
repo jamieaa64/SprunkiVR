@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grade } from './rail-light.mjs'
 import { bake, box, cone, disk, group, smallDisk } from './common'
 import { beam, sides } from './rail-body'
 import { rng } from './rail-study.mjs'
@@ -229,6 +230,7 @@ export function* coastTiles(world: T.Group, noise: T.Texture, slots: number) {
       outgoingLight*=.55+.40*shade+.31*dust+.19*stratum;
       outgoingLight*=1.+rock*(layer*.095+.7*(stratum-.5));
       outgoingLight*=.63+.37*smoothstep(-4.15,-3.15,p.y);
+      ${grade}
       #include <opaque_fragment>
     `)
   }

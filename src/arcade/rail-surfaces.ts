@@ -1,11 +1,17 @@
 import * as T from 'three'
+import { relief, grade } from './rail-light.mjs'
+import { skyReflection } from './rail-finish.mjs'
 
 // Batches discard UVs. Work in the baked object's metres so the speckle,
 // panel lines and wear travel with it, even across an origin change.
 export const surfaceDetail = { value: true }
+export const tunnelLight = { value: false }
+const stone = relief(true), enamel = relief(false)
+const sky = skyReflection()
 const variation = `
   varying vec3 metres;
-  uniform bool fineDetail;
+  uniform bool fineDetail, underground;
+  uniform sampler2D railRadiance;
   float fleck(vec2 p){
     vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
     q+=dot(q,q.yzx+33.33);
@@ -14,9 +20,13 @@ const variation = `
 `
 
 function surface(material: T.MeshLambertMaterial | T.MeshStandardMaterial, key: string, light: string, roughness = '') {
+  // Keep the shared HDR texture visible to releaseGraphics on exit.
+  if (key.startsWith('coach-')) Object.assign(material, { railRadiance: sky })
   material.customProgramCacheKey = () => key
   material.onBeforeCompile = shader => {
     shader.uniforms.fineDetail = surfaceDetail
+    shader.uniforms.underground = tunnelLight
+    shader.uniforms.railRadiance = { value: sky }
     shader.vertexShader = 'varying vec3 metres;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -25,21 +35,50 @@ function surface(material: T.MeshLambertMaterial | T.MeshStandardMaterial, key: 
         metres=position;
       #endif`)
     shader.fragmentShader = variation + shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + roughness)
-      .replace('#include <opaque_fragment>', light + '\n#include <opaque_fragment>')
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor=roughness;
+        #ifdef USE_ROUGHNESSMAP
+          if(fineDetail) roughnessFactor*=texture2D(roughnessMap,vRoughnessMapUv).g;
+        #endif
+      ` + roughness)
+      .replace('#include <normal_fragment_maps>', 'if(fineDetail){\n#include <normal_fragment_maps>\n}')
+      .replace('#include <aomap_fragment>', 'if(fineDetail){\n#include <aomap_fragment>\n}')
+      .replace('#include <opaque_fragment>', light + grade + '\n#include <opaque_fragment>')
   }
   return material
 }
 
 export function coat(material: T.Material, ...parts: T.Group[]) {
-  for (const group of parts) for (const mesh of group.children) (mesh as T.Mesh).material = material
+  for (const group of parts) for (const child of group.children) {
+    const mesh = child as T.Mesh
+    mesh.material = material
+    const geometry = mesh.geometry
+    // Baked geometry is unindexed. Give each triangle one projection,
+    // including the sloping cab ends, without rebuilding shared clones.
+    if (!(material instanceof T.MeshStandardMaterial) || !material.normalMap || geometry.attributes.uv) continue
+    const { position: p, normal: n } = geometry.attributes
+    const scale = material.normalMap === stone.normalMap ? .75 : 1.5
+    const uv = new T.BufferAttribute(new Float32Array(p.count * 2), 2)
+    for (let i = 0; i < p.count; i += 3) {
+      const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i))
+      const horizontal = y >= x && y >= z
+      for (let j = i; j < i + 3; j++) {
+        const u = horizontal || x > z ? p.getZ(j) : p.getX(j)
+        uv.setXY(j, scale * u, scale * (horizontal ? p.getX(j) : p.getY(j)))
+      }
+    }
+    geometry.setAttribute('uv', uv)
+  }
 }
 
 export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'skyrail' | 'valley', ...parts: T.Group[]) {
   const inside = kind === 'subway' || kind === 'tube'
   const spacing = kind === 'metro' ? 7 : kind === 'skyrail' ? 5.94 : kind === 'tube' ? 5 : 9
   const offset = kind === 'rail' || kind === 'subway' ? -5 : kind === 'tube' ? 2.5 : 8.6
-  coat(surface(new T.MeshLambertMaterial({ vertexColors: true }), 'station-' + kind, `
+  const surfaceStone = new T.MeshStandardMaterial({
+    ...stone, vertexColors: true, roughness: inside ? .76 : .92, normalScale: new T.Vector2(.62, .62),
+  })
+  coat(surface(surfaceStone, 'station-' + kind, `
     vec3 p=metres;
     float span=${spacing.toFixed(2)};
     float dz=abs(mod(p.z-(${offset.toFixed(2)})+span*.5,span)-span*.5);
@@ -58,9 +97,10 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
       outgoingLight*=.845+.22*slab;
       outgoingLight*=1.-.49*fade*(1.-joint.x*joint.y);
       if(fineDetail){
-        vec2 grit=floorSlab ? p.xz : p.zy;
-        float grain=fleck(floor(grit*113.))-.5;
-        outgoingLight*=1.+(.165*grain+.095*(fleck(floor(grit*27.))-.5))*fade;
+        float aggregate=texture2D(roughnessMap,vRoughnessMapUv).g;
+        outgoingLight*=1.+(.78-aggregate)*.73;
+        float sheen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+        outgoingLight+=vec3(.15,.17,.2)*sheen*(1.-roughnessFactor)*joint.x*joint.y;
         outgoingLight+=vec3(.09,.079,.05)*fade*joint.x*joint.y*(1.-smoothstep(.01,.04,min(edge.x,edge.y)));
         if(floorSlab && p.x>1.61 && p.x<1.95){
           vec2 dotPos=fract((p.xz-vec2(1.61,0.))*vec2(14.7,15.))-.5;
@@ -72,6 +112,12 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
         float post=length(vec2(p.x-5.97,dz));
         outgoingLight*=(.48+.52*smoothstep(.12,.81,post))*(.62+.38*smoothstep(0.,.87,6.54-p.x));
         outgoingLight*=.78+.22*smoothstep(.0,.42,p.x-1.55);
+        if(fineDetail){
+          float bench=length(vec2(max(0.,abs(p.x-5.9)-.22),max(0.,abs(dz-1.6)-.86)));
+          float edgeShade=1.-smoothstep(1.4,2.32,p.x);
+          outgoingLight*=1.-.15*edgeShade;
+          if(${kind === 'subway' || kind === 'rail'}) outgoingLight*=.56+.44*smoothstep(.0,.5,bench);
+        }
         if(!${inside}){
           float sun=1.-smoothstep(2.45,2.72,p.x+.23*sin(p.z*.7));
           float beam=1.-smoothstep(.055,.24,abs(mod(p.z+.35*p.x,span)-.5*span));
@@ -114,10 +160,43 @@ export function districtFinish() {
   `)
 }
 
+// The original railway, underground beds and elevated tracks each use
+// 20-metre sections. Keep sleeper shadows fixed to those sections.
+export function trackFinish(kind: 'track' | 'tunnel' | 'beam', ...parts: T.Group[]) {
+  const bed = new T.MeshStandardMaterial({
+    ...stone, vertexColors: true, roughness: .89, normalScale: new T.Vector2(.45, .45),
+  })
+  coat(surface(bed, 'bed-' + kind, `
+    vec3 p=metres;
+    if(${kind === 'beam'}){
+      float support=1.-smoothstep(.08,1.92,abs(p.z));
+      outgoingLight*=1.-.22*support*(1.-smoothstep(-1.,-.27,p.y));
+      outgoingLight*=.65+.35*smoothstep(-1.66,-.46,p.y);
+    }else{
+      if(p.y>-.45 && p.y<-.24){
+        float sleeper=abs(fract(p.z)-.5);
+        float grain=fineDetail ? texture2D(roughnessMap,vRoughnessMapUv*3.).g : .78;
+        float occlusion=.51+.49*smoothstep(.08,.25,sleeper);
+        outgoingLight*=vec3(.71,.64,.55)*occlusion*(1.+1.5*(.78-grain));
+      }else if(p.y>-.21 && p.y<-.096){
+        float steel=smoothstep(-.132,-.10,p.y);
+        outgoingLight=outgoingLight*(.61+.45*steel)+.092*steel;
+      }
+      if(${kind === 'tunnel'}){
+        float lamp=abs(mod(p.z+8.,10.)-5.);
+        float wash=exp(-.29*lamp*lamp);
+        outgoingLight*=vec3(.41,.51,.65)+vec3(.81,.77,.58)*wash;
+        if(diffuseColor.r>.8 && p.y>1.) outgoingLight+=vec3(1.,.87,.57);
+      }
+    }
+  `), ...parts)
+}
+
 export function coachFinish(kind: 'body' | 'paint' | 'door' | 'glass', opacity = .69) {
   const glass = kind === 'glass'
   const material = new T.MeshStandardMaterial({
-    vertexColors: kind !== 'paint', roughness: glass ? .18 : kind === 'body' ? .53 : .33,
+    ...(!glass ? enamel : {}), normalScale: new T.Vector2(.16,.16), aoMapIntensity: .6,
+    vertexColors: kind !== 'paint', roughness: glass ? .18 : kind === 'body' ? .66 : .42,
     metalness: glass ? .04 : .16, transparent: glass, opacity: glass ? opacity : 1, depthWrite: !glass,
   })
   return surface(material, 'coach-' + kind, `
@@ -126,13 +205,39 @@ export function coachFinish(kind: 'body' | 'paint' | 'door' | 'glass', opacity =
     float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
     vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
     float rim=pow(1.-facing,3.);
-    vec3 sky=mix(vec3(.14,.17,.17),vec3(.65,.84,.97),smoothstep(-.17,.12,ray.y));
-    sky=mix(sky,vec3(.14,.35,.58),smoothstep(.1,.69,ray.y));
+    if(underground) outgoingLight*=vec3(.71,.78,.87);
     float sill=smoothstep(.13,.56,p.y);
     outgoingLight*=.62+.38*sill;
     if(fineDetail){
-      float reflection=(.048+.27*rim)*outer*sill;
-      outgoingLight+=sky*reflection*${glass ? '2.2' : '1.'};
+      // The same linear HDR sky as the Pacific, without prefiltering
+      // another cube map. In the tunnels reflect overhead strip lighting.
+      vec3 reflected;
+      if(underground){
+        float strip=exp(-abs(ray.y-.39)*21.)+.35*exp(-abs(ray.y-.26)*35.);
+        reflected=vec3(.044,.067,.088)+vec3(1.,.92,.68)*strip;
+      }else{
+        reflected=texture2D(railRadiance,equirectUv(ray)).rgb;
+        reflected=mix(reflected,vec3(.29,.36,.42),roughnessFactor*.6);
+      }
+      float reflection=(.065+.32*rim)*outer*sill*(1.-roughnessFactor*.65);
+      outgoingLight+=reflected*reflection*${glass ? '1.95' : '1.'};
+      if(${kind === 'body'} && abs(p.x)<.962 && p.y>.37 && p.y<2.04){
+        float side=abs(p.x);
+        float low=1.-smoothstep(.39,.67,p.y);
+        float nearSeat=1.-smoothstep(.27,.68,abs(abs(p.z)-2.14));
+        float wall=smoothstep(.78,.96,side);
+        float contact=low*(.19+.48*nearSeat*smoothstep(.11,.61,side))+.16*wall;
+        float depth=p.x+1.;
+        float pane=abs(p.z+.42*depth);
+        float high=p.y+.73*depth;
+        float sunlight=smoothstep(.94,1.08,high)*(1.-smoothstep(1.54,1.72,high));
+        sunlight*=smoothstep(.73,.89,pane)*(1.-smoothstep(3.43,3.61,pane));
+        sunlight*=smoothstep(.07,.24,abs(sin((pane-.76)*3.46)));
+        float lamp=exp(-3.1*((p.y-1.95)*(p.y-1.95)+.73*side*side));
+        vec3 light=underground ? vec3(.79,.82,.87) : vec3(.72,.77,.84)+vec3(.98,.75,.44)*sunlight;
+        outgoingLight*=light*(1.-contact)+vec3(.38,.31,.19)*lamp;
+        if(!underground) outgoingLight+=vec3(.074,.055,.024)*sunlight*(1.-contact);
+      }
       if(${glass}) diffuseColor.a=min(.91,diffuseColor.a+.21*rim);
       if(${kind === 'body' || kind === 'paint'} && outer>.95 && abs(p.z)<3.97){
         float joint=abs(fract((p.z+.71)/1.42)-.5);
@@ -146,10 +251,9 @@ export function coachFinish(kind: 'body' | 'paint' | 'door' | 'glass', opacity =
     }
   `, `
     if(fineDetail){
-      float brush=fleck(floor(metres.zy*vec2(4.,184.)))-.5;
       float wear=1.-smoothstep(.22,.61,metres.y);
-      roughnessFactor=clamp(roughnessFactor+.12*brush+.19*wear,.12,.96);
-      diffuseColor.rgb*=1.+.053*brush-.19*wear;
+      roughnessFactor=clamp(roughnessFactor+.19*wear,.12,.96);
+      diffuseColor.rgb*=1.-.19*wear;
     }
   `)
 }

@@ -35,6 +35,11 @@ const probe = {
       source = inject(source, 'const step = steps.next()', 'window.steps++; const step = steps.next()')
       return inject(source, 'if (!queue.length) return', 'if (!queue.length) { window.prepared = true; return }')
     }
+    if (id.endsWith('/arcade/rail-air.ts')) {
+      return inject(source, '  dust.frustumCulled = false', `
+        dust.frustumCulled = false
+        window.air = () => [platform.shafts.visible, rays.visible, dust.visible]`)
+    }
     if (id.endsWith('/arcade/rail-buffet.ts')) {
       source = inject(source, 'const hand = group(facing)', 'const hand = group(facing); window.diningHands.push(hand)')
       return inject(source, 'const cafe = group(train[3])', 'window.diningHands = []; const cafe = group(train[3])')
@@ -46,6 +51,19 @@ const probe = {
       source = inject(source, '      const position = mode ===',
         '      if (inCab && firing?.includes("throw")) window.coalThrows++; const position = mode ===')
       return inject(source, '  function cancel() {', `
+  window.surfaceMaps = () => {
+    const mapped = (root, prefix) => {
+      let found = false
+      root.traverseVisible(object => {
+        const m = object.material
+        if (!m?.normalMap || !m.customProgramCacheKey().startsWith(prefix)) return
+        found ||= m.roughnessMap && m.roughnessMap === m.aoMap &&
+          object.geometry.attributes.uv?.count === object.geometry.attributes.position.count
+      })
+      return !!found
+    }
+    return [mapped(landscape, 'station-'), mapped(train[1], 'coach-'), surfaceDetail.value]
+  }
   window.doorState = (stage, amount, seconds = 0) => {
     const data = trip.frame()
     data[3] = stage === 'running' ? 1 : 0
@@ -363,8 +381,25 @@ try {
     await view(route + ' platform', route, 0, 0, 6)
     await page.evaluate(() => window.passage(4.7, -.62, .06, 4.4))
     await frames()
+    const [platform, coach, high] = await page.evaluate(() => window.surfaceMaps())
+    assert.ok(platform && high && (route === 'distance' || coach), route + ' surface maps')
+    assert.deepEqual(await page.evaluate(() => window.air()), [true, false, false], route + ' platform lighting')
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, route + '.jpg') })
   }
+  for (const route of ['seaside', 'metro', 'underground', 'newyork', 'skyrail', 'valley']) {
+    await view(route + ' windows', route, 0, 116)
+    await page.evaluate(() => window.passage(11.8, -.17, .11))
+    await frames()
+    const sunlit = route !== 'underground' && route !== 'newyork'
+    assert.deepEqual(await page.evaluate(() => window.air()), [false, sunlit, true], route + ' window lighting')
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, route + '-windows.jpg') })
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await frames()
+  assert.deepEqual(await page.evaluate(() => window.air()), [false, true, false])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await view('Metro underpass', 'metro', 0, 160)
+  assert.deepEqual(await page.evaluate(() => window.air()), [false, false, true])
   // Switch in the same loaded scene. The VR preference must not change
   // this camera. Compare submitted work, not simulated GPU frame times.
   const graphics = async key => {
@@ -391,6 +426,9 @@ try {
   await view('Coast Low', 'seaside', 0, 320, 3)
   await view('Valley Low', 'valley', 0, 125, 3)
   assert.equal(await page.evaluate(() => window.fogRange), 130)
+  await view('Central Low', 'valley', 0, 0)
+  assert.deepEqual(await page.evaluate(() => window.surfaceMaps()), [true, true, false])
+  assert.deepEqual(await page.evaluate(() => window.air()), [false, false, false])
   await page.setViewportSize({ width: 390, height: 844 })
   await tap('rail-settings')
   await tap('tool-graphics')

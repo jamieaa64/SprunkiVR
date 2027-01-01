@@ -1,4 +1,4 @@
-import { platformFinish } from './rail-surfaces'
+import { platformFinish, trackFinish } from './rail-surfaces'
 import { stages } from './pieces'
 import * as T from 'three'
 import { cavernHall } from './rail-architecture'
@@ -179,6 +179,7 @@ export function* underground(parent: T.Group) {
   track(bed, 0, -3, 0)
   box(bed, '#17182c', -1.5, -0.55, -10, 8.6, 0.2, 20)
   bake(bed)
+  trackFinish('tunnel', tunnel, rim, ...lining, bed)
   const sections: { tile: T.Group; shell: T.Group | null; edge: T.Group | null; walls: T.Group[]; start: number }[] = []
   for (let start = -220; start < span + 220; start += 20) {
     const tile = group(parent)

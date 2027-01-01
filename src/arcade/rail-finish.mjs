@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grade } from './rail-light.mjs'
 import { rng, tex } from './rail-study.mjs'
 
 // A small linear radiance map for the engine's curved paint and polished
@@ -103,6 +104,7 @@ export function saloonLight(material, lamps, light) {
      vec3 sun=vec3(1.02,.81,.46)*window*daylight;
      vec3 shade=vec3(.51,.51,.515)+.055*daylight;
      outgoingLight=outgoingLight*(shade+pool+sun)*occlusion+.041*pool+sun*.036;
+     ${grade}
      #include <opaque_fragment>
    `,
       )
@@ -268,6 +270,7 @@ export function locomotiveLight(mesh, fire) {
      vec3 glow=vec3(1.,.197,.023)*spill*(.195+.32*rim);
      vec3 indirect=vec3(.58,.56,.52)*corner*under*(.67+.33*foot);
      outgoingLight=mix(outgoingLight,outgoingLight*(indirect+vec3(.39,.3,.18)*pane)+glow,inside);
+     ${grade}
      #include <opaque_fragment>
    `,
       )

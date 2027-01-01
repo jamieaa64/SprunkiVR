@@ -1,4 +1,5 @@
-import { surfaceDetail } from './rail-surfaces'
+import { carriageAir } from './rail-air'
+import { surfaceDetail, tunnelLight } from './rail-surfaces'
 import { loadingBudget } from './idle-work'
 import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from './rail-navigation.mjs'
 import { hallLink } from './rail-hall-link'
@@ -138,6 +139,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const tablet = drivingTablet(art, action, selectNotch)
   world.add(tablet.panel)
   const steam = steamEngine(train[0])
+  const atmosphere = carriageAir(landscape)
   let detailedEngine: ReturnType<typeof buildPacific> | undefined
   const detailed = () => !ride && currentTrain()[0] === 'pacific'
   const marker = stopMarker(landscape)
@@ -2215,6 +2217,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (visit.activity && !paired) return
       if (!guest && arrival) arrival = motion.matches ? 0 : Math.max(0, arrival - dt)
       const shopping = menu === 'depot'
+      const valleyBore = trip === lines.valley && trip.split && trip.route < 0 && trip.distance > 280 && trip.distance < 340
+      const metroBore = metro() && Math.min(trip.station, trip.next) === 0 && trip.distance > 120 && trip.distance < 240
+      tunnelLight.value = !shopping && (below() || trip === lines.newyork || valleyBore || metroBore)
       stand.visible = shopping
       landscape.visible = !shopping
       if (shopping) {
@@ -2443,6 +2448,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const inCab = mode === 'drive' && !view && !shopping
       const focus = view === fly ? nearestCar(explore.state.position, train, cars())
         : view === 8 ? cars() - 1 : view === orbit ? Math.min(cars() - 1, coachAt(explore.state.along)) : coach()
+      const interior = !shopping && !ride && !outside() && (!view || view === 1)
+      atmosphere(platformTrip, train[focus], interior, pacificModel, tunnelLight.value, time, low, motion.matches, view >= 2)
       if (foodTrain()) dining ??= buffet(train, pack)
       dining?.update(foodTrain() && !shopping, serving(), trip.leg, time, focus, pacificModel, motion.matches)
       if (monitor.update(inCab && !activeMenu() && !visit.activity, trip, locomotive(), time, pacificModel)) sound(142, 63, 0.09)

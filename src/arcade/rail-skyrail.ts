@@ -1,4 +1,4 @@
-import { platformFinish } from './rail-surfaces'
+import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
 import * as T from 'three'
@@ -158,7 +158,9 @@ function viaduct(s: number) {
       box(piece, '#01baba', 0, -0.628, 0, 0.557, 0.125, length)
     }
   }
-  return bake(g)
+  bake(g)
+  trackFinish('beam', g)
+  return g
 }
 
 function crossing() {

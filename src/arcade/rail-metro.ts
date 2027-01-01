@@ -1,4 +1,4 @@
-import { platformFinish } from './rail-surfaces'
+import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
 import * as T from 'three'
@@ -179,6 +179,7 @@ export function* cityMetro(parent: T.Group) {
   box(rail, '#929eb7', -1.5, -3.9, -10, 2.24, 6.2, 2.36)
   for (const x of [-4.73, 1.73]) box(rail, ink, x, -0.38, -10, 0.29, 0.32, 20.01)
   bake(rail)
+  trackFinish('track', rail)
   const bridge = crossing(), tunnel = underpass()
   yield
   const blocks = yield* pieces(stations.length * 3, i => district(Math.floor(i / 3), i % 3))
