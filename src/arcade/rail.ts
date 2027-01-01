@@ -584,7 +584,6 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (mode === 'walk') list.push(turn)
     const order = serving() && dining?.button(walker.z)
     if (order) list.push(['buffet', order])
-    if (mode === 'drive' && detailed() && !view) list.push(['coal', detailedEngine?.coalLabel() ?? 'Scoop coal'])
     if (hall()) list.push(['platform', 'To train'])
     if (aboard()) {
       if (inspecting()) list.push(['inspector', 'Return inspector kit'])
@@ -771,6 +770,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (mode === 'walk') return coach() ? '0' + (coach() + 1) + ' · ' + longCoaches[coach()] + ' · Follow the signs to the cab'
       : run ? 'Gold seats for players · Tap a passenger to see their stop' :
         'Choose a gold seat or the cab door · Walk back for more seats'
+    if (mode === 'drive' && !view && detailed() && !monitor.visible) {
+      if (pending === 'shovel') return 'Release over the firebox'
+      if (detailedEngine?.loaded) return 'Tap the firebox to tip the coal'
+      if (time < seatedAt + 6) return 'Drag the shovel to the firebox'
+    }
     if (showTablet()) return ''
     if (view) return 'Tap the scenery to return to ' + (mode === 'drive' ? 'the cab' : 'your seat')
     if (mode === 'seat') return time < seatedAt + 3.5 ? 'Tap × to leave your seat' : ''
@@ -820,7 +824,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   }
   function localKey(r: T.Ray, bounds?: T.Box3) {
     if (mode === 'drive' && !view && detailed()) {
-      return !monitor.visible && detailedEngine?.hitFirehole(r, bounds) ? 'coal' : ''
+      return monitor.visible ? '' : detailedEngine?.pickTool(r, bounds) ?? ''
     }
     if (serving() && dining?.hit(r, walker.z, bounds)) return 'buffet'
     if (inspecting() && !ride && (desk.hit(r) || crowd.ticket(trip, coach(), r) >= 0)) {
@@ -1402,9 +1406,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (!key && greet()) return
       if (!key) key = view ? 'return' : mode === 'walk' ? 'context' : 'stand'
     }
-    if (!menu && mode === 'drive' && !view && detailed() && key === 'coal') {
-      detailedEngine?.stoke()
-      return
+    if (!menu && mode === 'drive' && !view && detailed() && !monitor.visible) {
+      if (key === 'shovel') return detailedEngine?.grab()
+      if (key === 'firebox') return detailedEngine?.fire()
     }
     if (!menu && serving() && dining && (key === 'buffet' || key === 'context' && dining.button(walker.z))) {
       const result = dining.use(walker.z)
@@ -1949,6 +1953,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   function cancel() {
     lastTap = -Infinity
     concourseShop?.food.cancel()
+    detailedEngine?.dropShovel(true)
     swipe.reset()
     pending = ''
     movement = head = 0
@@ -1977,6 +1982,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     railInput: {
       target(ray) {
         if (!settings && !visit.activity && menu === 'market') return concourseShop?.food.target(ray)
+        if (!activeMenu() && mode === 'drive' && detailed() && !view && !monitor.visible)
+          return detailedEngine?.hoverTool(detailedEngine.pickTool(ray))
       },
       get menu() { return !!activeMenu() && (menu !== 'market' || !!settings) && !visit.activity },
       look(dx, dy) {
@@ -2001,7 +2008,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       focus(viewer) {
         highlight(this.walking && !view && menu !== 'market' ? viewer : undefined, focusKey)
       },
-      get drag() { return lever || carrying() },
+      get drag() { return lever || pending === 'shovel' || carrying() },
       key(code, down) {
         if (visit.activity === 'local' && down) {
           if (code === 'KeyW' || code === 'ArrowUp') return visit.action('forward')
@@ -2066,6 +2073,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         action('back')
         return
       }
+      if (pending === 'shovel' && !down) {
+        if (!menu && !monitor.visible) detailedEngine?.moveShovel(r)
+        return
+      }
       if (menu || (!down && !lever)) return
       if (showTablet() && tablet.panel.visible) {
         const hit = tablet.hit(r, lever)
@@ -2088,6 +2099,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         swipe.reset()
         pressedAt = performance.now()
         pending = key || 'greet'
+        if (key === 'shovel') detailedEngine?.grab()
         aim.copy(r)
         lever = key === 'lever'
       }
@@ -2096,7 +2108,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     release() {
       if (visit.activity) return visit.counter?.release()
       if (pending !== 'greet' || movement >= 0.018) lastTap = -Infinity
-      if (pending === 'grip') concourseShop?.use(aim, false)
+      if (pending === 'shovel') detailedEngine?.dropShovel(!!activeMenu() || monitor.visible)
+      else if (pending === 'grip') concourseShop?.use(aim, false)
       else if (carrying() && movement >= 0.018 && concourseShop) {
         if (pending !== 'eat') action(pending)
         if (concourseShop.food.held) concourseShop.use(aim, aim.direction.y < -0.62)
@@ -2124,7 +2137,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         return concourseShop.look(turn.yaw, -turn.pitch)
       }
       if (menu === 'depot') spin += dx * Math.PI * 2
-      if (lever || menu) return
+      if (lever || pending === 'shovel' || menu) return
       movement += Math.hypot(dx, dy)
       const drag = dragLook(dx, dy, x, y, camera.state.aspect, camera.state.fov)
       yaw += drag.yaw

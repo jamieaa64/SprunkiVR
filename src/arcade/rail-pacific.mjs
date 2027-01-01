@@ -2,6 +2,7 @@
 // Keep the source model in metres (+Z forward). Only the mounts below
 // convert it into Rail space. All animation runs on the game's clock.
 import * as T from 'three'
+import { firingTools } from './rail-shovel.mjs'
 import { skyReflection, groundShadows, fireBed, grainNormal, locomotiveLight } from './rail-finish.mjs'
 import { railwayFittings, saloonEnd } from './rail-teak.mjs'
 import { PI, TAU, lerp, clamp, sst, rng, noise, hash, fbm, V, tex, merge, box, cyl, sph, tor } from './rail-study.mjs'
@@ -1565,7 +1566,8 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   {
     const k = new Kit()
     k.add(mt.ash, cyl(0.017, 0.019, 0.66, 10), [0, 0, 0.37], Z)
-    k.add(mt.ash, cyl(0.014, 0.014, 0.13, 8), [0, 0, 0.03], X)
+    k.add(mt.ash, cyl(0.021, 0.021, 0.17, 10), [0, 0, 0.03], X)
+    for (const z of [0.14, 0.17, 0.61]) k.add(mt.brass, cyl(0.023, 0.023, 0.026, 10), [0, 0, z], Z)
     for (const s of [1, -1]) k.add(mt.ash, bar([s * 0.06, 0, 0.03], [0, 0, 0.13], 0.01))
     k.add(mt.steel, box(0.25, 0.012, 0.32), [0, -0.03, 0.86], [0.05, 0, 0])
     for (const s of [1, -1]) k.add(mt.steel, box(0.012, 0.06, 0.32), [s * 0.125, -0.005, 0.86], [0.05, 0, 0])
@@ -1619,10 +1621,10 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     coalFly.push({ o, v: V(), l: 0 })
   }
   let whistling = 0
-  // Hold the loaded blade in front of the firehole until the second press.
-  const loadedAt = 1.88
-  const fireTarget = new T.Box3(V(-0.28, 0.966, -2.132), V(0.28, 1.365, -1.876))
-  const firehole = new T.Box3()
+  // Manual firing uses the scuttle. The crew still scoops from the tender.
+  const tools = firingTools(Kit, mt, tender.userData.lump, train[0], loco, shovel, doorL)
+  const loadedAt = 1.88,
+    finishedAt = 3.7
   let manual = false,
     target = 0
   function crewStep(dt, time) {
@@ -1635,7 +1637,10 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         c.n = 0
       }
     } else {
-      c.t = manual ? Math.min(target, c.t + dt) : c.t + dt
+      // Move the blade promptly on a grab, preserving the event thresholds
+      // and the weight of the follow-through once the coal leaves the blade.
+      const rate = c.t < loadedAt ? 3.4 : c.t > 2.45 ? 1.7 : 1
+      c.t = manual ? Math.min(target, c.t + dt * rate) : c.t + dt
       const cross = (x) => pt < x && c.t >= x
       if (cross(0.3)) c.ev.push('scoop')
       if (cross(1.35)) c.ev.push('door')
@@ -1650,7 +1655,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         })
       }
       if (cross(2.9)) c.ev.push('shut')
-      if (c.t >= 3.7) {
+      if (c.t >= finishedAt) {
         c.t = 0
         if (manual) target = 0
         else if (++c.n >= 7) c.rest = 11
@@ -1677,13 +1682,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     const reach = sst(-6.2, -7.42, k[2])
     Bl = V(k[0] + reach * 0.24, k[1], k[2] - reach * 0.64)
     H = V(k[3], k[4], k[5] - reach * 0.64)
-    if (manual) {
-      // Lower the grip towards the driver's hands while keeping the blade
-      // on the same arc from bunker to firehole.
-      H.x += 0.23
-      H.y -= 0.33
-      H.sub(Bl).setLength(0.92).add(Bl)
-    }
+    if (manual) tools.pose(c.t, dt, Bl, H)
     const hip = V(k[6] - 0.75 + sway, FY + 0.93 - k[9] * 0.22, k[7])
     let yaw = k[8],
       lean = k[9]
@@ -1917,17 +1916,23 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     seconds = 0,
     wheelTravel = 0
   return {
-    hitFirehole(ray, bounds) {
-      firehole.copy(fireTarget).applyMatrix4(train[0].matrix)
-      if (!ray.intersectsBox(firehole)) return false
-      bounds?.copy(firehole)
-      return true
+    get loaded() {
+      return manual && target === loadedAt
     },
-    coalLabel() {
-      return target === loadedAt ? 'Fire boiler' : target ? 'Firing…' : 'Scoop coal'
+    pickTool(ray, bounds) {
+      return manual && target !== finishedAt ? tools.hit(ray, target === loadedAt, bounds) : ''
     },
-    stoke() {
-      if (manual) target = target ? 3.7 : loadedAt
+    hoverTool: tools.hover,
+    grab() {
+      if (manual && !target) target = loadedAt
+    },
+    moveShovel: tools.move,
+    dropShovel(cancel = false) {
+      const overFire = tools.drop()
+      if (!cancel && manual && target === loadedAt && overFire) target = finishedAt
+    },
+    fire() {
+      if (manual && target === loadedAt) target = finishedAt
     },
     whistle() {
       whistling = 0.55
@@ -1941,6 +1946,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       const takingOver = active && hideDriver && view === 0
       if (manual !== takingOver) {
         manual = takingOver
+        tools.drop()
         target = crew.t = crew.rest = crew.n = 0
       }
       if (!active) return []
@@ -1969,7 +1975,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       for (const car of coaches) for (const wheel of car.userData.w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
       driver.g.visible = !hideDriver
       fireman.g.visible = view !== 7 && !manual
-      shovel.visible = !manual || target > 0
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
       crew.ev.length = 0
       crewStep(dt, seconds)

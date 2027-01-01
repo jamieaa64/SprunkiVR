@@ -1132,7 +1132,7 @@ body[data-game=rail] #tools:has(#tool-output) button {
 [data-game='rail'] #tools:has(#tool-kind0) #tool-kind6 { grid-column: span 7 }
 [data-game='rail'] #tools:has(#tool-kind0) #tool-kind7 { grid-column: span 8 }
 [data-game='rail'] #tools:has(#tool-kind0) #tool-spawn { grid-column: 16 / -1; background: #75ebce }
-[data-game='rail'] #tools :is(#tool-buffet, #tool-coal) { background: #ffcf70; padding: 0 15px }
+[data-game='rail'] #tools #tool-buffet { background: #ffcf70; padding: 0 15px }
 body[data-game='rail']:not(.picking) #tools:is(:has(#tool-tab-valley),:has(#tool-kind0)) {
   max-height: 80dvh;
   overflow-y: auto;

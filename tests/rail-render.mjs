@@ -38,6 +38,8 @@ const probe = {
     if (id.endsWith('/arcade/rail.ts')) {
       source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
       source = inject(source, '      frame = dt', '      dt = window.stepTime || 0; window.stepTime = 0; frame = dt')
+      source = inject(source, '      const position = mode ===',
+        '      if (inCab && firing?.includes("throw")) window.coalThrows++; const position = mode ===')
       return inject(source, '  function cancel() {', `
   window.doorState = (stage, amount, seconds = 0) => {
     const data = trip.frame()
@@ -93,6 +95,8 @@ const probe = {
     pitch = 0.32
   }
   window.monitorVisible = () => monitor.visible
+  window.coalThrows = 0
+  window.shovelState = () => [detailedEngine.loaded, window.coalThrows, yaw, pitch]
   window.opening = [window.bodies, window.steps]
   window.prepared = false
   window.seek = (line, leg, distance, view = 0, angle = 0, tilt = 0) => {
@@ -292,17 +296,53 @@ try {
   await page.evaluate(() => window.doorState('boarding', 1))
   await frames()
   assert.equal(await page.evaluate(() => window.monitorVisible()), false)
-  assert.equal(await page.textContent('#tool-coal'), 'Scoop coal')
-  await tap('tool-coal')
-  await page.evaluate(() => window.advanceFrames(44))
-  assert.equal(await page.textContent('#tool-coal'), 'Fire boiler')
+  assert.equal(await page.locator('#tool-coal').count(), 0)
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Scuttle.jpg') })
+  const shovelState = () => page.evaluate(() => window.shovelState())
+  // An empty firebox tap must never scoop coal.
+  await page.touchscreen.tap(590, 406)
+  assert.deepEqual(await shovelState(), [false, 0, 0, 0])
+  await page.touchscreen.tap(520, 528)
+  await page.evaluate(() => window.advanceFrames(16))
+  assert.deepEqual(await shovelState(), [true, 0, 0, 0])
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Shovel.jpg') })
   // Throw by tapping the firehole itself, with the camera at the driving position.
   await page.touchscreen.tap(590, 406)
   await page.evaluate(() => window.advanceFrames(9))
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Firing.jpg') })
   await page.evaluate(() => window.advanceFrames(34))
-  assert.equal(await page.textContent('#tool-coal'), 'Scoop coal')
+  assert.deepEqual(await shovelState(), [false, 1, 0, 0])
+  // Pull the wooden grip and drop short. Keep the coal and the camera still.
+  async function dragShovel(x, y, endX, endY) {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(endX, endY, { steps: 6 })
+    await page.evaluate(() => window.advanceFrames(15))
+    await page.mouse.up()
+    await page.evaluate(() => window.advanceFrames(9))
+  }
+  await dragShovel(366, 462, 740, 470)
+  assert.deepEqual(await shovelState(), [true, 1, 0, 0])
+  // Grab the raised blade, drag it to the fire and check one throw.
+  await dragShovel(723, 447, 590, 406)
+  assert.deepEqual(await shovelState(), [false, 2, 0, 0])
+  await page.evaluate(() => window.advanceFrames(26))
+  // A single gesture can scoop and fire again.
+  await dragShovel(520, 528, 590, 406)
+  assert.deepEqual(await shovelState(), [false, 3, 0, 0])
+  await page.evaluate(() => window.advanceFrames(26))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await frames()
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Phone shovel.jpg') })
+  await page.touchscreen.tap(48, 518)
+  await page.evaluate(() => window.advanceFrames(16))
+  assert.deepEqual(await shovelState(), [true, 3, 0, 0])
+  await page.touchscreen.tap(205, 479)
+  await page.evaluate(() => window.advanceFrames(34))
+  assert.deepEqual(await shovelState(), [false, 4, 0, 0])
+  await page.setViewportSize({ width: 1152, height: 648 })
+  await frames()
+  assert.equal(await page.locator('#tool-coal').count(), 0)
   for (const key of ['Space', 'f']) {
     await page.evaluate(() => window.footplate())
     await frames()
