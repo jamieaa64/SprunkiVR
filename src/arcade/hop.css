@@ -58,6 +58,8 @@ body[data-game='hop'] #game-bar {
     #jump-notes { top: anchor(top); right: calc(anchor(left) + 12px) }
   }
 }
+/* A tick beside a direction looks like another control. */
+[data-game='hop'] #tools button[aria-pressed='true']::before { content: none }
 /* Keep the outside buttons under each thumb, with a clear gap between hands. */
 @media (any-pointer: coarse), (max-width: 900px) {
   [data-game='hop'] #tools {

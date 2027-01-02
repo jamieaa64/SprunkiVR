@@ -400,9 +400,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
-    // A held W must not mask a later Space press. Use the same buffered
-    // action as a tap, including for quick presses between render frames.
-    if (mode === 'hop' && ['KeyW', 'ArrowUp', 'Space'].includes(e.code)) {
+    // WASD diagonals mean running. W must not spend the jump before Space.
+    if (mode === 'hop' && e.code === 'KeyW') return
+    if (mode === 'hop' && (e.code === 'ArrowUp' || e.code === 'Space')) {
       if (!e.repeat) game.action('jump')
       return
     }

@@ -83,7 +83,7 @@ try {
       // Any change to the real board will diverge from the untouched peer.
       const lead = boards[0].world.getObjectByName('Local movement')
       boards[0].predict(0, Array(6).fill({ x: 1, z: 0, jump: true }))
-      if (tick === 1 && !lead.position.length()) throw Error('No predicted movement')
+      if (tick === 88 && !lead.position.length()) throw Error('No predicted movement')
       boards[0].predict(0, [b])
       boards[0].predict(0, [])
       if (lead.position.length()) throw Error('Stale prediction')
@@ -217,6 +217,12 @@ try {
     check(solo.status().includes('♥ 10'), 'initial lives')
     check(metroHit(6, 22, 1) && !metroHit(6, 22, 0) && !metroHit(6, 22, 2.3) &&
       !metroHit(6, 20, 1) && metroX(16) === 22, 'Metro crosses the middle lane only')
+    // A brief tap in the opening must work even if released before the runner appears.
+    const early = make()
+    early.action('jump')
+    for (let i = 0; i < 81; i++) early.update(dt, control(1))
+    check(early.pack()[6] > 0.3 && early.pack()[7] > 0.8, 'opening tap jumps in held direction')
+    early.close()
     const runIntoPatrol = (game, pair) => {
       const f = game.pack()
       game.update(
@@ -228,6 +234,16 @@ try {
         pair ? control() : undefined,
       )
     }
+    const actor = solo.world.getObjectByName('Glider').parent
+    check(!actor.visible, 'a new solo game starts without a runner')
+    for (let i = 0; i < 20; i++) solo.update(dt, control())
+    check(!actor.visible, 'portal opens before the runner appears')
+    shot('opening-gate')
+    for (let i = 0; i < 24; i++) solo.update(dt, control())
+    check(actor.visible && actor.position.x < -0.25 && actor.position.y > 0.65, 'jump out of opening portal')
+    shot('opening-jump')
+    for (let i = 0; i < 32; i++) solo.update(dt, control())
+    check(actor.visible && actor.position.x === 0 && actor.position.y < 0.1, 'land at spawn')
     for (let i = 0; i < 120; i++) solo.update(dt, control(1))
     check(
       solo.pack()[1] === 10 && Math.abs(solo.pack()[6] - 4 + halfWidth) < 0.001,
@@ -324,6 +340,13 @@ try {
     // E on a narrow guest display. J's steps should continue for the
     // frames between packets, and the pet should follow E's visible lead.
     const phone = make('guest', 'sprunki', 12883, undefined, 'J')
+    function landPair(game) {
+      for (let i = 0; i < 96; i++) {
+        game.update(dt, control(), control())
+        game.camera(0.46, false, dt)
+      }
+    }
+    landPair(phone)
     const j = phone.world.getObjectByName('Local movement')
     const rex = phone.world.getObjectByName("E's T-rex")
     const x = () => j.position.x + j.children[0].position.x
@@ -349,6 +372,7 @@ try {
     // A guest sees magnet flight before confirmation, including rollback and
     // the transition to a confirmed catch without a restart or double award.
     const pickup = make('guest', 'sprunki', 12883)
+    landPair(pickup)
     const initial = pickup.pack()
     initial[6] = -2
     initial[109] = magnet
@@ -709,7 +733,9 @@ try {
               check(names(replay) === names(game), 'restored guests')
               replay.action('continue')
               replay.update(dt, control(0, true))
-              check(replay.pack()[7] > 0, 'can jump after reload')
+              for (let i = 0; i < 78; i++) replay.update(dt, control())
+              check(replay.pack()[7] > 0, 'tap during the restored portal jumps on landing')
+              replay.close()
             }
           }
           if (level === levelCount && !pair) {

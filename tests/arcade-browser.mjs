@@ -182,12 +182,15 @@ try {
   await page.evaluate(() => {
     window.runner = scenes.map(s => s.getObjectByName('Local movement')).find(Boolean).children[0]
   })
+  assert.deepEqual(await page.locator('#tools button').allTextContents(), ['◀', '▶', '↑', 'Ⅱ'])
+  await page.waitForFunction(() => runner.children[0].visible && runner.children[0].position.y > 0.65)
+  await shot('solo-entrance')
   await page.keyboard.down('w')
-  await page.waitForFunction(() => runner.position.y > 0.4)
-  await page.waitForFunction(() => runner.position.y === 0)
   await page.keyboard.down('d')
+  await page.waitForFunction(() => runner.position.x > 0.5)
+  assert.equal(await page.evaluate(() => runner.position.y), 0, 'W+D should run without spending the jump')
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => runner.position.x > 0.4 && runner.position.y > 0.4)
+  await page.waitForFunction(() => runner.position.x > 1 && runner.position.y > 0.4)
   await page.keyboard.up('w')
   await page.keyboard.up('d')
   await page.waitForFunction(() => runner.position.y === 0)

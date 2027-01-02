@@ -366,7 +366,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       notes.forEach((n, i) => {
         n.reset(!(run[7] & (1 << i)))
       })
-    enteringAt = nextLevel ? 0 : -1
+    // Fresh starts, retries and act changes all enter through the same gate.
+    // A saved flag is already partway through the act, far from that gate.
+    enteringAt = run ? -1 : 0
     leavingAt = -1
     entrance(0, true, 0)
     time = visualTime = 0
@@ -647,7 +649,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       const music = world.visible ? rescue.music(time) : level === levelCount ? partyMusic : []
       band.nearby(stop || paused || ended ? [] : music, time)
     },
-    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with Space, ↑ or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls: () =>
       choosing
         ? [
@@ -758,7 +760,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     action(key, i = 0) {
       const p = runners[i]
       if (choosing) {
-        if (key === 'continue') choosing = paused = false
+        if (key === 'continue') {
+          choosing = paused = false
+          if (arrival >= 0 || !me.checkpoint) enteringAt = time
+        }
         if (key === 'fresh') {
           choosing = false
           finish(reset())
@@ -842,7 +847,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             T.MathUtils.smoothstep(hollow.floor - runnerY, 0, 1.45),
           )
         : cameraX
-      const x = clamp(centre, runnerX - lead, runnerX + lead)
+      // Portrait framing normally looks ahead, which clips the entrance on the left.
+      const reveal = enteringAt < 0 ? 1 : T.MathUtils.smoothstep(time - enteringAt, 0.75, 1.52)
+      const x = T.MathUtils.lerp(Math.min(centre, 0), clamp(centre, runnerX - lead, runnerX + lead), reveal)
       // Frame the higher jumps on the final island without tracking head bob.
       let rise = T.MathUtils.lerp(tall ? 1.8 + 0.82 * fork : 0.28 + 2.06 * fork, 1.23, approach)
       // Frame the bottom of each recovery route before the jump. Anchor
@@ -906,8 +913,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       time += dt
       if (arriving()) {
         for (const p of runners) {
-          p.queued = 0
-          if (((p.seat ? guest : input)?.x ?? 0) < 0.1) p.waitForRelease = false
+          // Keep short taps from the keyboard, touch and either seat until landing.
+          const controls = p.seat ? guest : input
+          if (controls?.jump) p.queued = 0.14
+          if ((controls?.x ?? 0) < 0.1) p.waitForRelease = false
         }
       } else if (arrival >= 0) {
         if (leavingAt < 0) {
