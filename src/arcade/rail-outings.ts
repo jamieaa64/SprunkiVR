@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bakeStreet, clad, applyFinishes } from './rail-facades'
 import { coastTiles } from './rail-coast'
 import { inlet, milepost } from './rail-shore.mjs'
 import { bake, box, group } from './common'
@@ -118,7 +119,7 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
     // Seat both trusses on abutments and a continuous deck, including
     // the end post formerly missing from the last diagonal.
     box(g, steel, -1.5, -.71, 0, 8.55, .31, 60)
-    for (const z of [-29.5, 29.5]) box(g, '#73645b', -1.5, -2.6, z, 9.3, 3.91, 1)
+    for (const z of [-29.5, 29.5]) clad('brick', g, '#73645b', -1.5, -2.6, z, 9.3, 3.91, 1)
     for (const x of [-5.65, 2.65]) {
       box(g, '#763d36', x, 2, 30, .22, 4.45, .22)
       box(g, steel, x, -0.3, 0, 0.32, 0.94, 60)
@@ -133,7 +134,7 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
           box(g, '#bb7458', x, y, z, 0.32, 0.105, 0.37)
         }
         if (i % 3 === 0) {
-          box(g, '#90796a', x, -2.3, z, 1.2, 4, 2.2)
+          clad('brick', g, '#90796a', x, -2.3, z, 1.2, 4, 2.2)
           box(g, '#766252', x, -0.88, z, 1.58, 0.39, 2.6)
         }
       }
@@ -160,8 +161,8 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
       if (i === 7) for (const d of sides) beam(g, ivory, [x, 0, z + 2.5 + d * 2.5], [x, 0.62, z + 2.5 - d * 2.5], 0.102)
     }
     if (variant % 2 === 0) {
-      box(g, ivory, side * 39, 1.7, 3, 9, 5, 13)
-      for (const d of sides) box(g, '#994d35', side * 39 + d * 2.5, 5, 3, 5.7, 0.24, 14).rotation.z = -d * 0.42
+      clad('brick', g, ivory, side * 39, 1.7, 3, 9, 5, 13)
+      for (const d of sides) clad('tile', g, '#994d35', side * 39 + d * 2.5, 5, 3, 5.7, 0.24, 14).rotation.z = -d * 0.42
       const front = side * 34.44
       box(g, '#734739', side * 40, 5.43, 6.4, 1.02, 3.36, 1.35)
       box(g, '#4d3b33', side * 40, 7.1, 6.4, 1.21, 0.28, 1.49)
@@ -197,6 +198,7 @@ function subway(g: T.Group, roof: T.Group, open: boolean) {
 export function* outing(world: T.Group, line: Trip['line']) {
   const ny = line === newYorkLine, size = ny ? 46 : 60
   const detail = ny ? undefined : country(world, line === seasideLine)
+  if (detail) applyFinishes(detail.fieldMaterial, detail.clock, detail.travel, line.span)
   const tunnelFinish = ny ? tunnelMaterial() : undefined
   const slots = ny ? 12 : 24
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
@@ -229,8 +231,10 @@ export function* outing(world: T.Group, line: Trip['line']) {
     yield
     if (ny) subway(ground, roof, i === 0 || i === 9)
     else countryside(ground, i, line === seasideLine)
-    bake(ground)
-    detail?.surface(ground)
+    if (detail) {
+      bakeStreet(ground)
+      detail.surface(ground)
+    } else bake(ground)
     bake(roof)
     if (tunnelFinish) for (const part of [ground, rails, roof])
       (part.children[0] as T.Mesh).material = tunnelFinish
@@ -239,7 +243,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     roofs.push(roof)
     yield
   }
-  const shore = line === seasideLine && detail ? yield* coastTiles(world, detail.noise, slots) : undefined
+  const shore = line === seasideLine && detail ? yield* coastTiles(world, detail.noise, slots, detail.clock, detail.travel) : undefined
   const copies = (set: T.Group[]) => {
     const result: T.Group[] = []
     for (let i = 0; i < slots; i++) {

@@ -7,7 +7,7 @@ import { TAU, V, cyl, lerp, merge, rng, sph, tex } from './rail-study.mjs'
 export function country(world, coast) {
   const rt = rng(7)
   const noise = terrainNoise()
-  const clock = { value: 0 }
+  const clock = { value: 0 }, travel = { value: 0 }
   const hills = downland(world, coast, noise)
   const tide = tidalWater(world, noise, coast, clock)
   const speck = (g, w, h, n, cols, r0, r1, round) => {
@@ -243,10 +243,11 @@ export function country(world, coast) {
     base = new T.Matrix4()
   let previous
   return {
-    surface, noise,
+    surface, noise, clock, travel, fieldMaterial,
     begin(distance, first, leg, time, low) {
       strip.position.z = distance
       clock.value = time
+      travel.value = distance
       tide(distance, low, leg)
       hills(distance)
       const key = first + '-' + leg

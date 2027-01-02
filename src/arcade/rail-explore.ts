@@ -109,16 +109,16 @@ export function explorer() {
       end = (count - 1) * spacing
       end = (detailed && count > 3 ? saloonZ(end) : end) + 35
     },
-    move(x: number, z: number, lift: number, yaw: number, pitch: number, dt: number) {
+    move(x: number, z: number, lift: number, yaw: number, pitch: number, dt: number, minHeight: number) {
       // Slow down near the train for a closer look at the motion and cab.
-      const speed = clamp(Math.max(Math.abs(position.x), position.y) * 1.8, 2.4, 19)
+      const speed = clamp(Math.max(Math.abs(position.x), Math.abs(position.y)) * 1.8, 2.4, 19)
       const side = (x * dt + step('rightward', dt) - step('leftward', dt)) * speed
       const forward = (-z * dt + step('ahead', dt) - step('astern', dt)) * speed + dolly
       const up = (lift * dt + step('raise', dt) - step('lower', dt)) * Math.min(7, speed)
       const run = forward * Math.cos(pitch)
       position.x = clamp(position.x + side * Math.cos(yaw) + run * Math.sin(yaw), -80, 80)
       position.z = clamp(position.z + side * Math.sin(yaw) - run * Math.cos(yaw), -60, end)
-      position.y = clamp(position.y + up - forward * Math.sin(pitch), -0.2, 65)
+      position.y = clamp(position.y + up - forward * Math.sin(pitch), minHeight, 65)
       dolly = 0
       taps.clear()
     },

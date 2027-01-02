@@ -145,16 +145,14 @@ export function districtFinish() {
       vec2 next=vec2(cell.x+1.,mod(cell.y+1.,13.));
       float noise=mix(mix(fleck(cell),fleck(vec2(next.x,cell.y)),f.x),
                       mix(fleck(vec2(cell.x,next.y)),fleck(next),f.x),f.y);
-      if(diffuseColor.b>diffuseColor.g && diffuseColor.g>3.*diffuseColor.r){
-        float glint=sin(p.y*18.84956+noise*8.+sin(p.x*.76));
-        float horizon=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        outgoingLight*=.54+.29*noise+.07*glint;
-        outgoingLight=mix(outgoingLight,vec3(.58,.82,.96),.67*horizon);
-        outgoingLight+=.13*smoothstep(.94,1.,glint)*noise;
-      } else {
-        float grit=fleck(floor(p*11.));
-        float fade=1.-smoothstep(.02,.22,fwidth(metres.z));
-        outgoingLight*=.78+.26*noise+.16*(grit-.5)*fade;
+      float grit=fleck(floor(p*11.));
+      float fade=1.-smoothstep(.02,.22,fwidth(metres.z));
+      outgoingLight*=.78+.26*noise+.16*(grit-.5)*fade;
+      if(diffuseColor.g>diffuseColor.r && diffuseColor.g>diffuseColor.b){
+        float grass=sin(13.*p.x+noise*3.)*sin(p.y*6.283185);
+        float edge=abs(abs(p.x+1.5)-1.5);
+        float shade=1.-smoothstep(1.3,2.6,edge);
+        outgoingLight*=vec3(.86,.92,.89)*(.84+.33*noise+.13*grass*fade-.29*shade);
       }
     }
   `)

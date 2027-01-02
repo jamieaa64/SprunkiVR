@@ -1,3 +1,4 @@
+import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
@@ -74,41 +75,75 @@ function station(parent: T.Group, name: string, id: number) {
   return { root, cover, glass, board }
 }
 
+// Broad-leaf street trees contrast with the conifers on the garden roofs.
+function tree(g: T.Group, x: number, y: number, z: number, n: number) {
+  const height = 3.5 + n * .29
+  box(g, '#815942', x, y + height / 2, z, .31, height, .31)
+  ball(g, '#267658', x, y + height, z, 1.79, 1.72, 1.94)
+  ball(g, n % 3 ? '#72af4c' : '#d59740', x - .31, y + height + .83, z + .48, 1.48, 1.36, 1.58)
+}
+
 // Reuse small, baked city blocks. Keep the road directly under the beam
 // clear so the view through the lounge floor moves across lanes and cars.
 function block(id: number, variant: number) {
   const g = new T.Group(), ground = new T.Group()
   const lake = id === 3, garden = id === 2
-  box(ground, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
+  if (!lake) box(ground, garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
   for (const side of sides) {
     const n = ([0, 3, 1, 4][variant] + id + (side > 0 ? 2 : 0)) % 6
     const accent = [mint, '#ff668e', '#ffd254', '#b697ff', '#64d9ff', '#ff945d'][n]
     if (lake) {
-      for (let i = 0; i < 8; i++)
-        box(g, i % 2 ? '#a3f9fa' : '#54c3e3', side * (2 + (i * 7 + n) % 23),
-          floor + 0.028, i * 2.45 - 9, 1 + (i * 5) % 4, 0.04, 0.28)
-      if (n % 2) {
-        const boat = group(g, side * (11 + n), floor, n - 3)
-        box(boat, snow, 0, 0.25, 0, 1.62, 0.62, 4.9)
-        box(boat, ink, 0, 2.77, 0, 0.1, 5.38, 0.1)
-        for (let i = 0; i < 9; i++)
-          box(boat, i < 3 ? accent : snow, 0, 1.05 + i * 0.48, 0.105 * (9 - i), 0.08, 0.49, (9 - i) * 0.21)
+      box(ground, '#689567', side * 147, floor + .05, 0, 186, 1.7, 20)
+      // A low stone promenade, with a continuous coping and planted terraces.
+      clad('brick', g, '#91887b', side * 50, floor + .25, 0, 8, 2.2, 20)
+      clad('paving', g, '#eedec4', side * 50, floor + 1.44, 0, 8.2, .23, 20)
+      box(g, '#6aa958', side * 50, floor + 1.66, 0, 2.7, .34, 17)
+      for (const z of [-5, 4]) tree(g, side * 50, floor + 1.8, z, (n + z + 6) % 6)
+      if ((variant + side + 1) % 4 === 0) {
+        const boat = group(g, side * (23 + n), floor, n - 3)
+        boat.rotation.y = side * (.3 + n * .28)
+        boat.userData.boat = true
+        box(boat, ink, 0, -.01, 0, 1.74, .74, 5.6)
+        box(boat, snow, 0, .42, 0, 1.92, .28, 5.86)
+        box(boat, '#ba7652', 0, .56, 0, 1.63, .09, 5.6)
+        box(boat, ink, 0, 3.6, 0, .1, 6.3, .1)
+        for (const direction of sides) {
+          const shape = new T.Shape()
+          shape.moveTo(.12, .83)
+          shape.lineTo(2.66, 1.08)
+          shape.lineTo(.12, direction === 1 ? 6.53 : 5.35)
+          const sail = new T.Mesh(new T.ExtrudeGeometry(shape, { depth: .04, bevelEnabled: false }),
+            new T.MeshLambertMaterial({ color: direction === 1 ? snow : accent }))
+          sail.rotation.y = direction * 1.4
+          boat.add(sail)
+        }
       }
-      for (let i = 0; i < 3; i++)
-        cone(g, ['#49cacd', '#5397db', '#9874df'][i], side * (27 + i * 3 + n), floor + 4, i * 4 - 4, 5, 16 + n * 3 + i * 2)
     } else {
-      for (let z = -9; z < 10; z += 4) box(g, snow, side * 4, floor + 0.02, z, 0.15, 0.03, 1.91)
+      const road = group(g)
+      road.userData.road = true
+      for (let z = -9; z < 10; z += 4) box(road, snow, side * 4, floor + 0.02, z, 0.15, 0.03, 1.91)
       const x = side * (n % 2 ? 2.3 : 5.7)
-      box(g, accent, x, floor + 0.6, n - 3, 1.95, 1.06, 4.16)
-      box(g, ink, x, floor + 1.37, n - 3, 1.79, 0.52, 2.88)
-      box(g, snow, x, floor + 1.66, n - 3, 1.82, 0.09, 1.91)
+      box(road, accent, x, floor + 0.6, n - 3, 1.95, 1.06, 4.16)
+      box(road, ink, x, floor + 1.37, n - 3, 1.79, 0.52, 2.88)
+      box(road, snow, x, floor + 1.66, n - 3, 1.82, 0.09, 1.91)
+      for (const end of sides) {
+        box(road, ink, x, floor + .34, n - 3 + end * 1.31, 2.02, .61, .59)
+        box(road, end === side ? gold : '#ed4557', x, floor + .73, n - 3 + end * 2.09, 1.64, .14, .06)
+      }
+      clad('paving', road, '#c4c6c6', side * 10, floor + .09, 0, 4.8, .21, 20)
+      box(road, snow, side * 7.51, floor + .08, 0, .2, .27, 20)
+      box(road, ink, side * 8.1, floor + 3.3, 5, .14, 6.6, .14)
+      box(road, snow, side * 7.4, floor + 6.56, 5, 1.62, .18, .41)
+      tree(road, side * 9.4, floor + .21, -5, n)
       const h = garden ? 11 + n : 16 + n * 4
       const tower = group(g, side * (17 + n * 0.82), floor, 0)
-      box(tower, ['#356189', '#4951a2', '#27788d'][n % 3], 0, h / 2, 0, 10, h, 12)
-      for (let y = 3; y < h; y += 3.5) {
-        box(tower, '#9ee6f3', -side * 5.03, y, 0, 0.1, 1.56, 10.62)
-        box(tower, '#80b4ce', 0, y, 0, 8.82, 1.52, 12.08)
+      const tint = ['#c7d6e2', '#535792', '#316575', '#df9e82', '#5d7392', '#2b8084'][n]
+      clad(n % 3 ? 'glass' : 'masonry', tower, tint, 0, h / 2, 0, 10, h, 12)
+      for (const end of sides) {
+        box(tower, '#b2d0db', -side * 5.08, h / 2, end * 5.86, .29, h, .35)
+        if (n % 2) box(tower, '#def0f2', end * 3.13, h / 2, 0, .22, h, 12.38)
       }
+      box(tower, ink, 0, h - .46, 0, 10.48, .35, 12.39)
       box(tower, garden ? '#7cd868' : accent, 0, h, 0, 11.46, 0.64, 13)
       if (garden) {
         for (const z of [-4, 0, 4]) {
@@ -121,17 +156,24 @@ function block(id: number, variant: number) {
         for (let i = -3; i <= 3; i++)
           box(tower, i % 2 ? mint : accent, -side * 5.35, 18, i * 1.18, 0.14, 1 + (n + i * i) % 5, 0.78)
       } else {
-        box(tower, ice, 0, h + 1.1, 0, 6, 1.9, 7.4)
+        clad('vent', tower, ice, 0, h + 1.1, 0, 6, 1.9, 7.4)
         disk(tower, ink, 0, h + 3.8, 0, 0.15, 4.5)
         ball(tower, gold, 0, h + 6.18, 0, 0.3)
       }
     }
     for (let j = 0; j < 3; j++) {
       const h = 17 + (j * 9 + n * 7) % 26
-      box(g, ['#6598c5', '#81b5d8', '#98b9e0'][j], side * (39 + 11 * j), floor + h / 2, j * 6 - 6, 10, h, 9)
+      const x = side * ((lake ? 59 : 37) + 11 * j)
+      const z = j * 5 - 5
+      const paint = ['#739ab0', '#b7ceda', '#98adde'][j]
+      clad((n + j) % 3 ? 'glass' : 'masonry', g, paint, x, floor + h / 2, z, 10, h, 9)
+      if ((n + j) % 3 === 1) {
+        clad('glass', g, paint, x, floor + h + 5, z, 7, 10, 7)
+        box(g, snow, x, floor + h + 10, z, 7.16, .4, 7.16)
+      } else clad('vent', g, '#637489', x, floor + h + 1, z, 6.6, 2.1, 6)
     }
   }
-  return terrain(g, ground)
+  return terrain(g, ground, lake ? { x: 0, y: floor, z: 0, width: 92, banks: 2 } : undefined)
 }
 
 // Each 20 m tile contains two single beams. Short chords follow the same
@@ -215,25 +257,26 @@ export function* skyrail(parent: T.Group) {
   const crossings = [bridge.clone(), bridge, bridge.clone()]
   parent.add(...crossings)
   const blocks = yield* pieces(stations.length, id => Array.from({ length: 4 }, (_, i) => block(id, i)))
-  const ground = groundBatch(parent, (span + 440) / 20)
+  const ground = groundBatch(parent, 2 * (span + 440) / 20, span)
   const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
   for (let s = -190; s < span + 220; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
-    const streets = group(tile, skyX(s) - gap / 2)
+    const streets = group(tile)
     if (tiles.length % 4 === 0) yield
     tiles.push({ tile, s, streets })
   }
   const signals = lineSignals(parent, span, 1.82, 13, skyX)
-  return (trip: ReturnType<typeof service>, cutaway: boolean, _dt: number, _time: number, low: boolean) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean, _dt: number, time: number, low: boolean) => {
     const { station, distance, next } = trip
-    const changed = ground.begin(distance, station, next, low)
+    const changed = ground.begin(distance, station, next, low, time)
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
       tile.visible = Math.abs(tile.position.z) < 208
       if (!changed) continue
       const { sector, local, district } = sectionAt(trip, s)
       const id = sector === 2 && local > 70 && local < span - 70 ? 3 : district
+      streets.position.x = (id === 3 ? 13 : skyX(s)) - gap / 2
       ground.put(blocks[id][(s + 190) / 20 % 4], streets, s)
     }
     ground.end()

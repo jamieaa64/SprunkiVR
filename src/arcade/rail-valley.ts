@@ -1,3 +1,4 @@
+import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
 import { pieces, stages } from './pieces'
@@ -143,9 +144,9 @@ function landmark(g: T.Group, id: number) {
 
 function cottage(g: T.Group, x: number, z: number, i: number) {
   const h = i % 3 ? 2.55 : 4.7
-  box(g, i % 2 ? '#e7966b' : '#fff0b4', x, h / 2 - 0.3, z, 3.6, h, 4.6)
+  clad('brick', g, i % 2 ? '#e7966b' : '#fff0b4', x, h / 2 - 0.3, z, 3.6, h, 4.6)
   for (const s of [-1, 1]) {
-    box(g, '#a14342', x, h + 0.11, z + 1.17 * s, 4.05, 0.23, 2.97).rotation.x = s * 0.47
+    clad('tile', g, '#a14342', x, h + 0.11, z + 1.17 * s, 4.05, 0.23, 2.97).rotation.x = s * 0.47
     for (let y = 0.9; y < h; y += 2) {
       box(g, '#fff7df', x - 1.82 * Math.sign(x), y, z + 1.26 * s, 0.09, 1.2, 0.97)
       box(g, navy, x - 1.88 * Math.sign(x), y, z + 1.26 * s, 0.05, 0.98, 0.77)
@@ -188,9 +189,8 @@ export function track(g: T.Group, start: number, offset: number, route: number, 
   }
 }
 
-function bridge(g: T.Group, ground: T.Group, stone: boolean) {
+function bridge(g: T.Group, stone: boolean) {
   const paint = stone ? '#bd8570' : '#217897'
-  box(ground, '#46cce6', 0, -10.3, -10, 426, 0.53, 20)
   box(g, paint, -1.5, -0.72, -10, 6.6, 0.74, 20)
   // Each span has a curved arch and a half pier at either end.
   const shape = new T.Shape()
@@ -219,7 +219,6 @@ function bridge(g: T.Group, ground: T.Group, stone: boolean) {
     }
   }
   if (!stone) box(g, paint, -1.5, 4.9, -10, 6.32, 0.25, 0.24)
-  for (let i = 0; i < 10; i++) box(g, '#c5ffff', i * 6 - 25, -10, -i * 2, 2.6, 0.04, 0.14)
 }
 
 function tunnel(g: T.Group) {
@@ -237,8 +236,8 @@ function tunnel(g: T.Group) {
 function landscape(kind: number, variant: number) {
   const g = new T.Group(), ground = new T.Group()
   if (kind === 6 || kind === 7) {
-    bridge(g, ground, kind === 7)
-    return terrain(g, ground)
+    bridge(g, kind === 7)
+    return terrain(g, ground, { x: 0, y: -10.035, z: -10, width: 426 })
   }
   const coast = kind === 5
   if (kind === 0) {
@@ -247,14 +246,12 @@ function landscape(kind: number, variant: number) {
     box(ground, '#86cb69', 110.25, -5.7, -10, 199.5, 10.6, 20)
     box(g, '#526a79', 8.5, -10.8, -10, 4, 0.5, 20)
   } else box(ground, coast ? '#f6d28c' : variant ? '#86cb69' : '#a8d968', coast ? 98.5 : 0, -5.7, -10, coast ? 223 : 420, 10.6, 20)
-  if (coast) {
-    box(ground, '#38bbd8', -111.5, -5.77, -10, 197, 10.45, 20)
-    for (let j = 0; j < 7; j++) box(g, '#bdfff4', -13.4 - (j % 3) * 6, -0.51, -j * 3, 0.19, 0.09, 3)
-    if (variant === 1) {
-      box(g, '#ab4637', -29, -0.32, -10, 2.3, 1.15, 5.6)
-      box(g, navy, -29, 2.74, -10, 0.16, 5.44, 0.16)
-      cone(g, '#fff9d8', -29, 2.9, -9, 2, 4.45, 0.27).rotation.y = Math.PI / 2
-    }
+  if (coast && variant === 1) {
+    const boat = group(g, -29, -.545, -10)
+    boat.userData.boat = true
+    box(boat, '#ab4637', 0, .22, 0, 2.3, 1.15, 5.6)
+    box(boat, navy, 0, 3.28, 0, .16, 5.44, .16)
+    cone(boat, '#fff9d8', 0, 3.45, 1, 2, 4.45, .27).rotation.y = Math.PI / 2
   }
   for (const side of [-1, 1]) {
     if (coast && side < 0) continue
@@ -264,8 +261,7 @@ function landscape(kind: number, variant: number) {
       box(g, '#408557', side * (edge - 0.4), 0.05, -10, 0.57, 0.93, 19.4)
       if (kind === 0) {
         const height = 7 + variant * 3 + side
-        box(g, '#7991b8', side * 25, height / 2, -9, 10, height, 13)
-        for (let i = 2; i < height; i += 2) box(g, '#bde8ff', side * 20, i, -9, 0.11, 0.69, 12)
+        clad('masonry', g, '#7991b8', side * 25, height / 2, -9, 10, height, 13)
       }
     } else if (kind === 1) {
       box(g, variant === 2 ? '#eba745' : '#c1d340', side * 19, -0.31, -10, 12, 0.29, 19)
@@ -284,14 +280,14 @@ function landscape(kind: number, variant: number) {
     ball(g, side > 0 ? '#5baf82' : '#63ac90', side * 42, -2, -10, 17, 10 + 4 * Math.cos(variant), 17)
     ball(g, '#fffbf2', side * 29, 16 + side * variant * 2, -8, 7, 1.5, 3)
   }
-  return terrain(g, ground)
+  return terrain(g, ground, coast ? { x: -111.5, y: -.545, z: -10, width: 197, banks: 1 } : undefined)
 }
 
 export function* valley(world: T.Group) {
   const platforms = yield* stages(stations.length, i => platform(world, stations[i], i))
   const tiles = yield* pieces(9, kind =>
     Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
-  const floor = groundBatch(world, 2 * ((span + 440) / 20))
+  const floor = groundBatch(world, 2 * ((span + 440) / 20), span)
   const sections: { variant: number; start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group }[] = []
   const straight = new T.Group()
   track(straight, 0, 0, -1)
@@ -318,7 +314,7 @@ export function* valley(world: T.Group) {
   }
   const signals = lineSignals(world, span, 1.74, 13)
   const points = junction(world)
-  return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number, _time: number, low: boolean) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number, time: number, low: boolean) => {
     const { distance, station, next, split } = trip
     for (let i = 0; i < platforms.length; i++) {
       const { station: stop, roof } = platforms[i]
@@ -326,7 +322,7 @@ export function* valley(world: T.Group) {
       stop.position.z = distance - (i === station ? 0 : span)
       stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
     }
-    const changed = floor.begin(distance, station, next, low, split)
+    const changed = floor.begin(distance, station, next, low, time, split)
     for (const { variant, start, g, main, split: branch, scenery } of sections) {
       g.position.z = distance - start
       g.visible = Math.abs(g.position.z - 10) < 208

@@ -2238,7 +2238,9 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       }
       const heading = yaw + (vr ? head : 0)
       if (view === fly && !activeMenu()) {
-        explore.move(x, z, inputs.turn, heading, vr ? -Math.asin(clamp(gaze.direction.y, -1, 1)) : pitch, dt)
+        // Skyline's street and lake are 19 metres below the running beams.
+        explore.move(x, z, inputs.turn, heading, vr ? -Math.asin(clamp(gaze.direction.y, -1, 1)) : pitch, dt,
+          sky() && !ride ? -16.8 : -.2)
         if (x || z) waitForNeutral = true
       } else if (mode === 'seat' && !activeMenu() && !waitForNeutral && (x || z)) action('stand')
       const c = Math.cos(heading), s = Math.sin(heading)

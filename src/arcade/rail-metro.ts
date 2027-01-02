@@ -1,3 +1,4 @@
+import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
 import { pieces } from './pieces'
@@ -27,9 +28,9 @@ function district(id: number, variant: number) {
     if (park) {
       for (let j = 0; j < 6; j++)
         pine(g, x(11 + (j * 7 + variant * 3) % 13), street, j * 3 - 8, 3 + (j + variant) % 3)
-      box(g, '#ffe0a4', x(9), street, 0, 2, 0.08, 20)
+      clad('paving', g, '#ffe0a4', x(9), street, 0, 2, 0.08, 20)
     } else {
-      box(g, '#e3d3c3', x(15), street, 0, 8, 0.25, 20)
+      clad('paving', g, '#e3d3c3', x(15), street, 0, 8, 0.25, 20)
       for (let z = -8; z < 10; z += 4)
         box(g, white, x(8.4), street, z, 0.12, 0.02, 2)
       // Shopfront trees, streetlights and a bus lane run below the line.
@@ -53,16 +54,10 @@ function district(id: number, variant: number) {
         const accent = [gold, '#ff816a', mint, '#bb84fa', '#469fd9'][n]
         const facade = ['#ffdfad', '#e97b72', '#3e85a5', '#9071c9', '#ace0ee'][n]
         const block = group(g, x(18), street, z)
-        box(block, facade, 0, h / 2, 0, 10, h, 8.7)
+        clad(n === 2 || n === 4 ? 'glass' : 'masonry', block, facade, 0, h / 2, 0, 10, h, 8.7)
         box(block, ink, 0, h, 0, 10.2, 0.4, 9)
         box(block, accent, 0, h + 0.42, 0, 10.3, 0.38, 9.15)
-        box(block, '#7186a4', 1, h + 1, 0, 4, 2, 6)
-        for (let y = 1.65; y < h - 0.6; y += 2.6) {
-          box(block, ink, -5 * side, y, 0, 0.09, 1.6, 7.9)
-          for (let k = -3; k <= 3; k += 2)
-            box(block, (k + n) % 4 ? '#9fe7fa' : '#ffe694', -5.06 * side, y, k, 0.08, 1.35, 1.67)
-          box(block, '#395d80', 0, y, 4.38, 8, 1.42, 0.14)
-        }
+        clad('vent', block, '#7186a4', 1, h + 1, 0, 4, 2, 6)
         box(block, accent, -5.42 * side, 2.85, 0, 1.13, 0.23, 8.55)
         if (id === 1) {
           // Giant paired notes over the music shops.
@@ -77,7 +72,7 @@ function district(id: number, variant: number) {
     }
     for (let j = 0; j < 3; j++) {
       const h = 15 + (variant * 17 + j * 9 + id * 7 + side * 3) % 28
-      box(g, j === 1 ? '#8faada' : '#7291bc', x(32 + j * 10), street + h / 2, j * 6 - 6, 11, h, 10)
+      clad(j === 1 ? 'masonry' : 'glass', g, j === 1 ? '#8faada' : '#7291bc', x(32 + j * 10), street + h / 2, j * 6 - 6, 11, h, 10)
       box(g, '#b2cfed', x(32 + j * 10), street + h, j * 6 - 6, 9, 1, 8)
     }
   }
@@ -86,18 +81,15 @@ function district(id: number, variant: number) {
 
 function crossing() {
   const g = new T.Group(), ground = new T.Group()
-  box(ground, '#19a5cb', -1.5, -7.18, 0, 420, 0.6, 20.05)
   for (const side of [-1, 1]) {
     const x = -1.5 + side * 3.5
-    for (let j = 0; j < 8; j++)
-      box(g, '#91e7ed', x + side * (4 + j * 3), -6.86, (j * 7) % 19 - 9, 2.7, 0.05, 0.24)
     box(g, '#c63853', x, 3.3, 0, 0.41, 8.4, 0.42)
     box(g, '#eb5263', x, 6.7, 0, 0.48, 0.55, 20.01)
     for (const z of [-5, 5])
       box(g, '#ff795b', x, 3.1, z, 0.27, 0.33, 12.21).rotation.x = Math.sign(z) * 0.61
   }
   box(g, '#c63853', -1.5, 7.27, 0, 7.35, 0.47, 0.6)
-  return terrain(g, ground)
+  return terrain(g, ground, { x: -1.5, y: -6.88, z: 0, width: 420 })
 }
 
 function underpass() {
@@ -183,7 +175,7 @@ export function* cityMetro(parent: T.Group) {
   const bridge = crossing(), tunnel = underpass()
   yield
   const blocks = yield* pieces(stations.length * 3, i => district(Math.floor(i / 3), i % 3))
-  const floor = groundBatch(parent, (span + 440) / 20)
+  const floor = groundBatch(parent, (span + 440) / 20, span)
   const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group; tunnel: boolean }[] = []
   for (let s = -220; s < span + 220; s += 20) {
     const root = group(parent)
@@ -207,7 +199,7 @@ export function* cityMetro(parent: T.Group) {
     park.root.position.z = distance - (station === 4 ? 0 : span)
     park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
     park.ring.rotation.x = time * 0.13
-    const changed = floor.begin(distance, station, next, low)
+    const changed = floor.begin(distance, station, next, low, time)
     for (const section of sections) {
       const { s, root, scenery, bore } = section
       root.position.z = distance - s

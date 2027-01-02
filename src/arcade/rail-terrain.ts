@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { districtFinish } from './rail-surfaces'
-import { bake } from './common'
+import { bakeStreet, streetMaterial } from './rail-facades'
+import { terrainNoise, waterDetail, waterMaterial, waveGrid } from './rail-daylight.mjs'
 
 const distantBall = new T.IcosahedronGeometry(1, 0)
 const distantDisk = new T.CylinderGeometry(1, 1, 1, 6)
@@ -25,22 +26,34 @@ function distant(detail: T.Group) {
   copy.traverse(child => {
     if (child instanceof T.Mesh) child.geometry = distantShape(child.geometry)
   })
-  return bake(copy)
+  return bakeStreet(copy)
 }
 
-// Keep the wide ground and water out of the bounding sphere for buildings,
-// trees and other details. A single draw covers every slab along the line.
-export function terrain(detail: T.Group, ground: T.Group) {
+type Water = { x: number; y: number; z: number; width: number; banks?: 1 | 2 }
+
+// Keep the wide ground and water out of the bounding sphere for buildings
+// and trees. One instanced draw each covers land and water along the line.
+export function terrain(detail: T.Group, ground: T.Group, water?: Water) {
   const slabs = ground.children.map(child => {
     const mesh = child as T.Mesh<T.BoxGeometry, T.MeshStandardMaterial>
     return { position: mesh.position, size: mesh.scale, colour: mesh.material.color }
   })
   const far = distant(detail)
-  return { detail: bake(detail), far, slabs }
+  return { detail: bakeStreet(detail), far, slabs, water }
 }
 
 type Tile = ReturnType<typeof terrain>
-export function groundBatch(parent: T.Group, capacity: number) {
+export function groundBatch(parent: T.Group, capacity: number, span: number) {
+  const clock = { value: 0 }
+  const travel = { value: 0 }
+  const noise = terrainNoise()
+  const buildings = streetMaterial(clock, travel, span, noise)
+  const waves = new T.InstancedMesh(waveGrid(1, 20, 44, 6), waterMaterial(noise, clock, span), capacity)
+  const banks = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
+  waves.geometry.setAttribute('shoreSides', banks)
+  waves.frustumCulled = false
+  waves.name = 'Moving water'
+  parent.add(waves)
   const mesh = new T.InstancedMesh(new T.BoxGeometry(), districtFinish(), capacity)
   mesh.frustumCulled = false
   // Keep one copy of each used template for graphics disposal. Each
@@ -53,14 +66,20 @@ export function groundBatch(parent: T.Group, capacity: number) {
   return {
     // Positions are relative to the origin of the leg. Only a different
     // station pair, detail setting or branch needs new instance data, never the camera.
-    begin(distance: number, station: number, next: number, low: boolean, split = false) {
-      mesh.position.z = distance
+    begin(distance: number, station: number, next: number, low: boolean, time: number, split = false) {
+      clock.value = time
+      travel.value = distance
+      waves.material.uniforms.low.value = low
+      waves.position.z = mesh.position.z = distance
       dirty = station !== from || next !== to || split !== branch || low !== reduced
       reduced = low
       from = station
       to = next
       branch = split
-      if (dirty) mesh.count = 0
+      if (dirty) {
+        waves.count = mesh.count = 0
+        waterDetail(waves.geometry, low)
+      }
       return dirty
     },
     put(tile: Tile, section: T.Group, start: number) {
@@ -72,6 +91,7 @@ export function groundBatch(parent: T.Group, capacity: number) {
       const near = tile.detail.children[0] as T.Mesh
       const far = (tile.far ?? tile.detail).children[0] as T.Mesh
       if (!lod) {
+        near.material = far.material = buildings
         lod = new T.LOD().addLevel(near.clone(), 0).addLevel(far.clone(), 89, 0.1)
         section.add(lod)
       } else {
@@ -82,6 +102,12 @@ export function groundBatch(parent: T.Group, capacity: number) {
       // Switch to the existing simplified skyline closer to the train on Low.
       lod.levels[1].distance = reduced ? 52 : 89
       const { x, z } = section.position
+      if (tile.water) {
+        const w = tile.water
+        matrix.makeScale(w.width, 1, 1).setPosition(x + w.x, w.y, z + w.z - start)
+        banks.setX(waves.count, w.banks ?? 0)
+        waves.setMatrixAt(waves.count++, matrix)
+      }
       for (const { position, size, colour } of tile.slabs) {
         matrix.makeScale(size.x, size.y, size.z).setPosition(x + position.x, position.y, z + position.z - start)
         mesh.setMatrixAt(mesh.count, matrix)
@@ -90,6 +116,9 @@ export function groundBatch(parent: T.Group, capacity: number) {
     },
     end() {
       if (!dirty) return
+      waves.visible = waves.count > 0
+      banks.needsUpdate = true
+      waves.instanceMatrix.needsUpdate = true
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     },

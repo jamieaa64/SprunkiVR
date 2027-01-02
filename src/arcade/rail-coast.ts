@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { grade } from './rail-light.mjs'
-import { bake, box, cone, disk, group, smallDisk } from './common'
+import { bakeStreet, clad, applyFinishes } from './rail-facades'
+import { seasideLine } from './valley.mjs'
+import { box, cone, disk, group, smallDisk } from './common'
 import { beam, sides } from './rail-body'
 import { rng } from './rail-study.mjs'
 import { coastLength, inlet, milepost, shore, step } from './rail-shore.mjs'
@@ -69,7 +71,7 @@ function bank(g: T.Group, start: number) {
 function cottage(g: T.Group, x: number, z: number, size: number, paint: string) {
   const hut = group(g, x, -.61, z)
   hut.scale.setScalar(size)
-  box(hut, paint, 0, 1.31, 0, 3.42, 2.62, 3.2)
+  clad(size > 1 ? 'brick' : 'timber', hut, paint, 0, 1.31, 0, 3.42, 2.62, 3.2)
   box(hut, ivory, -1.73, 1.08, .73, .1, 2.14, 1.02)
   box(hut, ivory, -1.73, 1.42, -.71, .11, 1.08, 1.12)
   box(hut, '#344f59', -1.8, 1.42, -.71, .05, .93, .97)
@@ -77,10 +79,10 @@ function cottage(g: T.Group, x: number, z: number, size: number, paint: string) 
   box(hut, ivory, -1.84, 1.48, -.71, .05, .06, .97)
   for (const d of sides) {
     box(hut, ivory, -1.73, 1.31, d * 1.56, .15, 2.65, .12)
-    box(hut, size > 1 ? '#85463b' : '#e1e4d8', 0, 2.89, d * .9, 3.91, .15, 2.01).rotation.x = d * .39
+    clad('tile', hut, size > 1 ? '#85463b' : '#e1e4d8', 0, 2.89, d * .9, 3.91, .15, 2.01).rotation.x = d * .39
     box(hut, ivory, -1.97, 2.89, d * .9, .08, .2, 2.01).rotation.x = d * .39
   }
-  box(hut, paint, 0, 2.6, 0, 3.42, 1.03, 1.03).rotation.x = Math.PI / 4
+  clad(size > 1 ? 'brick' : 'timber', hut, paint, 0, 2.6, 0, 3.42, 1.03, 1.03).rotation.x = Math.PI / 4
   if (size > 1) box(hut, '#724a40', .94, 3.2, -.86, .54, 1.7, .45)
 }
 
@@ -151,6 +153,7 @@ function landmarks(g: T.Group, start: number) {
   const x = Math.max(shore(start).edge, shore(start + 60).edge, shore(start + 30).edge) + 28 + random() * 105
   if (variant % 3 === 0) {
     const boat = group(g, x, -4.05, random() * 25 - 12)
+    boat.userData.boat = true
     boat.rotation.y = (random() - 0.5) * 1.83
     boat.scale.setScalar(0.85 + random() * 0.54)
     disk(boat, colours[variant % colours.length], 0, 0.21, 0, 1.32, 0.78).scale.z = 3.1
@@ -213,7 +216,7 @@ function landmarks(g: T.Group, start: number) {
 
 // Pre-bake just the outbound land strip. The return service reuses its
 // geometry in reverse. No terrain generation or texture uploads in motion.
-export function* coastTiles(world: T.Group, noise: T.Texture, slots: number) {
+export function* coastTiles(world: T.Group, noise: T.Texture, slots: number, clock: { value: number }, travel: { value: number }) {
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.customProgramCacheKey = () => 'coastal-rock'
   material.onBeforeCompile = shader => {
@@ -234,12 +237,13 @@ export function* coastTiles(world: T.Group, noise: T.Texture, slots: number) {
       #include <opaque_fragment>
     `)
   }
+  applyFinishes(material, clock, travel, seasideLine.span)
   const pieces: T.BufferGeometry[] = []
   for (let start = 0; start < coastLength; start += 60) {
     const g = group(world)
     bank(g, start)
     if (!inlet(start + 30)) landmarks(g, start)
-    bake(g)
+    bakeStreet(g)
     const mesh = g.children[0] as T.Mesh
     mesh.material = material
     pieces[start / 60] = mesh.geometry
@@ -250,7 +254,7 @@ export function* coastTiles(world: T.Group, noise: T.Texture, slots: number) {
   // The two directions meet at the station. Only one pier belongs there.
   const landing = group(world)
   pier(group(landing, 0, 0, -30))
-  bake(landing)
+  bakeStreet(landing)
   const pavilion = landing.children[0] as T.Mesh
   pavilion.material = material
   pavilion.matrixAutoUpdate = false

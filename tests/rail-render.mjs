@@ -78,6 +78,12 @@ const probe = {
     yaw = angle
     pitch = tilt
   }
+  window.lowerSkyline = () => {
+    change('drive', 7)
+    explore.state.position.set(-12, -16, 14)
+    yaw = -.65
+    pitch = -.07
+  }
   window.relativeEye = () => eye.clone().applyMatrix4(train[0].matrix.clone().invert()).toArray()
   window.explorePose = () => [explore.state.radius, ...explore.state.position.toArray(), yaw, pitch, notch]
   window.switchPoint = auto => {
@@ -215,7 +221,13 @@ try {
     const a = await page.screenshot({ clip })
     await view(label + ' stopped', ...after)
     const b = await page.screenshot({ clip })
-    const changed = await page.evaluate(async images => {
+    const changed = await changedPixels(a, b)
+    console.log(label, changed, 'changed pixels')
+    assert.ok(changed < tolerance, label + ' scenery changed abruptly')
+  }
+
+  async function changedPixels(a, b) {
+    return page.evaluate(async images => {
       const [left, right] = await Promise.all(images.map(async data => {
         const image = new Image()
         image.src = 'data:image/png;base64,' + data
@@ -232,8 +244,6 @@ try {
       }
       return total
     }, [a, b].map(image => image.toString('base64')))
-    console.log(label, changed, 'changed pixels')
-    assert.ok(changed < tolerance, label + ' scenery changed abruptly')
   }
 
   await page.goto(server.resolvedUrls.local[0])
@@ -350,6 +360,7 @@ try {
     ['Chase', 'distance', 516, 2], ['Rear', 'distance', 516, 8], ['Aerial', 'distance', 516, 4],
     ['Platform', 'distance', 0, 6], ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
     ['Viaduct', 'distance', 835, [18, 1.03, 65, 1.14, 0.84]], ['Coastal', 'seaside', 320, 3],
+    ['City street', 'metro', 125, [4, 2, 11, 1.04, .1]],
     ['Subway', 'newyork', 198, 0], ['Midtown', 'newyork', 445, 3],
   ]) {
     const stats = await view(label, route, 0, distance, camera)
@@ -400,6 +411,41 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await view('Metro underpass', 'metro', 0, 160)
   assert.deepEqual(await page.evaluate(() => window.air()), [false, false, true])
+  let lakeHigh
+  async function waterfront(quality) {
+    for (const [name, leg, distance, camera] of [
+      ['Skyline', 0, 233, [3, 2, 14, -.85, .17]],
+      ['Lake', 2, 172, [4, 1, 24, 1.2, .13]],
+      ['Marina', 3, 70, [3, -8, 24, -.87, -.52]],
+    ]) {
+      const label = name + ' ' + quality
+      const stats = await view(label, 'skyrail', leg, distance, camera)
+      if (name === 'Marina') {
+        await page.evaluate(() => window.lowerSkyline())
+        await frames()
+        assert.ok((await page.evaluate(() => window.explorePose()))[2] < -15)
+      }
+      if (name === 'Lake') {
+        assert.ok(stats.calls < 135 && stats.triangles < 110000)
+        if (quality === 'High') lakeHigh = stats.triangles
+        else assert.ok(stats.triangles < lakeHigh * .92, 'Low must reduce the water grid')
+        // Keep the camera and train still. This patch below the deck must
+        // change with the waves, even when the smallest ripples are disabled.
+        const clip = { x: 385, y: 478, width: 148, height: 66 }
+        const before = await page.screenshot({ clip })
+        await page.evaluate(() => window.advanceFrames(16))
+        const change = await changedPixels(before, await page.screenshot({ clip }))
+        console.log(quality, 'wave pixels', change)
+        assert.ok(change > 500, 'Lake should move at ' + quality)
+      }
+      if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
+    }
+  }
+  for (const [name, line, leg, distance] of [['Harbour', 'metro', 2, 180], ['Bay', 'valley', 3, 463]]) {
+    await view(name, line, leg, distance, [3, 1, 24, 1.28, .17])
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, name + '.jpg') })
+  }
+  await waterfront('High')
   // Switch in the same loaded scene. The VR preference must not change
   // this camera. Compare submitted work, not simulated GPU frame times.
   const graphics = async key => {
@@ -423,6 +469,7 @@ try {
   assert.ok(light.calls < full.calls * 0.9, 'Distant bogies should share a draw per coach')
   assert.ok(light.triangles < full.triangles * 0.85, 'Low should reduce geometry at the same camera')
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Pacific Low.jpg') })
+  await waterfront('Low')
   await view('Coast Low', 'seaside', 0, 320, 3)
   await view('Valley Low', 'valley', 0, 125, 3)
   assert.equal(await page.evaluate(() => window.fogRange), 130)
