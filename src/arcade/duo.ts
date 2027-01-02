@@ -32,7 +32,7 @@ export function duo(board: Game, room: Link, xp = 0): Game {
       pointing = false
     },
     update(_dt, input) {
-      match.controls(held + input.x, input.z, input.jump || performance.now() < jumpUntil, input.fire)
+      match.controls(input.x || held, input.z, input.jump || performance.now() < jumpUntil, input.fire)
     },
     close() {
       match.run()

@@ -56,6 +56,19 @@ try {
     await tool('jumpPads')
     await key.press('p')
     await page.waitForSelector('#tool-jump')
+    await key.down('d')
+    await page.waitForSelector('#tool-right[aria-pressed=true]')
+    await key.down('a')
+    await page.waitForSelector('#tool-left[aria-pressed=true]')
+    await key.up('d')
+    // An interrupted keyboard stream can resume with a repeat of A.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.waitForSelector('#tool-left[aria-pressed=false]')
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await key.down('a')
+    await page.waitForSelector('#tool-left[aria-pressed=true]')
+    await key.up('a')
+    await page.waitForSelector('#tool-left[aria-pressed=false]')
     await key.press('p')
     await tool('jumpPads')
     await tool('jumpGuide')
@@ -89,6 +102,31 @@ try {
     await key.press('w')
     await wait(() => runner.position.y > 1)
     await wait(() => runner.position.y === 0)
+    // Jump right, press A before releasing D and keep holding A alone
+    // across touchdown. Check world positions away from both walls.
+    const reverse = async (jump, padRight = false) => {
+      await key.down('d')
+      await wait(() => runner.position.x > 0.4)
+      await key.down(jump)
+      await wait(() => runner.position.y > 1.8)
+      await key.down('a')
+      await key.up('d')
+      if (padRight) await page.evaluate(() => {
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true,
+          value: () => [{ mapping: 'standard', connected: true, axes: [1, 0, 0, 0], buttons: [] }] })
+      })
+      const turn = await page.evaluate(() => runner.position.x)
+      await wait(() => runner.position.y === 0)
+      const landed = await page.evaluate(() => runner.position.x)
+      await key.up(jump)
+      assert.ok(landed < turn - 0.35, profile + ' ' + jump + ' turns after releasing D')
+      await page.waitForFunction(x => runner.position.x < x - 0.35, landed)
+      if (padRight) await page.evaluate(() => { delete navigator.getGamepads })
+      await key.up('a')
+    }
+    await reverse('Space')
+    await reverse('w')
+    if (profile === 'xbox') await reverse('Space', true)
     // Space must not click the button under the Steam pointer.
     await page.hover('#tool-pause')
     await key.down('d')
@@ -161,7 +199,7 @@ try {
     }
     assert.deepEqual(errors, [])
     await page.close()
-    console.log(profile + ' Jump keyboard, midair reversals and practice access passed')
+    console.log(profile + ' Jump keyboard, both release orders, direction feedback and practice access passed')
   }
 } finally {
   await browser.close()

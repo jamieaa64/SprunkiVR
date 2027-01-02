@@ -60,6 +60,10 @@ body[data-game='hop'] #game-bar {
 }
 /* A tick beside a direction looks like another control. */
 [data-game='hop'] #tools button[aria-pressed='true']::before { content: none }
+[data-game='hop'] #tools :is(#tool-left, #tool-right)[aria-pressed='true'] {
+  background: #85edc1;
+  box-shadow: inset 0 3px #18395438, 0 2px var(--ink);
+}
 /* Keep the outside buttons under each thumb, with a clear gap between hands. */
 @media (any-pointer: coarse), (max-width: 900px) {
   [data-game='hop'] #tools {

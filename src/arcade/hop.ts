@@ -598,7 +598,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     }
     p.queued -= dt
     if (input.x < 0.1) p.waitForRelease = false
-    const step = clamp((p.waitForRelease ? 0 : input.x) + Number(p.right) - Number(p.left), -1, 1)
+    const step = (p.waitForRelease ? 0 : input.x) || Number(p.right) - Number(p.left)
     if (p.grounded) p.dash = 0
     p.vx = T.MathUtils.damp(
       p.vx,

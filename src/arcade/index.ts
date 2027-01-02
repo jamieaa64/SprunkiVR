@@ -33,8 +33,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
-  const sideways = (code: string) => code === 'KeyA' || code === 'KeyD' ||
-    code === 'ArrowLeft' || code === 'ArrowRight'
+  const direction = (code: string) => code === 'KeyA' || code === 'ArrowLeft' ? -1 :
+    code === 'KeyD' || code === 'ArrowRight' ? 1 : 0
+  let jumpRun = 0
+  function readRunKeys() {
+    // Set preserves press order. Releasing D removes only D, and a repeat
+    // of an older key cannot move it ahead of the most recent press.
+    jumpRun = 0
+    for (const key of keys) jumpRun = direction(key) || jumpRun
+  }
   let pendingW = 0
   const desktop = { x: 0, z: 0, fire: false }
   const strip = document.getElementById('tools')!,
@@ -170,6 +177,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const summary = data.join(' ')
     // The card owns Play again. Keep it in game.controls() for host validation.
     const next = end.active ? [] : game.controls()
+    if (mode === 'hop' && jumpRun) {
+      for (const button of next) {
+        if (button[0] === 'left') button[2] = jumpRun < 0
+        if (button[0] === 'right') button[2] = jumpRun > 0
+      }
+    }
     const changed = next.length !== actions.length || next.some(([id], i) => id !== actions[i][0])
     if (
       !changed &&
@@ -352,6 +365,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
+    jumpRun = 0
     pendingW = 0
     feedback?.clear()
     motion?.reset()
@@ -433,8 +447,16 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code))
       e.preventDefault()
     if (mode === 'hop') {
+      if (direction(code)) {
+        e.preventDefault()
+        // The first event after a focus change can be a repeat. Restore
+        // movement in that case, but never auto-repeat a jump.
+        pendingW = 0
+        keys.add(code)
+        readRunKeys()
+        return
+      }
       if (e.repeat) return
-      if (sideways(code)) pendingW = 0
       if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
         // If W leads a diagonal, give the sideways key a moment to arrive.
         // A tap or a W press while already running jumps immediately.
@@ -458,6 +480,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       game?.action('jump')
     }
     keys.delete(code)
+    if (mode === 'hop' && direction(code)) readRunKeys()
     game?.railInput?.key(e.code, false)
   })
   function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
@@ -680,20 +703,15 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           : undefined
     stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
-    let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    const horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     if (mode === 'hop' && pendingW && performance.now() >= pendingW) {
       pendingW = 0
       game.action('jump')
     }
-    if (mode === 'hop' && !horizontal) {
-      // Set keeps press order, including when the OS repeats an older key.
-      for (const code of keys) {
-        if (code === 'KeyA' || code === 'ArrowLeft') horizontal = -1
-        if (code === 'KeyD' || code === 'ArrowRight') horizontal = 1
-      }
-    }
     const input = {
-      x: T.MathUtils.clamp(
+      // A controller can report Right even after D comes up. Do not let
+      // its axis subtract from a held keyboard direction in Jump.
+      x: mode === 'hop' && jumpRun ? jumpRun : T.MathUtils.clamp(
         stick.axes.x + padX + horizontal + desktop.x,
         -1,
         1,
