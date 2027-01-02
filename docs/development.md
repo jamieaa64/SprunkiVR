@@ -146,6 +146,8 @@ Build with the [relay variables](hosting.md#multiplayer) unset for the default t
 
 With both relay variables unset, `npm run dev` on localhost uses PurrNet’s shared development relay. To test a compiled build with two browsers on one computer, run `npm start` after building and `npx purr-relay` in a second terminal on a trusted network. This uses port 5280 for signalling. The Wi-Fi commands already include the local relay on port 4443. Both local methods connect browsers directly and can expose their network addresses to each other.
 
+If a live room drops, compare the message on each device. The lobby shows the disconnect reason and, when available, the last ping, a recent frame gap of at least 250 ms and whether the page was hidden or the device reported being offline. A frame gap can come from a suspended tab. It does not measure network latency. The diagnostic omits the room code and raw transport messages.
+
 The host approves one guest. City and Bakery stay solo. Check the following behaviours in a room.
 
 - In Vanilla and Dino, take and release characters from both sides. Guests advance walks and throws locally between host corrections at about 8 Hz. Held characters use the hand position.

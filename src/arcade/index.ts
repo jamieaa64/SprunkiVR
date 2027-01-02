@@ -1,6 +1,7 @@
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
+import { horizontalKey, keyboardCode, movementKeys } from './movement-keys'
 import { roundEnd } from './round-end'
 import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
@@ -32,6 +33,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
+  let pendingW = 0
   const desktop = { x: 0, z: 0, fire: false }
   const strip = document.getElementById('tools')!,
     title = document.getElementById('game-title')!,
@@ -130,6 +132,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   function clearButtons() {
     // Rail puts Emotes in the header while retaining the same controller action.
     buttons.get('emotes')?.remove()
+    buttons.get('pause')?.remove()
     strip.replaceChildren()
     buttons.clear()
   }
@@ -165,6 +168,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const summary = data.join(' ')
     // The card owns Play again. Keep it in game.controls() for host validation.
     const next = end.active ? [] : game.controls()
+    const jumpRun = movement.x
+    if (mode === 'hop' && jumpRun) {
+      for (const button of next) {
+        if (button[0] === 'left') button[2] = jumpRun < 0
+        if (button[0] === 'right') button[2] = jumpRun > 0
+      }
+    }
     const changed = next.length !== actions.length || next.some(([id], i) => id !== actions[i][0])
     if (
       !changed &&
@@ -191,13 +201,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else delete strip.dataset.kit
     if (changed) {
       clearButtons()
+      const hopMenu = mode === 'hop' && actions.some(([key, label]) =>
+        key === 'levelsBack' || key === 'levels' || (key === 'pause' && label === '▶'))
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
+        const onClick = hopMenu ||
+          mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
+          if (hopMenu) e.preventDefault()
           if (pickingGear || onClick) return
           // Keep Space bound to the rail context action after a mouse tap.
           // Buttons reached through Tab still accept normal keyboard clicks.
@@ -230,6 +244,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         }
         buttons.set(id, button)
         if (mode === 'rail' && id === 'emotes') document.getElementById('rail-settings')!.before(button)
+        else if (mode === 'hop' && id === 'pause' && !hopMenu)
+          document.getElementById('fullscreen')!.after(button)
         else strip.append(button)
       }
     }
@@ -299,10 +315,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
-        else if (mode === 'chess') chessBoard!.chessButton(el, id, label)
+        else if (mode === 'chess') chessBoard!.chessButton(el, id, label, () => { lastScore = '' })
         else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
+          if (mode === 'hop') {
+            const names: Record<string, string> = {
+              left: 'Left', right: 'Right', jump: 'Jump', dive: 'Dive', pause: label === '▶' ? 'Resume' : 'Pause',
+            }
+            if (names[id]) el.setAttribute('aria-label', names[id])
+            if (id === 'pause' && label === 'Ⅱ') {
+              el.title = 'Pause and settings (P)'
+              el.replaceChildren(document.querySelector('#settings svg')!.cloneNode(true))
+            }
+          }
           if (price) {
             const small = document.createElement('small')
             small.textContent = price
@@ -315,7 +341,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       const x = 900 + (i - actions.length / 2) * w + 7
       if (mode === 'city') town!.paintCityButton(c, el, x, w - 14, title, selected)
       else if (mode === 'rail') railway!.railTile(c, id, title, x, w - 14, selected)
-      else pill(x, 126, w - 14, title, selected)
+      else if (mode === 'chess' && el.firstChild instanceof HTMLCanvasElement) {
+        pill(x, 126, w - 14, '')
+        c.drawImage(el.firstChild, x + (w - 14) / 2 - 68, 131, 136, 90)
+      } else pill(x, 126, w - 14, title, selected)
     })
     if (changed && mode === 'rail' && buttons.has('type-trains') && !renderer.xr.isPresenting)
       railway!.stationBoard(strip, buttons)
@@ -330,10 +359,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
+    pendingW = 0
     feedback?.clear()
     motion?.reset()
     gripping = false
     faceButtons.clear()
+    movement.clear()
     game?.panel?.release()
     zoom?.cancel()
     stick.reset()
@@ -367,21 +398,31 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     pickingGear = false
     table.visible = ui.visible = false
   }
+  const blockedEvent = () => end.active || document.querySelector('dialog[open]') ||
+    document.body.classList.contains('picking')
+  const walking = () => game?.railInput?.walking || (mode === 'city' && buttons.has('roomTurn'))
+  const movement = movementKeys((axis, event) => {
+    if (blockedEvent()) return false
+    if (mode === 'hop') {
+      if (axis !== 'x' || !buttons.has('jump')) return false
+      pendingW = 0
+      return true
+    }
+    if (!walking()) return false
+    // Leave the Steam D-pad available for choosing a route at a fork.
+    if (axis === 'x' && keyboardCode(event).startsWith('Arrow') && document.body.classList.contains('deck-mode') &&
+        buttons.has('tunnel') && buttons.has('village')) return false
+    // Walking keys replace the generic axes. Jump still lets focused
+    // controls see the press and filters it in the handler below.
+    event.stopImmediatePropagation()
+    return true
+  })
   window.addEventListener('blur', resetInput)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) resetInput()
   })
   window.addEventListener('keydown', (e) => {
-    if (
-      !game ||
-      game.panel ||
-      end.active ||
-      e.metaKey ||
-      e.ctrlKey ||
-      document.querySelector('dialog[open]') ||
-      document.body.classList.contains('picking')
-    )
-      return
+    if (!game || game.panel || e.metaKey || e.ctrlKey || blockedEvent()) return
     if (game.chessInput) {
       if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
       if (!e.repeat) game.chessInput.key(e.code)
@@ -391,13 +432,48 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       }
     }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
+    const code = mode === 'hop' ? keyboardCode(e) : e.code
+    if (mode === 'hop') {
+      // Escape can be reserved by the browser. P works in fullscreen too.
+      const escape = code === 'Escape' && !e.defaultPrevented &&
+        document.getElementById('fullscreen')?.getAttribute('aria-pressed') !== 'true'
+      const inSettings = buttons.has('jumpPads') || buttons.has('levelsBack') || buttons.has('levels')
+      const activating = code === 'Enter' && inSettings && e.target instanceof HTMLButtonElement &&
+        strip.contains(e.target)
+      if (!activating && (code === 'KeyP' || code === 'Enter' || escape) &&
+          (buttons.has('pause') || buttons.has('levelsBack'))) {
+        e.preventDefault()
+        if (!e.repeat) game.action(buttons.has('levelsBack') ? 'levelsBack' : 'pause')
+        return
+      }
+      if (inSettings) return
+    }
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code))
       e.preventDefault()
-    if (!e.repeat) game.railInput?.key(e.code, true)
-    keys.add(e.code)
+    if (mode === 'hop') {
+      if (horizontalKey(code) || e.repeat) return
+      if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
+        // If W leads a diagonal, give the sideways key a moment to arrive.
+        // A tap or a W press while already running jumps immediately.
+        if (code === 'KeyW' && !movement.x) {
+          pendingW = performance.now() + 50
+        } else {
+          pendingW = 0
+          game.action('jump')
+        }
+        return
+      }
+    }
+    if (!e.repeat) game.railInput?.key(code, true)
+    keys.add(code)
   })
   window.addEventListener('keyup', (e) => {
-    keys.delete(e.code)
+    const code = mode === 'hop' ? keyboardCode(e) : e.code
+    if (code === 'KeyW' && pendingW) {
+      pendingW = 0
+      game?.action('jump')
+    }
+    keys.delete(code)
     game?.railInput?.key(e.code, false)
   })
   function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
@@ -427,7 +503,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const { book, room } = parts
     // Jump selects its own music bank after resolving the current world.
     if (m === 'blaster' || m === 'rail')
-      base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
+      base.band.arcadeMode(pack.cards)
     // Only these two games share the board controls. Rail runs its own room.
     if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'
@@ -621,13 +697,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const flying = game.railInput?.flying
     stick.show(xr ? undefined : game.railInput?.walking || flying ? 'xz' : axis, flying)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
-    let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
-    if (mode === 'hop' && !horizontal) {
-      // Set keeps press order, including when the OS repeats an older key.
-      for (const code of keys) {
-        if (code === 'KeyA' || code === 'ArrowLeft') horizontal = -1
-        if (code === 'KeyD' || code === 'ArrowRight') horizontal = 1
-      }
+    const horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    if (mode === 'hop' && pendingW && performance.now() >= pendingW) {
+      pendingW = 0
+      game.action('jump')
     }
     const input = {
       x: T.MathUtils.clamp(
@@ -643,6 +716,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
       fire: keys.has('Space') || trigger || desktop.fire,
     }
+    if (mode === 'hop' || walking()) {
+      // A held direction takes priority over any residual stick movement.
+      if (movement.x) input.x = movement.x
+      if (movement.z) input.z = movement.z
+    } else movement.clear()
     game.update(Math.min(0.05, dt), input)
     if (mode === 'rail') {
       if (title.textContent !== game.title) title.textContent = game.title

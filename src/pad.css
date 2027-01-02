@@ -162,12 +162,7 @@ body.using-pad #rail-aim { display: none }
 #pointer-mode.quiet { opacity: 0; pointer-events: none }
 body.using-pad:not(.deck-mode) #pointer-mode { pointer-events: none }
 
-/* Leave the touch controls in place for an immediate handover. The right
-   stick can still bring back the individual Jump buttons for pointing. */
-body.using-pad #move-stick,
-body.using-pad[data-game=hop]:has(#pad-cursor[hidden]) #tools :is(#tool-left, #tool-right, #tool-jump) {
-  visibility: hidden;
-}
+body.using-pad #move-stick { visibility: hidden }
 
 body:not(.picking) #controller-settings { display: none }
 .picking #sound:has(+ #controller-settings) { margin-right: 0 }

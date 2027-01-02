@@ -1,7 +1,7 @@
 import { futureStage, rooftop } from './hop-future'
 import * as T from 'three'
 import { ball, box, bake, bakeSteps, disk, group, note, pine, skies } from './common'
-import { crossings, meadowBank, platform, terrainLinks, upper } from './hop-platforms'
+import { crossings, meadowBank, platform, terrainLinks, upper, type Crate } from './hop-platforms'
 import { backdrop, crystals, cycad, fossilFalls } from './hop-biomes'
 import type { course } from './hop-course.mjs'
 
@@ -140,16 +140,18 @@ export function* hopLand(world: T.Group) {
   yield
   eclipse(dark)
   yield
-  const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
+  const noteGroup = group(world)
+  const notes = Array.from({ length: 27 }, (_, i) => courseNote(noteGroup, i))
   // A plan owns only the next act's scenery. Its builders can stop at
   // any yield without touching the active platforms, notes or animation.
   function plan(route: ReturnType<typeof course>) {
     const root = new T.Group()
     const land = group(root)
     const future = futureStage(root)
-    return { root, future, steps: build(land, future, route) }
+    const crates: Crate[] = []
+    return { root, future, crates, steps: build(land, future, crates, route) }
   }
-  function* build(land: T.Group, future: ReturnType<typeof futureStage>, {
+  function* build(land: T.Group, future: ReturnType<typeof futureStage>, crates: Crate[], {
     islands,
     links,
     flags,
@@ -159,7 +161,7 @@ export function* hopLand(world: T.Group) {
     high,
     rest,
   }: ReturnType<typeof course>) {
-    terrainLinks(land, links, biome)
+    terrainLinks(land, links, biome, crates)
     for (const [i, [a, b, y]] of islands.entries()) {
       yield
       const x = (a + b) / 2,
@@ -251,7 +253,7 @@ export function* hopLand(world: T.Group) {
     yield* bakeSteps(land)
   }
   return {
-    notes,
+    notes, noteGroup,
     plan,
     activate(next: ReturnType<typeof plan>, route: ReturnType<typeof course>) {
       if (active) {
@@ -277,7 +279,22 @@ export function* hopLand(world: T.Group) {
         }
       }
     },
-    animate(route: ReturnType<typeof course>, time: number) {
+    animate(route: ReturnType<typeof course>, time: number, runners: { grounded: boolean; pos: T.Vector3 }[]) {
+      for (const crate of active!.crates) {
+        const standing = runners.some(p => p.grounded && Math.abs(p.pos.y - crate.top) < 0.001 &&
+          Math.abs(p.pos.x - crate.mid) < crate.width / 2 + 0.24)
+        if (standing && !crate.occupied) crate.hit = time
+        crate.occupied = standing
+        const age = time - crate.hit
+        const squash = Math.sin(age * 25) * Math.exp(-age * 9)
+        crate.body.scale.set(1 + squash * 0.17, 1 - squash * 0.33, 1)
+        crate.dust.visible = age < 0.38
+        if (crate.dust.visible) {
+          const t = age / 0.38
+          crate.dust.scale.set(0.68 + t, Math.sin(Math.PI * t), 1)
+          crate.dust.position.y = crate.top + t * (0.6 - 0.95 * t)
+        }
+      }
       animate(route, time)
       active!.future.pose(time)
     },

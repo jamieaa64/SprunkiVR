@@ -97,6 +97,11 @@ try {
   await tap('says-dev')
   assert.equal(await page.isVisible('#says-gallery'), true)
   assert.equal(await page.getAttribute('#says-dev', 'aria-expanded'), 'true')
+  assert.equal(await page.getAttribute('#says-loop', 'aria-pressed'), 'true')
+  await tap('says-loop')
+  await tap('says-play')
+  await tap('says-dev')
+  assert.equal(await page.getAttribute('#says-loop', 'aria-pressed'), 'true')
   await tap('says-play')
   assert.equal(await page.isVisible('#says-input'), true)
   assert.equal(await type('jummp'), 'Closest match · jump')
@@ -137,13 +142,14 @@ try {
     assert.ok(left.bottom <= height && right.right <= width)
     assert.ok(left.right < right.left && left.left >= 0 && form.top >= 0)
     assert.equal(await page.getAttribute('#says-input', 'inputmode'), 'none')
-    assert.equal(await page.locator('.says-thumbs button:visible').count(), 28)
+    assert.equal(await page.locator('.says-thumbs button:visible').count(), 29)
     const centres = await page.locator('.says-thumbs button').evaluateAll((keys) =>
       Object.fromEntries(keys.map((key) => {
         const { x, width } = key.getBoundingClientRect()
         return [key.textContent, x + width / 2]
       })),
     )
+    assert.ok(centres.Enter > centres.M && centres.Enter > centres.P - width / 20)
     for (const [lower, a, b] of ['AQW', 'ZAS', 'HYU', 'NHJ']) {
       assert.ok(Math.abs(centres[lower] - (centres[a] + centres[b]) / 2) < 1, lower)
     }

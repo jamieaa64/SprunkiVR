@@ -3,13 +3,16 @@ import { finish, idleWork, prepare } from './idle-work'
 import { gameCast, resources } from '../characters/resources'
 import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
-import { rescueParty, finishX } from './rescue'
+import { portalX } from './hop-cage'
+import { demonstrate, lessonCamera, lessonSounds, lessonTime, portalTime, startX } from './hop-intro'
+import { gear, meetingLights } from './hop-gear'
+import { gateway, rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
 import { motionTrail } from './hop-motion'
 import { jumpHud } from './hop-hud'
 import './hop.css'
 import * as T from 'three'
-import { movementLead, group, hero, vec, clamp, type Game, type Hero, type Parts, type Player } from './common'
+import { movementLead, group, hero, vec, clamp, type Button, type Game, type Hero, type Parts, type Player } from './common'
 import { pickups } from './hop-pickups'
 import {
   course,
@@ -27,7 +30,8 @@ import {
   themes,
 } from './hop-course.mjs'
 import { friendsMeadow, meadowCamera, meadowExit, type FriendsMeadow } from './hop-meadow'
-import { floorAt, moveRunner } from './hop-terrain.mjs'
+import { flyingMetro } from './hop-metro'
+import { floorAt, metroHit, moveRunner } from './hop-terrain.mjs'
 import { hopLand } from './hop-land'
 export { duo } from './duo'
 
@@ -74,10 +78,17 @@ export function hop(parts: Parts, who: Hero): Game {
   return finish(createHop(parts, who))
 }
 
-function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Generator<void, Game> {
+function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, who: Hero): Generator<void, Game> {
   const root = new T.Group()
   const world = group(root)
+  const entrance = gateway(world, -1.24, 1.14)
   const warmup = idleWork()
+  let enteringAt = -1, leavingAt = -1
+  const showingGear = () => arrival < 0 && route.biome >= 3 && route.biome <= 5 &&
+    (route.act === 1 || practice?.level === level)
+  const arriving = () => enteringAt >= 0 && time - enteringAt < portalTime + (showingGear() ? lessonTime : 0)
+  const leaving = () => leavingAt >= 0 ? T.MathUtils.smoothstep(time - leavingAt, 0, 0.88) :
+    arrival < 0 ? rescue.departure(time) : 0
   let reunion: Generator<void> | undefined
   let history = rescueHistory(undefined)
   let arrival = -1
@@ -92,12 +103,15 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   yield
   const { notes } = land
   const items = pickups(world)
+  let metro: ReturnType<typeof flyingMetro> | undefined
   const pair = room.live
+  const lights = pair ? meetingLights(root) : undefined
   // Cheetah gives both players the seed before loading. Only a snapshot
   // reader without a match has to wait for the route.
   let awaitingRoute = pair && room.role === 'guest' && !room.match
   const guardians = guardianSlots(pack.cards)
   const casts = worldCasts(pack, guardians)
+  const partyMusic = Array.from({ length: 40 }, (_, i) => i < 6 ? 0.72 : -1)
   let playing: Parts['pack'] | undefined
   const slot = book.active
   let boosts = 0,
@@ -106,7 +120,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     saveFailed = false
   const protectedTeam = () => !!(boosts & shield) && !(boosts & spent)
   yield
-  const rescue = rescueParty(world, { pack, sound, book })
+  // Practice uses the current seed so a repeat visit has the same terrain.
+  let practice: { level: number; boss: boolean } | undefined
+  let picker: 'worlds' | number | undefined
+  const cheats = () => !pair && document.body.classList.contains('dev-unlocked')
+  const rescue = rescueParty(world, { pack, sound, book }, () => !practice)
   yield
   let courseSeed = room.match?.seed
   let seed = 0,
@@ -139,6 +157,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     land.activate(prepared.scene, route)
     yield
     items.build(route)
+    if (route.biome === 6) metro ??= flyingMetro(world, sound, band)
+    metro?.update(0, 0, false)
     pack = casts[route.biome]
     rescue.arrange(route, friends, pack, prepared.rigs)
   }
@@ -153,14 +173,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         root.add(rex.root)
         rex.root.scale.setScalar(1.55)
       }
-      const shield = new T.Mesh(
-        new T.TorusGeometry(0.31, 0.028, 6, 28),
-        new T.MeshBasicMaterial({ color: '#fff6a2' }),
-      )
-      shield.rotation.x = -Math.PI / 2
-      shield.position.y = 0.08
-      shield.visible = false
-      player.root.add(shield)
       return {
         player,
         lead,
@@ -168,7 +180,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         yaw: 0,
         size: 1.32,
         feedback: lifeFeedback(world, player, sound),
-        shield,
+        gear: gear(player),
+        lives: maxLives,
+        hit: vec(),
         seat: i,
         facing: 1,
         pos: player.root.position,
@@ -178,10 +192,12 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         grace: 0,
         grounded: true,
         airUsed: false,
+        diving: false,
         dash: 0,
         queued: 0,
         safe: 0,
         checkpoint: 0,
+        reachedGate: false,
         left: false,
         right: false,
         keyHeld: false,
@@ -200,15 +216,15 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   const companion = runners.find(p => p.rex)
   let facing = 1
   const me = runners[pair && room.role === 'guest' ? 1 : 0]
-  let lives = maxLives,
-    score = 0,
+  let score = 0,
     time = 0,
     cameraX = 2,
     ended = '',
     paused = false,
     record = 0
   function save(clear = false) {
-    if (pair || book.active !== slot) return
+    saving = false
+    if (pair || practice || book.active !== slot) return
     const flag = arrival >= 0 ? 3 : route.flags.findIndex((f) => f.x === me.checkpoint) + 1
     const collected = notes.reduce((bits, n, i) => (n.available ? bits : bits | (1 << i)), 0)
     saveFailed = !book.saveHop(
@@ -219,7 +235,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             seed,
             level,
             flag,
-            lives,
+            me.lives,
             score,
             freed,
             collected,
@@ -230,9 +246,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           ],
     )
     savedAt = time
-    saving = false
   }
-  function respawn(p: Runner) {
+  function respawn(p: Runner, resetCamera = true) {
     if (p === companion) {
       footsteps.clear()
       facing = 1
@@ -251,39 +266,49 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     p.size = 1.32
     p.safe = 1.4
     p.grounded = true
-    p.airUsed = false
-    if (p === me) cameraX = p.pos.x + 2
+    p.reachedGate = false
+    p.diving = p.airUsed = false
+    if (resetCamera && p === me) cameraX = p.pos.x + 2
   }
   function lose(p: Runner, knockback = 0) {
-    if (protectedTeam()) {
+    const protectedHit = protectedTeam()
+    if (protectedHit) {
       boosts |= spent
-      if (knockback) p.safe = 1.4
-      else respawn(p)
       sound(970, 320, 0.26)
+      if (knockback) {
+        p.safe = 1.4
+        return
+      }
+    } else p.lives--
+    p.hit.copy(p.pos)
+    const cue = knockback ? (knockback < 0 ? Cue.KnockLeft : Cue.KnockRight)
+      : protectedHit ? Cue.ShieldFall : Cue.Fall
+    p.feedback.react(cue, time)
+    p.vx = p.vy = p.stride = p.queued = 0
+    p.yaw = 0
+    p.size = 1.32
+  }
+  function carry(p: Runner) {
+    const age = time - p.feedback.at
+    if (age >= recoilTime) {
+      p.feedback.react(p.feedback.cue === Cue.ShieldFall ? Cue.None : Cue.Lost, p.feedback.at)
+      if (p.lives) respawn(p, false)
+      else ended = 'Try again'
       return
     }
-    lives--
-    if (knockback) {
-      p.feedback.react(knockback < 0 ? Cue.KnockLeft : Cue.KnockRight, time)
-      p.vx = p.vy = p.stride = p.queued = 0
-      p.yaw = 0
-      p.size = 1.32
-      return
-    }
-    // A fall is already visible. Show the lost heart back on solid ground.
-    p.feedback.react(Cue.Lost, time)
-    if (!lives) ended = 'Try again'
-    respawn(p)
+    const t = T.MathUtils.smoothstep(age, 0.41, recoilTime)
+    const floor = route.flags.find(f => f.x === p.checkpoint)?.y ?? 0
+    p.pos.x = T.MathUtils.lerp(p.hit.x, p.checkpoint || p.spawn, t)
+    p.pos.y = T.MathUtils.lerp(p.hit.y, floor, t) + Math.sin(Math.PI * t) * 1.65
+    p.pos.z = p.hit.z + Math.sin(Math.PI * t) * 0.72
   }
   function checkpoint(p: Runner, reached: number) {
     if (reached <= p.checkpoint) return
-    // Both runners have their own return point, but share one award per flag.
-    const first = runners.every((other) => reached > other.checkpoint)
     p.checkpoint = reached
     if (!pair) saving = true
     p.safe = Math.max(p.safe, 1.1)
-    const heal = first ? Math.min(2, maxLives - lives) : 0
-    lives += heal
+    const heal = Math.min(2, maxLives - p.lives)
+    p.lives += heal
     p.feedback.react(heal === 2 ? Cue.HealTwo : heal === 1 ? Cue.Heal : Cue.Flag, time)
   }
   // Reuse the same hidden meadow across acts. During the parade each
@@ -314,6 +339,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   }
   function* enterMeadow(held = [false, false]) {
     yield* showMeadow(time)
+    enteringAt = paused ? -1 : time
     record = levelDistance * level
     for (const p of runners) {
       respawn(p)
@@ -335,27 +361,33 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       record = levelDistance * level
     } else {
       history = rescueHistory(run)
-      lives = run?.[4] ?? maxLives
+      for (const p of runners) p.lives = run?.[4] ?? maxLives
       score = run?.[5] ?? 0
       freed = run?.[6] ?? 0
       record = ((run?.[2] ?? 1) - 1) * levelDistance
     }
+    const bossStart = !nextLevel && practice?.boss
     yield* build(
-      nextLevel ? seed : (run?.[1] ?? courseSeed ?? newSeed()),
-      nextLevel ? level + 1 : (run?.[2] ?? 1),
+      nextLevel || practice ? seed : (run?.[1] ?? courseSeed ?? newSeed()),
+      nextLevel ? level + 1 : (practice?.level ?? run?.[2] ?? 1),
       run?.[8],
     )
     if (run)
       notes.forEach((n, i) => {
         n.reset(!(run[7] & (1 << i)))
       })
+    // Fresh starts, retries and act changes all enter through the same gate.
+    // A saved flag is already partway through the act, far from that gate.
+    enteringAt = run || bossStart ? -1 : 0
+    leavingAt = -1
+    entrance(0, true, 0)
     time = visualTime = 0
     playback = -buffer
     paused = !!run
     for (const p of runners) {
       p.waitForRelease = false
       p.feedback.react(Cue.None, 0)
-      p.checkpoint = run?.[3] ? route.flags[run[3] - 1].x : 0
+      p.checkpoint = bossStart ? route.flags[2].x : run?.[3] ? route.flags[run[3] - 1].x : 0
       p.left = p.right = p.keyHeld = false
       respawn(p)
       if (!p.checkpoint) p.safe = 0
@@ -367,10 +399,19 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       rescue.pose(0)
     }
     if (nextLevel) save()
+    land.noteGroup.visible = !(arriving() && showingGear())
     items.pose(time, boosts)
-    land.animate(route, time)
+    land.animate(route, time, runners)
     land.scroll(cameraX)
     runners.forEach(pose)
+  }
+  function together(p: Runner) {
+    return p.pos.x >= 38.3 && p.pos.y >= 1.62 && !p.feedback.knocked()
+  }
+  function updateGate() {
+    // Count the first landing, then allow hopping in place. Walking back
+    // clears the tick on both the host simulation and the guest display.
+    for (const p of runners) p.reachedGate = together(p) && (p.grounded || p.reachedGate)
   }
   function scenery() {
     // Act 1 leads straight to Act 2. Act 2 needs the reunion first.
@@ -378,6 +419,15 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     if (!upcoming && level < levelCount && (arrival >= 0 || (route.act === 1 && rescue.freeing))) {
       upcoming = plan(seed, level + 1)
       warmup.schedule(upcoming.warm())
+    }
+    if (lights) {
+      const x = arrival >= 0 ? meadowExit : rescue.freeing ? 0 : rescue.waiting || rescue.opened ? 38.3 :
+        !rescue.health && !rescue.freeing && !rescue.caged() ? finishX : 0
+      const ready = (p: Runner) => {
+        if (x === 38.3) return rescue.waiting ? p.reachedGate : together(p)
+        return p.grounded && p.pos.x >= x && !p.feedback.knocked()
+      }
+      lights(leavingAt < 0 ? x : 0, arrival >= 0 ? 4.04 : 4.52, ready(runners[0]), ready(runners[1]))
     }
     if (arrival >= 0) {
       if (!pair) garden!.pose(time - arrival)
@@ -387,10 +437,16 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       reunion = gather()
       warmup.schedule(reunion)
     }
+    // The first arc of notes crosses the runners during the close-up.
+    land.noteGroup.visible = !(arriving() && showingGear())
+    const age = time - enteringAt
+    entrance(time, true, enteringAt < 0 ? 0 : T.MathUtils.smoothstep(age, 0.08, 0.44) *
+      (1 - T.MathUtils.smoothstep(age, 1.04, 1.44)))
+    metro?.update(time, me.pos.x, route.biome === 6 && rescue.waiting && !arriving() && !ended)
     rescue.approach(Math.max(runners[0].pos.x, runners[1]?.pos.x ?? 0))
     rescue.pose(time)
     items.pose(time, boosts)
-    land.animate(route, time)
+    land.animate(route, time, runners)
     for (const item of notes) item.pose(time)
   }
   // The shadow shares the local offset but stays on the floor during a bounce.
@@ -406,6 +462,14 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   function followE(p: Runner, clock: number, dt: number) {
     const rex = p.rex!
     const pos = shownRunner.addVectors(p.pos, p.lead.position)
+    if (arriving() && showingGear()) {
+      const age = time - enteringAt - portalTime
+      rex.root.position.set(T.MathUtils.lerp(startX(p.spawn), p.spawn,
+        T.MathUtils.smoothstep(age, 0.54, 1.8)) - 0.57, 0.02, pos.z - 0.23)
+      rex.root.rotation.y = 1.03
+      rex.animate(clock, age > 0.54 && age < 1.8 ? Math.sin(clock * 15) : 0)
+      return
+    }
     const first = footsteps.push(clock, pos)
     const target = footsteps.read(clock - 0.24)!.pos
     const dx = pos.x - target.x
@@ -432,26 +496,57 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     const width = (3 * 1.32 - size) / 2
     player.root.scale.set(width, size, width)
     groundShadow(p, clock)
-    if (arrival >= 0) {
-      p.shield.visible = false
-      player.pose(clock, stride, clock - arrival < 1.15)
+    const inside = arriving()
+    const out = leaving()
+    const transit = inside || out > 0
+    const active = arrival < 0 && !ended && !rescue.freeing && !transit
+    const flying = p.feedback.knocked() && clock - p.feedback.at >= 0.36
+    const lesson = inside && showingGear()
+    const demo = lesson ? time - enteringAt - portalTime : -1
+    const { model } = player
+    if (demo >= 0) {
+      demonstrate(player, demo, route.biome, p.spawn)
+      if (p.rex) p.rex.root.visible = true
+      p.feedback.hide()
+    }
+    // The gear is already waiting on the platform as the portal opens.
+    p.gear(time, active || lesson ? route.biome : -1, p.airUsed, p.dash, p.facing, flying,
+      active && protectedTeam(), active && p.safe > 0, p.diving, lesson ? Math.max(0, demo) : -1, p.spawn)
+    if (demo >= 0) return
+    const t = inside ? 1 - T.MathUtils.smoothstep(time - enteringAt, 0.4, portalTime) : out
+    model.visible = t < 1
+    model.scale.setScalar(1 - t * t)
+    if (p.rex) p.rex.root.visible = t < 0.48
+    model.position.z = -0.45 * t
+    if (transit || arrival >= 0) {
+      p.feedback.hide()
+      player.pose(clock, stride, transit || clock - arrival < 1.15)
+      player.root.rotation.y = transit ? 0 : yaw
+      const gateX = arrival >= 0 ? (inside ? 0.48 : 9.52) : inside ? -1.24 : portalX
+      const exitX = inside && showingGear() ? startX(p.spawn) : p.pos.x
+      model.position.x = (T.MathUtils.lerp(exitX, gateX, t) - p.pos.x) / width
+      player.shade.position.x += model.position.x * width
+      model.position.y += (1.12 * t + Math.sin(Math.PI * t) * 0.97) / size
+      model.rotation.set(0, 0, 0)
+      if (transit) {
+        model.rotation.y = inside ? 0.67 * t : 0.68 + t * 0.37
+        player.shade.visible = t < 0.15
+      }
       return
     }
-    // Show checkpoint protection with a ring instead of flashing the player in VR.
-    p.shield.visible = (p.safe > 0 || protectedTeam()) && !ended && !rescue.freeing
-    p.shield.material.color.set(protectedTeam() ? '#46efff' : '#fff6a2')
+    model.rotation.y = 0
     const finished = !!ended || rescue.freeing
-    // Two close runners share a single readable counter. Prioritise the hit.
+    // Stagger overlapping feedback by showing the most recent change.
     const other = runners[1 - p.seat]
     const close =
       other && Math.abs(p.pos.x - other.pos.x) < 1.75 && Math.abs(p.pos.y - other.pos.y) < 0.85
     const showLives =
       !close || (p.feedback.at === other.feedback.at ? p === me : p.feedback.at > other.feedback.at)
-    p.feedback.pose(Math.max(clock, p.feedback.at), lives, ended ? 0 : stride,
-      !p.grounded || finished, finished, showLives, p.lead.position)
+    p.feedback.pose(Math.max(clock, p.feedback.at), p.lives, ended ? 0 : stride,
+      !p.grounded || finished, finished, showLives, p.lead.position, route.biome === 4 && !flying)
   }
   // Predict only the runner body. Rewards, hits and cues run on verified ticks.
-  function motionStep(p: Runner, input: { x: number; jump: boolean }, dt: number, at: number, commit: boolean) {
+  function motionStep(p: Runner, input: { x: number; z: number; jump: boolean }, dt: number, at: number, commit: boolean) {
     const { pos } = p
     if (input.jump && !p.keyHeld) p.queued = 0.14
     p.keyHeld = input.jump
@@ -475,8 +570,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       !p.airUsed &&
       p.queued > 0 &&
       route.biome >= 3 &&
-      route.biome <= 5 &&
-      pos.x < 38.2
+      route.biome <= 5
     ) {
       p.queued = 0
       p.airUsed = true
@@ -491,15 +585,22 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     }
     // Account for the half-step of gravity, keeping the glide speed the
     // same on a slow phone and a headset.
-    if (route.biome === 4 && p.airUsed) p.vy = Math.max(-0.96 + 9 * dt, p.vy)
+    if (route.biome === 4 && p.airUsed) {
+      if (input.z > 0.5) p.diving = true
+      if (p.diving) p.vy = -8
+      else p.vy = Math.max(-0.96 + 9 * dt, p.vy)
+    }
     p.queued -= dt
     if (input.x < 0.1) p.waitForRelease = false
-    const step = clamp((p.waitForRelease ? 0 : input.x) + Number(p.right) - Number(p.left), -1, 1)
+    const step = (p.waitForRelease ? 0 : input.x) || Number(p.right) - Number(p.left)
     if (p.grounded) p.dash = 0
+    // A turn starts on this tick. Jumping changes the vertical motion,
+    // but held directions accelerate identically before and after takeoff.
+    if (step * p.vx < 0) p.vx = 0
     p.vx = T.MathUtils.damp(
       p.vx,
       step * (p.dash > 0 ? 9.4 : 4.45),
-      p.dash > 0 ? 30 : p.grounded ? 24 : 13,
+      p.dash > 0 ? 30 : step || p.grounded ? 24 : 13,
       dt,
     )
     p.dash = Math.max(0, p.dash - dt)
@@ -512,40 +613,36 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     return { step, impact: moveRunner(arrival >= 0 ? lawn : route, p, targetX, dt, at) }
   }
   function rebound(p: Runner) {
-    p.airUsed = false
+    p.diving = p.airUsed = false
     p.grace = 0
     p.grounded = false
   }
   function advance(p: Runner, input: import('./common').Input, dt: number) {
     const { pos, landing } = p
-    if (p.feedback.knocked()) {
-      if (time - p.feedback.at >= recoilTime) {
-        p.feedback.react(Cue.Lost, p.feedback.at)
-        if (lives) respawn(p)
-      }
-      return
-    }
-    if (!lives) return
+    if (p.feedback.knocked()) return carry(p)
+    if (!p.lives) return
     p.safe -= dt
-    // Keep the first runner on the ledge so both cameras see the charge.
-    if (arrival < 0 && rescue.waiting && p.grounded && pos.x >= 38.3) {
-      p.vx = p.stride = p.queued = 0
-      return
-    }
     const last = pos.y
     const { impact, step } = motionStep(p, input, dt, time, true)
     if (p.grounded) {
       if (impact < -1.2) landing.kick(Math.max(-6, impact * 0.67))
-      p.airUsed = false
+      p.diving = p.airUsed = false
       if (arrival < 0)
         for (const flag of route.flags) if (pos.x >= flag.x - 0.25) checkpoint(p, flag.x)
     }
     if (arrival < 0) {
       if (pos.y < (route.biome === 2 ? -2.04 : -2.65)) return lose(p)
+      if (rescue.tryCage(p, last, time)) {
+        rebound(p)
+        saving = !pair
+        return
+      }
+      if (route.biome === 6 && rescue.waiting && p.safe <= 0 && metroHit(time, pos.x, pos.y))
+        return lose(p, -1)
       const contact = rescue.collide(p, p.seat, last, time)
       if (contact && contact !== 'bounce') return lose(p, contact.knockback)
       if (contact === 'bounce') {
-        if (!pair && !rescue.health && me.checkpoint === route.flags[2].x) saving = true
+        if (!pair && !rescue.health && !rescue.caged() && me.checkpoint === route.flags[2].x) saving = true
         rebound(p)
         landing.kick(-4)
       }
@@ -571,10 +668,42 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   const hud = jumpHud()
   let tip = ''
   let choosing = !pair && !!book.current.run
+  function controls(): Button[] {
+    if (ended) return [['again', 'Play again', true]]
+    if (paused && cheats()) {
+      const back: Button = ['levelsBack', '← Back']
+      if (picker === 'worlds') return [
+        ...themes.map(({ name }, i): Button => ['world' + i, name, i === route.biome]), back,
+      ]
+      if (picker !== undefined) return [
+        ['act1', 'Act 1'], ['act2', 'Act 2'],
+        ['boss1', 'Guardian'], ['boss2', 'Mr Black'], back,
+      ]
+    }
+    if (paused) {
+      const options: Button[] = choosing
+        ? [['continue', 'Continue', true], ['fresh', 'New run']]
+        : [['pause', '▶']]
+      if (!choosing && !xr?.isPresenting) {
+        options.push(['jumpPads', 'On-screen controls\n' + hud.controls], ['jumpGuide', 'Controller guide'])
+      }
+      if (cheats()) options.push(['levels', '⚡ Levels'])
+      return options
+    }
+    const pause: Button = ['pause', 'Ⅱ']
+    if (arrival < 0 && rescue.freeing) return [pause]
+    return [
+      ['left', '◀', me.left],
+      ['right', '▶', me.right],
+      ...(arrival < 0 && route.biome === 4 ? [['dive', '↓'] as Button] : []),
+      ['jump', '↑', true], pause,
+    ]
+  }
   yield* reset(false, choosing ? book.current.run : undefined)
   return {
     world: root,
     close() {
+      metro?.close()
       hud.close()
       warmup.cancel()
       upcoming = undefined
@@ -586,35 +715,23 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     title: 'Sprunki Jump',
     music(stop = false) {
+      if (stop || paused || ended || arrival >= 0) metro?.quiet()
       if (!stop && playing !== pack) {
         if (playing) band.leaveArcade()
-        band.arcadeMode(pack.cards, 'Music')
+        band.arcadeMode(pack.cards)
         playing = pack
       }
-      band.nearby(stop || paused || ended || !world.visible ? [] : rescue.nearby(me.pos), time)
+      const music = world.visible ? rescue.music(time) : level === levelCount ? partyMusic : []
+      band.nearby(stop || paused || ended ? [] : music, time)
     },
-    help: 'Seven worlds, two acts each. In Neon Circuit, jump again while moving to dash. In Robot Works, jump from a piston to reach the next roof. Move with Left and Right or A/D. Jump with Space or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to rescue silent friends. Each blue flag restores up to two hearts once per team and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Defeat Mr Black with three bounces in Act 2. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
-    controls: () =>
-      choosing
-        ? [
-            ['continue', 'Continue', true],
-            ['fresh', 'New run'],
-          ]
-        : ended
-          ? [['again', 'Play again', true]]
-          : arrival < 0 && rescue.freeing
-            ? [['pause', paused ? 'Resume' : 'Pause']]
-            : [
-                ['left', '◀ Left', me.left],
-                ['right', 'Right ▶', me.right],
-                ['jump', 'Jump', true],
-                ['pause', paused ? 'Resume' : 'Pause'],
-              ],
+    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows and a short horn warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Press P or Enter for settings. On a controller, use the stick or D-pad to move, A to jump, Down to dive and B to pause. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    controls,
     result() {
       if (!ended) return
       const won = ended === 'Finish!'
       return {
         won,
+        symbols: '☺  ' + (freed + rescue.count()) + ' / ' + rescueLimit(level) + '      ♫  ' + score,
         summary:
           freed +
           rescue.count() +
@@ -628,25 +745,20 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     hud(bar) {
       const cumulative = arrival >= 0 || !!ended
-      return hud.draw(bar, lives, rescue.count() + (cumulative ? freed : 0),
+      return hud.draw(bar, me.lives, rescue.count() + (cumulative ? freed : 0),
         cumulative ? rescueLimit(level) : rescue.total, score, tip)
     },
     status() {
       tip = ''
       const saved = rescue.count()
       const place = route.theme.name + ' · Act ' + route.act
+      if (picker !== undefined && cheats()) {
+        tip = (picker === 'worlds' ? 'Choose a world' : themes[picker].name) + ' · No saves'
+        return tip
+      }
       if (arrival >= 0 && !ended) {
-        const goal =
-          pair && me.pos.x >= meadowExit
-            ? 'Wait for friend'
-            : (themes[route.biome + 1]?.name ?? 'Finish') + ' →'
-        tip = saveFailed ? 'Save failed' : goal
-        return (
-          'Friends Meadow  •  ' +
-          (freed + saved) +
-          ' rescued  •  ' +
-          (saveFailed ? 'Save failed' : goal)
-        )
+        tip = saveFailed ? 'Save failed' : ''
+        return 'Friends Meadow  •  ' + (freed + saved) + ' rescued  •  ' + tip
       }
       if (choosing) {
         tip = place
@@ -657,7 +769,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             ? 'Flag ' + (route.flags.findIndex((f) => f.x === me.checkpoint) + 1)
             : 'Start') +
           '  •  ♥ ' +
-          lives
+          me.lives
         )
       }
       if (saveFailed && paused) {
@@ -674,14 +786,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           notes.length * levelCount
         )
       if (ended) return ended + '  •  ' + place + '  •  ' + (freed + saved) + ' rescued'
-      if (rescue.freeing) {
-        tip = route.act === 1 ? 'Act 2 ahead' : 'Friends Meadow'
-        return 'Through the portal!  •  ' + tip
-      }
-      if (rescue.charging(time)) {
-        tip = route.act === 1 ? 'Break the shield!' : 'Friends, charge!'
-        return place + '  •  ' + tip
-      }
+      if (rescue.freeing) return 'Through the portal!  •  ' + place
       const progress = pair
         ? runners
             .map(
@@ -693,42 +798,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             )
             .join('  ')
         : Math.max(0, Math.floor(me.pos.x)) + ' / 43 m'
-      const hint = [
-        'Jump right onto gold',
-        'Cross lit bridges',
-        'Jump on blue geysers',
-        'Jump again in midair',
-        'Jump again to glide',
-        'Jump again to dash',
-        'Jump off the pistons',
-      ][route.biome]
-      const hollow = route.links.find(
-        (l) => l.kind === 'retry' && me.pos.x > l.x && me.pos.x < l.end && me.pos.y < l.floor,
-      )
-      let goal = progress
-      if (hollow) goal = 'Jump left to retry'
-      else if (level === 1 && me.pos.x >= 3.3 && me.pos.x < 4 && me.grounded)
-        goal = 'Jump over the block'
-      else if (!rescue.health)
-        goal = pair && me.pos.x >= finishX ? 'Wait for friend' : 'Enter portal'
-      else if (me.pos.x >= 36) {
-        if (!rescue.waiting)
-          goal =
-            (route.act === 1 ? 'Free ' + pack.cards[route.guardian].name : 'Mr Black') +
-            ' × ' +
-            rescue.health
-        else if (pair && me.pos.x >= 38.3) goal = 'Wait for friend'
-        else goal = route.act === 1 ? 'Break the shield' : 'Reach Mr Black'
-      } else if (
-        !pair &&
-        ((route.biome && me.pos.x < 1.3) || Math.abs(me.pos.x - route.launchX) < 0.95)
-      )
-        goal = hint
-      tip = paused ? place : saveFailed && time - savedAt < 1.1 ? 'Save failed' : goal === progress ? '' : goal
+      tip = paused ? place : saveFailed && time - savedAt < 1.1 ? 'Save failed' : ''
       return (
         place +
         '  •  ♥ ' +
-        lives +
+        me.lives +
         '  •  ' +
         saved +
         ' / ' +
@@ -742,14 +816,40 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           ? saveFailed
             ? 'Save failed'
             : 'Saved'
-          : goal)
+          : progress)
       )
     },
-    best: () => (ended === 'Finish!' ? campaignDistance : record),
+    best: () => practice ? 0 : (ended === 'Finish!' ? campaignDistance : record),
     action(key, i = 0) {
       const p = runners[i]
+      if (paused && !choosing && picker === undefined) {
+        if (key === 'jumpPads') return hud.cycle()
+        if (key === 'jumpGuide') return openSetting('controller-settings')
+      }
+      if (paused && cheats()) {
+        if (key === 'levels') {
+          picker = 'worlds'
+          return
+        }
+        if (picker !== undefined) {
+          if (key === 'levelsBack') picker = picker === 'worlds' ? undefined : 'worlds'
+          else if (picker === 'worlds') {
+            const world = themes.findIndex((_, index) => key === 'world' + index)
+            if (world >= 0) picker = world
+          } else if (/^(act|boss)[12]$/.test(key)) {
+            practice = { level: picker * 2 + Number(key.at(-1)), boss: key.startsWith('boss') }
+            picker = undefined
+            choosing = saveFailed = false
+            finish(reset())
+          }
+          return
+        }
+      }
       if (choosing) {
-        if (key === 'continue') choosing = paused = false
+        if (key === 'continue') {
+          choosing = paused = false
+          if (arrival >= 0 || !me.checkpoint) enteringAt = time
+        }
         if (key === 'fresh') {
           choosing = false
           finish(reset())
@@ -760,7 +860,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       if (key === 'again') {
         if (courseSeed) courseSeed = (courseSeed * 48271) % 999999 + 1
-        choosing = !pair && ended === 'Try again' && !!book.current.run
+        if (practice && level !== practice.level) practice = { level, boss: false }
+        choosing = !pair && !practice && ended === 'Try again' && !!book.current.run
         finish(reset(false, choosing ? book.current.run : undefined))
       }
       if (key === 'pause') {
@@ -769,7 +870,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       if (key === 'left') p.left = true
       if (key === 'right') p.right = true
-      if (key === 'jump' && !p.feedback.knocked() && !paused) p.queued = 0.14
+      if (key === 'dive' && !paused && route.biome === 4 && p.airUsed) p.diving = true
+      if (key === 'jump' && !p.feedback.knocked() && !paused && !(arriving() && showingGear())) p.queued = 0.14
     },
     release(i = 0) {
       runners[i].left = runners[i].right = false
@@ -832,7 +934,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
             T.MathUtils.smoothstep(hollow.floor - runnerY, 0, 1.45),
           )
         : cameraX
-      const x = clamp(centre, runnerX - lead, runnerX + lead)
+      // Portrait framing normally looks ahead, which clips the entrance on the left.
+      const reveal = enteringAt < 0 ? 1 : T.MathUtils.smoothstep(time - enteringAt, 0.75, 1.52)
+      const x = T.MathUtils.lerp(Math.min(centre, 0), clamp(centre, runnerX - lead, runnerX + lead), reveal)
       // Frame the higher jumps on the final island without tracking head bob.
       let rise = T.MathUtils.lerp(tall ? 1.8 + 0.82 * fork : 0.28 + 2.06 * fork, 1.23, approach)
       // Frame the bottom of each recovery route before the jump. Anchor
@@ -843,6 +947,13 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         const maxRise = l.base + distance * 0.36 - 2.4
         rise = T.MathUtils.lerp(Math.min(rise, maxRise), rise, T.MathUtils.smoothstep(away, 2.5, 7))
       }
+      if (!xr && arriving() && showingGear()) {
+        const view = lessonCamera(time - enteringAt - portalTime, route.biome, pair, aspect)
+        const cx = T.MathUtils.lerp(x, view.centre, view.focus)
+        const cy = T.MathUtils.lerp(rise + 1.58, view.height * 0.38, view.focus)
+        const z = T.MathUtils.lerp(distance, view.distance, view.focus)
+        return { eye: vec(cx, cy + z * 0.149 + 0.92 * (1 - view.focus), z), look: vec(cx, cy, 0), fov: 42 }
+      }
       return {
         eye: vec(x, rise + 2.5 + distance * 0.149, distance),
         look: vec(x, rise + 1.58, 0),
@@ -851,8 +962,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     predict(seat, inputs) {
       const p = runners[seat]
-      if (!inputs.length || paused || ended || !lives || p.feedback.knocked() ||
-          (arrival < 0 && (rescue.freeing || rescue.charging(time) || rescue.waiting && p.pos.x >= 38.3))) {
+      if (!inputs.length || paused || ended || arriving() || leavingAt >= 0 || !p.lives || p.feedback.knocked() ||
+          (arrival < 0 && (rescue.freeing || rescue.charging(time)))) {
         showMovement(p.lead.position, p.pos)
         groundShadow(p, time)
         if (arrival < 0) for (const note of notes) note.pose(time)
@@ -871,8 +982,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         body.safe -= 1 / 60
         at += 1 / 60
         motionStep(body, input, 1 / 60, at, false)
-        if (body.grounded) body.airUsed = false
+        if (body.grounded) body.diving = body.airUsed = false
         if (arrival >= 0) continue
+        if (route.biome === 6 && rescue.waiting && body.safe <= 0 && metroHit(at, body.pos.x, body.pos.y)) break
         rescue.patrol(at, true)
         const contact = rescue.collide(body, seat, last, at, true)
         if (contact === 'bounce') rebound(body)
@@ -893,18 +1005,35 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (paused || ended) return
       if (!pair) soloStep = dt
       time += dt
-      if (arrival >= 0) {
-        advance(runners[0], input, dt)
-        if (guest) advance(runners[1], guest, dt)
-        if (runners.every((p) => p.pos.x >= meadowExit && p.grounded)) {
+      if (arriving()) {
+        const lesson = showingGear()
+        if (lesson) lessonSounds(time - enteringAt - portalTime, dt, route.biome, sound)
+        for (const p of runners) {
+          const controls = p.seat ? guest : input
+          // A portal buffers a tap for landing. A lesson must finish for
+          // both players, without turning a held button into a surprise jump.
+          if (lesson) {
+            p.queued = 0
+            p.keyHeld = !!controls?.jump
+          } else if (controls?.jump) p.queued = 0.14
+          if ((controls?.x ?? 0) < 0.1) p.waitForRelease = false
+        }
+      } else if (arrival >= 0) {
+        if (leavingAt < 0) {
+          advance(runners[0], input, dt)
+          if (guest) advance(runners[1], guest, dt)
+          if (runners.every((p) => p.pos.x >= meadowExit && p.grounded)) leavingAt = time
+        } else if (leaving() >= 1) {
           if (level < levelCount) return finish(reset(true))
           ended = 'Finish!'
           save(true)
         }
       } else if (rescue.freeing) {
         for (const p of runners) {
-          p.pos.x = T.MathUtils.damp(p.pos.x, 43.5 - p.seat * 0.54, 6, dt)
-          p.yaw = T.MathUtils.damp(p.yaw, -0.52, 6, dt)
+          p.pos.x = T.MathUtils.damp(p.pos.x, 42.42 - p.seat * 0.55, 6, dt)
+          p.pos.y = Math.max(1.62, p.pos.y + (p.vy - 9 * dt) * dt)
+          p.vy = p.pos.y > 1.62 ? p.vy - 18 * dt : 0
+          p.yaw = T.MathUtils.damp(p.yaw, 0.68, 6, dt)
         }
         if (rescue.parade(time)) {
           if (route.act === 1) return finish(reset(true))
@@ -916,6 +1045,13 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         for (const p of runners) {
           if (p.pos.x >= 38.2) {
             p.pos.x = T.MathUtils.damp(p.pos.x, 38.77 + p.seat * 0.45, 6, dt)
+            p.pos.y = Math.max(1.62, p.pos.y + (p.vy - 9 * dt) * dt)
+            p.vy -= 18 * dt
+            if (p.pos.y === 1.62) {
+              p.grounded = true
+              p.vy = 0
+              checkpoint(p, route.flags[2].x)
+            }
             p.yaw = 0.57
             p.vx = p.stride = p.queued = 0
             p.safe = 1
@@ -924,21 +1060,23 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       } else {
         rescue.patrol(time)
         advance(runners[0], input, dt)
-        if (guest && !ended) advance(runners[1], guest, dt)
-        if (!lives && !runners.some((p) => p.feedback.knocked())) ended = 'Try again'
-        if (rescue.waiting && runners.every((p) => p.grounded && p.pos.x >= 38.3))
-          rescue.startAttack(time)
-        if (!rescue.charging(time)) rescue.follow(runners, dt, time)
+        if (guest && !ended && !rescue.freeing) advance(runners[1], guest, dt)
+        if (rescue.waiting) {
+          updateGate()
+          if (runners.every(p => p.reachedGate && !(route.biome === 4 && p.airUsed)))
+            rescue.startAttack(time)
+        }
+        if (!rescue.charging(time) && !rescue.freeing) rescue.follow(runners, dt, time)
         if (
-          lives &&
-          !rescue.health &&
-          runners.every((p) => p.pos.x >= finishX && p.grounded && !p.feedback.knocked())
+          !ended && !rescue.caged() && !rescue.freeing && !rescue.health &&
+          (rescue.opened ? runners.every(together) :
+            runners.every((p) => p.pos.x >= finishX && p.grounded && !p.feedback.knocked()))
         ) {
           rescue.release(time)
           for (const p of runners) p.stride = 0
         }
       }
-      if (saving && lives) save()
+      if (saving && me.lives) save()
       scenery()
       if (!pair) {
         cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, dt)
@@ -948,7 +1086,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     },
     pack: () => [
       time,
-      lives,
+      runners[0].lives,
       score,
       +paused,
       ended === 'Finish!' ? 1 : ended ? -1 : 0,
@@ -966,6 +1104,9 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       ]),
       ...notes.map((n) => +n.available),
       ...rescue.pack(boosts),
+      runners[1]?.lives ?? runners[0].lives,
+      +runners[0].airUsed, +(runners[1]?.airUsed ?? false),
+      enteringAt, leavingAt,
       ...history,
       arrival,
       seed,
@@ -990,15 +1131,29 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       const previousTime = changed ? 0 : time
       time = data[k++]
-      lives = clamp(data[k++], 0, maxLives)
+      runners[0].lives = clamp(data[k++], 0, maxLives)
+      const extra = meta - levelCount - 5
+      if (pair) runners[1].lives = clamp(data[extra], 0, maxLives)
+      enteringAt = data[extra + 3]
+      leavingAt = data[extra + 4]
       if (data[k] > score) sound(670, 1190, 0.15)
       score = data[k++]
       paused = !!data[k++]
       ended = ['Try again', '', 'Finish!'][data[k++] + 1] ?? ''
       record = clamp(Math.floor(data[k++]), 0, campaignDistance)
       for (const p of runners) {
+        const lastY = p.pos.y
         p.pos.x = data[k++]
         p.pos.y = data[k++]
+        // Replay the short burst once per charge on the guest too. The
+        // existing position and charge fields also distinguish a dive from a glide.
+        const used = !!data[extra + 1 + p.seat]
+        const elapsed = Math.max(0, time - previousTime)
+        p.dash = !used || route.biome !== 5 ? 0 :
+          !p.airUsed ? 0.31 : Math.max(0, p.dash - elapsed)
+        p.diving = used && route.biome === 4 && !entering &&
+          (p.diving || (elapsed > 0 && lastY - p.pos.y > 4 * elapsed))
+        p.airUsed = used
         p.safe = data[k++]
         if (p.grounded && !data[k]) {
           const vent =
@@ -1013,6 +1168,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         p.grounded = !!data[k++]
         p.stride = data[k++]
         p.yaw = data[k++]
+        if (Math.abs(p.yaw) > 0.06) p.facing = Math.sign(p.yaw)
         p.size = data[k++]
         p.left = !!data[k++]
         p.right = !!data[k++]
@@ -1034,6 +1190,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (entering) finish(showMeadow(arrival))
       k = data.length - runners.length * 2
       for (const p of runners) p.feedback.react(data[k++], data[k++])
+      if (rescue.waiting) updateGate()
       runners.forEach(pose)
       scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, 0.04)

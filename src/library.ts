@@ -772,6 +772,38 @@ export function library(
       (id === 'allow-multiplayer' && focusSetting === 'multi')
     )
   }
+  // Share one profile badge between the browser and the in-world shelf.
+  const badge = byId('player-badge') as HTMLCanvasElement
+  function playerTab() {
+    const name = book.current.name
+    const action = room.live ? (room.role === 'host' ? 'Host' : 'Guest')
+      : __ITCH__ ? 'Players' : 'Play together'
+    byId('player-action').textContent = action
+    byId('players').setAttribute('aria-label', action + ' · ' + name +
+      (__ITCH__ ? ' · Profiles' : ' · Multiplayer and profiles'))
+    const b = badge.getContext('2d')!
+    b.clearRect(0, 0, badge.width, badge.height)
+    b.lineWidth = 7
+    b.strokeStyle = ink
+    function person(x: number, y: number, colour: string) {
+      b.fillStyle = colour
+      b.beginPath()
+      b.roundRect(x - 46, y + 39, 92, 50, [39, 39, 11, 11])
+      b.fill()
+      b.stroke()
+      b.beginPath()
+      b.arc(x, y, 31, 0, Math.PI * 2)
+      b.fill()
+      b.stroke()
+    }
+    if (!__ITCH__) person(127, 36, '#73eae2')
+    person(__ITCH__ ? 90 : 56, 57, '#ffe266')
+    b.fillStyle = ink
+    b.font = '700 49px Fredoka, sans-serif'
+    b.textBaseline = 'middle'
+    b.textAlign = 'center'
+    b.fillText(name, __ITCH__ ? 90 : 56, 57)
+  }
   function draw() {
     hits = []
     ctx.clearRect(0, 0, 1200, 900)
@@ -798,16 +830,12 @@ export function library(
         )
         hits.push({ x, y: 13, w: tabWidth, h: 104, action: () => category(alt) })
       }
-      pill(
-        470,
-        13,
-        260,
-        104,
-        social ? '#85edc1' : '#245589',
-        byId('players').textContent!,
-        40,
-        social ? ink : 'white',
-      )
+      pill(470, 13, 260, 104, social ? '#85edc1' : '#245589')
+      ctx.drawImage(badge, 485, 27, 90, 76)
+      const lines = byId('player-action').textContent!.split(' ')
+      ctx.fillStyle = social ? ink : 'white'
+      ctx.font = '700 38px Fredoka,sans-serif'
+      lines.forEach((line, i) => ctx.fillText(line, 644, 65 + (i - (lines.length - 1) / 2) * 39, 147))
       hits.push({ x: 470, y: 13, w: 260, h: 104, action: showPeople })
       if (!byId('settings').hidden) {
         pill(1087, 13, 100, 104, settings ? '#ffe266' : '#fffdf5', '⚙', 66)
@@ -993,9 +1021,7 @@ export function library(
     panel.visible = renderer.xr.isPresenting
     byId('regular').setAttribute('aria-pressed', String(!settings && !social && !other))
     byId('other').setAttribute('aria-pressed', String(!settings && !social && other))
-    byId('players').textContent = room.live
-      ? (room.role === 'host' ? 'Host · ' : 'Guest · ') + book.current.name
-      : 'Players · ' + book.current.name
+    playerTab()
     byId('players').setAttribute('aria-pressed', String(social))
     byId('social').hidden = !social
     album.panel.hidden = !cards
@@ -1058,7 +1084,7 @@ export function library(
     if (settings === 'options' && !renderer.xr.isPresenting) {
       const vr = document.createElement('button')
       vr.id = 'settings-vr'
-      vr.textContent = 'Enter VR'
+      vr.textContent = 'VR'
       vr.onclick = () => byId('vr').click()
       shelf.append(output, vr)
       if (focus === vr.id) vr.focus()

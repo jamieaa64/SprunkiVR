@@ -742,5 +742,5 @@ export function nightFigure(index: number) {
     }
     for (const move of motions) move(t, a, b)
   }
-  return { root, animate }
+  return { root, head, animate }
 }

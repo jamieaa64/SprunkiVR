@@ -26,6 +26,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     () => immersive || suspended || document.hidden,
     () => !!document.querySelector('#pad-guide[open]') || layout === 'rail' && !menu.open && !dialog,
     mouseMode,
+    () => !menu.open && games.mode === 'hop' && games.has('jump') && !document.querySelector('dialog[open]'),
   )
   const guide = padGuide({
     get enabled() { return deck.enabled },
@@ -51,7 +52,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     if (!menu.open && games.mode !== 'chess') games.resetInput()
     unlock()
     ui.draw('', false, false, false)
-    guide.show(games.mode, menu.open, layout, canLook, look, atFork())
+    guide.show(games.mode, menu.open, games.mode === 'hop' && !menu.open ? 'hop' : layout,
+      canLook, look, atFork())
   }
   const modeButton = document.createElement('button')
   modeButton.id = 'pointer-mode'
@@ -314,6 +316,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const train = (rail || city) && games.has('forward') && games.has('brake')
     const table = chess || city && !games.has('exit')
     const choices = panel || simon || games.gear || games.railMenu || games.has('continue') ||
+      hop && (games.has('jumpPads') || games.has('levels') || games.has('levelsBack')) ||
       chess && !games.has('settings')
     const depot = rail && games.has('kind0')
     const next = panel ? 'menu' : games.counter ? 'counter' : choices ? mode + '-menu' : mode
@@ -404,6 +407,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
       else if (chess) games.chessKey('Escape')
       else if (city) games.command(games.has('exit') ? 'exit' : 'build')
       else if (gallery) click(document.querySelector('.says-history:not([hidden])') ? 'says-back' : 'says-play')
+      else if (hop && games.has('levelsBack')) click('tool-levelsBack')
       else if (hop && games.has('pause')) click('tool-pause')
       else if (blaster && !games.gear) click('tool-start')
       else click('games')
@@ -445,7 +449,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
         if (press(10)) view.reset()
       } else {
         motion.x = hop && arrowsX ? arrowsX : x
-        motion.z = z
+        motion.z = hop && arrowsY ? arrowsY : z
         motion.fire = blaster && down(2)
       }
       if (table) {
@@ -481,6 +485,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     if (tapMenu && mapped && locked()) return unlock()
     if (tapMenu && heldBy === undefined) {
       if (rail && !games.counter && !train) games.command('options')
+      else if (hop && games.has('levelsBack')) click('tool-levelsBack')
       else if (hop && games.has('pause')) click('tool-pause')
       else if (blaster && games.has('start')) click('tool-start')
       else settings()

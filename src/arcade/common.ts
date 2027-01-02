@@ -14,7 +14,7 @@ export type Player = Hero | Star
 export type { Hero }
 export type Button = [id: string, title: string, selected?: boolean]
 export type Input = { x: number; z: number; jump: boolean; fire: boolean }
-export type RoundResult = { won: boolean; summary: string }
+export type RoundResult = { won: boolean; summary: string; symbols?: string }
 // Limit large corrections to the local model between renders. Confirmed
 // physics never reads this pose. Discard it on a pause, respawn or warp.
 export function movementLead() {
@@ -103,7 +103,7 @@ export interface Game {
   ) => { eye: T.Vector3; look: T.Vector3; fov: number; ride?: boolean; train?: boolean }
 }
 export const playSettings: Button[] = [
-  ['output', 'Audio output'], ['vr', 'Enter VR'], ['games', 'Back to games'],
+  ['output', 'Audio output'], ['vr', 'VR'], ['games', 'Back to games'],
 ]
 
 export type Parts = {

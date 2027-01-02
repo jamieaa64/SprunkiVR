@@ -25,8 +25,9 @@ try {
     const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun, magnet } =
       await import('/src/arcade/hop-course.mjs')
     const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
+    const { paintCard, cardWidth, cardHeight } = await import('/src/arcade/round-card.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
-    const { halfWidth, heroHeight } = await import('/src/arcade/hop-terrain.mjs')
+    const { halfWidth, heroHeight, metroHit, metroX } = await import('/src/arcade/hop-terrain.mjs')
     const { validBoard } = await import('/tests/board-state.mjs')
     const { resources, gameCast, preparePacks } = await import('/src/characters/resources.ts')
     await preparePacks(7)
@@ -83,7 +84,7 @@ try {
       // Any change to the real board will diverge from the untouched peer.
       const lead = boards[0].world.getObjectByName('Local movement')
       boards[0].predict(0, Array(6).fill({ x: 1, z: 0, jump: true }))
-      if (tick === 1 && !lead.position.length()) throw Error('No predicted movement')
+      if (tick === 88 && !lead.position.length()) throw Error('No predicted movement')
       boards[0].predict(0, [b])
       boards[0].predict(0, [])
       if (lead.position.length()) throw Error('Stale prediction')
@@ -173,7 +174,7 @@ try {
       const restored = await prepareHop(opening, 7, 'J', () => true)
       if (restored.pack.cards.some(c => c.pack === 'oc-deluxe')) throw Error('Restored an OC in Jump')
       const crowd = restored.game.world.getObjectByName('Rescued friends')
-      if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length !== 91)
+      if (!crowd?.parent.visible || crowd.children.filter(c => c.visible).length < 91)
         throw Error('Incomplete saved reunion')
       if (JSON.stringify(run) !== snapshot) throw Error('Opening changed saved progress')
       restored.game.close()
@@ -215,6 +216,38 @@ try {
     for (const game of [solo, host, guest])
       check(game.world.getObjectByName("E's T-rex"), 'E has a companion')
     check(solo.status().includes('♥ 10'), 'initial lives')
+    check(metroHit(6, 22, 1) && !metroHit(6, 22, 0) && !metroHit(6, 22, 2.3) &&
+      !metroHit(6, 20, 1) && metroX(16) === 22, 'Metro crosses the middle lane only')
+    // A brief tap in the opening must work even if released before the runner appears.
+    const early = make()
+    early.action('jump')
+    for (let i = 0; i < 81; i++) early.update(dt, control(1))
+    check(early.pack()[6] > 0.3 && early.pack()[7] > 0.8, 'opening tap jumps in held direction')
+    early.close()
+    // Hold A, override it with D and release D. Check each step including
+    // the very first tick of a reversal and the tick the runner lands.
+    for (const hz of [30, 60, 120]) {
+      const groundPath = []
+      for (const jumpAt of [-1, 0, 1, 2]) {
+        let frame = 0
+        const game = make()
+        const tick = 1 / hz
+        for (let i = 0; i < hz * 1.25; i++) game.update(tick, control())
+        for (let leg = 0; leg < 9; leg++) {
+          const dir = leg % 2 ? 1 : -1
+          for (let i = 0; i < hz * 0.2; i++) {
+            const x = game.pack()[6]
+            game.update(tick, control(dir, leg === jumpAt && i === 0))
+            const dx = game.pack()[6] - x
+            check(dx * dir > 0, 'reversal ' + [hz, jumpAt, leg, i, dx])
+            if (jumpAt === -1) groundPath.push(dx)
+            else check(dx === groundPath[frame++], 'jump changed horizontal motion')
+          }
+        }
+        check(game.pack()[9], 'reversals continued through landing')
+        game.close()
+      }
+    }
     const runIntoPatrol = (game, pair) => {
       const f = game.pack()
       game.update(
@@ -226,12 +259,32 @@ try {
         pair ? control() : undefined,
       )
     }
+    const actor = solo.world.getObjectByName('Glider').parent
+    check(!actor.visible, 'a new solo game starts without a runner')
+    for (let i = 0; i < 20; i++) solo.update(dt, control())
+    check(!actor.visible, 'portal opens before the runner appears')
+    shot('opening-gate')
+    for (let i = 0; i < 24; i++) solo.update(dt, control())
+    check(actor.visible && actor.position.x < -0.25 && actor.position.y > 0.65, 'jump out of opening portal')
+    shot('opening-jump')
+    for (let i = 0; i < 32; i++) solo.update(dt, control())
+    check(actor.visible && actor.position.x === 0 && actor.position.y < 0.1, 'land at spawn')
     for (let i = 0; i < 120; i++) solo.update(dt, control(1))
     check(
       solo.pack()[1] === 10 && Math.abs(solo.pack()[6] - 4 + halfWidth) < 0.001,
       'blocked at first crate',
     )
     shot('training-block')
+    const crate = solo.world.getObjectByName('Jump crate')
+    let compressed = false
+    for (let i = 0; i < 90; i++) {
+      solo.update(dt, control(i < 20 ? 1 : 0, i === 0))
+      if (crate.scale.y < 0.9) {
+        compressed = true
+        shot('crate-impact')
+      }
+    }
+    check(compressed && Math.abs(crate.scale.y - 1) < 0.01, 'crate springs back')
     solo.action('again')
     for (let i = 0; i < 3000 && !solo.status().startsWith('Try again'); i++)
       runIntoPatrol(solo, false)
@@ -272,7 +325,14 @@ try {
             ? link.end - 1.1
             : edges[step] - 0.29
       const near = (target) => Math.max(-1, Math.min(1, (target - x) * 5))
-      if (step < 0) return control(near(goal))
+      if (step < 0) {
+        if (frame.at(pair ? -6 : -4) % 2 === 0 && frame[offset + 1] < 0) {
+          const sinceHit = frame[0] - frame[offset + 51]
+          if (sinceHit < 2.05) return control(near(43.05))
+          return control(near(42.06), grounded)
+        }
+        return control(near(goal))
+      }
       const id = targets[step]
       const mob = id >= 0 && frame[offset + 2 + id * 8] === -1 ? id : -1
       if (mob === 6 && x >= 38.25 && grounded) launched[seat] = 8
@@ -315,6 +375,34 @@ try {
     // E on a narrow guest display. J's steps should continue for the
     // frames between packets, and the pet should follow E's visible lead.
     const phone = make('guest', 'sprunki', 12883, undefined, 'J')
+    function landPair(game) {
+      for (let i = 0; i < 96; i++) {
+        game.update(dt, control(), control())
+        game.camera(0.46, false, dt)
+      }
+    }
+    landPair(phone)
+    // Arrive alone and go back for the second runner. The game must not
+    // pin the leader at the gate or count someone who already walked away.
+    const waiting = make('host', 'sprunki', 12883, undefined, 'J')
+    landPair(waiting)
+    waiting.apply(waiting.pack().with(6, 38.85).with(7, 1.62))
+    const lights = waiting.world.getObjectByName('Team gate')
+    const observer = make('guest', 'sprunki', 12883, undefined, 'J')
+    const ticks = (gate = lights) => gate.children.map(badge => badge.children.at(-1).visible)
+    const otherGate = observer.world.getObjectByName('Team gate')
+    waiting.update(dt, control(), control())
+    check(lights.visible && ticks()[0] && !ticks()[1], 'only the first runner reached the gate')
+    observer.apply(waiting.pack())
+    check(otherGate.visible && ticks(otherGate)[0] && !ticks(otherGate)[1], 'guest sees host at gate')
+    shot('one-at-gate', waiting)
+    for (let i = 0; i < 22; i++) waiting.update(dt, control(-1, i === 0), control())
+    check(waiting.pack()[6] < 38 && waiting.pack()[7] > 2 && !ticks().some(Boolean) &&
+      waiting.pack()[110] === -1, 'jump back for a friend without starting the shield')
+    observer.apply(waiting.pack())
+    check(!ticks(otherGate).some(Boolean), 'guest sees host leave the gate')
+    observer.close()
+    waiting.close()
     const j = phone.world.getObjectByName('Local movement')
     const rex = phone.world.getObjectByName("E's T-rex")
     const x = () => j.position.x + j.children[0].position.x
@@ -340,6 +428,7 @@ try {
     // A guest sees magnet flight before confirmation, including rollback and
     // the transition to a confirmed catch without a restart or double award.
     const pickup = make('guest', 'sprunki', 12883)
+    landPair(pickup)
     const initial = pickup.pack()
     initial[6] = -2
     initial[109] = magnet
@@ -452,12 +541,13 @@ try {
         bad[109] = 4
         check(!valid(bad), 'spent an uncollected shield')
         bad[109] = impact[109]
-        bad[bad.length - 4] = Cue.HealTwo + 1
+        bad[bad.length - 4] = Cue.ShieldFall + 1
         check(!valid(bad), 'unknown damage cue')
         bad[bad.length - 4] = impact.at(-4)
         bad[bad.length - 3] = impact[0] + 1
         check(!valid(bad), 'future damage cue')
         guest.apply(impact)
+        check(guest.status().includes('♥ 10') && impact[113] === 10, 'guest lost a heart on host hit')
         check(guest.pack().at(-4) === impact.at(-4) && guest.pack()[1] === 9, 'guest sees hit')
       }
       for (let i = 0; i < 10; i++) step(control(1, true))
@@ -470,16 +560,33 @@ try {
       for (let i = 0; i < 12; i++) step()
       if (!pair) shot('hop-recoil')
       check(game.pack()[1] === 9 && game.pack()[6] === impact[6], 'one hit while recoiling')
-      for (let i = 0; i < 35; i++) step()
+      for (let i = 0; i < 34; i++) step()
+      check(game.pack()[6] > 0 && game.pack()[6] < impact[6] &&
+        game.world.getObjectByName('Return wings').visible, 'flight back to flag')
+      if (!pair) shot('hop-flight')
+      for (let i = 0; i < 44; i++) step()
       check(game.pack()[1] === 9 && game.pack()[6] <= 0 && game.pack()[8] > 0, 'protected respawn')
       if (!pair) shot('hop-return')
       for (let i = 0; i < 90; i++) step()
-      if (!pair) shot('hop-sad')
+      if (!pair) {
+        const model = game.world.getObjectByName('Glider').parent
+        const afterReturn = game.pack()
+        game.apply(afterReturn.with(1, 5))
+        check(!model.rotation.x, 'happy at half health')
+        game.apply(afterReturn.with(1, 4))
+        check(model.rotation.x > 0, 'sad below half')
+        shot('hop-sad')
+        const healed = afterReturn.with(1, 4).with(-2, Cue.HealTwo).with(-1, afterReturn[0])
+        game.apply(healed)
+        check(!model.rotation.x, 'happy after healing below half')
+        game.apply(healed.with(0, healed[0] + 2))
+        check(model.rotation.x > 0, 'sad again after healing')
+      }
       game.action('again')
     }
     checkHit(solo, false)
     checkHit(host, true)
-    // Leave room for an extra heart to expose duplicate rewards in co-op.
+    // Start both runners below full health to check each flag award.
     function checkHealing(game, pair, start) {
       launched.fill(-1)
       const healed = Math.min(10, start + 2)
@@ -487,6 +594,7 @@ try {
       for (let i = 0; i < 1000 && game.pack()[1] > start; i++) runIntoPatrol(game, pair)
       check(game.pack()[1] === start, 'missing hearts ' + game.pack().slice(0, 12))
       for (let i = 0; i < 120; i++) game.update(dt, control(), pair ? control() : undefined)
+      if (pair) game.apply(game.pack().with(113, start))
       const flag = route(game.pack(), pair).flags[0].x
       for (let i = 0; i < 1900; i++) {
         const frame = game.pack()
@@ -501,9 +609,9 @@ try {
           if (pair) {
             check(validBoard(f), 'valid heal')
             guest.apply(f)
-            check(guest.pack()[1] === healed, 'guest sees shared lives')
+            check(guest.status().includes('♥ ' + healed), 'guest sees own lives')
             const cues = [guest.pack().at(-4), guest.pack().at(-2)]
-            check(cues.includes(cue) && cues.includes(Cue.Flag), 'only one shared heal cue')
+            check(cues.every(value => value === cue), 'each runner heals once')
           } else {
             check(f.at(-2) === cue, 'badge shows actual hearts gained')
             check(profiles().current.run[4] === healed, 'saved healed lives')
@@ -515,7 +623,7 @@ try {
             const nearPatrol = terrain(f, false)[4][0] + 0.75
             for (let k = 0; k < 640 && game.pack()[1] === healed; k++)
               game.update(dt, control(Math.min(1, (nearPatrol - game.pack()[6]) * 5)))
-            for (let k = 0; k < 60; k++) game.update(dt, control())
+            for (let k = 0; k < 100; k++) game.update(dt, control())
             check(
               game.pack()[1] === healed - 1 && Math.abs(game.pack()[6] - flag) < 0.01,
               'return to flag without a second bonus ' +
@@ -556,11 +664,14 @@ try {
       }
     }
     function play(game, pair) {
+      let sawRunaway = false, sawRejection = false, sawDeparture = false, sawBooster = false
       launched.fill(-1)
       const size = game.pack().length
       const healthIndex = 6 + (pair ? 18 : 9) + 27
       const states = new Set()
       let current = 1
+      let introLives, introNotes
+      const demonstrations = new Set()
       const attacks = new Set()
       const stops = new Set()
       const crowd = (game) =>
@@ -571,6 +682,7 @@ try {
           .sort()
           .join(',')
       const firstSeed = game.pack().at(pair ? -7 : -5)
+      let partyStart
       let pauseTest = false,
         jumped = false,
         landed = false
@@ -579,6 +691,68 @@ try {
         const level = frame.at(pair ? -6 : -4)
         const charge = frame[healthIndex + 59]
         const arrival = frame.at(pair ? -8 : -6)
+        if ((game === solo || pair) && arrival < 0 && [7, 9, 11].includes(level) && frame[0] < 7.58) {
+          const t = frame[0]
+          const at = seconds => t >= seconds && t < seconds + dt
+          const photo = name => shot((pair ? 'duo-' : '') + name + '-' + level, game)
+          if (t < 1) {
+            introLives = frame[1]
+            introNotes = frame[2]
+          }
+          check(frame[9] && frame[7] === 0 && frame[1] === introLives && frame[2] === introNotes,
+            'demonstration keeps the runner safe and grounded ' + level)
+          if (at(0.32)) {
+            check(game.world.getObjectByName('New equipment').visible, 'gear waits beside portal')
+            photo('arrival')
+          }
+          if (at(1.55)) {
+            const items = game.world.getObjectsByProperty('name', 'New equipment')
+            check(items.length === (pair ? 2 : 1) && items.every(item => item.visible), 'one set per runner')
+            if (level === 7) {
+              const pairs = game.world.getObjectsByProperty('name', 'Boots on the ground')
+              check(pairs.every(p => p.visible && p.children.length === 2 &&
+                p.getWorldPosition(new T.Vector3()).y === 0), 'two boots on the ground per player')
+            }
+            photo('find')
+            if (!pair) shot('phone-' + level, game, 9 / 19)
+          }
+          if (at(3.02) && level === 7) {
+            const shoes = game.world.getObjectsByProperty('name', 'Jump boot')
+            check(shoes.filter(s => s.visible).length === (pair ? 2 : 1), 'step into one boot first')
+            photo('step')
+          }
+          if (at(3.55)) {
+            check(game.world.getObjectByName('Equipment stars').visible &&
+              !game.world.getObjectByName('New equipment').visible, 'equip ' + level)
+            photo('equip')
+          }
+          if (at(4.46)) {
+            check(game.world.getObjectByName('Glider').parent.position.y > 1, 'first jump')
+            if (level === 7) check(game.world.getObjectByName('Boot glow').visible, 'first jump keeps charge')
+            photo('jump')
+          }
+          if (at(4.93)) {
+            const wings = game.world.getObjectByName('Glider')
+            if (level === 7) check(!game.world.getObjectByName('Boot glow').visible &&
+              game.world.getObjectByName('Jump ripple').visible && wings.parent.position.y > 1.55, 'second jump')
+            if (level === 9) check(wings.visible && wings.scale.x === 1, 'demo wings')
+            if (level === 11) check(game.world.getObjectByName('Booster exhaust').visible &&
+              wings.parent.position.x > (pair ? 0.4 : 0.95), 'forward boost')
+            demonstrations.add(level)
+            photo('demo')
+          }
+          if (at(5.36)) photo('peak')
+          if (at(5.94) && level === 9) {
+            const wings = game.world.getObjectByName('Glider')
+            check(wings.scale.x < 0.7 && game.world.getObjectByName('Dive streaks').visible, 'demo drop')
+            photo('dive')
+          }
+          if (at(6.5)) {
+            check(game.world.getObjectByName('Glider').parent.position.y > 0.08 &&
+              game.world.getObjectByName('Equipment stars').visible, 'victory hop')
+            photo('cheer')
+          }
+        }
         if (level !== current) {
           check(
             level === current + 1 && frame.at(pair ? -7 : -5) === firstSeed,
@@ -603,6 +777,10 @@ try {
           if (!pair && frame[0] - charge > 1.25) shot('rescue-charge')
         }
         const x = frame[6]
+        if (level === 13 && game === solo) {
+          if (game.world.getObjectByName('Metro warning').visible) shot('metro-warning')
+          if (Math.abs(metroX(frame[0]) - x - 3) < 0.16) shot('metro')
+        }
         const stage = frame[healthIndex]
         const escape = frame[healthIndex + 1]
         if (game === mixed && scheduled.size) {
@@ -613,6 +791,37 @@ try {
           work({ didTimeout: true })
           check(before.equals(note.position), 'idle scenery moved a live note')
           check(game.pack().every((v, i) => v === frame[i]), 'idle scenery changed room state')
+        }
+        if (level === 2 && !stage && escape < 0) {
+          const boss = game.world.getObjectsByProperty('name', 'Jump patrol 6').find(m => m.visible)
+          const portal = game.world.getObjectByName('Boss portal')
+          if (boss && boss.position.x > 42.4 && portal.visible) {
+            sawRunaway = true
+            if (game === solo) shot('runaway', game)
+          }
+          if (Math.abs(portal.position.x - 43.64) > 0.04) {
+            check(game.world.getObjectByName('Phase 2 cage').visible, 'portal refused early entry')
+            sawRejection = true
+          }
+        }
+        if (level === 2 && !stage && escape < 0 && frame[0] - frame[healthIndex + 51] > 1.5) {
+          check(game.world.getObjectByName('Phase 2 cage').visible, 'friends must be released')
+          if (!pair) shot('cage')
+        }
+        if (level === 2 && escape >= 0 && !pair) {
+          check(!game.world.getObjectByName('Phase 2 cage').visible, 'cage opened')
+          if (frame[0] - escape > 0.22 && frame[0] - escape < 0.3) {
+            check(game.world.getObjectByName('Cage burst').visible, 'cage splits apart')
+            shot('cage-burst', game)
+          }
+          if (frame[0] - escape > 1)
+            check(!game.world.getObjectByName('Cage burst').visible, 'cage clears before exit')
+          if (frame[0] - escape > 0.83) shot('dance')
+          const actor = game.world.getObjectByName('Glider').parent
+          if (arrival < 0 && actor.visible && actor.scale.x < 0.72) {
+            sawDeparture = true
+            if (game === solo) shot('follow-friends', game)
+          }
         }
         if (!stage) {
           const owner = frame[healthIndex + 50]
@@ -627,6 +836,15 @@ try {
             'valid rescue data',
           )
           guest.apply(frame)
+          if (arrival < 0 && level === 7 && frame[0] >= 1.6 && frame[0] < 1.6 + dt) {
+            const pairs = guest.world.getObjectsByProperty('name', 'New equipment')
+            check(pairs.length === 2 && pairs.every(p => p.visible), 'guest sees two sets of gear')
+          }
+          if (level === 11 && !sawBooster && frame[115]) {
+            const jets = guest.world.getObjectsByProperty('name', 'Booster exhaust')
+            check(jets[1].visible, 'guest sees their own booster fire')
+            sawBooster = true
+          }
           const peer = guest.pack()
           if (!sawSharedFlight && frame[109] & 1) {
             for (let i = 0; i < 27; i++) {
@@ -652,7 +870,8 @@ try {
           if (!stops.has(level)) {
             stops.add(level)
             check(level % 2 === 0 && game.status().includes('Friends Meadow'), 'only after Act 2')
-            check(crowd(game).length === (13 * level) / 2, 'all friends gathered')
+            check(level === levelCount ? crowd(game).length >= 91 : crowd(game).length === (13 * level) / 2,
+              'all friends gathered')
             check(!names(game).match(/Mr Black|Meteor/), 'villain never visits')
             if (pair) {
               check(names(guest) === names(game), 'same visitors')
@@ -667,8 +886,16 @@ try {
               check(names(replay) === names(game), 'restored guests')
               replay.action('continue')
               replay.update(dt, control(0, true))
-              check(replay.pack()[7] > 0, 'can jump after reload')
+              for (let i = 0; i < 78; i++) replay.update(dt, control())
+              check(replay.pack()[7] > 0, 'tap during the restored portal jumps on landing')
+              replay.close()
             }
+          }
+          if (level === levelCount && !pair) {
+            const star = game.world.getObjectByName('Dancing star')
+            partyStart ??= star.position.x
+            if (age > 1.82 && age < 1.86)
+              check(Math.abs(star.position.x - partyStart) > 0.1 && frame[7] > 1, 'playable victory party')
           }
           if (age < 0.5) check(x < 1.5, 'release right before walking')
           if (age > 2.55 && game === solo) {
@@ -676,10 +903,11 @@ try {
             if (level === 2) shot('reunion-phone', game, 9 / 19)
           }
           if (age > 4.6 && age < 4.8 && pair)
-            check(game.status().includes('Wait for friend'), 'wait at gate')
+            check(!game.status().includes('Wait') && game.world.getObjectByName('Team gate').visible,
+              'show both seats at gate')
           game.update(
             dt,
-            control(age < 0.5 || age > 2.65 ? 1 : 0),
+            control(age < 0.5 || age > 2.65 ? 1 : 0, level === levelCount && age > 1.5 && age < 1.6),
             pair ? control(age > 5 ? 1 : 0) : undefined,
           )
           continue
@@ -732,9 +960,21 @@ try {
         game.status().includes('All 91 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
+      check(sawRunaway && sawRejection && (pair || sawDeparture),
+        'boss exit, rejected portal, automatic departure ' + [sawRunaway, sawRejection, sawDeparture])
+      if (game === solo || pair) check(demonstrations.size === 3, 'all three introductions')
       check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
+      check(game.result().symbols.includes('♫') && !/[a-z]/i.test(game.result().symbols), 'symbol score')
       check(game.result()?.won && game.result().summary.includes('91 of 91 freed'), 'win summary')
+      if (preview && game === solo) {
+        const card = document.createElement('canvas')
+        card.width = cardWidth
+        card.height = cardHeight
+        paintCard(card, game.result())
+        shots['finish-card'] = card.toDataURL('image/png').split(',')[1]
+      }
+      if (pair) check(sawBooster, 'guest dash exercised')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
       check(
         game.best() === campaignDistance && states.size === levelCount * 3.5 && pauseTest,
@@ -815,7 +1055,7 @@ try {
     shot('training-hollow', practice)
     for (let i = 0; i < 70; i++) run(1, i === 0)
     check(
-      practice.pack()[7] === pit.base && practice.status().includes('Jump left'),
+      practice.pack()[7] === pit.base && !practice.status().includes('Jump left'),
       'cannot tunnel through far wall',
     )
     for (let i = 0; i < 60; i++) run(-1, i === 0)
@@ -844,7 +1084,7 @@ try {
       check(faces.length === 1, 'one visible bank face at depth ' + depth)
     }
     for (let i = 0; i < 150; i++) valley.update(dt, control(1))
-    check(valley.status().includes('Jump left') && valley.pack()[1] === 6, 'second meadow hollow')
+    check(!valley.status().includes('Jump left') && valley.pack()[1] === 6, 'second meadow hollow')
     shot('training-valley', valley)
     // A repeatable first flag on the quiet island, with two followers.
     check(profiles().saveHop([1, 7, 5, 1, 6, 22, 17, 3, 3, 0]), 'save fork')
@@ -878,6 +1118,14 @@ try {
     shot('high-route', fork)
     for (let i = 0; i < 330 && fork.status().includes('Shield'); i++) fork.update(dt, control(1))
     check(!fork.status().includes('Shield') && fork.pack()[1] === 6, 'shield absorbs one loss')
+    const pop = fork.world.getObjectByName('Bubble pop')
+    check(pop.visible, 'shield bursts on impact')
+    const contact = pop.position.clone()
+    for (let i = 0; i < 7; i++) fork.update(dt, control(1))
+    check(pop.visible && pop.position.equals(contact) && pop.children[0].scale.x > 1, 'pop spreads at impact')
+    shot('bubble-pop', fork)
+    for (let i = 0; i < 22; i++) fork.update(dt, control(1))
+    check(!pop.visible, 'bubble spray clears')
     // Jump from the same rest island using each world's inputs. The high
     // cloud gap cannot be crossed from its centre with a normal jump.
     for (const [seed, level] of [
@@ -920,6 +1168,131 @@ try {
       }
       check(game.status().includes('Shield'), 'reached upper reward')
     }
+    // Use the same second press with all three items. The first jump
+    // leaves the charge intact and landing recharges the equipment.
+    for (const level of [7, 9, 11]) {
+      check(profiles().saveHop([2, 7, level, 1, 6, 2, 0, 3, 3, 0, ...Array(levelCount).fill(0)]), 'gear checkpoint')
+      const game = make()
+      game.action('continue')
+      const lamp = game.world.getObjectByName(level === 7 ? 'Boot glow' : 'Booster ready')
+      const glider = game.world.getObjectByName('Glider')
+      const plume = game.world.getObjectByName('Booster exhaust')
+      for (let i = 0; i < 26; i++) game.update(dt, control(0, i === 0))
+      shot('charged-' + level, game)
+      check(lamp.visible && !plume.visible, 'charged on first jump')
+      for (let i = 0; i < 6; i++) game.update(dt, control(level === 11 ? 1 : 0, i === 0))
+      shot('gear-' + level, game)
+      if (level === 9) {
+        check(glider.visible && glider.scale.x === 1, 'glider opens')
+        const height = game.pack()[7]
+        const wing = glider.getObjectByName('Left sky wing')
+        const flap = wing.rotation.z
+        game.update(dt, control())
+        check(wing.rotation.z !== flap, 'wings flap while gliding')
+        for (let i = 0; i < 6; i++) game.update(dt, { ...control(), z: 1 })
+        check(game.world.getObjectByName('Dive streaks').visible && Math.abs(wing.rotation.y) > 0.5 && Math.abs(wing.rotation.z) > 0.75, 'wings fold')
+        shot('sky-dive', game)
+        check(game.pack()[7] < height - 0.7 && glider.scale.x < 1, 'fast descent')
+      } else check(!lamp.visible && plume.visible === (level === 11), 'gear spent')
+      for (let i = 0; i < 95; i++) game.update(dt, control())
+      check(game.pack()[9] && lamp.visible && !plume.visible, 'gear recharged')
+      game.close()
+    }
+    // Starting a jump at the last Sky flag must leave time for the second press,
+    // including on the approach to the boss before its shield breaks.
+    for (const level of [9, 10]) {
+      check(profiles().saveHop([2, 42, level, 3, 6, 0, 0, 0, 3, 0, ...Array(levelCount).fill(0)]), 'sky flag')
+      const game = make()
+      game.action('continue')
+      const glider = game.world.getObjectByName('Glider')
+      for (let i = 0; i < 38; i++) game.update(dt, control(0, i === 0 || i === 24))
+      check(glider.visible && glider.scale.x === 1 && game.pack()[7] > 3.1,
+        'glide over the final platform before the shield scene in act ' + level)
+      shot('last-sky-' + level, game)
+      const y = game.pack()[7]
+      game.action('dive')
+      for (let i = 0; i < 6; i++) game.update(dt, control())
+      check(game.pack()[7] < y - 0.7, 'touch dive on the final platform')
+      for (let i = 0; i < 235; i++) game.update(dt, control())
+      check(!game.world.getObjectByName('Rescue shield').visible, 'shield breaks once on the ground')
+      game.close()
+    }
+    // Even a player who missed every patrol sees the three shield helpers
+    // get captured and released. Never add these visitors to the rescue total.
+    {
+      const book = profiles()
+      check(book.saveHop([1, 7, 5, 1, 6, 22, 17, 3, 3, 0]), 'campaign before practice')
+      const saved = JSON.stringify(book.current.run)
+      const game = hop({ pack: resources('sprunki'), book: { ...book,
+        saveHop() { throw Error('practice tried to save over the campaign') },
+        collect() { throw Error('practice tried to award a card') },
+      }, room: { live: false }, sound() {} }, 'J')
+      const skip = () => ['levels', 'world0', 'boss2'].forEach(key => game.action(key))
+      skip()
+      check(game.pack().at(-4) === 5, 'cannot skip while cheats are off')
+      document.body.classList.add('dev-unlocked')
+      const shared = make('host', 'sprunki', 7)
+      shared.action('pause')
+      for (const key of ['levels', 'world0', 'boss2']) shared.action(key)
+      check(!shared.controls().some(([id]) => id === 'levels') && shared.pack().at(-6) === 1,
+        'room cannot teleport')
+      shared.close()
+      check(game.controls().some(([id]) => id === 'levels'), 'practice from Continue')
+      skip()
+      check(game.pack().at(-4) === 2 && game.pack()[6] > 38, 'Act 2 boss shortcut')
+      let captured = false, danced = false
+      for (let i = 0; i < 1500 && !game.status().includes('Friends Meadow'); i++) {
+        const f = game.pack()
+        const drive = x => Math.max(-1, Math.min(1, (x - f[6]) * 5))
+        game.update(dt, f[42] ? control(drive(f[101] < 0 ? 38.65 : f[94]), !!f[9]) : guide(f, 0, false))
+        const cage = game.world.getObjectByName('Phase 2 cage')
+        if (!captured && cage.visible && f[0] - f[101] > 3.3) {
+          const guests = [0, 13, 17].map(slot => game.world.getObjectByName('Shield helper ' + slot))
+          check(guests.every(g => g.visible && !g.children[0].visible && g.children[1].visible),
+            'shield helpers turn to Phase 2')
+          shot('guests-captured', game)
+          captured = true
+        }
+        if (!danced && f[43] >= 0 && f[0] - f[43] > 0.8) {
+          const first = game.world.getObjectByName('Shield helper 0')
+          check(first.visible && first.children[0].visible && !cage.visible, 'helpers dance in Phase 1')
+          danced = true
+        }
+      }
+      check(captured && danced && game.status().includes('Friends Meadow  •  0 rescued'),
+        'no bonus credit for shield helpers ' + game.status() + game.pack().slice(0, 10))
+      check(game.best() === 0, 'no practice distance record')
+      game.action('pause')
+      for (const key of ['levels', 'world6', 'boss1']) game.action(key)
+      check(game.pack().at(-4) === 13 && game.pack()[6] > 38, 'Guardian from meadow')
+      game.action('again')
+      check(game.pack().at(-4) === 13 && game.pack()[6] > 38, 'replay practice fight')
+      game.close()
+      document.body.classList.remove('dev-unlocked')
+      check(JSON.stringify(profiles().current.run) === saved, 'practice preserved the original flag')
+    }
+    // The warning, sound and collision must agree in the running game.
+    // Use the same middle-height flag once standing still and once jumping.
+    for (const evade of [false, true]) {
+      const chimes = []
+      check(profiles().saveHop([2, 7, 13, 1, 6, 0, 0, 0, 63, 0, ...Array(levelCount).fill(0)]), 'Metro flag')
+      const game = make(undefined, 'sprunki', undefined, hz => chimes.push(hz))
+      game.action('continue')
+      const train = game.world.getObjectByName('Flying Metro')
+      const warning = game.world.getObjectByName('Metro warning')
+      let warned, jumped = false
+      for (let i = 0; i < 425; i++) {
+        const distance = train.position.x - game.pack()[6]
+        const jump = evade && !jumped && train.visible && distance < 4.6
+        jumped ||= jump
+        game.update(dt, control(0, jump))
+        if (warning.visible) warned ??= i
+        if (Math.abs(distance) < 0.13 && evade) shot('avoid-metro', game)
+      }
+      check(warned < 310 && chimes.includes(622) && chimes.includes(830), 'warning before train')
+      check(game.pack()[1] === (evade ? 6 : 5), 'jump clears the train, standing costs one heart')
+      game.close()
+    }
     // A cleared Act 2 gate must not retrigger the charge on reload.
     check(profiles().saveHop([1, 7, 6, 3, 6, 22, 17, 3, 127, 7]), 'save open portal')
     renderer.dispose()
@@ -940,7 +1313,7 @@ try {
     const game = open()
     if (!game.status().includes('Fossil Falls · Act 2')) throw Error('wrong act after reload')
     game.action('continue')
-    if (!game.status().includes('Enter portal') || game.status().includes('Shield'))
+    if (game.pack()[42] !== 0 || game.status().includes('Shield'))
       throw Error('wrong boss or shield after reload')
     for (let i = 0; i < 90; i++) game.update(1 / 60, { x: 1, jump: false })
     if (!game.status().includes('Through the portal'))

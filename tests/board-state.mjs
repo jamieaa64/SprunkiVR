@@ -10,7 +10,7 @@ const bit = (n) => n === 0 || n === 1
 
 function hopFrame(a) {
   // The rescue history has one mask per previous act.
-  const arrival = 111 + levelCount - 1
+  const arrival = 118 + levelCount - 1
   const level = a[arrival + 2]
   if (
     a.length !== arrival + 8 ||
@@ -22,7 +22,9 @@ function hopFrame(a) {
     !int(a[4], -1, 1) ||
     !int(a[5], 0, levelDistance * level) ||
     (a[110] !== -1 && !num(a[110], 0, a[0])) ||
-    !validHistory(a.slice(111, arrival), level, a[arrival + 3]) ||
+    !int(a[113], 0, 10) || !bit(a[114]) || !bit(a[115]) ||
+    [111, 112, 116, 117].some(i => a[i] !== -1 && !num(a[i], 0, a[0])) ||
+    !validHistory(a.slice(118, arrival), level, a[arrival + 3]) ||
     (a[arrival] !== -1 && (!num(a[arrival], 0, a[0]) || level % 2 || a[51] !== 0)) ||
     !int(a[arrival + 1], 1, maxSeed) ||
     (level % 2 === 0 && a[101] !== -1)
@@ -46,7 +48,7 @@ function hopFrame(a) {
   if (!int(a[51], 0, bossHearts(level)) || !num(a[52], -1, a[0])) return false
   // Seven followers, boosts, charge time, rescue history, meadow arrival, course seed, level, previous rescues, then reactions.
   for (let i = arrival + 4; i < a.length; i += 2) {
-    if (!int(a[i], 0, 6) || !num(a[i + 1], 0, a[0])) return false
+    if (!int(a[i], 0, 8) || !num(a[i + 1], 0, a[0])) return false
   }
   for (let i = 53; i < 109; i += 8) {
     if (!int(a[i], -1, 1) || !num(a[i + 1], -10, a[0])) return false

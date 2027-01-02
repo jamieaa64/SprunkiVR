@@ -99,6 +99,7 @@ try {
   await p.mouse.move(655, 410, { steps: 8 })
   await p.mouse.up()
   await status('Your turn')
+  await p.waitForFunction(() => document.querySelector('#city-zoom-fit').textContent === '1×')
   await click('city-zoom-toggle')
   await click('city-zoom-fit')
   await click('city-zoom-toggle')

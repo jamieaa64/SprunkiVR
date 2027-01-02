@@ -28,14 +28,22 @@ export function showControls(
     <div class="says-brand">Simon <em>Says!</em></div>
     <form autocomplete="off">
       <div class="says-line">
-        <label for="says-input"></label>
-        <input id="says-input" placeholder="Spell a word" autocorrect="off" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
+        <label for="says-input">Simon says</label>
+        <div class="says-entry">
+          <input id="says-input" autocorrect="off" enterkeyhint="go" maxlength="120" autocapitalize="off" spellcheck="false">
+          <span aria-hidden="true"></span>
+        </div>
         <button id="says-clear" type="button">Clear</button>
         <button id="says-go">Go!</button>
       </div>
       <output aria-live="polite"></output>
     </form>
     <div class="says-dev-bar">
+      <div class="says-options">
+        <button id="says-keyboard" aria-controls="says-keys">Keyboard</button>
+        <button id="says-examples" aria-expanded="false" aria-controls="says-ideas">Examples</button>
+        <div id="says-ideas" hidden></div>
+      </div>
       <button id="says-dev" aria-expanded="false" aria-controls="says-gallery" hidden>Cheats ▸</button>
       <button id="says-stop" hidden></button>
     </div>
@@ -135,6 +143,20 @@ export function showControls(
     if (!immersive && input.inputMode !== 'none') input.focus({ preventScroll: true })
   }
   const typing = spelling(panel, input, edited, go, () => immersive, signal)
+  const ideas = find('#says-ideas')
+  const examples = find('#says-examples')
+  const samples = ['Jump', 'Bunny', 'Pizza', 'Doctor', 'Wrap Presents']
+  function tryExample(text: string) {
+    input.value = text
+    go()
+  }
+  for (const [i, text] of samples.entries())
+    button(ideas, text, 'example-' + i, () => tryExample(text))
+  examples.onclick = () => {
+    ideas.hidden = !ideas.hidden
+    examples.setAttribute('aria-expanded', String(!ideas.hidden))
+  }
+  let vrExamples = false
   const openDev = find('#says-dev')
   const play = find('#says-play')
   const stop = find('#says-stop')
@@ -403,7 +425,7 @@ export function showControls(
       const recording = session.recording || session.recordingMisses
       const field = 1040 - (recording ? 324 : 0) - (unlocked ? 190 : 0)
       pill(
-        feedback || names[star] + '  •  ' + input.value.slice(-24) + '_',
+        feedback || (input.value ? 'Simon says  •  ' + input.value.slice(-24) + '_' : ''),
         20,
         18,
         field,
@@ -411,19 +433,30 @@ export function showControls(
         mint,
         'move',
       )
+      if (!feedback && !input.value) {
+        ctx.font = '700 35px Fredoka,sans-serif'
+        ctx.fillText('Simon says', 20 + field / 2, 43)
+        ctx.font = '600 28px Fredoka,sans-serif'
+        ctx.fillText(input.placeholder, 20 + field / 2, 83, field - 28)
+      }
       if (recording) pill('● Stop rec', field + 34, 18, 310, 92, '#ffc3e8', stopRecording)
       if (unlocked) pill('Cheats', 884, 18, 176, 92, yellow, () => setGallery(true))
       pill('✥  Move', 1074, 18, 346, 92, '#cec4ff', 'move')
-      ;['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
+      if (vrExamples) {
+        samples.forEach((text, i) =>
+          pill(text, 20 + (i % 3) * 470, 124 + Math.floor(i / 3) * 176, 458, 163, white, () => tryExample(text)))
+      } else ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, j) => {
         // Each row starts half a key farther right, matching the touch pads.
         const offset = 20 + j * 70.5
         for (const [i, k] of [...row].entries())
           pill(k, offset + 141 * i, 124 + j * 119, 130, 108, white, () => type(k.toLowerCase()))
       })
+      pill(vrExamples ? 'Keyboard' : 'Examples', vrExamples ? 960 : 1150, vrExamples ? 300 : 362,
+        vrExamples ? 458 : 270, vrExamples ? 163 : 108, mint, () => { vrExamples = !vrExamples; paint() })
       pill('Clear', 20, 483, 318, 121, '#ffc3e8', clear)
       pill('Space', 354, 483, 366, 121, white, () => type(' '))
       pill('Delete', 736, 483, 268, 121, white, () => type(''))
-      pill('Go!', 1020, 483, 400, 121, yellow, go)
+      pill('Enter', 1020, 483, 400, 121, yellow, go)
     }
     map.needsUpdate = true
   }
@@ -436,7 +469,10 @@ export function showControls(
   }
   function setGallery(on: boolean) {
     if (dev && !on) preview(null, star)
+    if (on && !dev) loop = true
     dev = on
+    vrExamples = false
+    find('.says-options').hidden = dev
     synonymPage = -1
     input.blur()
     search.blur()
@@ -459,7 +495,9 @@ export function showControls(
     } else {
       review.reset()
       panel.dataset.star = star
-      find('label').textContent = names[star]
+      input.placeholder = 'Type a word to tell ' + names[star] +
+        ' what to do, like Jump, doctor, pizza, bunny or wrap presents'
+      find('.says-entry span').textContent = input.placeholder
       if (!immersive && !document.body.classList.contains('deck-mode') && matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
     }
     paint()

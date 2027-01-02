@@ -1,5 +1,16 @@
 // The live status keeps the full run description for screen readers.
 export function jumpHud() {
+  const storage = (__ITCH__ ? 'sprunkivr.itch.' + __GAME__ + '.' : '') + 'sprunkivr.jump.controls'
+  const modes = ['Auto', 'On', 'Off']
+  let mode = 'Auto'
+  try {
+    const saved = localStorage.getItem(storage)
+    if (saved && modes.includes(saved)) mode = saved
+  } catch { /* Private browsing may block storage. */ }
+  function cycle() {
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length]
+    try { localStorage.setItem(storage, mode) } catch { /* Use for this visit. */ }
+  }
   const root = document.createElement('div')
   root.id = 'jump-hud'
   root.setAttribute('aria-hidden', 'true')
@@ -27,14 +38,20 @@ export function jumpHud() {
   const hint = document.createElement('small')
   root.append(hint)
   return {
+    get controls() { return mode },
+    cycle,
     draw(bar: HTMLElement, lives: number, saved: number, total: number, score: number, tip: string) {
       if (!root.isConnected) bar.append(root)
+      if (document.body.dataset.jumpPads !== mode) document.body.dataset.jumpPads = mode
       hearts(String(lives))
       friends(saved + '/' + total)
       notes(String(score))
       hint.textContent = tip
       return `♥ ${lives}    ☺ ${saved}/${total}    ♫ ${score}    ${tip}`.trim()
     },
-    close: () => root.remove(),
+    close() {
+      if (root.isConnected) delete document.body.dataset.jumpPads
+      root.remove()
+    },
   }
 }

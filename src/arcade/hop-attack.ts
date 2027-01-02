@@ -1,9 +1,9 @@
 import * as T from 'three'
+import { captureBeat } from './hop-cage'
 import { dayFigure } from '../characters/day'
 import { ball, bake, group, vec, type Parts } from './common'
 
 export const chargeTime = 3.45
-const change = 2.14
 // Let every rescued friend take a turn. A player who missed every patrol
 // still gets help and can finish, without being credited with extra rescues.
 export function bossAttack(world: T.Group, pack: Parts['pack']) {
@@ -30,20 +30,29 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
   })
   const stars = group(world)
   const slots = [0, 13, 17]
-  const teams = new Map<Parts['pack'], T.Group[]>()
-  let visitors: T.Group[] = []
+  type Visitor = {
+    slot: number
+    root: T.Group
+    day: T.Group
+    night?: ReturnType<typeof pack.performer>
+  }
+  const teams = new Map<Parts['pack'], Visitor[]>()
+  let visitors: Visitor[] = []
   function select(cast: Parts['pack']) {
-    for (const helper of visitors) helper.visible = false
+    for (const helper of visitors) helper.root.visible = false
     pack = cast
     visitors = teams.get(pack) ?? []
     teams.set(pack, visitors)
   }
   function addHelper() {
     if (visitors.length === slots.length) return false
-    const helper = pack.figure(slots[visitors.length])
-    helper.visible = false
-    visitors.push(helper)
-    world.add(helper)
+    const slot = slots[visitors.length]
+    const root = group(world)
+    root.name = 'Shield helper ' + slot
+    const day = pack.figure(slot)
+    root.visible = false
+    visitors.push({ slot, root, day })
+    root.add(day)
     return true
   }
   for (let i = 0; i < 12; i++) {
@@ -53,10 +62,10 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
   }
   bake(stars)
   const from = vec(37, 1.62, 0.35)
-  function dive(root: T.Group, start: T.Vector3, age: number, i: number, count: number, x: number) {
+  function dive(root: T.Group, start: T.Vector3, age: number, i: number, count: number, x: number, capture = false) {
     const delay = (i / Math.max(1, count - 1)) * 0.94
     const u = T.MathUtils.smoothstep(age - delay, 0, 1)
-    const out = T.MathUtils.smoothstep(age - delay, 1, 2.12)
+    const out = capture ? 0 : T.MathUtils.smoothstep(age - delay, 1, 2.12)
     const travel = u - out
     root.position.copy(start)
     root.position.x += (x - start.x) * travel
@@ -68,6 +77,7 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
     black,
     select,
     addHelper,
+    get visitors() { return visitors },
     dive,
     pose(age: number, count: number, x: number, main: boolean, health: number) {
       const active = age >= 0 && age < chargeTime
@@ -75,7 +85,7 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
       // top-hatted disguise when the player chose other packs.
       black.visible = main && pack.key !== 'sprunki'
       if (black.visible && !black.children.length) black.add(dayFigure('black').root)
-      shell.visible = health > 0 && age < change + 0.58
+      shell.visible = health > 0 && age < captureBeat + 0.58
       if (shell.visible) {
         const t = Math.max(0, age)
         shell.position.set(x, 2.48, 0)
@@ -98,16 +108,20 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
       }
       stars.visible = age > 1 && age < 2.71
       // A guest can join during the charge before any idle work ran.
-      if (active && !count) while (visitors.length < slots.length) addHelper()
-      visitors.forEach((helper, i) => {
-        helper.visible = active && !count
-        if (!helper.visible) return
-        helper.scale.setScalar(
+      const helping = !count && (active || (main && age >= 0))
+      if (helping) while (visitors.length < slots.length) addHelper()
+      visitors.forEach(({ root, day, night }, i) => {
+        root.visible = helping
+        if (!helping) return
+        day.visible = true
+        if (night) night.root.visible = false
+        if (main && age >= captureBeat) return
+        root.scale.setScalar(
           0.72 *
             T.MathUtils.smoothstep(age, 0, 0.23) *
             (1 - T.MathUtils.smoothstep(age, 2.85, 3.25)),
         )
-        dive(helper, from, age, i, visitors.length, x)
+        dive(root, from, age, i, visitors.length, x, main)
       })
       if (!active) return
       const burst = Math.sin(Math.PI * T.MathUtils.smoothstep(age, 1.86, 2.71))

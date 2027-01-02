@@ -25,7 +25,12 @@ try {
   await page.addInitScript({
     content:
       questRuntime +
-      `    window.starts=[]
+      `    window.scenes=[]
+    window.__THREE_DEVTOOLS__ = new EventTarget()
+    window.__THREE_DEVTOOLS__.addEventListener('observe', e => {
+      if (e.detail.isScene) window.scenes.push(e.detail)
+    })
+    window.starts=[]
     const play=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       window.starts.push(this.buffer.duration)
@@ -172,6 +177,23 @@ try {
   await shot('heroes')
   await click('hero-J')
   await page.waitForSelector('#tool-right')
+  assert.equal(await page.locator('#tool-jump').textContent(), '↑')
+  assert.equal(await page.locator('#tool-jump').getAttribute('aria-label'), 'Jump')
+  await page.evaluate(() => {
+    window.runner = scenes.map(s => s.getObjectByName('Local movement')).find(Boolean).children[0]
+  })
+  assert.deepEqual(await page.locator('#tools button').allTextContents(), ['◀', '▶', '↑'])
+  await page.waitForFunction(() => runner.children[0].visible && runner.children[0].position.y > 0.65)
+  await shot('solo-entrance')
+  await page.keyboard.down('w')
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => runner.position.x > 0.5)
+  assert.equal(await page.evaluate(() => runner.position.y), 0, 'W+D should run without spending the jump')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => runner.position.x > 1 && runner.position.y > 0.4)
+  await page.keyboard.up('w')
+  await page.keyboard.up('d')
+  await page.waitForFunction(() => runner.position.y === 0)
   await page.keyboard.down('a')
   await page.keyboard.down('d')
   await page.keyboard.down('a') // OS repeat must not steal priority.
@@ -351,7 +373,13 @@ try {
   await menuTap(300, 410)
   await press(1.1025, 0.88, -1.15)
   assert.equal(await labels.last().getAttribute('data-location'), 'stage')
-  await press(-1.1025, 1.1, -1.51)
+  // A small change of aim during the squeeze should still add the performer.
+  await aim(-1.1025, 1.1, -1.51)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('trigger', 1))
+  await wait(140)
+  await aim(-1.0125, 1.14, -1.51)
+  await page.evaluate(() => quest.controllers.right.updateButtonValue('trigger', 0))
+  await wait(270)
   assert.equal(await labels.first().getAttribute('data-location'), 'stage')
   await wait(700)
   await shot('phase-2-xr')

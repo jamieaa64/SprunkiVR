@@ -29,6 +29,23 @@ export function cityZoom(
     minimum = 1
   const axis = vec(0, 1, 0),
     horizontal = vec(1, 0, 0)
+  let idle = 0
+  // Only Chess calls this. Allow time to inspect the board, then ease
+  // home along the short arc, even after turning multiple revolutions.
+  function settle(dt: number, held: boolean) {
+    if (held || touches.size) idle = 0
+    else if (idle < 0.9) idle += dt
+    else if (zoom !== 1 || tilt || yaw !== homeYaw || center.lengthSq()) {
+      const t = T.MathUtils.damp(0, 1, 5, dt)
+      const turn = Math.atan2(Math.sin(homeYaw - yaw), Math.cos(homeYaw - yaw))
+      center.multiplyScalar(1 - t)
+      tilt *= 1 - t
+      yaw += turn * t
+      setZoom(T.MathUtils.lerp(zoom, 1, t))
+      if (center.lengthSq() < 0.00001 && Math.abs(turn) + Math.abs(tilt) + Math.abs(zoom - 1) < 0.003)
+        reset()
+    }
+  }
   function reset() {
     center.set(0, 0, 0)
     yaw = homeYaw
@@ -36,15 +53,18 @@ export function cityZoom(
     setZoom(1)
   }
   function pan(delta: T.Vector3) {
+    idle = 0
     center.add(delta)
     setZoom(zoom)
   }
   // Multiple drag events can use the same rendered ray before the next frame.
   function dragTo(delta: T.Vector3) {
+    idle = 0
     center.copy(renderedCenter).add(delta)
     setZoom(zoom)
   }
   function rotate(angle: number) {
+    idle = 0
     yaw += angle
   }
   function expand(level: number) {
@@ -61,6 +81,7 @@ export function cityZoom(
       )
         return
       e.preventDefault()
+      idle = 0
       const scale = e.deltaMode ? 16 : 1
       if (e.ctrlKey) setZoom(zoom * Math.exp(-e.deltaY * scale * 0.006))
       else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))
@@ -86,6 +107,7 @@ export function cityZoom(
     el.setAttribute('aria-label', label)
     el.textContent = text
     el.onclick = () => {
+      idle = 0
       if (!touches.size) action()
     }
     pad.append(el)
@@ -315,6 +337,7 @@ export function cityZoom(
   }
   return {
     show,
+    settle,
     homeAngle(angle: number) {
       homeYaw = yaw = angle
     },
@@ -327,9 +350,11 @@ export function cityZoom(
     pan,
     travel,
     magnify(factor: number) {
+      idle = 0
       setZoom(zoom * factor)
     },
     incline(delta: number) {
+      idle = 0
       tilt = clamp(tilt + delta, -0.47, 0.51)
     },
     dragTo,

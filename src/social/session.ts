@@ -29,6 +29,7 @@ export async function start(scene: Scene, transport: Transport, name: string, in
     print() {}, printErr() {},
   })
   let closed = false, joined = false, named = false
+  let ping = 0, lastFrame = performance.now(), gap = 0, gapAt = lastFrame
   let mine: Player | undefined
   let race: Game | undefined
   const input = new RunInput()
@@ -83,9 +84,15 @@ export async function start(scene: Scene, transport: Transport, name: string, in
     else if (pending.length < 8) pending.push(value)
     else hooks.ended('Excessive game data')
   }
+  // Only forward fixed labels. The SDK message can contain a private invite.
+  const reasons: Record<string, string> = {
+    denied: 'Request rejected', 'wrong-build': 'Use the same game version',
+    'timed-out': 'Host timed out', 'server-left': 'Host left', failed: 'Connection failed',
+    closed: 'Room closed', full: 'Room full', ended: 'Match ended', left: 'Disconnected',
+    kicked: 'Removed from room', banned: 'Room access denied',
+  }
   const end = (reason: string) => {
-    if (!closed) hooks.ended(reason === 'denied' ? 'Request rejected' :
-      reason === 'wrong-build' ? 'Use the same game version' : 'Room closed or unavailable')
+    if (!closed) hooks.ended(reasons[reason] ?? 'Room unavailable')
   }
   const unsubscribe = Session.onDisconnected(({ reason }) => queueMicrotask(() => end(reason)))
   return {
@@ -97,10 +104,25 @@ export async function start(scene: Scene, transport: Transport, name: string, in
         else if (host) hooks.opened(reply.room)
       }, () => end('failed'))
     },
+    diagnostics() {
+      const now = performance.now()
+      const stall = Math.round(Math.max(now - lastFrame, now - gapAt < 10000 ? gap : 0))
+      return [ping > 0 && Math.round(ping) + 'ms ping', stall >= 250 && stall + 'ms frame gap',
+        document.hidden && 'hidden', !navigator.onLine && 'offline'].filter(Boolean).join(' · ')
+    },
     frame() {
+      const now = performance.now()
+      if (now - lastFrame > gap || now - gapAt >= 10000) {
+        gap = now - lastFrame
+        gapAt = now
+      }
+      lastFrame = now
       sim.setInput(input)
       sim.frame()
-      if (closed || sim.status.state !== 'connected') return
+      if (closed) return
+      const status = sim.status
+      if (status.state !== 'connected') return
+      ping = status.ping
       const players = sim.entities(Player)
       mine = players.find(p => p.isOwner)
       if (mine && race && started) {
@@ -128,7 +150,7 @@ export async function start(scene: Scene, transport: Transport, name: string, in
         named = true
       }
       const other = players.find(p => !p.isOwner)
-      if (joined && !other) return hooks.ended('Other player left')
+      if (joined && !other) return hooks.ended('Peer disconnected')
       if (!joined && mine && other && mine.label && /^[A-Z]$/.test(other.label)) {
         joined = true
         hooks.joined(other.label)

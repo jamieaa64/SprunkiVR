@@ -1,3 +1,5 @@
+import { keyboardCode } from './arcade/movement-keys'
+
 // Steam Input's "Keyboard (WASD) and Mouse" template sends ordinary browser
 // events. Only interpret them as controls when the player chooses this layout.
 // Bits 0–15 match standard Gamepad buttons. Bits 20–23 are WASD, 24–27 the left trackpad.
@@ -25,7 +27,8 @@ export type Profile = 'xbox' | 'gamepad' | 'wasd'
 const namedDeck = /steam[ _-]*deck/i
 const storage = (__ITCH__ ? 'sprunkivr.itch.' + __GAME__ + '.' : '') + 'sprunkivr.deck'
 
-export function deckInput(blocked: () => boolean, trackpad: () => boolean, switchLook: () => void) {
+export function deckInput(blocked: () => boolean, trackpad: () => boolean, switchLook: () => void,
+  playingJump: () => boolean) {
   let held = 0, taps = 0, lights = 0, mouseUntil = 0, wheel = 0, wheelUntil = 0
   let chosen: Profile | undefined
   try {
@@ -41,9 +44,7 @@ export function deckInput(blocked: () => boolean, trackpad: () => boolean, switc
   }
   function key(event: KeyboardEvent) {
     if (profile !== 'wasd') return
-    // Some keyboard mappers only supply key, without a physical key code.
-    const key = event.key
-    const code = event.code || (key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key)
+    const code = keyboardCode(event)
     const index = codes.get(code)
     if (index === undefined) return
     const mask = 1 << index
@@ -51,6 +52,9 @@ export function deckInput(blocked: () => boolean, trackpad: () => boolean, switc
       if (!(held & mask)) return
       held &= ~mask
     } else {
+      // Preserve press order for Jump. Turning these keys into stick bits
+      // loses which direction was pressed last and turns Space into a UI click.
+      if ((index === 0 || (index >= 12 && index <= 23)) && playingJump()) return
       // Keep digits available to room codes and parental challenges.
       if (index >= 24 && !trackpad()) return
       if (blocked() || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey ||

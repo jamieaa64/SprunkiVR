@@ -58,6 +58,12 @@ body[data-game='hop'] #game-bar {
     #jump-notes { top: anchor(top); right: calc(anchor(left) + 12px) }
   }
 }
+/* A tick beside a direction looks like another control. */
+[data-game='hop'] #tools button[aria-pressed='true']::before { content: none }
+[data-game='hop'] #tools :is(#tool-left, #tool-right)[aria-pressed='true'] {
+  background: #85edc1;
+  box-shadow: inset 0 3px #18395438, 0 2px var(--ink);
+}
 /* Keep the outside buttons under each thumb, with a clear gap between hands. */
 @media (any-pointer: coarse), (max-width: 900px) {
   [data-game='hop'] #tools {
@@ -69,6 +75,9 @@ body[data-game='hop'] #game-bar {
     flex-wrap: nowrap;
     align-items: flex-end;
     justify-content: flex-start;
+  }
+  [data-game='hop'] #tools:has(#tool-dive) {
+    --pad: clamp(44px, min(16vw, 18dvh), 104px);
   }
   [data-game='hop'] #tools button {
     width: var(--pad);
@@ -101,13 +110,8 @@ body[data-game='hop'] #game-bar {
   [data-game='hop'] #tools #tool-continue {
     background: #ffe266;
   }
-  [data-game='hop'] #tools #tool-pause {
-    margin-left: auto;
-    background: #dfccff;
-    height: calc(var(--pad) * 0.83);
-    border-radius: 60px;
-    font-size: calc(var(--pad) * 0.205);
-  }
+  [data-game='hop'] #tools #tool-dive,
+  [data-game='hop'] #tools:not(:has(#tool-dive)) #tool-jump { margin-left: auto }
   [data-game='hop'] #tools #tool-jump {
     order: 1;
     width: calc(var(--pad) * 1.16);
@@ -124,4 +128,70 @@ body[data-game='hop'] #game-bar {
       0 1px var(--ink);
     filter: saturate(1.5);
   }
+}
+
+/* The solo practice picker shares the controller and XR action targets. */
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads),
+.arcade[data-game='hop'] #tools:has(#tool-levels),
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) {
+  margin: auto;
+  width: min(94vw, 570px);
+  left: 0;
+  right: 0;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px 14px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  background: #352957ed;
+  box-shadow: 0 5px var(--ink);
+}
+.arcade[data-game='hop'] #tools:is(:has(#tool-jumpPads), :has(#tool-levels), :has(#tool-levelsBack)) button {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: clamp(38px, 8dvh, 58px);
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 16px;
+  font-size: clamp(15px, 3.7vw, 21px);
+  background: #fffdf5;
+}
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) button[aria-pressed=true],
+.arcade[data-game='hop'] #tools #tool-levels { background: #ffe266 }
+.arcade[data-game='hop'] #tools #tool-levelsBack { background: #dfccff }
+.arcade[data-game='hop'] #tools #tool-boss1 { background: #8be1ff }
+.arcade[data-game='hop'] #tools #tool-boss2 { background: #edbaff }
+.arcade[data-game='hop'] #tools:has(#tool-act1) #tool-levelsBack { grid-column: 1 / -1 }
+@media (max-height: 400px) and (min-width: 500px) {
+  .arcade[data-game='hop'] #tools:has(#tool-world0) { grid-template-columns: repeat(4, 1fr) }
+}
+
+[data-game='hop'] nav #tool-pause { width: max(44px, 1.8em); height: max(44px, 1.8em); background: #dfccff }
+[data-game='hop'][data-jump-pads='Off'] #tools:has(#tool-jump),
+[data-game='hop'][data-jump-pads='Auto'].using-pad #tools:has(#tool-jump) { visibility: hidden }
+@media not all and (any-pointer: coarse) {
+  [data-game='hop'][data-jump-pads='Auto'] #tools:has(#tool-jump) { visibility: hidden }
+}
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) {
+  background: #352957ed;
+  padding: 14px 14px 18px;
+  border-radius: 24px;
+  border: 3px solid var(--ink);
+}
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) button { flex: 1 1 40% }
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) #tool-pause { background: #85edc1 }
+.arcade[data-game='hop'] #tools #tool-jumpPads { flex-direction: column; gap: 1px; white-space: normal }
+[data-game='hop'] #tool-jumpPads small { color: #5832a2 }
+@media (max-width: 405px) {
+  [data-game='hop'] nav { gap: 4px }
+  [data-game='hop'] #vr { padding: 0 7px }
+  [data-game='hop'] #vr svg { display: none }
+  [data-game='hop'] #tools:has(#tool-jumpPads) button { white-space: normal }
 }

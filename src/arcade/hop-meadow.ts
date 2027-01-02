@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { buildMeadow, meadowSymbol, shadow } from '../meadow'
 import { bakeSteps, ball, disk, group, vec, type Parts } from './common'
 import { themes } from './hop-course.mjs'
+import { victoryParty } from './hop-party'
 import { gateway } from './rescue'
 
 export const meadowExit = 9.15
@@ -166,8 +167,26 @@ export function* friendsMeadow(parent: T.Group, casts: Parts['pack'][]): Generat
     return { body, bubble, shade, slot, x: 0, z: 0, size: 1, side: 0, phase: 0 }
   }
   const cast: ReturnType<typeof visitor>[] = []
+  const guests: T.Group[] = []
+  let celebration: ReturnType<typeof victoryParty> | undefined
+  const title = sign(5, true)
+  title.label('You did it!')
+  title.sprite.scale.set(4.9, 1.07, 1)
+  root.add(title.sprite)
   function* gather(biome: number, slots: number[]) {
     yield
+    guests.length = 0
+    const final = biome === themes.length - 1
+    if (final) {
+      celebration ??= victoryParty(root)
+      // Invite missing members of the original band without awarding rescues.
+      const present = new Set(slots.map(s => casts[Math.floor(s / 20)].cards[s % 20].id))
+      slots = slots.concat(casts[0].cards.flatMap((card, i) =>
+        i !== casts[0].bossIndex && !present.has(card.id) ? [i] : []))
+    }
+    if (celebration) celebration.party.visible = final
+    title.sprite.visible = final
+    previous.sprite.visible = !final
     previous.label('✓ ' + themes[biome].name)
     yield
     next.label((themes[biome + 1]?.name ?? 'Finish') + ' →')
@@ -194,6 +213,7 @@ export function* friendsMeadow(parent: T.Group, casts: Parts['pack'][]): Generat
             yield
           }
           a.body.visible = a.shade.visible = true
+          if (final) guests.push(a.body)
           a.x = 5 + (j - (count - 1) / 2) * span
           a.z =
             -2.15 -
@@ -212,7 +232,7 @@ export function* friendsMeadow(parent: T.Group, casts: Parts['pack'][]): Generat
   // Partners share a clock. They wander together, take turns chatting,
   // then leap in unison before drifting apart again.
   function pose(time: number) {
-    from(-time * 0.55, true)
+    from(-time * 0.55, true, T.MathUtils.smoothstep(time, 0.08, 0.44))
     to(time, true)
     for (const a of cast) {
       const { body, bubble, shade, side, phase, size } = a
@@ -241,6 +261,11 @@ export function* friendsMeadow(parent: T.Group, casts: Parts['pack'][]): Generat
         bubble.position.set(x, body.position.y + 0.89 * size, z)
         bubble.scale.setScalar((0.41 + beat * 0.029) * size)
       }
+    }
+    if (celebration?.party.visible) {
+      celebration.pose(time, guests)
+      title.sprite.material.rotation = 0.06 * Math.sin(time * 4)
+      title.sprite.position.set(5, 3.34 + 0.1 * Math.cos(time * 4), -3)
     }
   }
   return { root, gather, pose }

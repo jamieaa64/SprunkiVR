@@ -49,3 +49,15 @@
 @media (max-width: 640px), (max-height: 470px) {
   [data-game='chess'][data-chess-turn] #game-bar { clip-path: inset(50%) }
 }
+
+[data-game='chess'] #tools:has(#tool-q) button {
+  height: clamp(56px, 12vh, 96px);
+  border-radius: 20px;
+  padding: 0;
+}
+[data-game='chess'] #tools button canvas {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}

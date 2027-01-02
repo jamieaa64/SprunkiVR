@@ -78,7 +78,7 @@ try {
     assert.ok(!files.includes('covers/oc-deluxe.webp'))
     assert.ok(!files.some((file) => /\/deluxe-rig-.*\.js$/.test(file)))
     assert.ok(!files.some(file => file.endsWith('.wasm') || file.includes('licences/cheetah.txt')))
-    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all')
+    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all' || id === 'hop')
     for (const name of ['chess', 'js-chess-engine'])
       assert.equal(files.includes('licences/' + name + '.txt'), id === 'chess' || id === 'all')
     const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))
@@ -161,6 +161,18 @@ try {
       await page.click('#tool-back')
     }
     if (game === 'blaster') await page.click('#tool-auto')
+    // Jump starts in silence. Resume a rescued friend to hear the daytime mix.
+    if (game === 'hop') {
+      assert.equal(music.length, 0)
+      await page.evaluate(() => {
+        const run = [1, 7, 1, 1, 8, 0, 0, 0, 1, 0]
+        localStorage.setItem('sprunkivr.itch.hop.sprunkivr_p0_hop', JSON.stringify({ hop: 15, run }))
+      })
+      await page.reload()
+      await page.click('#hop')
+      await page.click('#hero-E')
+      await page.click('#tool-continue')
+    }
     if (audio.length) {
       await page.waitForFunction(() =>
         performance.getEntriesByType('resource').some((entry) => /\.(wav|mp3)$/.test(entry.name)),
@@ -168,7 +180,7 @@ try {
     }
     await page.waitForTimeout(450)
     assert.equal(music.length > 0, audio.length > 0, id + ' music request')
-    if (game === 'hop') assert.ok(music.every((url) => url.includes('/phase2/')))
+    if (game === 'hop') assert.ok(music.every((url) => url.includes('/band/')))
     await page.click('#games')
     await page.waitForSelector('#' + game)
     if (id === 'all') await checkAudio(page, audio)

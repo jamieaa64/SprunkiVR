@@ -6,7 +6,7 @@ import { bake, ball, box, cone, disk, group, pine, vec } from './common'
 
 const gold = '#ffb824', ink = '#282044'
 export const cast = { k: 'oren', q: 'pinki', r: 'fun-bot', b: 'jevin', p: 'brud', n: 'gray' }
-const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+export const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 export function place(square: string) {
   return vec(square.charCodeAt(0) - 100.5, 0, 4.5 - Number(square[1]))
 }
