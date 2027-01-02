@@ -1,3 +1,4 @@
+import { elevation as railLevel } from './rail-shore.mjs'
 import * as T from 'three'
 import { clamp, vec } from './common'
 import { fly, orbit, type explorer } from './rail-explore'
@@ -84,13 +85,13 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           if (ride) {
             const s = ride.platform.distance - rear + walker.z
             const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : outingX(trip.line, n)
-            offset.set(track(s) - (sky ? 3.8 : 3), 0, rear - walker.z)
+            offset.set(track(s) - (sky ? 3.8 : 3), railLevel(ride.platform, s), rear - walker.z)
             rotation = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
           } else {
             const localZ = options.detailed && walker.x <= 0.73 ? Math.max(-0.39, walker.z) : walker.z
             const z = long ? saloonZ(localZ) : localZ
             const s = (trip.detached ? 0 : trip.distance) - z
-            offset.set(forward(s), 0, z)
+            offset.set(forward(s), railLevel(trip, s), z)
             rotation = headingAt(s)
           }
           const rise = hall ? depth * (Number(underground) - level(walker.z)) : 0
@@ -177,7 +178,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
             eye.set(4.2, 1.63, travel - state.trackside)
           } else {
             if (trip.distance - state.trackside - anchor.position.z > 14) state.trackside = trip.distance + 22
-            eye.set(forward(state.trackside) + 4.2 - anchor.position.x, 1.63, trip.distance - state.trackside - anchor.position.z)
+            eye.set(forward(state.trackside) + 4.2 - anchor.position.x, 1.63 + railLevel(trip, state.trackside) - anchor.position.y, trip.distance - state.trackside - anchor.position.z)
           }
         }
         direction.copy(eye).sub(look)

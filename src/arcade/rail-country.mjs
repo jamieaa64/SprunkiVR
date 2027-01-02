@@ -302,6 +302,8 @@ export function country(world, coast) {
             }
           }
         }
+        // Keep the public boardwalk and its sightline clear on station land.
+        if (sea && Math.abs(worldTile + .5 - Math.round((worldTile + .5) / 20) * 20) < 1) continue
         const meadow = sea && shore(milepost(worldTile * 60 + 30)).foot > 60
         for (let i = 0; i < 12; i++) {
           if (!sea || (meadow && i < 5)) {

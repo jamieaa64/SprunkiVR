@@ -93,6 +93,11 @@ const probe = {
     yaw = angle
     pitch = tilt
   }
+  window.coastalPose = () => ({
+    x: walker.x, z: walker.z,
+    heights: train.slice(0, 3).map(car => car.position.y),
+    slope: train[0].rotation.x,
+  })
   window.insideTrain = (style, stars) => {
     window.luxury = stars
     loans.set(activeLine(), style)
@@ -758,6 +763,23 @@ try {
   }
   assert.equal(layouts.size, fleet.length - 1, 'Each regular train has its own lounge geometry')
   await page.evaluate(() => { window.insideTrain('express', undefined) })
+  await view('Climbing to the headland', 'seaside', 1, 165, 2)
+  const ascent = await page.evaluate(() => window.coastalPose())
+  assert.ok(ascent.slope > .02 && ascent.heights[0] > ascent.heights[1] && ascent.heights[1] > ascent.heights[2])
+  await view('Returning downhill', 'seaside', 6, 1035, 2)
+  const descent = await page.evaluate(() => window.coastalPose())
+  assert.ok(descent.slope < -.02 && descent.heights[0] < descent.heights[1])
+  assert.equal(ascent.heights[0], descent.heights[0])
+  await view('Lighthouse exit', 'seaside', 10, 0)
+  await page.evaluate(() => window.passage(18.1, Math.PI / 2, .06, 5.85))
+  await page.keyboard.down('w')
+  await page.evaluate(() => window.advanceFrames(12))
+  await page.keyboard.up('w')
+  assert.ok((await page.evaluate(() => window.coastalPose())).x > 6.5, 'Walk out through the platform fence')
+  await page.keyboard.down('s')
+  await page.evaluate(() => window.advanceFrames(12))
+  await page.keyboard.up('s')
+  assert.ok((await page.evaluate(() => window.coastalPose())).x < 6.12, 'Return to the train')
   await view('Central return', 'valley', 8, 0)
 
   async function leave() {

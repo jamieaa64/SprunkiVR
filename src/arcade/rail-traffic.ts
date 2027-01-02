@@ -1,3 +1,4 @@
+import { elevation, incline } from './rail-shore.mjs'
 import { passengerDetail, coachDetail } from './rail-detail'
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
@@ -126,7 +127,8 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
       for (const [i, car] of trains[variant].entries()) {
         const local = front - spacing * i, s = distance - local
         car.root.visible = true
-        car.root.position.set(track(s), 0, local)
+        car.root.position.set(track(s), elevation(trip, s), local)
+        car.root.rotation.x = incline(trip, s)
         car.root.rotation.y = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
         car.root.updateMatrix()
         car.paint.set(colours[index][variant])

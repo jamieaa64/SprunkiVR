@@ -12,6 +12,14 @@ export function sectionAt({ line, leg, station, next }, s) {
   return { local, district: local < span / 2 ? from : to, sector: Math.min(from, to), split: splits.includes(index) }
 }
 
+// The channel crosses the whole district between two quays. Neither
+// Crystal Lake station nor its approach from Cloud Tower is open water.
+export function skylineTerrain({ local, sector, district }) {
+  const bank = Math.min(local, 400 - local)
+  if (sector === 2 && bank >= 60) return bank < 140 ? 5 + Math.floor((bank - 60) / 20) : 9
+  return district
+}
+
 export function valleyTerrain({ local, district, split }) {
   if (split && local >= fork && local < merge) return 8
   if (split && local >= 120 && local < 200) return 6

@@ -3,7 +3,7 @@ import { bake, box, disk, group, smallDisk } from './common'
 import { steamPowered } from './rail-engines.mjs'
 import { coaches, longCoaches, spacing } from './rail-walk.mjs'
 import { fittings } from './rail-fittings'
-import { ink, steel, gold, snow, sides, type Body } from './rail-body'
+import { windowPane, ink, steel, gold, snow, sides, type Body } from './rail-body'
 import { express, skyline, skyPod } from './rail-modern'
 import { excursion, tube, heritage } from './rail-classic'
 import { commuter, commuterDoors } from './rail-commuter'
@@ -59,6 +59,28 @@ function door(parent: T.Group, style: string, side: number) {
       box(panel, trim, 0.029, y, 0, 0.005, 0.012, 0.51)
     box(panel, tint, 0, 1.532, 0, 0.038, 0.031, 0.52)
     box(panel, gold, 0.045, 1.013, -side * 0.216, 0.044, 0.025, 0.134)
+    return panel
+  }
+  if (style === 'coast') {
+    // A recessed, rubber-gasketed droplight, pressed metal lower panel,
+    // stainless scuff plate and twin seals. Detail both sides of the leaf.
+    box(panel, tint, 0, .686, 0, .061, .632, .646)
+    box(panel, tint, 0, 1.962, 0, .065, .224, .646)
+    box(panel, '#23333b', 0, 1.22, -side * .307, .083, 1.7, .037)
+    for (const s of sides) {
+      box(panel, tint, 0, 1.425, .275 * s, .065, .86, .088)
+      box(panel, '#303e44', 0, 1.42, .224 * s, .073, .846, .033)
+      const y = 1.42 + .423 * s
+      box(panel, '#253337', 0, y, 0, .073, .039, .476)
+      for (const d of sides) {
+        box(panel, '#253337', 0, y - .024 * s, d * .193, .073, .027, .093).rotation.x = -d * s * .78
+        box(panel, '#fff0a1', d * .034, .696 + s * .158, 0, .012, .014, .503)
+        box(panel, '#b8851b', d * .034, .696, s * .25, .012, .322, .014)
+      }
+      box(panel, '#9ba9ad', s * .034, .457, 0, .014, .12, .538)
+      box(panel, '#f9b40a', s * .032, .695, 0, .007, .298, .48)
+      box(panel, '#ecf0da', s * .036, 1.934, 0, .01, .024, .565)
+    }
     return panel
   }
   const trim = steamPowered(style) || style === 'heritage' ? gold : snow
@@ -124,6 +146,7 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   // side slides, so the other pair can be merged into the body.
   for (const s of sides) {
     const fixed = door(shell, style === 'pacific' && !lead ? 'teak' : style, s)
+    if (style === 'coast') windowPane(glass, '#81b7c6', -1.056, 1.42, -s * .326, .445, .83).rotation.y = -Math.PI / 2
     fixed.rotation.y = Math.PI
     fixed.position.set(-1.055, 0, -s * 0.326)
   }
@@ -168,6 +191,16 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
   const panels = sides.map(s => bake(door(frame, style === 'pacific' && !lead ? 'teak' : style, s)))
   if (style !== 'pacific') coat(coachFinish('door'), ...panels)
+  if (style === 'coast') {
+    const glazing = coachFinish('glass', .36)
+    glazing.side = T.DoubleSide
+    glazing.forceSinglePass = true
+    for (const panel of panels) {
+      const pane = group(panel)
+      windowPane(pane, '#85bccb', 0, 1.42, 0, .445, .83).rotation.y = Math.PI / 2
+      coat(glazing, bake(pane))
+    }
+  }
   return { frame, lights, finish, panels, display, paint }
 }
 

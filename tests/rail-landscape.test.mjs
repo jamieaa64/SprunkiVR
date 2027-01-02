@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { routes } from '../src/arcade/rail-timetable.mjs'
 import { network, valleyLine, skyrailLine } from '../src/arcade/valley.mjs'
-import { sectionAt, valleyTerrain } from '../src/arcade/rail-landscape.mjs'
+import { sectionAt, skylineTerrain, valleyTerrain } from '../src/arcade/rail-landscape.mjs'
 import { arrivalSeconds, contextAction, moveToStation, platformView, pullIn } from '../src/arcade/rail-navigation.mjs'
 
 test('the selected train keeps moving until it stops for boarding', () => {
@@ -81,4 +81,16 @@ test('interaction follows the current location and driver role', () => {
   assert.equal(contextAction('seat', false, true, true, trip), 'stand')
   assert.equal(contextAction('drive', false, true, false, trip), 'horn')
   assert.equal(contextAction('drive', false, true, false, { ...trip, dock: true }), 'dock')
+})
+
+test('Skyline crosses open water only on the bridge and ramps back down before both stations', () => {
+  for (let leg = 0; leg < skyrailLine.calls.length; leg++) {
+    const trip = legAt(skyrailLine, leg)
+    const blocks = Array.from({ length: 20 }, (_, k) => skylineTerrain(sectionAt(trip, 10 + 20 * k)))
+    assert.equal(blocks[0], trip.station)
+    assert.equal(blocks.at(-1), trip.next)
+    if (leg === 2 || leg === 5)
+      assert.deepEqual(blocks.slice(3, 17), [5,6,7,8,9,9,9,9,9,9,8,7,6,5])
+    else assert.ok(blocks.every(id => id < 5))
+  }
 })

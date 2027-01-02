@@ -1,3 +1,4 @@
+import { hallFinish, coachFinish, coat } from './rail-surfaces'
 import { crowdGestures } from '../characters/actions/gestures'
 import { attention } from './rail-attention.mjs'
 import * as T from 'three'
@@ -105,7 +106,7 @@ export function ticketHall(parent: T.Group, central: boolean, pack: Parts['pack'
       box(shell, ivory, x + s * 1.42, -0.12, -14, 0.43, 0.24, 20)
       box(shell, gold, x + s * 1.22, 0, -14, 0.06, 0.038, 20)
     }
-    bake(service)
+    coat(coachFinish('body'), bake(service))
     box(shell, '#4e606e', x, -0.34, -15, 3.2, 0.11, 22)
     box(shell, '#6e99ac', x, 4.86, -13, 3.36, 0.18, 25)
     for (const z of [-4.4, -8.5, -12.6, -16.7]) {
@@ -132,7 +133,34 @@ export function ticketHall(parent: T.Group, central: boolean, pack: Parts['pack'
     sign(root, 'Platform ' + (i + 1), x, 2.62, -3.71, 2.36, colour, 0, 0.51)
     return { service, write, target: new T.Box3(vec(x - 1.44, 0, -4), vec(x + 1.44, 3.38, 0.65)) }
   }) : []
-  bake(shell)
+  // Recessed ticket windows, moulded pier bases and brass cornices.
+  for (const side of [-1, 1]) {
+    for (const y of [.16, 1.12, 3.84, 6.88]) {
+      box(shell, teal, side * (width - .18), y, 6, .26, .14, 12.9)
+      box(shell, gold, side * (width - .32), y + .06, 6, .038, .035, 12.9)
+    }
+    for (let z = 0; z <= end; z += 3) {
+      for (const y of [.22, 3.67, 6.7]) {
+        box(shell, teal, side * (width - .28), y, z, .51, .42, .51)
+        box(shell, gold, side * (width - .28), y + .21, z, .54, .054, .54)
+      }
+      if (z + 3 > end) continue
+      const x = side * (width - .13)
+      box(shell, '#347585', x, 5.34, z + 1.5, .09, 2.48, 2.49)
+      for (const dz of [.75,1.5,2.25]) {
+        box(shell, '#a4e7ef', x - side * .06, 5.34, z + dz, .08, 2.24, .66)
+        box(shell, ivory, x - side * .12, 5.72, z + dz, .055, .062, .72)
+      }
+    }
+    if (central) {
+      for (const x of [3.32,6.68,10.1]) for (const y of [.28, 2.19, 3.46, 5.24]) {
+        box(shell, teal, side * x, y, .34, .48, .24, .54)
+        box(shell, gold, side * x, y + .14, .34, .51, .05, .57)
+      }
+      for (const y of [5.52, 5.73, 6.95]) box(shell, teal, side * 6.86, y, .16, 6.93, .09, .23)
+    }
+  }
+  hallFinish('hall', bake(shell))
   const walkers = Array.from({ length: central ? 6 : 2 }, (_, i) => {
     const node = group(root)
     const body = group(node)

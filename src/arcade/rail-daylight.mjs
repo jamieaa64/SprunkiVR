@@ -201,6 +201,9 @@ export function waterMaterial(noise, clock, span, profile = null) {
       #ifdef USE_INSTANCING
         bank=shore.x;
         if(period==400.){
+          // Quays run across the railway, at 100 and 300, leaving an
+          // open channel under both decks and out to the horizon.
+          bank=100.-abs(mod(-p.y,400.)-200.);
           float pier=abs(p.x-beamX(-p.y));
           float foot=length(vec2(pier,mod(p.y,20.)-10.));
           shadow=.65+.35*smoothstep(.35,3.1,foot);
@@ -211,10 +214,10 @@ export function waterMaterial(noise, clock, span, profile = null) {
           reflected=mix(reflected,vec3(.057,.092,.137),1.-smoothstep(.38,.97,beam));
           // Intersect the reflected ray with the two waterfronts. A broken
           // silhouette and streaks of glass stay legible as the waves turn.
-          float along=bank/max(.015,sign(shore.y)*ray.x);
-          float z=p.y+ray.z*along;
+          float along=(100.-sign(ray.z)*(mod(p.y,400.)-200.))/max(.015,abs(ray.z));
+          float z=p.x+ray.x*along;
           float block=floor(z/10.);
-          float height=14.+23.*fract(sin(mod(block,40.)*27.1)*35.);
+          float height=5.+8.*fract(sin(mod(block,40.)*27.1)*35.);
           float pane=step(.35,fract(z*.52))*step(.4,fract(ray.y*along*.32));
           vec3 city=mix(vec3(.055,.125,.21),vec3(.42,.69,.8),pane*.68);
           reflected=mix(reflected,city,1.-smoothstep(height-3.,height+1.,along*ray.y));

@@ -70,11 +70,11 @@ export function visitor(cars = () => coaches.length, footplate = () => false) {
       emoteTime -= dt
       remaining -= dt
     },
-    step(open: boolean, central: boolean, below: boolean, passage: boolean, scheduled: boolean, shops: boolean) {
+    step(open: boolean, central: boolean, below: boolean, passage: boolean, scheduled: boolean, shops: boolean, end = 0) {
       if (role !== 'walk') return
       const step = 1.75 / 60 / Math.max(1, Math.hypot(dx, dz))
       if (passage) passageStep(p, dx * step, dz * step)
-      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops)
+      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops, end)
       if (!passage && footplate() && this.aboard) p.z = Math.max(-0.39, p.z)
     },
     act(key: string, open: boolean) {
@@ -144,12 +144,12 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
   const target = vec()
   let previous = '', stride = 0
   return (pose: Pose, show: boolean, below: boolean, dt: number, time: number, options: {
-    coach?: T.Group; inspector?: boolean; indoor?: boolean; jump?: number; showPet?: boolean
+    coach?: T.Group; inspector?: boolean; indoor?: boolean; jump?: number; showPet?: boolean; seaside?: boolean
   } = {}) => {
     const { coach, inspector = false, indoor, jump = 0, showPet = show } = options
     node.visible = show
     const [x, z, yaw, role, emote] = pose
-    const stairs = x > 6.12
+    const stairs = x > 6.12 && !options.seaside
     const seated = role === 'seat0' || role === 'seat1'
     const index = role === 'drive' ? 0 : coachAt(z)
     const parent = coach ?? (role === 'walk' && (stairs || onPlatform({ x })) ? world : train[index])

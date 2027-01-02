@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bakeStreet, clad, applyFinishes } from './rail-facades'
 import { coastTiles } from './rail-coast'
-import { inlet, milepost } from './rail-shore.mjs'
+import { inlet, milepost, railHeight } from './rail-shore.mjs'
 import { bake, box, group } from './common'
 import { country } from './rail-country.mjs'
 import { platformFinish } from './rail-surfaces'
@@ -51,7 +51,13 @@ function station(parent: T.Group, line: Trip['line']) {
           box(canopy, ivory, 1.86, 3.295, at, .07, .24, .24).rotation.x = .785
         }
         // Keep the rear entrance clear for passengers and the shop.
-        if (z !== 4) {
+        if (line === seasideLine && z === 13) {
+          for (const d of sides) {
+            const fence = 17.5 + 3.42 * d
+            box(g, enamel, 6.43, .88, fence, .11, .93, 2.16)
+            box(g, brass, 6.43, 1.37, fence, .16, .065, 2.16)
+          }
+        } else if (z !== 4) {
           box(g, enamel, 6.43, .88, z + 4.5, .11, .93, 9)
           box(g, brass, 6.43, 1.37, z + 4.5, .16, .065, 9)
         }
@@ -259,7 +265,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
   for (const source of [...track, ...terrain, ...roofs])
     if (source.children.length) originals.set(source, (source.children[0] as T.Mesh).geometry)
   const towers: T.Group[] = []
-  if (!ny) {
+  if (!ny && !shore) {
     const mast = group(world)
     pylon(mast)
     bake(mast)
@@ -278,7 +284,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     upcoming(distance - line.span, next, cutaway)
     signals(trip)
     const first = Math.floor(distance / size) - slots / 2
-    if (shore) shore.pavilion.visible = false
+    shore?.stops(station, next, distance, low)
     const plant = detail?.begin(distance, first, leg, time, low)
     for (let i = 0; i < slots; i++) {
       const n = first + i, s = (n + 0.5) * size
@@ -300,6 +306,15 @@ export function* outing(world: T.Group, line: Trip['line']) {
         mesh.geometry = originals.get(source)!
       }
       place(rails[i], track[j], 0, onScreen)
+      const y0 = shore ? railHeight(worldTile * size) : 0
+      const y1 = shore ? railHeight((worldTile + 1) * size) : 0
+      const slope = (y0 - y1) / size, height = (y0 + y1) / 2
+      if (shore && onScreen) {
+        const bed = rails[i]
+        bed.matrixAutoUpdate = false
+        bed.matrix.set(1,0,0,0, 0,1,slope,height, 0,0,1,z, 0,0,0,1)
+        bed.matrixWorldNeedsUpdate = true
+      }
       place(ground[i], terrain[variant], at(s), onScreen)
       if (shore) shore.tiles[i].visible = onScreen
       // Shear along the chord so the full width of neighbouring fields joins.
@@ -307,7 +322,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
         const a = at(s - size / 2), b = at(s + size / 2)
         const patch = ground[i]
         patch.matrixAutoUpdate = false
-        patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 1)
+        patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, slope, height, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
         if (shore && shore.tiles[i].visible) shore.place(i, worldTile, patch.matrix)
         if (plant) {

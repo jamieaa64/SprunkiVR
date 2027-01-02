@@ -1,3 +1,4 @@
+import { onPromenade, promenade } from '../arcade/rail-walk.mjs'
 import { hallMessage } from './hall-wire.mjs'
 import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
@@ -36,9 +37,14 @@ export function validDuty(a) {
   return !!owner && held === -1 && index(chase, 11) && !!(wrong & ~checked & (1 << chase))
 }
 
-function pose(p) {
-  return vector(p, 5) && number(p[0], -0.74, 10) && number(p[1], -7.73, 71.91) &&
-    yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
+function pose(p, route, service) {
+  if (!vector(p, 5) || !number(p[1], -7.73, 71.91)) return false
+  if (!number(p[0], -.74, 10)) {
+    if (route !== 'seaside' || p[3] !== 'walk' || !Number.isFinite(p[0])) return false
+    const stop = service[13] ?? service[1]
+    if (!onPromenade(p[0], p[1], promenade[stop])) return false
+  }
+  return yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
 }
 
 function service(a, route, career) {
@@ -83,8 +89,9 @@ export function railMessage(kind, a, host) {
           balance !== a[8][12] || paint !== a[5]) return false
     }
     return kind === 'frame' && (vector(a, 10) || ((vector(a, 11) || career) && flag(a[10]))) && line(a[0]) && [-1, 0, 1].includes(a[1]) &&
-      pose(a[2]) && pose(a[3]) && index(a[4], career ? careerFleet.length - 1 : lastTrain) && index(a[5], 5) && flag(a[6]) &&
-      index(a[7], 255) && service(a[8], a[0], career) && (career || stock(a[9], a[4], a[5], a[0]))
+      service(a[8], a[0], career) && pose(a[2], a[0], a[8]) && pose(a[3], a[0], a[8]) &&
+      index(a[4], career ? careerFleet.length - 1 : lastTrain) && index(a[5], 5) && flag(a[6]) &&
+      index(a[7], 255) && (career || stock(a[9], a[4], a[5], a[0]))
   }
   return kind === 'action' && vector(a, 4) && line(a[0]) && index(a[1], 1000000) &&
     stages.includes(a[2]) && railActions.includes(a[3])

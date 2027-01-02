@@ -134,10 +134,63 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
   `), ...parts)
 }
 
+// Project in the local coordinates of the baked hall. This keeps the
+// terrazzo, mortar and shadows fixed when the platform origin changes.
+export function hallFinish(kind: 'hall' | 'passage' | 'stairs' | 'counter', ...parts: T.Group[]) {
+  const material = new T.MeshStandardMaterial({
+    ...stone, vertexColors: true, roughness: .67, normalScale: new T.Vector2(.34, .34),
+  })
+  coat(surface(material, 'station-interior-' + kind, `
+    vec3 p=metres;
+    bool hall=${kind === 'hall'};
+    bool floorSlab=hall ? abs(p.y)<.006 : abs(p.y-.4)<.008;
+    bool vertical=abs((vec4(normal,0.)*viewMatrix).y)<.4;
+    float grit=texture2D(roughnessMap,vRoughnessMapUv).g;
+    float shine=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    float lamp=length(vec2(abs(p.x)-(hall?4.83:2.43),mod(p.z+1.5,3.)-1.5));
+    if(floorSlab || vertical){
+      vec2 uv=floorSlab ? p.xz : vec2(vRoughnessMapUv.x/.75,p.y)*vec2(2.25,5.);
+      if(!floorSlab) uv.x+=.5*mod(floor(uv.y),2.);
+      vec2 aa=min(vec2(.38),fwidth(uv));
+      float fade=1.-smoothstep(.08,.36,max(aa.x,aa.y));
+      vec2 joint=smoothstep(vec2(.004),vec2(.016)+.45*aa,abs(fract(uv+.5)-.5));
+      float stoneTile=joint.x*joint.y;
+      if(floorSlab){
+        float diamond=abs(fract(p.x+.5)-.5)+abs(fract(p.z+.5)-.5);
+        vec3 detail=mix(vec3(.37,.22,.053),vec3(.014,.09,.086),step(.027,diamond));
+        outgoingLight=mix(outgoingLight,detail,fade*(1.-smoothstep(.085,.103,diamond)));
+        outgoingLight*=.88+.16*fleck(floor(uv));
+        outgoingLight*=1.-.52*(1.-stoneTile)*fade;
+        if(hall){
+          float border=abs(abs(p.x)-3.13);
+          if(border<.12) outgoingLight*=border<.073?vec3(.047,.24,.25):vec3(.84,.51,.12);
+          float edge=min(10.4-abs(p.x),min(12.55-p.z,max(abs(p.x)-3.35,p.z)));
+          outgoingLight*=.49+.51*smoothstep(0.,1.12,edge);
+          float sunX=p.x+.45*p.z;
+          float sky=1.-smoothstep(.022,.11,abs(fract(sunX)-.5));
+          float truss=1.-smoothstep(.09,.23,abs(mod(p.z+.21*p.x+1.5,3.)-1.5));
+          float shaft=smoothstep(-.7,1.8,p.z)*(1.-smoothstep(6.,10.,abs(sunX-1.)));
+          outgoingLight*=mix(vec3(.52,.65,.77),vec3(1.32,1.19,1.),shaft*(1.-.49*sky)*(1.-.62*truss));
+        }
+        outgoingLight+=vec3(.22,.165,.07)*exp(-.84*lamp*lamp);
+        outgoingLight+=vec3(.25,.31,.36)*shine*stoneTile;
+      }else if(p.y>.04){
+        float masonry=step(.072,diffuseColor.r);
+        outgoingLight*=1.+masonry*((fleck(floor(uv))-.5)*.17-.44*(1.-stoneTile)*fade);
+        outgoingLight*=.61+.39*smoothstep(.0,.65,p.y);
+      }
+    }
+    if(fineDetail) outgoingLight*=1.+(.75-grit)*.84;
+    if(p.y>3.25 && diffuseColor.r>.91 && diffuseColor.g>.72) outgoingLight+=vec3(.75,.64,.4);
+    if(hall && p.y>7.24) outgoingLight+=vec3(.35,.45,.51);
+    if(diffuseColor.r>.72 && diffuseColor.b<.16) outgoingLight+=vec3(.43,.23,.08)*shine;
+  `), ...parts)
+}
+
 // Valley, Metro and Skyrail share instanced ground slabs. The repeat
 // length divides every leg, so the phase stays fixed on arrival.
-export function districtFinish() {
-  return surface(new T.MeshLambertMaterial(), 'district', `
+export function districtFinish(skyline = false) {
+  return surface(new T.MeshLambertMaterial(), skyline ? 'skyline-district' : 'district', `
     if(fineDetail){
       vec2 p=vec2(metres.x,mod(metres.z,20.));
       vec2 uv=p*vec2(.53,.65);
@@ -148,8 +201,24 @@ export function districtFinish() {
       float grit=fleck(floor(p*11.));
       float fade=1.-smoothstep(.02,.22,fwidth(metres.z));
       outgoingLight*=.78+.26*noise+.16*(grit-.5)*fade;
+      if(${skyline} && metres.y < -18.8){
+        // Footpaths linking outer neighbourhoods turn at each quay.
+        float bank=abs(abs(mod(metres.z,400.)-200.)-100.);
+        float crosswalk=abs(mod(metres.z,40.)-20.);
+        float lane=abs(mod(metres.x,29.)-14.5);
+        float path=min(max(lane,4.-bank),crosswalk);
+        float strip=smoothstep(46.,56.,abs(metres.x));
+        float shade=.76+.24*smoothstep(.9,5.,path);
+        outgoingLight*=mix(1.,shade,strip);
+        outgoingLight=mix(outgoingLight,vec3(.43,.392,.322)*(.92+.14*noise),strip*(1.-smoothstep(.85,1.35,path)));
+      }
       if(diffuseColor.g>diffuseColor.r && diffuseColor.g>diffuseColor.b){
         float grass=sin(13.*p.x+noise*3.)*sin(p.y*6.283185);
+        if(${skyline} && metres.y > -18.8){
+          vec2 cell=floor(vec2(metres.x,mod(metres.z,400.))*.35);
+          float shrubs=fleck(cell)*.46+noise*.54;
+          outgoingLight*=mix(vec3(.44,.61,.64),vec3(1.32,1.24,.77),smoothstep(.18,.82,shrubs));
+        }
         float edge=abs(abs(p.x+1.5)-1.5);
         float shade=1.-smoothstep(1.3,2.6,edge);
         outgoingLight*=vec3(.86,.92,.89)*(.84+.33*noise+.13*grass*fade-.29*shade);
@@ -235,6 +304,19 @@ export function coachFinish(kind: 'body' | 'paint' | 'door' | 'glass', opacity =
         vec3 light=underground ? vec3(.79,.82,.87) : vec3(.72,.77,.84)+vec3(.98,.75,.44)*sunlight;
         outgoingLight*=light*(1.-contact)+vec3(.38,.31,.19)*lamp;
         if(!underground) outgoingLight+=vec3(.074,.055,.024)*sunlight*(1.-contact);
+      }
+      if(${kind === 'door'}){
+        float inset=abs(p.z);
+        float rubber=length(max(vec2(inset-.183,abs(p.y-1.42)-.36),0.));
+        outgoingLight*=.72+.28*smoothstep(.002,.065,abs(rubber-.048));
+        float plate=step(p.y,.52);
+        float bolt=length(vec2(inset-.233,p.y-.46));
+        float grain=fleck(vec2(floor(p.y*790.),floor(inset*4.)));
+        outgoingLight*=1.+plate*(grain-.5)*.31;
+        outgoingLight+=vec3(.22,.24,.25)*plate*rim;
+        outgoingLight*=1.-.64*(1.-smoothstep(.006,.012,bolt));
+        outgoingLight+=vec3(.31)*(1.-smoothstep(.002,.006,bolt));
+        outgoingLight*=.68+.32*smoothstep(.0,.046,.329-inset);
       }
       if(${glass}) diffuseColor.a=min(.91,diffuseColor.a+.21*rim);
       if(${kind === 'body' || kind === 'paint'} && outer>.95 && abs(p.z)<3.97){

@@ -73,6 +73,10 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
   disk(trim, navy, 0.811, 1.25, -0.78, 0.135, 0.06).rotation.z = Math.PI / 2
   disk(trim, '#ffda35', 0.765, 1.25, -0.78, 0.102, 0.055).rotation.z = Math.PI / 2
   sign(train, 'doors', 0.783, 1, -0.92, 0.21, 0.12, navy, '#ffffff', -Math.PI / 2)
+  // Opposing arrows on the switches remain legible from the platform.
+  for (const [x, z] of [[1.193, -.72], [.735, -.78]])
+    for (const side of [-1, 1]) for (const end of [-1, 1])
+      box(trim, navy, x, 1.25 + end * .022, z + side * .042, .008, .065, .018).rotation.x = -side * end * .74
   target('doors', 0.788, 1.18, -0.83, 0.12, 0.64, 0.43)
   target('line', -0.914, 1.47, 0, 0.06, 0.6, 1.18)
   target('doors', 1.12, 1.15, -0.83, 0.16, 1.0, 0.53)

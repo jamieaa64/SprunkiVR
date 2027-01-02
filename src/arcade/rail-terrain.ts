@@ -56,13 +56,13 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
   const travel = { value: 0 }
   const noise = terrainNoise()
   const buildings = streetMaterial(clock, travel, span, noise)
-  const waves = new T.InstancedMesh(waveGrid(1, 20, 44, 6), waterMaterial(noise, clock, span), capacity)
+  const waves = new T.InstancedMesh(waveGrid(1, 20, span === 400 ? 76 : 44, 6), waterMaterial(noise, clock, span), capacity)
   const banks = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
   waves.geometry.setAttribute('shoreSides', banks)
   waves.frustumCulled = false
   waves.name = 'Moving water'
   parent.add(waves)
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), districtFinish(), capacity)
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), districtFinish(span === 400), capacity)
   mesh.frustumCulled = false
   // Keep one copy of each used template for graphics disposal. Each
   // section only needs the current district attached to the moving line.
@@ -92,7 +92,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       }
       return dirty
     },
-    put(tile: Tile, section: T.Group, start: number) {
+    put(tile: Tile, section: T.Group, start: number, fixedWater = false) {
       if (!tile.detail.parent) templates.add(tile.detail)
       if (tile.far && !tile.far.parent) templates.add(tile.far)
       // Swap shared geometry references when the track rebases. The two
@@ -112,7 +112,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       // Switch to the existing simplified skyline closer to the train on Low.
       lod.levels[1].distance = reduced ? 52 : 89
       const { x, z } = section.position
-      if (tile.water) channels.push({ water: tile.water, x, z: z - start })
+      if (tile.water) channels.push({ water: tile.water, x: fixedWater ? 0 : x, z: z - start })
       for (const { position, size, colour } of tile.slabs) {
         matrix.makeScale(size.x, size.y, size.z).setPosition(x + position.x, position.y, z + position.z - start)
         mesh.setMatrixAt(mesh.count, matrix)

@@ -1,3 +1,4 @@
+import { hallFinish, coachFinish, coat } from './rail-surfaces'
 import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { sign } from './rail-central'
@@ -26,7 +27,7 @@ export function passageEntry(parent: T.Group) {
   for (let i = 0; i < 3; i++)
     for (const side of [-1, 1])
       box(trim, brass, 4.48 + i * 0.56, 0.426, gateZ + side * 0.16, 0.1, 0.018, 0.47).rotation.y = -side * 0.72
-  bake(trim)
+  hallFinish('passage', bake(trim))
   const title = sign(root, '', 5.94, 2.88, gateZ, 2.56, ink, -Math.PI / 2, 0.62)
   const markers = coaches.map((_, i) => {
     const marker = group(root, kioskX - 0.13, 1.94, kioskZ + 0.14 + i * spacing)
@@ -146,14 +147,15 @@ export function concourse(parent: T.Group, pack: Parts['pack']) {
     }
     box(frame, ink, 0, 3.41, 0, 5.04, 1.55, 0.24)
     box(frame, brass, 0, 2.68, 0.135, 3.81, 0.058, 0.04)
-    bake(frame)
+    hallFinish('passage', bake(frame))
     const doors = [-1, 1].map(side => {
       const door = group(gate)
       box(door, '#24546c', 0, 1.53, 0, 1.11, 2.24, 0.08)
       box(door, '#92e4e1', 0, 1.78, 0.055, 0.91, 1.33, 0.044)
       box(door, brass, 0, 1.32, 0.081, 1.1, 0.1, 0.015)
       box(door, tile, side * 0.33, 1.92, 0.084, 0.035, 0.82, 0.015)
-      return bake(door)
+      coat(coachFinish('door'), bake(door))
+      return door
     })
     const write = sign(gate, '', 0, 3.29, 0.14, 3.94, ink, 0, 1.02)
     const target = new T.Box3(vec(centre - 2, 0.4, z - 0.3), vec(centre + 2, 3.9, z + 0.3))
@@ -168,7 +170,7 @@ export function concourse(parent: T.Group, pack: Parts['pack']) {
   })
   for (const side of [-1, 1]) disk(trim, brass, centre + side * 1.34, 3.65, 6.55, 0.031, 0.78)
   box(trim, ink, centre, 2.96, 6.55, 3.46, 0.9, 0.16)
-  bake(trim)
+  hallFinish('passage', bake(trim))
   const stripes = colours.map(colour => {
     const stripe = group(root)
     for (const s of [-1, 1]) {

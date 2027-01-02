@@ -1,3 +1,4 @@
+import { elevation, incline } from './rail-shore.mjs'
 import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { beam, gold, hull, ice, ink, lamp, pane, sides, snow, steel } from './rail-body'
@@ -155,7 +156,8 @@ export function throughTrains(parent: T.Group) {
         const z = centre + (1 - i) * length
         const s = trip.distance - z
         car.visible = true
-        car.position.set(track(s), 0, z)
+        car.position.set(track(s), elevation(trip, s), z)
+        car.rotation.x = incline(trip, s)
         car.rotation.y = (i === 2 && line ? 0 : Math.PI) - Math.atan2(track(s + 1) - track(s - 1), 2)
         nearest = Math.min(nearest, Math.abs(z - rear / 2))
       }

@@ -19,6 +19,10 @@ export function footplatePose(x, z) {
   return { x: x * (1 - 0.76 * side) + side * 0.493, rise }
 }
 export const rear = (coaches.length - 1) * spacing
+// The last coach opens opposite a level public boardwalk. Share the
+// limits with the scenery, guest prediction and room frame validation.
+export const promenade = [24, 53, 46, 39, 85]
+export const onPromenade = (x, z, end) => x > 6.12 && x <= end && Math.abs(z - rear) <= 1.62
 export const coachAt = z => Math.max(0, Math.min(longCoaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing
 export const kioskX = 1.68, kioskZ = -1.83
@@ -39,7 +43,8 @@ export const stairX = 8.7
 export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
 export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
 export const hasShops = (line, station) => station === 0 || station === line.end
-export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false) {
+export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
+  if (onPromenade(x, z, end)) return true
   if (shops && x > 5.57 && x < 7.4 && Math.abs(z - spacing) < 1.75) return false
   if (central && x > 6.12) {
     if (x > 10) return false
@@ -60,12 +65,12 @@ export function walkable(x, z, open, central = false, below = false, cars = coac
   // aisle in the vestibule but never crossing the wall alongside a window.
   return Math.abs(x) <= 0.25 || Math.abs(local) < 0.51
 }
-export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false) {
+export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
   for (let i = 0; i < steps; i++) {
-    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops)) p.x += dx / steps
-    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops)) p.z += dz / steps
+    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops, end)) p.x += dx / steps
+    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops, end)) p.z += dz / steps
   }
 }
 
@@ -99,10 +104,10 @@ export function guestWalk() {
   return {
     reset() { active = false; age = 0; duration = 0; pending.length = 0 },
     get position() { return active ? eye : undefined },
-    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack) {
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack, end = 0) {
       const advance = (p, step) => {
         if (passage) passageStep(p, step.x, step.z)
-        else walk(p, step.x, step.z, open, central, below, cars, shops)
+        else walk(p, step.x, step.z, open, central, below, cars, shops, end)
       }
       age = received ? 0 : age + dt
       // Freeze on missing snapshots before falling back to the last safe
@@ -149,13 +154,13 @@ export function passengerLevel(distance) {
 
 // Coordinates here move with the train. Aim for a clear spot in the same
 // coach, never a gangway, doorway, bench or the gap beside the platform.
-export function nearRider(target, cars, central, below, shops) {
+export function nearRider(target, cars, central, below, shops, end = 0) {
   const { x, z } = target
   if (!Number.isFinite(x) || !Number.isFinite(z) || atDoor(target) || onSteps(target)) return
   if (onPlatform(target)) {
     for (const [dx, dz] of [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0]]) {
       const p = { x: x + dx, z: z + dz }
-      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops)) return p
+      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops, end)) return p
     }
     return
   }

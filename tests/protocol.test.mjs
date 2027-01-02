@@ -139,6 +139,14 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     assert.ok(!validMessage({ ...jump, data: [false, -1] }, role))
   }
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
+  const pier = [84, 18.1, 0, 'walk', false]
+  const coastFrame = data.with(0, 'seaside').with(2, pier).with(4, 12)
+  const onPier = coastFrame.with(8, service.with(1, 4))
+  assert.ok(validMessage({ ...frame, data: onPier }, 'host'))
+  assert.ok(validMessage({ ...frame, data: coastFrame.with(8, [...service.with(8, true), 4]) }, 'host'))
+  for (const invalid of [coastFrame, onPier.with(0, 'metro'), onPier.with(2, pier.with(0, 86)),
+    onPier.with(2, pier.with(1, 14)), onPier.with(2, pier.with(3, 'drive'))])
+    assert.ok(!validMessage({ ...frame, data: invalid }, 'host'))
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
   const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }

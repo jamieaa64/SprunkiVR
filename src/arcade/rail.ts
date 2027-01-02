@@ -1,3 +1,4 @@
+import { elevation, incline } from './rail-shore.mjs'
 import { visibility } from './rail-sight.mjs'
 import { carriageAir } from './rail-air'
 import { surfaceDetail, tunnelLight } from './rail-surfaces'
@@ -57,7 +58,7 @@ import { cabControls } from './rail-cab'
 import { panelArt } from './rail-panel'
 import { drivingTablet } from './rail-tablet'
 import { travelRequests } from './rail-travel'
-import { guestDoors, guestWalk, nearRider, hasShops, atDoor, coachAt, coaches, longCoaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
+import { promenade, guestDoors, guestWalk, nearRider, hasShops, atDoor, coachAt, coaches, longCoaches, doorZ, insideEdge, landing, onPlatform, onSteps, passageLength, passageStep, passageX, platformEdge, rear, spacing, stairX, startWalk, walk } from './rail-walk.mjs'
 import './rail.css'
 export { railButton, railTile } from './rail-hud'
 export { stationBoard } from './rail-station-board'
@@ -242,7 +243,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     // Verified inputs can arrive in batches. Apply each one once, independent
     // of the host's render rate, and echo the last processed sample.
     if (!stairs) rider.step(open(), !ride && !run && trip.away < 0 && classicCentral() &&
-      trip.station === 0 && trip.distance === 0, below(), passage >= 0, !!ride, hasShops(trip.line, atStation()))
+      trip.station === 0 && trip.distance === 0, below(), passage >= 0, !!ride, hasShops(trip.line, atStation()), boardwalk())
   })
   // The guideway always carries a monorail. Its free loan never changes ownership.
   const currentTrain = () => run ? careerFleet[run.style] : guest ? remoteTrain : sky() ? engine('mono') : metro() && metroLoan ? engine('metro') :
@@ -316,6 +317,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const outside = () => mode === 'walk' && onPlatform(walker)
   const platform = () => outside() && (trip.detached || (trip.distance === 0 && trip.stage !== 'running' && trip.stage !== 'docking'))
   const hasMarket = () => platform() && !stairs && !ride && passage < 0 && hasShops(trip.line, atStation())
+  const boardwalk = () => trip === lines.seaside && (trip.detached || !trip.distance) && !ride && passage < 0 ? promenade[atStation()] : 0
   const hallId = () => lineNumber() * 2 + Number(atStation() !== 0)
   const openHall = () => market.open(trip.line.stations[atStation()], atStation() === 0)
   const canVisitCity = () => !inRoom && hasMarket() && atStation() === 0
@@ -1115,7 +1117,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     const target = remote ? walker : rider.position
     if (stairs || passage >= 0 || arrival || reserved || trip.detached && !onPlatform(target) ||
         shared?.sharing || visit.activity || (remote ? rider.role : mode) === 'drive') return flash('Meet on the platform or in a coach')
-    const spot = nearRider(target, ride ? 2 : cars(), centralStop(), below(), hasMarket())
+    const spot = nearRider(target, ride ? 2 : cars(), centralStop(), below(), hasMarket(), boardwalk())
     if (!spot) return flash('Wait for a clear spot')
     if (remote) {
       rider.meet(spot.x, spot.z)
@@ -2268,7 +2270,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       } else if (!guest) {
         if (mode === 'walk' && !activeMenu()) {
           const step = dt * 1.75 / Math.max(1, Math.hypot(x, z))
-          walk(walker, dx * step, dz * step, !ride && open(), centralStop(), below(), ride ? 2 : cars(), hasMarket())
+          walk(walker, dx * step, dz * step, !ride && open(), centralStop(), below(), ride ? 2 : cars(), hasMarket(), boardwalk())
           if (detailed() && aboard()) walker.z = Math.max(-0.39, walker.z)
         }
         if (!activeMenu() && platform() && gate.entered(walker)) {
@@ -2306,7 +2308,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         follow(dt)
         if (synced && mode === 'walk' && !stairs && !activeMenu() && !visit.activity) {
           guestCamera.update(walker, received, dt, dx, dz, passage >= 0, !ride && open(),
-            centralStop(), below(), ride ? 2 : cars(), hasMarket(), walkSequence, confirmedWalk)
+            centralStop(), below(), ride ? 2 : cars(), hasMarket(), walkSequence, confirmedWalk, boardwalk())
         } else guestCamera.reset()
       } else if (!ride && passage < 0 && (paired || (!shopping && !reading))) {
         if (trip.away >= 0 && (aboard() || crossing() || (paired && !rider.outside))) trip.rejoin()
@@ -2434,7 +2436,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         if (shopping) {
           const trailer = i === lead ? 0 : spacing + (show?.gap ?? 0)
           car.position.set(0, 0, offset + (show?.travel ?? 0) + trailer).applyAxisAngle(up, turn)
-        } else car.position.set(ride ? 0 : forward(d - z), 0, z + shift + (incomingTrain?.shift ?? 0))
+        } else car.position.set(ride ? 0 : forward(d - z), ride ? 0 : elevation(trip, d - z), z + shift + (incomingTrain?.shift ?? 0))
+        car.rotation.x = shopping || ride ? 0 : incline(trip, d - z)
         car.rotation.y = shopping ? turn : ride ? 0 : headingAt(d - z)
         car.updateMatrix()
         const sign = cabs[i].nextCoach
@@ -2504,7 +2507,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       } else {
         const pose = mode === 'walk' ? walkingPose() : localPose()
         self(pose, !shopping && view >= 2 && !(pacificModel && mode === 'drive') && !(mode === 'drive' && trip.automatic), below(), dt, time,
-          { coach: ridingCars?.[coachAt(pose[1])], inspector: inspecting(), showPet: !shopping && !reserved })
+          { seaside: trip === lines.seaside, coach: ridingCars?.[coachAt(pose[1])], inspector: inspecting(), showPet: !shopping && !reserved })
       }
       const sameSpot = mode === 'walk' && peer[3] === 'walk' &&
         Math.hypot(walker.x - peer[0], walker.z - peer[1]) < 0.56
@@ -2514,7 +2517,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         friend?.([other.x, other.z, heading, 'walk', false],
           Math.hypot(other.x - eye.x, other.z - eye.z) > 0.45, false, dt, time, { coach: indoor, indoor: true })
       } else friend?.(peer, paired && !(pacificModel && peer[3] === 'drive') && !shared?.sharing && !shopping && !sameSpot && !(peer[3] === 'drive' && trip.automatic),
-        below(), dt, time, { coach: ridingCars?.[coachAt(peer[1])], inspector: !!trip.duty.owner && !inspecting(),
+        below(), dt, time, { seaside: trip === lines.seaside, coach: ridingCars?.[coachAt(peer[1])], inspector: !!trip.duty.owner && !inspecting(),
           jump: jumpHeight(peerTakeoff) })
       if (!shopping) {
         surroundings.update(platformTrip, view >= 2, dt, time, low)
