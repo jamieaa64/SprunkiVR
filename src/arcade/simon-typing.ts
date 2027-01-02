@@ -11,14 +11,24 @@ export function spelling(
   const pads = document.createElement('div')
   pads.className = 'says-thumbs'
   pads.setAttribute('aria-label', 'Split keyboard')
+  pads.id = 'says-keys'
   panel.append(pads)
+  const toggle = panel.querySelector<HTMLButtonElement>('#says-keyboard')!
+  // Preserve an explicit choice when a Steam mouse event changes input mode.
+  let manual: boolean | undefined
+  toggle.onclick = () => {
+    manual = !panel.classList.contains('split-keys')
+    layout()
+  }
   const touch = matchMedia('(any-pointer: coarse)')
   function layout() {
-    const split = navigator.maxTouchPoints > 0 || touch.matches || document.body.matches('.using-pad, .deck-mode')
+    const split = manual ?? (navigator.maxTouchPoints > 0 || touch.matches ||
+      document.body.matches('.using-pad, .deck-mode'))
     const mode = split ? 'none' : 'text'
     if (input.inputMode !== mode && document.activeElement === input) input.blur()
     input.inputMode = mode
-    input.placeholder = split ? 'Spell…' : 'Spell a word'
+    toggle.setAttribute('aria-pressed', String(split))
+    input.setAttribute('virtualkeyboardpolicy', split ? 'manual' : 'auto')
     panel.classList.toggle('split-keys', split)
     pads.hidden = !split || input.form!.hidden
   }
@@ -27,12 +37,11 @@ export function spelling(
 
   // Some phone browsers still show their keyboard when a label or field
   // focuses by touch. Leave keyboard navigation and mouse selection intact.
-  input.setAttribute('virtualkeyboardpolicy', 'manual')
   input.form!.addEventListener(
     'pointerdown',
     (event) => {
       if (
-        event.pointerType === 'touch' &&
+        input.inputMode === 'none' && event.pointerType === 'touch' &&
         event.target instanceof Element &&
         event.target.closest('label, input')
       )
@@ -52,18 +61,22 @@ export function spelling(
   }
   for (const rows of [
     ['QWERT', 'ASDFG', 'ZXCV'],
-    ['YUIOP', 'HJKL⌫', 'BNM '],
+    ['YUIOP', 'HJKL⌫', 'BNM ↵'],
   ]) {
     const pad = document.createElement('div')
     pads.append(pad)
     for (const key of rows.join('')) {
       const el = document.createElement('button')
       el.type = 'button'
-      el.textContent = key === ' ' ? 'Space' : key
+      el.textContent = key === ' ' ? '␣' : key === '↵' ? 'Enter' : key
       if (key === '⌫') el.setAttribute('aria-label', 'Delete')
-      if (key === ' ') el.className = 'says-space'
+      if (key === ' ') {
+        el.className = 'says-space'
+        el.setAttribute('aria-label', 'Space')
+      }
+      if (key === '↵') el.id = 'says-enter'
       el.onpointerdown = (event) => event.preventDefault()
-      el.onclick = () => insert(key === '⌫' ? '' : key.toLowerCase())
+      el.onclick = key === '↵' ? go : () => insert(key === '⌫' ? '' : key.toLowerCase())
       pad.append(el)
     }
   }

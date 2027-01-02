@@ -520,7 +520,7 @@
   grid-column: 3 / span 2;
 }
 #says .says-thumbs .says-space {
-  grid-column: span 5;
+  grid-column: span 2;
   background: var(--mint);
 }
 #says .says-thumbs [aria-label='Delete'] {
@@ -623,3 +623,79 @@
 .says-details b { color: #241e4f; font-weight: 700; }
 #says .command-word { font-style: normal; color: #6335ab; font-weight: 600; }
 .says-details a { color: #52359e; text-underline-offset: .14em; }
+
+/* A wrapping copy of the placeholder keeps the full prompt legible on
+   both the wide desktop bar and the narrow gap between the thumb pads. */
+#says form { container-type: inline-size }
+#says label { white-space: nowrap }
+.says-entry {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+}
+.says-entry > * { grid-area: 1 / 1 }
+#says .says-entry input { width: 100%; height: 100% }
+#says .says-entry input::placeholder { color: transparent }
+.says-entry span {
+  color: #61597d;
+  font-size: clamp(13px, 0.81em, 17px);
+  line-height: 1.12;
+  pointer-events: none;
+}
+.says-entry input:not(:placeholder-shown) + span { visibility: hidden }
+@container (max-width: 620px) {
+  #says form .says-line {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    border-radius: 1.4em;
+    padding: 0.45em;
+    gap: 0.28em;
+  }
+  #says form .says-entry {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0 0.36em;
+  }
+  #says form .says-line label {
+    position: static;
+    clip-path: none;
+    text-align: center;
+    font-size: 0.91em;
+    padding-inline: 0.23em;
+  }
+}
+@container (max-width: 260px) {
+  #says form .says-line { font-size: 12px }
+  #says form .says-entry { margin: 0 }
+  #says form .says-line label { white-space: normal; line-height: 1 }
+}
+#says .says-thumbs #says-enter {
+  grid-column: span 3;
+  font-size: clamp(12px, 0.79em, 18px);
+  background: var(--sun);
+}
+.says-options {
+  position: relative;
+  display: flex;
+  gap: 0.4em;
+}
+#says .says-options button { padding-inline: 0.72em }
+#says-ideas {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  display: grid;
+  gap: 0.45em;
+  white-space: nowrap;
+}
+#says #says-ideas button { background: #fff2b7 }
+#says #says-examples[aria-expanded='true'] { background: var(--sun) }
+@media (max-width: 600px), (max-height: 510px) {
+  .says-dev-bar { font-size: 13px; flex-wrap: wrap; max-width: 94vw }
+  #says-ideas { grid-template-columns: auto auto }
+  #says-ideas button:last-child { grid-column: span 2 }
+}
+@media (max-height: 410px) {
+  #says-ideas { grid-template-columns: repeat(3, auto) }
+}

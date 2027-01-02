@@ -3,7 +3,8 @@ import type { Move, PieceSymbol, Square } from 'chess.js'
 import { floor, vec, type Button, type Game, type Player, type Parts } from './common'
 import { loadingBudget } from './idle-work'
 import { match, levels, promotions, reply, roles } from './chess-rules.mjs'
-import { chessSet, courtyard, place, squareAt } from './chess-set'
+import { musician } from '../characters/catalog.mjs'
+import { cast, chessSet, courtyard, place, squareAt, symbols } from './chess-set'
 import { effects, hints } from './chess-motion'
 import { chessRoom } from './chess-room'
 import { capturedPieces } from './chess-captures'
@@ -14,10 +15,33 @@ export { cityZoom } from './city-zoom'
 export { cityMotion } from './city-xr'
 import './chess.css'
 
-export function chessButton(el: HTMLButtonElement, id: string, label: string) {
+const portraits = new Image()
+portraits.src = './sprunkis.webp'
+
+export function chessButton(el: HTMLButtonElement, id: string, label: string, redraw: () => void) {
   el.textContent = label
   const names: Record<string, string> = { settings: 'Chess settings', undo: 'Undo', close: 'Close settings' }
   const title = id === 'difficulty' ? 'Difficulty · ' + label : names[id] ?? label
+  if (promotions.includes(id)) {
+    const role = id as PieceSymbol
+    const actor = musician(cast[role])
+    const slot = actor.number - 1
+    const picture = document.createElement('canvas')
+    picture.width = 158
+    picture.height = 104
+    const ctx = picture.getContext('2d')!
+    ctx.font = '60px serif'
+    ctx.fillStyle = '#352353'
+    ctx.fillText(symbols[role], 94, 79)
+    el.replaceChildren(picture)
+    const paint = () => {
+      ctx.drawImage(portraits, slot % 5 * 256, Math.floor(slot / 5) * 256, 256, 256, 0, 0, 104, 104)
+    }
+    if (portraits.naturalWidth) paint()
+    else portraits.addEventListener('load', () => { paint(); redraw() }, { once: true })
+    el.setAttribute('aria-label', actor.name + ' · ' + title)
+    return
+  }
   el.title = title
   el.setAttribute('aria-label', title)
 }
@@ -201,7 +225,7 @@ export function chess(
 
   return {
     world, title: 'Sprunki Chess', sky: '#94ddff',
-    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Use the cog for difficulty, camera buttons, pass and play or a new game. To play online, connect through Players first. The host plays White. In VR use the sticks or grip the table.',
+    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Release the controls to ease back to the starting view. Use the cog for difficulty, camera buttons, pass and play or a new game. To play online, connect through Players first. The host plays White. In VR use the sticks or grip the table.',
     chessInput: { cancel, key },
     receive(m) {
       online?.receive(m, !!battle || (!!game.result && m.kind !== 'restart'))
@@ -316,6 +340,7 @@ export function chess(
     update(dt, input) {
       time += dt
       if (input.x || input.z) view.travel(input.x * dt * 5, input.z * dt * 5)
+      view.settle(dt, pan || !!pressed)
       const now = performance.now()
       const turn = game.result || battle || (online && !online.running) ? undefined : game.board.turn()
       if (turn && (online || !(settings || confirm || choosing))) clocks[turn] += (now - lastTick) / 1000

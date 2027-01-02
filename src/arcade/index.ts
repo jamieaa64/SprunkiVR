@@ -299,7 +299,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         el.dataset.caption = title
         const [label, price] = title.split('\n')
         if (mode === 'city') town!.cityButton(el, id, label, price)
-        else if (mode === 'chess') chessBoard!.chessButton(el, id, label)
+        else if (mode === 'chess') chessBoard!.chessButton(el, id, label, () => { lastScore = '' })
         else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
@@ -321,7 +321,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       const x = 900 + (i - actions.length / 2) * w + 7
       if (mode === 'city') town!.paintCityButton(c, el, x, w - 14, title, selected)
       else if (mode === 'rail') railway!.railTile(c, id, title, x, w - 14, selected)
-      else pill(x, 126, w - 14, title, selected)
+      else if (mode === 'chess' && el.firstChild instanceof HTMLCanvasElement) {
+        pill(x, 126, w - 14, '')
+        c.drawImage(el.firstChild, x + (w - 14) / 2 - 68, 131, 136, 90)
+      } else pill(x, 126, w - 14, title, selected)
     })
     map.needsUpdate = true
   }

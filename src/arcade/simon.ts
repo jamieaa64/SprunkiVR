@@ -244,7 +244,7 @@ function createShow(
     title: 'Simon Says',
     world: stage.world,
     sky: '#79deff',
-    help: 'Spell an action and press Enter or Go! Join actions with “then”. A new command replaces the current routine. In a room you each direct one character. Only recognised moves are shared. On touchscreens, type with the left and right pads. In VR, tap keys with either index finger and lift between letters. Pinch the top bar to move the keyboard. With controllers, aim and squeeze a grip to move it, or use the trigger to type.',
+    help: 'Type an action and press Enter or Go! Use Keyboard to show or hide the letter pads and Examples to try a move. Join actions with “then”. A new command replaces the current routine. In a room you each direct one character. Only recognised moves are shared. On touchscreens, type with the left and right pads. In VR, tap keys with either index finger and lift between letters. Pinch the top bar to move the keyboard. With controllers, aim and squeeze a grip to move it, or use the trigger to type.',
     controls: () => [],
     status: () => '',
     action() {},

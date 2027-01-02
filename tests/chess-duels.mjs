@@ -23,6 +23,43 @@ try {
     const motion = effects(world, hz => notes.push(hz))
     const { capturedPieces } = await import('/src/arcade/chess-captures.ts')
     const { chessRoom } = await import('/src/arcade/chess-room.ts')
+    const { chessButton, cityZoom } = await import('/src/arcade/chess.ts')
+    const tools = document.createElement('div')
+    document.body.append(tools)
+    const view = cityZoom(tools, new T.PerspectiveCamera(), () => {}, () => {})
+    view.show(true, true)
+    for (const home of [0, Math.PI]) {
+      view.homeAngle(home)
+      view.rotate(2 * Math.PI + 0.6)
+      view.travel(1, 1)
+      view.incline(0.3)
+      view.magnify(2)
+      const turn = view.yaw
+      for (let i = 0; i < 90; i++) view.settle(1 / 60, true)
+      if (view.yaw !== turn) throw Error('Camera moved during a drag')
+      for (let i = 0; i < 60; i++) view.settle(1 / 60, false)
+      if (!(view.yaw < turn && view.yaw > turn - 0.6)) throw Error('Camera did not ease home')
+      for (let i = 0; i < 100; i++) view.settle(1 / 60, false)
+      const eye = new T.Vector3(0, 1, 1), look = new T.Vector3()
+      view.frame(eye, look)
+      if (look.length() || view.yaw !== home || Math.abs(eye.z - Math.cos(home)) > 1e-6)
+        throw Error('Wrong home position')
+    }
+    view.stop()
+    tools.remove()
+    document.querySelector('#city-zoom').remove()
+    for (const [role, title] of Object.entries({ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' })) {
+      const el = document.createElement('button')
+      chessButton(el, role, title, () => {})
+      const canvas = el.querySelector('canvas')
+      if (!canvas || el.textContent || !el.ariaLabel.includes(title)) throw Error('Promotion portrait')
+      for (let i = 0; i < 100; i++) {
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 86, 104).data
+        if (pixels.some(Boolean)) break
+        if (i === 99) throw Error('Empty portrait ' + role)
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+    }
     for (const allowed of [false, true]) {
       const shelf = new T.Group()
       const captives = capturedPieces(shelf, allowed)
@@ -43,6 +80,13 @@ try {
       if (left.position.z < 4 || right.visible || left.scale.x < 0.7) throw Error('Undo or portrait shelf')
       captives.arrange([], 3)
       if (shelf.children.some(figure => figure.visible)) throw Error('Rematch left a captured piece')
+      const queen = match('4k3/8/8/3q4/4P3/8/8/4K3 w - - 0 1')
+      queen.play('exd5')
+      captives.arrange(queen.captures, 4)
+      captives.update(5, false)
+      const crown = shelf.getObjectByName('Chess hat q')
+      if (!crown || Math.abs(crown.getWorldScale(new T.Vector3()).x - 0.84) > 0.01)
+        throw Error('Captured Pinki lost her crown')
     }
     const check = match()
     const sent = []
