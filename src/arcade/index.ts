@@ -346,6 +346,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         c.drawImage(el.firstChild, x + (w - 14) / 2 - 68, 131, 136, 90)
       } else pill(x, 126, w - 14, title, selected)
     })
+    if (changed && mode === 'rail' && buttons.has('type-trains') && !renderer.xr.isPresenting)
+      railway!.stationBoard(strip, buttons)
     map.needsUpdate = true
   }
   function release() {
@@ -692,7 +694,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
             ? 'xz'
             : 'x'
           : undefined
-    stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
+    const flying = game.railInput?.flying
+    stick.show(xr ? undefined : game.railInput?.walking || flying ? 'xz' : axis, flying)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     const horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     if (mode === 'hop' && pendingW && performance.now() >= pendingW) {
@@ -726,10 +729,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         scene.fog.color.set(game.sky)
         // The seated XR world is scaled up around the tracked head.
         const scale = xr ? 1.55 : 1
-        scene.fog.near = 76 * scale
-        scene.fog.far = 165 * scale
-        if (xr && camera.far !== 265) {
-          camera.far = 265
+        const sight = game.sightDistance ?? 165
+        scene.fog.near = sight * .8 * scale
+        scene.fog.far = sight * scale
+        const far = Math.ceil((sight + 6) * scale)
+        if (xr && camera.far !== far) {
+          camera.far = far
           camera.updateProjectionMatrix()
         }
       }
@@ -785,8 +790,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       table.scale.setScalar(1)
       camera.position.copy(eye)
       camera.lookAt(look)
-      const near = ride ? 0.03 : 0.35
-      const far = mode === 'rail' ? 171 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
+      // Rail has a long horizon and fine overlapping trim. Keep more depth
+      // precision on flat screens while leaving tracked XR hands alone.
+      const near = mode === 'rail' ? .075 : ride ? .03 : .35
+      const far = mode === 'rail' ? (game.sightDistance ?? 165) + 6 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
       if (camera.fov !== fov || camera.near !== near || camera.far !== far) {
         camera.far = far
         camera.near = near

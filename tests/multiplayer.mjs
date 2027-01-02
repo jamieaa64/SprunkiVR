@@ -258,6 +258,40 @@ try {
   const offer = pattern => guest.waitForFunction(expected =>
     document.querySelector('#rail-offer')?.textContent.includes(expected), pattern)
   await wallet(guest, 902)
+  // Declining station travel releases only the person who asked. Both
+  // directions work, and a guest can launch stock without changing a save.
+  const destination = async (p, route, stop) => {
+    const type = route === 'newyork' ? 'underground' : 'trains'
+    for (const key of ['line', 'stations', 'type-' + type, 'tab-' + route, route + stop]) await click(p, 'tool-' + key)
+  }
+  await destination(guest, 'distance', 1)
+  await click(host, 'tool-travelNo')
+  await wait(guest, '#rail-hud[data-line="Long Distance"]')
+  await wait(host, '#rail-hud[data-line="Valley Line"]')
+  await click(guest, 'tool-yard')
+  await click(guest, 'tool-bay11')
+  await click(guest, 'tool-spawn')
+  await wait(guest, '#rail-hud[data-arriving]')
+  await guest.locator('#rail-hud[data-arriving]').waitFor({ state: 'detached' })
+  await destination(host, 'seaside', 2)
+  await click(guest, 'tool-travelNo')
+  await wait(host, '#rail-hud[data-line="Seaside"]')
+  await wait(guest, '#rail-hud[data-line="Long Distance"]')
+  await destination(host, 'newyork', 3)
+  await approve(guest)
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-line="New York Underground"]')
+  await click(guest, 'tool-yard')
+  await click(guest, 'tool-bay14')
+  await click(guest, 'tool-spawn')
+  await teammate(host, 'Travelling separately')
+  await wait(guest, '#rail-hud[data-arriving]')
+  await guest.locator('#rail-hud[data-arriving]').waitFor({ state: 'detached' })
+  await destination(host, 'valley', 0)
+  await approve(guest)
+  for (const p of [host, guest]) await wait(p, '#rail-hud[data-line="Valley Line"]')
+  assert.deepEqual(await railSave(guest), homeRail)
+  await wallet(guest, 902)
+  console.log('Independent stations, guest spawning and reunion passed')
   // The guest can use the counter without moving the host, loading a
   // private City snapshot or changing either player's save.
   await click(guest, 'tool-line')
@@ -301,7 +335,7 @@ try {
   await guest.keyboard.down('w')
   await guest.waitForTimeout(1350)
   await guest.keyboard.up('w')
-  await click(host, 'tool-turn')
+  await host.keyboard.press('z')
   await host.waitForTimeout(400)
   await host.mouse.click(355, 474)
   await teammate(host, 'Ticket hall · Cupcake')
@@ -341,7 +375,14 @@ try {
   await teammate(guest, 'Host J · Seated')
   assert.equal(await guest.locator('#tool-alight').count(), 0)
   await click(guest, 'tool-cameras')
-  await click(guest, 'tool-angle1')
+  assert.equal(await guest.locator('#tool-angle1').count(), 0)
+  await click(guest, 'tool-angle8')
+  await wait(guest, '#tool-cameras[aria-label*="Inside"]')
+  await wait(host, '#tool-cameras[aria-label*="Seat"]')
+  await click(guest, 'tool-cameras')
+  await click(guest, 'tool-angle5')
+  await guest.mouse.click(631, 345)
+  await wait(guest, '#tool-cameras[aria-label*="Cinematic"]')
   await guest.keyboard.press('b')
   await railMode(guest, 'aisle')
   await guest.keyboard.down('s')
@@ -424,7 +465,7 @@ try {
   for (const p of [host, guest]) await wait(p, '#rail-hud[data-coach="1"]')
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
-  await click(guest, 'tool-tab-metro')
+  await click(guest, 'tool-type-metro')
   await click(guest, 'tool-metro2')
   await approve(host)
   for (const p of [host, guest]) {
@@ -446,7 +487,7 @@ try {
   }
   await click(guest, 'tool-line')
   await click(guest, 'tool-stations')
-  await click(guest, 'tool-tab-skyrail')
+  await click(guest, 'tool-type-skyrail')
   await click(guest, 'tool-skyrail4')
   await approve(host)
   for (const p of [host, guest]) {
@@ -456,6 +497,7 @@ try {
   }
   await click(host, 'tool-line')
   await click(host, 'tool-stations')
+  await click(host, 'tool-type-trains')
   await click(host, 'tool-tab-valley')
   await click(host, 'tool-valley0')
   await approve(guest)
@@ -485,7 +527,7 @@ try {
   await guest.keyboard.press('x')
   await wait(host, '#rail-hud[data-stage="boarded"]')
   for (const p of [host, guest]) await wallet(p, 820)
-  assert.deepEqual(await railSave(host), { ...hostRail, trains: 1023, balance: 820, paint: 1, colours: 7 })
+  assert.deepEqual(await railSave(host), { ...hostRail, trains: 32767, balance: 820, paint: 1, colours: 7 })
   assert.deepEqual(await railSave(guest), homeRail)
   await host.mouse.click(478, 469)
   await railMode(host, 'seat')
@@ -513,11 +555,11 @@ try {
   await host.keyboard.press('Space')
   await railMode(host, 'seat')
   await click(host, 'tool-cameras')
-  await click(host, 'tool-angle6')
-  await shot(host, 'platform')
+  await click(host, 'tool-angle7')
+  await shot(host, 'fly')
   assert.equal(await host.isVisible('#rail-tablet'), false)
   await click(guest, 'tool-cameras')
-  await click(guest, 'tool-angle6')
+  await click(guest, 'tool-angle3')
   await click(guest, 'rail-doors')
   await status(guest, 'Ready for')
   await guest.keyboard.press('w')
@@ -624,7 +666,7 @@ try {
   await wait(guest, '#rail-hud[data-held="1"]')
   await guest.keyboard.press('Space')
   await wait(host, '#rail-hud[data-checked="3"]')
-  assert.deepEqual(await careerSave(host), [750, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+  assert.deepEqual(await careerSave(host), [755, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
   assert.deepEqual(await careerSave(guest), guestCareer)
   await guest.keyboard.press('i')
   await wait(host, '#rail-hud[data-inspector=""]')
@@ -633,8 +675,8 @@ try {
     await host.keyboard.press('r')
     await wait(host, '#rail-hud[data-pilot="true"]')
     await host.waitForSelector('#rail-hud[data-served="10"]', { timeout: 300000 })
-    for (const p of [host, guest]) await wallet(p, 775)
-    assert.deepEqual(await careerSave(host), [775, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+    for (const p of [host, guest]) await wallet(p, 780)
+    assert.deepEqual(await careerSave(host), [780, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
     assert.deepEqual(await careerSave(guest), guestCareer)
     console.log('First Career drop-off paid the host and preserved the guest save')
   }
@@ -646,7 +688,7 @@ try {
   await click(host, 'tool-apply')
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-arriving][data-line*="Cavern Line"][data-outside="true"][data-mode="walk"]')
-    await wait(p, '#tool-turn')
+    assert.equal(await p.locator('#tool-turn').count(), 0)
   }
   // A guest cannot start boarding while the train is still approaching.
   await guest.keyboard.press('x')
@@ -654,7 +696,7 @@ try {
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud:not([data-arriving])[data-mode="walk"][data-outside="true"][data-stage="waiting"][data-doors="closed"]')
     await wait(p, '#rail-hud[data-cars="1"][data-line*="Cavern Line"]')
-    await wallet(p, process.env.RAIL_JOURNEY ? 75 : 50)
+    await wallet(p, process.env.RAIL_JOURNEY ? 80 : 55)
   }
   await click(guest, 'tool-line')
   await click(guest, 'tool-trains')

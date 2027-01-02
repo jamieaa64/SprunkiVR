@@ -19,7 +19,7 @@ export function valleyLocal(b: Body) {
         box(shell, cream, x, 1.525, z - end * 0.513, 0.112, 1.01, 0.115)
         for (const edge of sides) {
           box(shell, rubber, x, 1.525, z + edge * 0.46, 0.097, 1.01, 0.046)
-          box(shell, rubber, x, 1.525 + edge * 0.479, z, 0.097, 0.053, 0.91)
+          box(shell, rubber, x, 1.525 + edge * 0.479, z, 0.097, 0.053, 0.874)
         }
         const window = windowPane(glass, pane, s * 1.012, 1.525, z, 0.91, 0.94)
         window.rotation.y = s * Math.PI / 2

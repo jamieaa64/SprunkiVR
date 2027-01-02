@@ -1,14 +1,17 @@
 import * as T from 'three'
+import { railwaySky } from './rail-country.mjs'
+import { outing } from './rail-outings'
+import { routes } from './rail-timetable.mjs'
 import { valley } from './rail-valley'
 import { underground } from './rail-underground'
 import { cityMetro } from './rail-metro'
 import { skyrail } from './rail-skyrail'
-import { valleyLine, cavernLine, metroLine, skyrailLine, type service } from './valley.mjs'
+import { valleyLine, cavernLine, metroLine, skyrailLine, distanceLine, seasideLine, newYorkLine, type service } from './valley.mjs'
 
 type Trip = ReturnType<typeof service>
 type Scene = {
   root: T.Group
-  update: (trip: Trip, cutaway: boolean, dt: number, time: number) => void
+  update: (trip: Trip, cutaway: boolean, dt: number, time: number, low: boolean) => void
   camera?: (x: number, cutaway: boolean) => void
 }
 
@@ -17,9 +20,10 @@ function* build(line: Trip['line'], root: T.Group): Generator<void, Scene> {
   if (line === cavernLine) return { root, ...(yield* underground(root)) }
   if (line === metroLine) {
     const metro = yield* cityMetro(root)
-    return { root, update: (trip, cutaway, _, time) => metro(time, trip, cutaway) }
+    return { root, update: (trip, cutaway, _, time, low) => metro(time, trip, cutaway, low) }
   }
-  return { root, update: yield* skyrail(root) }
+  if (line === skyrailLine) return { root, update: yield* skyrail(root) }
+  return { root, update: yield* outing(root, line) }
 }
 
 // Yield between stations and scenery batches. If a player jumps early,
@@ -43,7 +47,8 @@ export function prepareLine(line: Trip['line']) {
 }
 
 export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, models: Iterator<void>) {
-  const lines = new Map([valleyLine, cavernLine, metroLine, skyrailLine].map(line => [line, line === first.line ? first : prepareLine(line)]))
+  const sky = railwaySky(parent)
+  const lines = new Map(routes.map(line => [line, line === first.line ? first : prepareLine(line)]))
   // One idle budget for both riders, shared train bodies and the other lines.
   const queue = [{ advance: () => models.next().done }, ...lines.values()]
   let active: Scene | undefined
@@ -59,14 +64,16 @@ export function scenery(parent: T.Group, first: ReturnType<typeof prepareLine>, 
   }
   timer = window.setTimeout(warm, 150)
   return {
-    update(trip: Trip, cutaway: boolean, dt: number, time: number) {
+    update(trip: Trip, cutaway: boolean, dt: number, time: number, low: boolean) {
       const scene = lines.get(trip.line)!.finish()
       if (active !== scene) {
         active?.root.removeFromParent()
         parent.add(scene.root)
         active = scene
       }
-      scene.update(trip, cutaway, dt, time)
+      const line = trip.line
+      sky(line !== cavernLine && line !== newYorkLine, time, low, line === distanceLine || line === seasideLine)
+      scene.update(trip, cutaway, dt, time, low)
     },
     camera(x: number, cutaway: boolean) { active?.camera?.(x, cutaway) },
     detached() {

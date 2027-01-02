@@ -1,3 +1,5 @@
+import { rearPair } from './rail-jobs.mjs'
+import { bayFacing } from './rail-fittings'
 import { attention } from './rail-attention.mjs'
 import { star } from '../characters/actions/festive'
 import { ticketPaper } from './rail-tickets'
@@ -6,12 +8,12 @@ import { passengerDetail } from './rail-detail'
 import * as T from 'three'
 import { crowdGestures } from '../characters/actions/gestures'
 import { bake, box, group, disk, vec, clamp, type Parts } from './common'
-import { conversations, manifest, cavernLine, type service } from './valley.mjs'
+import { conversations, manifest, cavernLine, distanceLine, type service } from './valley.mjs'
 import { actorId, origin, destination } from './rail-career.mjs'
-import { connection, labels, routes } from './rail-timetable.mjs'
+import { connection, hasConnection, labels, routes } from './rail-timetable.mjs'
 import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
-import { passengerLevel, spacing } from './rail-walk.mjs'
+import { passengerLevel, spacing, saloonZ } from './rail-walk.mjs'
 
 type Position = { x: number; z: number }
 type Rider = {
@@ -29,7 +31,7 @@ type Rider = {
 
 export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack'], gaze: T.Ray, paired = false) {
   const chat = conversations()
-  const count = Math.min(train.length * 2, Math.floor(pack.bossIndex / 3))
+  const count = Math.min(6, Math.floor(pack.bossIndex / 3))
   // Room players start with the same pack slots and boarding order.
   let seed = 27
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -84,8 +86,25 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   }
   const riders = parties.flatMap((party, groupId) => party.map((slot, seat) => ({
     ...makeRider(slots[slot]), glance: attention(slots[slot]), actor: { shown: 0, reacted: -10, punched: false, ticket: -1, place: '', move: '', time: 0, x: 0, z: 0 } as Rider,
-    seat: seat % 2, row: Math.floor(seat / 2), groupId,
+    luggage: -1, seat: seat % 2, row: Math.floor(seat / 2), groupId,
   })))
+  // The whole queue shares one soft contact shadow draw. Keep each patch
+  // on the paving as passengers bob and remove it when they board.
+  const shadows = new T.InstancedMesh(new T.PlaneGeometry(1.23, .94).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `varying vec2 point;
+        void main(){
+          point=uv*2.-1.;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `varying vec2 point;
+        void main(){gl_FragColor=vec4(.09,.06,.11,.58*pow(max(0.,1.-dot(point,point)),3.));}`,
+    }), riders.length)
+  shadows.frustumCulled = false
+  shadows.count = 0
+  world.add(shadows)
+  const shadowMatrix = new T.Matrix4()
   // Swap the reserve with an offstage performer. The ticket, conversation
   // and seat belong to the role, so nobody disappears mid-journey.
   let reserve = makeRider(driver)
@@ -205,7 +224,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       a.time = 1.8
       const onward = (stop: number, first: boolean) => {
         const name = trip.line.stations[stop]
-        if (!first) return name
+        if (!first || !hasConnection(routes.indexOf(trip.line), stop)) return name
         const link = connection(routes.indexOf(trip.line), 0, stop)
         return name + ' → ' + labels[link.to] + ' at ' + routes[link.to].stations[link.platform] + ' → ' + link.destination
       }
@@ -290,9 +309,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.z = z + coach * spacing
       actor.ticket = t === 1 || dash ? i : -1
       root.visible = !trip.detached || Math.abs(trip.offset) < 100
-      root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? actor.z + trip.offset : z)
+      root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? platformZ(actor.z) + trip.offset : z)
       root.rotation.z = stride * 0.05
       rider.seat = seat % 2
+      // Keep the same owner while walking to the seat and after boarding.
+      if (seat < 2 && (newRider || t === 1)) rider.luggage = coach * 2 + seat
       if (dash && t === 0) sprint(root, transfer, time)
       else if (i === 0 && leaving && stage === 'leaving' && t === 0)
         changePlatforms(root, transfer, time)
@@ -306,7 +327,8 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const rider of riders) if (!rider.root.visible) rider.actor.place = ''
   }
 
-  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, inspector?: Position, now = time) {
+  const platformZ = (z: number) => train[1].scale.z > 1 ? saloonZ(z) : z
+  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, style: string, inspector?: Position, now = time) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
     const detached = trip.detached
@@ -314,12 +336,17 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const waiting = detached && Math.abs(trip.offset) > 100
     const shift = trip.line === cavernLine ? 1 : 0
     const party = ((waiting && !approach ? platformLeg : leg) + shift) % 3
+    for (const rider of riders) rider.luggage = -1
     if (trip.career) careerRiders(trip, time)
-    else for (const { root, actor, groupId, seat, row: pair } of riders) {
+    else for (const rider of riders) {
+      const { root, actor, groupId, seat, row: pair } = rider
       // The first two pairs share the lounge on a steam train. Fill the
       // far bench first so nobody has to walk through another passenger.
       actor.ticket = -1
-      const coach = locomotive ? Math.max(1, pair) : pair
+      // Some long-distance sets have overhead shelves only in the
+      // restaurant section. Seat the last pair opposite the diners.
+      const saloon = pair === 2 && trip.line === distanceLine && rearPair(style)
+      const coach = saloon ? 4 : locomotive ? Math.max(1, pair) : pair
       const extra = locomotive && pair === 0
       const role = (groupId - party + 3) % 3
       if (detached) {
@@ -332,9 +359,9 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         if (root.parent !== parent) parent.add(root)
         actor.place = riding ? 'seat' : queue ? 'queue' : ''
         actor.x = riding ? (seat ? 0.54 : -0.54) : 2.25 + seat * 0.52
-        const z = riding ? (extra ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
+        const z = riding ? (extra || saloon ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
         actor.z = z + coach * spacing
-        root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : actor.z)
+        root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : platformZ(actor.z))
         root.rotation.z = 0
         continue
       }
@@ -353,10 +380,11 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const parent = riding ? train[coach] : world
       if (root.parent !== parent) parent.add(root)
       const side = seat % 2 ? 1 : -1
-      const row = extra ? 2.94 : 1.59
+      const row = extra || saloon ? 2.94 : 1.59
       // Stagger the queue. Pairs use their own coach door, then turn
       // down the aisle before sliding into their own reserved seat.
       const order = locomotive && coach === 1 ? (extra !== leaving ? 0 : 2) + seat : seat
+      if (role === 0 && !extra) rider.luggage = coach * 2 + seat
       const slot = pair * 2 + seat
       const dash = leaving && !!(trip.duty.runners & (1 << slot))
       const progress = dash ? clamp(transfer / 1.65, 0, 1) : clamp((transfer - (locomotive ? order * 0.82 : seat * 1.44 + coach * 0.42)) / 2.3, 0, 1)
@@ -376,7 +404,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       actor.place = place
       actor.x = x
       actor.z = z + coach * spacing
-      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : actor.z + distance - (outside ? span : 0))
+      root.position.set(x, 0.4 + sit * 0.28 + 0.055 * Math.abs(stride), riding ? z : platformZ(actor.z) + distance - (outside ? span : 0))
       root.rotation.z = stride * 0.055
       actor.ticket = seated || dash || ((boarding || leaving) && t === 1) ? slot : -1
       if (dash && t === 0) sprint(root, transfer, time)
@@ -388,11 +416,20 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         }
       }
     }
+    shadows.count = 0
+    shadows.instanceMatrix.needsUpdate = true
     chat(dt, actors)
     for (const { actor: a, root, gesture, seat, index, mark, stamp, offer, stars, glance } of riders) {
       if (!root.visible) continue
+      if (root.parent === world && root.position.x > 1.56 && root.position.x < 6.16) {
+        shadows.setMatrixAt(shadows.count++, shadowMatrix.makeTranslation(root.position.x + .058, .41, root.position.z))
+      }
+      root.scale.z = root.parent === world ? 1 : 1 / (root.parent?.scale.z ?? 1)
       const b = a.partner
-      let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
+      const side = seat % 2 ? 1 : -1
+      const facing = a.place === 'seat' ? bayFacing(style, side, root.position.z > 2) : 0
+      const angle = facing === 1 ? .33 : facing === -1 ? Math.PI - .33 : Math.PI / 2
+      let yaw = a.place === 'seat' ? -side * angle : -1.95
       if (!a.place && stage === 'leaving') yaw = 1.65
       if (a.move && b && b.place === a.place)
         yaw = Math.atan2(b.x - a.x, b.z - a.z)
@@ -483,8 +520,26 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     }
   }
   function hide() {
+    shadows.count = 0
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { opening, later, friends, driver, changeDriver, count, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
+  // Keep a boarding case attached to its actual passenger until the
+  // passenger sits down or a player offers to carry it.
+  function carrier(job: number) {
+    return riders.find(r => r.root.visible && r.luggage === job && r.root.parent === world && r.actor.ticket < 0)?.root
+  }
+  function thank(root: T.Group) {
+    const rider = riders.find(r => r.root === root)
+    if (rider) {
+      rider.actor.move = 'wave'
+      rider.actor.time = 1.8
+    }
+  }
+  function luggageOwner(car: T.Group, side: number, job?: number) {
+    const seated = (r: typeof riders[number]) => r.root.visible && r.root.parent === car && r.actor.place === 'seat'
+    if (job !== undefined) return riders.find(r => seated(r) && r.luggage === job)?.root
+    return riders.find(r => seated(r) && r.root.position.x * side > 0)?.root ?? riders.find(seated)?.root
+  }
+  return { opening, later, friends, driver, changeDriver, count, carrier, thank, luggageOwner, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
 }

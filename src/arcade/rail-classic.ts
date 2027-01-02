@@ -133,10 +133,6 @@ function locomotive(b: Body, wood: boolean) {
       box(g, brass, s * 0.94, 2.05, z, 0.186, 0.177, 0.245)
     }
     box(g, trim, 0.94 * s, 1.99, -1.59, 0.146, 0.184, 4.82)
-    for (const z of wood ? [-5] : [-5.345, -6.124]) {
-      disk(g, ink, s * 0.73, 0.07, z, 0.266, 0.216).rotation.z = Math.PI / 2
-      disk(g, trim, s * 0.85, 0.07, z, 0.173, 0.042).rotation.z = Math.PI / 2
-    }
     disk(g, gold, s * 0.796, 0.493, nose, 0.146, 0.182).rotation.x = Math.PI / 2
     disk(lights, lamp, s * 0.796, 0.493, nose - 0.104, 0.114, 0.025).rotation.x = Math.PI / 2
     if (wood) {

@@ -97,7 +97,7 @@ export function sill(b: Body, colour: string, low: number, high: number, width =
 }
 export function stripe(g: T.Group, colour: string, width: number, y: number, h: number, from = -4, to = 4) {
   for (const side of sides) for (const [a, b] of [[from, -0.66], [0.66, to]])
-    box(g, colour, side * width, y, (a + b) / 2, 0.034, h, b - a)
+    box(g, colour, side * width, y, (a + b) / 2, 0.034, h, b - a - 0.012)
 }
 
 export function lampPair(b: Body, x: number, y: number, z: number, width: number, height: number, tilt = 0) {

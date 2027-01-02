@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atDoor, coachAt, coaches, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { atDoor, coachAt, coaches, longCoaches, footplatePose, onPlatform, rear, seatExists, seatKeys, seatLayout, seatYaw, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
-import { branchX, conversations, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
+import { branchX, conversations, distanceLine, seasideLine, outingX, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
 
 function until(train, condition) {
   for (let i = 0; i < 12000; i++) {
@@ -71,13 +72,15 @@ test('the fork locks until the next platform and both routes join the same track
   }
 })
 
-test('a missed stop still allows docking and alighting before the next boarding', () => {
+test('a short overshoot still allows docking and alighting before the next boarding', () => {
   const train = service()
   for (let leg = 1; leg <= 3; leg++) {
     depart(train)
     train.action('doors')
     assert.equal(train.stage, 'running')
-    until(train, () => train.distance > span && !train.speed)
+    until(train, () => train.distance + train.speed ** 2 / (2 * 2.1) >= span + 8)
+    train.action('brake')
+    until(train, () => !train.speed)
     assert.equal(train.dock, true)
     train.action('dock')
     until(train, () => train.stage === 'arrived')
@@ -255,4 +258,109 @@ test('the Valley Line calls at both branches on a round trip and locks in the ch
   assert.deepEqual(names, ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Highbridge',
     'Starfish Bay', 'Highbridge', 'Millbrook', 'Valley Park', 'Sprunki Central'])
   assert.equal(trip.money, 8 * 95)
+})
+
+test('full power carries the train through consecutive stations without collecting rewards', () => {
+  const train = service(70, 'pacific', distanceLine)
+  depart(train)
+  const balance = train.money
+  for (const leg of [1, 2, 3, 4, 5]) {
+    until(train, () => train.leg === leg)
+    assert.equal(train.stage, 'running')
+    assert.equal(train.station, distanceLine.calls[leg])
+    assert.equal(train.next, distanceLine.calls[leg + 1])
+    assert.ok(train.speed > 25)
+    assert.equal(train.power, 1)
+    assert.equal(train.money, balance)
+    assert.ok(Math.abs(train.travel - leg * distanceLine.span - train.distance) < 0.001)
+  }
+  train.action('pilot')
+  until(train, () => train.leg === 6)
+  assert.equal(train.speed, 0)
+  assert.equal(train.stage, 'arrived')
+})
+
+test('Auto Dock stays available past the engine and expires only after the last saloon', () => {
+  for (const style of ['express', 'pacific']) {
+    const train = service(0, style, distanceLine)
+    const span = distanceLine.span
+    const seek = offset => {
+      const data = train.frame()
+      data.splice(2, 3, span + offset, 17, 'running')
+      train.follow(data)
+    }
+    seek(-105)
+    assert.ok(train.dock)
+    seek(train.tailClearance - .2)
+    assert.ok(train.distance > span + (style === 'pacific' ? 65 : 45))
+    assert.ok(train.dock)
+    train.action('dock')
+    assert.equal(train.stage, 'docking')
+    until(train, () => train.stage === 'arrived')
+    assert.equal(train.speed, 0)
+    assert.equal(train.station, distanceLine.calls[1])
+    seek(train.tailClearance - .2)
+    train.update(.04)
+    assert.equal(train.stage, 'running')
+    assert.equal(train.dock, false)
+    assert.equal(train.leg, 2)
+  }
+})
+
+test('each row has seat targets facing along its cushions or across the aisle', () => {
+  for (const [style, count] of [['express', 6], ['pacific', 8], ['metro', 12], ['gotham', 8],
+    ['tube', 16], ['coast', 11], ['rivet', 11]]) {
+    const chairs = seatLayout(style)
+    assert.equal(seatKeys.filter((_, i) => seatExists(style, false, i)).length, count)
+    assert.equal(seatExists(style, false, chairs.length), false)
+    assert.equal(seatExists(style, false, -1), false)
+    for (const [i, seat] of chairs.entries()) {
+      if (!seatExists(style, false, i)) continue
+      assert.equal(seatKeys[i], 'seat' + i)
+      const angle = seatYaw(style, seat)
+      if (style === 'express') assert.equal(angle, seat.z < 0 ? 0 : Math.PI)
+      if (['metro', 'tube', 'gotham'].includes(style)) assert.equal(angle, seat.x < 0 ? Math.PI / 2 : -Math.PI / 2)
+    }
+  }
+  assert.equal(seatYaw('express', seatLayout('express')[2], true), 0)
+})
+
+test('a missed call expires those tickets and keeps through passengers aboard', () => {
+  const run = career()
+  run.tickets = [101, 202, 303, 401]
+  run.miss(1)
+  assert.deepEqual(run.tickets, [0, 202, 303, 0])
+  assert.equal(run.fares + run.delivered + run.rewards, 0)
+  run.settle(2, true)
+  assert.equal(run.delivered, 1)
+  assert.equal(run.fares, 10)
+})
+
+test('the engine and five long-distance coaches line up on straight platforms and have a continuous aisle', () => {
+  for (const line of [distanceLine, seasideLine]) {
+    for (let s = -80; s <= 80; s++) assert.equal(outingX(line, s), outingX(line, line.span + s))
+    assert.notEqual(outingX(line, 212), 0)
+  }
+  const p = { x: 0, z: 0 }
+  assert.equal(longCoaches.length, 6)
+  walk(p, 0, 5 * spacing, false, false, false, longCoaches.length)
+  assert.equal(coachAt(p.z), 5)
+  assert.ok(!walkable(0, 6 * spacing, true, false, false, longCoaches.length))
+  walk(p, 2, 0, true, false, false, longCoaches.length)
+  assert.ok(onPlatform(p))
+  assert.ok(!walkable(0, p.z, true, false, false, 3))
+})
+
+test('the Pacific side passage clears the bunker and returns to the gangway without a camera jump', () => {
+  for (const x of [-0.25, 0, 0.25]) {
+    let prior = footplatePose(x, -0.36)
+    for (let i = -35; i <= 455; i++) {
+      const z = i / 100, pose = footplatePose(x, z)
+      if (z >= 0.6 && z <= 3.35) assert.ok(pose.x > 0.26 && pose.x < 0.76)
+      assert.ok(Math.hypot(pose.x - prior.x, pose.rise - prior.rise) < 0.018)
+      prior = pose
+    }
+    assert.equal(prior.x, x)
+    assert.equal(prior.rise, 0)
+  }
 })

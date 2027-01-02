@@ -1,3 +1,4 @@
+import { hallFinish, coachFinish, coat } from './rail-surfaces'
 import type { HallLink, Request } from './rail-hall-link'
 import { attention } from './rail-attention.mjs'
 import { ticketHall } from './rail-ticket-hall'
@@ -35,7 +36,7 @@ export function shops(parent: T.Group, room: T.Group, parts: Parts, gaze: T.Ray,
     for (let i = 0; i < 3; i++)
       box(trim, gold, side * 0.2, 0.029, 0.82 + i * 0.57, 0.1, 0.016, 0.49).rotation.y = side * 0.86
   }
-  bake(trim)
+  coat(coachFinish('door'), bake(trim))
   sign(door, 'Ticket hall  •  Shops', 0, 2.7, 0.24, 3.28, '#10455a', 0, 0.54)
   const target = new T.Box3(vec(5.5, 0.4, spacing - 1.65), vec(6.1, 3.43, spacing + 1.65))
   const hit = vec()
@@ -97,7 +98,7 @@ function interior(stalls: T.Group, parts: Parts, shifts: boolean, gaze: T.Ray, p
     }
     if (shifts) box(shell, gold, 1, 1.59, 0.91, 0.94, 0.56, 0.09)
     box(shell, trim, 0, 2.045, 1.09, 2.75, 0.48, 0.16)
-    bake(shell)
+    hallFinish('counter', bake(shell))
     sign(bay, pizza ? 'Platform Pizza' : 'Star Bakery', 0, 2.045, 1.18, 2.66, trim, 0, 0.43)
     if (shifts) sign(bay, 'Help\nwanted', 1, 1.59, 0.966, 0.87, chocolate, 0, 0.49)
     const chef = group(bay, -0.28, 0, 0.425)

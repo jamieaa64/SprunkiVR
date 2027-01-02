@@ -1,3 +1,4 @@
+import { elevation } from './rail-shore.mjs'
 import * as T from 'three'
 import { bake, ball, box, group } from './common'
 import { approach, cabAspect } from './rail-signalling.mjs'
@@ -34,12 +35,14 @@ export function signal(world: T.Group, x: number, at: number, suspended = false)
 
 export function lineSignals(world: T.Group, span: number, x: number, at: number, curve?: (s: number) => number) {
   const departure = signal(world, x, at)
-  const warning = group(world, curve?.(span - approach) ?? 0)
-  const distant = signal(warning, x, span - approach, !!curve)
+  const caution = span - approach(span)
+  const warning = group(world, curve?.(caution) ?? 0)
+  const distant = signal(warning, x, caution, !!curve)
   const arrival = signal(world, x, span + at)
   return (trip: ReturnType<typeof service>) => {
     const { distance } = trip
     departure(distance, distance < at ? cabAspect(trip) : 'red')
+    warning.position.y = elevation(trip, caution)
     distant(distance, 'amber')
     arrival(distance, 'red')
   }

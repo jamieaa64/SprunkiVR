@@ -1,12 +1,13 @@
+import { hallFinish, coachFinish, coat } from './rail-surfaces'
 import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { sign } from './rail-central'
 import { coaches, kioskX, kioskZ, passageX, passageLength, spacing } from './rail-walk.mjs'
-import { clock, interchange, labels, routes, schedule } from './rail-timetable.mjs'
+import { clock, hasConnection, interchange, labels, lineColours, routes, schedule } from './rail-timetable.mjs'
 import type { Transfer } from './rail-board'
 
 const ink = '#12324b', tile = '#fff2cc', brass = '#ffbf42', teal = '#108c8c'
-const colours = ['#00816f', '#ae461a', '#6742bb', '#00688e']
+const colours = lineColours
 const gateZ = -3.49
 const centre = passageX
 const end = passageLength
@@ -15,19 +16,42 @@ const end = passageLength
 export function passageEntry(parent: T.Group) {
   const root = group(parent)
   const trim = group(root)
-  const portal = group(trim, 6.1, 0, gateZ)
-  box(portal, ink, 0.1, 1.75, 0, 0.26, 2.8, 2.64)
-  for (const side of [-1, 1]) {
-    box(portal, teal, -0.06, 1.48, side * 1.19, 0.23, 2.26, 0.22)
-    box(portal, brass, -0.18, 1.48, side * 1.19, 0.04, 2.26, 0.062)
-    box(portal, '#539eb1', -0.05, 1.5, side * 0.53, 0.1, 2.12, 1.02)
-    box(portal, tile, -0.12, 1.4, side * 0.53, 0.07, 0.12, 1.02)
+  // A recessed, lit stair entrance in front of the different station
+  // facades. The player crosses the threshold before reaching the wall.
+  const portal = group(trim, 4.98, 0, gateZ)
+  box(portal, ink, .56, 2.91, 0, 1.44, .72, 2.68)
+  // Successively smaller light frames continue the stairwell into
+  // the concourse even at stops with a shallow platform behind the gate.
+  box(portal, '#143b57', 1.08, 1.47, 0, .08, 2.2, 2.32)
+  for (let i = 0; i < 3; i++) {
+    const width = 1 - i * .19, x = 1.002 - .008 * i
+    for (const side of [-1, 1])
+      box(portal, teal, x, 1.69, side * width, .03, 1.63 - i * .34, .092)
+    box(portal, tile, x, 2.45 - i * .17, 0, .044, .052, width * 2)
+    box(portal, '#97baca', x, .94 + i * .17, 0, .044, .052, width * 2)
   }
+  box(portal, '#77cad2', .973, 1.691, 0, .023, .72, .95)
+  box(portal, ink, .949, 1.691, 0, .021, .41, .079)
+  for (const side of [-1, 1])
+    box(portal, ink, .946, 1.8, side * .092, .028, .285, .074).rotation.x = -side * .78
+  for (const side of [-1, 1]) {
+    box(portal, teal, .49, 1.48, side * 1.19, 1.25, 2.26, .22)
+    box(portal, brass, -.15, 1.48, side * 1.19, .04, 2.26, .062)
+    box(portal, brass, .51, 1.41, side * .997, .98, .06, .071).rotation.z = .42
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = .15 + i * .196, y = .42 + i * .105
+    box(portal, '#365675', x, y, 0, .2, .15, 2.16)
+    box(portal, tile, x - .094, y + .071, 0, .036, .024, 2.17)
+  }
+  for (const x of [.08, .77]) box(portal, '#ffefbd', x, 2.54, 0, .126, .048, 1.66)
   for (let i = 0; i < 3; i++)
     for (const side of [-1, 1])
-      box(trim, brass, 4.48 + i * 0.56, 0.426, gateZ + side * 0.16, 0.1, 0.018, 0.47).rotation.y = -side * 0.72
-  bake(trim)
-  const title = sign(root, '', 5.94, 2.88, gateZ, 2.56, ink, -Math.PI / 2, 0.62)
+      box(trim, brass, 3.61 + i * .46, .426, gateZ + side * .175, .09, .018, .46).rotation.y = -side * .72
+  hallFinish('passage', bake(trim))
+  const title = sign(root, '', 4.79, 2.91, gateZ, 2.56, ink, -Math.PI / 2, .62)
+  const band = box(root, teal, 4.8, 2.56, gateZ, .05, .064, 2.66)
+  band.material = band.material.clone()
   const markers = coaches.map((_, i) => {
     const marker = group(root, kioskX - 0.13, 1.94, kioskZ + 0.14 + i * spacing)
     marker.rotation.y = 0.84
@@ -35,14 +59,15 @@ export function passageEntry(parent: T.Group) {
     const target = new T.Box3().setFromCenterAndSize(marker.position, vec(0.56, 0.32, 0.57))
     return { write, target }
   })
-  const area = new T.Box3(vec(5.89, 0.38, gateZ - 1.3), vec(6.35, 3.25, gateZ + 1.3))
+  const area = new T.Box3(vec(4.78, 0.38, gateZ - 1.3), vec(5.94, 3.25, gateZ + 1.3))
   const hit = vec()
   root.visible = false
   return {
     update(line: number, stop: number, visible: boolean) {
-      root.visible = visible && stop > 0
+      root.visible = visible && stop > 0 && hasConnection(line, stop)
       if (!root.visible) return
       const [to, platform] = interchange(line, stop)
+      band.material.color.set(colours[to])
       title(labels[to] + '\n' + routes[to].stations[platform] + '  ↑')
       for (const marker of markers) marker.write('Change  →\n' + labels[to])
     },
@@ -54,7 +79,7 @@ export function passageEntry(parent: T.Group) {
       return true
     },
     entered(p: { x: number; z: number }) {
-      return root.visible && p.x > 5.68 && Math.abs(p.z - gateZ) < 0.95
+      return root.visible && p.x > 4.9 && Math.abs(p.z - gateZ) < 0.95
     },
   }
 }
@@ -146,14 +171,15 @@ export function concourse(parent: T.Group, pack: Parts['pack']) {
     }
     box(frame, ink, 0, 3.41, 0, 5.04, 1.55, 0.24)
     box(frame, brass, 0, 2.68, 0.135, 3.81, 0.058, 0.04)
-    bake(frame)
+    hallFinish('passage', bake(frame))
     const doors = [-1, 1].map(side => {
       const door = group(gate)
       box(door, '#24546c', 0, 1.53, 0, 1.11, 2.24, 0.08)
       box(door, '#92e4e1', 0, 1.78, 0.055, 0.91, 1.33, 0.044)
       box(door, brass, 0, 1.32, 0.081, 1.1, 0.1, 0.015)
       box(door, tile, side * 0.33, 1.92, 0.084, 0.035, 0.82, 0.015)
-      return bake(door)
+      coat(coachFinish('door'), bake(door))
+      return door
     })
     const write = sign(gate, '', 0, 3.29, 0.14, 3.94, ink, 0, 1.02)
     const target = new T.Box3(vec(centre - 2, 0.4, z - 0.3), vec(centre + 2, 3.9, z + 0.3))
@@ -168,7 +194,7 @@ export function concourse(parent: T.Group, pack: Parts['pack']) {
   })
   for (const side of [-1, 1]) disk(trim, brass, centre + side * 1.34, 3.65, 6.55, 0.031, 0.78)
   box(trim, ink, centre, 2.96, 6.55, 3.46, 0.9, 0.16)
-  bake(trim)
+  hallFinish('passage', bake(trim))
   const stripes = colours.map(colour => {
     const stripe = group(root)
     for (const s of [-1, 1]) {

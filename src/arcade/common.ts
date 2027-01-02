@@ -45,6 +45,7 @@ export interface Game {
   close?(): T.Object3D[]
   renderInset?(renderer: T.WebGLRenderer, scene: T.Scene): void
   sky: string
+  sightDistance?: number
   title: string
   help: string
   readonly cityInput?: {
@@ -56,6 +57,7 @@ export interface Game {
   readonly railInput?: {
     target: (ray: T.Ray) => T.Object3D | undefined
     walking: boolean
+    flying: boolean
     readonly menu: boolean
     look: (dx: number, dy: number) => void
     swipe: (dx: number, dy: number) => void

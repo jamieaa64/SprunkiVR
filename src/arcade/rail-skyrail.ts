@@ -1,4 +1,7 @@
-import { sectionAt } from './rail-landscape.mjs'
+import { margin } from './rail-sight.mjs'
+import { clad } from './rail-facades'
+import { platformFinish, trackFinish, districtFinish } from './rail-surfaces'
+import { sectionAt, skylineTerrain } from './rail-landscape.mjs'
 import { pieces } from './pieces'
 import * as T from 'three'
 import { terrain, groundBatch } from './rail-terrain'
@@ -18,15 +21,10 @@ function station(parent: T.Group, name: string, id: number) {
   const root = group(parent)
   const g = group(root), cover = group(root), glass = group(root)
   const tint = colours[id], length = rear + 18, mid = rear / 2
-  box(g, ink, 3.9, -0.08, mid, 5.4, 0.79, length)
+  box(g, ink, 3.9, -.0875, mid, 5.36, .775, length - .04)
   box(g, '#e9f5f1', 3.9, 0.35, mid, 5.4, 0.1, length)
   box(g, tint, 1.176, 0.04, mid, 0.06, 0.44, length)
   box(g, mint, 1.173, 0.28, mid, 0.08, 0.045, length)
-  box(g, gold, 1.43, 0.407, mid, 0.12, 0.018, length)
-  for (let z = -8; z <= rear + 8; z++) {
-    box(g, ink, 1.261, 0.406, z, 0.066, 0.02, 0.6)
-    box(g, '#99b2bf', 4, 0.403, z, 4.8, 0.008, 0.015)
-  }
   for (const side of sides) {
     const z = mid + (length / 2 - 0.11) * side
     box(g, tint, 3.91, 1.42, z, 5.36, 0.092, 0.11)
@@ -65,6 +63,7 @@ function station(parent: T.Group, name: string, id: number) {
   skyHall(g, id, tint)
   bake(g)
   bake(cover)
+  platformFinish('skyrail', g, cover)
   bake(glass)
   for (const mesh of glass.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({
     vertexColors: true, transparent: true, opacity: 0.29, depthWrite: false,
@@ -72,41 +71,134 @@ function station(parent: T.Group, name: string, id: number) {
   return { root, cover, glass, board }
 }
 
+// Broad-leaf street trees contrast with the conifers on the garden roofs.
+function tree(g: T.Group, x: number, y: number, z: number, n: number) {
+  const height = 3.5 + n * .29
+  box(g, '#815942', x, y + height / 2, z, .31, height, .31)
+  ball(g, '#267658', x, y + height, z, 1.79, 1.72, 1.94)
+  if (n % 2) ball(g, n % 3 ? '#72af4c' : '#d59740', x - .31, y + height + .83, z + .48, 1.48, 1.36, 1.58)
+}
+
 // Reuse small, baked city blocks. Keep the road directly under the beam
 // clear so the view through the lounge floor moves across lanes and cars.
 function block(id: number, variant: number) {
   const g = new T.Group(), ground = new T.Group()
-  const lake = id === 3, garden = id === 2
-  box(ground, lake ? '#2eaccf' : garden ? '#70bc70' : '#52627a', 0, floor - 0.3, 0, 480, 0.6, 20.02)
+  const approach = id >= 5
+  const lake = id >= 7, garden = id === 2, suburb = id === 3
+  if (!lake) box(ground, garden || suburb || approach ? '#6ca561' : '#879293', 0, floor - .43, 0, 920, .8, 20.02)
+  const road = group(g)
+  // All surfaces marked road follow beamX in the street shader. Ramp
+  // ends share heights, including on the reversed half of the crossing.
+  road.userData.road = true
+  const run = Math.min(4, id - 5)
+  const height = approach ? (run + (run < 4 ? .5 : 0)) * 1.26 : 0
+  if (approach) {
+    road.matrixAutoUpdate = false
+    road.matrix.set(1,0,0,0, 0,1,run < 4 ? (variant ? 1 : -1) * .063 : 0,height, 0,0,1,0, 0,0,0,1)
+  }
+  box(road, '#424d58', 0, floor - .31, 0, 10.6, .62, 20)
+  box(road, '#888e8d', 0, floor + .077, 0, 1.57, .17, 20)
   for (const side of sides) {
     const n = ([0, 3, 1, 4][variant] + id + (side > 0 ? 2 : 0)) % 6
     const accent = [mint, '#ff668e', '#ffd254', '#b697ff', '#64d9ff', '#ff945d'][n]
-    if (lake) {
-      for (let i = 0; i < 8; i++)
-        box(g, i % 2 ? '#a3f9fa' : '#54c3e3', side * (2 + (i * 7 + n) % 23),
-          floor + 0.028, i * 2.45 - 9, 1 + (i * 5) % 4, 0.04, 0.28)
-      if (n % 2) {
-        const boat = group(g, side * (11 + n), floor, n - 3)
-        box(boat, snow, 0, 0.25, 0, 1.62, 0.62, 4.9)
-        box(boat, ink, 0, 2.77, 0, 0.1, 5.38, 0.1)
-        for (let i = 0; i < 9; i++)
-          box(boat, i < 3 ? accent : snow, 0, 1.05 + i * 0.48, 0.105 * (9 - i), 0.08, 0.49, (9 - i) * 0.21)
+    for (const x of [.95, 4.79]) box(road, snow, side * x, floor + .016, 0, .108, .028, 20)
+    // Streets recede from the waterfront. Break up the blocks with a
+    // planted belt and leave the approaches to the river open.
+    if (!lake) {
+      for (let k = 0; k < 3; k++) {
+        const dx = side * (69 + k * 29 + 3 * (n % 3))
+        const h = 5 + ((n + 3) * (k + 5) + id * 3) % (garden || suburb ? 9 : 20)
+        if ((k + n) % 4 === 0 || approach) {
+          box(g, '#55834d', dx, floor + .94, 0, 12, 2, 13)
+        } else {
+          const tint = ['#9db6bf', '#ab9982', '#8da9b6', '#c2b39e'][k % 4]
+          clad(k % 2 ? 'masonry' : 'glass', g, tint, dx, floor + h / 2, 0, 18, h, 15)
+        }
       }
-      for (let i = 0; i < 3; i++)
-        cone(g, ['#49cacd', '#5397db', '#9874df'][i], side * (27 + i * 3 + n), floor + 4, i * 4 - 4, 5, 16 + n * 3 + i * 2)
+      if (id === 6 && side === 1) {
+        const d = variant ? 1 : -1
+        for (const dx of [33, 52]) {
+          clad('timber', g, '#a47a4d', dx, floor + .61, d * 19, 2.7, .44, 20)
+          for (const dz of [13, 20, 27]) box(g, ink, dx + 1, floor + .32, d * dz, .35, 2, .35)
+        }
+      }
+    }
+    const x = side * 2.9
+    if (!approach || (n % 3 === 0 && id !== 9)) {
+      box(road, accent, x, floor + .6, n - 3, 1.95, 1.06, 4.16)
+      box(road, ink, x, floor + 1.37, n - 3, 1.79, .52, 2.88)
+      box(road, snow, x, floor + 1.66, n - 3, 1.82, .09, 1.91)
+      for (const end of sides) {
+        box(road, ink, x, floor + .34, n - 3 + end * 1.31, 2.02, .61, .59)
+        box(road, end === side ? gold : '#ed4557', x, floor + .73, n - 3 + end * 2.09, 1.64, .14, .06)
+      }
+    }
+    if (approach) {
+      box(road, '#e2ded6', side * 5.06, floor + .32, 0, .38, .77, 20)
+      box(road, '#ba4d46', side * 5.13, floor + .79, 0, .16, .17, 20)
+      box(road, '#804956', side * 4.66, floor - .71, 0, .39, .52, 20)
+      box(g, '#70818a', side * 4.45, floor + height / 2 - .64, 0, .91, height + .45, 1.46)
+      if (id === 6) {
+        const d = variant ? 1 : -1
+        clad('brick', g, '#857464', side * 90, floor - .42, d * 9, 181, 2, 2)
+        clad('paving', g, '#e0d5bf', side * 93, floor + .26, d * 6, 185, .32, 6)
+        for (let j = 0; j < 5; j++) {
+          tree(g, side * (18 + j * 13), floor - .08, -d * 3, (j + n) % 6)
+          const h = 5 + (j * 3 + n) % 8
+          clad('masonry', g, j % 2 ? '#b48867' : '#d2c4ac', side * (31 + j * 12), floor + h / 2, -d * 6, 10, h, 7)
+        }
+      }
+      if (lake && (variant + side + 1) % 4 === 0 && id !== 7) {
+        const boat = group(g, side * (21 + n), floor, n - 3)
+        boat.rotation.y = side * (.3 + n * .28)
+        boat.userData.boat = true
+        box(boat, ink, 0, -.01, 0, 1.74, .74, 5.6)
+        box(boat, snow, 0, .42, 0, 1.92, .28, 5.86)
+        box(boat, '#ba7652', 0, .56, 0, 1.63, .09, 5.6)
+        box(boat, ink, 0, 3.6, 0, .1, 6.3, .1)
+        for (const direction of sides) {
+          const shape = new T.Shape()
+          shape.moveTo(.12, .83)
+          shape.lineTo(2.66, 1.08)
+          shape.lineTo(.12, direction === 1 ? 6.53 : 5.35)
+          const sail = new T.Mesh(new T.ExtrudeGeometry(shape, { depth: .04, bevelEnabled: false }),
+            new T.MeshLambertMaterial({ color: direction === 1 ? snow : accent }))
+          sail.rotation.y = direction * 1.4
+          boat.add(sail)
+        }
+      }
+      continue
     } else {
-      for (let z = -9; z < 10; z += 4) box(g, snow, side * 4, floor + 0.02, z, 0.15, 0.03, 1.91)
-      const x = side * (n % 2 ? 2.3 : 5.7)
-      box(g, accent, x, floor + 0.6, n - 3, 1.95, 1.06, 4.16)
-      box(g, ink, x, floor + 1.37, n - 3, 1.79, 0.52, 2.88)
-      box(g, snow, x, floor + 1.66, n - 3, 1.82, 0.09, 1.91)
-      const h = garden ? 11 + n : 16 + n * 4
-      const tower = group(g, side * (17 + n * 0.82), floor, 0)
-      box(tower, ['#356189', '#4951a2', '#27788d'][n % 3], 0, h / 2, 0, 10, h, 12)
-      for (let y = 3; y < h; y += 3.5) {
-        box(tower, '#9ee6f3', -side * 5.03, y, 0, 0.1, 1.56, 10.62)
-        box(tower, '#80b4ce', 0, y, 0, 8.82, 1.52, 12.08)
+      clad('paving', road, '#c4c6c6', side * 8.8, floor + .09, 0, 7, .21, 20)
+      box(road, snow, side * 5.31, floor + .08, 0, .2, .27, 20)
+      box(road, ink, side * 8.1, floor + 3.3, 5, .14, 6.6, .14)
+      box(road, snow, side * 7.4, floor + 6.56, 5, 1.62, .18, .41)
+      tree(road, side * 9.4, floor + .21, -5, n)
+      // Clear views across a riverside park, garden roofs, lower
+      // residential streets and the setbacks around Cloud Tower.
+      if (suburb || (garden && n % 2) || (id === 4 && side < 0) || (id === 0 && variant === 1)) {
+        clad('paving', g, '#dfc898', side * 23, floor, 0, 19, .07, 2.7)
+        for (let k = 0; k < 2; k++) {
+          const dx = side * (16 + k * 9)
+          const dz = k % 2 ? -5 : 5
+          tree(g, dx, floor, dz, n + k)
+          box(g, '#417140', dx, floor + .34, dz * .43, 4.6, .7, 1)
+        }
+        if (suburb && n % 2) {
+          clad('masonry', g, '#e4ba8c', side * 36, floor + 3.6, 0, 9, 7.2, 14)
+          for (const d of sides) clad('tile', g, '#ac5745', side * 36 + d * 2.4, floor + 8.2, 0, 5.4, .32, 15).rotation.z = -d * .4
+        }
+        continue
       }
+      const h = garden ? 8 + n : id === 1 ? 22 + n * 4 : 9 + n * 3
+      const tower = group(g, side * (17 + n * 0.82), floor, 0)
+      const tint = ['#c7d6e2', '#535792', '#316575', '#df9e82', '#5d7392', '#2b8084'][n]
+      clad(n % 3 ? 'glass' : 'masonry', tower, tint, 0, h / 2, 0, 10, h, 12)
+      for (const end of sides) {
+        box(tower, '#b2d0db', -side * 5.08, h / 2, end * 5.86, .29, h, .35)
+        if (n % 2) box(tower, '#def0f2', end * 3.13, h / 2, 0, .22, h, 12.38)
+      }
+      box(tower, ink, 0, h - .46, 0, 10.48, .35, 12.39)
       box(tower, garden ? '#7cd868' : accent, 0, h, 0, 11.46, 0.64, 13)
       if (garden) {
         for (const z of [-4, 0, 4]) {
@@ -119,17 +211,24 @@ function block(id: number, variant: number) {
         for (let i = -3; i <= 3; i++)
           box(tower, i % 2 ? mint : accent, -side * 5.35, 18, i * 1.18, 0.14, 1 + (n + i * i) % 5, 0.78)
       } else {
-        box(tower, ice, 0, h + 1.1, 0, 6, 1.9, 7.4)
+        clad('vent', tower, ice, 0, h + 1.1, 0, 6, 1.9, 7.4)
         disk(tower, ink, 0, h + 3.8, 0, 0.15, 4.5)
         ball(tower, gold, 0, h + 6.18, 0, 0.3)
       }
     }
-    for (let j = 0; j < 3; j++) {
-      const h = 17 + (j * 9 + n * 7) % 26
-      box(g, ['#6598c5', '#81b5d8', '#98b9e0'][j], side * (39 + 11 * j), floor + h / 2, j * 6 - 6, 10, h, 9)
+    for (let j = 0; j < (garden ? 1 : id === 1 ? 3 : 2); j++) {
+      const h = garden ? 6 + n : 13 + (j * 9 + n * 7) % 26
+      const x = side * (37 + 11 * j)
+      const z = j * 5 - 5
+      const paint = ['#739ab0', '#b7ceda', '#98adde'][j]
+      clad((n + j) % 3 ? 'glass' : 'masonry', g, paint, x, floor + h / 2, z, 10, h, 9)
+      if ((n + j) % 3 === 1) {
+        clad('glass', g, paint, x, floor + h + 5, z, 7, 10, 7)
+        box(g, snow, x, floor + h + 10, z, 7.16, .4, 7.16)
+      } else clad('vent', g, '#637489', x, floor + h + 1, z, 6.6, 2.1, 6)
     }
   }
-  return terrain(g, ground)
+  return terrain(g, ground, lake ? { x: 0, y: floor, z: 0, width: 920 } : undefined)
 }
 
 // Each 20 m tile contains two single beams. Short chords follow the same
@@ -156,7 +255,9 @@ function viaduct(s: number) {
       box(piece, '#01baba', 0, -0.628, 0, 0.557, 0.125, length)
     }
   }
-  return bake(g)
+  bake(g)
+  trackFinish('beam', g)
+  return g
 }
 
 function crossing() {
@@ -210,29 +311,54 @@ export function* skyrail(parent: T.Group) {
   const bridge = crossing()
   const crossings = [bridge.clone(), bridge, bridge.clone()]
   parent.add(...crossings)
-  const blocks = yield* pieces(stations.length, id => Array.from({ length: 4 }, (_, i) => block(id, i)))
-  const ground = groundBatch(parent, (span + 440) / 20)
+  const blocks = yield* pieces(10, id => Array.from({ length: id >= 5 && id < 9 ? 2 : 4 }, (_, i) => block(id, i)))
+  const ground = groundBatch(parent, 2 * (span + 2 * margin) / 20, span)
+  // A wooded ridge behind the low-rise districts, with a break at the
+  // waterway. Its centres follow the land tiles, independently of beam X.
+  const hills = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1),
+    districtFinish(true), 2 * (span + 2 * margin) / 80)
+  parent.add(hills)
+  const ridge = new T.Matrix4(), tint = new T.Color()
   const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
-  for (let s = -190; s < span + 220; s += 20) {
+  for (let s = 10 - margin; s < span + margin; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
-    const streets = group(tile, skyX(s) - gap / 2)
+    const streets = group(tile)
     if (tiles.length % 4 === 0) yield
     tiles.push({ tile, s, streets })
   }
   const signals = lineSignals(parent, span, 1.82, 13, skyX)
-  return (trip: ReturnType<typeof service>, cutaway: boolean) => {
+  return (trip: ReturnType<typeof service>, cutaway: boolean, _dt: number, time: number, low: boolean) => {
     const { station, distance, next } = trip
-    const changed = ground.begin(distance, station, next)
+    const changed = ground.begin(distance, station, next, low, time)
+    hills.position.z = distance
+    if (changed) hills.count = 0
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
-      tile.visible = Math.abs(tile.position.z) < 208
+      tile.visible = Math.abs(tile.position.z) < (low ? 312 : 436)
       if (!changed) continue
-      const { sector, local, district } = sectionAt(trip, s)
-      const id = sector === 2 && local > 70 && local < span - 70 ? 3 : district
-      ground.put(blocks[id][(s + 190) / 20 % 4], streets, s)
+      const area = sectionAt(trip, s)
+      const id = skylineTerrain(area)
+      const variant = id >= 5 && id < 9 ? Number(area.local > span / 2) : (s + 590) / 20 % 4
+      streets.position.x = skyX(s) - gap / 2
+      const block = blocks[id][variant]
+      // Adjacent water rows share world X even where the deck curves.
+      ground.put(block, streets, s, !!block.water)
+      if (!block.water && area.local % 80 === 30) for (const side of sides) {
+        const phase = area.local * Math.PI / 200 + side * area.district
+        const x = 214 + Math.sin(phase * 2) * 28
+        const height = 19 + 7 * Math.cos(phase) + 5 * Math.sin(phase * 3)
+        ridge.makeScale(74, height, 78).setPosition(side * x, floor - 4, -s)
+        hills.setMatrixAt(hills.count, ridge)
+        hills.setColorAt(hills.count++, tint.setHex(side > 0 ? 0x608560 : 0x517766).multiplyScalar(1 + .19 * Math.cos(phase)))
+      }
     }
     ground.end()
+    if (changed) {
+      hills.instanceMatrix.needsUpdate = true
+      if (hills.instanceColor) hills.instanceColor.needsUpdate = true
+      hills.computeBoundingSphere()
+    }
     for (let i = 0; i < crossings.length; i++) {
       const start = (i - 1) * span
       const crossing = crossings[i]
@@ -241,7 +367,7 @@ export function* skyrail(parent: T.Group) {
     }
     for (const [id, stop] of stops.entries()) {
       stop.root.position.z = distance - (station === id ? 0 : span)
-      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 226
+      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < (low ? 290 : 356)
       if (!stop.root.visible) continue
       stop.cover.visible = stop.glass.visible = !cutaway
       stop.board(trip, id === next)

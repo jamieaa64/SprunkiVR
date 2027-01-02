@@ -1,3 +1,4 @@
+import { hallFinish } from './rail-surfaces'
 import * as T from 'three'
 import { bake, box, group, vec } from './common'
 import { coaches, kioskX, kioskZ, spacing, depth, landing, rear, stairX } from './rail-walk.mjs'
@@ -118,7 +119,7 @@ export function central(world: T.Group) {
     box(shell, '#52657d', stairX, y - 0.12, z, 2.73, 0.24, tread)
     box(shell, '#ffd24c', stairX, y + 0.008, z + tread * 0.42, 2.71, 0.016, 0.05)
   }
-  bake(shell)
+  hallFinish('stairs', bake(shell))
   return {
     hall,
     pick(source: T.Ray, bounds?: T.Box3) {
@@ -165,7 +166,7 @@ export function terminals(world: T.Group) {
   }
   box(shell, ink, 0, 0.87, 0.133, 0.31, 0.055, 0.03)
   box(shell, tile, 0, 0.86, 0.19, 0.21, 0.015, 0.1)
-  bake(shell)
+  hallFinish('stairs', bake(shell))
   sign(unit, 'STATIONS', 0, 1.728, 0.172, 0.67, ink, 0, 0.16)
   sign(unit, 'TAP  →', 0, 1.164, 0.172, 0.61, green, 0, 0.148)
   const boxes = coaches.map((_, i) => {
@@ -202,7 +203,7 @@ export function skyLift(parent: T.Group) {
     box(shell, blue, -0.106, 1.88, side * 0.54, 0.032, 0.74, 0.65)
     box(shell, '#67fff0', -0.055, 1.65, side * 1.193, 0.067, 2.55, 0.05)
   }
-  bake(shell)
+  hallFinish('stairs', bake(shell))
   const write = sign(root, '↑  Skyrail', -0.091, 3.05, 0, 2.42, blue, -Math.PI / 2, 0.58)
   // Give the player facing the train a shortcut on top of the first terminal.
   const marker = group(level, kioskX - 0.13, 1.86, kioskZ + 0.14)

@@ -142,7 +142,31 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     assert.ok(!validMessage({ ...jump, data: [false, 0, 5] }, role))
     assert.ok(!validMessage({ ...jump, data: [false, -1] }, role))
   }
+  const shift = { type: 'rail', kind: 'shift', data: ['distance', 7, 10, 'running', 'serve0', 0, 37] }
+  assert.ok(validMessage(shift, 'guest'))
+  assert.ok(!validMessage(shift, 'host'))
+  for (const data of [shift.data.with(4, 'stamp6'), shift.data.with(4, 'pay'), shift.data.with(1, -1),
+    shift.data.with(5, Infinity), shift.data.with(6, 90), [...shift.data, 5]]) assert.ok(!validMessage({ ...shift, data }, 'guest'))
+  const jobs = { ...frame, clock: [0], jobs: [1, 2, 11, 12] }
+  assert.ok(validMessage(jobs, 'host'))
+  assert.ok(!validMessage(jobs, 'guest'))
+  for (const bad of [[0, 0, 0, 0], [1, 0, 0, -1], [4096, 0, -1, -1], [0, 16, -1, -1],
+    [0, 0, 13, -1], [0, 0, -1, -1, 50]]) assert.ok(!validMessage({ ...jobs, jobs: bad }, 'host'))
+  for (const action of ['basket', 'serve3', 'carry11', 'stow0', 'putDown']) {
+    const job = { ...tap, data: tap.data.with(3, action) }
+    assert.ok(validMessage(job, 'guest'))
+    assert.ok(!validMessage({ ...job, amount: 50 }, 'guest'))
+  }
+  for (const action of ['serve4', 'carry12', 'stow-1', 'earn']) assert.ok(!validMessage({ ...tap, data: tap.data.with(3, action) }, 'guest'))
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
+  const pier = [84, 18.1, 0, 'walk', false]
+  const coastFrame = data.with(0, 'seaside').with(2, pier).with(4, 12)
+  const onPier = coastFrame.with(8, service.with(1, 4))
+  assert.ok(validMessage({ ...frame, data: onPier }, 'host'))
+  assert.ok(validMessage({ ...frame, data: coastFrame.with(8, [...service.with(8, true), 4]) }, 'host'))
+  for (const invalid of [coastFrame, onPier.with(0, 'metro'), onPier.with(2, pier.with(0, 86)),
+    onPier.with(2, pier.with(1, 14)), onPier.with(2, pier.with(3, 'drive'))])
+    assert.ok(!validMessage({ ...frame, data: invalid }, 'host'))
   const metro = { ...frame, data: data.with(0, 'metro').with(4, 7) }
   const skyrail = { ...frame, data: data.with(0, 'skyrail').with(4, 4).with(8, service.with(2, 417)) }
   const commuter = { ...frame, data: data.with(0, false).with(4, 8).with(9, [8, 258, 3]) }
@@ -158,7 +182,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   for (const bad of [service.with(4, 'boarding'), service.with(8, true), service.with(5, 1), service.with(3, 4)])
     assert.ok(!validMessage({ ...arrival, data: data.with(8, bad) }, 'host'))
   assert.ok(validMessage({ ...commuter, data: commuter.data.with(4, 9).with(9, [9, 514, 3]) }, 'host'))
-  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 10).with(9, [10, 1026, 3]) }, 'host'))
+  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 15).with(9, [15, 32770, 3]) }, 'host'))
   const relief = { ...timed, pilot: 18, data: data.with(8, service.with(8, true)) }
   assert.ok(validMessage(relief, 'host'))
   assert.ok(!validMessage(relief, 'guest'))
@@ -204,6 +228,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service, 4]) }, 'host'), false)
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
+  assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'seat5') }, 'guest'))
+  assert.ok(!validMessage({ ...tap, data: tap.data.with(3, 'seat16') }, 'guest'))
   for (const sender of ['host', 'guest']) {
     for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
     assert.equal(validMessage(input, sender), false)
@@ -211,11 +237,11 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
       { ...frame, data: data.slice(0, 9) },
-      { ...metro, data: metro.data.with(8, service.with(2, 381)) },
+      { ...metro, data: metro.data.with(8, service.with(2, 396)) },
       { ...metro, data: metro.data.with(8, service.with(1, 5)) },
       { ...metro, data: metro.data.with(0, true) },
       { ...metro, data: metro.data.with(0, 'unknown') },
-      { ...skyrail, data: skyrail.data.with(8, service.with(2, 421)) },
+      { ...skyrail, data: skyrail.data.with(8, service.with(2, 436)) },
       { ...skyrail, data: skyrail.data.with(4, 1) },
       { ...skyrail, data: skyrail.data.with(8, service.with(1, 5)) },
       { ...tap, data: tap.data.with(3, 'skyrail5') },
@@ -226,7 +252,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...frame, data: data.with(8, service.with(12, 1000000)) },
       { ...commuter, data: commuter.data.with(9, [8, 2, 3]) },
       { ...commuter, data: commuter.data.with(4, 9) },
-      ...[[1, 1026, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+      ...[[1, 32770, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
         .map(stock => ({ ...frame, data: data.with(9, stock) })),
       { ...tap, data: tap.data.with(3, 'apply') },
       { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },

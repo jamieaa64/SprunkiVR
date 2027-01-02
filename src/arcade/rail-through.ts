@@ -1,3 +1,4 @@
+import { elevation, incline } from './rail-shore.mjs'
 import * as T from 'three'
 import { bake, box, disk, group } from './common'
 import { beam, gold, hull, ice, ink, lamp, pane, sides, snow, steel } from './rail-body'
@@ -43,11 +44,11 @@ function skyPod(g: T.Group, car: number) {
 // once, then sample its own point on the track through bends and junctions.
 function vehicle(line: number, car: number) {
   const g = new T.Group()
-  const freight = !line, mail = line === 1
+  const freight = !line, mail = line === 1 || line === 4
   if (line === 3) return skyPod(g, car)
   const cab = !car || (car === 2 && !freight)
-  const colour = ['#d84728', '#91325d', '#1763bb'][line]
-  const stripe = [gold, '#ffc454', '#36e7c8'][line]
+  const colour = ['#d84728', '#91325d', '#1763bb', '', '#943531', '#197679', '#adbecb'][line]
+  const stripe = [gold, '#ffc454', '#36e7c8', '', '#eac077', '#ffdf66', '#26529b'][line]
   box(g, ink, 0, 0.26, 0, 1.74, 0.27, 7.12)
   box(g, steel, 0, 0.27, 0, 0.46, 0.15, 7.66)
   for (const z of [-2.28, 2.28]) {
@@ -155,7 +156,8 @@ export function throughTrains(parent: T.Group) {
         const z = centre + (1 - i) * length
         const s = trip.distance - z
         car.visible = true
-        car.position.set(track(s), 0, z)
+        car.position.set(track(s), elevation(trip, s), z)
+        car.rotation.x = incline(trip, s)
         car.rotation.y = (i === 2 && line ? 0 : Math.PI) - Math.atan2(track(s + 1) - track(s - 1), 2)
         nearest = Math.min(nearest, Math.abs(z - rear / 2))
       }

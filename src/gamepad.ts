@@ -61,6 +61,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   modeButton.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 3l16 10-7 1-4 7z"/>
     <g><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></g>
+  </svg><svg class="rail-look" viewBox="0 0 24 24" aria-hidden="true">
+    <g><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.3"/></g>
   </svg><kbd></kbd>`
   const shortcut = modeButton.querySelector('kbd')!
   modeButton.setAttribute('aria-label', 'Switch between cursor and look')
@@ -341,7 +343,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const hideButton = !!modal || !canLook || (!canvas.requestPointerLock && !active)
     if (modeButton.hidden !== hideButton) modeButton.hidden = hideButton
     if (!modeButton.hidden) {
-      const key = mapped || active || deck.profile === 'gamepad' ? 'R3' : ''
+      const key = mapped || active || deck.profile === 'gamepad' ? 'R3' : rail ? 'K' : ''
       if (shortcut.textContent !== key || !modeButton.title) {
         shortcut.textContent = key
         modeButton.title = 'Cursor / look · ' + (mapped ? 'Bind R3 to K, or use LT' : key || 'K')
@@ -350,7 +352,9 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
         modeButton.ariaPressed = String(aiming)
         hideModeAt = performance.now() + 3200
       }
-      modeButton.classList.toggle('quiet', (active || aiming) && performance.now() > hideModeAt)
+      const label = rail ? (aiming ? 'Look mode. Switch to clicking' : 'Click mode. Switch to looking') : 'Switch between cursor and look'
+      if (modeButton.ariaLabel !== label) modeButton.ariaLabel = label
+      modeButton.classList.toggle('quiet', !rail && (active || aiming) && performance.now() > hideModeAt)
     }
     if (!modal) {
       layout = 'menu'

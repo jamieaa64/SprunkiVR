@@ -9,7 +9,7 @@ export function platformCall(line, stop, arriving = false) {
     [arriving ? 2 : 0, 1, 0.144, 218, 289],
     [arriving ? 0 : 1, 3, 0.191, 275, 214],
     [id % 5, (id + 2) % 5, 0.219, 228, 268 + (id % 4) * 12],
-    [Math.floor(id / 5), (id + 3) % 5, 0.191, 274, 242],
+    [Math.floor(id / 5) % vowels.length, (id + 3) % 5, 0.191, 274, 242],
     [(id + 3) % 5, (id + 1) % 5, 0.256, 232, arriving ? 175 : 206],
   ]
   const data = new Float32Array(rate * 2)

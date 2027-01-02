@@ -67,7 +67,7 @@ test('the original train stays High Speed and the new Electric is free to equip 
   assert.equal(shop.example[1], 'Electric')
   assert.equal(shop.cost(), 0)
   assert.ok(shop.apply(trip))
-  assert.deepEqual(shop.stock(), [8, 1023, 1])
+  assert.deepEqual(shop.stock(), [8, 32767, 1])
   const reload = depot({ ...shop.save(), paint: shop.paint })
   assert.equal(reload.selected[0], 'electric')
   reload.inspect(1)
@@ -164,4 +164,22 @@ test('unlock everything covers every design and paint, reset keeps all trains an
     assert.equal(reset.trainCost(), 0)
   }
   assert.equal(reset.paintCost(1), 100)
+})
+
+test('visitors can spawn modern and steam trains but cannot equip unowned paint', () => {
+  const shop = depot()
+  shop.browse(5, true)
+  assert.deepEqual(shop.tab.bays, [10, 11, 1, 9])
+  const before = shop.save()
+  shop.inspect(10)
+  shop.preview(2)
+  assert.equal(shop.spawn(), false)
+  assert.deepEqual(shop.save(), before)
+  shop.preview(0)
+  for (const i of shop.tab.bays) {
+    shop.inspect(i)
+    assert.ok(shop.spawn())
+    assert.equal(shop.selected, careerFleet[i])
+    assert.equal(shop.save().colours, before.colours)
+  }
 })

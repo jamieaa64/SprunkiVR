@@ -4,6 +4,24 @@ import { metres } from './rail-engines.mjs'
 
 const brass = '#ffbd46', leather = '#863622', ink = '#15192e', green = '#007664'
 
+// Match the actual silhouette and depth of the item on its hook or rack.
+// Keep depth testing on so the outline never shows through the carriage.
+export function blueprint(parent: T.Group, model: T.Group) {
+  const shape = (model.children[0] as T.Mesh).geometry
+  const ghost = group(parent)
+  const fill = new T.Mesh(shape, new T.MeshBasicMaterial({
+    color: '#39e3fc', transparent: true, opacity: .29, depthWrite: false,
+  }))
+  const lines = new T.LineSegments(new T.EdgesGeometry(shape, 33), new T.LineBasicMaterial({
+    color: '#adffff', transparent: true, opacity: .92, depthWrite: false,
+  }))
+  fill.renderOrder = 5
+  lines.renderOrder = 6
+  ghost.add(fill, lines)
+  ghost.visible = false
+  return ghost
+}
+
 // The same peaked cap and hand-cranked ticket punch hang beside the
 // driving compartment and travel with the crew member who takes them.
 export function inspectorKit(parent: T.Group, worn = false) {

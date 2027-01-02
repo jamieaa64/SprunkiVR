@@ -76,7 +76,9 @@ body:has(#tool-cameras) #rail-wallet { right: calc(var(--rail-edge) + var(--rail
   line-height: 1.8;
 }
 #rail-hud.over #rail-speed { background: #ae3346 }
-#rail-tips:empty { display: none }
+#rail-tips:has(> :empty + :empty) { display: none }
+#rail-camera-name { color: #fff; white-space: nowrap; font-size: max(14px, 1em) }
+#rail-camera-name:not(:empty):has(+ :not(:empty))::after { content: ' · ' }
 #rail-tips {
   bottom: max(13px, env(safe-area-inset-bottom));
   left: 50%;
@@ -151,19 +153,15 @@ body[data-game='rail']:not(.picking) #tools {
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
-[data-game='rail'] #move-stick,
-[data-game='rail'] #tools #tool-turn {
+[data-game='rail'] #move-stick {
   background: #10294360;
   border: 2px solid #fff9;
   box-shadow: 0 2px 7px #10234042, inset 0 0 0 1px #10234040;
   opacity: .72;
   transition: opacity .12s;
+  bottom: var(--rail-bottom);
 }
-[data-game='rail'] #move-stick {
-  bottom: calc(var(--rail-bottom) + var(--rail-size) + 8px);
-}
-[data-game='rail'] #move-stick.held,
-[data-game='rail'] #tools #tool-turn:is(:active, :focus-visible, .pad-focus) { opacity: 1 }
+[data-game='rail'] #move-stick.held { opacity: 1 }
 [data-game='rail'] #move-stick span {
   background: #f2fffbce;
   border: 2px solid white;
@@ -207,6 +205,10 @@ body:has(#rail-hud[hidden]) :is(#rail-settings, #tool-emotes),
 body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fold) { display: none }
 #rail-settings[aria-expanded=true] { background: #75ebce }
 #rail-fold[aria-expanded=false] svg { transform: rotate(180deg) }
+/* One tap for a clear exterior shot. A menu or travel invitation always
+   restores controls, even if the top row was previously folded. */
+body[data-game='rail']:not(.picking):has(#rail-fold[aria-expanded=false]):has(#rail-hud[data-exterior])
+  :is(#game-bar, #rail-hud, #move-stick, #tools:not([data-travel])) { display: none }
 body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
 #tool-emotes.pad-focus, #tool-emotes.pad-focus ~ #rail-fold[aria-expanded=false] {
   outline: 4px solid #ffb72e;
@@ -253,15 +255,8 @@ body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=f
   background: #94e5ff;
 }
 [data-game='rail'] #tools #tool-yard svg { width: 70%; height: 70%; stroke-width: 1.55 }
-[data-game='rail'] #tools #tool-turn {
-  left: var(--stick-gap);
-  top: auto;
-  bottom: var(--rail-bottom);
-  color: white;
-  border-radius: 50%;
-}
-body:has(#tool-turn) #rail-tips {
-  max-width: calc(100vw - 2 * (var(--stick-gap) + var(--rail-step)));
+body[data-game='rail']:has(#tools[data-stick]) #rail-tips {
+  max-width: calc(100vw - 2 * (var(--stick-gap) + var(--stick-size) + 6px));
 }
 [data-game='rail'] #tools #tool-stand {
   top: auto;
@@ -277,7 +272,7 @@ body:has(#tool-turn) #rail-tips {
 }
 [data-game='rail'] #tools #tool-stand svg { width: 63%; height: 63%; stroke-width: 2.6 }
 body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge) + var(--rail-step) + 10px)) }
-#rail-hud[data-menu='options'] #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
+#rail-hud:is([data-menu='options'], [data-menu='graphics']) #rail-wallet, #rail-hud[data-menu='cameras'] #rail-wallet { display: none }
 #rail-tablet {
   position: absolute;
   right: var(--rail-edge);
@@ -310,7 +305,7 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
     right: calc(var(--rail-edge) + var(--tablet-height) * 5 / 7 + 8px);
     bottom: max(45px, calc(env(safe-area-inset-bottom) + 40px));
   }
-  #rail-hud:has(#rail-tablet:not([hidden])) #rail-tips {
+  #rail-hud:has(#rail-tablet:not([hidden])) #rail-tips:has(#rail-camera-name:empty) {
     left: calc(50% - var(--tablet-height) * 5 / 14);
     max-width: 42vw;
   }
@@ -331,8 +326,8 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
 [data-game='rail'] #tools #tool-guide { background: #94e5ff }
 [data-game='rail'] #tools:has(#tool-guide) #tool-back:last-child:nth-child(odd) { grid-column: 1 / -1; width: 100% }
 #rail-hud:is([data-menu='cheats'], [data-menu='emotes']) #rail-wallet { display: none }
-[data-game='rail'] #tools:has(#tool-wave) #tool-back { grid-column: 1 / -1; width: 100% }
-body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) {
+[data-game='rail'] #tools:is(:has(#tool-wave), :has(#tool-screenHigh)) #tool-back { grid-column: 1 / -1; width: 100% }
+body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   left: auto;
@@ -346,14 +341,14 @@ body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-co
   box-shadow: 0 8px 26px #0b22364f;
   pointer-events: auto;
 }
-[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) button {
+[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) button {
   height: clamp(48px, 9vh, 74px);
   width: clamp(110px, 13vw, 135px);
   flex-direction: column;
   gap: 3px;
   padding: 0 6px;
 }
-[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) svg {
+[data-game='rail'] #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) svg {
   width: 1.6em;
   height: 1.6em;
 }
@@ -580,7 +575,7 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
 }
 @media (max-height: 510px) {
   [data-game='rail'] { --rail-size: 40px }
-  body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-wave)) {
+  body[data-game='rail']:not(.picking) #tools:is(:has(#tool-angle0), :has(#tool-comfort), :has(#tool-screenHigh), :has(#tool-wave)) {
     grid-template-columns: repeat(4, 1fr);
     top: 26%;
   }
@@ -596,11 +591,11 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
   background: #ffffff66;
   box-shadow: none;
 }
-[data-game='rail'] #tools:has(#tool-comfort) button[aria-pressed=true] {
+[data-game='rail'] #tools:is(:has(#tool-comfort), :has(#tool-screenHigh)) button[aria-pressed=true] {
   background: #75ebce;
   position: relative;
 }
-[data-game='rail'] #tools:has(#tool-comfort) button[aria-pressed=true]::after {
+[data-game='rail'] #tools:is(:has(#tool-comfort), :has(#tool-screenHigh)) button[aria-pressed=true]::after {
   content: '✓';
   position: absolute;
   top: 4px;
@@ -724,89 +719,6 @@ body:has(#rail-hud[data-outside='true']) #tools :is(#tool-line, #tool-yard) {
 }
 #rail-hud[data-outside='true'] #rail-speed,
 #rail-hud[data-menu='stations'] :is(#rail-wallet, #rail-speed) { display: none }
-body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {
-  --route: #087962;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 40px;
-  position: fixed;
-  top: 52%;
-  bottom: auto;
-  left: 50%;
-  right: auto;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  width: min(92vw, 538px);
-  gap: 5px;
-  padding: 13px;
-  background: #152c47;
-  border-radius: 22px;
-  box-shadow: 0 14px 42px #09173666;
-}
-body[data-game='rail']:not(.picking) #tools:has(#tool-tab-underground[aria-pressed=true]) { --route: #a24d1b }
-body[data-game='rail']:not(.picking) #tools:has(#tool-tab-skyrail[aria-pressed=true]) { --route: #006482 }
-body[data-game='rail']:not(.picking) #tools:has(#tool-tab-metro[aria-pressed=true]) { --route: #6941bf }
-[data-game='rail'] #tools:has(#tool-tab-valley) button {
-  height: clamp(34px, 7vh, 52px);
-  padding: 0 4px;
-  box-shadow: none;
-  border: none;
-  border-radius: 10px;
-}
-[data-game='rail'] #tools:has(#tool-tab-valley) #tool-back { grid-area: 1 / 5 }
-[data-game='rail'] #tools button[id^=tool-tab-] {
-  font-size: clamp(11px, 3vw, 16px);
-  background: #344d66;
-  color: #fff;
-}
-[data-game='rail'] #tools button[id^=tool-tab-][aria-pressed=true] {
-  background: var(--route);
-  outline: 2px solid white;
-  outline-offset: -2px;
-}
-[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back) {
-  grid-column: 1 / -1;
-  justify-content: flex-start;
-  padding-left: 56px;
-  background: linear-gradient(to right, transparent 26px, var(--route) 26px 33px, transparent 33px), #fffbee;
-  color: #172d45;
-  position: relative;
-}
-[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back)::after {
-  content: '';
-  position: absolute;
-  left: 19px;
-  border-radius: 50%;
-  background: #fff;
-  border: 5px solid var(--route);
-  width: 11px;
-  height: 11px;
-}
-[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::after { background: #ffc332 }
-[data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::before {
-  display: block;
-  content: 'You are here';
-  position: absolute;
-  right: 16px;
-  font-size: 12px;
-  color: var(--route);
-}
-@media (max-width: 490px) and (min-height: 511px) {
-  body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) { grid-template-columns: 1fr 1fr 40px }
-  [data-game='rail'] #tools:has(#tool-tab-valley) #tool-back { grid-area: 1 / 3 / 3; height: 100% }
-  [data-game='rail'] #tools button[id^=tool-tab-] { font-size: 14px }
-}
-@media (max-height: 510px) {
-  body[data-game='rail']:not(.picking) #tools:has(#tool-tab-valley) {
-    top: 56%;
-    grid-template-columns: repeat(8, minmax(0, 1fr)) 40px;
-    width: min(92vw, 625px);
-  }
-  [data-game='rail'] #tools:has(#tool-tab-valley) button[id^=tool-tab-] { grid-column: span 2 }
-  [data-game='rail'] #tools:has(#tool-tab-valley) #tool-back { grid-area: 1 / 9 }
-  [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-],#tool-back) { grid-column: span 4 }
-  [data-game='rail'] #tools:has(#tool-tab-valley) button:not([id^=tool-tab-])[aria-pressed=true]::before { display: none }
-}
-
 /* Workshop actions use the same buttons on touch, gamepad and the XR strip. */
 body[data-game='rail']:not(.picking) #tools:has(#tool-tune0) {
   display: grid;
@@ -1124,3 +1036,70 @@ body[data-game=rail] #tools:has(#tool-output) button {
 }
 [data-game=rail] #tools #tool-games { background: #ffe266 }
 [data-game=rail] #tools #tool-vr { background: #6543d3; color: white }
+
+/* Two rows of route tabs leave room for the longer names. */
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind1 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind3 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind5 { grid-column: span 11 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind6 { grid-column: span 7 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-kind7 { grid-column: span 8 }
+[data-game='rail'] #tools:has(#tool-kind0) #tool-spawn { grid-column: 16 / -1; background: #75ebce }
+[data-game='rail'] #tools #tool-buffet { background: #ffcf70; padding: 0; width: 52px; height: 52px }
+[data-game='rail'] #tools #tool-buffet svg { width: 32px; height: 32px }
+body[data-game='rail']:not(.picking) #tools:has(#tool-kind0) {
+  max-height: 80dvh;
+  overflow-y: auto;
+}
+
+/* The camera picker is transient. Keep the entire grid within thumb reach. */
+body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px;
+}
+[data-game='rail'] #tools:has(#tool-angle0) button {
+  width: clamp(84px, 23vw, 108px);
+  height: clamp(44px, 9dvh, 65px);
+  font-size: 14px;
+  gap: 1px;
+}
+[data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: 1 / -1; width: 100% }
+@media (hover: hover) and (pointer: fine) {
+  [data-game='rail'] #tool-cameras::after {
+    content: 'C';
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    padding: 1px 4px;
+    border: 1px solid #352279;
+    border-radius: 5px;
+    background: #fff;
+    color: #352279;
+    font: 700 12px/1.15 system-ui;
+  }
+}
+@media (hover: none), (pointer: coarse), (max-height: 480px) {
+  #rail-hud[data-menu='cameras'] #rail-tips { display: none }
+}
+@media (max-height: 510px) and (min-width: 540px) {
+  body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) { grid-template-columns: repeat(5, 1fr) }
+  [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: auto }
+  [data-game='rail'] #tools:has(#tool-angle0) button { width: min(16vw, 102px); height: 54px }
+}
+@media (max-width: 940px) and (min-height: 491px) {
+  body:has(#tool-tunnel, #tool-dock) #move-stick { bottom: calc(148px + env(safe-area-inset-bottom)) }
+  body:has(#tool-tunnel) #move-stick { bottom: calc(190px + env(safe-area-inset-bottom)) }
+}
+@media (max-height: 490px) {
+  body:has(#rail-hud[data-exterior]):has(#move-stick:not([hidden])) #tools:has(#tool-line) :is(#tool-tunnel, #tool-village, #tool-dock) {
+    width: min(18vw, 128px);
+    font-size: 14px;
+  }
+  body[data-game='rail']:not(.picking):has(#rail-hud[data-exterior]):has(#move-stick:not([hidden])) #tools:has(#tool-line) {
+    bottom: auto;
+    top: var(--rail-top);
+    flex-direction: row;
+    left: 23vw;
+    right: 23vw;
+  }
+}

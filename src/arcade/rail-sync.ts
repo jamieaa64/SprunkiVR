@@ -5,7 +5,7 @@ import type { service } from './valley.mjs'
 import type { Pose } from './rail-crew'
 import type { Transfer } from './rail-board'
 
-type Route = boolean | 'metro' | 'skyrail'
+type Route = boolean | 'metro' | 'skyrail' | 'distance' | 'seaside' | 'newyork'
 type Run = ReturnType<typeof career>
 type Trip = ReturnType<typeof service>
 type Store = ReturnType<typeof depot>
@@ -13,7 +13,7 @@ type Snapshot = [Route, number, Pose, Pose, number, number, boolean, number,
   ReturnType<Trip['frame']>, ReturnType<Store['stock']>, boolean?, ReturnType<Run['frame']>?]
 
 type HostState = {
-  ack: number; line: Route; stairs: number; host: Pose; guest: Pose; style: number; lights: boolean; horn: number
+  ack: number; jobs?: number[]; line: Route; stairs: number; host: Pose; guest: Pose; style: number; lights: boolean; horn: number
   trip: Trip; store: Store; cabDoor: boolean; run?: Run; ride?: number; requested: boolean
   arrival: number; pilot: number; passage: number; railwayTime: number; transfers: Transfer[]
 }
@@ -28,6 +28,7 @@ export function hostFrame(state: HostState): Message {
   if (run) data.push(run.frame(trip.money))
   return {
     type: 'rail', kind: 'frame', data, ack: state.ack,
+    ...(state.jobs ? { jobs: state.jobs } : {}),
     ...(trip.automatic ? { pilot: state.pilot } : {}),
     ...(state.arrival > 0 ? { arrival: Math.ceil(state.arrival * 1000) } : {}),
     ...(trip.duty.owner ? { duty: trip.duty.frame() } : {}),
@@ -48,5 +49,6 @@ export function readHostFrame(message: Message) {
   return { ack: Number(message.ack ?? 0), line, steps, host, mine, style, paint, lamps, beep, snapshot, stock, door, careerFrame,
     arrival: typeof message.arrival === 'number' ? message.arrival / 1000 : 0,
     pilot: message.pilot as number | undefined,
+    jobs: message.jobs as number[] | undefined,
     duty: message.duty as number[] | undefined, clock, service: message.ride, crossingAt: message.passage, requested: message.requested === true }
 }

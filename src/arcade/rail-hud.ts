@@ -6,6 +6,8 @@ import { steamPowered, specification, perMph, stopDistance, metres } from './rai
 import { paints, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
+  graphics: 'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M15 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+  screen: 'M2 4h20v13H2zM12 17v4M7 21h10',
   output: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
   vr: 'M5 5h14q3 0 3 4v7q0 3-3 3h-2l-3-3h-4l-3 3H5q-3 0-3-3V9q0-4 3-4ZM7 11h1m8 0h1',
   games: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
@@ -58,6 +60,10 @@ export const glyph: Record<string, string> = {
   comfort: 'M2 8q0-3 3-3h14q3 0 3 3v8q0 3-4 3h-2l-3-4h-2l-3 4H6q-4 0-4-3zM7 11h1m8 0h1',
   fps: 'M3 20V4m0 16h18M6 15l4-6 4 3 6-8',
   horn: 'M3 9h5l7-5v16l-7-5H3zM18 9q3 3 0 6m2-9q6 6 0 12',
+  'type-trains': 'M3 17h18v-6H9V7H5v4H3zm11-6V5h7v6M3 7h4M6 20h1m4 0h1m4 0h1',
+  'type-underground': 'M5 10a7.3 7.3 0 0 1 14 0M5 14a7.3 7.3 0 0 0 14 0M2 10h20v4H2z',
+  'type-metro': 'M4 19V6l8 9 8-9v13',
+  'type-skyrail': 'M3 14q2-7 9-7h9v7zM1 17h22m-13 0v4m4-4v4M6 11h14',
   stations: 'M5 5h14M5 12h14M5 19h14M2 5h.1M2 12h.1M2 19h.1',
   line: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   tunnel: 'M10 5l-7 7 7 7M3 12h18',
@@ -79,13 +85,29 @@ export const glyph: Record<string, string> = {
   angle2: 'M7 14V4h10v10zM8 9h8M7 18l-3 4m13-4 3 4M10 19h4',
   angle3: 'M4 15C-4 3 24 1 21 13q-2 7-14 5m3-3-3 3 3 4M15 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   angle4: 'M3 4h18v16H3zM8 7v10M16 7v10M6 9h12M6 15h12',
-  angle5: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
+  angle7: 'M2 11 22 2 13 22l-3-9-8-2M10 13 22 2',
+  angle8: 'M3 20V4h18v16M3 4l6 5h6l6-5M9 9v6l-4 5m10-11v6l4 5M9 15h6M3 12h3v4H3m18-4h-3v4h3',
+  ahead: 'M12 21V3M4 11l8-8 8 8',
+  astern: 'M12 3v18M4 13l8 8 8-8',
+  leftward: 'M21 12H3M11 4l-8 8 8 8',
+  rightward: 'M3 12h18M13 4l8 8-8 8',
+  raise: 'M4 19l8-7 8 7M4 11l8-7 8 7',
+  lower: 'M4 5l8 7 8-7M4 13l8 7 8-7',
+  basket: 'M2 10h20l-3 10H5zM6 10l4-7m8 7-4-7M9 14v2m6-2v2',
+  tea: 'M3 9h14v4q0 6-7 6t-7-6zM17 10q8 0 2 5h-2M3 21h15M7 6q-2-2 0-4m5 4q-2-2 0-4',
+  sandwich: 'M2 11 12 3l10 8H2zM2 11v3l4 1 4-1 4 3 4-3 4 1v-4M3 15v5h18v-5M9 8h.2m4-1h.2',
+  juice: 'M4 7h15l-2 14H6zM5 12h13M12 12l3-10h6M8 16h1',
+  cake: 'M3 11l14-6 4 5v10H3zM3 11h18M3 16h18M11 7a2 2 0 1 1 0-4 2 2 0 1 1 0 4',
+  angle5: 'M3 10h18v11H3zM3 10l-1-4 18-4 1 4zM7 5l3 3m3-4 3 3M10 13l5 2.5-5 2.5z',
 }
 
-const iconOnly = (key: string) => ['eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['buffet', 'ahead', 'astern', 'leftward', 'rightward', 'raise', 'lower', 'eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
+  if (key === 'buffet') return label.startsWith('Serve ') ? label.slice(6) : label.startsWith('Return') ? 'back' : 'basket'
+  if (key === 'screenHigh' || key === 'screenLow') return 'screen'
+  if (key === 'vrHigh' || key === 'vrLow') return 'vr'
   if (key === 'emotes') return 'wave'
   if (key === 'guidePrev') return 'previous'
   if (key === 'guideNext') return 'next'
@@ -143,6 +165,10 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   const [label, levels] = title.split('\n')
   el.replaceChildren()
   el.title = levels ? label + ' · ' + levels : label
+  if (key === 'cameras') {
+    el.title += ' · Press C to cycle views'
+    el.setAttribute('aria-keyshortcuts', 'C')
+  } else el.removeAttribute('aria-keyshortcuts')
   el.setAttribute('aria-label', el.title)
   if (key.startsWith('bay')) {
     const locked = label.includes('Locked')
@@ -172,7 +198,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
   if (!top && !swatch && !levels && !iconOnly(key)) el.append(label)
@@ -254,8 +280,8 @@ export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · 
 
 type HudState = {
   pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
-  page: number; arriving?: boolean
-  mode: string; amount?: number; hint: string; menu: string; pad: boolean
+  page: number; arriving?: boolean; exterior?: boolean
+  mode: string; amount?: number; viewName?: string; hint: string; menu: string; pad: boolean
   store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
 }
@@ -271,9 +297,10 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const fold = document.createElement('button')
   fold.id = 'rail-fold'
   fold.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>'
+  let exterior = false
   function expand(open: boolean) {
     fold.setAttribute('aria-expanded', String(open))
-    fold.title = open ? 'Hide top menu' : 'Show top menu'
+    fold.title = (open ? 'Hide ' : 'Show ') + (exterior ? 'camera controls' : 'top menu')
     fold.setAttribute('aria-label', fold.title)
   }
   expand(true)
@@ -301,7 +328,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       <output aria-label="${role ? 'Host’s wallet' : 'Wallet'}"></output>
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
-    <div id="rail-tips"></div>
+    <div id="rail-tips"><strong id="rail-camera-name" role="status"></strong><span></span></div>
     <div id="rail-stub" role="status"></div>
     <button id="rail-lock" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph.lock}"/></svg>
@@ -329,7 +356,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
   const stub = el.querySelector<HTMLElement>('#rail-stub')!
-  const tips = el.querySelector('#rail-tips')!
+  const cameraName = el.querySelector('#rail-camera-name')!
+  const tips = el.querySelector('#rail-tips span')!
   const lock = el.querySelector<HTMLButtonElement>('#rail-lock')!
   const price = lock.querySelector('b')!
   lock.disabled = role === 'Guest'
@@ -378,11 +406,17 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     },
     update(state: HudState) {
       const { mode, amount, hint, menu, pad, store, coach, trip, outside, aboard, notch, slide, upgrade } = state
+      if (exterior !== !!state.exterior) {
+        exterior = !!state.exterior
+        el.toggleAttribute('data-exterior', exterior)
+        expand(fold.getAttribute('aria-expanded') === 'true')
+      }
       const mph = mode === 'concourse' ? 0 : trip.mph
       const max = mode === 'concourse' ? 0 : trip.limit
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
+      write(cameraName, state.viewName ?? '')
       write(tips, hint)
       const inspector = trip.duty?.owner === 2 ? 'guest' : trip.duty?.owner ? 'host' : ''
       if (el.dataset.inspector !== inspector) el.dataset.inspector = inspector
@@ -459,7 +493,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           const id = store.candidate
           const { seats, mph, maxMph, stars } = run.preview(id)
           const line = careerLine(id)
-          const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail' }[line]
+          const name = { valley: 'Valley Line', underground: 'Underground', metro: 'City Metro', skyrail: 'Skyrail', distance: 'Long Distance', seaside: 'Seaside', newyork: 'New York Underground' }[line]
           write(train, careerName(id) + ownership(cost))
           const starting = !run.total && id === 8 && !role
           write(paint, state.openMap ? name + ' unlocked' : starting ? name + ' · Earn fares to buy trains' :
@@ -471,7 +505,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           write(paint, store.paintName() + ownership(store.paintCost()))
         }
       }
-      const expanded = menu === 'options' || menu === 'cheats' || menu === 'guide'
+      const expanded = menu === 'options' || menu === 'graphics' || menu === 'cheats' || menu === 'guide'
       if (settings.getAttribute('aria-expanded') !== String(expanded)) {
         settings.setAttribute('aria-expanded', String(expanded))
         settings.title = expanded ? 'Close Rail settings' : 'Rail settings'

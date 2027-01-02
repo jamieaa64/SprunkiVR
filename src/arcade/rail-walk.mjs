@@ -1,9 +1,29 @@
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
+export const longCoaches = [...coaches, 'Dining', 'Saloon', 'Observation']
 export const spacing = 9.05
+// Keep the saved, walkable coach coordinates stable. The full-length teak
+// saloons start beyond the first gangway and have longer window bays.
+export const saloonLength = 1.5
+export const saloonZ = z => z + Math.max(0, z - spacing / 2) * (saloonLength - 1)
+// Ease the aisle across beside the water tank and back into the centred
+// gangway. Keep collision, input and network coordinates in logical metres.
+export function footplatePose(x, z) {
+  function ease(a, b) {
+    const t = Math.min(1, Math.max(0, (z - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  const side = ease(-0.27, 0.58) * (1 - ease(3.36, 4.18))
+  const rise = (0.24 + 0.063 * (1 - side)) * (1 - ease(3.21, 4.29))
+  return { x: x * (1 - 0.76 * side) + side * 0.493, rise }
+}
 export const rear = (coaches.length - 1) * spacing
-export const coachAt = z => Math.max(0, Math.min(coaches.length - 1, Math.round(z / spacing)))
+// The last coach opens opposite a level public boardwalk. Share the
+// limits with the scenery, guest prediction and room frame validation.
+export const promenade = [24, 53, 46, 39, 85]
+export const onPromenade = (x, z, end) => x > 6.12 && x <= end && Math.abs(z - rear) <= 1.62
+export const coachAt = z => Math.max(0, Math.min(longCoaches.length - 1, Math.round(z / spacing)))
 export const doorZ = z => coachAt(z) * spacing
 export const kioskX = 1.68, kioskZ = -1.83
 export const platformEdge = 1.48
@@ -11,10 +31,37 @@ export const insideEdge = 0.73
 export const atDoor = p => p.x > insideEdge && p.x < platformEdge
 export const onPlatform = p => p.x >= platformEdge
 export const startWalk = (z = 0) => ({ x: 3.48, z: doorZ(z) - 0.36 })
-export const seats = [
-  { x: -0.61, z: -1.59 },
-  { x: 0.61, z: -1.59 },
-]
+// Keep the first pair at indices 0 and 1 for keyboard seating and old
+// room frames. The remaining rows follow the actual cushion centres.
+const layout = rows => rows.flatMap(z => [-.61, .61].map(x => ({ x, z })))
+export const seats = layout([-1.59, 1.59, 2.94])
+const teak = layout([-1.59, 1.59, 2.94, -2.94])
+const metro = layout([-1.297, 1.297, 2.647, -1.883, 1.883, 3.233])
+const buckets = layout([-1.59, 1.59, 2.94, 2.265])
+const bench = layout([-1.59, 1.59, 2.94, 2.265, -1.07, -1.99, 1.045, 3.48])
+export const seatKeys = bench.map((_, i) => 'seat' + i)
+export function seatLayout(style, dining = false) {
+  if (style === 'pacific') return teak
+  if (dining) return seats
+  if (style === 'metro') return metro
+  if (style === 'gotham') return buckets
+  if (style === 'tube' || style === 'coast' || style === 'rivet') return bench
+  return seats
+}
+export function seatExists(style, dining, i) {
+  const pos = seatLayout(style, dining)[i]
+  if (!pos) return false
+  return i < 6 || dining || !((style === 'coast' && pos.x > 0) || (style === 'rivet' && pos.x < 0))
+}
+
+// Heading relative to +Z for the camera and the seated Sprunki.
+export function seatYaw(style, { x, z }, dining = false) {
+  if (style === 'pacific') return (Math.abs(z) > 2) === (z > 0) ? Math.PI : 0
+  if (dining) return z > 2 ? Math.PI : 0
+  if (['wood', 'brick', 'heritage', 'tube', 'metro', 'gotham', 'mono'].includes(style) ||
+    (style === 'coast' && x < 0) || (style === 'rivet' && x > 0)) return -Math.sign(x) * Math.PI / 2
+  return z > 2 || (z > 0 && ['express', 'swift'].includes(style)) ? Math.PI : 0
+}
 // Both levels share the same horizontal coordinates. The staircase runs
 // alongside the tracks between the first and last coach at Central.
 export const depth = 6.4
@@ -23,18 +70,20 @@ export const stairX = 8.7
 export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
 export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
 export const hasShops = (line, station) => station === 0 || station === line.end
-export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false) {
+export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
+  if (onPromenade(x, z, end)) return true
   if (shops && x > 5.57 && x < 7.4 && Math.abs(z - spacing) < 1.75) return false
   if (central && x > 6.12) {
     if (x > 10) return false
     if (x >= 7.4 && z >= -2.4 && z <= rear + 2.4) return true
     return Math.abs(z - (below ? rear : 0)) <= 1.12
   }
+  const back = Math.max(rear, (cars - 1) * spacing)
   if (x >= platformEdge)
     return !(x < kioskX + 0.48 && Math.abs(z - doorZ(z) - kioskZ) < 0.49) &&
-      x <= 6.12 && z >= -7.72 && z <= rear + 8.55 &&
-      !(x > 4.65 && (z < -5.7 || z > rear + 4.62)) &&
-      !(Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
+      x <= 6.12 && z >= -7.72 && z <= back + 8.55 &&
+      !(x > 4.65 && (z < -5.7 || z > back + 4.62)) &&
+      !(cars <= 3 && Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
   const local = z - doorZ(z)
   if (z > (cars - 1) * spacing + 3.68) return false
   if (x > insideEdge) return open && Math.abs(local) <= 0.39
@@ -43,12 +92,12 @@ export function walkable(x, z, open, central = false, below = false, cars = coac
   // aisle in the vestibule but never crossing the wall alongside a window.
   return Math.abs(x) <= 0.25 || Math.abs(local) < 0.51
 }
-export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false) {
+export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
   for (let i = 0; i < steps; i++) {
-    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops)) p.x += dx / steps
-    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops)) p.z += dz / steps
+    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops, end)) p.x += dx / steps
+    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops, end)) p.z += dz / steps
   }
 }
 
@@ -82,10 +131,10 @@ export function guestWalk() {
   return {
     reset() { active = false; age = 0; duration = 0; pending.length = 0 },
     get position() { return active ? eye : undefined },
-    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack) {
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack, end = 0) {
       const advance = (p, step) => {
         if (passage) passageStep(p, step.x, step.z)
-        else walk(p, step.x, step.z, open, central, below, cars, shops)
+        else walk(p, step.x, step.z, open, central, below, cars, shops, end)
       }
       age = received ? 0 : age + dt
       // Freeze on missing snapshots before falling back to the last safe
@@ -132,13 +181,13 @@ export function passengerLevel(distance) {
 
 // Coordinates here move with the train. Aim for a clear spot in the same
 // coach, never a gangway, doorway, bench or the gap beside the platform.
-export function nearRider(target, cars, central, below, shops) {
+export function nearRider(target, cars, central, below, shops, end = 0) {
   const { x, z } = target
   if (!Number.isFinite(x) || !Number.isFinite(z) || atDoor(target) || onSteps(target)) return
   if (onPlatform(target)) {
     for (const [dx, dz] of [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0]]) {
       const p = { x: x + dx, z: z + dz }
-      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops)) return p
+      if (onPlatform(p) && !onSteps(p) && walkable(p.x, p.z, false, central, below, cars, shops, end)) return p
     }
     return
   }

@@ -19,12 +19,12 @@ test('every line clears only with closed doors and gives caution before the 25 m
     trip.action('pilot')
     const guest = service(0, 'express', trip.line)
     let warned = false
-    for (let i = 0; i < 3000 && trip.leg === 0; i++) {
+    for (let i = 0; i < 5000 && trip.leg === 0; i++) {
       trip.update(0.05)
       guest.follow(trip.frame())
       assert.equal(cabAspect(guest), cabAspect(trip))
       if (trip.stage !== 'running') continue
-      const warning = trip.distance >= trip.line.span - approach
+      const warning = trip.distance >= trip.line.span - approach(trip.line.span)
       if (warning && !warned) {
         assert.equal(trip.limit, trip.line.limit)
         warned = true
@@ -37,11 +37,13 @@ test('every line clears only with closed doors and gives caution before the 25 m
   }
 })
 
-test('the express can slow from full speed after the warning with time to react', () => {
-  const { mph, brake } = handling('express')
-  const speed = mph * perMph
-  const distance = speed * 1.25 + stopDistance(speed, brake) - stopDistance(25 * perMph, brake)
-  assert.ok(approach - 100 >= distance)
+test('route trains can slow from full speed after the warning with time to react', () => {
+  for (const [line, design] of [['valley', 'express'], ['distance', 'pacific'], ['distance', 'swift'], ['seaside', 'coast']]) {
+    const { mph, brake } = handling(design)
+    const speed = mph * perMph
+    const distance = speed * 1.25 + stopDistance(speed, brake) - stopDistance(25 * perMph, brake)
+    assert.ok(approach(network()[line].line.span) - 100 >= distance)
+  }
 })
 
 test('both routes stay red while the points move, including a reversal mid-throw', () => {

@@ -1,19 +1,19 @@
 import { handling, steamPowered } from './rail-engines.mjs'
 import { samplesFor, timbres } from './rail-timbres.mjs'
-import { cavernLine, type service } from './valley.mjs'
+import { cavernLine, newYorkLine, type service } from './valley.mjs'
 
 type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
 // Keep one decoded copy per clip for this game. Switching trains silences
 // the previous vehicle even when its recordings are still loading.
-export function railRecordings(bus: GainNode, effects: GainNode) {
-  const ctx = bus.context
+export function railRecordings(mix: { engine: AudioNode; fire: AudioNode; track: AudioNode }, effects: GainNode) {
+  const ctx = effects.context
   const controller = new AbortController()
   const requested = new Set<string>()
   const clips = new Map<string, AudioBuffer>()
   const playing = new Map<string, Playing>()
   const output = ctx.createGain()
-  output.connect(bus)
+  output.connect(mix.track)
   // The wheel recording has a bright wash above the tread rumble.
   // Keep the rail joints, door mechanisms and traction clips unfiltered.
   const tread = ctx.createBiquadFilter()
@@ -28,7 +28,7 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
   for (const time of [0.048, 0.113]) {
     const delay = ctx.createDelay(0.2)
     delay.delayTime.value = time
-    tunnel.connect(delay).connect(bus)
+    tunnel.connect(delay).connect(mix.track)
   }
 
   async function load(name: string) {
@@ -58,7 +58,8 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
     node.playbackRate.value = rate
     gain.gain.value = 0
     gain.gain.setTargetAtTime(level, ctx.currentTime, offset || loop ? 0.066 : 0.009)
-    node.connect(gain).connect(name === 'roll' ? tread : output)
+    const powered = name === voice.horn || name === voice.drive || name === voice.idle || name === 'gear'
+    node.connect(gain).connect(name === 'roll' ? tread : name === 'boiler' ? mix.fire : powered ? mix.engine : output)
     node.onended = () => {
       if (playing.get(name)?.node === node) playing.delete(name)
       node.disconnect()
@@ -147,7 +148,7 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
       const engine = trip.career?.engine ?? handling(id)
       const pace = Math.min(1, speed / 10)
       const steam = steamPowered(id)
-      tunnel.gain.setTargetAtTime(trip.line === cavernLine ? 0.19 : 0, ctx.currentTime, 0.15)
+      tunnel.gain.setTargetAtTime(trip.line === cavernLine || trip.line === newYorkLine ? 0.19 : 0, ctx.currentTime, 0.15)
       if (idle !== 'gear' || !speed)
         loop(idle, (idle === 'pump' ? 0.125 : steam ? 0.067 : 0.021) * (1 - 0.94 * pace), rate * (0.9 + pace * 0.17))
       if (voice.joints) loop('roll', 0.143 * pace, (0.53 + speed * 0.042) * (steam ? 0.86 : 1))
@@ -193,14 +194,15 @@ export function railRecordings(bus: GainNode, effects: GainNode) {
       }
       return clips.has(drive)
     },
-    joint(speed: number) {
-      return !!voice.joints && start('joint', 0.235 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
+    joint(speed: number, blend: number) {
+      const level = .235 * voice.joints * Math.min(1, speed / 4) * (1 - .62 * blend)
+      return !!voice.joints && start('joint', level, .75 + speed * .052 * (1 - .72 * blend))
     },
-    stroke(stroke: number, speed: number, pull: number) {
-      const beat = stroke % 4
+    stroke(stroke: number, speed: number, pull: number, beats: number, level: number) {
+      const beat = stroke % beats
       const stress = beat === 0 ? 1 : beat === 2 ? 0.88 : 0.72
       const rate = voice.rate * (1 + speed * 0.052 + beat * 0.022 + 0.033 * Math.sin(stroke * 2.12))
-      return start(voice.drive, stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)
+      return start(voice.drive, level * stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)
     },
     doors(shut: boolean) {
       const [open, close] = voice.doors

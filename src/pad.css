@@ -113,11 +113,36 @@ body .pad-focus {
   body:not(.using-pad) #pointer-mode { display: none }
 }
 @media (max-width: 750px), (max-height: 500px) {
-  #pointer-mode { display: none }
+  body:not([data-game=rail]) #pointer-mode { display: none }
   #pad-hints { gap: 2px 8px; padding: 3px 7px }
 }
 
-body[data-game=rail] #pointer-mode { top: calc(var(--rail-top) + var(--rail-step)) }
+#pointer-mode .rail-look { display: none }
+body[data-game=rail] #pointer-mode {
+  top: calc(var(--rail-top) + var(--rail-step));
+  right: var(--rail-edge);
+  width: 70px;
+  height: 39px;
+  border-radius: 22px;
+  color: #c3d3e7;
+}
+body[data-game=rail] #pointer-mode svg {
+  display: inline-block;
+  vertical-align: middle;
+  box-sizing: border-box;
+  padding: 5px;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+}
+body[data-game=rail] #pointer-mode svg:first-child g { display: none }
+body[data-game=rail] #pointer-mode svg > path,
+body[data-game=rail] #pointer-mode .rail-look g { display: block }
+body[data-game=rail] #pointer-mode[aria-pressed=false] svg:first-child,
+body[data-game=rail] #pointer-mode[aria-pressed=true] .rail-look {
+  color: #102943;
+  background: #86f3c2;
+}
 body.using-pad #rail-aim { display: none }
 #pad-accept {
   position: absolute;
