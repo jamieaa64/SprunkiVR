@@ -1,8 +1,7 @@
-import { keyboardCode } from '../deck-input'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
-import { movementKeys } from './movement-keys'
+import { horizontalKey, keyboardCode, movementKeys } from './movement-keys'
 import { roundEnd } from './round-end'
 import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
@@ -34,11 +33,6 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
-  // Only horizontal presses enter this list. Holding A, pressing D and
-  // releasing D exposes the original A without needing another keydown.
-  const runKeys: string[] = []
-  const direction = (code?: string) => code === 'KeyA' || code === 'ArrowLeft' ? -1 :
-    code === 'KeyD' || code === 'ArrowRight' ? 1 : 0
   let pendingW = 0
   const desktop = { x: 0, z: 0, fire: false }
   const strip = document.getElementById('tools')!,
@@ -174,7 +168,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const summary = data.join(' ')
     // The card owns Play again. Keep it in game.controls() for host validation.
     const next = end.active ? [] : game.controls()
-    const jumpRun = direction(runKeys.at(-1))
+    const jumpRun = movement.x
     if (mode === 'hop' && jumpRun) {
       for (const button of next) {
         if (button[0] === 'left') button[2] = jumpRun < 0
@@ -363,7 +357,6 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
-    runKeys.length = 0
     pendingW = 0
     feedback?.clear()
     motion?.reset()
@@ -403,38 +396,31 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     pickingGear = false
     table.visible = ui.visible = false
   }
+  const blockedEvent = () => end.active || document.querySelector('dialog[open]') ||
+    document.body.classList.contains('picking')
   const walking = () => game?.railInput?.walking || (mode === 'city' && buttons.has('roomTurn'))
-  const movement = movementKeys((axis, code) => {
-    if (!walking() || end.active || document.querySelector('dialog[open]') ||
-        document.body.classList.contains('picking')) return false
+  const movement = movementKeys((axis, event) => {
+    if (blockedEvent()) return false
+    if (mode === 'hop') {
+      if (axis !== 'x' || !buttons.has('jump')) return false
+      pendingW = 0
+      return true
+    }
+    if (!walking()) return false
     // Leave the Steam D-pad available for choosing a route at a fork.
-    return !(axis === 'x' && code.startsWith('Arrow') && document.body.classList.contains('deck-mode') &&
-      buttons.has('tunnel') && buttons.has('village'))
+    if (axis === 'x' && keyboardCode(event).startsWith('Arrow') && document.body.classList.contains('deck-mode') &&
+        buttons.has('tunnel') && buttons.has('village')) return false
+    // Walking keys replace the generic axes. Jump still lets focused
+    // controls see the press and filters it in the handler below.
+    event.stopImmediatePropagation()
+    return true
   })
   window.addEventListener('blur', resetInput)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) resetInput()
   })
-  const blocked = (e: KeyboardEvent) => end.active || e.metaKey || e.ctrlKey ||
-    document.querySelector('dialog[open]') || document.body.classList.contains('picking')
-  // Track both edges before focused controls or Steam Input can consume
-  // them. Always release keys we own, even if a menu opened mid-stride.
-  window.addEventListener('keydown', e => {
-    if (mode !== 'hop' || !buttons.has('jump')) return
-    const code = keyboardCode(e)
-    if (!direction(code) || blocked(e)) return
-    e.preventDefault()
-    pendingW = 0
-    // Repeats can restore a key after blur but cannot reorder held keys.
-    if (!runKeys.includes(code)) runKeys.push(code)
-  }, true)
-  window.addEventListener('keyup', e => {
-    if (!runKeys.length) return
-    const index = runKeys.indexOf(keyboardCode(e))
-    if (index !== -1) runKeys.splice(index, 1)
-  }, true)
   window.addEventListener('keydown', (e) => {
-    if (!game || game.panel || blocked(e)) return
+    if (!game || game.panel || e.metaKey || e.ctrlKey || blockedEvent()) return
     if (game.chessInput) {
       if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
       if (!e.repeat) game.chessInput.key(e.code)
@@ -463,11 +449,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code))
       e.preventDefault()
     if (mode === 'hop') {
-      if (direction(code) || e.repeat) return
+      if (horizontalKey(code) || e.repeat) return
       if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
         // If W leads a diagonal, give the sideways key a moment to arrive.
         // A tap or a W press while already running jumps immediately.
-        if (code === 'KeyW' && !runKeys.length) {
+        if (code === 'KeyW' && !movement.x) {
           pendingW = performance.now() + 50
         } else {
           pendingW = 0
@@ -708,16 +694,13 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
           : undefined
     stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
-    const horizontal = mode === 'hop' ? direction(runKeys.at(-1)) :
-      held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    const horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     if (mode === 'hop' && pendingW && performance.now() >= pendingW) {
       pendingW = 0
       game.action('jump')
     }
     const input = {
-      // A controller can report Right even after D comes up. Do not let
-      // its axis subtract from a held keyboard direction in Jump.
-      x: mode === 'hop' && horizontal ? horizontal : T.MathUtils.clamp(
+      x: T.MathUtils.clamp(
         stick.axes.x + padX + horizontal + desktop.x,
         -1,
         1,
@@ -730,7 +713,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
       fire: keys.has('Space') || trigger || desktop.fire,
     }
-    if (walking()) {
+    if (mode === 'hop' || walking()) {
       // A held direction takes priority over any residual stick movement.
       if (movement.x) input.x = movement.x
       if (movement.z) input.z = movement.z

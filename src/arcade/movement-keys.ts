@@ -10,7 +10,11 @@ const directions: Record<string, ['x' | 'z', number]> = {
   KeyS: ['z', 1], ArrowDown: ['z', 1],
 }
 
-export function movementKeys(accept: (axis: 'x' | 'z', code: string) => boolean) {
+export function horizontalKey(code: string) {
+  return directions[code]?.[0] === 'x'
+}
+
+export function movementKeys(accept: (axis: 'x' | 'z', event: KeyboardEvent) => boolean) {
   // Track physical keys separately so releasing an arrow can reveal a
   // still-held letter. Auto-repeat must never change the order.
   const held = { x: [] as string[], z: [] as string[] }
@@ -19,10 +23,9 @@ export function movementKeys(accept: (axis: 'x' | 'z', code: string) => boolean)
     const direction = directions[code]
     if (!direction || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
         e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]') ||
-        !accept(direction[0], code)) return
+        !accept(direction[0], e)) return
     // Resolve movement before Steam Input converts keys into unordered stick bits.
     e.preventDefault()
-    e.stopImmediatePropagation()
     const keys = held[direction[0]]
     if (!keys.includes(code)) keys.push(code)
   }, true)

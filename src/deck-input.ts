@@ -1,3 +1,5 @@
+import { keyboardCode } from './arcade/movement-keys'
+
 // Steam Input's "Keyboard (WASD) and Mouse" template sends ordinary browser
 // events. Only interpret them as controls when the player chooses this layout.
 // Bits 0–15 match standard Gamepad buttons. Bits 20–23 are WASD, 24–27 the left trackpad.
@@ -24,11 +26,6 @@ export type Profile = 'xbox' | 'gamepad' | 'wasd'
 // Only infer the device when the browser actually names it.
 const namedDeck = /steam[ _-]*deck/i
 const storage = (__ITCH__ ? 'sprunkivr.itch.' + __GAME__ + '.' : '') + 'sprunkivr.deck'
-
-// A Steam mapping may supply only the printable key.
-export function keyboardCode({ code, key }: KeyboardEvent) {
-  return code || (key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key)
-}
 
 export function deckInput(blocked: () => boolean, trackpad: () => boolean, switchLook: () => void,
   playingJump: () => boolean) {

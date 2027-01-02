@@ -26,7 +26,7 @@ For a room code, open **Join Server** with the controller to use the on-screen k
 
 You can switch to touch, mouse or keyboard at any time. Release the sticks and buttons before switching back. A Steam controller can use the same layout if Chrome reports it as a standard gamepad. A mouse and keyboard mapping uses those controls instead. The game uses one standard controller per browser. Use touch or keyboard for browser permission prompts, fullscreen if required, and free-text searches. VR hand and headset tracking still need a headset.
 
-When walking in Rail or inside a City building, the last direction you press on each axis wins. Hold **A**, press **D** to turn right, then release **D** to move left again. The same works with **W/S** and the arrow keys, including Steam Input’s keyboard layout.
+In Jump, on foot in Rail and inside City buildings, hold **A**, press **D** to move right, then release **D** to move left again. The last key pressed wins on each axis, including arrow keys and Steam Input’s keyboard layout. **W/S** do the same for walking forwards and backwards. In Jump, **W** still jumps and **S** dives.
 
 ## Steam Deck in Chrome
 
