@@ -1,5 +1,6 @@
 import { elevation, incline } from './rail-shore.mjs'
 import { visibility } from './rail-sight.mjs'
+import { basket, jobActions, offersMeals, passengerJobs, separateJobs, tip } from './rail-jobs.mjs'
 import { luggage } from './rail-luggage'
 import { carriageAir } from './rail-air'
 import { surfaceDetail, tunnelLight } from './rail-surfaces'
@@ -134,13 +135,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let usedDoors = false, usedTerminal = false
   let incoming: Message | undefined
   const { session, world, train, landscape, gaze, crowd, passing } = start
-  const bags = luggage(world, train, pack, crowd, () => {
-    if (!visitorRole) {
-      trip.credit(5)
-      save()
-    }
-    flash(visitorRole ? 'Thank you! ♥' : 'Thank you! ♥  +£5')
-  })
+  const jobs = passengerJobs(), shifts = separateJobs()
+  const bags = luggage(world, train, pack, crowd)
   const models = train.map((car, i) => carriage(car, i, start.stock))
   const art = panelArt()
   const cabs = train.map((car, i) => cabControls(car, i, art))
@@ -330,7 +326,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const openHall = () => market.open(trip.line.stations[atStation()], atStation() === 0)
   const canVisitCity = () => !inRoom && hasMarket() && atStation() === 0
   const locomotive = () => steamPowered(currentTrain()[0])
-  const foodTrain = () => !run && !ride && trip === lines.distance && ['pacific', 'express', 'electric', 'coast', 'gotham', 'rivet', 'metro', 'local'].includes(currentTrain()[0])
+  const foodTrain = () => !run && !ride && trip === lines.distance && offersMeals(currentTrain()[0])
   const serving = () => foodTrain() && mode === 'walk' && aboard() && !inspecting() && !view && passage < 0
   const centralStop = () => !run && platform() && trip.away < 0 && classicCentral() && trip.station === 0
   const atLift = () => !run && platform() && (trip.detached ? trip.away : trip.station) === 0 && !stairs
@@ -896,10 +892,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     const distance = crowd.ticketDistance(seat, id === player ? walker : rider.position)
     if (id !== duty.owner || crowd.ticket(trip, car, undefined, seat) !== seat ||
         !duty.interact(id, seat, trip.stage, trip.transfer, railwayTime, distance, action)) return
-    if (duty.wrong & (1 << seat)) {
-      trip.credit(fine)
-      save()
-    }
+    if (visitorRole) reportWork('stamp' + seat)
+    else earn(duty.wrong & (1 << seat) ? fine : tip)
   }
   function checkTicket(ray?: T.Ray) {
     const { held, chase, checked } = trip.duty
@@ -932,7 +926,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         sound(penalty ? 350 : 810, penalty ? 1120 : 540, 0.14)
         const seat = 31 - Math.clz32(punched)
         desk.finish(seat, time)
-        if (!penalty) until = 0
+        if (!penalty) flash('✓  +£' + tip)
         if (penalty) flash((trip.duty.kind(seat) === 'missing' ? 'No ticket' : 'Invalid ticket') + ' · +£' + fine)
         hud.print(penalty)
       }
@@ -989,6 +983,56 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (design[0] === 'pacific') detailedEngine?.whistle()
     else if (steamPowered(design[0])) steam.whistle()
     stopHorn = audio?.horn([1, 0.73, 1.38][run?.horn ?? 0]) ?? band.horn(design[4], steamPowered(design[0]), audio?.hornOutput)
+  }
+  function earn(amount: number) {
+    if (visitorRole) return
+    trip.credit(amount)
+    save()
+  }
+  function reportWork(key: string) {
+    const arriving = key.startsWith('stamp') && ['arrived', 'leaving'].includes(trip.stage)
+    room.send({ type: 'rail', kind: 'shift', data: [routeId(), trip.leg - Number(arriving),
+      fleet.indexOf(currentTrain()), trip.stage, key, walker.x, walker.z] })
+  }
+  function work(key: string, id = player) {
+    if (guest) return request(key)
+    const remote = id !== player
+    const position = remote ? rider.position : walker
+    const inside = remote ? rider.aboard : aboard()
+    const before = jobs.on(trip).hands[id - 1]
+    const completed = jobs.act(trip, id, key, inside, position.z, foodTrain(),
+      (slot: number, stow: boolean) => bags.inReach(slot, stow, position))
+    if (visitorRole && (completed || before !== jobs.on(trip).hands[id - 1])) reportWork(key)
+    if (completed) earn(tip)
+  }
+  function checkHands() {
+    if (guest) return
+    const { hands } = jobs.on(trip)
+    const held = hands[player - 1]
+    const clear = !!ride || !!stairs || passage >= 0 || trip.detached || arrival > 0
+    if (clear || mode !== 'walk' || inspecting() || hall() ||
+        (hands[player - 1] === basket && !serving())) hands[player - 1] = -1
+    if (visitorRole && held >= 0 && hands[player - 1] < 0) reportWork('putDown')
+    if (paired && (clear || rider.role !== 'walk' || trip.duty.owner === 2 || rider.position.x > 6.12 ||
+        (hands[1] === basket && (!foodTrain() || !rider.aboard)))) hands[1] = -1
+  }
+  let lastJobs: ReturnType<typeof jobs.on>, lastCases = 0, lastMeals = 0, lastHands = -1
+  function announceJobs() {
+    const state = jobs.on(trip)
+    const held = state.hands[player - 1]
+    if (lastJobs === state) {
+      const delivered = state.cases & ~lastCases
+      for (let bits = delivered; bits; bits &= bits - 1) bags.thank(31 - Math.clz32(bits & -bits))
+      const helped = lastHands >= 0 && !!(delivered & (1 << lastHands))
+      if (helped || (state.meals !== lastMeals && lastHands === basket)) {
+        flash((helped ? '♥' : '✓') + '  +£' + tip)
+      } else if (held === basket && lastHands !== basket) flash('🧺  →  05')
+      else if (held < 0 && lastHands === basket) flash('🧺  ✓')
+    }
+    lastJobs = state
+    lastCases = state.cases
+    lastMeals = state.meals
+    lastHands = held
   }
   function request(key: string) {
     room.send({ type: 'rail', kind: 'action', data: [routeId(), trip.leg, trip.stage, key] })
@@ -1063,6 +1107,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   function separate(key: string, guestMoves: boolean) {
     if (run || !inRoom) return
     if (paired) {
+      jobs.on(trip).hands.fill(-1)
+      if (!visitorRole) shifts.split(routeId(), trip.leg, currentTrain()[0], jobs.frame(trip), trip.duty.checked)
       paired = guest = false
       incoming = guestCamera = doorPanels = undefined
       shared?.reset(-1)
@@ -1470,14 +1516,15 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       if (key === 'firebox') return detailedEngine?.fire()
     }
     if (!menu && key.startsWith('case-') && luggageCar()) {
-      bags.use(key, aim, trip)
+      const job = bags.use(key, aim)
+      if (job) work(job)
       sound(250, key === 'case-back' ? 730 : 390, .1)
       return
     }
     if (!menu && serving() && dining && (key.startsWith('buffet') || key === 'context' && dining.button(walker.z))) {
       const result = dining.use(walker.z, key)
       if (result) {
-        flash(result)
+        work(result)
         sound(540, 830, 0.19)
       }
       return
@@ -1802,6 +1849,12 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       } else if (key !== 'spawn' && apart() && !visitorRole) travel.propose(key === 'join' ? 'rejoin' : key, true)
       return
     }
+    if (!paired && !visitorRole && !run && m.kind === 'shift') {
+      const [line, leg, style, stage, key, x, z] = m.data as [ReturnType<typeof routeId>, number, number, string, string, number, number]
+      const amount = shifts.act(line, leg, fleet[style][0], stage, key, x, z, crowd.count)
+      if (amount) earn(amount)
+      return
+    }
     if (!paired && m.kind !== 'travel') return
     if (m.kind === 'jump') {
       if (Array.isArray(m.data) && m.data[0] === routeId() && m.data[1] === trip.leg &&
@@ -1864,6 +1917,10 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (key === 'platform' && rider.outside && trip.station === 0) return rider.platform(below())
     if (key === 'takeKit') {
       if (stage === trip.stage) trip.duty.take(2, rider.aboard, rider.role === 'walk', rider.coach)
+      return
+    }
+    if (jobActions.includes(key)) {
+      if (rider.role === 'walk' && trip.duty.owner !== 2 && rider.position.x <= 6.12) work(key, 2)
       return
     }
     if (key === 'returnKit') return trip.duty.release(2)
@@ -1940,6 +1997,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (run) trip.useCareer(run)
     trip.setEngine(remoteTrain[0])
     trip.follow(snapshot)
+    jobs.follow(trip, frame.jobs)
     if (frame.duty) trip.duty.follow(frame.duty)
     else trip.duty.reset()
     cabDoor = door ?? false
@@ -2005,7 +2063,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       room.match?.railInput(inputLine(), angle(yaw + head), dx * scale, dz * scale, power, walkSequence)
     } else if (time >= packetTime) {
       packetTime = time + 1 / 12
-      room.send(hostFrame({ ack: confirmedWalk, line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
+      room.send(hostFrame({ ack: confirmedWalk, jobs: jobs.frame(trip), line: routeId(), stairs, host: localPose(), guest: peer, style: run?.style ?? fleet.indexOf(currentTrain()),
         lights, horn, trip, store, cabDoor, pilot, arrival, run, ride: ride?.id, requested, passage, railwayTime, transfers }))
     }
   }
@@ -2387,6 +2445,8 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         cabDoor = trip.automatic
       }
       wasAuto = trip.automatic
+      checkHands()
+      announceJobs()
       publish(dx, dz, trip.leg === leg ? localPower : 0)
       const openMap = shopping && time < openingLine
       diagram.update(shown(), openMap && !motion.matches ? Math.floor(Math.max(0, time + 4 - openingLine) * 2) : 5)
@@ -2499,7 +2559,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       const light = 1 - T.MathUtils.smoothstep(edge, 0, 1.14)
       atmosphere(platformTrip, train[focus], interior, pacificModel, tunnelLight.value, time, low, motion.matches, view >= 2, light)
       if (foodTrain()) dining ??= buffet(train, pack)
-      dining?.update(foodTrain() && !shopping, serving(), trip.leg, time, focus, pacificModel, motion.matches)
+      dining?.update(foodTrain() && !shopping, jobs.on(trip), player, time, focus, pacificModel, motion.matches)
       if (monitor.update(inCab && !activeMenu() && !visit.activity, trip, locomotive(), time, pacificModel)) sound(142, 63, 0.09)
       const tick = reading && !paired ? 0 : dt
       steam.update(pacificModel ? '' : design[0], motionState.travel, motionState.speed, tick, shopping, inCab)
@@ -2577,7 +2637,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           inspecting() ? walker : trip.duty.owner ? { x: peer[0], z: peer[1] } : undefined, railwayTime)
         crowd.friends.update(platformTrip, railwayTime, dt, maiden && !motion.matches)
       }
-      bags.update(design[0], shopping || ride ? 0 : cars(), luggageCar(), dt, gaze, trip)
+      bags.update(design[0], shopping || ride ? 0 : cars(), luggageCar(), dt, gaze, trip, jobs.on(trip), player)
       if (paired) {
         const food = concourseShop?.food
         hud.stationFood(food?.count ?? 0, !!food?.cleaning)

@@ -138,6 +138,22 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     assert.ok(!validMessage({ ...jump, data: [false, 0, 5] }, role))
     assert.ok(!validMessage({ ...jump, data: [false, -1] }, role))
   }
+  const shift = { type: 'rail', kind: 'shift', data: ['distance', 7, 10, 'running', 'serve0', 0, 37] }
+  assert.ok(validMessage(shift, 'guest'))
+  assert.ok(!validMessage(shift, 'host'))
+  for (const data of [shift.data.with(4, 'stamp6'), shift.data.with(4, 'pay'), shift.data.with(1, -1),
+    shift.data.with(5, Infinity), shift.data.with(6, 90), [...shift.data, 5]]) assert.ok(!validMessage({ ...shift, data }, 'guest'))
+  const jobs = { ...frame, clock: [0], jobs: [1, 2, 11, 12] }
+  assert.ok(validMessage(jobs, 'host'))
+  assert.ok(!validMessage(jobs, 'guest'))
+  for (const bad of [[0, 0, 0, 0], [1, 0, 0, -1], [4096, 0, -1, -1], [0, 16, -1, -1],
+    [0, 0, 13, -1], [0, 0, -1, -1, 50]]) assert.ok(!validMessage({ ...jobs, jobs: bad }, 'host'))
+  for (const action of ['basket', 'serve3', 'carry11', 'stow0', 'putDown']) {
+    const job = { ...tap, data: tap.data.with(3, action) }
+    assert.ok(validMessage(job, 'guest'))
+    assert.ok(!validMessage({ ...job, amount: 50 }, 'guest'))
+  }
+  for (const action of ['serve4', 'carry12', 'stow-1', 'earn']) assert.ok(!validMessage({ ...tap, data: tap.data.with(3, action) }, 'guest'))
   const coast = { ...tap, data: tap.data.with(3, 'coast') }
   const pier = [84, 18.1, 0, 'walk', false]
   const coastFrame = data.with(0, 'seaside').with(2, pier).with(4, 12)

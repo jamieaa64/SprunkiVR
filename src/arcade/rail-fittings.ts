@@ -144,7 +144,15 @@ function saloon(g: T.Group, s: number, heritage: boolean) {
       box(g, ivory, x, 1.335, back, 0.447, 0.134, 0.155)
     }
   }
-  if (!heritage) {
+  if (heritage) {
+    // A brass-edged shelf above the long bench clears the hanging lamps.
+    box(g, '#713b28', s * .765, 1.723, 2.26, .361, .041, 2.78)
+    box(g, brass, s * .589, 1.747, 2.26, .023, .055, 2.8)
+    for (const end of [.9, 3.62]) {
+      box(g, brass, s * .764, 1.763, end, .358, .081, .029)
+      box(g, brass, s * .76, 1.87, end, .418, .024, .024).rotation.z = s * .55
+    }
+  } else {
     disk(g, brass, x, 0.632, 2.265, 0.051, 0.412)
     box(g, '#70322a', x, 0.833, 2.265, 0.576, 0.068, 0.425)
     box(g, ivory, x, 0.869, 2.265, 0.533, 0.025, 0.38)

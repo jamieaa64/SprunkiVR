@@ -1,19 +1,21 @@
 import * as T from 'three'
 import { bake, box, clamp, group, vec, type Parts } from './common'
+import { coachAt, saloonZ, spacing } from './rail-walk.mjs'
+import { basket, rackSide, rearPair, type Jobs } from './rail-jobs.mjs'
 import { blueprint } from './rail-kit'
 import type { passengers } from './rail-passengers'
 import type { service } from './valley.mjs'
 
 type Slot = {
   car: T.Group; home: T.Vector3; colour: T.Color
-  porter?: T.Group; carried: T.Vector3; job?: number
+  reserved?: boolean; porter?: T.Group; carried: T.Vector3; job?: number
 }
 type Phase = 'rack' | 'held' | 'flying' | 'floor' | 'fetch' | 'stow' | 'sit'
 
 // All cases share one draw, including the one moving in the player's
 // hands. Work in coach coordinates so throws follow bends and gradients.
 export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
-  crowd: ReturnType<typeof passengers>, reward: () => void) {
+  crowd: ReturnType<typeof passengers>) {
   const model = new T.Group()
   box(model, '#ffffff', 0, 0, 0, .302, .144, .584)
   for (const end of [-1, 1]) {
@@ -36,17 +38,8 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
   const arrow = guide.children[0] as T.Mesh
   arrow.material = new T.MeshBasicMaterial({ color: '#57eeff' })
   guide.visible = false
-  const done = new WeakMap<object, { leg: number; mask: number }>()
   const destination = vec(), facing = vec(), east = vec(), vertical = vec(), up = vec(0, 1, 0)
-  let helping: T.Group | undefined
-  function claim(trip: ReturnType<typeof service>, job: number) {
-    const record = done.get(trip) ?? { leg: trip.leg, mask: 0 }
-    if (record.leg !== trip.leg) { record.leg = trip.leg; record.mask = 0 }
-    if (record.mask & (1 << job)) return false
-    record.mask |= 1 << job
-    done.set(trip, record)
-    return true
-  }
+  let helping = false
   const pose = new T.Object3D(), inverse = new T.Matrix4()
   const point = vec(), velocity = vec(), rest = vec(), seat = vec(), hand = vec()
   const local = new T.Ray(), hit = vec(), size = vec(.37, .21, .62), target = new T.Box3()
@@ -57,31 +50,41 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
     age = 0
     ghost.visible = next !== 'rack' && next !== 'sit'
     if (next === 'rack') {
-      active = passenger = helping = undefined
+      active = passenger = undefined
+      helping = false
       guide.visible = false
       if (visitor) visitor.visible = false
     }
   }
-  function arrange(style: string, count: number) {
+  function arrange(style: string, count: number, leg: number) {
     enter('rack')
     slots.length = 0
     train.slice(0, count).forEach((car, i) => {
+      if (!i && (style === 'pacific' || style === 'swift')) return
+      // One of each pair travels light. On a mixed layout the shelf is
+      // always on the transverse side, even when the other side is a bench.
+      const side = rackSide(style, i, leg, car.userData.dining)
       for (const s of [-1, 1]) {
         let first = true
         const add = (x: number, y: number, z: number, tint: string) => {
           slots.push({ car, home: vec(s * x, y, z), colour: new T.Color(tint), carried: vec(),
-            job: first ? 2 * i + Number(s > 0) : undefined })
+            job: first && s === side ? 2 * i + Number(s > 0) : undefined })
           first = false
         }
         if (style === 'express' || car.userData.dining) {
-          add(.747, 1.83, 1.22, s > 0 ? '#ff8047' : '#26b5bc')
+          const rear = i === 4 && rearPair(style)
+          add(.747, 1.83, rear ? 2.94 : 1.22, s > 0 ? '#ff8047' : '#26b5bc')
           add(.747, 1.83, 2.03, s > 0 ? '#ad89dd' : '#eead47')
           add(.747, 1.83, -1.51, '#74a1cc')
+        } else if (style === 'heritage') {
+          add(.765, 1.822, 1.59, s > 0 ? '#914932' : '#486765')
+          add(.765, 1.822, 2.82, '#b57041')
         } else if (style === 'pacific' && i) {
-          add(.746, 1.823, 1.91, '#b57041')
+          add(.746, 1.823, 1.59, '#b57041')
+          add(.746, 1.823, s * 2.45, '#844029')
         } else if (style === 'local' || style === 'swift' ||
           (style === 'coast' && s > 0) || (style === 'rivet' && s < 0)) {
-          add(.678, 1.899, 2.8, s > 0 ? '#618375' : '#bb6040')
+          add(.678, 1.899, 1.59, s > 0 ? '#618375' : '#bb6040')
         }
       }
     })
@@ -111,7 +114,7 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
     }
     if (!active) {
       slots.forEach((slot, i) => {
-        if (!slot.porter && slot.car === car) test(slot.home, 'case-' + i)
+        if (!slot.reserved && !slot.porter && slot.car === car) test(slot.home, 'case-' + i)
       })
     } else if (active.car === car && phase !== 'sit') {
       test(active.home, 'case-back')
@@ -125,19 +128,28 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
     }
     return key
   }
-  function use(key: string, ray: T.Ray, trip: ReturnType<typeof service>) {
+  function hold(slot: Slot, assist: boolean) {
+    active = slot
+    helping = assist
+    slot.car.add(ghost)
+    ghost.position.copy(slot.home)
+    enter('held')
+  }
+  function inReach(job: number, stow: boolean, p: { x: number; z: number }) {
+    const slot = slots.find(s => s.job === job)
+    if (!slot || !slot.car.visible) return false
+    if (stow) return coachAt(p.z) === (job >> 1) && Math.abs(p.z - (job >> 1) * spacing - slot.home.z) < 3.5
+    const z = slot.car.scale.z > 1 ? saloonZ(p.z) : p.z
+    return !!slot.porter && Math.hypot(slot.carried.x - p.x, slot.carried.z - z) < 3.45
+  }
+  function use(key: string, ray: T.Ray) {
     if (!active) {
-      active = slots[Number(key.slice(5))]
-      if (!active) return
-      helping = active.porter
-      active.car.add(ghost)
-      ghost.position.copy(active.home)
-      enter('held')
+      const slot = slots[Number(key.slice(5))]
+      if (!slot || slot.reserved) return
+      if (slot.porter) return 'carry' + slot.job
+      hold(slot, false)
     } else if (key === 'case-back') {
-      if (helping && active.job !== undefined && claim(trip, active.job)) {
-        crowd.thank(helping)
-        reward()
-      }
+      if (helping) return 'stow' + active.job
       enter('rack')
     } else if (key === 'case-lift' && phase === 'floor') enter('held')
     else if (key === 'case-throw' && phase === 'held') {
@@ -149,7 +161,7 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
   }
   function retrieve(slot: Slot) {
     const { car, home } = slot
-    passenger = crowd.luggageOwner(car, Math.sign(home.x))
+    passenger = crowd.luggageOwner(car, Math.sign(home.x), slot.job)
     // An empty saloon can still have unaccompanied luggage. Its owner
     // comes through the gangway, using a Sprunki from the current pack.
     if (!passenger) {
@@ -222,16 +234,20 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
       if (age >= duration) enter(phase === 'fetch' ? 'stow' : phase === 'stow' ? 'sit' : 'rack')
     } else enter('rack')
   }
-  function update(style: string, count: number, current: T.Group | undefined, dt: number, gaze: T.Ray, trip: ReturnType<typeof service>) {
-    const key = trip.line.name + style + count + train[3].userData.dining
+  function update(style: string, count: number, current: T.Group | undefined, dt: number, gaze: T.Ray, trip: ReturnType<typeof service>,
+    jobs: Jobs, player: number) {
+    const key = trip.line.name + style + count + train[3].userData.dining + trip.leg
     if (layout !== key) {
       layout = key
-      arrange(style, count)
+      arrange(style, count, trip.leg)
     }
-    const record = done.get(trip)
-    const mask = record?.leg === trip.leg ? record.mask : 0
-    const boarding = !trip.detached && ['waiting', 'opening', 'boarding', 'boarded', 'closing', 'ready'].includes(trip.stage)
-    if (active && (!current || (helping ? !boarding : active.car !== current))) enter('rack')
+    const held = jobs.hands[player - 1]
+    const boarding = !trip.detached && ['waiting', 'opening', 'boarding'].includes(trip.stage)
+    if (active && (!current || (helping ? held !== active.job : active.car !== current))) enter('rack')
+    if (current && held >= 0 && held < basket && !helping) {
+      const slot = slots.find(s => s.job === held)
+      if (slot) hold(slot, true)
+    }
     if (active) step(active, dt, gaze)
     guide.visible = !!helping
     if (active && helping) {
@@ -257,8 +273,10 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
       if (!slot.car.visible) continue
       const moving = slot === active && phase !== 'sit'
       const held = moving && phase === 'held'
-      slot.porter = !moving && boarding && slot.job !== undefined && !(mask & (1 << slot.job))
-        ? crowd.carrier(slot.car, Math.sign(slot.home.x)) : undefined
+      slot.reserved = slot.job !== undefined && jobs.hands.includes(slot.job)
+      slot.porter = !moving && !slot.reserved && boarding && slot.job !== undefined && !(jobs.cases & (1 << slot.job))
+        ? crowd.carrier(slot.job) : undefined
+      if (slot.reserved && !moving) continue
       if (slot.porter) {
         slot.carried.copy(slot.porter.position)
         slot.carried.y += .255
@@ -276,5 +294,9 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
     cases.instanceMatrix.needsUpdate = true
     if (cases.instanceColor) cases.instanceColor.needsUpdate = true
   }
-  return { pick, use, update, cases, get phase() { return phase } }
+  function thank(job: number) {
+    const owner = crowd.carrier(job) ?? crowd.luggageOwner(train[Math.floor(job / 2)], 0, job)
+    if (owner) crowd.thank(owner)
+  }
+  return { pick, use, update, cases, inReach, thank, get phase() { return phase } }
 }

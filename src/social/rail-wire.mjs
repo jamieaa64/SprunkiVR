@@ -1,4 +1,5 @@
 import { onPromenade, promenade, seatKeys } from '../arcade/rail-walk.mjs'
+import { jobActions, basket } from '../arcade/rail-jobs.mjs'
 import { hallMessage } from './hall-wire.mjs'
 import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
@@ -12,6 +13,7 @@ export const destinations = ['valley', 'underground', ...extra].flatMap((name, i
   Array.from({ length: i ? 5 : 6 }, (_, stop) => name + stop))
 export const emotes = ['wave', 'dance', 'cheer', 'bow']
 export const railActions = [
+  ...jobActions,
   'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
   'drive', 'stand', ...seatKeys, 'dock', 'lights', 'horn',
@@ -25,6 +27,13 @@ const index = (v, max) => Number.isInteger(v) && number(v, 0, max)
 const flag = v => typeof v === 'boolean'
 const vector = (v, n) => Array.isArray(v) && v.length === n
 const yaw = a => number(a, -Math.PI, Math.PI)
+
+export function validJobs(a) {
+  if (!vector(a, 4) || !index(a[0], 4095) || !index(a[1], 15)) return false
+  const [done, , host, guest] = a
+  const available = i => i === -1 || (index(i, basket) && !(done & (1 << i)))
+  return available(host) && available(guest) && (host === -1 || host !== guest)
+}
 
 export function validDuty(a) {
   if (!(vector(a, 5) || vector(a, 9)) || !index(a[0], 2) || !index(a[1], 4095) || !index(a[2], 4095) ||
@@ -67,6 +76,10 @@ function stock(a, active, paint, route) {
 }
 
 export function railMessage(kind, a, host) {
+  if (kind === 'shift') return !host && vector(a, 7) && line(a[0]) && index(a[1], 1000000) &&
+    index(a[2], lastTrain) && stages.includes(a[3]) &&
+    (jobActions.includes(a[4]) || typeof a[4] === 'string' && /^stamp[0-5]$/.test(a[4])) &&
+    number(a[5], -.74, 6.12) && number(a[6], -7.73, a[0] === 'distance' ? 50 : 23)
   if (kind === 'separate') return vector(a, 1) && (host ? a[0] === 'spawn' : a[0] === 'spawn' || destinations.includes(a[0]) || a[0] === 'join')
   if (kind === 'jump') return vector(a, 2) && line(a[0]) && index(a[1], 1000000)
   if (kind === 'travel') {

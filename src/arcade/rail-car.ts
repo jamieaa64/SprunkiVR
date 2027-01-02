@@ -329,7 +329,7 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   const shade = vehicleShade(root)
   return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
     root.userData.style = style
-    root.userData.dining = index >= 3 && !stars && !steamPowered(style) && style !== 'mono' && style !== 'brick'
+    root.userData.dining = index >= 3 && !stars && !steamPowered(style) && style !== 'mono' && style !== 'brick' && style !== 'heritage'
     shade.visible = style !== 'pacific' && style !== 'mono' && !preview
     ledge.visible = style !== 'pacific'
     shell.visible = style !== 'pacific'

@@ -2,7 +2,8 @@ import * as T from 'three'
 import { bake, ball, box, disk, group, vec, type Parts } from './common'
 import { glyph } from './rail-hud'
 import { sign } from './rail-central'
-import { saloonLength, spacing } from './rail-walk.mjs'
+import { atCounter, basket as basketId, dinerCoach, nearDiner, type Jobs } from './rail-jobs.mjs'
+import { saloonLength } from './rail-walk.mjs'
 
 const menu = ['Tea', 'Sandwich', 'Juice', 'Cake']
 // Face the aisle from either direction and reuse the same pictogram on
@@ -152,22 +153,21 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
     snack(portion, i, i % 2 ? 0.114 : -0.114, 0.025, i < 2 ? -0.068 : 0.068)
     bake(portion)
     const side = i % 2 ? -1 : 1
-    const coach = 4 + Math.floor(i / 2)
+    const coach = dinerCoach(i)
     const guest = diner(train[coach], pack, pick(['vineria', 'pinki', 'simon', 'garnold'][i]), i, side)
     const order = requestBubble(guest.seat, item, side)
     const furniture = table(train[coach], side)
-    return { ...guest, furniture, order, portion, coach, item, key: 'buffet' + i, z: coach * spacing + 1.59 }
+    return { ...guest, furniture, order, portion, coach, item, key: 'buffet' + i, i }
   })
   const tables = [-1, 1].map(side => table(cafe, side))
-  let held = false, leg = -1, served = 0
+  let held = false, available = false, served = 0
   const nearby = (z: number, key = '') => diners.find(d => !d.plate.visible &&
-    (!key || key === d.key) && Math.abs(z - d.z) < 1.55)
-  const atCounter = (z: number) => Math.abs(z - 3 * spacing) < 1.2
+    (!key || key === d.key) && nearDiner(z, d.i))
   const target = new T.Box3()
   return {
     get carrying() { return held },
     hit(ray: T.Ray, z: number, bounds?: T.Box3) {
-      if (atCounter(z) && (held || served < 4)) {
+      if (atCounter(z) && (held || available)) {
         target.min.set(-0.91, 0.91, -0.7)
         target.max.set(-0.3, 1.82, 0.7)
         target.applyMatrix4(train[3].matrix)
@@ -177,7 +177,7 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
         }
       } else if (held) {
         for (const diner of diners) {
-          if (diner.plate.visible || Math.abs(z - diner.z) >= 1.55) continue
+          if (diner.plate.visible || !nearDiner(z, diner.i)) continue
           const x = diner.seat.position.x
           target.min.set(x - 0.37, 0.68, 1.22)
           target.max.set(x + 0.37, 1.91, 1.96)
@@ -191,7 +191,7 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
       return ''
     },
     button(z: number) {
-      if (atCounter(z)) return held ? 'Return basket' : served < 4 ? 'Pick up basket' : ''
+      if (atCounter(z)) return held ? 'Return basket' : available ? 'Pick up basket' : ''
       const diner = held && nearby(z)
       return diner ? 'Serve ' + diner.item.toLowerCase() : ''
     },
@@ -200,46 +200,37 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
       return served === 4 ? '✓  4/4   ·   🧺  04' : '🧺  ' + served + '/4   ·   0' + (diners.find(d => !d.plate.visible)!.coach + 1)
     },
     use(z: number, key: string) {
-      if (atCounter(z)) {
-        held = !held
-        return held ? '🧺  →  05' : '🧺  ✓'
-      }
+      if (atCounter(z)) return held ? 'putDown' : available ? 'basket' : ''
       const diner = nearby(z, key === 'context' || key === 'buffet' ? '' : key)
-      if (!held || !diner) return ''
-      diner.plate.visible = true
-      diner.order.visible = diner.portion.visible = false
-      served++
-      return '✓  ' + served + ' / 4'
+      return held && diner ? 'serve' + diner.i : ''
     },
-    update(active: boolean, aboard: boolean, current: number, time: number, focus: number, teak: boolean, reduced: boolean) {
+    update(active: boolean, jobs: Jobs, player: number,
+      time: number, focus: number, teak: boolean, reduced: boolean) {
+      held = active && jobs.hands[player - 1] === basketId
+      available = jobs.hands[player - 1] < 0 && !jobs.hands.includes(basketId) && jobs.meals !== 15
       cafe.visible = active && Math.abs(focus - 3) <= 2
       for (const t of tables) t.visible = !teak
       for (const guest of lunch) {
         guest.seat.scale.z = teak ? 1 / saloonLength : 1
         if (cafe.visible) guest.animate(time, reduced)
       }
-      if (!active || current !== leg) {
-        served = 0
-        leg = current
-        for (const d of diners) {
-          d.plate.visible = false
-          d.order.visible = d.portion.visible = true
-        }
-      }
+      served = 0
       for (const d of diners) {
+        d.plate.visible = !!(jobs.meals & (1 << d.i))
+        if (d.plate.visible) served++
+        d.order.visible = d.portion.visible = !d.plate.visible
         d.seat.visible = active && Math.abs(focus - d.coach) <= 2
         d.furniture.visible = d.seat.visible && !teak
         d.seat.scale.z = teak ? 1 / saloonLength : 1
         if (d.seat.visible) d.animate(time, reduced)
       }
-      if (!active || !aboard) held = false
       if (!held) {
         if (basket.parent !== cafe) cafe.add(basket)
         basket.scale.setScalar(1)
         basket.position.set(-0.51, 1.09, 0)
         basket.rotation.y = Math.PI / 2
       }
-      basket.visible = active
+      basket.visible = active && (held || !jobs.hands.includes(basketId))
     },
     carry(world: T.Group, eye: T.Vector3, look: T.Vector3, head: number, aspect: number, time: number) {
       if (!held) return

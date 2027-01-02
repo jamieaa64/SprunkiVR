@@ -474,12 +474,6 @@ export function railwayFittings(Kit, train, engine, sky) {
           rod(brass, [s * 0.581, 1.727, at], [s * 0.935, 1.727, at], 0.013)
           rod(brass, [s * 0.581, 1.727, at], [s * 0.963, 1.951, at], 0.012)
         }
-        // Leather cases with straps, catches and a handle.
-        if (s === e) {
-          round(0x613323, x, 1.844, z, 0.235, 0.196, 0.632, 0.029, 'wood')
-          for (const d of sides) block(0xbd824d, x, 1.845, z + d * 0.186, 0.242, 0.202, 0.027)
-          rod(brass, [x - s * 0.142, 1.839, z - 0.071], [x - s * 0.142, 1.839, z + 0.071], 0.014)
-        }
       }
       block(0x552d19, s * 0.953, 2.022, 0, 0.15, 0.073, 8.452, 'wood')
       block(gold, s * 0.859, 2.035, 0, 0.024, 0.017, 8.463)

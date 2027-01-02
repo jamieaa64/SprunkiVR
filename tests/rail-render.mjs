@@ -16,6 +16,17 @@ const probe = {
   name: 'rail-render-test',
   enforce: 'pre',
   transform(source, id) {
+    if (id.endsWith('/arcade/rail-luggage.ts')) {
+      return inject(source, '  function thank(job: number) {', `
+        window.porters = () => slots.filter(s => s.porter).map(s => s.job)
+        window.bagTarget = (job, stow) => {
+          const slot = slots.find(s => s.job === job)
+          const p = stow ? slot.home.clone().applyMatrix4(slot.car.matrix) : slot.carried.clone()
+          const from = vec(stow ? 0 : 3.5, 1.55, p.z)
+          return pick(new T.Ray(from, p.clone().sub(from).normalize()), stow ? slot.car : world)
+        }
+        function thank(job: number) {`)
+    }
     if (id.endsWith('/arcade/rail-car.ts')) {
       // Record the actual lounge furniture before it is merged with the shell.
       // The Pacific builds its separate teak saloon in rail-teak.
@@ -31,7 +42,9 @@ const probe = {
           frame.userData.seating = JSON.stringify(points)
         }`)
       return inject(source, 'const frame = new T.Group()', `
-        if (window.prepared && ['tube', 'metro', 'mono'].includes(style) && !stars)
+        // The warm-up covers three-car templates. Long Distance adds
+        // a through gangway and three additional restaurant coaches.
+        if (window.prepared && index < 3 && !through && ['tube', 'metro', 'mono'].includes(style) && !stars)
           throw Error('Rebuilt a warmed train on a line switch')
         const frame = new T.Group()`)
     }
@@ -88,6 +101,11 @@ const probe = {
     time += seconds
   }
   window.caseState = () => [bags.phase, trip.money]
+  window.bagCounts = () => [crowd.count, bags.cases.count]
+  window.helpPassenger = (job, stow) => {
+    walker = { x: stow ? 0 : 3.5, z: Math.floor(job / 2) * spacing + 1.59 }
+    action(window.bagTarget(job, stow))
+  }
   window.firstCase = () => {
     const matrix = new T.Matrix4()
     bags.cases.getMatrixAt(0, matrix)
@@ -238,6 +256,7 @@ try {
   async function view(label, ...position) {
     await page.evaluate(args => window.seek(...args), position)
     await frames()
+    assert.deepEqual(errors, [], label)
     const stats = await page.evaluate(() => {
       const { calls, triangles } = window.renderStats.render
       return { calls, triangles, updateMs: +window.firstUpdate.toFixed(1), steps: window.steps }
@@ -746,6 +765,7 @@ try {
       assert.ok(Math.max(...reach) - Math.min(...reach) > 0.22, 'Diner ' + i + ' eats or drinks on ' + style)
     }
   }
+  const beforeLunch = await page.evaluate(() => window.caseState()[1])
   for (const [coach, text] of ['Pick up basket', 'Serve tea', 'Serve sandwich', 'Serve juice', 'Serve cake'].entries()) {
     await page.evaluate(i => window.diningWalk(3 + Math.ceil(i / 2), i ? 0.38 : 0), coach)
     await frames()
@@ -758,9 +778,38 @@ try {
     else if (coach === 2) await page.touchscreen.tap(709, 232)
     else await tap('tool-buffet')
     await frames()
+    assert.equal(await page.evaluate(() => window.caseState()[1]), beforeLunch + 5 * coach)
     if (coach) assert.ok(await page.evaluate(i => window.diningHands[i + 3].visible, coach), 'Diner received ' + text)
   }
   assert.match(await page.textContent('#rail-tips'), /4\/4/)
+  const rackStyles = ['pacific', 'swift', 'express', 'local', 'rivet', 'coast', 'electric', 'metro', 'gotham', 'tube', 'heritage']
+  for (const [leg, style] of rackStyles.entries()) {
+    await page.evaluate(([id, leg]) => {
+      window.seek('distance', leg, 0)
+      window.doorState('waiting', 0)
+      window.diningWalk(1, 0, id)
+    }, [style, leg])
+    await frames()
+    assert.deepEqual(errors, [], style)
+    const [riders, cases] = await page.evaluate(() => window.bagCounts())
+    const porters = await page.evaluate(() => window.porters())
+    assert.ok(porters.length > 0 && porters.length < riders, style + ' needs a mix of passengers with and without bags')
+    if (style === 'swift') assert.equal(cases, 10, 'No bags in the locomotive')
+    // Aim at each real case, then at the corresponding empty rack.
+    const state = () => page.evaluate(() => window.caseState())
+    for (const job of porters) {
+      const [, balance] = await state()
+      await page.evaluate(j => window.helpPassenger(j, false), job)
+      await frames()
+      assert.deepEqual(await state(), ['held', balance], style + ' pickup ' + job)
+      await page.evaluate(j => {
+        window.doorState('boarding', 1)
+        window.helpPassenger(j, true)
+      }, job)
+      await frames()
+      assert.deepEqual(await state(), ['rack', balance + 5], style + ' delivery ' + job)
+    }
+  }
   await view('Fleet interiors', 'valley', 0, 116)
   const layouts = new Set()
   for (const [style] of fleet) {

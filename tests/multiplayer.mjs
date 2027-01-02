@@ -662,7 +662,7 @@ try {
   await wait(guest, '#rail-hud[data-held="1"]')
   await guest.keyboard.press('Space')
   await wait(host, '#rail-hud[data-checked="3"]')
-  assert.deepEqual(await careerSave(host), [750, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+  assert.deepEqual(await careerSave(host), [755, 8, [0, 0, 0, 1, 0, 0, 0], 0, 0])
   assert.deepEqual(await careerSave(guest), guestCareer)
   await guest.keyboard.press('i')
   await wait(host, '#rail-hud[data-inspector=""]')
@@ -671,8 +671,8 @@ try {
     await host.keyboard.press('r')
     await wait(host, '#rail-hud[data-pilot="true"]')
     await host.waitForSelector('#rail-hud[data-served="10"]', { timeout: 300000 })
-    for (const p of [host, guest]) await wallet(p, 775)
-    assert.deepEqual(await careerSave(host), [775, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
+    for (const p of [host, guest]) await wallet(p, 780)
+    assert.deepEqual(await careerSave(host), [780, 10, [0, 0, 0, 1, 0, 0, 0], 0, 0])
     assert.deepEqual(await careerSave(guest), guestCareer)
     console.log('First Career drop-off paid the host and preserved the guest save')
   }
@@ -692,7 +692,7 @@ try {
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud:not([data-arriving])[data-mode="walk"][data-outside="true"][data-stage="waiting"][data-doors="closed"]')
     await wait(p, '#rail-hud[data-cars="1"][data-line*="Cavern Line"]')
-    await wallet(p, process.env.RAIL_JOURNEY ? 75 : 50)
+    await wallet(p, process.env.RAIL_JOURNEY ? 80 : 55)
   }
   await click(guest, 'tool-line')
   await click(guest, 'tool-trains')
