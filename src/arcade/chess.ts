@@ -225,7 +225,7 @@ export function chess(
 
   return {
     world, title: 'Sprunki Chess', sky: '#94ddff',
-    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Release the controls to ease back to the starting view. Use the cog for difficulty, camera buttons, pass and play or a new game. To play online, connect through Players first. The host plays White. In VR use the sticks or grip the table.',
+    help: 'White moves first. Drag a piece onto a blue ring or tap the piece and then a ring. On a keyboard use arrows and Space. Checkmate Oren to win! Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn, Ctrl-scroll or pinch to zoom. Release the controls to ease back to the starting view. Use the cog for difficulty, camera buttons, pass and play or a new game. To play online, choose Play together first. The host plays White. In VR use the sticks or grip the table.',
     chessInput: { cancel, key },
     receive(m) {
       online?.receive(m, !!battle || (!!game.result && m.kind !== 'restart'))

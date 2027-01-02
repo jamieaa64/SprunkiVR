@@ -930,9 +930,14 @@ h2 {
   font-size: 2.85cqw;
 }
 .categories #players {
-  flex: 0.59;
+  flex: 0.75;
+  gap: 0.18em;
   background: #245589;
+  white-space: normal;
+  line-height: 1;
 }
+#player-action { max-width: 4.4em }
+#player-badge { width: 2.5em; height: auto; pointer-events: none }
 .categories #players[aria-pressed='true'] {
   background: #85edc1;
 }

@@ -44,7 +44,7 @@ For a connected Xbox pad, choose **Xbox** again. This restores ordinary keyboard
 
 ## Players and local saves
 
-Open **Players** between the two game tabs. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
+Open **Play together** between the two game tabs. The yellow badge shows your current initial. In the offline itch.io games, this button says **Players**. Pick one of three slots, then choose **Change name**, one letter from A to Z and **Save name**. The alphabet works with touch, mouse, pinch and trigger. A physical keyboard works too.
 
 Each slot remembers its chosen letter, solo stage and meadow placements, mute setting, selected packs, cards, foils, Blaster XP, best Blaster score, furthest Sprunki Jump distance and town. A returning visitor starts at a fresh position on the meadow. Phase 2 and multiplayer permissions apply to all three profiles in this browser on this host. Sprunki Jump can resume at a saved solo checkpoint.
 
@@ -57,7 +57,7 @@ The launcher sets first-party cookies for up to a year. Browsers send them with 
 ## Play together
 
 1. Open the top-right **Settings → Multiplayer** on each device where it is off. Solve the sum, turn on **Multiplayer**, then choose **Close**. Open the same version of the game on both devices. Use the same [local Wi-Fi link](../README.md#play-together-on-the-same-wi-fi) or a site with [online rooms](hosting.md#multiplayer).
-2. Open **Players** on both devices. One player chooses **Create Server**. Share the six-character code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
+2. Open **Play together** on both devices. One player chooses **Create Server**. Share the six-character code privately with the other player. The game has no public server list. An unused code lasts up to five minutes.
 3. The other player chooses **Join Server**, types or pastes the code and presses **Request to join**. In VR, use the on-screen letters and numbers. The host has 25 seconds to choose **Accept** or **Reject** while the code is valid. Check with your friend before accepting. An initial is just a label and anyone with the code can request to join. Accepting uses up the code. Rejecting lets another request come in.
 4. The host picks **Choose game**. For Blaster, Jump, Chess and Rail the host chooses E or J. For Simon Says the host picks Oren or Pinki. The other player gets the remaining character. Each player must pass their own maths check to enable scary content. Either player can back out.
 5. Choose **Games** to bring both players back to the menu. Open the middle tab showing your initials and choose **Leave server** to return to solo play. A reload ends the session. If you lose the connection, create a new code.
@@ -169,7 +169,7 @@ Choose **Other Sprunki Games → Sprunki Chess** and pick **E** or **J**. You co
 - Drag empty ground or use WASD to pan. Scroll to tilt, Shift-scroll to turn or Ctrl-scroll to zoom. On a touchscreen, pinch to zoom or slide two fingers sideways to turn and vertically to tilt. Use **⚙ → Camera buttons** to show the camera controls. The view eases back to your side when you stop moving the camera. Tap the zoom number for an immediate reset. In VR, pan with the left stick and turn or zoom with the right. Hold one grip to move the board or both grips to turn, tilt or zoom.
 - A mint ring marks the active player. The clocks beside the commanders count each side’s total thinking time, with **Zzz** for the waiting player. Move animations are free and there’s no time limit.
 - The computer plays Black. Open **⚙** to start a new game, change difficulty or choose **Pass & play** on one device. Tap the current level to pick Beginner, Easy, Intermediate, Advanced or Expert. Use **↶** to undo a turn.
-- To play on two devices, connect in **Players** first. The host picks **Choose game → Other Sprunki Games → Sprunki Chess** and plays White. The guest plays Black. Only the host can start a rematch. Undo is off in private rooms.
+- To play on two devices, choose **Play together** first. The host picks **Choose game → Other Sprunki Games → Sprunki Chess** and plays White. The guest plays Black. Only the host can start a rematch. Undo is off in private rooms.
 - Captured Sprunkis keep their outfits, including Pinki’s crown, beside the commander who took them. They appear in Phase 1 unless that device has **Phase 2 gore** enabled. Leaving Chess ends the match.
 
 ## Simon Says
@@ -209,7 +209,7 @@ Choose **Other Sprunki Games → Simon Says** and pick Oren or Pinki. Type an ac
 
 Outside a room, open **Settings → Cheat tools**. If the tools are locked, the server checks the five-digit code. Return to the game picker and open **Cheat tools → Simon Says**. Turning Cheat tools off stops recording and clears the in-memory session. The public site starts with Cheat tools off on each reload. This switch leaves parental controls unchanged.
 
-Spelling **sprunkidev** in **Players → Change name** opens the same PIN check, or the gallery if already enabled. Your saved initial stays the same. The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
+Spelling **sprunkidev** in **Play together → Change name** opens the same PIN check, or the gallery if already enabled. Your saved initial stays the same. The original **↑ ↑ ↓ ↓ ← → ← → B A** still works from a game selection tab. On a tablet, tap the version number to reveal the buttons. On Quest move the left stick once per arrow, returning it to centre between moves, then press B and A on the right controller.
 
 - The gallery opens with **Loop** on and lists every command. Choose **Show synonyms** for all accepted wording or **Jump to…** for a group. Pick Oren or Pinki, search for a group, animation or synonym and use **Loop** or **Replay**. Scroll the details to see longer lists. On Quest, use the arrows to browse up to six actions at a time. Larger groups have numbered pages. Choose **Synonyms** to see every phrase.
 - Choose **Record misses** and press **Play** to record unanswered commands only. The switch starts off on each reload. Words that triggered an animation, including close matches, are excluded. On Quest, open **Logs & session** to switch on missed-word recording.

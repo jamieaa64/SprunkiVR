@@ -143,6 +143,8 @@ try {
   await p.keyboard.press('k')
   await p.waitForFunction(() => !document.pointerLockElement)
   await games()
+  assert.equal(await p.innerText('#player-action').then(t => t.replace(/\s+/g, ' ')), 'Play together')
+  assert.match(await p.getAttribute('#players', 'aria-label'), /Multiplayer and profiles/)
   await p.tap('#players')
   await p.tap('#rename')
   await set()

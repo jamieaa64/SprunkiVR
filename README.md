@@ -26,7 +26,7 @@ Choose [Cards & packs → Game packs](docs/playing.md#my-cards-and-resource-pack
 
 To [play together](docs/playing.md#play-together), share a private room code and approve the other player when they join. [PurrNet Cheetah](https://purrnet.dev/docs/cheetah) connects two players for Vanilla, Dinosaur Jam, Simon Says, Chess, Rail, Jump and Blaster. City and its bakery are solo activities.
 
-Choose **Players** to switch profiles. The game saves progress in cookies and local storage. Return on the same device, browser and site to pick up where you left off. Clearing site data removes your saves.
+Choose **Play together** to switch profiles or join a multiplayer room. The game saves progress in cookies and local storage. Return on the same device, browser and site to pick up where you left off. Clearing site data removes your saves.
 
 ## Run the game locally
 
