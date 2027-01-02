@@ -63,12 +63,8 @@ function express(g: T.Group, s: number, lead: boolean, facing = false) {
   for (const d of sides) {
     const length = lead && d < 0 ? 1.36 : 3.12
     const mid = d * (0.73 + length / 2)
-    box(g, '#dde7ef', s * 0.752, 1.724, mid, 0.41, 0.053, length)
-    box(g, '#567596', s * 0.55, 1.76, mid, 0.04, 0.082, length)
-  }
-  for (const z of [1.22, 1.99, -1.51]) {
-    box(g, s > 0 ? '#f37c43' : '#147b83', s * 0.748, 1.839, z, 0.327, 0.166, 0.644)
-    for (const d of sides) box(g, iron, s * 0.748, 1.839, z + d * 0.19, 0.339, 0.177, 0.035)
+    box(g, '#dde7ef', s * 0.752, 1.724, mid, 0.41, 0.053, length - .036)
+    box(g, '#567596', s * 0.55, 1.742, mid, 0.04, 0.067, length)
   }
 }
 
@@ -224,10 +220,6 @@ function mixed(g: T.Group, style: string, s: number, lead: boolean) {
     const mid = swift ? 0 : 2.27
     for (const edge of [.515, .667, .819]) box(g, piping, s * edge, 1.797, mid, .043, .047, length)
     for (const d of sides) box(g, frame, s * .718, 1.772, mid + d * (length / 2 - .06), .486, .066, .067)
-    if (local) {
-      box(g, '#54665b', x, 1.906, 2.8, .31, .17, .78)
-      for (const d of sides) box(g, '#b98753', x, 1.906, 2.8 + d * .22, .328, .182, .046)
-    }
   } else {
     disk(g, piping, s * .46, 1.169, .811, .024, 1.49)
     box(g, frame, s * .66, 1.901, .811, .477, .044, .06)

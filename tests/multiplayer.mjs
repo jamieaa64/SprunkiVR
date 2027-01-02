@@ -335,7 +335,7 @@ try {
   await guest.keyboard.down('w')
   await guest.waitForTimeout(1350)
   await guest.keyboard.up('w')
-  await click(host, 'tool-turn')
+  await host.keyboard.press('z')
   await host.waitForTimeout(400)
   await host.mouse.click(355, 474)
   await teammate(host, 'Ticket hall · Cupcake')
@@ -375,7 +375,10 @@ try {
   await teammate(guest, 'Host J · Seated')
   assert.equal(await guest.locator('#tool-alight').count(), 0)
   await click(guest, 'tool-cameras')
-  await click(guest, 'tool-angle1')
+  assert.equal(await guest.locator('#tool-angle1').count(), 0)
+  await click(guest, 'tool-angle5')
+  await guest.mouse.click(631, 345)
+  await wait(guest, '#tool-cameras[aria-label*="Cinematic"]')
   await guest.keyboard.press('b')
   await railMode(guest, 'aisle')
   await guest.keyboard.down('s')
@@ -681,7 +684,7 @@ try {
   await click(host, 'tool-apply')
   for (const p of [host, guest]) {
     await wait(p, '#rail-hud[data-arriving][data-line*="Cavern Line"][data-outside="true"][data-mode="walk"]')
-    await wait(p, '#tool-turn')
+    assert.equal(await p.locator('#tool-turn').count(), 0)
   }
   // A guest cannot start boarding while the train is still approaching.
   await guest.keyboard.press('x')

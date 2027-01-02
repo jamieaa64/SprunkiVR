@@ -4,9 +4,9 @@ import { inspectorKit } from './rail-kit'
 import { createCompanion, createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coaches, coachAt, depth, doorZ, footplatePose, level, onPlatform, passageStep, passageX, rear, saloonZ, seats, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, footplatePose, level, onPlatform, passageStep, passageX, rear, saloonZ, seatKeys, seatLayout, seatYaw, startWalk, walk } from './rail-walk.mjs'
 
-type Role = 'walk' | 'seat0' | 'seat1' | 'drive'
+type Role = 'walk' | `seat${number}` | 'drive'
 export type Pose = [number, number, number, Role, string | false]
 export const angle = (yaw: number) => Math.atan2(Math.sin(yaw), Math.cos(yaw))
 export const partner = (who: Hero) => who === 'J' ? 'E' : 'J'
@@ -89,7 +89,7 @@ export function visitor(cars = () => coaches.length, footplate = () => false) {
       if (open && key === 'exitTrain' && this.aboard) platformAtDoor()
       if (!this.aboard) return
       if (key === 'drive' && !this.coach) place(0, -1.42, 'drive')
-      if (key === 'seat0' || key === 'seat1') place(0, doorZ(p.z), key)
+      if (seatKeys.includes(key)) place(0, doorZ(p.z), key as Role)
     },
   }
   function platformAtDoor() {
@@ -150,10 +150,12 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     node.visible = show
     const [x, z, yaw, role, emote] = pose
     const stairs = x > 6.12 && !options.seaside
-    const seated = role === 'seat0' || role === 'seat1'
+    const seated = role.startsWith('seat')
     const index = role === 'drive' ? 0 : coachAt(z)
     const parent = coach ?? (role === 'walk' && (stairs || onPlatform({ x })) ? world : train[index])
-    const seat = seats[role === 'seat1' ? 1 : 0]
+    const { style, dining } = parent.userData
+    const chairs = seatLayout(style, dining)
+    const seat = chairs[Number(role.slice(4))] ?? chairs[0]
     const rise = stairs ? depth * (Number(below) - level(z)) : 0
     if (indoor) target.set(x, 0, z)
     else if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
@@ -167,7 +169,7 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     rex?.(parent, target, showPet && role === 'walk', !indoor && !onPlatform({ x }), dt, time)
     if (!show) { previous = ''; return }
     if (role === 'walk') target.y += jump
-    const direction = role === 'drive' ? Math.PI : seated ? (seat.x < 0 ? 1 : -1) * 1.31 : Math.PI - yaw
+    const direction = role === 'drive' ? Math.PI : seated ? seatYaw(style, seat, dining) : Math.PI - yaw
     if (node.parent !== parent || previous !== role || target.distanceToSquared(node.position) > 1) {
       if (node.parent !== parent) parent.add(node)
       node.position.copy(target)

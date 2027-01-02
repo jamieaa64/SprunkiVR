@@ -1,4 +1,4 @@
-import { onPromenade, promenade } from '../arcade/rail-walk.mjs'
+import { onPromenade, promenade, seatKeys } from '../arcade/rail-walk.mjs'
 import { hallMessage } from './hall-wire.mjs'
 import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
@@ -14,7 +14,7 @@ export const emotes = ['wave', 'dance', 'cheer', 'bow']
 export const railActions = [
   'takeKit', 'returnKit', ...['check', 'give', 'catch'].flatMap(action => Array.from({ length: 12 }, (_, seat) => action + seat)),
   'board', 'exitTrain', 'doors', 'pilot', 'coast', 'route', 'village', 'tunnel',
-  'drive', 'stand', 'seat0', 'seat1', 'dock', 'lights', 'horn',
+  'drive', 'stand', ...seatKeys, 'dock', 'lights', 'horn',
   'meet', 'transfer', 'lift', 'reverse', 'platform', ...emotes, 'rejoin', 'cabDoor', ...destinations,
 ]
 const travelKeys = [...destinations, 'lift', 'transfer', 'walkway', 'rejoin', 'finishRide']
@@ -44,13 +44,13 @@ function pose(p, route, service) {
     const stop = service[13] ?? service[1]
     if (!onPromenade(p[0], p[1], promenade[stop])) return false
   }
-  return yaw(p[2]) && ['walk', 'drive', 'seat0', 'seat1'].includes(p[3]) && (p[4] === false || emotes.includes(p[4]))
+  return yaw(p[2]) && (p[3] === 'walk' || p[3] === 'drive' || seatKeys.includes(p[3])) && (p[4] === false || emotes.includes(p[4]))
 }
 
 function service(a, route, career) {
   return (vector(a, 13) || (vector(a, 14) && a[8] === true && index(a[13], route ? 4 : 5))) &&
     index(a[0], 1000000) && index(a[1], route ? 4 : 5) &&
-    number(a[2], 0, route === 'distance' ? 3020 : route === 'seaside' ? 1220 : route === 'newyork' ? 480 : route === 'skyrail' ? 420 : route === 'metro' ? 380 : route ? 340 : 620) && number(a[3], 0, career ? maxCareerSpeed : 33) && stages.includes(a[4]) &&
+    number(a[2], 0, (route === 'distance' ? 3000 : route === 'seaside' ? 1200 : route === 'newyork' ? 460 : route === 'skyrail' ? 400 : route === 'metro' ? 360 : route ? 320 : 600) + (career || route === 'distance' ? 82 : 35)) && number(a[3], 0, career ? maxCareerSpeed : 33) && stages.includes(a[4]) &&
     number(a[5], 0, 1) && number(a[6], 0, 5) && (a[7] === -1 || a[7] === 1) &&
     flag(a[8]) && (career ? index(a[9], 280) && a[9] % 5 === 0 : [0, 50, 75, 150, 175].includes(a[9])) && number(a[10], -1, 1) &&
     number(a[11], 0, 1e9) && index(a[12], 999999)

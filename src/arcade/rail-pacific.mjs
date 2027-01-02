@@ -1941,6 +1941,9 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     engine.add(cloud)
     return { cloud, age: 10, drift: 0, whistle: false }
   })
+  // Taking the shovel gives the player the firing job independently of
+  // the throttle. The crew relieves them after a pause or when they leave.
+  let relief = 0
   let next = 0,
     timer = 0,
     seconds = 0,
@@ -1957,6 +1960,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       if (inCab && !target) {
         // The player can take the working shovel or scoop from the scuttle.
         manual = true
+        relief = 12
         crew.t = crew.rest = crew.n = 0
         target = loadedAt
       }
@@ -1973,15 +1977,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       whistling = 0.55
       timer = 0
     },
-    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low) {
+    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low, atFire = hideDriver) {
       fittings(active, count, walkZ, focus, preview, lights, otherZ, travel)
       shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active
-      const driving = active && hideDriver && view === 0
+      const driving = active && atFire && view === 0
       if (driving && !inCab && !speed) crew.t = crew.rest = crew.n = 0
       inCab = driving
-      if (manual && !inCab) {
+      relief = inCab ? Math.max(0, relief - dt) : 0
+      if (manual && (!inCab || !relief)) {
         manual = false
         tools.drop()
         target = crew.t = crew.rest = crew.n = 0
@@ -2017,12 +2022,12 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         if (!simple) for (const wheel of w) wheel.rotation.x = wheelTravel / (0.535 * 0.567)
       }
       driver.g.visible = !hideDriver
-      fireman.g.visible = true
+      fireman.g.visible = !relief
       mt.lamp.emissiveIntensity = lights ? 1.4 : 0
       crew.ev.length = 0
       // Park the blade by the scuttle when standing in the cab. Once
       // under way the fireman takes over between the player's throws.
-      crewStep(dt, seconds, inCab && !manual && !speed && !crew.t)
+      crewStep(dt, seconds, inCab && !manual && (!speed || relief > 0) && !crew.t)
       const heat = 0.93 + 0.09 * Math.max(0, effort) + 0.22 * crew.fired
       const flicker = 0.88 + 0.15 * Math.sin(seconds * 13) * Math.sin(seconds * 7.3) + 0.09 * Math.sin(seconds * 31)
       fireU.t.value = seconds

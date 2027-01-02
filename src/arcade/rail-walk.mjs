@@ -31,10 +31,37 @@ export const insideEdge = 0.73
 export const atDoor = p => p.x > insideEdge && p.x < platformEdge
 export const onPlatform = p => p.x >= platformEdge
 export const startWalk = (z = 0) => ({ x: 3.48, z: doorZ(z) - 0.36 })
-export const seats = [
-  { x: -0.61, z: -1.59 },
-  { x: 0.61, z: -1.59 },
-]
+// Keep the first pair at indices 0 and 1 for keyboard seating and old
+// room frames. The remaining rows follow the actual cushion centres.
+const layout = rows => rows.flatMap(z => [-.61, .61].map(x => ({ x, z })))
+export const seats = layout([-1.59, 1.59, 2.94])
+const teak = layout([-1.59, 1.59, 2.94, -2.94])
+const metro = layout([-1.297, 1.297, 2.647, -1.883, 1.883, 3.233])
+const buckets = layout([-1.59, 1.59, 2.94, 2.265])
+const bench = layout([-1.59, 1.59, 2.94, 2.265, -1.07, -1.99, 1.045, 3.48])
+export const seatKeys = bench.map((_, i) => 'seat' + i)
+export function seatLayout(style, dining = false) {
+  if (style === 'pacific') return teak
+  if (dining) return seats
+  if (style === 'metro') return metro
+  if (style === 'gotham') return buckets
+  if (style === 'tube' || style === 'coast' || style === 'rivet') return bench
+  return seats
+}
+export function seatExists(style, dining, i) {
+  const pos = seatLayout(style, dining)[i]
+  if (!pos) return false
+  return i < 6 || dining || !((style === 'coast' && pos.x > 0) || (style === 'rivet' && pos.x < 0))
+}
+
+// Heading relative to +Z for the camera and the seated Sprunki.
+export function seatYaw(style, { x, z }, dining = false) {
+  if (style === 'pacific') return (Math.abs(z) > 2) === (z > 0) ? Math.PI : 0
+  if (dining) return z > 2 ? Math.PI : 0
+  if (['wood', 'brick', 'heritage', 'tube', 'metro', 'gotham', 'mono'].includes(style) ||
+    (style === 'coast' && x < 0) || (style === 'rivet' && x > 0)) return -Math.sign(x) * Math.PI / 2
+  return z > 2 || (z > 0 && ['express', 'swift'].includes(style)) ? Math.PI : 0
+}
 // Both levels share the same horizontal coordinates. The staircase runs
 // alongside the tracks between the first and last coach at Central.
 export const depth = 6.4

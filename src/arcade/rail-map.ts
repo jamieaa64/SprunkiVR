@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hasConnection, interchange, labels, lineColours, routes } from './rail-timetable.mjs'
 import { skyrailLine, metroLine, cavernLine, type service } from './valley.mjs'
 
 // The same diagram hangs opposite every doorway and opens full size from
@@ -11,6 +12,7 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
   canvas.setAttribute('role', 'img')
   const c = canvas.getContext('2d')!
   const map = new T.CanvasTexture(canvas)
+  map.anisotropy = 4
   map.colorSpace = T.SRGBColorSpace
   const panel = new T.Mesh(new T.PlaneGeometry(1.18, 0.6), new T.MeshBasicMaterial({ map }))
   panel.position.set(-0.914, 1.47, 0)
@@ -31,19 +33,25 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     const stop = points.findIndex(p => Math.abs(x - p.x) < 97 && Math.abs(y - p.y) < 106)
     if (stop >= 0) travel(stop)
   }
-  let last = -1
+  let last = ''
   function update(trip: ReturnType<typeof service>, lit = 5) {
     const { station, next, terminus, route } = trip
     const { stations } = trip.line
     const underground = trip.line === cavernLine
     const sky = trip.line === skyrailLine, metro = trip.line === metroLine
     const linear = trip.line.branch < 0
-    const key = Math.min(5, lit) * 10000000 + trip.line.span * 1000 + station * 100 + next * 10 + route
+    const id = routes.indexOf(trip.line)
+    const here = trip.detached ? trip.away : station
+    const progress = trip.detached ? 0 : Math.round(48 * Math.min(1, trip.distance / trip.line.span))
+    const key = [id, here, station, next, route, Math.min(5, lit), progress].join('/')
     if (key === last) return
     last = key
-    const branch = [station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)
-    const title = stations[station] + '   →   ' + stations[next]
-    canvas.setAttribute('aria-label', title + '. Towards ' + stations[terminus] + '. ' + stations.join(', '))
+    const branch = [here, station, next].find(i => i === 2 || i === 3) ?? (route < 0 ? 2 : 3)
+    const title = trip.detached ? stations[here] : stations[station] + '   →   ' + stations[next]
+    const stopsWithChanges = stations.map((name, i) => i && hasConnection(id, i) ?
+      name + ' (change for ' + labels[interchange(id, i)[0]] + ')' : name)
+    const location = progress ? title : stations[here]
+    canvas.setAttribute('aria-label', 'You are here · ' + location + '. Towards ' + stations[terminus] + '. ' + stopsWithChanges.join(', '))
     c.fillStyle = '#fff9ec'
     c.fillRect(0, 0, 1024, 520)
     c.fillStyle = sky ? '#006482' : metro ? '#6742bb' : underground ? '#a24d1b' : navy
@@ -53,8 +61,22 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
     c.fillStyle = '#fff9ec'
     c.fillText(title, 512, 68, 966)
     c.fillStyle = navy
-    c.font = 'bold 34px Fredoka, sans-serif'
-    c.fillText((underground ? 'Cavern Line' : trip.line.name) + '   ·   Towards ' + stations[terminus], 512, 493)
+    c.font = 'bold 32px Fredoka, sans-serif'
+    c.fillText((underground ? 'Cavern Line' : trip.line.name) + '   ·   Towards ' + stations[terminus], 348, 493, 636)
+    c.font = 'bold 25px Fredoka, sans-serif'
+    c.fillText('You', 769, 490)
+    c.fillText('Change', 936, 490)
+    c.beginPath()
+    c.arc(724, 481, 11, 0, Math.PI * 2)
+    c.fillStyle = '#d8244c'
+    c.fill()
+    c.strokeStyle = navy
+    c.lineWidth = 4
+    for (const radius of [9, 16]) {
+      c.beginPath()
+      c.arc(853, 481, radius, 0, Math.PI * 2)
+      c.stroke()
+    }
     c.lineCap = c.lineJoin = 'round'
     c.lineWidth = 18
     if (!linear) for (const id of [2, 3]) {
@@ -87,6 +109,22 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
       c.arc(x, y, i === next || i === station ? 26 : 17, 0, Math.PI * 2)
       c.fill()
       c.stroke()
+      if (hasConnection(id, i)) {
+        // An interchange ring, with a short swatch of the connecting line.
+        c.lineWidth = 5
+        c.strokeStyle = i ? lineColours[interchange(id, i)[0]] : navy
+        c.beginPath()
+        c.arc(x, y, 34, 0, Math.PI * 2)
+        c.stroke()
+        if (i) {
+          c.lineWidth = 9
+          const side = i % 2 && linear || !linear && [1, 2, 4].includes(i) ? 1 : -1
+          c.beginPath()
+          c.moveTo(x, y + side * 34)
+          c.lineTo(x, y + side * 49)
+          c.stroke()
+        }
+      }
       c.fillStyle = navy
       c.font = 'bold 39px Fredoka, sans-serif'
       const lines = linear || i === 0 || i === trip.line.end ? name.split(' ') : [name]
@@ -95,6 +133,18 @@ export function lineMap(train: T.Group[], travel: (index: number) => void) {
         c.fillText(text, x, baseline + 41 * j, linear ? 194 : i === 2 || i === 3 ? 248 : 184)
       }
     }
+    // Interpolate on the drawn branch, including its diagonal lead-ins.
+    const xAt = (i: number) => points[i].x
+    const x = T.MathUtils.lerp(xAt(here), xAt(next), progress / 48)
+    const branchY = branch === 2 ? 218 : 356
+    const y = linear ? 287 : T.MathUtils.lerp(287, branchY, T.MathUtils.clamp((230 - Math.abs(x - 512)) / 90, 0, 1))
+    c.beginPath()
+    c.arc(x, y, 13, 0, Math.PI * 2)
+    c.fillStyle = '#d8244c'
+    c.fill()
+    c.strokeStyle = '#fff'
+    c.lineWidth = 4
+    c.stroke()
     map.needsUpdate = true
   }
   return { canvas, floating, update }

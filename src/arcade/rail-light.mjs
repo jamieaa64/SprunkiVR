@@ -43,6 +43,7 @@ export function relief(stone) {
   function map(data) {
     const texture = new T.DataTexture(data, size, size)
     texture.wrapS = texture.wrapT = T.RepeatWrapping
+    texture.anisotropy = 4
     texture.generateMipmaps = true
     texture.minFilter = T.LinearMipmapLinearFilter
     texture.magFilter = T.LinearFilter

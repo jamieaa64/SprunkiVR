@@ -151,19 +151,15 @@ body[data-game='rail']:not(.picking) #tools {
 [data-game='rail'] #tools #tool-pilot[aria-pressed=true] { background: #90f1a4 }
 [data-game='rail'] #tools button[aria-pressed=true]::before { content: none }
 [data-game='rail'] #tools[data-stick] { left: calc(var(--stick-size) + var(--stick-gap) + 6px) }
-[data-game='rail'] #move-stick,
-[data-game='rail'] #tools #tool-turn {
+[data-game='rail'] #move-stick {
   background: #10294360;
   border: 2px solid #fff9;
   box-shadow: 0 2px 7px #10234042, inset 0 0 0 1px #10234040;
   opacity: .72;
   transition: opacity .12s;
+  bottom: var(--rail-bottom);
 }
-[data-game='rail'] #move-stick {
-  bottom: calc(var(--rail-bottom) + var(--rail-size) + 8px);
-}
-[data-game='rail'] #move-stick.held,
-[data-game='rail'] #tools #tool-turn:is(:active, :focus-visible, .pad-focus) { opacity: 1 }
+[data-game='rail'] #move-stick.held { opacity: 1 }
 [data-game='rail'] #move-stick span {
   background: #f2fffbce;
   border: 2px solid white;
@@ -210,7 +206,7 @@ body:not(.picking) nav:has(#rail-fold[aria-expanded=false]) button:not(#rail-fol
 /* One tap for a clear exterior shot. A menu or travel invitation always
    restores controls, even if the top row was previously folded. */
 body[data-game='rail']:not(.picking):has(#rail-fold[aria-expanded=false]):has(#rail-hud[data-exterior])
-  :is(#game-bar, #rail-hud, #tools:not([data-travel])) { display: none }
+  :is(#game-bar, #rail-hud, #move-stick, #tools:not([data-travel])) { display: none }
 body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=false]),
 #tool-emotes.pad-focus, #tool-emotes.pad-focus ~ #rail-fold[aria-expanded=false] {
   outline: 4px solid #ffb72e;
@@ -257,15 +253,8 @@ body:has(#tool-options.pad-focus) :is(#rail-settings, #rail-fold[aria-expanded=f
   background: #94e5ff;
 }
 [data-game='rail'] #tools #tool-yard svg { width: 70%; height: 70%; stroke-width: 1.55 }
-[data-game='rail'] #tools #tool-turn {
-  left: var(--stick-gap);
-  top: auto;
-  bottom: var(--rail-bottom);
-  color: white;
-  border-radius: 50%;
-}
-body:has(#tool-turn) #rail-tips {
-  max-width: calc(100vw - 2 * (var(--stick-gap) + var(--rail-step)));
+body[data-game='rail']:has(#tools[data-stick]) #rail-tips {
+  max-width: calc(100vw - 2 * (var(--stick-gap) + var(--stick-size) + 6px));
 }
 [data-game='rail'] #tools #tool-stand {
   top: auto;
@@ -1074,64 +1063,21 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) {
 }
 [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: 1 / -1; width: 100% }
 #rail-hud[data-menu='cameras'] #rail-tips { display: none }
-#rail-explore {
-  --key: clamp(38px, min(10vw, 11vh), 50px);
-  position: absolute;
-  left: var(--rail-edge);
-  bottom: var(--rail-bottom);
-  display: grid;
-  grid-template-areas: '. forward . up' 'left . right .' '. backwards . down';
-  grid-template-columns: repeat(4, var(--key));
-  gap: 2px;
-  pointer-events: none;
-}
-#rail-explore[hidden] { display: none }
-#rail-explore button {
-  pointer-events: auto;
-  touch-action: none;
-  background: #152e47c9;
-  color: white;
-  width: var(--key);
-  height: var(--key);
-  padding: 0;
-  border: 1.5px solid #ffffff91;
-  border-radius: 34%;
-  box-shadow: 0 2px 3px #0c254555;
-  font-size: 18px;
-  line-height: 1;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-#rail-explore [data-move=ahead] { grid-area: forward }
-#rail-explore [data-move=leftward] { grid-area: left }
-#rail-explore [data-move=rightward] { grid-area: right }
-#rail-explore [data-move=astern] { grid-area: backwards }
-#rail-explore [data-move=raise] { grid-area: up }
-#rail-explore [data-move=lower] { grid-area: down }
-#rail-explore :is([data-move=raise], [data-move=lower]) {
-  border-radius: 50%;
-  color: #83ffdb;
-  font-size: 25px;
-}
-#rail-explore button:active { background: #77f2cc; color: #142a44 }
 @media (max-height: 510px) and (min-width: 540px) {
   body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) { grid-template-columns: repeat(5, 1fr) }
   [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: auto }
   [data-game='rail'] #tools:has(#tool-angle0) button { width: min(16vw, 102px); height: 54px }
 }
-@media (max-width: 365px) {
-  #rail-explore { --key: 34px }
-}
 @media (max-width: 940px) and (min-height: 491px) {
-  body:has(#tool-tunnel, #tool-dock) #rail-explore { bottom: calc(148px + env(safe-area-inset-bottom)) }
-  body:has(#tool-tunnel) #rail-explore { bottom: calc(190px + env(safe-area-inset-bottom)) }
+  body:has(#tool-tunnel, #tool-dock) #move-stick { bottom: calc(148px + env(safe-area-inset-bottom)) }
+  body:has(#tool-tunnel) #move-stick { bottom: calc(190px + env(safe-area-inset-bottom)) }
 }
 @media (max-height: 490px) {
-  body:has(#rail-explore:not([hidden])) #tools:has(#tool-line) :is(#tool-tunnel, #tool-village, #tool-dock) {
+  body:has(#rail-hud[data-exterior]):has(#move-stick:not([hidden])) #tools:has(#tool-line) :is(#tool-tunnel, #tool-village, #tool-dock) {
     width: min(18vw, 128px);
     font-size: 14px;
   }
-  body[data-game='rail']:not(.picking):has(#rail-explore:not([hidden])) #tools:has(#tool-line) {
+  body[data-game='rail']:not(.picking):has(#rail-hud[data-exterior]):has(#move-stick:not([hidden])) #tools:has(#tool-line) {
     bottom: auto;
     top: var(--rail-top);
     flex-direction: row;

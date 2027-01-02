@@ -208,6 +208,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service, 4]) }, 'host'), false)
   assert.equal(validMessage({ ...frame, data: data.with(8, [...service.with(8, true), 5]) }, 'host'), false)
   assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'metro4') }, 'guest'))
+  assert.ok(validMessage({ ...tap, data: tap.data.with(3, 'seat5') }, 'guest'))
+  assert.ok(!validMessage({ ...tap, data: tap.data.with(3, 'seat16') }, 'guest'))
   for (const sender of ['host', 'guest']) {
     for (const packet of [frame, play, metro, skyrail, commuter]) assert.equal(validMessage(packet, sender), sender === 'host')
     assert.equal(validMessage(input, sender), false)
@@ -215,11 +217,11 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
     for (const packet of [
       { ...play, pack: 'unknown' }, { ...play, enabled: true },
       { ...frame, data: data.slice(0, 9) },
-      { ...metro, data: metro.data.with(8, service.with(2, 381)) },
+      { ...metro, data: metro.data.with(8, service.with(2, 396)) },
       { ...metro, data: metro.data.with(8, service.with(1, 5)) },
       { ...metro, data: metro.data.with(0, true) },
       { ...metro, data: metro.data.with(0, 'unknown') },
-      { ...skyrail, data: skyrail.data.with(8, service.with(2, 421)) },
+      { ...skyrail, data: skyrail.data.with(8, service.with(2, 436)) },
       { ...skyrail, data: skyrail.data.with(4, 1) },
       { ...skyrail, data: skyrail.data.with(8, service.with(1, 5)) },
       { ...tap, data: tap.data.with(3, 'skyrail5') },

@@ -76,7 +76,7 @@ function platformLight() {
 export function carriageAir(landscape: T.Group) {
   const platform = platformLight()
   landscape.add(platform.shafts)
-  const daylight = { value: 1 }, clock = { value: 0 }
+  const daylight = { value: 1 }, clock = { value: 0 }, fade = { value: 1 }
   const rays = windowLight(daylight)
   const points = new T.BufferGeometry()
   const seeds = new Float32Array(3 * 84)
@@ -85,9 +85,9 @@ export function carriageAir(landscape: T.Group) {
   points.setAttribute('position', new T.BufferAttribute(seeds, 3))
   const dust = new T.Points(points, new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: { clock, daylight },
+    uniforms: { clock, daylight, fade },
     vertexShader: `
-      uniform float clock, daylight;
+      uniform float clock, daylight, fade;
       varying float shine;
       void main(){
         float t=clock*(.25+.35*position.y)+position.z*37.;
@@ -97,7 +97,7 @@ export function carriageAir(landscape: T.Group) {
         if(daylight<.01) y=1.42+.29*position.y+.05*cos(t);
         vec4 view=modelViewMatrix*vec4(x,y,z-.42*(x+1.),1.);
         float distanceToEye=length(view.xyz);
-        shine=(.12+.15*daylight)*(.55+.45*sin(t))*smoothstep(.5,1.3,distanceToEye);
+        shine=fade*(.12+.15*daylight)*(.55+.45*sin(t))*smoothstep(.5,1.3,distanceToEye);
         gl_PointSize=clamp(4.2/max(.6,distanceToEye),1.,3.);
         gl_Position=projectionMatrix*view;
       }`,
@@ -110,10 +110,11 @@ export function carriageAir(landscape: T.Group) {
   }))
   dust.frustumCulled = false
   return (trip: Trip, car: T.Group, interior: boolean, steam: boolean, tunnel: boolean,
-    time: number, low: boolean, still: boolean, cutaway: boolean) => {
+    time: number, low: boolean, still: boolean, cutaway: boolean, strength: number) => {
     platform.position(trip, !cutaway && !low)
     if (car !== rays.parent) car.add(rays, dust)
-    daylight.value = tunnel ? 0 : 1.17
+    fade.value = strength
+    daylight.value = tunnel ? 0 : 1.17 * strength
     clock.value = time
     rays.visible = interior && !steam && !tunnel && !low
     dust.visible = interior && !low && !still

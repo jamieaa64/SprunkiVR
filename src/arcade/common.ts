@@ -57,6 +57,7 @@ export interface Game {
   readonly railInput?: {
     target: (ray: T.Ray) => T.Object3D | undefined
     walking: boolean
+    flying: boolean
     readonly menu: boolean
     look: (dx: number, dy: number) => void
     swipe: (dx: number, dy: number) => void

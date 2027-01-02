@@ -166,6 +166,9 @@ body[data-game='rail']:not(.picking) #tools:has(#rail-destinations) {
   height: 11px;
   border-radius: 50%;
 }
+#tools #rail-destinations .rail-change::after {
+  box-shadow: 0 0 0 2px white, 0 0 0 4px var(--change);
+}
 #tools #rail-destinations .rail-stop[aria-pressed=true] {
   background: var(--pale);
   color: var(--accent);

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atDoor, coachAt, coaches, longCoaches, footplatePose, onPlatform, rear, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { atDoor, coachAt, coaches, longCoaches, footplatePose, onPlatform, rear, seatExists, seatKeys, seatLayout, seatYaw, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
 import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
@@ -278,6 +278,51 @@ test('full power carries the train through consecutive stations without collecti
   until(train, () => train.leg === 6)
   assert.equal(train.speed, 0)
   assert.equal(train.stage, 'arrived')
+})
+
+test('Auto Dock stays available past the engine and expires only after the last saloon', () => {
+  for (const style of ['express', 'pacific']) {
+    const train = service(0, style, distanceLine)
+    const span = distanceLine.span
+    const seek = offset => {
+      const data = train.frame()
+      data.splice(2, 3, span + offset, 17, 'running')
+      train.follow(data)
+    }
+    seek(-105)
+    assert.ok(train.dock)
+    seek(train.tailClearance - .2)
+    assert.ok(train.distance > span + (style === 'pacific' ? 65 : 45))
+    assert.ok(train.dock)
+    train.action('dock')
+    assert.equal(train.stage, 'docking')
+    until(train, () => train.stage === 'arrived')
+    assert.equal(train.speed, 0)
+    assert.equal(train.station, distanceLine.calls[1])
+    seek(train.tailClearance - .2)
+    train.update(.04)
+    assert.equal(train.stage, 'running')
+    assert.equal(train.dock, false)
+    assert.equal(train.leg, 2)
+  }
+})
+
+test('each row has seat targets facing along its cushions or across the aisle', () => {
+  for (const [style, count] of [['express', 6], ['pacific', 8], ['metro', 12], ['gotham', 8],
+    ['tube', 16], ['coast', 11], ['rivet', 11]]) {
+    const chairs = seatLayout(style)
+    assert.equal(seatKeys.filter((_, i) => seatExists(style, false, i)).length, count)
+    assert.equal(seatExists(style, false, chairs.length), false)
+    assert.equal(seatExists(style, false, -1), false)
+    for (const [i, seat] of chairs.entries()) {
+      if (!seatExists(style, false, i)) continue
+      assert.equal(seatKeys[i], 'seat' + i)
+      const angle = seatYaw(style, seat)
+      if (style === 'express') assert.equal(angle, seat.z < 0 ? 0 : Math.PI)
+      if (['metro', 'tube', 'gotham'].includes(style)) assert.equal(angle, seat.x < 0 ? Math.PI / 2 : -Math.PI / 2)
+    }
+  }
+  assert.equal(seatYaw('express', seatLayout('express')[2], true), 0)
 })
 
 test('a missed call expires those tickets and keeps through passengers aboard', () => {

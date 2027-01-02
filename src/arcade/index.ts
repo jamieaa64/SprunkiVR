@@ -618,7 +618,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
             ? 'xz'
             : 'x'
           : undefined
-    stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
+    const flying = game.railInput?.flying
+    stick.show(xr ? undefined : game.railInput?.walking || flying ? 'xz' : axis, flying)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     if (mode === 'hop' && !horizontal) {
@@ -711,7 +712,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       table.scale.setScalar(1)
       camera.position.copy(eye)
       camera.lookAt(look)
-      const near = ride ? 0.03 : 0.35
+      // Rail has a long horizon and fine overlapping trim. Keep more depth
+      // precision on flat screens while leaving tracked XR hands alone.
+      const near = mode === 'rail' ? .075 : ride ? .03 : .35
       const far = mode === 'rail' ? (game.sightDistance ?? 165) + 6 : mode === 'city' && !ride ? Math.max(80, eye.distanceTo(look) + 55) : 80
       if (camera.fov !== fov || camera.near !== near || camera.far !== far) {
         camera.far = far

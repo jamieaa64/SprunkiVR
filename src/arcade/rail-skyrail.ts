@@ -21,15 +21,10 @@ function station(parent: T.Group, name: string, id: number) {
   const root = group(parent)
   const g = group(root), cover = group(root), glass = group(root)
   const tint = colours[id], length = rear + 18, mid = rear / 2
-  box(g, ink, 3.9, -0.08, mid, 5.4, 0.79, length)
+  box(g, ink, 3.9, -.0875, mid, 5.36, .775, length - .04)
   box(g, '#e9f5f1', 3.9, 0.35, mid, 5.4, 0.1, length)
   box(g, tint, 1.176, 0.04, mid, 0.06, 0.44, length)
   box(g, mint, 1.173, 0.28, mid, 0.08, 0.045, length)
-  box(g, gold, 1.43, 0.407, mid, 0.12, 0.018, length)
-  for (let z = -8; z <= rear + 8; z++) {
-    box(g, ink, 1.261, 0.406, z, 0.066, 0.02, 0.6)
-    box(g, '#99b2bf', 4, 0.403, z, 4.8, 0.008, 0.015)
-  }
   for (const side of sides) {
     const z = mid + (length / 2 - 0.11) * side
     box(g, tint, 3.91, 1.42, z, 5.36, 0.092, 0.11)

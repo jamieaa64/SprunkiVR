@@ -113,12 +113,9 @@ function stop(parent: T.Group, id: number) {
   const g = group(root)
   const colour = colours[id]
   const roof = group(root)
-  box(g, ink, 3.83, -0.08, rear / 2, 5.32, 0.86, rear + 18)
+  box(g, ink, 3.83, -.095, rear / 2, 5.28, .83, rear + 17.96)
   box(g, '#ffe6bf', 3.83, 0.36, rear / 2, 5.32, 0.08, rear + 18)
-  box(g, gold, 1.43, 0.41, rear / 2, 0.22, 0.02, rear + 18)
   for (let z = -8; z < 26; z++) {
-    box(g, white, 1.23, 0.41, z, 0.11, 0.03, 0.78)
-    box(g, '#ccb7ae', 3.94, 0.4, z, 4.7, 0.006, 0.014)
     box(g, ink, 6.41, 0.85, z, 0.09, 1.03, 0.09)
   }
   for (const y of [0.71, 1.35]) box(g, colour, 6.41, y, rear / 2, 0.13, 0.13, rear + 18)

@@ -64,7 +64,7 @@ const probe = {
       source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
       source = inject(source, '      frame = dt', '      dt = window.stepTime || 0; window.stepTime = 0; frame = dt')
       source = inject(source, '      const position = mode ===',
-        '      if (inCab && firing?.includes("throw")) window.coalThrows++; const position = mode ===')
+        '      if (atFire() && firing?.includes("throw")) window.coalThrows++; const position = mode ===')
       return inject(source, '  function cancel() {', `
   window.surfaceMaps = () => {
     const mapped = (root, prefix) => {
@@ -86,6 +86,13 @@ const probe = {
     data[5] = amount
     trip.follow(data)
     time += seconds
+  }
+  window.caseState = () => [bags.phase, trip.money]
+  window.firstCase = () => {
+    const matrix = new T.Matrix4()
+    bags.cases.getMatrixAt(0, matrix)
+    const p = vec().setFromMatrixPosition(matrix).project(window.railCamera)
+    return [(1+p.x)*innerWidth/2, (1-p.y)*innerHeight/2]
   }
   window.passage = (z,angle,tilt,x=0) => {
     walker = { x, z }
@@ -141,7 +148,7 @@ const probe = {
   }
   window.passStop = () => {
     const data = trip.frame()
-    data[2] = trip.line.span + 19.92
+    data[2] = trip.line.span + trip.tailClearance - .08
     data[3] = 20
     data[4] = 'running'
     data[10] = 1
@@ -590,6 +597,14 @@ try {
   await page.evaluate(() => window.footplate())
   await frames()
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,'Switch.jpg')})
+  // Work the same firebox on foot without taking the driver's seat.
+  await page.touchscreen.tap(415, 380)
+  await page.evaluate(() => window.advanceFrames(15))
+  assert.deepEqual(await shovelState(), [true, 4, 0, .17])
+  await page.touchscreen.tap(529, 347)
+  await page.evaluate(() => window.advanceFrames(40))
+  assert.deepEqual(await shovelState(), [false, 5, 0, .17])
+  assert.equal(await page.getAttribute('#rail-hud', 'data-mode'), 'walk')
   const pressSwitch = async auto => {
     const [x, y] = await page.evaluate(flag => window.switchPoint(flag), auto)
     await page.touchscreen.tap(x, y)
@@ -635,7 +650,7 @@ try {
       await gesture('touchEnd')
       await client.detach()
       await frames()
-      assert.equal(await page.isVisible('#rail-explore'), false)
+      assert.equal(await page.isVisible('#move-stick'), false)
       const [radius] = await pose()
       assert.ok(radius < before, 'Pinching zooms without leaving Orbit')
       await page.mouse.move(550, 330)
@@ -643,24 +658,30 @@ try {
       await frames()
       assert.ok((await pose())[0] < radius)
       await tap('tool-cameras')
+      await tap('tool-angle4')
+      await frames()
+      const [height] = await pose()
+      await page.mouse.wheel(0, -220)
+      await frames()
+      assert.ok((await pose())[0] < height, 'Aerial has its own zoom')
+      await page.touchscreen.tap(550, 330)
+      await page.waitForSelector('#tool-cameras[aria-label*="Aerial"]')
+      await tap('tool-cameras')
       await tap('tool-angle7')
-      await page.waitForSelector('#rail-explore')
-      assert.equal(await page.locator('#rail-explore input').count(), 0)
+      await page.waitForSelector('#move-stick[data-axis=xz]')
       if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,'Fly.jpg')})
-      const buttons = await page.locator('#rail-explore button').evaluateAll(list => list.map(el => {
-        const rect = el.getBoundingClientRect()
-        return [rect.x, rect.y]
-      }))
-      assert.equal(new Set(buttons.map(b => b.join())).size, 6, 'All pad directions are separate')
       const start = await pose()
-      await page.keyboard.down('w')
+      const stick = await page.locator('#move-stick').boundingBox()
+      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height * .15)
+      await page.mouse.down()
       await page.evaluate(() => window.advanceFrames(6))
-      await page.keyboard.up('w')
+      await page.mouse.up()
       const moved = await pose()
       assert.ok(moved[1] > start[1] && moved[3] > start[3] && moved[2] < start[2])
       assert.equal(moved[6], start[6], 'Flying leaves the throttle alone')
-      await page.getByRole('button', { name: 'Fly up' }).tap()
-      await frames()
+      await page.keyboard.down('s')
+      await page.evaluate(() => window.advanceFrames(5))
+      await page.keyboard.up('s')
       assert.ok((await pose())[2] > moved[2])
       const point = await pose()
       await page.mouse.move(530, 310)
@@ -672,10 +693,10 @@ try {
       assert.notEqual(turned[4], point[4])
       await tap('rail-fold')
       await frames()
-      assert.equal(await page.isVisible('#rail-explore'), false)
+      assert.equal(await page.isVisible('#move-stick'), false)
       assert.equal(await page.isVisible('#rail-tablet'), false)
       await tap('rail-fold')
-      await page.waitForSelector('#rail-explore')
+      await page.waitForSelector('#move-stick')
       await tap('tool-cameras')
       await tap('tool-angle0')
       const throws = (await shovelState())[1]
@@ -789,6 +810,64 @@ try {
   }
   const initial = await leave()
   await enter()
+  await page.waitForFunction(() => window.prepared)
+  // Carry a passenger's case from the platform, then try taking the
+  // same bag down again. Returning one's own throw must never pay.
+  await frames()
+  const luggage = () => page.evaluate(() => window.caseState())
+  const [, startMoney] = await luggage()
+  const tapCase = async () => {
+    await page.touchscreen.tap(...await page.evaluate(() => window.firstCase()))
+    await frames()
+  }
+  await tapCase()
+  assert.deepEqual(await luggage(), ['held', startMoney])
+  await page.evaluate(() => {
+    window.doorState('boarding', 1)
+    window.passage(.18, -2.53, -.28)
+  })
+  await frames()
+  await page.touchscreen.tap(576, 324)
+  await frames()
+  assert.deepEqual(await luggage(), ['rack', startMoney + 5])
+  await tapCase()
+  assert.deepEqual(await luggage(), ['held', startMoney + 5])
+  await page.touchscreen.tap(576, 324)
+  await frames()
+  assert.deepEqual(await luggage(), ['rack', startMoney + 5])
+  await page.evaluate(() => window.doorState('boarded', 1))
+  await frames()
+  await tapCase()
+  await page.evaluate(() => window.passage(0, Math.PI, .08))
+  await frames()
+  await page.touchscreen.tap(576, 324)
+  await page.evaluate(() => window.advanceFrames(25))
+  assert.equal((await luggage())[0], 'floor')
+  await page.evaluate(() => window.advanceFrames(58))
+  assert.ok(['fetch', 'stow'].includes((await luggage())[0]))
+  await page.evaluate(() => window.advanceFrames(175))
+  assert.deepEqual(await luggage(), ['rack', startMoney + 5])
+  // The unoccupied rear row used to have no target. Board at the
+  // same spot as a passenger and as a driver late on the approach.
+  await page.evaluate(() => {
+    window.seek('valley', 0, 590)
+    window.doorState('running', 0)
+    window.passage(2.94, -Math.PI / 2, .82)
+  })
+  await frames()
+  await page.touchscreen.tap(576, 324)
+  await page.waitForSelector('#rail-hud[data-mode=seat]')
+  assert.equal(await page.locator('#tool-dock').count(), 0)
+  await tap('tool-cameras')
+  assert.equal(await page.locator('#tool-angle1').count(), 0)
+  await tap('tool-angle5')
+  await page.touchscreen.tap(575, 320)
+  await page.waitForSelector('#tool-cameras[aria-label*="Cinematic"]')
+  await page.evaluate(() => {
+    window.seek('valley', 0, 590)
+    window.doorState('running', 0)
+  })
+  await page.waitForSelector('#tool-dock')
   // Visit both water shaders a second time. Their noise textures are held
   // by uniforms, so a missing disposal will otherwise leak across visits.
   await page.evaluate(() => window.seek('seaside', 0, 320, 3))

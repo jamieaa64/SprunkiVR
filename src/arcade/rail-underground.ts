@@ -88,14 +88,9 @@ function* station(parent: T.Group, name: string, id: number) {
   const colour = colours[id]
   const lower = id === 0
   const centre = 10
-  box(g, '#67586c', 3.83, 0, centre, 5.34, 0.69, 60)
+  box(g, '#67586c', 3.83, -.0125, centre, 5.3, .665, 59.96)
   box(g, '#c6c1b8', 3.83, 0.36, centre, 5.34, 0.08, 60)
-  box(g, '#ffcb31', 1.48, 0.409, centre, 0.16, 0.018, 60)
   box(g, colour, 5.97, 0.405, centre, 0.26, 0.012, 60)
-  for (let i = -19; i < 40; i++) {
-    box(g, ivory, 1.25, 0.41, i, 0.12, 0.021, 0.79)
-    box(g, '#968b93', 3.82, 0.403, i, 5.26, 0.004, 0.025)
-  }
   for (const end of [-8.25, rear + 9.08]) {
     box(g, navy, 3.86, 0.99, end, 5.03, 0.085, 0.07)
     for (let i = 0; i < 15; i++) box(g, colour, 1.44 + i * 0.345, 0.72, end, 0.056, 0.69, 0.056)

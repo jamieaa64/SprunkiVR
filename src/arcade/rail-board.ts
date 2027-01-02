@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, group, vec, type Parts } from './common'
-import { callingAt, clock, connection, connectionStage, interchange, labels, routes, schedule, throughService } from './rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, hasConnection, interchange, labels, routes, schedule, throughService } from './rail-timetable.mjs'
 import type { service } from './valley.mjs'
 import { rear } from './rail-walk.mjs'
 
@@ -14,6 +14,7 @@ function screen(width: number, height: number) {
   canvas.height = height
   const c = canvas.getContext('2d')!
   const map = new T.CanvasTexture(canvas)
+  map.anisotropy = 4
   map.colorSpace = T.SRGBColorSpace
   function text(label: string, x: number, y: number, size: number, colour: string, w: number) {
     c.fillStyle = colour
@@ -42,11 +43,11 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
   const mount = group(bank)
   const panels: T.Box3[] = []
   for (const z of [1.52, rear + 1.52]) {
-    box(mount, ink, 1.3, 1.07, z, 0.085, 1.4, 0.085)
+    box(mount, ink, 1.3, 0.99, z, 0.085, 1.28, 0.085)
     box(mount, ink, 1.3, 1.95, z, 0.13, 0.67, 1.59)
-    box(mount, yellow, 1.3, 1.63, z, 0.141, 0.035, 1.59)
+    box(mount, yellow, 1.3, 1.625, z, 0.148, 0.04, 1.606)
     const panel = new T.Mesh(new T.PlaneGeometry(1.52, 0.61), new T.MeshBasicMaterial({ map: small.map }))
-    panel.position.set(1.375, 1.96, z)
+    panel.position.set(1.381, 1.96, z)
     panel.rotation.y = Math.PI / 2
     bank.add(panel)
     panels.push(new T.Box3().setFromCenterAndSize(panel.position, vec(0.15, 0.67, 1.59)))
@@ -121,6 +122,9 @@ export function stationBoards(world: T.Group, pack: Parts['pack']) {
       detail = 'Change at Central'
       sub = routes.map((r, i) => i === id ? '' : labels[i] + ' ' + clock(schedule(r, now).departure))
         .filter(Boolean).join('     ')
+    } else if (!hasConnection(id, station)) {
+      detail = line.name
+      sub = 'Change at Sprunki Central'
     } else {
       const [to, stop] = interchange(id, station)
       detail = 'Walk to ' + routes[to].stations[stop] + '  ·  ' + labels[to]

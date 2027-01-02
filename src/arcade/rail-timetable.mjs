@@ -64,21 +64,26 @@ export function callingAt(trip) {
 
 // Walkways join existing stations without changing their save or map IDs.
 // Each end names the other line and the platform reached on foot.
+// Only genuine neighbours share a concourse. The river railway meets
+// the coast, the two parks share a stop, and the city lines cross downtown.
+// Rural Highbridge and the Metro harbour are separate destinations.
+export const lineColours = ['#087a70', '#b4501a', '#6742bb', '#007b99', '#942443', '#1873c4', '#475465']
 const links = [
-  [[4, 1], [5, 1]], [[4, 2], [5, 2]], [[4, 3], [6, 3]], [[4, 4], [6, 4]],
-  [[5, 3], [6, 1]], [[5, 4], [6, 2]],
-  [[0, 1], [3, 2]], [[0, 2], [1, 2]], [[0, 4], [2, 3]], [[0, 5], [2, 4]],
-  [[1, 1], [2, 1]], [[1, 3], [3, 3]], [[1, 4], [3, 4]], [[2, 2], [3, 1]],
+  [[4, 1], [5, 1]], [[4, 2], [5, 2]], [[0, 5], [5, 4]],
+  [[0, 1], [3, 2]], [[0, 2], [1, 2]],
+  [[1, 1], [2, 1]], [[1, 3], [3, 3]], [[2, 2], [3, 1]],
 ]
+const neighbours = routes.map(route => route.stations.map(() => null))
+for (const [a, b] of links) {
+  neighbours[a[0]][a[1]] = b
+  neighbours[b[0]][b[1]] = a
+}
+export const hasConnection = (line, stop) => stop === 0 || !!neighbours[line]?.[stop]
 export function interchange(from, stop) {
   if (!stop) return [(from + 1) % routes.length, 0]
-  // Both Valley branches have a path to Old Town.
-  if (from === 0 && stop === 3) return [1, 2]
-  for (const [a, b] of links) {
-    if (a[0] === from && a[1] === stop) return b
-    if (b[0] === from && b[1] === stop) return a
-  }
-  throw new RangeError('Unknown platform')
+  const neighbour = neighbours[from]?.[stop]
+  if (!neighbour) throw new RangeError('No connecting platform')
+  return neighbour
 }
 
 export function connection(from, start, stop = 0) {
@@ -111,7 +116,7 @@ export function scheduledTransfers(time) {
     for (let n = cycle; n >= 0 && n >= cycle - 3; n--) {
       const start = first[from] + n * period
       const stop = (n + from) % line.stations.length
-      if (time < connection(from, start, stop).arrival + 7)
+      if (hasConnection(from, stop) && time < connection(from, start, stop).arrival + 7)
         rows.push([from, throughActor(from, n), start, stop])
     }
   }
@@ -167,7 +172,7 @@ export function validRailClock(data) {
     const row = data[i]
     if (!Array.isArray(row) || (row.length !== 3 && row.length !== 4) || !row.every(Number.isSafeInteger)) return false
     const [from, actor, start, stop = 0] = row
-    if (from < 0 || from >= routes.length || seen.has(from) || !routes[from].stations[stop] || actor < 0 || actor >= 19 ||
+    if (from < 0 || from >= routes.length || seen.has(from) || !routes[from].stations[stop] || !hasConnection(from, stop) || actor < 0 || actor >= 19 ||
         start < 0 || start > data[0] || data[0] - start > Math.max(150000, 2 * periods[interchange(from, stop)[0]] * 1000 + 24000)) return false
     seen.add(from)
   }

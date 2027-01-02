@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callingAt, clock, connection, connectionStage, interchange, passengerService, routes, schedule, scheduledTransfers, serviceId, throughService, validRailClock } from '../src/arcade/rail-timetable.mjs'
+import { callingAt, clock, connection, connectionStage, hasConnection, interchange, passengerService, routes, schedule, scheduledTransfers, serviceId, throughService, validRailClock } from '../src/arcade/rail-timetable.mjs'
 import { meeting } from '../src/arcade/rail-meeting.mjs'
 import { platformCall } from '../src/arcade/rail-voice.mjs'
 import { network } from '../src/arcade/valley.mjs'
@@ -131,13 +131,19 @@ test('a Platform 2 seat stays with its train through both termini and leaves the
   }
 })
 
-test('each station connects to a real platform and a reachable departure with time to change', () => {
+test('only linked stops have reciprocal walking transfers and reachable departures', () => {
   assert.deepEqual(interchange(1, 1), [2, 1])
   assert.deepEqual(interchange(2, 1), [1, 1])
   const lines = Object.values(network())
   for (const [from, line] of routes.entries()) {
     for (const stop of line.stations.keys()) {
+      if (!hasConnection(from, stop)) {
+        assert.throws(() => interchange(from, stop))
+        assert.ok(!validRailClock([66000, [from, 1, 66000, stop]]))
+        continue
+      }
       const { to, platform, departure, target, arrival } = connection(from, 43, stop)
+      if (stop) assert.deepEqual(interchange(to, platform), [from, stop])
       assert.notEqual(from, to)
       assert.ok(departure >= 59)
       const trip = lines[to]
@@ -149,6 +155,9 @@ test('each station connects to a real platform and a reachable departure with ti
       assert.equal(connectionStage(from, 43, arrival, stop), 'Arrived')
     }
   }
+  assert.equal(hasConnection(0, 4), false)
+  assert.equal(hasConnection(2, 3), false)
+  assert.deepEqual(interchange(0, 5), [5, 4])
   assert.ok(scheduledTransfers(66).some(([from, , start, stop]) => from === 0 && start === 66 && stop === 1))
   assert.ok(validRailClock([66000, [0, 1, 66000, 5]]))
   assert.ok(!validRailClock([66000, [1, 1, 66000, 5]]))

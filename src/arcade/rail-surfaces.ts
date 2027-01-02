@@ -12,6 +12,15 @@ const variation = `
   varying vec3 metres;
   uniform bool fineDetail, underground;
   uniform sampler2D railRadiance;
+  // Filter the unwrapped grid before staggering brick courses. Narrow
+  // lines lose coverage as they shrink instead of growing with distance.
+  vec2 masonryJoint(vec2 edge,vec2 footprint){
+    vec2 aa=max(vec2(.005),.5*footprint);
+    return 1.-min(vec2(1.),.011/aa)*(1.-smoothstep(max(vec2(0.),.011-aa),.011+aa,edge));
+  }
+  float paintedLine(float distanceToEdge,float aa){
+    return 1.-smoothstep(-aa,aa,distanceToEdge);
+  }
   float fleck(vec2 p){
     vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
     q+=dot(q,q.yzx+33.33);
@@ -75,6 +84,9 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
   const inside = kind === 'subway' || kind === 'tube'
   const spacing = kind === 'metro' ? 7 : kind === 'skyrail' ? 5.94 : kind === 'tube' ? 5 : 9
   const offset = kind === 'rail' || kind === 'subway' ? -5 : kind === 'tube' ? 2.5 : 8.6
+  const continuous = kind === 'rail' || kind === 'subway'
+  const stripe = kind === 'tube' ? [1.48, .08] : continuous ? [1.42, .16] : kind === 'metro' ? [1.43, .11] :
+    kind === 'skyrail' ? [1.43, .06] : [1.44, .055]
   const surfaceStone = new T.MeshStandardMaterial({
     ...stone, vertexColors: true, roughness: inside ? .76 : .92, normalScale: new T.Vector2(.62, .62),
   })
@@ -83,18 +95,28 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
     float span=${spacing.toFixed(2)};
     float dz=abs(mod(p.z-(${offset.toFixed(2)})+span*.5,span)-span*.5);
     float pool=exp(-.16*dz*dz-.14*(p.x-3.26)*(p.x-3.26));
-    bool floorSlab=p.x>1.14 && p.x<6.56 && p.y>.392 && p.y<.406;
+    vec2 pixel=max(fwidth(p.xz),vec2(.001));
+    bool floorSlab=p.x>1.14 && p.x<6.56 && abs(p.y-.4)<.0005;
     bool wall=${inside} && abs(p.x)>5.52 && p.y>.41 && p.y<4.25;
     bool plinth=abs(p.x-1.17)<.025 && p.y<.34;
     if(floorSlab || wall || plinth){
       vec2 uv=floorSlab ? vec2(p.z+.5,(p.x-1.18)*1.5) : p.zy*(plinth ? vec2(2.8,7.) : vec2(2.5,5.));
+      vec2 aa=fwidth(uv);
       if(!floorSlab) uv.x+=.5*mod(floor(uv.y),2.);
       vec2 edge=abs(fract(uv+.5)-.5);
-      vec2 aa=min(vec2(.4),fwidth(uv));
-      vec2 joint=smoothstep(vec2(.004),vec2(.015)+aa*.5,edge);
+      vec2 joint=masonryJoint(edge,aa);
       float fade=1.-smoothstep(.08,.45,max(aa.x,aa.y));
       float slab=fleck(floor(uv));
-      outgoingLight*=.845+.22*slab;
+      if(floorSlab){
+        // Paint both safety markings directly on the platform. Keep
+        // continuous mainline edges and the dark monorail edge blocks.
+        float yellow=paintedLine(abs(p.x-${stripe[0]})-${stripe[1]},pixel.x*.6);
+        float blocks=paintedLine(abs(p.x-${kind === 'skyrail' ? 1.261 : 1.23})-${kind === 'skyrail' ? .033 : .05},pixel.x*.6);
+        if(!${continuous}) blocks*=mix(.8,paintedLine(abs(fract(p.z+.5)-.5)-.4,pixel.y*.6),1.-smoothstep(.1,.65,pixel.y));
+        outgoingLight=mix(outgoingLight,vec3(1.38,.66,.013),yellow);
+        outgoingLight=mix(outgoingLight,${kind === 'skyrail' ? 'vec3(.03,.07,.12)' : 'vec3(1.44,1.43,1.33)'},blocks);
+      }
+      outgoingLight*=.955+.22*(slab-.5)*fade*joint.x*joint.y;
       outgoingLight*=1.-.49*fade*(1.-joint.x*joint.y);
       if(fineDetail){
         float aggregate=texture2D(roughnessMap,vRoughnessMapUv).g;
@@ -105,7 +127,7 @@ export function platformFinish(kind: 'rail' | 'subway' | 'tube' | 'metro' | 'sky
         if(floorSlab && p.x>1.61 && p.x<1.95){
           vec2 dotPos=fract((p.xz-vec2(1.61,0.))*vec2(14.7,15.))-.5;
           float r=length(dotPos);
-          outgoingLight*=.83+fade*(.23*dotPos.y-.79*dotPos.x)*(1.-smoothstep(.19,.35,r));
+          outgoingLight*=.83+(1.-smoothstep(.18,.72,15.*max(pixel.x,pixel.y)))*(.23*dotPos.y-.79*dotPos.x)*(1.-smoothstep(.19,.35,r));
         }
       }
       if(floorSlab){
@@ -150,16 +172,16 @@ export function hallFinish(kind: 'hall' | 'passage' | 'stairs' | 'counter', ...p
     float lamp=length(vec2(abs(p.x)-(hall?4.83:2.43),mod(p.z+1.5,3.)-1.5));
     if(floorSlab || vertical){
       vec2 uv=floorSlab ? p.xz : vec2(vRoughnessMapUv.x/.75,p.y)*vec2(2.25,5.);
+      vec2 aa=fwidth(uv);
       if(!floorSlab) uv.x+=.5*mod(floor(uv.y),2.);
-      vec2 aa=min(vec2(.38),fwidth(uv));
       float fade=1.-smoothstep(.08,.36,max(aa.x,aa.y));
-      vec2 joint=smoothstep(vec2(.004),vec2(.016)+.45*aa,abs(fract(uv+.5)-.5));
+      vec2 joint=masonryJoint(abs(fract(uv+.5)-.5),aa);
       float stoneTile=joint.x*joint.y;
       if(floorSlab){
         float diamond=abs(fract(p.x+.5)-.5)+abs(fract(p.z+.5)-.5);
         vec3 detail=mix(vec3(.37,.22,.053),vec3(.014,.09,.086),step(.027,diamond));
         outgoingLight=mix(outgoingLight,detail,fade*(1.-smoothstep(.085,.103,diamond)));
-        outgoingLight*=.88+.16*fleck(floor(uv));
+        outgoingLight*=.96+.16*(fleck(floor(uv))-.5)*fade*stoneTile;
         outgoingLight*=1.-.52*(1.-stoneTile)*fade;
         if(hall){
           float border=abs(abs(p.x)-3.13);
@@ -312,7 +334,7 @@ export function coachFinish(kind: 'body' | 'paint' | 'door' | 'glass', opacity =
         float plate=step(p.y,.52);
         float bolt=length(vec2(inset-.233,p.y-.46));
         float grain=fleck(vec2(floor(p.y*790.),floor(inset*4.)));
-        outgoingLight*=1.+plate*(grain-.5)*.31;
+        outgoingLight*=1.+plate*(grain-.5)*.31*(1.-smoothstep(.0004,.002,fwidth(p.y)));
         outgoingLight+=vec3(.22,.24,.25)*plate*rim;
         outgoingLight*=1.-.64*(1.-smoothstep(.006,.012,bolt));
         outgoingLight+=vec3(.31)*(1.-smoothstep(.002,.006,bolt));

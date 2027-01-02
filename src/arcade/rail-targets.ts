@@ -29,10 +29,10 @@ export function railTargets(targets: Targets) {
     if (ride !== undefined) {
       const car = passing.cars(ride)[i]
       ray.copy(r).applyMatrix4(inverse.copy(car.matrix).invert())
-      const key = cabs[i].pick(ray, false, false, bounds)
+      const key = cabs[i].pick(ray, false, false, bounds, car)
       if (key) bounds?.applyMatrix4(car.matrix)
       if (key === 'threshold' || key === 'doors') return 'alight'
-      return ['seat0', 'seat1', 'line'].includes(key) ? key : ''
+      return key.startsWith('seat') || key === 'line' ? key : ''
     }
     if (corridor) return corridor.pick(r, bounds)
     if (hasMarket) {

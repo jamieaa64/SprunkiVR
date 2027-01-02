@@ -1,4 +1,5 @@
 import './rail-station-board.css'
+import { hasConnection, interchange, labels, lineColours } from './rail-timetable.mjs'
 
 // The four small landscapes are drawn at the size of a destination sign.
 // The vehicles face the same way so their silhouettes are easy to compare.
@@ -127,6 +128,14 @@ export function stationBoard(strip: HTMLElement, buttons: Map<string, HTMLButton
         stops.append(note)
       } else {
         button.classList.add('rail-stop')
+        const line = ['valley', 'underground', 'metro', 'skyrail', 'distance', 'seaside', 'newyork'].indexOf(key.slice(0, -1))
+        const stop = Number(key.at(-1))
+        if (hasConnection(line, stop)) {
+          const [to] = interchange(line, stop)
+          button.style.setProperty('--change', stop ? lineColours[to] : '#213956')
+          button.classList.add('rail-change')
+          button.setAttribute('aria-description', stop ? 'Change for ' + labels[to] : 'All lines')
+        }
         if (key === 'valley2' || key === 'valley3') {
           const fork = document.createElement('i')
           fork.setAttribute('aria-hidden', 'true')

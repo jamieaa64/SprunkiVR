@@ -67,7 +67,8 @@ export function tidalWater(world, noise, coast, clock) {
     profile.needsUpdate = true
   }
   const material = waterMaterial(noise, clock, 600, profile)
-  const surface = new T.Mesh(waveGrid(2000, 2000, 94, 52), material)
+  // Inland water only spans the valley floor between the hills.
+  const surface = new T.Mesh(coast ? waveGrid(2000, 2000, 94, 52) : waveGrid(248, 2000, 50, 52), material)
   surface.position.y = -4.12
   world.add(surface)
   return (distance, low, leg) => {

@@ -9,7 +9,7 @@ import { crowdGestures } from '../characters/actions/gestures'
 import { bake, box, group, disk, vec, clamp, type Parts } from './common'
 import { conversations, manifest, cavernLine, type service } from './valley.mjs'
 import { actorId, origin, destination } from './rail-career.mjs'
-import { connection, labels, routes } from './rail-timetable.mjs'
+import { connection, hasConnection, labels, routes } from './rail-timetable.mjs'
 import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
 import { passengerLevel, spacing, saloonZ } from './rail-walk.mjs'
@@ -223,7 +223,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       a.time = 1.8
       const onward = (stop: number, first: boolean) => {
         const name = trip.line.stations[stop]
-        if (!first) return name
+        if (!first || !hasConnection(routes.indexOf(trip.line), stop)) return name
         const link = connection(routes.indexOf(trip.line), 0, stop)
         return name + ' → ' + labels[link.to] + ' at ' + routes[link.to].stations[link.platform] + ' → ' + link.destination
       }
@@ -311,6 +311,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       root.position.set(x, 0.4 + sit * 0.28 + 0.05 * Math.abs(stride), parent === world ? platformZ(actor.z) + trip.offset : z)
       root.rotation.z = stride * 0.05
       rider.seat = seat % 2
+      if (newRider && t < 1) root.userData.destination = train[coach]
       if (dash && t === 0) sprint(root, transfer, time)
       else if (i === 0 && leaving && stage === 'leaving' && t === 0)
         changePlatforms(root, transfer, time)
@@ -333,6 +334,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     const waiting = detached && Math.abs(trip.offset) > 100
     const shift = trip.line === cavernLine ? 1 : 0
     const party = ((waiting && !approach ? platformLeg : leg) + shift) % 3
+    for (const { root } of riders) root.userData.destination = undefined
     if (trip.career) careerRiders(trip, time)
     else for (const { root, actor, groupId, seat, row: pair } of riders) {
       // The first two pairs share the lounge on a steam train. Fill the
@@ -376,6 +378,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       // Stagger the queue. Pairs use their own coach door, then turn
       // down the aisle before sliding into their own reserved seat.
       const order = locomotive && coach === 1 ? (extra !== leaving ? 0 : 2) + seat : seat
+      if (role === 0 && !riding && !arriving && !extra) root.userData.destination = train[coach]
       const slot = pair * 2 + seat
       const dash = leaving && !!(trip.duty.runners & (1 << slot))
       const progress = dash ? clamp(transfer / 1.65, 0, 1) : clamp((transfer - (locomotive ? order * 0.82 : seat * 1.44 + coach * 0.42)) / 2.3, 0, 1)
@@ -515,5 +518,22 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
     for (const { root } of riders) root.visible = false
     for (const coin of coins) coin.visible = false
   }
-  return { opening, later, friends, driver, changeDriver, count, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
+  // Keep a boarding case attached to its actual passenger until the
+  // passenger sits down or a player offers to carry it.
+  function carrier(car: T.Group, side: number) {
+    return riders.find(r => r.root.visible && r.root.userData.destination === car &&
+      (r.seat ? 1 : -1) === side)?.root
+  }
+  function thank(root: T.Group) {
+    const rider = riders.find(r => r.root === root)
+    if (rider) {
+      rider.actor.move = 'wave'
+      rider.actor.time = 1.8
+    }
+  }
+  function luggageOwner(car: T.Group, side: number) {
+    const seated = (r: typeof riders[number]) => r.root.visible && r.root.parent === car && r.actor.place === 'seat'
+    return riders.find(r => seated(r) && r.root.position.x * side > 0)?.root ?? riders.find(seated)?.root
+  }
+  return { opening, later, friends, driver, changeDriver, count, carrier, thank, luggageOwner, connector, focus, ticket, ticketDistance, ticketPosition, greet, update, pilot, music, hide }
 }

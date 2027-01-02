@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bakeStreet, clad, applyFinishes } from './rail-facades'
 import { coastTiles } from './rail-coast'
 import { inlet, milepost, railHeight } from './rail-shore.mjs'
-import { bake, box, group } from './common'
+import { bake, box, group, pine } from './common'
 import { country } from './rail-country.mjs'
 import { platformFinish } from './rail-surfaces'
 import { tunnelMaterial } from './rail-daylight.mjs'
@@ -19,10 +19,8 @@ function station(parent: T.Group, line: Trip['line']) {
   const root = group(parent), g = group(root), canopy = group(root)
   const ny = line === newYorkLine, length = line === distanceLine ? 115 : 37
   const mid = length / 2 - 10
-  box(g, ny ? '#445261' : '#957461', 3.85, -.19, mid, 5.36, 1.14, length)
+  box(g, ny ? '#445261' : '#957461', 3.85, -.20, mid, 5.32, 1.12, length - .04)
   box(g, ny ? '#b6bec2' : '#eadac3', 3.85, 0.38, mid, 5.36, 0.04, length)
-  box(g, '#ffba22', 1.42, 0.408, mid, 0.32, 0.019, length)
-  box(g, '#fff7dc', 1.225, .402, mid, .109, .017, length)
   box(g, '#72604d', 1.16, .295, mid, .064, .088, length)
   const enamel = ny ? '#13594d' : line === seasideLine ? '#1c6870' : '#225646'
   const brass = '#d4ab60'
@@ -117,6 +115,38 @@ function pylon(g: T.Group) {
   }
 }
 
+// The two banks share the field boundary at +/-30 and dip below
+// the wave troughs. The channel narrows as it turns into the hills.
+function riverBanks(g: T.Group, variant: number) {
+  for (const side of sides) {
+    const rows = 4, columns = 36
+    const bank = new T.PlaneGeometry(1, 1, columns, rows)
+    const p = bank.attributes.position
+    const colours: number[] = []
+    const tint = new T.Color()
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
+      const x = side * (i - columns / 2) * 5
+      const bend = 7 * Math.sin(x * .047) * (variant === 3 ? 1 : -1)
+      const width = 8 + 9 * Math.exp(-x*x / 880) + 2 * Math.cos(x * .17)
+      const shore = width + side * bend
+      const outside = Math.abs(x) > 11
+      const edge = [shore - 3, shore, shore + 2, shore + 5, 30]
+      const height = [-5.2, -3.88, -3.35, -1.37, outside ? -.82 : -.61]
+      p.setXYZ(j * (columns + 1) + i, x, height[j], side * edge[j])
+      tint.set(['#544b38', '#c6af80', '#929047', '#5a833e', '#93a64e'][j])
+      colours.push(...tint.multiplyScalar(.93 + .09 * Math.cos(i * 1.7)).toArray())
+      if (outside && j === 3 && i % 3 === 1) {
+        pine(g, x, -1.44, side * (edge[j] + .5), 1.2 + .46 * Math.sin(i))
+        for (let k = 0; k < 4; k++)
+          box(g, '#647f39', x + k * .29, -3.47, side * (shore + .31), .11, 1 + .4 * Math.sin(k), .14)
+      }
+    }
+    bank.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+    bank.computeVertexNormals()
+    g.add(new T.Mesh(bank, new T.MeshLambertMaterial()))
+  }
+}
+
 function countryside(g: T.Group, variant: number, coast: boolean) {
   let seed = variant * 109 + 43
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -149,6 +179,7 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
     const width = coast ? 20.5 : 25
     box(g, '#7c9b52', width / 2 - 14, -2.46, 0, width, 3.7, 60)
   }
+  if (bridge && !coast) return riverBanks(g, variant)
   for (const side of sides) {
     if (coast && side === 1) continue
     const x = side * 8 - 1.5

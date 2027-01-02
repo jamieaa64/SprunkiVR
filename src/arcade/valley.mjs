@@ -1,3 +1,4 @@
+import { spacing, saloonZ } from './rail-walk.mjs'
 import { inspection } from './rail-inspection.mjs'
 import { relationships } from '../characters/catalog.mjs'
 import { handling, manualLimit, metres, perMph, stopDistance } from './rail-engines.mjs'
@@ -162,7 +163,14 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   const limit = () => distance < 85 || distance > span - 100 ? 25 : line.limit
   const mph = () => speed / perMph
   const moving = () => stage === 'running'
-  const canDock = () => moving() && Math.abs(span - distance) <= 20 && speed < 2
+  // Platforms extend beyond both end doors. Keep the call live until
+  // the tail has cleared the platform, even on the long teak train.
+  const trainEnd = () => {
+    const rear = ((run?.cars ?? (line === distanceLine ? 6 : 3)) - 1) * spacing
+    return rear > 20 && style === 'pacific' ? saloonZ(rear) + 16 : rear + 16
+  }
+  const approach = line === distanceLine ? 112 : line === cavernLine ? 48 : 36
+  const canDock = () => moving() && distance >= span - approach && distance <= span + trainEnd()
   const junction = () => stop(leg + 1) === line.branch
   const next = () => junction() && route > 0 ? line.branch + 1 : stop(leg + 1)
   function arrive() {
@@ -246,7 +254,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       if (key === 'dock' && canDock()) {
         resetDoors()
         stage = 'docking'
-        speed = power = 0
+        power = 0
         accurate = false
       }
     }
@@ -266,7 +274,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (stage === 'ready') action('go')
     if (!moving()) return 0
     const left = span - distance
-    if (left <= 2 && canDock()) {
+    if (left <= 2 && speed < 2 && canDock()) {
       action('dock')
       return 0
     }
@@ -348,7 +356,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
         speed = safe
         effort = -1
       }
-      if (distance > span + 20) {
+      if (distance > span + trainEnd()) {
         station = next()
         if (station === line.end && line.branch >= 0) route = -route
         leg++
@@ -372,7 +380,10 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       }
     } else if (stage === 'docking') {
       const delta = span - distance
-      distance += Math.sign(delta) * Math.min(Math.abs(delta), dt * Math.min(4, 0.7 + Math.abs(delta)))
+      // Brake into the stop, or draw back smoothly if we overshot.
+      const target = Math.min(12, Math.sqrt(8 * Math.abs(delta)), .7 + Math.abs(delta))
+      speed = Math.min(target, speed + 4 * dt)
+      distance += Math.sign(delta) * Math.min(Math.abs(delta), dt * speed)
       if (distance === span) arrive()
     }
     // Keep the wheel angle continuous across the distance reset at a stop,
@@ -393,7 +404,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     if (!moving() || !speed) return
     const seconds = Math.max(0, Math.min(dt, 0.15 - lead))
     lead += seconds
-    const advance = Math.max(0, Math.min(speed * seconds, span + 17 - distance))
+    const advance = Math.max(0, Math.min(speed * seconds, span + trainEnd() - distance))
     distance += advance
     travel += advance
   }
@@ -418,7 +429,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       engine = profile.engine
     },
     get career() { return run },
-    setEngine(style) { engine = run?.engine ?? handling(style) },
+    setEngine(nextStyle) { style = nextStyle; engine = run?.engine ?? handling(style) },
     get effort() { return effort },
     get travel() { return travel },
     // Positive distance means that ordinary braking now would stop short.
@@ -472,6 +483,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
     get mph() { return Math.round(mph()) },
     get limit() { return limit() },
     get dock() { return canDock() },
+    get tailClearance() { return trainEnd() },
     get bonus() { return bonus },
     get money() { return wallet.balance },
   }

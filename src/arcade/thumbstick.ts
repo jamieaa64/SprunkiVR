@@ -63,8 +63,8 @@ export function thumbstick(tools: HTMLElement, unlock: () => void) {
   base.oncontextmenu = (e) => e.preventDefault()
   window.addEventListener('resize', reset)
   document.addEventListener('visibilitychange', reset)
-  function show(axis?: 'x' | 'xz') {
-    const next = touch.matches ? axis : undefined
+  function show(axis?: 'x' | 'xz', force = false) {
+    const next = force || touch.matches ? axis : undefined
     if (active === next) return
     reset()
     active = next

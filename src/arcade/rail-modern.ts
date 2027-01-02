@@ -14,7 +14,7 @@ export function express(b: Body) {
     for (const end of sides) {
       for (const z of [0.73, 1.92, 2.96, 3.91]) {
         if (lead && end < 0 && z > 2) continue
-        box(g, ink, side * 0.956, 1.515, end * z, 0.088, 0.94, 0.1)
+        box(g, ink, side * 0.96, 1.52, end * z, 0.104, 0.9, 0.1)
       }
       box(g, '#d3e4e9', side * 0.83, 0.235, end * 2.18, 0.3, 0.24, 3.56)
     }

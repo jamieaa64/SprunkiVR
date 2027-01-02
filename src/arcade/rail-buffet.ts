@@ -165,6 +165,7 @@ export function buffet(train: T.Group[], pack: Parts['pack']) {
   const atCounter = (z: number) => Math.abs(z - 3 * spacing) < 1.2
   const target = new T.Box3()
   return {
+    get carrying() { return held },
     hit(ray: T.Ray, z: number, bounds?: T.Box3) {
       if (atCounter(z) && (held || served < 4)) {
         target.min.set(-0.91, 0.91, -0.7)

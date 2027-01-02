@@ -280,11 +280,11 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
             spacing / 2 + end * 0.52 * (1 - t), 0.034, 0.15)
           hose.rotation.x = end * (0.86 + t * 0.72)
         }
-        smallDisk(connection, '#c88346', side * 0.43, -0.07, spacing / 2, 0.05, 0.1).rotation.x = Math.PI / 2
       }
     }
     smallDisk(connection, '#8d9ca2', 0, 0.16, spacing / 2, 0.047, 0.26).rotation.x = Math.PI / 2
     for (const side of [-1, 1]) {
+      smallDisk(connection, '#c88346', side * 0.43, -0.07, spacing / 2, 0.05, 0.1).rotation.x = Math.PI / 2
       for (const end of [-1, 1]) {
         const z = spacing / 2 + end * 0.29
         smallDisk(connection, '#192332', side * 0.79, 0.29, z, 0.085, 0.4).rotation.x = Math.PI / 2
@@ -307,9 +307,11 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   box(shell, ink, -0.97, 1.2, 0, 0.097, 1.75, 1.33)
   for (const s of sides) {
     if (s < 0 ? lead : last) continue
-    for (const x of [-0.732, 0.732])
-      box(shell, ink, x, 1.18, 3.984 * s, 0.536, 1.614, 0.147)
-    box(shell, ink, 0, 2.027, 3.984 * s, 1.995, 0.183, 0.143)
+    // Recess the jambs behind the one-metre sill and window posts.
+    // The signed lintel also sits below the saloon ceiling.
+    for (const x of [-0.728, 0.728])
+      box(shell, ink, x, 1.238, 3.984 * s, 0.528, 1.73, 0.147)
+    box(shell, ink, 0, 1.96, 3.925 * s, 1.21, 0.32, 0.21)
   }
   const ledge = group(root)
   if (lead) box(ledge, ink, 0, 0.637, -3.71, 1.865, 0.136, 0.5)
@@ -326,6 +328,8 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   coat(coachFinish('body'), connection, cap, shell, end)
   const shade = vehicleShade(root)
   return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
+    root.userData.style = style
+    root.userData.dining = index >= 3 && !stars && !steamPowered(style) && style !== 'mono' && style !== 'brick'
     shade.visible = style !== 'pacific' && style !== 'mono' && !preview
     ledge.visible = style !== 'pacific'
     shell.visible = style !== 'pacific'

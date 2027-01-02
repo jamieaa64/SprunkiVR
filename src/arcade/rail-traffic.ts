@@ -7,7 +7,7 @@ import { passengerLevel, rear, spacing } from './rail-walk.mjs'
 import { carriage, type rollingStock } from './rail-car'
 import { throughTrains } from './rail-through'
 import { sign } from './rail-central'
-import { callingAt, clamp01, connection, dwell, schedule, throughActor, throughService } from './rail-timetable.mjs'
+import { callingAt, clamp01, connection, dwell, hasConnection, schedule, throughActor, throughService } from './rail-timetable.mjs'
 import type { Transfer } from './rail-board'
 
 type Trip = ReturnType<typeof service>
@@ -43,7 +43,7 @@ function walk(root: T.Group, progress: number, time: number, side: number) {
 export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<typeof rollingStock>) {
   const express = throughTrains(world)
   const platform = group(world)
-  box(platform, '#41546b', -0.27, 0, rear / 2, 1.87, 0.71, 32)
+  box(platform, '#41546b', -0.27, -.0175, rear / 2, 1.83, .675, 31.96)
   box(platform, '#f3e3c9', -0.27, 0.36, rear / 2, 1.87, 0.08, 32)
   box(platform, '#ffb832', 0.46, 0.41, rear / 2, 0.12, 0.018, 32)
   for (let i = -6; i < 25; i++) box(platform, '#fffdf2', 0.61, 0.41, i, 0.078, 0.021, 0.77)
@@ -57,7 +57,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
     const root = group(world)
     const detail = group(root)
     const coach = i ? '01  ↑' : '02  ↑'
-    sign(detail, coach, 0, 1.93, i ? -3.88 : 3.88, 0.78, '#12324d', i ? 0 : Math.PI, 0.19)
+    sign(detail, coach, 0, 1.878, i ? -3.81 : 3.81, 0.78, '#12324d', i ? 0 : Math.PI, 0.15)
     const write = sign(detail, '', -0.9, 1.41, 0, 1.21, '#12324d', Math.PI / 2, 0.42)
     const lamp = box(detail, '#68ffb8', 0.792, 1.23, -0.785, 0.063, 0.21, 0.18)
     const button = group(detail)
@@ -137,6 +137,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
           car.write('0' + (i + 1) + '  ·  ' + (doors === 1 ? 'Doors open' : requested ? 'Stop requested' : 'Next stop') +
             '\n' + line.stations[destination])
         } else car.write('Platform 2\n' + line.stations[destination])
+        car.root.userData.style = styles[index][variant]
         car.draw(doors, true, colours[index][variant], styles[index][variant], false, line.stations[destination], 2)
       }
     }
@@ -159,7 +160,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
           rider.add(regulars.get(actor)!)
           actors[i] = actor
         }
-        if (target === (n + index) % line.stations.length)
+        if (target === (n + index) % line.stations.length && hasConnection(index, target))
           stops[i] += ' → ' + connection(index, time, target).destination
       }
       const elapsed = phase - coach * 0.55

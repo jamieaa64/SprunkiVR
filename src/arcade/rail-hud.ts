@@ -99,10 +99,10 @@ export const glyph: Record<string, string> = {
   sandwich: 'M2 11 12 3l10 8H2zM2 11v3l4 1 4-1 4 3 4-3 4 1v-4M3 15v5h18v-5M9 8h.2m4-1h.2',
   juice: 'M4 7h15l-2 14H6zM5 12h13M12 12l3-10h6M8 16h1',
   cake: 'M3 11l14-6 4 5v10H3zM3 11h18M3 16h18M11 7a2 2 0 1 1 0-4 2 2 0 1 1 0 4',
-  angle5: 'M2 19h20M4 12l6-4 5 3 5-4M6 17v4m6-4v4m6-4v4',
+  angle5: 'M3 10h18v11H3zM3 10l-1-4 18-4 1 4zM7 5l3 3m3-4 3 3M10 13l5 2.5-5 2.5z',
 }
 
-const iconOnly = (key: string) => ['buffet', 'ahead', 'astern', 'leftward', 'rightward', 'raise', 'lower', 'eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'turn', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
+const iconOnly = (key: string) => ['buffet', 'ahead', 'astern', 'leftward', 'rightward', 'raise', 'lower', 'eat', 'bakery', 'pizza', 'local', 'guidePrev', 'guideNext', 'guideSettings', 'previous', 'next', 'back', 'stand', 'yard', 'cameras', 'horn', 'lights'].includes(key)
 
 function icon(key: string, label: string) {
   if (key === 'buffet') return label.startsWith('Serve ') ? label.slice(6) : label.startsWith('Return') ? 'back' : 'basket'
@@ -194,7 +194,7 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
-  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'turn', 'stand', 'inspector'].includes(key)
+  const top = ['wish', 'line', 'cameras', 'options', 'emotes', 'yard', 'stand', 'inspector'].includes(key)
   if (top) el.classList.add('rail-shortcut')
   if (key === 'cheats') el.setAttribute('aria-expanded', String(label === 'Settings'))
   if (!top && !swatch && !levels && !iconOnly(key)) el.append(label)

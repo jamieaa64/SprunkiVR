@@ -25,6 +25,7 @@ function board(parent: T.Group, name: string, x: number, y: number, z: number, w
   c.textAlign = 'center'
   c.fillText(name, 256, 68, 480)
   const map = new T.CanvasTexture(canvas)
+  map.anisotropy = 4
   map.colorSpace = T.SRGBColorSpace
   const panel = new T.Mesh(new T.PlaneGeometry(w, w * 0.1875), new T.MeshBasicMaterial({ map }))
   parent.add(panel)
@@ -38,13 +39,8 @@ function* platform(world: T.Group, name: string, id: number) {
   const station = group(world)
   const g = group(station)
   const length = 18 + rear
-  box(g, '#82655e', 3.82, 0.01, rear / 2, 5.3, 0.68, length)
+  box(g, '#82655e', 3.82, -.005, rear / 2, 5.26, .65, length - .04)
   box(g, '#efe0c0', 3.82, 0.36, rear / 2, 5.3, 0.08, length)
-  box(g, '#ffb809', 1.44, 0.405, rear / 2, 0.11, 0.012, length)
-  for (let i = -8; i <= rear + 8; i++) {
-    box(g, '#fffcee', 1.23, 0.41, i, 0.1, 0.021, 0.82)
-    box(g, '#cebda9', 4, 0.401, i, 4.9, 0.006, 0.018)
-  }
   for (const z of [-7, rear + 6.5]) {
     for (const s of [-1, 1]) {
       box(g, roofs[id], 5.7, 1.65, z + 1.1 * s, 0.14, 2.55, 0.14)
@@ -55,9 +51,10 @@ function* platform(world: T.Group, name: string, id: number) {
     box(g, '#cb604b', 5.2, 0.72, z, 0.56, 0.09, 1.96)
     box(g, '#cb604b', 5.43, 0.91, z, 0.09, 0.4, 1.96)
   }
-  box(g, navy, 2.46, 1.34, -8.3, 0.09, 2, 0.1)
+  // Keep the support behind the lettering on both rotated end boards.
+  box(g, navy, 2.52, 1.34, -8.41, 0.09, 2, 0.1)
   board(station, name, 2.46, 2.31, -8.3, 2.48).rotation.y = -0.51
-  box(g, navy, 3.45, 1.34, rear + 6.3, 0.09, 2, 0.1)
+  box(g, navy, 3.39, 1.34, rear + 6.41, 0.09, 2, 0.1)
   board(station, name, 3.45, 2.31, rear + 6.3, 3.4).rotation.y = Math.PI * 0.83
   if (id === 0) {
     box(g, roofs[id], 6.52, 0.71, -5.4, 0.12, 0.74, 7.2)
