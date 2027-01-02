@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { randomInt } from 'node:crypto'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
 // A laptop viewport with both a mouse and a touchscreen. Feed a standard
 // gamepad into Chrome's polling boundary, without adding hooks to the game.
+const pin = String(randomInt(10000, 100000))
+process.env.SPRUNKI_PREVIEW_PASSWORD = pin
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 const p = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 720 } })
@@ -11,6 +14,11 @@ const errors = []
 p.on('pageerror', error => errors.push(error.message))
 p.setDefaultTimeout(9000)
 await p.addInitScript(() => {
+  window.scenes = []
+  window.__THREE_DEVTOOLS__ = new EventTarget()
+  __THREE_DEVTOOLS__.addEventListener('observe', e => {
+    if (e.detail.isScene) scenes.push(e.detail)
+  })
   window.pad = { mapping: 'standard', connected: true, buttons: [], axes: [] }
   window.framesRead = 0
   Object.defineProperty(navigator, 'getGamepads', { value() {
@@ -233,6 +241,20 @@ try {
   await play('rail', 'J')
   await wait('#rail-hud')
   await set([], [0, 0, .5])
+  // A stray key during a pan must not force the player to recentre the stick.
+  await p.keyboard.press('Shift')
+  await set([], [0, 0, .5])
+  assert.ok(await p.locator('body.using-pad').count())
+  await p.evaluate(() => {
+    const camera = scenes.map(s => s.getObjectByProperty('isPerspectiveCamera', true)).find(Boolean)
+    const start = camera.quaternion.clone()
+    window.pan = () => start.angleTo(camera.quaternion)
+  })
+  await p.waitForFunction(() => pan() > .12)
+  await set()
+  await p.keyboard.press('Shift')
+  await wait('body:not(.using-pad)')
+  await set([], [0, 0, .5])
   await set()
   await wait('#pointer-mode[aria-pressed=true]')
   assert.equal(await p.isVisible('#move-stick'), false)
@@ -269,6 +291,11 @@ try {
   assert.equal(await p.isVisible('#tool-lights'), false)
   await wait('body.picking')
   await set()
+  await p.tap('#settings')
+  await p.tap('#settings-dev')
+  await p.keyboard.type(pin)
+  await wait('#settings-dev[aria-pressed=true]')
+  await p.tap('#settings-back')
   await p.tap('#hop')
   await wait('#key-1')
   const [a, b] = (await p.innerText('#prompt')).match(/\d+/g).map(Number)
@@ -292,7 +319,36 @@ try {
   await p.tap('#tool-pause')
   await wait('#tool-jump')
   await set()
+  await press(9)
+  await p.tap('#tool-levels')
+  await p.tap('#tool-world5')
+  await p.tap('#tool-act1')
+  await p.evaluate(() => {
+    window.runner = scenes.map(s => s.getObjectByName('Local movement')).find(Boolean).children[0]
+    window.gear = name => runner.getObjectByName(name).visible
+  })
+  await p.waitForFunction(() => gear('New equipment'))
+  // Leave room on the first platform to boost both ways after the demo.
+  await set([], [-1, 0])
+  await p.waitForFunction(() => runner.position.x < -1.4, null, { timeout: 20000 })
+  for (const direction of [1, -1]) {
+    await set([], [direction, 0])
+    await p.waitForFunction(d => d > 0 ? runner.position.x > -.7 : runner.position.x < 1.5, direction)
+    await set()
+    await press(0)
+    await p.waitForFunction(() => runner.position.y > 1.4)
+    const start = await p.evaluate(() => runner.position.x)
+    await press(0)
+    await p.waitForFunction(() => gear('Booster exhaust') && !gear('Booster ready'))
+    await p.waitForFunction(([x, d]) => (runner.position.x - x) * d > 2 && runner.position.y > 0,
+      [start, direction])
+    await p.waitForFunction(() => runner.position.y === 0 && gear('Booster ready'))
+  }
   await games()
+  await p.tap('#settings')
+  await p.tap('#settings-dev')
+  await wait('#settings-dev[aria-pressed=false]')
+  await p.tap('#settings-back')
   await p.tap('#players')
   await wait('#join')
   await set()

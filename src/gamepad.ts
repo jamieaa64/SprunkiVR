@@ -217,7 +217,11 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
   }
   modeButton.onclick = () => active && !deck.enabled ? toggleLook() : mouseMode()
   window.addEventListener('keydown', e => {
-    nativeInput()
+    // Some Bluetooth pads also send key events during a stick movement.
+    // Keep the live pad and its button edges intact. Keyboard shortcuts
+    // still run, and an idle pad hands back control on the next key.
+    if (deck.enabled || !interacting || e.code === 'KeyK' || e.code === 'F1' || e.code === 'Escape')
+      nativeInput()
     if (e.code === 'F1' && !e.repeat) {
       e.preventDefault()
       return guide.open ? guide.back() : showGuide()

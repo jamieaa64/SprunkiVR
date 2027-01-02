@@ -592,8 +592,11 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     }
     p.queued -= dt
     if (input.x < 0.1) p.waitForRelease = false
-    const step = (p.waitForRelease ? 0 : input.x) || Number(p.right) - Number(p.left)
+    const steer = (p.waitForRelease ? 0 : input.x) || Number(p.right) - Number(p.left)
     if (p.grounded) p.dash = 0
+    // A boost keeps thrust in the last facing direction even with the
+    // stick centred. Steering can still reverse it during the burst.
+    const step = p.dash > 0 ? Math.sign(steer) || p.facing : steer
     // A turn starts on this tick. Jumping changes the vertical motion,
     // but held directions accelerate identically before and after takeoff.
     if (step * p.vx < 0) p.vx = 0
