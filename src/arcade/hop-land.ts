@@ -140,7 +140,8 @@ export function* hopLand(world: T.Group) {
   yield
   eclipse(dark)
   yield
-  const notes = Array.from({ length: 27 }, (_, i) => courseNote(world, i))
+  const noteGroup = group(world)
+  const notes = Array.from({ length: 27 }, (_, i) => courseNote(noteGroup, i))
   // A plan owns only the next act's scenery. Its builders can stop at
   // any yield without touching the active platforms, notes or animation.
   function plan(route: ReturnType<typeof course>) {
@@ -252,7 +253,7 @@ export function* hopLand(world: T.Group) {
     yield* bakeSteps(land)
   }
   return {
-    notes,
+    notes, noteGroup,
     plan,
     activate(next: ReturnType<typeof plan>, route: ReturnType<typeof course>) {
       if (active) {

@@ -211,9 +211,18 @@ try {
           assert.equal(await page.textContent('#jump-hud small'), '⚡ Practice')
           if (i === 3 && act === 1) {
             await wait(() => runner.getObjectByName('New equipment').visible)
+            // Even a held jump must not skip the fitting or launch the
+            // runner automatically when the lesson hands back control.
+            await key.down('Space')
+            await wait(() => runner.getObjectByName('Jump ripple').visible)
+            assert.equal(await page.evaluate(() => runner.position.y), 0)
+            await key.down('d')
+            await wait(() => runner.position.x > 0.24)
+            assert.equal(await page.evaluate(() => runner.position.y), 0)
+            await key.up('d')
+            await key.up('Space')
             await key.press('Space')
             await wait(() => runner.position.y > 0.5)
-            assert.equal(await page.evaluate(() => runner.getObjectByName('New equipment').visible), false)
           }
           await tool('pause')
           await tool('levels')

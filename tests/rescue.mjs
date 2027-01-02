@@ -691,31 +691,66 @@ try {
         const level = frame.at(pair ? -6 : -4)
         const charge = frame[healthIndex + 59]
         const arrival = frame.at(pair ? -8 : -6)
-        if (game === solo && arrival < 0 && [7, 9, 11].includes(level) && frame[0] < 4.25) {
+        if ((game === solo || pair) && arrival < 0 && [7, 9, 11].includes(level) && frame[0] < 7.58) {
           const t = frame[0]
+          const at = seconds => t >= seconds && t < seconds + dt
+          const photo = name => shot((pair ? 'duo-' : '') + name + '-' + level, game)
           if (t < 1) {
             introLives = frame[1]
             introNotes = frame[2]
           }
-          if (t > 1.46 && t < 1.5) {
-            check(game.world.getObjectByName('New equipment').visible, 'discover gear ' + level)
-            shot('find-' + level)
+          check(frame[9] && frame[7] === 0 && frame[1] === introLives && frame[2] === introNotes,
+            'demonstration keeps the runner safe and grounded ' + level)
+          if (at(0.32)) {
+            check(game.world.getObjectByName('New equipment').visible, 'gear waits beside portal')
+            photo('arrival')
           }
-          if (t > 2.32 && t < 2.36) {
-            check(game.world.getObjectByName('Equipment stars').visible, 'equip ' + level)
-            shot('equip-' + level)
+          if (at(1.55)) {
+            const items = game.world.getObjectsByProperty('name', 'New equipment')
+            check(items.length === (pair ? 2 : 1) && items.every(item => item.visible), 'one set per runner')
+            if (level === 7) {
+              const pairs = game.world.getObjectsByProperty('name', 'Boots on the ground')
+              check(pairs.every(p => p.visible && p.children.length === 2 &&
+                p.getWorldPosition(new T.Vector3()).y === 0), 'two boots on the ground per player')
+            }
+            photo('find')
+            if (!pair) shot('phone-' + level, game, 9 / 19)
           }
-          if (t > 3.4 && t < 3.44) {
-            check(frame[9] && frame[7] === 0, 'demonstration leaves player grounded ' + level)
-            check(frame[1] === introLives && frame[2] === introNotes, 'safe demonstration ' + level)
+          if (at(3.02) && level === 7) {
+            const shoes = game.world.getObjectsByProperty('name', 'Jump boot')
+            check(shoes.filter(s => s.visible).length === (pair ? 2 : 1), 'step into one boot first')
+            photo('step')
+          }
+          if (at(3.55)) {
+            check(game.world.getObjectByName('Equipment stars').visible &&
+              !game.world.getObjectByName('New equipment').visible, 'equip ' + level)
+            photo('equip')
+          }
+          if (at(4.46)) {
+            check(game.world.getObjectByName('Glider').parent.position.y > 1, 'first jump')
+            if (level === 7) check(game.world.getObjectByName('Boot glow').visible, 'first jump keeps charge')
+            photo('jump')
+          }
+          if (at(4.93)) {
             const wings = game.world.getObjectByName('Glider')
-            check(wings.parent.position.y > 0.65, 'airborne demonstration ' + level)
             if (level === 7) check(!game.world.getObjectByName('Boot glow').visible &&
-              game.world.getObjectByName('Jump ripple').visible, 'second jump')
+              game.world.getObjectByName('Jump ripple').visible && wings.parent.position.y > 1.55, 'second jump')
             if (level === 9) check(wings.visible && wings.scale.x === 1, 'demo wings')
-            if (level === 11) check(game.world.getObjectByName('Booster exhaust').visible, 'demo dash')
+            if (level === 11) check(game.world.getObjectByName('Booster exhaust').visible &&
+              wings.parent.position.x > (pair ? 0.4 : 0.95), 'forward boost')
             demonstrations.add(level)
-            shot('demo-' + level)
+            photo('demo')
+          }
+          if (at(5.36)) photo('peak')
+          if (at(5.94) && level === 9) {
+            const wings = game.world.getObjectByName('Glider')
+            check(wings.scale.x < 0.7 && game.world.getObjectByName('Dive streaks').visible, 'demo drop')
+            photo('dive')
+          }
+          if (at(6.5)) {
+            check(game.world.getObjectByName('Glider').parent.position.y > 0.08 &&
+              game.world.getObjectByName('Equipment stars').visible, 'victory hop')
+            photo('cheer')
           }
         }
         if (level !== current) {
@@ -801,6 +836,10 @@ try {
             'valid rescue data',
           )
           guest.apply(frame)
+          if (arrival < 0 && level === 7 && frame[0] >= 1.6 && frame[0] < 1.6 + dt) {
+            const pairs = guest.world.getObjectsByProperty('name', 'New equipment')
+            check(pairs.length === 2 && pairs.every(p => p.visible), 'guest sees two sets of gear')
+          }
           if (level === 11 && !sawBooster && frame[115]) {
             const jets = guest.world.getObjectsByProperty('name', 'Booster exhaust')
             check(jets[1].visible, 'guest sees their own booster fire')
@@ -923,7 +962,7 @@ try {
       )
       check(sawRunaway && sawRejection && (pair || sawDeparture),
         'boss exit, rejected portal, automatic departure ' + [sawRunaway, sawRejection, sawDeparture])
-      if (game === solo) check(demonstrations.size === 3, 'all three introductions')
+      if (game === solo || pair) check(demonstrations.size === 3, 'all three introductions')
       check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
       check(game.result().symbols.includes('♫') && !/[a-z]/i.test(game.result().symbols), 'symbol score')
@@ -1079,6 +1118,14 @@ try {
     shot('high-route', fork)
     for (let i = 0; i < 330 && fork.status().includes('Shield'); i++) fork.update(dt, control(1))
     check(!fork.status().includes('Shield') && fork.pack()[1] === 6, 'shield absorbs one loss')
+    const pop = fork.world.getObjectByName('Bubble pop')
+    check(pop.visible, 'shield bursts on impact')
+    const contact = pop.position.clone()
+    for (let i = 0; i < 7; i++) fork.update(dt, control(1))
+    check(pop.visible && pop.position.equals(contact) && pop.children[0].scale.x > 1, 'pop spreads at impact')
+    shot('bubble-pop', fork)
+    for (let i = 0; i < 22; i++) fork.update(dt, control(1))
+    check(!pop.visible, 'bubble spray clears')
     // Jump from the same rest island using each world's inputs. The high
     // cloud gap cannot be crossed from its centre with a normal jump.
     for (const [seed, level] of [

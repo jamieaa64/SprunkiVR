@@ -4,6 +4,7 @@ import { gameCast, resources } from '../characters/resources'
 import { createCompanion } from '../characters'
 import { spring } from '../physics.mjs'
 import { portalX } from './hop-cage'
+import { demonstrate, lessonCamera, lessonSounds, lessonTime, portalTime, startX } from './hop-intro'
 import { gear, meetingLights } from './hop-gear'
 import { gateway, rescueParty, finishX } from './rescue'
 import { Cue, lifeFeedback, maxLives, recoilTime } from './hop-feedback'
@@ -85,7 +86,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
   let enteringAt = -1, leavingAt = -1
   const showingGear = () => arrival < 0 && route.biome >= 3 && route.biome <= 5 &&
     (route.act === 1 || practice?.level === level)
-  const arriving = () => enteringAt >= 0 && time - enteringAt < 1.18 + (showingGear() ? 3.12 : 0)
+  const arriving = () => enteringAt >= 0 && time - enteringAt < portalTime + (showingGear() ? lessonTime : 0)
   const leaving = () => leavingAt >= 0 ? T.MathUtils.smoothstep(time - leavingAt, 0, 0.88) :
     arrival < 0 ? rescue.departure(time) : 0
   let reunion: Generator<void> | undefined
@@ -398,6 +399,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       rescue.pose(0)
     }
     if (nextLevel) save()
+    land.noteGroup.visible = !(arriving() && showingGear())
     items.pose(time, boosts)
     land.animate(route, time, runners)
     land.scroll(cameraX)
@@ -435,6 +437,8 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       reunion = gather()
       warmup.schedule(reunion)
     }
+    // The first arc of notes crosses the runners during the close-up.
+    land.noteGroup.visible = !(arriving() && showingGear())
     const age = time - enteringAt
     entrance(time, true, enteringAt < 0 ? 0 : T.MathUtils.smoothstep(age, 0.08, 0.44) *
       (1 - T.MathUtils.smoothstep(age, 1.04, 1.44)))
@@ -458,6 +462,14 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
   function followE(p: Runner, clock: number, dt: number) {
     const rex = p.rex!
     const pos = shownRunner.addVectors(p.pos, p.lead.position)
+    if (arriving() && showingGear()) {
+      const age = time - enteringAt - portalTime
+      rex.root.position.set(T.MathUtils.lerp(startX(p.spawn), p.spawn,
+        T.MathUtils.smoothstep(age, 0.54, 1.8)) - 0.57, 0.02, pos.z - 0.23)
+      rex.root.rotation.y = 1.03
+      rex.animate(clock, age > 0.54 && age < 1.8 ? Math.sin(clock * 15) : 0)
+      return
+    }
     const first = footsteps.push(clock, pos)
     const target = footsteps.read(clock - 0.24)!.pos
     const dx = pos.x - target.x
@@ -489,39 +501,19 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     const transit = inside || out > 0
     const active = arrival < 0 && !ended && !rescue.freeing && !transit
     const flying = p.feedback.knocked() && clock - p.feedback.at >= 0.36
-    const demo = inside && showingGear() ? time - enteringAt - 1.18 : -1
+    const lesson = inside && showingGear()
+    const demo = lesson ? time - enteringAt - portalTime : -1
     const { model } = player
     if (demo >= 0) {
-      // Keep the demonstration on the starting island. The rendered jump
-      // never moves a collision body, collects notes or consumes a charge.
-      const ease = T.MathUtils.smoothstep
-      const reach = ease(demo, 0, 0.65)
-      const dip = Math.sin(Math.PI * ease(demo, 0.47, 0.98))
-      const cheer = Math.sin(Math.PI * ease(demo, 0.94, 1.45))
-      const jump = Math.max(0, demo - 1.45)
-      const boost = Math.max(0, demo - 1.93)
-      const first = jump * (4.8 - 5 * jump)
-      const rise = route.biome === 3 ? 1.15 + boost * (3.72 - 5.4 * boost) :
-        route.biome === 4 ? 1.15 - boost * 0.35 - Math.max(0, boost - 0.64) * 3 :
-          1.15 + boost * (0.84 - 2.3 * boost)
-      const lift = boost ? Math.max(0, rise) : first
-      const dash = route.biome === 5 ? ease(boost, 0, 0.43) * 0.88 : 0
-      player.pose(clock, Math.sin(demo * 12) * (1 - reach), cheer > 0 || lift > 0)
-      player.root.rotation.y = 0
-      player.shade.visible = true
-      model.visible = true
-      model.scale.setScalar(1)
-      model.position.set((0.58 * reach + dash) * (1 - ease(demo, 2.52, 3.12)) / width,
-        (lift + cheer * 0.18) / size, 0)
-      model.rotation.set(dip * 0.46, 0.55 * (1 - reach), -dip * 0.23 + cheer * 0.13)
-      player.shade.position.x += model.position.x * width
+      demonstrate(player, demo, route.biome, p.spawn)
       if (p.rex) p.rex.root.visible = true
       p.feedback.hide()
     }
-    p.gear(clock, active || demo >= 0 ? route.biome : -1, p.airUsed,
-      p.dash, p.facing, flying, active && protectedTeam(), active && p.safe > 0, p.diving, demo)
+    // The gear is already waiting on the platform as the portal opens.
+    p.gear(time, active || lesson ? route.biome : -1, p.airUsed, p.dash, p.facing, flying,
+      active && protectedTeam(), active && p.safe > 0, p.diving, lesson ? Math.max(0, demo) : -1, p.spawn)
     if (demo >= 0) return
-    const t = inside ? 1 - T.MathUtils.smoothstep(time - enteringAt, 0.4, 1.18) : out
+    const t = inside ? 1 - T.MathUtils.smoothstep(time - enteringAt, 0.4, portalTime) : out
     model.visible = t < 1
     model.scale.setScalar(1 - t * t)
     if (p.rex) p.rex.root.visible = t < 0.48
@@ -531,7 +523,9 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       player.pose(clock, stride, transit || clock - arrival < 1.15)
       player.root.rotation.y = transit ? 0 : yaw
       const gateX = arrival >= 0 ? (inside ? 0.48 : 9.52) : inside ? -1.24 : portalX
-      model.position.x = (gateX - p.pos.x) * t / width
+      const exitX = inside && showingGear() ? startX(p.spawn) : p.pos.x
+      model.position.x = (T.MathUtils.lerp(exitX, gateX, t) - p.pos.x) / width
+      player.shade.position.x += model.position.x * width
       model.position.y += (1.12 * t + Math.sin(Math.PI * t) * 0.97) / size
       model.rotation.set(0, 0, 0)
       if (transit) {
@@ -875,7 +869,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       if (key === 'left') p.left = true
       if (key === 'right') p.right = true
       if (key === 'dive' && !paused && route.biome === 4 && p.airUsed) p.diving = true
-      if (key === 'jump' && !p.feedback.knocked() && !paused) p.queued = 0.14
+      if (key === 'jump' && !p.feedback.knocked() && !paused && !(arriving() && showingGear())) p.queued = 0.14
     },
     release(i = 0) {
       runners[i].left = runners[i].right = false
@@ -951,6 +945,13 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
         const maxRise = l.base + distance * 0.36 - 2.4
         rise = T.MathUtils.lerp(Math.min(rise, maxRise), rise, T.MathUtils.smoothstep(away, 2.5, 7))
       }
+      if (!xr && arriving() && showingGear()) {
+        const view = lessonCamera(time - enteringAt - portalTime, route.biome, pair, aspect)
+        const cx = T.MathUtils.lerp(x, view.centre, view.focus)
+        const cy = T.MathUtils.lerp(rise + 1.58, view.height * 0.38, view.focus)
+        const z = T.MathUtils.lerp(distance, view.distance, view.focus)
+        return { eye: vec(cx, cy + z * 0.149 + 0.92 * (1 - view.focus), z), look: vec(cx, cy, 0), fov: 42 }
+      }
       return {
         eye: vec(x, rise + 2.5 + distance * 0.149, distance),
         look: vec(x, rise + 1.58, 0),
@@ -1002,18 +1003,17 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       if (paused || ended) return
       if (!pair) soloStep = dt
       time += dt
-      if (arriving() && time - enteringAt >= 1.18 && showingGear()) {
-        const age = time - enteringAt - 1.18
-        for (const beat of [0.88, 1.45, 1.93]) {
-          if (age >= beat && age - dt < beat) sound(beat === 1.93 ? 680 : 350, 1280, 0.19)
-        }
-        if (input.jump || guest?.jump || runners.some(p => p.queued > 0)) enteringAt = -1
-      }
       if (arriving()) {
+        const lesson = showingGear()
+        if (lesson) lessonSounds(time - enteringAt - portalTime, dt, route.biome, sound)
         for (const p of runners) {
-          // Keep short taps from the keyboard, touch and either seat until landing.
           const controls = p.seat ? guest : input
-          if (controls?.jump) p.queued = 0.14
+          // A portal buffers a tap for landing. A lesson must finish for
+          // both players, without turning a held button into a surprise jump.
+          if (lesson) {
+            p.queued = 0
+            p.keyHeld = !!controls?.jump
+          } else if (controls?.jump) p.queued = 0.14
           if ((controls?.x ?? 0) < 0.1) p.waitForRelease = false
         }
       } else if (arrival >= 0) {
