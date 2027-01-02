@@ -441,7 +441,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
         if (press(10)) view.reset()
       } else {
         motion.x = hop && arrowsX ? arrowsX : x
-        motion.z = z
+        motion.z = hop && arrowsY ? arrowsY : z
         motion.fire = blaster && down(2)
       }
       if (table) {

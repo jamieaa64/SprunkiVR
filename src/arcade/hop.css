@@ -70,6 +70,9 @@ body[data-game='hop'] #game-bar {
     align-items: flex-end;
     justify-content: flex-start;
   }
+  [data-game='hop'] #tools:has(#tool-dive) {
+    --pad: clamp(44px, min(16vw, 18dvh), 104px);
+  }
   [data-game='hop'] #tools button {
     width: var(--pad);
     height: var(--pad);

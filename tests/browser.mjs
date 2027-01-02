@@ -100,6 +100,8 @@ try {
   )
   assert.match(await page.getAttribute('#timer', 'aria-label'), /^Ready/)
 
+  const buttonX = async () => (await page.locator('#tray-names').boundingBox()).x
+  const initialX = await buttonX()
   const count = async (n) =>
     assert.match(await page.locator('#hint').innerText(), new RegExp(n ? '^' + n + ' / 7' : '^Drag'))
   const drag = async (x, y, toX, toY) => {
@@ -133,6 +135,7 @@ try {
     assert.ok(point, name + ' can be found on the ridge')
     await page.mouse.move(...point)
     await page.mouse.down()
+    assert.equal(await buttonX(), initialX, 'Stage controls moved when the hint changed')
     assert.match(await page.locator('#hint').innerText(), new RegExp('set ' + name + ' back'))
     await page.mouse.move(name === 'J' ? 1000 : name === 'E' ? 420 : 260, 90, { steps: 4 })
     await page.mouse.up()
@@ -273,6 +276,7 @@ try {
   )
   await aim(-0.345)
   await trigger(1)
+  await aim(-0.288) // small trigger wobble should still remove the performer
   await trigger(0)
   await count(0)
   // Move a tile past the stage and sweep it sideways before letting go.

@@ -552,6 +552,7 @@ function tail(root: T.Group, y: number, z: number, size: number) {
 
 function leg(root: T.Group, side: number, e: boolean) {
   const g = joint(root, side * 55, 215, 0)
+  g.name = side < 0 ? 'Left leg' : 'Right leg'
   const p = new Piece(),
     fabric = e ? '#ff63af' : '#383351'
   p.form(

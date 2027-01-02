@@ -213,3 +213,14 @@ export function moveRunner(route, p, x, dt, time) {
   if (landed) p.vy = 0
   return impact
 }
+
+// A fixed-height pass leaves the low floor and the upper catwalks safe.
+// The verified simulation and both views use the same clock and hit box.
+export const metroHeight = 1.77
+export const metroCycle = 10
+export const metroSpeed = 11
+export const metroX = time => 44 - metroSpeed * (time % metroCycle - 4)
+export function metroHit(time, x, feet) {
+  return x >= 3 && x < 37 && Math.abs(metroX(time) - x) < 1.22 &&
+    feet < metroHeight + 0.33 && feet + heroHeight > metroHeight - 0.33
+}

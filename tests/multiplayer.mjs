@@ -742,7 +742,7 @@ try {
   await status(guest, 'J [12]m')
   await host.keyboard.up('ArrowRight')
   await click(guest, 'tool-pause')
-  await host.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+  await host.waitForFunction(() => document.querySelector('#tool-pause').ariaLabel === 'Resume')
   await click(host, 'games')
   await click(host, 'cards')
   await click(host, 'pack-dino')

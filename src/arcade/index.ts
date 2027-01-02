@@ -303,6 +303,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         else if (mode === 'rail') railway!.railButton(el, id, title)
         else {
           el.textContent = label
+          if (mode === 'hop') {
+            const names: Record<string, string> = {
+              left: 'Left', right: 'Right', jump: 'Jump', dive: 'Dive', pause: label === '▶' ? 'Resume' : 'Pause',
+            }
+            if (names[id]) el.setAttribute('aria-label', names[id])
+          }
           if (price) {
             const small = document.createElement('small')
             small.textContent = price
@@ -391,6 +397,12 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
       e.preventDefault()
+    // A held W must not mask a later Space press. Use the same buffered
+    // action as a tap, including for quick presses between render frames.
+    if (mode === 'hop' && ['KeyW', 'ArrowUp', 'Space'].includes(e.code)) {
+      if (!e.repeat) game.action('jump')
+      return
+    }
     if (!e.repeat) game.railInput?.key(e.code, true)
     keys.add(e.code)
   })
@@ -425,7 +437,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     const { book, room } = parts
     // Jump selects its own music bank after resolving the current world.
     if (m === 'blaster' || m === 'rail')
-      base.band.arcadeMode(pack.cards, m === 'rail' ? 'Music' : book.current.sound)
+      base.band.arcadeMode(pack.cards)
     // Only these two games share the board controls. Rail runs its own room.
     if (room.live && (m === 'hop' || m === 'blaster')) {
       const first = room.role === 'host' ? who : who === 'E' ? 'J' : 'E'

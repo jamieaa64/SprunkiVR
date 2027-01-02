@@ -25,7 +25,12 @@ try {
   await page.addInitScript({
     content:
       questRuntime +
-      `    window.starts=[]
+      `    window.scenes=[]
+    window.__THREE_DEVTOOLS__ = new EventTarget()
+    window.__THREE_DEVTOOLS__.addEventListener('observe', e => {
+      if (e.detail.isScene) window.scenes.push(e.detail)
+    })
+    window.starts=[]
     const play=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       window.starts.push(this.buffer.duration)
@@ -172,6 +177,20 @@ try {
   await shot('heroes')
   await click('hero-J')
   await page.waitForSelector('#tool-right')
+  assert.equal(await page.locator('#tool-jump').textContent(), '↑')
+  assert.equal(await page.locator('#tool-jump').getAttribute('aria-label'), 'Jump')
+  await page.evaluate(() => {
+    window.runner = scenes.map(s => s.getObjectByName('Local movement')).find(Boolean).children[0]
+  })
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => runner.position.y > 0.4)
+  await page.waitForFunction(() => runner.position.y === 0)
+  await page.keyboard.down('d')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => runner.position.x > 0.4 && runner.position.y > 0.4)
+  await page.keyboard.up('w')
+  await page.keyboard.up('d')
+  await page.waitForFunction(() => runner.position.y === 0)
   await page.keyboard.down('a')
   await page.keyboard.down('d')
   await page.keyboard.down('a') // OS repeat must not steal priority.

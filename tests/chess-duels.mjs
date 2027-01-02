@@ -32,6 +32,9 @@ try {
       captives.update(1, false)
       const [left, right] = shelf.children
       if (!(left.position.x < -4 && right.position.x > 4)) throw Error('Wrong commander')
+      const rim = piece => new T.Color().fromBufferAttribute(
+        piece.children[0].children[0].geometry.attributes.color, 0).getHexString()
+      if (rim(left) !== '9959ff' || rim(right) !== 'ffb126') throw Error('Captured army changed colour')
       const night = !!left.getObjectByName('Phase 2 · Brud')
       if (night !== allowed || !!left.getObjectByName('brud-head') === allowed) throw Error('Wrong phase')
       game.undo(false)

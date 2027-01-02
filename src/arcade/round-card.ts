@@ -126,7 +126,7 @@ export function paintCard(canvas: HTMLCanvasElement, result: RoundResult) {
   c.fillText(title, 600, 380, 858)
   c.fillStyle = ink
   c.font = '600 57px Fredoka,sans-serif'
-  c.fillText(result.summary, 600, 508, 982)
+  c.fillText(result.symbols ?? result.summary, 600, 508, 982)
 
   for (const { id, text, x, y, w, h } of choices) {
     const primary = id === 'again'

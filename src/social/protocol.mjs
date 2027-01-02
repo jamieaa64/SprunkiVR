@@ -27,6 +27,7 @@ const controls = new Set([
   'left',
   'right',
   'jump',
+  'dive',
   'pause',
   'chord',
   'boots',
@@ -181,19 +182,23 @@ function bucket(rate, capacity) {
     return left >= 0
   }
 }
-export function receiver(sender, clock = () => performance.now()) {
+export function receiver(sender, clock = () => performance.now(), report = (reason) => {}) {
   const packets = bucket(185, 300),
     bytes = bucket(256 * 1024, 448 * 1024),
     actions = bucket(18, 32)
   let recent = [],
     closed = false
+  function reject(reason) {
+    closed = true
+    report(reason)
+    return null
+  }
   return (raw) => {
     if (closed) return null
     const now = clock()
-    if (typeof raw !== 'string' || raw.length > maxPacket || !packets(now) || !bytes(now, raw.length)) {
-      closed = true
-      return null
-    }
+    if (typeof raw !== 'string' || raw.length > maxPacket) return reject('Invalid packet')
+    if (!packets(now)) return reject('Packet rate limit')
+    if (!bytes(now, raw.length)) return reject('Data rate limit')
     let m
     try {
       m = JSON.parse(raw)
@@ -202,17 +207,13 @@ export function receiver(sender, clock = () => performance.now()) {
       recent = recent.filter((t) => now - t < 10000)
       recent.push(now)
       if (recent.length < 3) return undefined
-      closed = true
-      return null
+      return reject('Invalid messages')
     }
     const motion =
       (m.type === 'rail' && m.kind !== 'action' && m.kind !== 'hallAction' && m.kind !== 'travel' && m.kind !== 'jump') ||
       m.type === 'walkers' ||
       m.type === 'motion'
-    if (!motion && !actions(now)) {
-      closed = true
-      return null
-    }
+    if (!motion && !actions(now)) return reject('Action rate limit')
     return m
   }
 }

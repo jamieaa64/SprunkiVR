@@ -2,9 +2,9 @@
 
 ## Wi-Fi
 
-To play online, open [SprunkiVR](https://sprunkivr.org/) directly in Quest Browser and choose **Enter VR**.
+To play online, open [SprunkiVR](https://sprunkivr.org/) directly in Quest Browser and choose **VR**.
 
-To try a local build, connect the computer and headset to the same trusted network. After [installing the dependencies](development.md#start-a-development-server), run `npm run quest`. Open the HTTPS address it prints in Quest Browser. For live edits use `npm run local` instead. If you start from the tablet’s HTTP page, **Enter VR** links to the HTTPS server. That server must already be running.
+To try a local build, connect the computer and headset to the same trusted network. After [installing the dependencies](development.md#start-a-development-server), run `npm run quest`. Open the HTTPS address it prints in Quest Browser. For live edits use `npm run local` instead. If you start from the tablet’s HTTP page, **VR** links to the HTTPS server. That server must already be running.
 
 [Meta’s local WebXR guide](https://developers.meta.com/vr/documentation/web/webxr-first-steps/) describes local certificates and USB forwarding. The Quest and live editing commands use OpenSSL to create a self-signed certificate for the computer’s private IPv4 address. A warning is expected. Check the exact address and the printed SHA-256 fingerprint where available. Only proceed for your own verified development server. The key stays out of the repository and build. The certificate expires after two days. Restart the server to generate a new one. If the headset blocks it, use USB or a trusted HTTPS host.
 
@@ -28,7 +28,7 @@ The initial elevated view adapts to your headset height. The left stick moves ac
 
 ## Mac emulator
 
-Run `npm run dev` and open [the controller simulator](http://127.0.0.1:5173/?quest=controllers) or [the hand simulator](http://127.0.0.1:5173/?quest=hands). Choose **Enter VR**. Move and drag the mouse to operate the right hand or trigger. Switch input modes with the top button. Use **Exit VR** or Escape to leave. The simulator uses [Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) and is excluded from production builds. It checks interaction logic and appearance. Fit, hand tracking, audio and frame rate still need a physical headset check.
+Run `npm run dev` and open [the controller simulator](http://127.0.0.1:5173/?quest=controllers) or [the hand simulator](http://127.0.0.1:5173/?quest=hands). Choose **VR**. Move and drag the mouse to operate the right hand or trigger. Switch input modes with the top button. Use **Exit VR** or Escape to leave. The simulator uses [Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) and is excluded from production builds. It checks interaction logic and appearance. Fit, hand tracking, audio and frame rate still need a physical headset check.
 
 ## USB alternative
 
@@ -37,5 +37,5 @@ Run `npm run dev` and open [the controller simulator](http://127.0.0.1:5173/?que
 1. Start `npm run dev` on the Mac.
 2. In another terminal, run `adb devices` and verify only the intended headset is connected and authorised.
 3. Run `adb reverse tcp:5173 tcp:5173`.
-4. Open [localhost on the headset](http://localhost:5173/) in Quest Browser and choose **Enter VR**.
+4. Open [localhost on the headset](http://localhost:5173/) in Quest Browser and choose **VR**.
 5. When finished run `adb reverse --remove tcp:5173`.

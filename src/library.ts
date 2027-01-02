@@ -1058,7 +1058,7 @@ export function library(
     if (settings === 'options' && !renderer.xr.isPresenting) {
       const vr = document.createElement('button')
       vr.id = 'settings-vr'
-      vr.textContent = 'Enter VR'
+      vr.textContent = 'VR'
       vr.onclick = () => byId('vr').click()
       shelf.append(output, vr)
       if (focus === vr.id) vr.focus()

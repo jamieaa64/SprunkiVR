@@ -18,6 +18,7 @@ test('the two-player protocol accepts controls only from their assigned side', (
   for (const previous of [
     { type: 'arcade', kind: 'input', data: [-1, 0.35, 1, 0] },
     { type: 'arcade', kind: 'action', data: 'jump' },
+    { type: 'arcade', kind: 'action', data: 'dive' },
     { type: 'arcade', kind: 'point', data: [0, 2, 4, 0, 0, -1, 1] },
     { type: 'arcade', kind: 'up', data: 0 },
   ]) {
@@ -97,7 +98,8 @@ test('no chat, unknown fields, invalid values or unbounded stage data', () => {
 })
 test('bad packets are dropped and a repeat offence or excessive traffic closes only that connection', () => {
   let now = 0
-  const next = () => receiver('guest', () => now)
+  const errors = []
+  const next = () => receiver('guest', () => now, message => errors.push(message))
   const read = next()
   const valid = JSON.stringify({ type: 'ready' })
   assert.equal(read('invalid'), undefined)
@@ -121,6 +123,8 @@ test('bad packets are dropped and a repeat offence or excessive traffic closes o
   const burst = next()
   for (let i = 0; i < 300; i++) assert.ok(burst(aim))
   assert.equal(burst(aim), null)
+  assert.deepEqual(errors, ['Invalid messages', 'Invalid packet', 'Invalid packet',
+    'Action rate limit', 'Packet rate limit'])
   assert.ok(next()(valid))
 })
 

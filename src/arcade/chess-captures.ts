@@ -7,7 +7,9 @@ import { cast, place } from './chess-set'
 // The capturing side owns the shelf. Reconcile from move history so undo,
 // en passant, promoted pieces and rematches all use the same bookkeeping.
 export function capturedPieces(world: Group, phaseAllowed: boolean) {
-  function make(name: string, white: boolean) {
+  function make(name: string, whiteShelf: boolean) {
+    // The shelf belongs to the captor, but the base stays with the captured army.
+    const white = !whiteShelf
     const root = group(world)
     const base = group(root)
     disk(base, white ? '#ffb126' : '#9959ff', 0, 0, 0, 0.343, 0.105)
@@ -16,7 +18,7 @@ export function capturedPieces(world: Group, phaseAllowed: boolean) {
     const rig = createSprunki(name, phaseAllowed ? 2 : 1)
     rig.root.position.y = 0.1
     root.add(rig.root)
-    return { root, rig, name, white, index: 0, arrival: -1, source: root.position.clone() }
+    return { root, rig, name, whiteShelf, index: 0, arrival: -1, source: root.position.clone() }
   }
   const pool: ReturnType<typeof make>[] = []
   return {
@@ -24,10 +26,10 @@ export function capturedPieces(world: Group, phaseAllowed: boolean) {
       for (const p of pool) p.root.visible = false
       const count = { w: 0, b: 0 }
       for (const move of moves) {
-        const name = cast[move.captured!], white = move.color === 'w'
-        let p = pool.find(a => !a.root.visible && a.name === name && a.white === white)
+        const name = cast[move.captured!], whiteShelf = move.color === 'w'
+        let p = pool.find(a => !a.root.visible && a.name === name && a.whiteShelf === whiteShelf)
         if (!p) {
-          p = make(name, white)
+          p = make(name, whiteShelf)
           pool.push(p)
         }
         p.root.visible = true
@@ -39,15 +41,15 @@ export function capturedPieces(world: Group, phaseAllowed: boolean) {
       }
     },
     update(t: number, portrait: boolean) {
-      for (const { root, rig, index, white, arrival, source } of pool) {
+      for (const { root, rig, index, whiteShelf, arrival, source } of pool) {
         if (!root.visible) continue
-        const s = white ? 1 : -1
+        const s = whiteShelf ? 1 : -1
         const lane = 5.02 + index % 3 * 0.63, row = Math.floor(index / 3) * 0.68
         const u = Math.min(1, (t - arrival) / 0.62)
         root.position.set((portrait ? row : -lane) * s, 0.28, (portrait ? lane : -row) * s)
         root.position.lerp(source, (1 - u) ** 2)
         root.position.y += 1.62 * Math.sin(Math.PI * u) + (1 - u) * 0.65
-        root.rotation.y = (portrait ? white ? Math.PI : 0 : s * 1.08) + 0.12 * Math.sin(t + index)
+        root.rotation.y = (portrait ? whiteShelf ? Math.PI : 0 : s * 1.08) + 0.12 * Math.sin(t + index)
         root.scale.setScalar(0.84 * (1 - (1 - u) ** 3))
         rig.animate(t + index, 0.09 + 0.06 * Math.sin(t * 2 + index))
       }

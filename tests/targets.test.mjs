@@ -49,7 +49,7 @@ test('standalone music banks match the playable cast and phases', () => {
     all: [19, 20],
     vanilla: [19, 20],
     blaster: [19, 19],
-    hop: [0, 20],
+    hop: [19, 19],
     rail: [19, 0],
   }
   for (const id of Object.keys(targets)) {

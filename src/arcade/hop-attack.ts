@@ -1,9 +1,9 @@
 import * as T from 'three'
+import { captureBeat } from './hop-cage'
 import { dayFigure } from '../characters/day'
 import { ball, bake, group, vec, type Parts } from './common'
 
 export const chargeTime = 3.45
-const change = 2.14
 // Let every rescued friend take a turn. A player who missed every patrol
 // still gets help and can finish, without being credited with extra rescues.
 export function bossAttack(world: T.Group, pack: Parts['pack']) {
@@ -53,10 +53,10 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
   }
   bake(stars)
   const from = vec(37, 1.62, 0.35)
-  function dive(root: T.Group, start: T.Vector3, age: number, i: number, count: number, x: number) {
+  function dive(root: T.Group, start: T.Vector3, age: number, i: number, count: number, x: number, capture = false) {
     const delay = (i / Math.max(1, count - 1)) * 0.94
     const u = T.MathUtils.smoothstep(age - delay, 0, 1)
-    const out = T.MathUtils.smoothstep(age - delay, 1, 2.12)
+    const out = capture ? 0 : T.MathUtils.smoothstep(age - delay, 1, 2.12)
     const travel = u - out
     root.position.copy(start)
     root.position.x += (x - start.x) * travel
@@ -75,7 +75,7 @@ export function bossAttack(world: T.Group, pack: Parts['pack']) {
       // top-hatted disguise when the player chose other packs.
       black.visible = main && pack.key !== 'sprunki'
       if (black.visible && !black.children.length) black.add(dayFigure('black').root)
-      shell.visible = health > 0 && age < change + 0.58
+      shell.visible = health > 0 && age < captureBeat + 0.58
       if (shell.visible) {
         const t = Math.max(0, age)
         shell.position.set(x, 2.48, 0)

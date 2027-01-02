@@ -190,7 +190,7 @@ export class Band {
   private battle = false
   private restoreBank?: { dino: boolean; night: boolean; sound: string }
   private lineup?: ArcadeCards
-  arcadeMode(cards: ArcadeCards, sound: string) {
+  arcadeMode(cards: ArcadeCards) {
     if (this.battle) return
     this.restoreBank = { dino: this.dino, night: this.night, sound: this.sound }
     this.sync([])
@@ -199,7 +199,7 @@ export class Band {
     this.lineup = cards
     this.switchDinosaurs(
       cards.every((c) => c.pack === 'dino'),
-      sound,
+      'Music',
     )
     this.battle = true
   }

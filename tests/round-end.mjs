@@ -52,6 +52,9 @@ try {
   // Act 1 now starts with a solid crate. Jump early on each life to
   // land on the crate, then walk into the patrol instead of bouncing on it.
   for (let hearts = 10; hearts > 0; hearts--) {
+    // The winged return also passes through 1 m, while input is suspended.
+    if (hearts < 10) await page.waitForFunction(() =>
+      document.querySelector('#score').textContent.includes(' 0 / 43 m'), undefined, { timeout: 5000 })
     await page.waitForFunction(
       (lives) => {
         const score = document.querySelector('#score').textContent

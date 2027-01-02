@@ -241,15 +241,15 @@ try {
       }
       const sent = performance.now()
       await click(guest, 'tool-pause')
-      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').ariaLabel === 'Resume')
       console.log('Pause on both screens (ms)', Math.round(performance.now() - sent))
       assert.equal(await host.innerText('#score'), await guest.innerText('#score'))
       await click(host, 'tool-pause')
-      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Pause')
+      for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').ariaLabel === 'Pause')
     }
   }
   await click(guest, 'tool-pause')
-  for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').textContent === 'Resume')
+  for (const p of pages) await p.waitForFunction(() => document.querySelector('#tool-pause').ariaLabel === 'Resume')
   assert.equal(await host.innerText('#score'), await guest.innerText('#score'))
   if (recovery) {
     const { recoverRooms } = await import('./room-recovery.mjs')

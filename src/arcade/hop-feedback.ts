@@ -2,8 +2,8 @@ import * as T from 'three'
 import { clamp, group, type hero, type Parts } from './common'
 
 export const maxLives = 10
-export const recoilTime = 0.84
-// These numeric cues also travel in the host's validated Sprunki Jump frame.
+export const recoilTime = 1.54
+// Keep the numeric cue values stable in board snapshots.
 export enum Cue {
   None,
   KnockLeft,
@@ -12,6 +12,8 @@ export enum Cue {
   Heal,
   Flag,
   HealTwo,
+  Fall,
+  ShieldFall,
 }
 
 function isCheckpoint(cue: Cue) {
@@ -143,7 +145,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     at = start
   }
   function knocked() {
-    return cue === Cue.KnockLeft || cue === Cue.KnockRight
+    return cue === Cue.KnockLeft || cue === Cue.KnockRight || cue === Cue.Fall || cue === Cue.ShieldFall
   }
   function pose(
     time: number,
@@ -153,25 +155,26 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
     finished: boolean,
     showLives: boolean,
     offset: T.Vector3,
+    glider: boolean,
   ) {
     const age = time - at
     const hurt = knocked()
     const gain = isCheckpoint(cue)
     const recent = cue !== Cue.None && age < 1.65
-    const sad = !finished && lives < maxLives && !(gain && recent)
+    const sad = !finished && lives < maxLives / 2 && !(gain && recent)
     const flinch = hurt ? Math.max(0, 1 - age / 0.5) : 0
     const dir = cue === Cue.KnockLeft ? -1 : 1
     const progress = hurt ? clamp(age / recoilTime, 0, 1) : 0
-    const jump = Math.min(1, progress / 0.7)
+    const jump = Math.min(1, progress / 0.27)
     const lift = 4 * jump * (1 - jump)
-    const dx = hurt ? dir * 0.55 * (1 - (1 - jump) ** 2) : 0
+    const dx = hurt ? dir * 0.42 * jump * (1 - T.MathUtils.smoothstep(progress, 0.26, 0.55)) : 0
     const dy = lift * 0.48
     player.pose(time, hurt ? 0 : stride, wave || (gain && age < 0.65), sad, flinch)
     // Recoil moves the rig, never the collision body or the viewer's camera.
     const { model, root, shade } = player
     model.position.x = dx / root.scale.x
     model.position.y += dy / root.scale.y
-    model.rotation.z = hurt ? -dir * (0.32 * lift + 0.1 * Math.sin(progress * 12)) : 0
+    model.rotation.z = -dir * 1.35 * jump * (1 - T.MathUtils.smoothstep(progress, 0.31, 0.65))
     model.rotation.x = sad ? 0.05 + 0.09 * (1 - lives / maxLives) : 0
     shade.position.x += dx
     fx.visible = !finished && (recent || lives < maxLives)
@@ -185,13 +188,13 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
       burst.scale.setScalar(0.35 * Math.sin(Math.PI * Math.sqrt(age / 0.28)))
       burst.rotation.z = dir * age * 2
     }
-    const change = cue === Cue.HealTwo ? 2 : cue === Cue.Heal ? 1 : cue === Cue.Flag ? 0 : -1
+    const change = cue === Cue.HealTwo ? 2 : cue === Cue.Heal ? 1 : cue === Cue.Flag || cue === Cue.ShieldFall ? 0 : -1
     const pop = recent ? Math.sin(Math.PI * Math.min(1, age / 0.35)) : 0
     showCount(
       lives,
       recent ? change : 0,
       recent ? 0.54 + 0.1 * pop : 0.39,
-      recent ? 1.73 + 0.08 * pop : 1.43,
+      (recent ? 1.73 + 0.08 * pop : 1.43) + (glider ? 0.52 : 0),
       showLives,
     )
     for (const [i, s] of sparks.entries()) {
@@ -215,6 +218,7 @@ export function lifeFeedback(world: T.Group, player: ReturnType<typeof hero>, so
   }
   return {
     react,
+    hide() { fx.visible = false },
     knocked,
     pose,
     get cue() {

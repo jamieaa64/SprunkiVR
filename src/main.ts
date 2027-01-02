@@ -698,9 +698,12 @@ async function start() {
       return
     }
     if (drag.id !== id) return
+    // Measure from the press, never add up jitter. Allow trigger squeeze
+    // and thumbstick drift, but latch a deliberate drag even on a quick flick.
+    const angle = typeof id !== 'number' ? 0.078 : id === padPointer ? 0.048 : 0.028
     drag.moved ||=
-      drag.direction.angleTo(ray.direction) > (typeof id === 'number' ? 0.009 : 0.045) ||
-      drag.origin.distanceToSquared(ray.origin) > 0.025 ** 2
+      drag.direction.angleTo(ray.direction) > angle ||
+      drag.origin.distanceToSquared(ray.origin) > 0.065 ** 2
     if (!drag.moved) return
     if (drag.player >= players.length) {
       walkers.move(
@@ -947,7 +950,7 @@ async function start() {
       secure.port = '4443'
       show(
         'Open the Quest page',
-        'Immersive VR needs HTTPS. With the Quest server running on the Mac, follow this link in Quest Browser. Then choose Enter VR again.',
+        'Immersive VR needs HTTPS. With the Quest server running on the Mac, follow this link in Quest Browser. Then choose VR again.',
       )
       const link = document.createElement('a')
       link.href = secure.href
@@ -984,13 +987,13 @@ async function start() {
         'Play on Quest 3',
         window.isSecureContext
           ? 'This browser did not report immersive VR support. On Quest, open this page directly in Quest Browser and check the site’s VR permissions. You can also use USB port forwarding to play through localhost.'
-          : 'Open this game in Quest Browser using HTTPS or a forwarded localhost port. Then choose Enter VR.',
+          : 'Open this game in Quest Browser using HTTPS or a forwarded localhost port. Then choose VR.',
       )
     band.unlock()
     try {
       await world.enter()
     } catch {
-      show('VR didn’t start', 'Check the browser’s VR permission and try Enter VR again.')
+      show('VR didn’t start', 'Check the browser’s VR permission and try VR again.')
     }
   }
   element('help').onclick = () => {

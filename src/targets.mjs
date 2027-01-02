@@ -93,12 +93,12 @@ export const targets = /** @type {const} */ ({
     subtitle: 'Platformer • 14 acts',
     players: heroes,
     covers: ['hop', ...heroes],
-    music: { night: true, boss: true },
+    music: { day: true, night: true },
     pack: 'equipped',
     guide: describe && {
       kind: 'Platformer',
       intro:
-        'Listen for nearby performers and jump on their heads to rescue them. They follow you quietly to the portal.',
+        'Jump on performers to rescue them and build a backing track. Break the cage to hear them celebrate.',
       detail:
         'Requires Phase 2 permission. In a room both runners must finish. Solo runs save at blue flags. Take the high path for a shield.',
       source: 'arcade/hop.ts',
@@ -169,7 +169,7 @@ export const targets = /** @type {const} */ ({
 })
 
 // Derive both takes from the same catalogue and URL rules as the player.
-// Hop plays night patrols and the boss. Blaster alternates the regular cast.
+// Jump and Blaster use both phases of the regular cast.
 export function recordings(id) {
   const { music } = targets[id]
   if (!music) return []

@@ -44,7 +44,8 @@ export function link(scene: Scene, events: {
     state = 'idle'
     approved = ''
     code = peer = ''
-    error = reason
+    const detail = live && reason && old?.diagnostics()
+    error = detail ? reason + ' · ' + detail : reason
     // A leave can originate in a verified tick. Dispose after its frame unwinds.
     if (old) queueMicrotask(() => old.close())
     if (live) events.ended()
@@ -57,7 +58,8 @@ export function link(scene: Scene, events: {
     error = ''
     state = invite ? 'waiting' : 'busy'
     events.change()
-    const read = receiver(invite ? 'host' : 'guest')
+    let rejection = ''
+    const read = receiver(invite ? 'host' : 'guest', undefined, reason => { rejection = reason })
     const ended = (why: string) => { if (v === version) leave(why) }
     timer = window.setTimeout(() => ended('Connection timed out'), 45000)
     try {
@@ -93,7 +95,7 @@ export function link(scene: Scene, events: {
         receive(raw) {
           if (v !== version || state !== 'connected') return
           const m = read(raw)
-          if (m === null) return leave('Invalid or excessive game data')
+          if (m === null) return leave(rejection)
           if (m?.type === 'leave') leave('Other player left')
           else if (m) events.receive(m)
         },
