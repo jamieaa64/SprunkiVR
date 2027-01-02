@@ -26,6 +26,8 @@ For a room code, open **Join Server** with the controller to use the on-screen k
 
 You can switch to touch, mouse or keyboard at any time. Release the sticks and buttons before switching back. A Steam controller can use the same layout if Chrome reports it as a standard gamepad. A mouse and keyboard mapping uses those controls instead. The game uses one standard controller per browser. Use touch or keyboard for browser permission prompts, fullscreen if required, and free-text searches. VR hand and headset tracking still need a headset.
 
+When walking in Rail or inside a City building, the last direction you press on each axis wins. Hold **A**, press **D** to turn right, then release **D** to move left again. The same works with **W/S** and the arrow keys, including Steam Input’s keyboard layout.
+
 ## Steam Deck in Chrome
 
 Open the mint controller beside the speaker in Games, or press **F1**. Choose the layout that matches Steam Input for Chrome. The browser remembers your choice. If Chrome names the Steam Deck explicitly, the guide can show the handheld automatically. A generic gamepad or ordinary keyboard and mouse input cannot identify the device.

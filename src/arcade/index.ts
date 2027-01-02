@@ -2,6 +2,7 @@ import { keyboardCode } from '../deck-input'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
+import { movementKeys } from './movement-keys'
 import { roundEnd } from './round-end'
 import type { simon } from './simon'
 import type { blasterBoard } from './blaster-menu'
@@ -368,6 +369,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     motion?.reset()
     gripping = false
     faceButtons.clear()
+    movement.clear()
     game?.panel?.release()
     zoom?.cancel()
     stick.reset()
@@ -401,6 +403,14 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     pickingGear = false
     table.visible = ui.visible = false
   }
+  const walking = () => game?.railInput?.walking || (mode === 'city' && buttons.has('roomTurn'))
+  const movement = movementKeys((axis, code) => {
+    if (!walking() || end.active || document.querySelector('dialog[open]') ||
+        document.body.classList.contains('picking')) return false
+    // Leave the Steam D-pad available for choosing a route at a fork.
+    return !(axis === 'x' && code.startsWith('Arrow') && document.body.classList.contains('deck-mode') &&
+      buttons.has('tunnel') && buttons.has('village'))
+  })
   window.addEventListener('blur', resetInput)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) resetInput()
@@ -720,6 +730,11 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       jump: keys.has('Space') || !!held('KeyW', 'ArrowUp') || trigger,
       fire: keys.has('Space') || trigger || desktop.fire,
     }
+    if (walking()) {
+      // A held direction takes priority over any residual stick movement.
+      if (movement.x) input.x = movement.x
+      if (movement.z) input.z = movement.z
+    } else movement.clear()
     game.update(Math.min(0.05, dt), input)
     if (mode === 'rail') {
       if (title.textContent !== game.title) title.textContent = game.title
