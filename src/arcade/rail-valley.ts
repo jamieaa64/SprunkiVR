@@ -1,3 +1,4 @@
+import { tread, capWidth } from './rail-dimensions.mjs'
 import { margin } from './rail-sight.mjs'
 import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
@@ -161,8 +162,8 @@ export function track(g: T.Group, start: number, offset: number, route: number, 
     box(g, '#8e8391', offset, -0.34, -10, 2.34, 0.19, 20.02)
     for (let i = 0; i < 20; i++) box(g, '#77574c', offset, -0.224, -i - 0.5, 1.73, 0.08, 0.21)
     for (const s of [-1, 1]) {
-      box(g, '#404456', offset + s * 0.54, -0.17, -10, 0.093, 0.096, 20.02)
-      box(g, '#d0dbe4', offset + s * 0.54, -0.113, -10, 0.11, 0.027, 20.02)
+      box(g, '#404456', offset + s * tread, -0.17, -10, capWidth * .8, 0.096, 20.02)
+      box(g, '#d0dbe4', offset + s * tread, -0.113, -10, capWidth, 0.027, 20.02)
     }
     return
   }
@@ -181,8 +182,8 @@ export function track(g: T.Group, start: number, offset: number, route: number, 
     }
     for (const s of [-1, 1]) {
       if (moving && s === -route) continue
-      box(part, '#404456', s * 0.54, -0.17, 0, 0.093, 0.096, length)
-      box(part, '#d0dbe4', s * 0.54, -0.113, 0, 0.11, 0.027, length)
+      box(part, '#404456', s * tread, -0.17, 0, capWidth * .8, 0.096, length)
+      box(part, '#d0dbe4', s * tread, -0.113, 0, capWidth, 0.027, length)
     }
   }
 }
@@ -430,10 +431,12 @@ export function* valley(world: T.Group) {
     }
     for (const { variant, start, g, split: branch, scenery } of sections) {
       g.position.z = distance - start
-      g.visible = Math.abs(g.position.z - 10) < (low ? 312 : 436)
+      // Only exterior cameras can pull back beyond the rear coach.
+      const reach = (low ? 220 : 340) + (cutaway ? 96 : 36)
+      g.visible = Math.abs(g.position.z - 10) < reach
       if (!refresh) continue
       const forked = !!branch && split
-      const close = Math.abs(slice - start / 20) <= (low ? 5 : 7)
+      const close = Math.abs(slice - start / 20) <= (low || !cutaway ? 5 : 7)
       if (close && !forked) {
         const track = tracks[start < slice * 20 ? 0 : 1]
         track.setMatrixAt(track.count++, bed.makeTranslation(0, 0, -start))

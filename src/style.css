@@ -1539,5 +1539,5 @@ body[data-game='dino'] #names.full .name {
 
 #choices.heroes:has(#rail-route) { grid-template-rows: auto 1fr auto }
 #choices.heroes:has(#rail-route) img { max-height: 23cqw }
-#choices.heroes #rail-route { grid-column: 1 / -1; padding: 1.4cqw; background: #fffdf5 }
-#choices.heroes #rail-route[aria-pressed=true] { background: #84edbf }
+#choices.heroes :is(#rail-route,#rail-editor) { padding: 1.4cqw; background: #fffdf5 }
+#choices.heroes #rail-editor, #choices.heroes #rail-route[aria-pressed=true] { background: #84edbf }

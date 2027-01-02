@@ -1,0 +1,105 @@
+import { preview } from 'vite'
+import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { project } from '../src/arcade/rail-atlas.mjs'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const p = await browser.newPage({ viewport: { width: 1180, height: 790 }, hasTouch: true })
+  const errors = []
+  p.on('pageerror', error => { errors.push(error.message); console.error(error) })
+  p.setDefaultTimeout(12000)
+  const shot = async name => {
+    if (process.env.ARCADE_PREVIEW) await p.screenshot({ path: process.env.ARCADE_PREVIEW + '/atlas-' + name + '.png' })
+  }
+  await p.goto(server.resolvedUrls.local[0])
+  const enter = async () => {
+    if (await p.isVisible('#other')) await p.tap('#other')
+    await p.tap('#rail')
+    await p.tap('#rail-editor')
+    await p.waitForSelector('#atlas-plan circle')
+  }
+  await enter()
+  await shot('editor')
+  assert.equal(await p.locator('#atlas-lines option').count(), 8)
+  const set = async (key, text) => {
+    await p.fill('#atlas-' + key, text)
+    await p.locator('#atlas-' + key).blur()
+  }
+  await p.selectOption('#atlas-mode', { label: 'Budget' })
+  await p.click('#atlas-split')
+  await set('station', 'Hill Top')
+  await set('up', '10')
+  await p.selectOption('#atlas-left', 'beach')
+  await p.selectOption('#atlas-structure', 'bridge')
+  assert.match(await p.innerText('#atlas-cash'), /left/)
+  await set('up', '100')
+  assert.match(await p.innerText('#atlas-notice'), /slope/)
+  assert.equal(await p.inputValue('#atlas-up'), '10')
+  await p.click('#atlas-draw')
+  await p.click('#atlas-minus')
+  const bounds = await p.locator('#atlas-plan').boundingBox()
+  await p.touchscreen.tap(bounds.x + bounds.width * .93, bounds.y + bounds.height * .33)
+  assert.equal(await p.innerText('#atlas-number'), 'Point 4 / 4')
+  await p.click('#atlas-undo')
+  await p.click('#atlas-river')
+  for (const f of [.18, .73]) await p.touchscreen.tap(bounds.x + bounds.width * .65, bounds.y + bounds.height * f)
+  assert.equal(await p.locator('#atlas-plan [data-channel]').count(), 2)
+  await p.click('#atlas-move')
+  const download = p.waitForEvent('download')
+  await p.click('#atlas-save')
+  const local = await (await download).path()
+  const saved = project(await readFile(local, 'utf8'))
+  assert.equal(saved.atlas.rivers[0].length, 2)
+  assert.equal(saved.atlas.mode, 'budget')
+  assert.equal(saved.nodes[2].station, 'Hill Top')
+  assert.equal(saved.tracks[1].structure, 'bridge')
+  await p.click('#atlas-standard')
+  const chooser = p.waitForEvent('filechooser')
+  await p.click('#atlas-load')
+  await (await chooser).setFiles(local)
+  await p.waitForFunction(() => document.querySelector('#atlas-number').textContent === 'Point 1 / 3')
+  await p.click('#atlas-next')
+  assert.equal(await p.inputValue('#atlas-station'), 'Hill Top')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.waitForTimeout(200)
+  await shot('phone')
+  assert.ok(await p.locator('#rail-atlas').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await p.tap('#atlas-play')
+  await p.tap('#hero-J')
+  await p.waitForSelector('#rail-hud')
+  assert.match(await p.innerText('#game-bar'), /Hill Top/)
+  await p.keyboard.press('r')
+  await p.waitForSelector('#rail-hud[data-pilot=true]')
+  await p.tap('#games')
+  await p.setViewportSize({ width: 1180, height: 790 })
+  for (const [line, name] of [['2', 'Foxglove'], ['5', 'Neon Square'], ['6', 'Museum'], ['3', 'Salt Marsh']]) {
+    await enter()
+    if (line === '2') {
+      assert.equal(await p.inputValue('#atlas-station'), 'Hill Top')
+      assert.equal(await p.inputValue('#atlas-mode'), 'Budget')
+      await p.click('#atlas-standard')
+    }
+    await p.selectOption('#atlas-lines', line)
+    await p.tap('#atlas-play')
+    await p.tap('#hero-J')
+    await p.waitForSelector('#rail-hud')
+    assert.match(await p.innerText('#game-bar'), new RegExp(name))
+    await p.waitForTimeout(450)
+    await shot('line-' + line)
+    await p.tap('#tool-drive')
+    await p.waitForSelector('#rail-hud[data-mode=drive]')
+    await p.keyboard.press('r')
+    await p.waitForSelector('#rail-hud[data-pilot=true]')
+    await p.waitForTimeout(400)
+    await shot('driver-' + line)
+    await p.tap('#games')
+  }
+  assert.deepEqual(errors, [])
+  console.log('Rail editor, budget, JSON round trip, mobile layout, four standard services and Auto passed')
+} finally {
+  await browser.close()
+  await server.close()
+}

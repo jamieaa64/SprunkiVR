@@ -1,3 +1,4 @@
+import { breadth, banks, pairedSeats } from './rail-dimensions.mjs'
 import { rearPair } from './rail-jobs.mjs'
 import { bayFacing } from './rail-fittings'
 import { attention } from './rail-attention.mjs'
@@ -299,7 +300,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const side = seat % 2 ? 1 : -1
       const sit = T.MathUtils.smoothstep(t, 0.83, 1)
       const stride = t > 0 && t < 1 ? Math.sin(time * (dash ? 24 : 12)) : 0
-      const x = (2.22 + seat % 2 * 0.82) * Math.max(0, 1 - t / 0.52) + sit * side * 0.59
+      const x = (2.22 + seat % 2 * 0.82) * Math.max(0, 1 - t / 0.52) + sit * side * (pairedSeats(run.style) ? banks[0] : .59)
       const z = (seat < 2 ? 1.59 : 2.94) * T.MathUtils.smoothstep(t, 0.48, 0.85) +
         (leaving ? -1 : 1) * (0.85 + Math.floor(seat / 2) * 0.85) * clamp(1 - t * 4, 0, 1)
       const parent = t === 1 ? train[coach] : world
@@ -353,6 +354,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const saloon = pair === 2 && trip.line === distanceLine && rearPair(style)
       const coach = saloon ? 4 : locomotive ? Math.max(1, pair) : pair
       const extra = locomotive && pair === 0
+      const cushion = pairedSeats(style) ? banks[0] : .54
       const role = (groupId - party + 3) % 3
       if (detached) {
         // While an unattended train passes, keep its seated party attached
@@ -363,7 +365,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         const parent = riding ? train[coach] : world
         if (root.parent !== parent) parent.add(root)
         actor.place = riding ? 'seat' : queue ? 'queue' : ''
-        actor.x = riding ? (seat ? 0.54 : -0.54) : 2.25 + seat * 0.52
+        actor.x = riding ? (seat ? cushion : -cushion) : 2.25 + seat * 0.52
         const z = riding ? (extra || saloon ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
         actor.z = z + coach * spacing
         root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : platformZ(actor.z))
@@ -399,7 +401,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const sit = T.MathUtils.smoothstep(t, 0.84, 1)
       const walk = t > 0 && t < 1
       const stride = walk ? Math.sin(time * (dash ? 24 : 12)) : 0
-      const x = 2.25 * Math.max(0, 1 - t / 0.56) + queue * (seat * 0.52 + (arriving ? 1 : 0)) + sit * side * 0.54
+      const x = 2.25 * Math.max(0, 1 - t / 0.56) + queue * (seat * 0.52 + (arriving ? 1 : 0)) + sit * side * cushion
       const z = queue * (arriving ? -1 : 1) * (0.75 + order * 0.8) + row * aisle
       const place = walk ? '' : t === 1 ? 'seat' : arriving ? 'exit' : outside ? '' : 'queue'
       if (actor.place !== place) {
@@ -429,6 +431,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       if (root.parent === world && root.position.x > 1.56 && root.position.x < 6.16) {
         shadows.setMatrixAt(shadows.count++, shadowMatrix.makeTranslation(root.position.x + .058, .41, root.position.z))
       }
+      root.scale.x = 1 / breadth
       root.scale.z = root.parent === world ? 1 : 1 / (root.parent?.scale.z ?? 1)
       const b = a.partner
       const side = seat % 2 ? 1 : -1

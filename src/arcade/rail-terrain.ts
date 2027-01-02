@@ -56,7 +56,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
   const travel = { value: 0 }
   const noise = terrainNoise()
   const buildings = streetMaterial(clock, travel, span, noise)
-  const waves = new T.InstancedMesh(waveGrid(1, 20, span === 400 ? 76 : 44, 6), waterMaterial(noise, clock, span), capacity)
+  const waves = new T.InstancedMesh(waveGrid(1, 20, span === 400 ? 60 : 40, 6), waterMaterial(noise, clock, span), capacity)
   const banks = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
   waves.geometry.setAttribute('shoreSides', banks)
   waves.frustumCulled = false
@@ -110,7 +110,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
         simple.geometry = far.geometry
       }
       // Switch to the existing simplified skyline closer to the train on Low.
-      lod.levels[1].distance = reduced ? 52 : 89
+      lod.levels[1].distance = reduced ? 52 : 76
       const { x, z } = section.position
       if (tile.water) channels.push({ water: tile.water, x: fixedWater ? 0 : x, z: z - start })
       for (const { position, size, colour } of tile.slabs) {

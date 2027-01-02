@@ -1,3 +1,4 @@
+import { tread } from './rail-dimensions.mjs'
 import { box, cone, disk } from './common'
 import { beam, gold, ink, lampPair, sides, sill, snow, stripe, type Body } from './rail-body'
 
@@ -28,9 +29,9 @@ export function castle(b: Body) {
       disk(g, banana, s * 0.784, 2.607, z, 0.19, 0.121)
     }
     for (const z of [-2.866, 2.866]) {
-      disk(g, ink, s * 0.846, 0.185, z, 0.404, 0.241).rotation.z = Math.PI / 2
-      disk(g, red, s * 0.98, 0.185, z, 0.32, 0.07).rotation.z = Math.PI / 2
-      disk(g, banana, s * 1.022, 0.185, z, 0.165, 0.075).rotation.z = Math.PI / 2
+      disk(g, ink, s * tread, 0.185, z, 0.404, 0.241).rotation.z = Math.PI / 2
+      disk(g, red, s * (tread + .13), 0.185, z, 0.32, 0.07).rotation.z = Math.PI / 2
+      disk(g, banana, s * (tread + .18), 0.185, z, 0.165, 0.075).rotation.z = Math.PI / 2
     }
     if (lead || last) {
       const z = lead ? -3.841 : 3.841

@@ -1,3 +1,4 @@
+import { breadth, banks } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { clamp, group, vec, type Parts } from './common'
 import { reliefDriver } from './rail-driver'
@@ -18,7 +19,8 @@ export function onboard(world: T.Group, train: T.Group[], pack: Parts['pack'], d
   const paper = ticketPaper()
   const riders = crew.flatMap((_, i) => i === driverIndex ? [] : [i]).slice(0, seats.length).map((index, i) => {
     const { car, coach, z, side } = seats[i]
-    const root = group(car, side * .54, .68, z)
+    const root = group(car, side * banks[0], .68, z)
+    root.scale.set(1 / breadth, 1, 1 / car.scale.z)
     root.name = 'Passenger · ' + pack.cards[index].name
     root.rotation.y = -side * 2.08
     const gesture = passengerFigure(root, pack, index)

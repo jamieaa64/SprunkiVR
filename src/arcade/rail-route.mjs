@@ -2,6 +2,7 @@ import { inspection } from './rail-inspection.mjs'
 import { handling, leverEffort, leverNotch, manualLimit, metres, stopDistance } from './rail-engines.mjs'
 
 // A viewer for the 0.1 single-run profile. No assets, saves or remote lookups.
+export const vehicles = ['express', 'electric', 'steam', 'pacific', 'metro', 'mono', 'tube', 'coast', 'gotham']
 export const routeBytes = 1024 * 1024
 const check = (ok, reason) => { if (!ok) throw Error(reason) }
 const label = s => typeof s === 'string' && s.trim() && s.length <= 100 && !/[\x00-\x1f]/.test(s)
@@ -73,18 +74,38 @@ export function readRoute(text) {
       z: first.at[1] - edge.a.at[1] - along('dy'), edge,
     }
   }
-  return { name, seed, length, offset, first, final, journey, sample, path }
+  const rivers = file.atlas?.rivers ?? []
+  check(Array.isArray(rivers) && rivers.length <= 16 && rivers.every(channel =>
+    Array.isArray(channel) && channel.length > 0 && channel.length <= 32 && channel.every(p =>
+      Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 1e6))),
+    'Use up to 16 rivers with 1–32 points each.')
+  const selected = file.atlas?.lines?.[file.atlas?.active]
+  const style = vehicles.find(key => key === selected?.style) ?? (journey.traction === 'steam' ? 'steam' : 'electric')
+  const stops = [{ at: 0, name: first.station ?? 'Origin' }]
+  for (const edge of path) if (edge.b.station || edge.end === length)
+    stops.push({ at: edge.end, name: edge.b.station ?? 'Terminus' })
+  return { name, seed, length, offset, first, final, journey, sample, path, stops, style, rivers, file }
 }
 
 export function driveRoute(route) {
-  const engine = handling(route.journey.traction === 'steam' ? 'steam' : 'electric')
+  const engine = handling(route.style)
   const line = { name: route.name, span: route.length / metres,
-    stations: [route.first.station ?? 'Origin', route.final.station ?? 'Terminus'] }
+    stations: route.stops.map(s => s.name) }
   let travel = 0, direction = 1, distance = route.offset, speed = route.journey.moving ? 10 : 0
   let pilot = route.journey.moving, effort = 0, notch = 0, door = 0, opening = false
-  const remaining = () => direction > 0 ? route.length - distance : distance
-  const destination = () => line.stations[direction > 0 ? 1 : 0]
-  const grade = () => direction * route.sample(distance).edge.dz
+  let dwell = 0
+  function nextStop() {
+    if (direction > 0) {
+      const i = route.stops.findIndex(s => s.at > distance)
+      return i < 0 ? route.stops.length - 1 : i
+    }
+    for (let i = route.stops.length - 1; i > 0; i--) if (route.stops[i].at < distance) return i
+    return 0
+  }
+  let targetStop = nextStop()
+  const remaining = () => Math.abs(route.stops[targetStop].at - distance)
+  const destination = () => line.stations[targetStop]
+  const grade = () => direction * route.sample(distance + direction * .001).edge.dz
   const brake = engine.brake * metres
   function select(value) {
     if (opening || door || !Number.isInteger(value)) return
@@ -103,7 +124,7 @@ export function driveRoute(route) {
     get travel() { return travel / metres },
     get effort() { return effort },
     get distance() { return (route.length - remaining()) / metres },
-    get next() { return direction > 0 ? 1 : 0 },
+    get next() { return targetStop },
     get mph() { return Math.round(speed / .44704) },
     get automatic() { return pilot },
     get door() { return door },
@@ -126,6 +147,7 @@ export function driveRoute(route) {
     get effort() { return effort },
     get opening() { return opening },
     remaining, destination,
+    get dwell() { return dwell },
     action(key) {
       if (key === 'doors' && !speed) {
         opening = !opening
@@ -136,6 +158,8 @@ export function driveRoute(route) {
       if (key === 'reverse' && !speed) {
         if (!remaining()) duty.board(++leg)
         direction *= -1
+        targetStop = nextStop()
+        dwell = 0
         select(0)
       }
       if (key === 'ride' && remaining()) { pilot = true; effort = notch = 0 }
@@ -144,6 +168,7 @@ export function driveRoute(route) {
       if (key === 'brake') select(-2)
     },
     update(dt) {
+      if (dwell > 0) { dwell = Math.max(0, dwell - dt); return }
       door = Math.max(0, Math.min(1, door + (opening ? dt : -dt)))
       if (door || opening || (!speed && !pilot && effort <= 0)) return
       const max = (pilot ? engine.mph : manualLimit(engine.mph, effort)) * .44704
@@ -157,9 +182,14 @@ export function driveRoute(route) {
       speed = Math.min(speed, Math.sqrt(2 * brake * remaining()))
       travel += Math.min(remaining(), speed * dt)
       if (remaining() < .05) {
-        distance = direction > 0 ? route.length : 0
+        distance = route.stops[targetStop].at
         speed = effort = notch = 0
-        pilot = false
+        const next = nextStop()
+        if (next === targetStop) pilot = false
+        else {
+          targetStop = next
+          if (pilot) dwell = 3
+        }
       } else distance += direction * Math.min(remaining(), speed * dt)
     },
   }

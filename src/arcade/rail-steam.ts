@@ -1,3 +1,4 @@
+import { tread } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { ball, bake, box, disk, group } from './common'
 import { steamPowered, pacific } from './rail-engines.mjs'
@@ -11,9 +12,10 @@ function runningGear(parent: T.Group, side: number, large = false) {
   const frame = group(parent)
   const wheels = axles.map(z => {
     const wheel = group(parent, side * 0.995, wheelY, z)
+    disk(wheel, iron, (tread - .995) * side, 0, 0, radius, .135).rotation.z = Math.PI / 2
+    disk(wheel, iron, (tread - .995) * side / 2, 0, 0, .13, .995 - tread).rotation.z = Math.PI / 2
     if (large) {
       // The tread bears on the rail. The outer spokes clear the running board.
-      disk(wheel, iron, -0.235 * side, 0, 0, radius, 0.145).rotation.z = Math.PI / 2
       disk(wheel, iron, -0.12 * side, 0, 0, 0.134, 0.24).rotation.z = Math.PI / 2
       // Open spokes, steel tyre, crescent counterweight and an eccentric crankpin.
       for (const [r, colour] of [[0.578, silver], [0.542, iron]] as const) {
@@ -84,13 +86,13 @@ function carryingWheels(parent: T.Group, style: string) {
     const wheel = group(root, 0, radius - .22, z)
     wheel.name = 'Carrying axle'
     for (const side of [-1, 1]) {
-      const face = side * .862
-      disk(wheel, iron, side * .75, 0, 0, radius, .21).rotation.z = Math.PI / 2
+      const face = side * (tread + .11)
+      disk(wheel, iron, side * tread, 0, 0, radius, .21).rotation.z = Math.PI / 2
       disk(wheel, paint, face, 0, 0, radius * .79, .032).rotation.z = Math.PI / 2
       for (let i = 0; i < 5; i++)
-        box(wheel, '#393b40', side * .88, 0, 0, .014, .019, radius * 1.52).rotation.x = i * Math.PI / 5
-      disk(wheel, hub, side * .895, 0, 0, radius * .31, .036).rotation.z = Math.PI / 2
-      box(wheel, silver, side * .887, radius * .83, 0, .016, radius * .23, .036)
+        box(wheel, '#393b40', face + side * .018, 0, 0, .014, .019, radius * 1.52).rotation.x = i * Math.PI / 5
+      disk(wheel, hub, face + side * .033, 0, 0, radius * .31, .036).rotation.z = Math.PI / 2
+      box(wheel, silver, face + side * .025, radius * .83, 0, .016, radius * .23, .036)
     }
     axles.push({ wheel: bake(wheel), radius })
   }

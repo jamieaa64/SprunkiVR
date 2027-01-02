@@ -1,3 +1,4 @@
+import { breadth } from './rail-dimensions.mjs'
 import { elevation, incline } from './rail-shore.mjs'
 import { visibility } from './rail-sight.mjs'
 import { basket, jobActions, offersMeals, passengerJobs, separateJobs, tip } from './rail-jobs.mjs'
@@ -86,6 +87,7 @@ export async function prepareRail(
   if (run) trip.useCareer(run)
   const session = new T.Group()
   const world = group(session)
+  world.scale.x = breadth
   const train = longCoaches.map(() => group(world))
   const landscape = group(world)
   const gaze = new T.Ray()
@@ -135,6 +137,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   let usedDoors = false, usedTerminal = false
   let incoming: Message | undefined
   const { session, world, train, landscape, gaze, crowd, passing } = start
+  // Continue to pick and simulate in the same coordinates as a peer.
+  const crossSection = new T.Matrix4().makeScale(breadth, 1, 1)
+  const inverseSection = crossSection.clone().invert()
+  const localRay = new T.Ray(), wideEye = vec(), wideLook = vec()
+  const toRail = (r: T.Ray) => localRay.copy(r).applyMatrix4(inverseSection)
   const jobs = passengerJobs(), shifts = separateJobs()
   const bags = luggage(world, train, pack, crowd)
   const models = train.map((car, i) => carriage(car, i, start.stock))
@@ -143,7 +150,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const monitor = doorMonitor(train, pack)
   let dining: ReturnType<typeof buffet> | undefined
   const tablet = drivingTablet(art, action, selectNotch)
-  world.add(tablet.panel)
+  session.add(tablet.panel)
   const steam = steamEngine(train[0])
   const atmosphere = carriageAir(landscape)
   let detailedEngine: ReturnType<typeof buildPacific> | undefined
@@ -2121,7 +2128,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       target(ray) {
         if (!settings && !visit.activity && menu === 'market') return concourseShop?.food.target(ray)
         if (!activeMenu() && mode === 'drive' && detailed() && !view && !monitor.visible)
-          return detailedEngine?.hoverTool(detailedEngine.pickTool(ray))
+          return detailedEngine?.hoverTool(detailedEngine.pickTool(toRail(ray)))
       },
       get menu() { return !!activeMenu() && (menu !== 'market' || !!settings) && !visit.activity },
       look(dx, dy) {
@@ -2145,7 +2152,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         pitch = viewPitch(view, pitch + turn.pitch)
       },
       focus(viewer) {
-        highlight(this.walking && !view && menu !== 'market' ? viewer : undefined, focusKey)
+        highlight(this.walking && !view && menu !== 'market' ? viewer : undefined, (r, bounds) => {
+          const key = focusKey(toRail(r), bounds)
+          bounds.applyMatrix4(crossSection)
+          return key
+        })
       },
       get drag() { return lever || pending === 'shovel' || carrying() },
       key(code, down) {
@@ -2173,6 +2184,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         if (visit.activity) return
         gaze.origin.setFromMatrixPosition(roomViewer)
         gaze.direction.set(0, 0, -1).transformDirection(roomViewer)
+        if (menu !== 'market') gaze.applyMatrix4(inverseSection)
         concourseShop?.food.viewer(roomViewer)
         if (pending === 'grip') return
         direction.set(0, 0, -1).transformDirection(viewer)
@@ -2218,7 +2230,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         return
       }
       if (pending === 'shovel' && !down) {
-        if (!menu && !monitor.visible) detailedEngine?.moveShovel(r)
+        if (!menu && !monitor.visible) detailedEngine?.moveShovel(toRail(r))
         return
       }
       if (menu || (!down && !lever)) return
@@ -2237,6 +2249,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
           return
         }
       }
+      r = toRail(r)
       const key = localKey(r)
       if (down) {
         movement = 0
@@ -2495,6 +2508,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         session.add(world)
         hud.activity('')
       }
+      world.scale.x = shopping || menu === 'market' ? 1 : breadth
       if (corridor) corridor.root.visible = passage >= 0
       if (passage >= 0 && corridor) {
         landscape.visible = false
@@ -2542,6 +2556,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         if (!car.visible) continue
         const extended = pacificModel && cars() > 3 && !shopping && i > 0
         const z = extended ? saloonZ(i * spacing) : i * spacing
+        car.scale.x = shopping ? breadth : 1
         car.scale.z = extended ? saloonLength : 1
         if (shopping) {
           const trailer = i === lead ? 0 : spacing + (show?.gap ?? 0)
@@ -2690,7 +2705,26 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       audio?.listen(gaze, ride ? passing.cars(ride.id) : train, ride ? 2 : cars(), detailed(), !outside() && (!view || view === inside))
       if (inspecting() && !activeMenu()) desk.place(trip.duty, eye, look, result.fov, aspect, vr, time, motion.matches)
       if (below()) surroundings.camera(eye.x, view >= 2 && view !== inside)
-      return result
+      // Translate the eye with the wider platform. Keep the direction of
+      // first-person looks independent of lateral scale, including in XR.
+      wideEye.copy(eye).applyMatrix4(crossSection)
+      wideLook.copy(look).applyMatrix4(crossSection)
+      const firstPerson = view < 2 || view === fly || view === inside
+      if (firstPerson) {
+        wideLook.x = wideEye.x + look.x - eye.x
+        look.x = wideLook.x / breadth
+        if (!vr) gaze.set(eye, direction.subVectors(look, eye).normalize())
+      }
+      if (tablet.panel.visible) {
+        // A wider chase shot changes the camera bearing as well as the
+        // eye position. Keep the tablet fixed in physical headset space.
+        const turn = firstPerson ? 0 : Math.atan2(look.x - eye.x, eye.z - look.z) -
+          Math.atan2(wideLook.x - wideEye.x, wideEye.z - wideLook.z)
+        tablet.panel.position.sub(eye).applyAxisAngle(up, turn).add(wideEye)
+        tablet.panel.rotation.y += turn
+        tablet.panel.updateMatrix()
+      }
+      return { ...result, eye: wideEye, look: wideLook }
     },
     renderInset: monitor.render,
     close() {

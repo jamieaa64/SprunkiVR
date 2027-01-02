@@ -1,3 +1,4 @@
+import { tread, capWidth } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { bakeStreet, clad, applyFinishes } from './rail-facades'
 import { coastTiles } from './rail-coast'
@@ -255,7 +256,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
       }
       strip(ny ? '#39414c' : '#766f66', -1.5, -0.54, 7, 0.42)
       for (const x of [-3, 0]) {
-        for (const d of sides) strip('#97a1a9', x + 0.752 * d, -0.279, 0.095, 0.13)
+        for (const d of sides) strip('#97a1a9', x + tread * d, -0.279, capWidth, 0.13)
         if (ny) strip('#c4bda1', x - 1.06, -0.22, 0.18, 0.12)
         for (let k = 0; k < 5; k++) {
           const s = a + (b - a) * k / 5

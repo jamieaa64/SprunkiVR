@@ -2,7 +2,7 @@
 
 **Proposal for Sprunki Rail.** A player lays track in a separate, locally running PHP railway management game. They choose **Explore route**, pick a train and find themselves on the platform at a station they built. At the junction they recognise the choice they made on the map. One track follows the river across a bridge. The other climbs through woodland. Closing the viewer takes them back to the builder. Driving the route has no effect on its clock, cash or trains.
 
-The goal is an open JSON format that any game can write or read. The first proof should work with a file, a simple map viewer and Sprunki Rail. This page describes future work. The example is a design sketch. Neither importer nor exporter is implemented here.
+The goal is an open JSON format that any game can write or read. The first proof should work with a file, a simple map viewer and Sprunki Rail. This page records the original design sketch. See the [implemented format](rail-route.md) for the current schema, route builder and First Spike adapter.
 
 ## What travels between games
 

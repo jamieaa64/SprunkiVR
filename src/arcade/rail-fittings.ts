@@ -1,3 +1,4 @@
+import { banks } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { ball, box, smallDisk as disk } from './common'
 import { beam, sides, snow } from './rail-body'
@@ -48,17 +49,17 @@ const rows = [-1.59, 1.59, 2.94]
 const seatColour = (z: number, fabric: string) => z < 0 ? '#ffb42e' : fabric
 
 function express(g: T.Group, s: number, lead: boolean, facing = false) {
-  const x = s * 0.633
-  for (const z of rows) {
+  for (const offset of banks) for (const z of rows) {
+    const x = s * offset
     const direction = facing && z === 1.59 ? -1 : Math.sign(z)
     const back = z + direction * 0.395
-    box(g, iron, x, 0.525, z, 0.38, 0.21, 0.47)
-    box(g, seatColour(z, '#218fab'), x, 0.634, z, 0.564, 0.126, 0.714)
+    box(g, iron, x, 0.525, z, .23, .21, .47)
+    box(g, seatColour(z, '#218fab'), x, 0.634, z, .307, .126, 0.714)
     // The front pair sits directly below the cab-door switch.
     const top = lead && z < 0 ? 1.205 : 1.48
-    box(g, '#185379', x, (0.54 + top) / 2, back, 0.57, top - 0.54, 0.134).rotation.x = direction * 0.12
-    box(g, '#dce9ef', x, top - 0.084, back + direction * 0.043, 0.452, 0.172, 0.18)
-    for (const edge of sides) box(g, iron, x + edge * 0.274, 0.766, z, 0.064, 0.08, 0.555)
+    box(g, '#185379', x, (0.54 + top) / 2, back, .31, top - .54, 0.134).rotation.x = direction * 0.12
+    box(g, '#dce9ef', x, top - 0.084, back + direction * 0.043, .238, .172, 0.18)
+    for (const edge of sides) box(g, iron, x + edge * .153, .766, z, .029, 0.08, 0.555)
   }
   for (const d of sides) {
     const length = lead && d < 0 ? 1.36 : 3.12
@@ -128,9 +129,10 @@ function timber(g: T.Group, s: number) {
 function saloon(g: T.Group, s: number, heritage: boolean) {
   const fabric = heritage ? '#a62c51' : '#136358'
   const x = s * 0.658
-  for (const z of rows) {
-    box(g, '#692e22', x, 0.53, z, 0.535, 0.202, 0.924)
-    box(g, seatColour(z, fabric), x, 0.638, z, 0.581, 0.128, 0.949)
+  for (const offset of heritage ? [.658] : banks) for (const z of rows) {
+    const x = s * offset, w = heritage ? 1 : .53
+    box(g, '#692e22', x, 0.53, z, 0.535 * w, 0.202, 0.924)
+    box(g, seatColour(z, fabric), x, 0.638, z, 0.581 * w, 0.128, 0.949)
     if (heritage) {
       for (let i = -2; i <= 2; i++) {
         const at = z + i * 0.196
@@ -140,8 +142,8 @@ function saloon(g: T.Group, s: number, heritage: boolean) {
       for (const d of sides) disk(g, '#733028', x, 0.778, z + d * 0.47, 0.069, 0.545).rotation.z = Math.PI / 2
     } else {
       const back = z + (z > 2 ? 0.42 : -0.42)
-      box(g, fabric, x, 0.982, back, 0.577, 0.801, 0.137)
-      box(g, ivory, x, 1.335, back, 0.447, 0.134, 0.155)
+      box(g, fabric, x, 0.982, back, 0.577 * w, 0.801, 0.137)
+      box(g, ivory, x, 1.335, back, 0.447 * w, 0.134, 0.155)
     }
   }
   if (heritage) {
@@ -205,15 +207,18 @@ function mixed(g: T.Group, style: string, s: number, lead: boolean) {
     }
     const back = z - along * .398
     const top = lead && z < 0 ? 1.16 : swift ? 1.49 : local ? 1.077 : 1.25
-    box(g, frame, x, .532, z, .39, .206, .49)
-    box(g, seatColour(z, fabric), x, .64, z, .58, .12, .72)
-    box(g, frame, x, (top + .56) / 2, back, .584, top - .56, .109)
-    box(g, fabric, x, (top + .655) / 2, back + along * .067, .535, top - .69, .08)
-    box(g, piping, x, top, back, .6, .043, .134)
-    if (swift) {
-      box(g, ivory, x, top - .1, back, .428, .188, .231)
-      box(g, brass, s * .349, .79, z, .048, .064, .55)
-      box(g, '#7a4c39', x, 1.012, back - along * .07, .42, .252, .036)
+    for (const offset of bench || seaside || style === 'rivet' ? [.637] : banks) {
+      const x = s * offset, w = seaside || style === 'rivet' ? 1 : .52
+      box(g, frame, x, .532, z, .39 * w, .206, .49)
+      box(g, seatColour(z, fabric), x, .64, z, .58 * w, .12, .72)
+      box(g, frame, x, (top + .56) / 2, back, .584 * w, top - .56, .109)
+      box(g, fabric, x, (top + .655) / 2, back + along * .067, .535 * w, top - .69, .08)
+      box(g, piping, x, top, back, .6 * w, .043, .134)
+      if (swift) {
+        box(g, ivory, x, top - .1, back, .428 * w, .188, .231)
+        box(g, brass, x - s * .14, .79, z, .048, .064, .55)
+        box(g, '#7a4c39', x, 1.012, back - along * .07, .42 * w, .252, .036)
+      }
     }
   }
   if (seaside && !bench) {
@@ -287,6 +292,10 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
       express(g, s, false, true)
       continue
     }
+    if (style === 'steam' || style === 'pacific') {
+      saloon(g, s, false)
+      continue
+    }
     switch (style) {
       case 'express': express(g, s, lead); break
       case 'swift': case 'local': case 'coast': case 'rivet': mixed(g, style, s, lead); break
@@ -295,7 +304,7 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
       case 'mono': pod(g, s); break
       case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
       case 'wood': timber(g, s); break
-      case 'pacific': case 'steam': case 'heritage': saloon(g, s, style === 'heritage'); break
+      case 'heritage': saloon(g, s, true); break
       case 'brick': throne(g, s); break
     }
   }

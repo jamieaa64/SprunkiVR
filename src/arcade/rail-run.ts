@@ -1,3 +1,4 @@
+import { breadth } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { clamp, group, vec, type Button, type Game, type Hero, type Parts } from './common'
 import { carriage, rollingStock } from './rail-car'
@@ -6,10 +7,12 @@ import { runningSound } from './rail-audio'
 import { cabControls } from './rail-cab'
 import { panelArt } from './rail-panel'
 import { railInput } from './rail-input'
-import { metres } from './rail-engines.mjs'
+import { buildPacific } from './rail-pacific.mjs'
+import { steamEngine } from './rail-steam'
+import { steamPowered, metres } from './rail-engines.mjs'
 import { engine } from './rail-fleet.mjs'
 import { onboard } from './rail-route-riders'
-import { coachAt, coaches, spacing, walk } from './rail-walk.mjs'
+import { coachAt, longCoaches as coaches, saloonLength, saloonZ, seatKeys, spacing, walk } from './rail-walk.mjs'
 import { railFocus } from './rail-focus'
 import { walkingSwipe } from './rail-swipe.mjs'
 import { railCamera, views as allViews } from './rail-camera'
@@ -27,18 +30,22 @@ import { place, surroundings } from './rail-route-world'
 export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band, pack, sound, xr }: Parts): Game {
   const world = new T.Group(), stock = rollingStock(), trip = driveRoute(route)
   const scenery = surroundings(world, route)
-  const steam = route.journey.traction === 'steam'
-  const style = steam ? 'steam' : 'electric'
-  const train = Array.from({ length: 1 + clamp(route.journey.cars, 1, 2) }, () => group(world))
+  const style = route.style, steam = steamPowered(style), detailed = style === 'pacific'
+  const train = Array.from({ length: detailed ? 6 : 1 + clamp(route.journey.cars, 1, 2) }, () => group(world))
+  const along = (z: number) => detailed ? saloonZ(z) : z
+  for (const [i, car] of train.entries()) car.scale.set(breadth, 1, detailed && i ? saloonLength : 1)
   const cars = train.map((root, i) => carriage(root, i, stock))
   const art = panelArt(), panels = train.map((car, i) => cabControls(car, i, art))
   const cab = panels[0], { dial } = trip, { duty } = dial
   const passengers = onboard(world, train, pack, duty), { desk } = passengers
+  const pacific = detailed ? buildPacific(train, pack, passengers.driverIndex) : undefined
+  const motionGear = style === 'steam' ? steamEngine(train[0]) : undefined
   const hero = avatar(world, train, who), chart = routeMap(route, train)
   const tablet = drivingTablet(art, action, select)
   world.add(tablet.panel)
   const camera = railCamera(tablet.panel, blinkers(world))
   const frame = new T.Object3D()
+  frame.scale.x = breadth
   const guide = [
     ['cameras', 'Ride and drive', 'Tap the route map to enlarge it.', 'Choose a camera while driving to use the tablet.', 'Use the red button to stand up.'],
     ['inspector', 'Check tickets', 'Walk to the cab and take the inspector kit.', 'Tap a passenger, then return their ticket.', 'Move close to catch a runner.'],
@@ -66,7 +73,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
   const inspecting = () => !!duty.owner
   const driving = () => mode === 'drive'
   const walking = () => mode === 'walk' && !menu
-  const showTablet = () => driving() && view !== 0 && !menu
+  const showTablet = () => driving() && (view !== 0 || detailed) && !menu
   function changeView(next: number) {
     openingView = false
     view = next
@@ -166,6 +173,8 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
       else key = coach() ? 'seat0' : 'drive'
     }
     if (key === 'horn') {
+      pacific?.whistle()
+      motionGear?.whistle()
       stopHorn?.()
       stopHorn = audio?.horn() ?? band.horn(engine(style)[4], steam)
       hornUntil = time + .9
@@ -180,11 +189,11 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
       if (key === 'handover' && manual && trip.pilot) stand()
       return note(trip.pilot ? 'Autopilot on' : 'Manual control')
     }
-    if (key === 'seat0' || key === 'seat1') {
+    if (seatKeys.includes(key)) {
       if (steam && !coach()) return note('Passenger seats are behind the engine')
       walker.z = coach() * spacing
       walker.x = 0
-      seat = Number(key === 'seat1')
+      seat = Number(key.slice(4))
       mode = 'seat'
       return changeView(0)
     }
@@ -206,6 +215,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
     }
     if (menu === 'guide') return [['guidePrev', 'Previous tip'], ['guideNext', 'Next tip'], ['guideSettings', 'Settings'], back]
     const list: Button[] = walking() ? [['turn', 'Turn around']] : [['cameras', 'Camera · ' + cameraName(view)], ['stand', driving() ? 'Exit cab' : 'Leave seat']]
+    if (driving() && detailed) list.push(['pilot', trip.pilot ? 'Manual' : 'Auto'], ['doors', trip.opening ? 'Close doors' : 'Open doors'])
     if (openingView) list.unshift(['drive', 'Drive'])
     if (inspecting()) list.push(['inspector', 'Return inspector kit'])
     // A file contains just one leg. Keep the return trip available at rest.
@@ -248,7 +258,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
     return ''
   }
   function routeFrame(behind: number) {
-    place(route, frame, trip.distance - behind * trip.direction, trip.direction, 3)
+    place(route, frame, trip.distance - along(behind) * trip.direction, trip.direction, 3)
     return frame.matrix
   }
   return {
@@ -257,6 +267,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
     status() {
       if (time < until) return message
       if (trip.opening || dial.door) return trip.opening ? 'Doors open · Tap doors to close' : 'Closing doors'
+      if (trip.dwell) return 'Station stop · Next ' + trip.destination()
       const remaining = trip.remaining()
       const info = remaining < .05 ? trip.destination() + (driving() ? ' · Reverse to return' : ' · Terminus') :
         Math.ceil(remaining) + ' m to ' + trip.destination()
@@ -350,22 +361,27 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
         const heading = yaw + (vr ? head : 0)
         const step = dt * 1.75 / Math.max(1, Math.hypot(x, z))
         const c = Math.cos(heading), s = Math.sin(heading)
-        walk(walker, (x * c - z * s) * step, (x * s + z * c) * step, false, false, false, cars.length)
+        walk(walker, (x * c - z * s) * step / breadth, (x * s + z * c) * step, false, false, false, cars.length)
       }
       time += dt
       trip.update(dt)
-      scenery(trip.distance)
+      scenery(trip.distance, view >= 2)
+      cab.footplate(detailed, trip.pilot)
       chart.paint(trip)
       for (let i = 0; i < train.length; i++) {
-        place(route, train[i], trip.distance - trip.direction * spacing * i, trip.direction, 3)
-        cars[i](dial.door, lights, steam ? '#a63732' : '#12866d', style, false, trip.destination(), cars.length, 1)
+        place(route, train[i], trip.distance - trip.direction * along(spacing * i), trip.direction, 3)
+        cars[i](dial.door, lights, engine(style)[2], style, false, trip.destination(), cars.length, 1)
         if (panels[i].nextCoach) panels[i].nextCoach!.visible = i + 1 < train.length
       }
       slide = clamp(slide + (cabOpen ? dt : -dt) * 2, 0, 1)
-      cab.showKit(!inspecting(), inspecting())
+      const inCab = driving() && !view
+      motionGear?.update(style, dial.travel, dial.speed, dt, false, inCab)
+      pacific?.update(true, dt, dial.travel, dial.speed, trip.effort, false, view, lights, inCab, '#257044',
+        cars.length, walking() ? walker.z : -10, coach(), -10, false)
+      cab.showKit(!inspecting() && (!detailed || walking()), inspecting())
       cab.update!(style, dial, lights, driving() && !view, trip.notch, slide, false, false, 0)
-      passengers.update(dt, time, trip.pilot, driving() && !view, walker)
-      hero([walker.x, walker.z, yaw, driving() ? 'drive' : walking() ? 'walk' : seat ? 'seat1' : 'seat0', false],
+      passengers.update(dt, time, trip.pilot && !detailed, driving() && !view, walker)
+      hero([walker.x, walker.z, yaw, driving() ? 'drive' : walking() ? 'walk' : `seat${seat}`, false],
         view >= 2 && !(driving() && trip.pilot), false, dt, time, { inspector: inspecting(), showPet: true })
       if (stopHorn && time >= hornUntil) { stopHorn(); stopHorn = undefined }
       if (band.effectsOutput) {
@@ -384,7 +400,7 @@ export function runRoute(route: ReturnType<typeof readRoute>, who: Hero, { band,
       explore.along = spacing / 2
       const result = camera.place({
         aspect, vr, yaw, pitch, explore, view, mode, walker, seat, paired: false, trip: { distance: dial.travel * metres, speed: dial.speed, line: valleyLine, leg: 0 },
-        mainline: false, detailed: false, routeFrame, vehicles: train, count: train.length, coach: coach(), locomotive: steam,
+        mainline: detailed, detailed, routeFrame, vehicles: train, count: train.length, coach: coach(), locomotive: steam,
         corridor: false, reserved: false, hall: false, sky: false, underground: false,
         forward: () => 0, headingAt: () => 0, comfort, frame: dt,
       })

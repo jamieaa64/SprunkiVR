@@ -227,7 +227,16 @@ Simon Says words stay on this device. The Cheat tools keypad sends the PIN to th
 
 ## Sprunki Rail
 
-**Open route.** In solo play, choose **Open route** and a file such as [Brook Valley](example.rail.json) before choosing your character. From First Spike you can also select a train and choose **Ride in Sprunki Rail**. First Spike supplies the train and route. **Free Play** clears the import and returns to the usual railway.
+**Route builder** opens a map in the solo Rail picker on a phone or computer. Choose a line from **Standard** or start with **New**. To drive the Flying Sprunkiman, select **Long Distance**, tap **Play line** and choose a character. Tap **Drive** for the cab or press **R** to start Auto. It pauses at each named stop for three seconds. Open **Games** and return to **Route builder** to continue editing in the same tab and player slot. Use **Save JSON** before reloading or closing the tab.
+
+- **Move** a point by dragging it or enter its east, north and up coordinates in metres. Tap a dot below the map to select it on the elevation profile. **Split** inserts a midpoint. Give a point a station name to add a stop.
+- **Branch** starts a new service at the selected point. Tap where its first section should end. **Extend** continues from the last point. Tap an existing dot to connect. Drag the background to pan, or tap **Network** to see the whole railway. A shared point moves for every line that uses it.
+- **River** draws a waterway across the map. Tap to add bends, drag a blue point to move it or tap one to resume drawing from that river’s end. Choose **Move** when finished. Place bridges on sections that cross the water.
+- Choose track and scenery for the section shown as **Ahead** or **Behind**. Set the train to the monorail for an elevated beam. Use **tunnel** on conventional track for underground sections. Change the seed for different buildings, trees and beach huts.
+- **Creative** has unlimited funds. **Budget** challenges you to connect three named stations over at least 2 km with a bridge for £40,000. Switching to Budget starts a fresh line if the network already costs too much. **Undo** restores the previous project. The budget is separate from Career.
+- **Save JSON** downloads the whole network. **Open** inside the builder restores it. **Play line** runs one service at a time with generated scenery. The standard map follows the usual station order and approximate distances. Edits leave Free Play and Career intact.
+
+**Open route.** In solo play, choose **Open route** and a file such as [Brook Valley](example.rail.json) before choosing your character. On paired builds of the First Spike fork you can also select a train and choose **Ride in Sprunki Rail**. First Spike supplies the train and route. **Free Play** clears the import and returns to the usual railway.
 
 Tap **Drive** on the opening view to take over in the cab. The button disappears when you change views. A stopped train starts in the driver's exterior view with the tablet.
 

@@ -1,3 +1,4 @@
+import { banks, pairedSeats } from './rail-dimensions.mjs'
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
@@ -35,14 +36,16 @@ export const startWalk = (z = 0) => ({ x: 3.48, z: doorZ(z) - 0.36 })
 // room frames. The remaining rows follow the actual cushion centres.
 const layout = rows => rows.flatMap(z => [-.61, .61].map(x => ({ x, z })))
 export const seats = layout([-1.59, 1.59, 2.94])
-const teak = layout([-1.59, 1.59, 2.94, -2.94])
+const pairs = rows => banks.flatMap(offset => rows.flatMap(z => [-offset, offset].map(x => ({ x, z }))))
+const teak = pairs([-1.59, 1.59, 2.94, -2.94])
+const transverse = pairs([-1.59, 1.59, 2.94])
 const metro = layout([-1.297, 1.297, 2.647, -1.883, 1.883, 3.233])
 const buckets = layout([-1.59, 1.59, 2.94, 2.265])
 const bench = layout([-1.59, 1.59, 2.94, 2.265, -1.07, -1.99, 1.045, 3.48])
 export const seatKeys = bench.map((_, i) => 'seat' + i)
 export function seatLayout(style, dining = false) {
   if (style === 'pacific') return teak
-  if (dining) return seats
+  if (dining || pairedSeats(style)) return transverse
   if (style === 'metro') return metro
   if (style === 'gotham') return buckets
   if (style === 'tube' || style === 'coast' || style === 'rivet') return bench

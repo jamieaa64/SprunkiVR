@@ -1,3 +1,4 @@
+import { breadth } from './rail-dimensions.mjs'
 import { elevation, incline } from './rail-shore.mjs'
 import { passengerDetail, coachDetail } from './rail-detail'
 import * as T from 'three'
@@ -186,6 +187,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
         rider.scale.setScalar(boarding ? join : clamp01((7 - elapsed) * 2))
       }
       if (riding) rider.scale.setScalar(1)
+      rider.scale.x /= breadth
     }
 
     changing.visible = false

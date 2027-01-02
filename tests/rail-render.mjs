@@ -56,7 +56,7 @@ const probe = {
     }
     if (id.endsWith('/arcade/rail-passengers.ts')) {
       source = inject(source, 'paired ? random : Math.random', 'random')
-      return inject(source, 'pose = crowdGestures', 'window.bodies++; pose = crowdGestures')
+      return inject(source, 'return crowdGestures', 'window.bodies++; return crowdGestures')
     }
     if (id.endsWith('/arcade/rail-scenery.ts')) {
       source = inject(source, 'const step = steps.next()', 'window.steps++; const step = steps.next()')
@@ -110,7 +110,7 @@ const probe = {
   window.firstCase = () => {
     const matrix = new T.Matrix4()
     bags.cases.getMatrixAt(0, matrix)
-    const p = vec().setFromMatrixPosition(matrix).project(window.railCamera)
+    const p = vec().setFromMatrixPosition(matrix).applyMatrix4(bags.cases.matrixWorld).project(window.railCamera)
     return [(1+p.x)*innerWidth/2, (1-p.y)*innerHeight/2]
   }
   window.passage = (z,angle,tilt,x=0) => {
@@ -641,7 +641,7 @@ try {
   await dragShovel(366, 462, 740, 470)
   assert.deepEqual(await shovelState(), [true, 1, 0, 0])
   // Grab the raised blade, drag it to the fire and check one throw.
-  await dragShovel(723, 447, 590, 406)
+  await dragShovel(748, 454, 620, 406)
   assert.deepEqual(await shovelState(), [false, 2, 0, 0])
   await page.evaluate(() => window.advanceFrames(26))
   // A single gesture can scoop and fire again.

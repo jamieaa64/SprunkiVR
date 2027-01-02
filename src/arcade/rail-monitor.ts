@@ -110,7 +110,9 @@ export function doorMonitor(train: T.Group[], pack: Parts['pack']) {
       if (!due) return
       due = false
       const matrix = train[coach].matrixWorld
-      const scale = matrix.getMaxScaleOnAxis()
+      // Lateral clearance should not extend the depth of the inset
+      // through the station behind the boarding queue.
+      const scale = train[coach].scale.z
       camera.near = 0.04 * scale
       camera.far = 3.52 * scale
       const aisle = lastStage === 'running' && lastDoor > 0

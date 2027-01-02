@@ -1,3 +1,4 @@
+import { breadth, pairedSeats } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { bake, box, clamp, disk, group, vec } from './common'
 import { blueprint, inspectorKit } from './rail-kit'
@@ -92,6 +93,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
     // Fixed to the left edge of the backhead above the coal scuttle.
     // Inset the two enamel buttons into one brass instrument bezel.
     selector.position.set(-.506, 1.533, -1.843)
+    selector.scale.x = 1 / breadth
     selector.rotation.y = .12
     const bracket = group(selector)
     box(bracket, '#392f27', 0, 0, -.075, .39, .197, .169)
@@ -140,7 +142,7 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
           if (!seatExists(style, dining, i)) continue
           const length = chairs.length > 8 ? .55 : chairs.length === 8 ? .64 : 1.13
           centre.set(chair.x, .84, chair.z)
-          size.set(.64, .69, length)
+          size.set(pairedSeats(style) || dining ? .32 : .64, .69, length)
           cushion.setFromCenterAndSize(centre, size)
           if (!ray.intersectBox(cushion, hit)) continue
           const distance = hit.distanceTo(ray.origin)
@@ -213,9 +215,12 @@ function driver(train: T.Group, trim: T.Group, art: PanelArt,
   sign(door, 'DRIVE', 0, 1.6, -2.19, 0.68, 0.21)
   target('drive', 0, 1.28, -2.24, 1.02, 1.79, 0.13)
   const lamp = disk(door, '#d52d45', 0.02, 1.09, -2.16, 0.12, 0.085)
+  lamp.scale.x /= breadth
   lamp.rotation.x = Math.PI / 2
   lamp.material = lamp.material.clone()
-  disk(door, navy, 0.02, 1.09, -2.21, 0.15, 0.05).rotation.x = Math.PI / 2
+  const bezel = disk(door, navy, 0.02, 1.09, -2.21, 0.15, 0.05)
+  bezel.scale.x /= breadth
+  bezel.rotation.x = Math.PI / 2
   const off = sign(door, 'AUTO OFF', 0.02, 0.85, -2.185, 0.61, 0.15)
   const on = sign(door, 'AUTO ON', 0.02, 0.85, -2.185, 0.61, 0.15)
   target('pilot', 0.02, 1.02, -2.13, 0.64, 0.51, 0.08)

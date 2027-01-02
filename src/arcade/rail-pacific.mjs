@@ -1,3 +1,4 @@
+import { breadth, tread } from './rail-dimensions.mjs'
 // Adapted from the contributor-supplied interactive Pacific study.
 // Keep the source model in metres (+Z forward). Only the mounts below
 // convert it into Rail space. All animation runs on the game's clock.
@@ -313,7 +314,7 @@ export function buildPacific(train, pack, pilot) {
   }
 
   /* ───────── wheels ─────────  sizes from the class: 6'8", 3'2", 3'8" and 4'2" tender */
-  const GA = 0.752 / 0.76 - 0.03
+  const GA = tread / .746
   // Identical spokes can appear stationary when the train advances one
   // spoke spacing per frame. At speed, integrate their swept area instead.
   // The tyre marks, balance weights, crankpins and rods always move at
@@ -397,7 +398,9 @@ export function buildPacific(train, pack, pilot) {
         [x, (Math.cos(crankAng) * c) / 2, (Math.sin(crankAng) * c) / 2],
         [crankAng, 0, 0],
       )
-      k.add(mt.steel, cyl(0.062, 0.062, 0.34, 16), [x + sgn * 0.2, Math.cos(crankAng) * c, Math.sin(crankAng) * c], X)
+      // Keep the pin seated in the wheel and reach the outer coupling rod.
+      const pin = 1.24 - Math.abs(x)
+      k.add(mt.steel, cyl(0.062, 0.062, pin, 16), [x + sgn * pin / 2, Math.cos(crankAng) * c, Math.sin(crankAng) * c], X)
     }
     if (weight) {
       const a = crankAng + PI,
@@ -421,8 +424,9 @@ export function buildPacific(train, pack, pilot) {
     const g = new T.Group(),
       k = new Kit()
     const bars = new Kit(), blur = new Kit()
-    wheel(k, bars, blur, r, GA + 0.03, 1, { ...o, crankAng: 0 })
-    wheel(k, bars, blur, r, -GA - 0.03, -1, { ...o, crankAng: TAU / 3 })
+    const track = tread / (o.tender ? .767 : .76)
+    wheel(k, bars, blur, r, track, 1, { ...o, crankAng: 0 })
+    wheel(k, bars, blur, r, -track, -1, { ...o, crankAng: TAU / 3 })
     const solid = bars.build(), moving = blur.build(new T.Group(), false)
     g.add(solid, moving)
     wheelsets.push({ solid, moving, spacing: TAU * r / o.spokes })
@@ -996,9 +1000,12 @@ export function buildPacific(train, pack, pilot) {
       ['MPH', 120],
       ['CHEST', 250],
     ]
+    // Scale circular instruments about their own centres so the needle
+    // sweeps the printed numbers even after widening the footplate.
+    const dialScale = .665 / (.76 * breadth)
     for (const [index, [x, y, r]] of G.entries()) {
-      k.add(mt.brass, cyl(r, r, 0.06, 28), [x, y, CZ - 0.08], Z)
-      k.add(mt.gauge, cyl(r * 0.86, r * 0.86, 0.065, 28), [x, y, CZ - 0.08], Z)
+      k.add(mt.brass, cyl(r, r, 0.06, 28), [x, y, CZ - 0.08], Z, [dialScale, 1, 1])
+      k.add(mt.gauge, cyl(r * 0.86, r * 0.86, 0.065, 28), [x, y, CZ - 0.08], Z, [dialScale, 1, 1])
       const [name, limit] = dials[index]
       const face = decal(r * 1.69, r * 1.69, 256, 256, (g) => {
         g.translate(128, 128)
@@ -1027,11 +1034,14 @@ export function buildPacific(train, pack, pilot) {
         g.fillText('S 729', 0, 85)
       })
       face.rotation.y = PI
-      face.position.set(x, y, CZ - 0.114)
-      loco.add(face)
+      const dial = new T.Group()
+      dial.scale.x = dialScale
+      dial.position.set(x, y, CZ - 0.114)
+      loco.add(dial)
+      dial.add(face)
       const needle = new T.Mesh(box(0.008, r * 0.9, 0.005).translate(0, r * 0.3, 0), mt.dark)
-      needle.position.set(x, y, CZ - 0.118)
-      loco.add(needle)
+      needle.position.z = -.004
+      dial.add(needle)
       needles.push(needle)
       k.add(mt.brass, cyl(0.011, 0.011, 0.012, 10), [x, y, CZ - 0.122], Z)
       k.add(
@@ -1398,7 +1408,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   {
     const k = new Kit(),
       z = (v) => v - TZ
-    for (let i = 0; i < 4; i++) tAx.push(axle(tender, 0.635, z(-7.892 - i * 1.6257), { spokes: 12 }))
+    for (let i = 0; i < 4; i++) tAx.push(axle(tender, 0.635, z(-7.892 - i * 1.6257), { spokes: 12, tender: true }))
     const W = 1.33
     for (const s of [1, -1]) {
       const wh = [0, 1, 2, 3].map((i) => z(-7.892 - i * 1.6257)),
@@ -1587,10 +1597,14 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     body.scale.multiplyScalar(scale)
     body.position.y -= scale * bounds.min.y + 0.62
     pivot.add(body)
-    g.add(pivot)
+    const figure = new T.Group()
+    figure.scale.x = .665 / (.76 * breadth)
+    figure.add(pivot)
+    g.add(figure)
     loco.add(g)
     const hands = [0, 1].map(() => {
       const hand = new T.Mesh(sph(0.078, 12, 8), M(pack.cards[index].color))
+      hand.scale.x = figure.scale.x
       g.add(hand)
       return hand
     })
@@ -1598,7 +1612,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       g,
       pose({ hip, yaw, lean, roll = 0, hands: grips, hy = 0 }) {
         const floor = seated ? 2.15 : FY
-        pivot.position.set(hip.x, floor + 0.62 + (hip.y - FY - 0.93) * 0.45, hip.z)
+        figure.position.set(hip.x, floor + 0.62 + (hip.y - FY - 0.93) * 0.45, hip.z)
         pivot.rotation.set(lean * 0.52, yaw + hy, roll, 'YXZ')
         hands.forEach((h, i) => h.position.copy(grips[i]))
       },

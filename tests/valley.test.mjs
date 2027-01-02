@@ -308,7 +308,7 @@ test('Auto Dock stays available past the engine and expires only after the last 
 })
 
 test('each row has seat targets facing along its cushions or across the aisle', () => {
-  for (const [style, count] of [['express', 6], ['pacific', 8], ['metro', 12], ['gotham', 8],
+  for (const [style, count] of [['express', 12], ['pacific', 16], ['metro', 12], ['gotham', 8],
     ['tube', 16], ['coast', 11], ['rivet', 11]]) {
     const chairs = seatLayout(style)
     assert.equal(seatKeys.filter((_, i) => seatExists(style, false, i)).length, count)

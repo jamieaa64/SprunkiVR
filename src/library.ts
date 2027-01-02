@@ -1186,7 +1186,21 @@ export function library(
         input.onchange = () => { if (input.files?.[0]) void loadRoute(input.files[0]) }
         input.click()
       }
-      shelf.append(button)
+      const editor = document.createElement('button')
+      editor.id = 'rail-editor'
+      editor.textContent = 'Route builder'
+      editor.onclick = async () => {
+        const menu = choose
+        const { editRail } = await import('./arcade/rail-editor.mjs')
+        if (menu && choose === menu && room.state === 'idle') editRail(book.current, menu.route, (route: Route) => {
+          if (choose !== menu || room.state !== 'idle') return
+          menu.route = route
+          menu.notice = undefined
+          career = false
+          reflect()
+        })
+      }
+      shelf.append(button, editor)
     }
     draw()
   }

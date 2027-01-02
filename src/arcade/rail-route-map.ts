@@ -57,7 +57,7 @@ function chart(route: Route) {
           rect('#4f8840', a + dx - j * 2, foot - 15 + j * 3, 2 + j * 2, 3)
         }
       }
-    } else if (kind === 'river' || kind === 'open water') {
+    } else if (kind === 'river' || kind === 'open water' || kind === 'beach') {
       rect('#479cca', a - 12, b - 12, 24, 24)
       rect('#8ad3dc', a - 7, b - 3, 9, 2)
     }
@@ -68,13 +68,18 @@ function chart(route: Route) {
     c.setLineDash(dash)
     c.stroke()
   }
+  for (const channel of route.rivers) {
+    c.beginPath()
+    for (const [east, north] of channel) c.lineTo(x(east), y(north))
+    stroke('#479cca', 5)
+  }
   for (const t of route.path) {
     const a = x((t.a.at[0] + t.b.at[0]) / 2), b = y((t.a.at[1] + t.b.at[1]) / 2)
     for (const side of [-1, 1]) landmark(side < 0 ? t.left : t.right, a + side * t.dy * 26, b + side * t.dx * 26)
     if (t.structure === 'bridge') {
       c.beginPath()
-      c.moveTo(a - t.dy * 320, b - t.dx * 320)
-      c.lineTo(a + t.dy * 320, b + t.dx * 320)
+      c.moveTo(a - t.dy * 29, b - t.dx * 29)
+      c.lineTo(a + t.dy * 29, b + t.dx * 29)
       stroke('#367992', 25)
       stroke('#4faad6', 20)
       stroke('#95dfeb', 3, [8, 14])
@@ -138,7 +143,7 @@ export function routeMap(route: Route, train: T.Group[]) {
     car.add(panel)
     box(panel, '#142632', 0, 0, -.014, w + .028, h + .028, .022)
   }
-  mount(train[0], .396, -.4, 1.435, -3.48)
+  if (route.style !== 'pacific') mount(train[0], .396, -.4, 1.435, -3.48)
   for (const car of train.slice(1)) mount(car, 1.12, -.915, 1.47, 0, Math.PI / 2)
   function inside(value: boolean) {
     button.classList.toggle('mounted', value)
@@ -186,7 +191,7 @@ export function routeMap(route: Route, train: T.Group[]) {
     c.fill()
     c.restore()
     map.needsUpdate = true
-    button.setAttribute('aria-label', 'Route map · ' + Math.round(100 * (1 - trip.remaining() / route.length)) + '% to ' + trip.destination())
+    button.setAttribute('aria-label', 'Route map · ' + Math.round(100 * (trip.direction > 0 ? trip.distance / route.length : 1 - trip.distance / route.length)) + '% to ' + trip.destination())
   }
   return { toggle, inside, paint, close: () => button.remove() }
 }

@@ -1,3 +1,4 @@
+import { tread, capWidth } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { bake, box, group } from './common'
 import { branchX, fork, merge, type service } from './valley.mjs'
@@ -13,15 +14,15 @@ function turnout(world: T.Group, at: number) {
   const root = group(world)
   const direction = at === fork ? 1 : -1
   const blades = [-1, 1].map(side => {
-    const x = (u: number) => branchX(fork + u, side) - side * 0.54
+    const x = (u: number) => branchX(fork + u, side) - side * tread
     const hinge = group(root, x(bladeLength), 0, -direction * bladeLength)
     for (let u = 0; u < bladeLength; u += 2) {
       const dx = x(u + 2) - x(u)
       const part = group(hinge, x(u) + dx / 2 - hinge.position.x, 0, direction * (bladeLength - u - 1))
       part.rotation.y = -direction * Math.atan2(dx, 2)
       const length = Math.hypot(2, dx) + 0.015
-      box(part, '#394359', 0, -0.17, 0, 0.083, 0.092, length)
-      box(part, '#f4faff', 0, -0.108, 0, 0.088, 0.028, length)
+      box(part, '#394359', 0, -0.17, 0, capWidth * .8, 0.092, length)
+      box(part, '#f4faff', 0, -0.108, 0, capWidth, 0.028, length)
     }
     return { hinge: bake(hinge), side }
   })

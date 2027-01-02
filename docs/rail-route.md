@@ -1,22 +1,32 @@
 # Rail route exchange
 
-Draft 0.1 carries a single surface train run. Try the [sample](example.rail.json) using [Open route](playing.md#sprunki-rail). The [JSON Schema](rail-route.schema.json) describes the file. The [reader](../src/arcade/rail-route.mjs) checks references, geometry and journey continuity. Run `node --test tests/rail-route.test.mjs` for agreement checks and `node tests/rail-import.mjs` after building for the Chrome file chooser test.
+Draft 0.1 carries one active train journey in a track graph. Try the [sample](example.rail.json) using [Open route](playing.md#sprunki-rail). The [JSON Schema](rail-route.schema.json) describes the file. The [reader](../src/arcade/rail-route.mjs) checks references, geometry and journey continuity. Run `node --test tests/rail-route.test.mjs` for agreement checks and `node tests/rail-import.mjs` after building for the Chrome file chooser test.
 
 ## Writing a file
 
 1. Set `format` to `rail-route` and `version` to the string `0.1`. Give the route a display name and a stable integer scenery seed.
 2. Assign each node a unique ID. Its `at` is east, north, up in local metres. Choose any common origin. An optional `station` is a display name.
 3. Give each track a unique ID and two node references, `from` and `to`. A shared node connects rails. A crossing in space alone does not. Measure length along the straight 3D segment. Split at changes of slope, direction or structure. A bridge or tunnel spans its entire segment.
-4. Describe each side facing from the start of the track to its end. Recognised hints are `meadow`, `plain`, `woodland`, `cropland`, `city`, `hill`, `mountain`, `river` and `open water`. An unfamiliar hint gives ordinary countryside. These hints stay on the same side of the world on a return trip.
+4. Describe each side facing from the start of the track to its end. Recognised hints are `meadow`, `plain`, `woodland`, `cropland`, `city`, `hill`, `mountain`, `river` `open water` and `beach`. An unfamiliar hint gives ordinary countryside. These hints stay on the same side of the world on a return trip.
 5. List track IDs in travel order under `journey.tracks`. Each track ends where the next begins. The train starts on the zero-based `index` at `fraction` of that track's length, measured from its start. Supply a moving flag, engine label, traction class and trailing car count. Viewers choose their own vehicles, physics and scenery.
 
 In the example, the train starts 120 m from Meadow. The bridge begins 40 m ahead and is about 113 m long. The climb follows the bridge, with woods to the left. Pine Hill is 10 m above Meadow. Returning from Pine Hill takes the same path in reverse.
+
+## Route builder
+
+The [builder](../src/arcade/rail-atlas.mjs) adds an optional `atlas` catalogue. Each entry in `atlas.lines` contains a name, a train style and an ordered list of track IDs. The zero-based `atlas.active` selects the line copied to the ordinary `name` and `journey` fields. The catalogue allows up to 24 lines. Each must be continuous. The editor validates all lines after changing shared track. Readers that ignore the catalogue can still use the active journey.
+
+Opening a single journey in the editor creates a one-line catalogue. Editing starts the train at the beginning and selects a Rail model and consist. Use **Open route** outside the editor to keep an exported train's starting position. First Spike exports a journey. Its company save and simulation are separate, and its exporter does not import these edited networks.
+
+The optional `atlas.rivers` contains up to 16 waterways. Each holds 1–32 east/north pairs in metres on the shared map. A single point marks a river under construction. Channels are independent of track and require explicit bridge placement.
+
+The optional `atlas.mode` stores Creative or Budget. Cost is £3 per metre of ground track, £8 for bridges or £12 for tunnels plus £20 per metre of elevation change, rounded up per section. Each station costs £750. Shared track and stations count once. Budget caps the network at £40,000. The builder keeps a temporary draft for the current player. Download JSON for a durable copy.
 
 ## Viewer limits
 
 Sprunki Rail reads at most 1 MiB and 2,048 items per list. Each section must measure 30–2,000 m, with a rise or fall of at most 12% of its length. Split reversals into separate journeys. The file supplies data only. The viewer ignores extra fields and never loads an asset specified by a route.
 
-The train uses a steam or electric model with one or two coaches. A moving train starts under automatic control at 10 m/s. The track and wheels follow the same rounded corners. Distance, grades and the train's starting point use the original segment lengths. The scenery repeats from the same seed and position. A fixed window travels with the train. Only the two ends get platforms. Players can change views, walk through the train, check tickets, take over driving and reverse. A passenger keeps their ticket stamp through a mid-run reversal. Returning from a terminus starts a new set of tickets. The doors operate, but players stay aboard. A run does not alter Career, City or the builder. It does not include timetables, other trains, branching decisions, ferry crossings or live synchronisation.
+Single-journey imports default to steam or electric with one or two coaches. The catalogue also supports the five-coach Flying Sprunkiman, city trains, monorail and coastal stock. A moving train starts under automatic control at 10 m/s. The track and wheels follow the same rounded corners. Distance, grades and the train's starting point use the original segment lengths. The scenery repeats from the same seed and position. A fixed window travels with the train. Platforms appear at both ends and every named stop. Auto pauses at intermediate stops. Players can change views, walk through the train, check tickets, take over driving and reverse. A passenger keeps their ticket stamp through a mid-run reversal. Returning from a terminus starts a new set of tickets. The doors operate, but players stay aboard. A run does not alter Career, City or the builder. It does not include timetables, other trains, branching decisions, ferry crossings or live synchronisation.
 
 ## Builder adapters
 

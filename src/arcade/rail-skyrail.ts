@@ -233,8 +233,7 @@ function block(id: number, variant: number) {
 
 // Each 20 m tile contains two single beams. Short chords follow the same
 // centreline as the running gear and leave the deck open to the street.
-function viaduct(s: number) {
-  const g = new T.Group()
+function viaduct(g: T.Group, s: number) {
   const x = skyX(s)
   box(g, '#587a9c', x - gap / 2, -10.12, 0, 1.06, 18.48, 1.48)
   box(g, snow, x - gap / 2, -1.36, 0, 5.15, 0.59, 1.12)
@@ -255,9 +254,7 @@ function viaduct(s: number) {
       box(piece, '#01baba', 0, -0.628, 0, 0.557, 0.125, length)
     }
   }
-  bake(g)
-  trackFinish('beam', g)
-  return g
+
 }
 
 function crossing() {
@@ -322,7 +319,15 @@ export function* skyrail(parent: T.Group) {
   const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
   for (let s = 10 - margin; s < span + margin; s += 20) {
     const tile = group(parent)
-    tile.add(viaduct(s))
+    // Adjacent spans never move relative to each other. Bake each pair
+    // together while retaining individual street and terrain LOD tiles.
+    if (tiles.length % 2 === 0) {
+      const beams = group(tile)
+      viaduct(beams, s)
+      if (s + 20 < span + margin) viaduct(group(beams, 0, 0, -20), s + 20)
+      bake(beams)
+      trackFinish('beam', beams)
+    }
     const streets = group(tile)
     if (tiles.length % 4 === 0) yield
     tiles.push({ tile, s, streets })

@@ -1,3 +1,4 @@
+import { banks } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { box, disk, group } from './common'
 import { beam, hull, sides, stripe, windowPane, type Body } from './rail-body'
@@ -182,17 +183,17 @@ export function commuter(b: Body, frame: T.Group) {
 }
 
 export function commuterSeats(g: T.Group, s: number) {
-  const x = s * 0.645
-  for (const z of [-1.59, 1.59, 2.94]) {
+  for (const offset of banks) for (const z of [-1.59, 1.59, 2.94]) {
+    const x = s * offset
     const back = z + (z < 2 ? -0.411 : 0.411)
-    box(g, grey, x, 0.521, z, 0.346, 0.2, 0.449)
-    box(g, z < 0 ? '#ffb42e' : '#147e71', x, 0.644, z, 0.562, 0.12, 0.726)
-    box(g, charcoal, x, 0.909, back, 0.59, 0.712, 0.135)
-    box(g, '#09645a', x, 0.938, back, 0.505, 0.594, 0.179)
-    for (const y of [1.094, 1.147]) box(g, lime, x, y, back, 0.5, 0.02, 0.19)
-    box(g, steel, x, 1.256, back, 0.281, 0.096, 0.148)
-    box(g, rubber, x, 1.256, back, 0.208, 0.058, 0.152)
-    box(g, charcoal, s * 0.389, 0.765, z, 0.07, 0.073, 0.594)
+    box(g, grey, x, 0.521, z, 0.346 * .52, 0.2, 0.449)
+    box(g, z < 0 ? '#ffb42e' : '#147e71', x, 0.644, z, 0.562 * .52, 0.12, 0.726)
+    box(g, charcoal, x, 0.909, back, 0.59 * .52, 0.712, 0.135)
+    box(g, '#09645a', x, 0.938, back, 0.505 * .52, 0.594, 0.179)
+    for (const y of [1.094, 1.147]) box(g, lime, x, y, back, 0.5 * .52, 0.02, 0.19)
+    box(g, steel, x, 1.256, back, 0.281 * .52, 0.096, 0.148)
+    box(g, rubber, x, 1.256, back, 0.208 * .52, 0.058, 0.152)
+    box(g, charcoal, x - s * .14, 0.765, z, 0.07, 0.073, 0.594)
   }
   for (const end of sides) {
     disk(g, lime, s * 0.501, 1.192, end * 0.828, 0.029, 1.543)

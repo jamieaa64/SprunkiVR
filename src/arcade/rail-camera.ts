@@ -16,7 +16,7 @@ type View = {
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
   trip: Pick<ReturnType<typeof service>, 'distance' | 'speed' | 'line' | 'leg'> & { detached?: boolean }
   // Imported routes curve and climb in world space. Supply a frame at an
-  // offset from the locomotive for the aisle and a fixed trackside view.
+  // offset from the locomotive for the aisle.
   routeFrame?: (behind: number) => T.Matrix4
   ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; mainline: boolean; detailed: boolean; locomotive: boolean
@@ -30,6 +30,7 @@ type View = {
 export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers>) {
   const eye = vec(), look = vec(), offset = vec(), direction = vec()
   const state = { shotTime: 0, cut: true, aspect: 1, fov: 76 }
+  const localRotation = new T.Quaternion(), localRotationMatrix = new T.Matrix4()
   let previousYaw = 0
   return {
     eye, look, state,
@@ -90,7 +91,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           down += 0.22
         } else if (mode === 'walk') {
           // Follow the continuous centreline through the flexible gangways.
-          if (options.routeFrame) local = options.routeFrame(walker.z)
+          if (options.routeFrame) local = options.routeFrame(options.detailed ? Math.max(-.39, walker.z) : walker.z)
           else if (ride) {
             const s = ride.platform.distance - rear + walker.z
             const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : outingX(trip.line, n)
@@ -124,12 +125,13 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
             const raised = locomotive
             eye.set(raised ? -0.12 : 0, raised ? 1.62 : 1.45, -2.57)
             down += raised ? 0.37 : 0.25
-            fov = clamp(2 * Math.atan((raised ? 0.8 : 0.73) / aspect) * 180 / Math.PI, 75, 121)
+            // Fit both switch banks on a portrait phone with the wider desk.
+            fov = clamp(2 * Math.atan((raised ? 1.04 : .98) / aspect) * 180 / Math.PI, 75, 131)
           }
         } else {
           const { style, dining } = anchor.userData
           const chair = seatLayout(style, dining)[seat] ?? seatLayout(style, dining)[seat % 2]
-          eye.set(chair.x, 1.23, chair.z * anchor.scale.z)
+          eye.set(chair.x, 1.23, chair.z * (options.routeFrame ? 1 : anchor.scale.z))
           dir += Math.PI - seatYaw(style, chair, dining)
           if (paired && !vr) down += 0.15
           if (options.routeFrame && !vr && aspect < 1) dir += (seat ? -1 : 1) * .35
@@ -218,8 +220,9 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         if (view === orbit) eye.y = Math.max(-0.12, eye.y)
       }
       if (local) {
+        direction.subVectors(look, eye).applyQuaternion(localRotation.setFromRotationMatrix(localRotationMatrix.extractRotation(local)))
         eye.applyMatrix4(local)
-        look.applyMatrix4(local)
+        look.copy(eye).add(direction)
       } else {
         eye.applyAxisAngle(up, rotation).add(offset)
         look.applyAxisAngle(up, rotation).add(offset)

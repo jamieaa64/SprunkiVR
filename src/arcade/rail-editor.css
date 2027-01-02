@@ -1,0 +1,60 @@
+#rail-atlas {
+  width: min(1220px, 97vw); height: min(850px, 96dvh); max-width: none; max-height: none;
+  margin: auto; padding: 0; border: 3px solid #20354a; border-radius: 19px;
+  color: #20354a; background: #fffaf0; font: 600 15px/1.28 system-ui, sans-serif;
+  box-shadow: 0 12px 50px #15253855; overscroll-behavior: contain;
+}
+#rail-atlas[open] { display: flex; flex-direction: column }
+#rail-atlas::backdrop { background: #0c243cba }
+#rail-atlas :is(header,.tools,.point,.coords,.funds,.zoom) { display: flex; gap: 6px; align-items: center }
+#rail-atlas header { position: static; pointer-events: auto; background: #20354a; color: white; padding: 11px; flex-wrap: wrap }
+#rail-atlas header strong { padding: 0 9px; font-size: 20px }
+#rail-atlas :is(button,input,select) {
+  border: 1px solid #94a4a7; border-radius: 9px; box-shadow: none; padding: 7px 9px; min-height: 36px;
+  background: white; color: #20354a; font: inherit; min-width: 0; margin: 0; touch-action: manipulation;
+}
+#rail-atlas button { width: auto; height: auto; font-size: 14px; font-weight: 750; cursor: pointer; text-align: center }
+#rail-atlas button:hover { background: #e6f3fd }
+#rail-atlas button:disabled { opacity: .48 }
+#rail-atlas button[aria-pressed=true], #rail-atlas #atlas-play { background: #ffce62; border-color: #b37b1d }
+#rail-atlas #atlas-lines { flex: 1; max-width: 380px; margin-right: auto }
+#rail-atlas main { display: grid; grid-template-columns: 1fr 294px; flex: 1; min-height: 0 }
+#rail-atlas section { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+#rail-atlas .tools { padding: 8px; flex-wrap: wrap }
+#rail-atlas .drawing {
+  position: relative; flex: 1; overflow: hidden; background-color: #d8e6cd;
+  background-image: radial-gradient(#94b397 1px, transparent 1px); background-size: 18px 18px;
+}
+#atlas-plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
+#rail-atlas circle { cursor: pointer }
+#rail-atlas circle:hover { fill: #ffce62 }
+#rail-atlas text { font: bold 13px system-ui; fill: #173e47; stroke: #fffaf0; stroke-width: 4; paint-order: stroke; pointer-events: none }
+#rail-atlas .zoom { position: absolute; right: 9px; bottom: 8px }
+#atlas-profile { stroke: none; height: 68px; width: 100%; background: #e1f1f5 }
+#atlas-notice { padding: 9px; min-height: 40px; font-size: 14px }
+#rail-atlas aside { padding: 14px; overflow: auto; border-left: 1px solid #b7c6ca; font-size: 14px }
+#rail-atlas aside label { display: grid; flex: 1; min-width: 0; gap: 4px; margin: 10px 0 }
+#rail-atlas aside :is(input,select) { width: 100%; box-sizing: border-box }
+#rail-atlas .point, #rail-atlas .funds { justify-content: space-between; background: #d7eced; padding: 7px; border-radius: 9px }
+#rail-atlas .funds select { width: 108px }
+#rail-atlas small { display: block; margin-top: 6px; font-size: 13px; color: #456166 }
+@media(max-width: 760px) {
+  #rail-atlas main { grid-template-columns: 1fr; grid-template-rows: minmax(270px, 57%) 1fr }
+  #rail-atlas header { padding: 6px }
+  #rail-atlas header strong { display: none }
+  #rail-atlas #atlas-lines { flex-basis: calc(100% - 46px); max-width: none; order: -2 }
+  #rail-atlas #atlas-close { order: -1; width: 36px }
+  #rail-atlas button { font-size: 12px; min-height: 31px; padding: 5px 5px }
+  #rail-atlas .tools, #rail-atlas header { gap: 4px }
+  #rail-atlas .tools { padding: 5px; gap: 3px }
+  #rail-atlas .tools button { padding: 4px; font-size: 11px }
+  #rail-atlas aside { padding: 8px 12px }
+  #atlas-profile { height: 38px }
+  #atlas-notice { font-size: 12px; padding: 5px }
+}
+@media(max-height: 510px) {
+  #rail-atlas main { grid-template-columns: 1fr 220px; grid-template-rows: 1fr }
+  #rail-atlas header strong, #atlas-profile { display: none }
+  #rail-atlas #atlas-lines { flex-basis: 90px }
+  #rail-atlas header, #rail-atlas .tools { padding: 4px }
+}

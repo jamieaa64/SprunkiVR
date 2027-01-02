@@ -1,3 +1,4 @@
+import { breadth } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { emotes } from '../social/rail-wire.mjs'
 import { inspectorKit } from './rail-kit'
@@ -154,11 +155,12 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     const index = role === 'drive' ? 0 : coachAt(z)
     const parent = coach ?? (role === 'walk' && (stairs || onPlatform({ x })) ? world : train[index])
     const { style, dining } = parent.userData
+    node.scale.x = indoor ? 1 : 1 / breadth
     const chairs = seatLayout(style, dining)
     const seat = chairs[Number(role.slice(4))] ?? chairs[0]
     const rise = stairs ? depth * (Number(below) - level(z)) : 0
     if (indoor) target.set(x, 0, z)
-    else if (seated) target.set(seat.x * 0.91, 0.45, seat.z)
+    else if (seated) target.set(seat.x, 0.45, seat.z)
     else if (role === 'drive') target.set(0, 0.48, -2.74)
     else target.set(x, 0.4 + rise, onPlatform({ x }) ? (train[1].scale.z > 1 ? saloonZ(z) : z) : z - doorZ(z))
     if (!index && parent === train[0] && role === 'walk' && train[0].userData.footplate) {

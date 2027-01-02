@@ -1,3 +1,4 @@
+import { banks } from './rail-dimensions.mjs'
 // Pacific fittings in Rail metres, with the cab at z=0 and the train trailing +Z.
 // All coaches share their wood, cloth and ironwork geometry.
 import * as T from 'three'
@@ -414,24 +415,25 @@ export function railwayFittings(Kit, train, engine, sky) {
     block(0xffffff, 0, 0.435, 0, 0.641, 0.009, 8.48, 'rug')
     for (const s of sides) {
       const x = s * 0.661
-      for (const z of [-2.94, -1.59, 1.59, 2.94]) {
+      for (const offset of banks) for (const z of [-2.94, -1.59, 1.59, 2.94]) {
+        const x = s * offset
         const back = Math.abs(z) > 2 ? Math.sign(z) : -Math.sign(z)
         const bz = z + back * 0.301
-        block(ebony, x, 0.509, z, 0.603, 0.156, 0.474)
-        block(teak, x, 0.567, z, 0.646, 0.061, 0.566, 'wood')
-        round(0xffffff, x, 0.633, z, 0.635, 0.121, 0.528, 0.046, 'cloth')
-        round(walnut, x, 1.009, bz, 0.666, 0.939, 0.136, 0.057, 'wood')
-        panel(x, 1.029, bz + back * 0.059, 0.572, 0.728)
-        round(0xffffff, x, 1.049, bz - back * 0.081, 0.616, 0.773, 0.147, 0.06, 'cloth')
-        round(0xfff4d9, x, 1.399, bz - back * 0.14, 0.436, 0.183, 0.062, 0.024)
-        round(cream, x, 1.461, bz, 0.427, 0.045, 0.228, 0.021)
+        block(ebony, x, 0.509, z, .298, 0.156, 0.474)
+        block(teak, x, 0.567, z, .319, 0.061, 0.566, 'wood')
+        round(0xffffff, x, 0.633, z, .312, 0.121, 0.528, 0.046, 'cloth')
+        round(walnut, x, 1.009, bz, .325, 0.939, 0.136, 0.057, 'wood')
+        panel(x, 1.029, bz + back * 0.059, .288, 0.728)
+        round(0xffffff, x, 1.049, bz - back * 0.081, .303, 0.773, 0.147, 0.06, 'cloth')
+        round(0xfff4d9, x, 1.399, bz - back * 0.14, .231, 0.183, 0.062, 0.024)
+        round(cream, x, 1.461, bz, .218, 0.045, 0.228, 0.021)
         for (const a of sides) {
-          const ax = x + a * 0.291
-          block(walnut, ax, 0.735, z, 0.057, 0.202, 0.528, 'wood')
-          round(0xb66d2a, ax, 0.839, z, 0.075, 0.061, 0.593, 0.026, 'wood')
+          const ax = x + a * .149
+          block(walnut, ax, 0.735, z, .023, .202, 0.528, 'wood')
+          round(0xb66d2a, ax, 0.839, z, .03, .061, 0.593, 0.026, 'wood')
           add(brass, cyl(0.026, 0.026, 0.022, 10), [ax, 0.781, z - back * 0.273], face)
         }
-        if (z === -1.59) block(gold, x, 0.682, z + 0.23, 0.529, 0.014, 0.045)
+        if (z === -1.59) block(gold, x, 0.682, z + 0.23, .26, .014, 0.045)
       }
       // Polished side tables and pleated lamps leave a clear aisle.
       for (const e of sides) {
