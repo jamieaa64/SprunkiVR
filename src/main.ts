@@ -700,7 +700,9 @@ async function start() {
     if (drag.id !== id) return
     // Measure from the press, never add up jitter. Allow trigger squeeze
     // and thumbstick drift, but latch a deliberate drag even on a quick flick.
-    const angle = typeof id !== 'number' ? 0.078 : id === padPointer ? 0.048 : 0.028
+    // Steam Input's WASD profile sends ordinary mouse events.
+    const controller = id === padPointer || document.body.classList.contains('deck-mode')
+    const angle = typeof id !== 'number' ? 0.078 : controller ? 0.048 : 0.028
     drag.moved ||=
       drag.direction.angleTo(ray.direction) > angle ||
       drag.origin.distanceToSquared(ray.origin) > 0.065 ** 2

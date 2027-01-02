@@ -16,6 +16,7 @@ const spacing = 0.53
 
 export function gateway(world: T.Group, x = portalX, y = portalY, color = '#24bdaa') {
   const gate = group(world, x, y, -0.56)
+  gate.name = x === portalX ? 'Boss portal' : 'Travel portal'
   const frame = group(gate)
   function ring(radius: number, tube: number, color: string, z: number) {
     const torus = new T.Mesh(
@@ -102,7 +103,7 @@ export function rescueParty(
   const portal = gateway(world)
   const cage = prison(world)
   let rejected = -1, opened = -1
-  const caged = () => route.act === 2 && charge >= 0 && escape < 0 && opened < 0 && count() > 0
+  const caged = () => route.act === 2 && charge >= 0 && escape < 0 && opened < 0
   const gone = (time: number) => !health && time - mobs[mobs.length - 1].hit >= runaway
   function tryCage(p: Runner, last: number, time: number) {
     if (health || !caged()) return false
@@ -441,9 +442,28 @@ export function rescueParty(
   function parade(time: number) {
     return departure(time) >= 1
   }
+  // A missed patrol should cost a rescue, never the end of the story.
+  // Temporary helpers share the dance but do not enter the score or album.
+  const visiting = () => route.act === 2 && charge >= 0 && !count()
+  const cageStart = vec(cageX, 1.62, 0)
+  function progress(time: number, index: number) {
+    return escape < 0 ? 0 : clamp((time - escape - gather - spacing * index) / flightTime, 0, 1)
+  }
+  function dance(root: T.Group, start: T.Vector3, time: number, beat: number, index: number, u: number) {
+    // Settle into a queue even if the last followers are still in midair.
+    const settle = T.MathUtils.smoothstep(time - escape, 0, gather)
+    const waitingX = 41.88 - 0.51 * index
+    root.position.set(waitingX + 0.09 * beat,
+      1.68 + 0.28 * Math.abs(beat), 0.32)
+    root.position.lerp(start, 1 - settle)
+    root.position.x += (portalX - root.position.x) * u
+    root.position.y += (portalY - root.position.y) * u + Math.sin(Math.PI * u) * 1.05
+    root.position.z += (0.16 - root.position.z) * u
+    return (0.74 + 0.38 * Math.sin(Math.PI * u)) * (1 - T.MathUtils.smoothstep(u, 0.78, 1))
+  }
   function departure(time: number) {
     if (escape < 0) return 0
-    const lastFlight = gather + Math.max(0, count() - 1) * spacing + flightTime
+    const lastFlight = gather + Math.max(0, (visiting() ? attack.visitors.length : count()) - 1) * spacing + flightTime
     return T.MathUtils.smoothstep(time - escape - lastFlight, 0, 0.91)
   }
   function pose(time: number) {
@@ -453,6 +473,31 @@ export function rescueParty(
     const savedCount = count()
     attack.pose(ageOfCharge, savedCount, bossX, route.act === 2, health)
     const trapped = caged() && ageOfCharge >= captureBeat
+    if (visiting() && ageOfCharge >= captureBeat) {
+      attack.visitors.forEach((helper, i) => {
+        const { root, day, slot } = helper
+        if (trapped) {
+          if (!helper.night) {
+            helper.night = pack.performer(slot, true)
+            root.add(helper.night.root)
+          }
+          day.visible = false
+          helper.night.root.visible = true
+          helper.night.animate(time, 0.39 + 0.24 * Math.sin(time * 8 + i), false)
+          prisoner(root, i, attack.visitors.length, ageOfCharge)
+        } else {
+          const beat = Math.sin(time * 8 + i)
+          const u = progress(time, i)
+          root.visible = u < 1
+          root.rotation.set(0, 0.3 * beat, 0.32 * beat + u * 0.24)
+          if (escape >= 0) root.scale.setScalar(dance(root, cageStart, time, beat, i, u))
+          else {
+            root.position.set(cageX - i * 0.51, 1.68 + 0.28 * Math.abs(beat), 0.32)
+            root.scale.setScalar(0.74)
+          }
+        }
+      })
+    }
     const shake = Math.sin((time - rejected) * 57) *
       (1 - T.MathUtils.smoothstep(time - rejected, 0, 0.43)) * 0.13
     const portalScale = route.act === 1 ? 1 : health ? 0 :
@@ -484,10 +529,7 @@ export function rescueParty(
         }
         continue
       }
-      const u =
-        saved && escape >= 0
-          ? clamp((time - escape - gather - spacing * order) / flightTime, 0, 1)
-          : 0
+      const u = saved ? progress(time, order) : 0
       if (saved && escape < 0 && !charging(time) && !trapped) m.path.push(time, m.trail)
       else m.path.clear()
       if (saved) {
@@ -527,16 +569,7 @@ export function rescueParty(
         root.position.y += 0.058 * Math.abs(Math.sin(14 * time + i))
         root.rotation.y = 0.31 * Math.sin(i + time * 3)
         if (escape >= 0) {
-          // Settle into a queue even if the last followers are still in midair.
-          const settle = T.MathUtils.smoothstep(time - escape, 0, gather)
-          const waitingX = 41.88 - 0.51 * (order - 1)
-          root.position.set(waitingX + 0.09 * beat,
-            1.68 + 0.28 * Math.abs(beat), 0.32)
-          root.position.lerp(m.start, 1 - settle)
-          root.position.x += (portalX - root.position.x) * u
-          root.position.y += (portalY - root.position.y) * u + Math.sin(Math.PI * u) * 1.05
-          root.position.z += (0.16 - root.position.z) * u
-          size = (0.74 + 0.38 * Math.sin(Math.PI * u)) * (1 - T.MathUtils.smoothstep(u, 0.78, 1))
+          size = dance(root, m.start, time, beat, order - 1, u)
         }
       }
       const prisonerNow = saved && trapped
@@ -563,6 +596,9 @@ export function rescueParty(
     const offset = caged() && time - charge >= captureBeat ? 20 : 0
     for (const m of mobs) {
       if (m.owner >= 0 && m.root.visible) levels[m.index + offset] = 0.74
+    }
+    if (visiting() && time - charge >= captureBeat) {
+      for (const { slot, root } of attack.visitors) if (root.visible) levels[slot + offset] = 0.74
     }
     return levels
   }

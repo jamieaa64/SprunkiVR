@@ -190,6 +190,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         queued: 0,
         safe: 0,
         checkpoint: 0,
+        reachedGate: false,
         left: false,
         right: false,
         keyHeld: false,
@@ -258,6 +259,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     p.size = 1.32
     p.safe = 1.4
     p.grounded = true
+    p.reachedGate = false
     p.diving = p.airUsed = false
     if (resetCamera && p === me) cameraX = p.pos.x + 2
   }
@@ -397,6 +399,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   function together(p: Runner) {
     return p.pos.x >= 38.3 && p.pos.y >= 1.62 && !p.feedback.knocked()
   }
+  function updateGate() {
+    // Count the first landing, then allow hopping in place. Walking back
+    // clears the tick on both the host simulation and the guest display.
+    for (const p of runners) p.reachedGate = together(p) && (p.grounded || p.reachedGate)
+  }
   function scenery() {
     // Act 1 leads straight to Act 2. Act 2 needs the reunion first.
     // The portal parade and the meadow both leave time for preparation.
@@ -407,7 +414,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     if (lights) {
       const x = arrival >= 0 ? meadowExit : rescue.freeing ? 0 : rescue.waiting || rescue.opened ? 38.3 :
         !rescue.health && !rescue.freeing && !rescue.caged() ? finishX : 0
-      const ready = (p: Runner) => x === 38.3 ? together(p) : p.grounded && p.pos.x >= x && !p.feedback.knocked()
+      const ready = (p: Runner) => {
+        if (x === 38.3) return rescue.waiting ? p.reachedGate : together(p)
+        return p.grounded && p.pos.x >= x && !p.feedback.knocked()
+      }
       lights(leavingAt < 0 ? x : 0, arrival >= 0 ? 4.04 : 4.52, ready(runners[0]), ready(runners[1]))
     }
     if (arrival >= 0) {
@@ -472,7 +482,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     const transit = inside || out > 0
     const active = arrival < 0 && !ended && !rescue.freeing && !transit
     const flying = p.feedback.knocked() && clock - p.feedback.at >= 0.36
-    p.gear(clock, active && (p.pos.x < 38.2 || route.biome === 4) ? route.biome : -1, p.airUsed && !p.diving,
+    p.gear(clock, active ? route.biome : -1, p.airUsed && !p.diving,
       p.dash, p.facing, flying, active && protectedTeam(), active && p.safe > 0)
     const { model } = player
     const t = inside ? 1 - T.MathUtils.smoothstep(time - enteringAt, 0.4, 1.18) : out
@@ -530,8 +540,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       !p.airUsed &&
       p.queued > 0 &&
       route.biome >= 3 &&
-      route.biome <= 5 &&
-      (route.biome === 4 || pos.x < 38.2)
+      route.biome <= 5
     ) {
       p.queued = 0
       p.airUsed = true
@@ -961,8 +970,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         rescue.patrol(time)
         advance(runners[0], input, dt)
         if (guest && !ended && !rescue.freeing) advance(runners[1], guest, dt)
-        if (rescue.waiting && runners.every(together) && !runners.some(p => route.biome === 4 && p.airUsed))
-          rescue.startAttack(time)
+        if (rescue.waiting) {
+          updateGate()
+          if (runners.every(p => p.reachedGate && !(route.biome === 4 && p.airUsed)))
+            rescue.startAttack(time)
+        }
         if (!rescue.charging(time) && !rescue.freeing) rescue.follow(runners, dt, time)
         if (
           !ended && !rescue.caged() && !rescue.freeing && !rescue.health &&
@@ -1031,7 +1043,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       runners[0].lives = clamp(data[k++], 0, maxLives)
       const extra = meta - levelCount - 5
       if (pair) runners[1].lives = clamp(data[extra], 0, maxLives)
-      for (const p of runners) p.airUsed = !!data[extra + 1 + p.seat]
       enteringAt = data[extra + 3]
       leavingAt = data[extra + 4]
       if (data[k] > score) sound(670, 1190, 0.15)
@@ -1040,8 +1051,18 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       ended = ['Try again', '', 'Finish!'][data[k++] + 1] ?? ''
       record = clamp(Math.floor(data[k++]), 0, campaignDistance)
       for (const p of runners) {
+        const lastY = p.pos.y
         p.pos.x = data[k++]
         p.pos.y = data[k++]
+        // Replay the short burst once per charge on the guest too. The
+        // existing position and charge fields also distinguish a dive from a glide.
+        const used = !!data[extra + 1 + p.seat]
+        const elapsed = Math.max(0, time - previousTime)
+        p.dash = !used || route.biome !== 5 ? 0 :
+          !p.airUsed ? 0.31 : Math.max(0, p.dash - elapsed)
+        p.diving = used && route.biome === 4 && !entering &&
+          (p.diving || (elapsed > 0 && lastY - p.pos.y > 4 * elapsed))
+        p.airUsed = used
         p.safe = data[k++]
         if (p.grounded && !data[k]) {
           const vent =
@@ -1056,6 +1077,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         p.grounded = !!data[k++]
         p.stride = data[k++]
         p.yaw = data[k++]
+        if (Math.abs(p.yaw) > 0.06) p.facing = Math.sign(p.yaw)
         p.size = data[k++]
         p.left = !!data[k++]
         p.right = !!data[k++]
@@ -1077,6 +1099,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (entering) finish(showMeadow(arrival))
       k = data.length - runners.length * 2
       for (const p of runners) p.feedback.react(data[k++], data[k++])
+      if (rescue.waiting) updateGate()
       runners.forEach(pose)
       scenery()
       cameraX = T.MathUtils.damp(cameraX, clamp(me.pos.x + 1.53, 1.65, 41), 8, 0.04)

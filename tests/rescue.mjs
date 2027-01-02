@@ -25,6 +25,7 @@ try {
     const { course, levelCount, campaignDistance, guardianSlots, rescueLimit, validRun, magnet } =
       await import('/src/arcade/hop-course.mjs')
     const { hop, prepareHop, worldCasts } = await import('/src/arcade/hop.ts')
+    const { paintCard, cardWidth, cardHeight } = await import('/src/arcade/round-card.ts')
     const { Cue } = await import('/src/arcade/hop-feedback.ts')
     const { halfWidth, heroHeight, metroHit, metroX } = await import('/src/arcade/hop-terrain.mjs')
     const { validBoard } = await import('/tests/board-state.mjs')
@@ -347,6 +348,27 @@ try {
       }
     }
     landPair(phone)
+    // Arrive alone and go back for the second runner. The game must not
+    // pin the leader at the gate or count someone who already walked away.
+    const waiting = make('host', 'sprunki', 12883, undefined, 'J')
+    landPair(waiting)
+    waiting.apply(waiting.pack().with(6, 38.85).with(7, 1.62))
+    const lights = waiting.world.getObjectByName('Team gate')
+    const observer = make('guest', 'sprunki', 12883, undefined, 'J')
+    const ticks = (gate = lights) => gate.children.map(badge => badge.children.at(-1).visible)
+    const otherGate = observer.world.getObjectByName('Team gate')
+    waiting.update(dt, control(), control())
+    check(lights.visible && ticks()[0] && !ticks()[1], 'only the first runner reached the gate')
+    observer.apply(waiting.pack())
+    check(otherGate.visible && ticks(otherGate)[0] && !ticks(otherGate)[1], 'guest sees host at gate')
+    shot('one-at-gate', waiting)
+    for (let i = 0; i < 22; i++) waiting.update(dt, control(-1, i === 0), control())
+    check(waiting.pack()[6] < 38 && waiting.pack()[7] > 2 && !ticks().some(Boolean) &&
+      waiting.pack()[110] === -1, 'jump back for a friend without starting the shield')
+    observer.apply(waiting.pack())
+    check(!ticks(otherGate).some(Boolean), 'guest sees host leave the gate')
+    observer.close()
+    waiting.close()
     const j = phone.world.getObjectByName('Local movement')
     const rex = phone.world.getObjectByName("E's T-rex")
     const x = () => j.position.x + j.children[0].position.x
@@ -608,6 +630,7 @@ try {
       }
     }
     function play(game, pair) {
+      let sawRunaway = false, sawRejection = false, sawDeparture = false, sawBooster = false
       launched.fill(-1)
       const size = game.pack().length
       const healthIndex = 6 + (pair ? 18 : 9) + 27
@@ -671,6 +694,18 @@ try {
           check(before.equals(note.position), 'idle scenery moved a live note')
           check(game.pack().every((v, i) => v === frame[i]), 'idle scenery changed room state')
         }
+        if (level === 2 && !stage && escape < 0) {
+          const boss = game.world.getObjectsByProperty('name', 'Jump patrol 6').find(m => m.visible)
+          const portal = game.world.getObjectByName('Boss portal')
+          if (boss && boss.position.x > 42.4 && portal.visible) {
+            sawRunaway = true
+            if (game === solo) shot('runaway', game)
+          }
+          if (Math.abs(portal.position.x - 43.64) > 0.04) {
+            check(game.world.getObjectByName('Phase 2 cage').visible, 'portal refused early entry')
+            sawRejection = true
+          }
+        }
         if (level === 2 && !stage && escape < 0 && frame[0] - frame[healthIndex + 51] > 1.5) {
           check(game.world.getObjectByName('Phase 2 cage').visible, 'friends must be released')
           if (!pair) shot('cage')
@@ -678,6 +713,11 @@ try {
         if (level === 2 && escape >= 0 && !pair) {
           check(!game.world.getObjectByName('Phase 2 cage').visible, 'cage opened')
           if (frame[0] - escape > 0.83) shot('dance')
+          const actor = game.world.getObjectByName('Glider').parent
+          if (arrival < 0 && actor.visible && actor.scale.x < 0.72) {
+            sawDeparture = true
+            if (game === solo) shot('follow-friends', game)
+          }
         }
         if (!stage) {
           const owner = frame[healthIndex + 50]
@@ -692,6 +732,11 @@ try {
             'valid rescue data',
           )
           guest.apply(frame)
+          if (level === 11 && !sawBooster && frame[115]) {
+            const jets = guest.world.getObjectsByProperty('name', 'Booster exhaust')
+            check(jets[1].visible, 'guest sees their own booster fire')
+            sawBooster = true
+          }
           const peer = guest.pack()
           if (!sawSharedFlight && frame[109] & 1) {
             for (let i = 0; i < 27; i++) {
@@ -807,10 +852,20 @@ try {
         game.status().includes('All 91 freed!'),
         game.status() + ' ' + game.pack().slice(0, 13) + ' ' + firstSeed,
       )
+      check(sawRunaway && sawRejection && (pair || sawDeparture),
+        'boss exit, rejected portal, automatic departure ' + [sawRunaway, sawRejection, sawDeparture])
       check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
       check(game.result().symbols.includes('♫') && !/[a-z]/i.test(game.result().symbols), 'symbol score')
       check(game.result()?.won && game.result().summary.includes('91 of 91 freed'), 'win summary')
+      if (preview && game === solo) {
+        const card = document.createElement('canvas')
+        card.width = cardWidth
+        card.height = cardHeight
+        paintCard(card, game.result())
+        shots['finish-card'] = card.toDataURL('image/png').split(',')[1]
+      }
+      if (pair) check(sawBooster, 'guest dash exercised')
       if (pair) check(guest.result()?.summary === game.result().summary, 'shared result')
       check(
         game.best() === campaignDistance && states.size === levelCount * 3.5 && pauseTest,
@@ -1006,6 +1061,7 @@ try {
       const glider = game.world.getObjectByName('Glider')
       const plume = game.world.getObjectByName('Booster exhaust')
       for (let i = 0; i < 26; i++) game.update(dt, control(0, i === 0))
+      shot('charged-' + level, game)
       check(lamp.visible && !plume.visible, 'charged on first jump')
       for (let i = 0; i < 6; i++) game.update(dt, control(level === 11 ? 1 : 0, i === 0))
       shot('gear-' + level, game)
@@ -1017,6 +1073,76 @@ try {
       } else check(!lamp.visible && plume.visible === (level === 11), 'gear spent')
       for (let i = 0; i < 95; i++) game.update(dt, control())
       check(game.pack()[9] && lamp.visible && !plume.visible, 'gear recharged')
+      game.close()
+    }
+    // Starting a jump at the last Sky flag must leave time for the second press,
+    // including on the approach to the boss before its shield breaks.
+    for (const level of [9, 10]) {
+      check(profiles().saveHop([2, 42, level, 3, 6, 0, 0, 0, 3, 0, ...Array(levelCount).fill(0)]), 'sky flag')
+      const game = make()
+      game.action('continue')
+      const glider = game.world.getObjectByName('Glider')
+      for (let i = 0; i < 38; i++) game.update(dt, control(0, i === 0 || i === 24))
+      check(glider.visible && glider.scale.x === 1 && game.pack()[7] > 3.1,
+        'glide over the final platform before the shield scene in act ' + level)
+      shot('last-sky-' + level, game)
+      const y = game.pack()[7]
+      game.action('dive')
+      for (let i = 0; i < 6; i++) game.update(dt, control())
+      check(game.pack()[7] < y - 0.7, 'touch dive on the final platform')
+      for (let i = 0; i < 235; i++) game.update(dt, control())
+      check(!game.world.getObjectByName('Rescue shield').visible, 'shield breaks once on the ground')
+      game.close()
+    }
+    // Even a player who missed every patrol sees the three shield helpers
+    // get captured and released. Never add these visitors to the rescue total.
+    {
+      check(profiles().saveHop([2, 7, 2, 3, 10, 0, 0, 0, 0, 0, ...Array(levelCount).fill(0)]), 'empty team flag')
+      const game = make()
+      game.action('continue')
+      let captured = false, danced = false
+      for (let i = 0; i < 1500 && !game.status().includes('Friends Meadow'); i++) {
+        const f = game.pack()
+        const drive = x => Math.max(-1, Math.min(1, (x - f[6]) * 5))
+        game.update(dt, f[42] ? control(drive(f[101] < 0 ? 38.65 : f[94]), !!f[9]) : guide(f, 0, false))
+        const cage = game.world.getObjectByName('Phase 2 cage')
+        if (!captured && cage.visible && f[0] - f[101] > 3.3) {
+          const guests = [0, 13, 17].map(slot => game.world.getObjectByName('Shield helper ' + slot))
+          check(guests.every(g => g.visible && !g.children[0].visible && g.children[1].visible),
+            'shield helpers turn to Phase 2')
+          shot('guests-captured', game)
+          captured = true
+        }
+        if (!danced && f[43] >= 0 && f[0] - f[43] > 0.8) {
+          const first = game.world.getObjectByName('Shield helper 0')
+          check(first.visible && first.children[0].visible && !cage.visible, 'helpers dance in Phase 1')
+          danced = true
+        }
+      }
+      check(captured && danced && game.status().includes('Friends Meadow  •  0 rescued'),
+        'no bonus credit for shield helpers ' + game.status() + game.pack().slice(0, 10))
+      game.close()
+    }
+    // The warning, sound and collision must agree in the running game.
+    // Use the same middle-height flag once standing still and once jumping.
+    for (const evade of [false, true]) {
+      const chimes = []
+      check(profiles().saveHop([2, 7, 13, 1, 6, 0, 0, 0, 63, 0, ...Array(levelCount).fill(0)]), 'Metro flag')
+      const game = make(undefined, 'sprunki', undefined, hz => chimes.push(hz))
+      game.action('continue')
+      const train = game.world.getObjectByName('Flying Metro')
+      const warning = game.world.getObjectByName('Metro warning')
+      let warned, jumped = false
+      for (let i = 0; i < 425; i++) {
+        const distance = train.position.x - game.pack()[6]
+        const jump = evade && !jumped && train.visible && distance < 4.6
+        jumped ||= jump
+        game.update(dt, control(0, jump))
+        if (warning.visible) warned ??= i
+        if (Math.abs(distance) < 0.13 && evade) shot('avoid-metro', game)
+      }
+      check(warned < 310 && chimes.includes(622) && chimes.includes(830), 'warning before train')
+      check(game.pack()[1] === (evade ? 6 : 5), 'jump clears the train, standing costs one heart')
       game.close()
     }
     // A cleared Act 2 gate must not retrigger the charge on reload.

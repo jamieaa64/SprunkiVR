@@ -19,14 +19,14 @@ export function gear({ model, root }: ReturnType<typeof hero>) {
   tank.name = 'Dash booster'
   box(tank, '#412360', 0, 0, 0, 0.23, 0.36, 0.16)
   for (const side of [-1, 1]) {
-    ball(tank, '#ff923d', side * 0.11, 0.01, 0, 0.09, 0.205, 0.094)
+    ball(tank, '#ff923d', side * 0.12, 0.01, 0, 0.105, 0.224, 0.105)
     box(tank, '#573276', side * 0.11, -0.11, 0, 0.19, 0.05, 0.18)
   }
   bake(tank)
   const charge = group(tank)
   charge.name = 'Booster ready'
   for (const s of [-1, 1])
-    ball(charge, '#56fff4', s * 0.11, 0.08, 0, 0.112, 0.049, 0.118)
+    ball(charge, '#56fff4', s * 0.12, 0.08, 0, 0.136, 0.078, 0.138)
   bake(charge)
   const plume = group(root, 0, 0.25, -0.04)
   plume.name = 'Booster exhaust'
@@ -72,9 +72,9 @@ export function gear({ model, root }: ReturnType<typeof hero>) {
     bubble.rotation.y = -root.rotation.y
     wings.visible = flying
     tank.visible = biome === 5 && !flying
-    tank.position.x = -facing * 0.13
+    tank.position.x = -facing * 0.20
     charge.visible = !used
-    charge.scale.setScalar(1 + 0.08 * Math.sin(time * 9))
+    charge.scale.setScalar(1.04 + 0.1 * Math.sin(time * 9))
     plume.visible = tank.visible && dash > 0
     if (plume.visible) puffs.forEach((puff, i) => {
       const t = (time * 4 + i / 7) % 1

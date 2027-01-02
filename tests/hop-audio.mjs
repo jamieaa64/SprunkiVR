@@ -141,6 +141,19 @@ try {
       await ready()
       check(band.voices.has(id) && !band.voices.has(id + 20), 'missing friend after resume')
       check(Math.abs(band.ctx.currentTime - band.clock.epoch - frame[0]) < 0.35, 'resume offset')
+      // No patrols rescued. The three helpers still sing through both phases.
+      frame[53] = -1
+      frame[51] = 3
+      frame[52] = -1
+      move(0)
+      await ready(3)
+      check([20, 33, 37].every(slot => band.voices.has(slot)), 'helpers sing from the cage')
+      frame[51] = 0
+      frame[52] = frame[0]
+      move(0)
+      await ready(3)
+      check([0, 13, 17].every(slot => band.voices.has(slot)), 'helpers sing after release')
+      musicOnly()
       game.music(true)
       band.leaveArcade()
       check(!band.voices.size && !band.running, 'exit')

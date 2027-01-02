@@ -159,16 +159,14 @@ svg {
   }
 }
 /* Reserve a steady slot as the stage switches between hover and mix text. */
-@media (min-width: 721px) {
-  footer #hint {
-    flex: 0 1 28rem;
-    min-width: 0;
-    white-space: normal;
-    text-align: center;
-    line-height: 1.05;
-  }
-  footer button { flex-shrink: 0 }
+footer #hint {
+  flex: 0 1 28rem;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.05;
 }
+footer button { flex-shrink: 0 }
 footer {
   bottom: 0;
   justify-content: center;
@@ -405,10 +403,9 @@ h2 {
     font-size: 15px;
   }
 }
-@media (orientation: portrait) and (max-width: 720px) {
-  footer {
-    flex-wrap: wrap;
-  }
+@media (orientation: portrait) and (max-width: 720px), (max-width: 490px) {
+  footer { flex-wrap: wrap }
+  footer #hint { flex-basis: 100%; padding-inline: 6px }
 }
 @media (orientation: landscape) and (max-height: 420px) {
   footer {
