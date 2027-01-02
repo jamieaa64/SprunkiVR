@@ -1,47 +1,25 @@
+import { serviceLine, mainline } from './rail-mainline.mjs'
 import { spacing, saloonZ } from './rail-walk.mjs'
 import { inspection } from './rail-inspection.mjs'
 import { relationships } from '../characters/catalog.mjs'
 import { handling, manualLimit, metres, perMph, stopDistance } from './rail-engines.mjs'
 export { metres }
 
-export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millbrook', 'Highbridge', 'Starfish Bay']
-// The same junction serves both directions. Keep the stop we actually
-// reached separate from the points setting for the next departure.
-const calls = [0, 1, 2, 4, 5, 4, 2, 1]
-export const span = 600
-export const valleyLine = {
-  name: 'Valley Line', stations, calls, span, limit: 45, splits: [0, 1, 4, 5],
-  branch: 2, end: 5,
-}
-export const cavernLine = {
-  name: 'Underground · Cavern Line',
-  stations: ['Sprunki Central', 'Museum', 'Old Town', 'Deep End', 'Crystal Caverns'],
-  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 320, limit: 35, splits: [], branch: -1, end: 4,
-}
-
-export const metroLine = {
-  name: 'City Metro',
-  stations: ['Sprunki Central', 'Music Square', 'Rainbow Towers', 'Harbour Bridge', 'Star Park'],
-  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 360, limit: 40, splits: [], branch: -1, end: 4,
-}
-
-export const skyrailLine = {
-  name: 'Skyrail',
-  stations: ['Sprunki Central', 'Neon Square', 'Sky Gardens', 'Crystal Lake', 'Cloud Tower'],
-  calls: [0, 1, 2, 3, 4, 3, 2, 1], span: 400, limit: 50, splits: [], branch: -1, end: 4,
-}
-
-const direct = (name, stops, span, limit) => ({
-  name, stations: ['Sprunki Central', ...stops], span, limit,
-  calls: [0, 1, 2, 3, 4, 3, 2, 1], splits: [], branch: -1, end: 4,
-})
-export const distanceLine = direct('Long Distance', ['Foxglove', 'River Vale', 'Cairn Moor', 'Northport'], 3000, 105)
-export const seasideLine = direct('Seaside', ['Salt Marsh', 'Gull Point', 'Beach Huts', 'Sunset Pier'], 1200, 75)
-export const newYorkLine = direct('New York Underground', ['Canal Street', 'Union Square', 'Midtown', 'Harlem'], 460, 45)
+// The shipped file is also the editor's Standard project. Assign permanent
+// station indices for saves, timetables and room messages at the boundary.
+export const valleyLine = serviceLine('valley')
+export const { stations, span } = valleyLine
+export const cavernLine = serviceLine('underground')
+export const metroLine = serviceLine('metro')
+export const skyrailLine = serviceLine('skyrail')
+export const distanceLine = serviceLine('distance')
+export const seasideLine = serviceLine('seaside')
+export const newYorkLine = serviceLine('newyork')
 
 // Long sweeping bends with straight platforms at either end.
-export function outingX(line, s) {
-  if (line !== distanceLine && line !== seasideLine) return 0
+export function outingX(line, s, leg = 0) {
+  if (line === distanceLine) return mainline(leg, s, 'x')
+  if (line !== seasideLine) return 0
   const local = s - Math.floor(s / 600) * 600
   if (local <= 90 || local >= 510) return 0
   const angle = (local - 90) * Math.PI / 420
@@ -344,9 +322,11 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
       // A slower train can be selected on the move. Ease down to its
       // top speed while preserving manual braking and the current position.
       const acceleration = effort > 0 ? effort * engine.pull : effort < 0 ? effort * engine.brake : -engine.coast
+      const gravity = line === distanceLine && speed > 0
+        ? (mainline(leg, distance + 2, 'y') - mainline(leg, distance - 2, 'y')) * 9.81 / (4 * metres ** 2) : 0
       const deceleration = effort > 0 && effort < 1 ? engine.brake * 0.35 : engine.brake
       const cap = Math.max(top, speed - deceleration * dt)
-      speed = Math.min(cap, Math.max(0, speed + acceleration * dt))
+      speed = Math.min(cap, Math.max(0, speed + (acceleration - gravity) * dt))
       distance += speed * dt
       if (mph() > limit() + 0.01) clean = false
       // Auto keeps its safety brake. Manual drivers can pass the docking window.

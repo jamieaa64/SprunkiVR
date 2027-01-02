@@ -615,10 +615,23 @@ export function buildPacific(train, pack, pilot) {
       [6.235, 0.25],
       [6.24, 0.001],
     ])
+    // The polished rim, dogs and strap ends catch the light even when the
+    // whole smokebox is in shadow. Keep the hinge on the opening side.
+    k.add(mt.steel, tor(.719, .015, 6, 56), [0, BY, 6.116])
+    for (let i = 0; i < 10; i++) {
+      const a = (i + .5) * TAU / 10
+      if (Math.cos(a) > .9) continue
+      k.add(mt.iron, box(.15, .046, .06), [.74 * Math.cos(a), BY + .74 * Math.sin(a), 6.135], [0, 0, a])
+      k.add(mt.steel, cyl(.032, .032, .05, 6), [.787 * Math.cos(a), BY + .787 * Math.sin(a), 6.177], Z)
+    }
     for (const s of [0.18, -0.18]) {
+      k.add(mt.iron, box(.48, .06, .05), [.51, BY + s, 6.225])
+      k.add(mt.brass, cyl(.044, .044, .104, 12), [.74, BY + s, 6.208])
+      for (const x of [.34, .59]) k.add(mt.steel, cyl(.021, .021, .027, 6), [x, BY + s, 6.257], Z)
       k.add(mt.soot, box(1.1, 0.05, 0.025), [0.05, BY + s, 6.235], [0, 0, 0])
     }
-    k.add(mt.soot, cyl(0.028, 0.028, 0.62, 8), [0.74, BY, 6.14])
+    k.add(mt.steel, cyl(.028, .028, .62, 8), [.74, BY, 6.208])
+    k.add(mt.brass, cyl(.079, .079, .042, 18), [0, BY, 6.261], Z)
     k.add(mt.steel, cyl(0.05, 0.05, 0.09, 14), [0, BY, 6.28], Z)
     k.add(mt.steel, box(0.035, 0.34, 0.025), [0.03, BY - 0.15, 6.33], [0, 0, 0.2])
     k.add(mt.steel, box(0.035, 0.34, 0.025), [-0.09, BY - 0.11, 6.36], [0, 0, -0.7])
@@ -1267,6 +1280,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     loco.add(p)
   }
   {
+    const board = decal(1.12, .231, 768, 158, (g, w, h) => {
+      g.fillStyle = '#1e201f'
+      g.fillRect(0, 0, w, h)
+      g.strokeStyle = '#d3b56d'
+      g.lineWidth = 9
+      g.strokeRect(5, 5, w - 10, h - 10)
+      gilt(g, 'S729', w / 2, h / 2, 137)
+    })
+    board.position.set(0, BY + .5, 6.259)
+    loco.add(board)
     const n = decal(1.5, 0.3, 768, 154, (g, w, h) => {
       gilt(g, 'No', w * 0.13, h / 2, 110)
       gilt(g, 'S729', w * 0.8, h / 2, 130)
@@ -1844,8 +1867,6 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       g.font = '700 26px Cabin,sans-serif'
       g.textAlign = 'center'
       g.fillText('SPR', w * 0.5, 0.4 * sy * 3.67)
-      g.fillText('1', w * 0.12, 1.5 * sy * 1.24)
-      g.fillText('1', w * 0.88, 1.5 * sy * 1.24)
 
       g.clearRect((CL / 2 - 1.415) * sx, 0, 2.83 * sx, h)
       for (const [c, ww] of win) {
@@ -2035,8 +2056,8 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       whistling = 0.55
       timer = 0
     },
-    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low, atFire = hideDriver) {
-      fittings(active, count, walkZ, focus, preview, lights, otherZ, travel)
+    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low, atFire = hideDriver, balcony = false) {
+      fittings(active, count, walkZ, focus, preview, lights, otherZ, travel, balcony, dt)
       shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active

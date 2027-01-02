@@ -1,9 +1,10 @@
+import { mainline } from './rail-mainline.mjs'
 import { tread, capWidth } from './rail-dimensions.mjs'
 import * as T from 'three'
 import { bakeStreet, clad, applyFinishes } from './rail-facades'
 import { coastTiles } from './rail-coast'
 import { inlet, milepost, railHeight } from './rail-shore.mjs'
-import { bake, box, group, pine } from './common'
+import { bake, ball, box, group, pine } from './common'
 import { country } from './rail-country.mjs'
 import { platformFinish } from './rail-surfaces'
 import { tunnelMaterial } from './rail-daylight.mjs'
@@ -118,40 +119,38 @@ function pylon(g: T.Group) {
 
 // The two banks share the field boundary at +/-30 and dip below
 // the wave troughs. The channel narrows as it turns into the hills.
-function riverBanks(g: T.Group, variant: number) {
-  for (const side of sides) {
-    const rows = 4, columns = 36
-    const bank = new T.PlaneGeometry(1, 1, columns, rows)
-    const p = bank.attributes.position
-    const colours: number[] = []
-    const tint = new T.Color()
-    for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
-      const x = side * (i - columns / 2) * 5
-      const bend = 7 * Math.sin(x * .047) * (variant === 3 ? 1 : -1)
-      const width = 8 + 9 * Math.exp(-x*x / 880) + 2 * Math.cos(x * .17)
-      const shore = width + side * bend
-      const outside = Math.abs(x) > 11
-      const edge = [shore - 3, shore, shore + 2, shore + 5, 30]
-      const height = [-5.2, -3.88, -3.35, -1.37, outside ? -.82 : -.61]
-      p.setXYZ(j * (columns + 1) + i, x, height[j], side * edge[j])
-      tint.set(['#544b38', '#c6af80', '#929047', '#5a833e', '#93a64e'][j])
-      colours.push(...tint.multiplyScalar(.93 + .09 * Math.cos(i * 1.7)).toArray())
-      if (outside && j === 3 && i % 3 === 1) {
-        pine(g, x, -1.44, side * (edge[j] + .5), 1.2 + .46 * Math.sin(i))
-        for (let k = 0; k < 4; k++)
-          box(g, '#647f39', x + k * .29, -3.47, side * (shore + .31), .11, 1 + .4 * Math.sin(k), .14)
-      }
+function riverBank(g: T.Group, variant: number, side: number) {
+  const rows = 4, columns = 36
+  const bank = new T.PlaneGeometry(1, 1, columns, rows)
+  const p = bank.attributes.position
+  const colours: number[] = []
+  const tint = new T.Color()
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
+    const x = side * (i - columns / 2) * 5
+    const bend = 7 * Math.sin(x * .047) * (variant === 3 ? 1 : -1)
+    const width = 8 + 9 * Math.exp(-x*x / 880) + 2 * Math.cos(x * .17)
+    const shore = width + side * bend
+    const outside = Math.abs(x) > 11
+    const edge = [shore - 3, shore, shore + 2, shore + 5, 30]
+    const height = [-5.2, -3.88, -3.35, -1.37, outside ? -.82 : -.61]
+    p.setXYZ(j * (columns + 1) + i, x, height[j], side * edge[j])
+    tint.set(['#544b38', '#c6af80', '#929047', '#5a833e', '#93a64e'][j])
+    colours.push(...tint.multiplyScalar(.93 + .09 * Math.cos(i * 1.7)).toArray())
+    if (outside && j === 3 && i % 3 === 1) {
+      pine(g, x, -1.44, side * (edge[j] + .5), 1.2 + .46 * Math.sin(i))
+      for (let k = 0; k < 4; k++)
+        box(g, '#647f39', x + k * .29, -3.47, side * (shore + .31), .11, 1 + .4 * Math.sin(k), .14)
     }
-    bank.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-    bank.computeVertexNormals()
-    g.add(new T.Mesh(bank, new T.MeshLambertMaterial()))
   }
+  bank.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  bank.computeVertexNormals()
+  g.add(new T.Mesh(bank, new T.MeshLambertMaterial()))
 }
 
 function countryside(g: T.Group, variant: number, coast: boolean) {
   let seed = variant * 109 + 43
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  const bridge = variant === 3 || variant === 7
+  const bridge = variant === 3 || variant === 7 || (!coast && variant === 10)
   if (bridge) {
     // Seat both trusses on abutments and a continuous deck, including
     // the end post formerly missing from the last diagonal.
@@ -180,7 +179,11 @@ function countryside(g: T.Group, variant: number, coast: boolean) {
     const width = coast ? 20.5 : 25
     box(g, '#7c9b52', width / 2 - 14, -2.46, 0, width, 3.7, 60)
   }
-  if (bridge && !coast) return riverBanks(g, variant)
+  if (bridge && !coast) {
+    // One broad channel with banks only at the two ends of the viaduct.
+    if (variant !== 10) riverBank(g, variant, variant === 3 ? 1 : -1)
+    return
+  }
   for (const side of sides) {
     if (coast && side === 1) continue
     const x = side * 8 - 1.5
@@ -240,8 +243,11 @@ export function* outing(world: T.Group, line: Trip['line']) {
   const tunnelFinish = ny ? tunnelMaterial() : undefined
   const slots = ny ? 18 : 34
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
-  const at = (s: number) => outingX(line, s)
-  for (let i = 0; i < 10; i++) {
+  const trunk = line === distanceLine
+  const curve = (s: number, leg = 0) => outingX(line, s, leg)
+  // Long Distance uses the graph’s world-space chords at placement time.
+  const at = (s: number) => trunk ? 0 : curve(s)
+  for (let i = 0; i < (trunk ? 11 : 10); i++) {
     const rails = group(world), ground = group(world), roof = group(world)
     const start = i * size, centre = start + size / 2
     for (let j = 0; j < 12; j++) {
@@ -273,6 +279,30 @@ export function* outing(world: T.Group, line: Trip['line']) {
       bakeStreet(ground)
       detail.surface(ground)
     } else bake(ground)
+    if (trunk && !i) {
+      // Stone bore, crown and lit refuge markers. Keep the cutaway clear.
+      // Low shoulders hide the sides of the bore. The crown overlaps
+      // its neighbour so daylight cannot leak between consecutive tiles.
+      const hill = ball(roof, '#607e43', -1.5, 4.32, 0, 13, 8, 40)
+      hill.geometry = new T.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2)
+      for (const side of sides) {
+        ball(roof, '#526b3d', -1.5 + side * 19, -.8, 0, 14.5, 12, 35)
+        for (let j = 0; j < 4; j++) {
+          const x = -1.5 + side * (8.6 + j * .77)
+          ball(roof, j % 2 ? '#76746b' : '#676862', x, 1.7, -24 + j * 16, 4.6, 5 + j, 9)
+        }
+      }
+      box(roof, '#302b30', -1.5, 4.18, 0, 8.8, .68, 60.1)
+      for (const side of sides) {
+        const x = -1.5 + side * 4.05
+        box(roof, '#49414a', x, 1.6, 0, .55, 5, 60.1)
+        box(roof, '#605653', x - side * .4, 3.51, 0, 1.6, .38, 60.1).rotation.z = -side * .79
+        for (let z = -30; z < 30; z += 10) {
+          box(roof, '#282532', x - side * .32, 1.52, z, .26, 4.2, .32)
+          box(roof, '#ffcd73', x - side * .5, 2.15, z, .12, .16, 1.9)
+        }
+      }
+    }
     bake(roof)
     if (tunnelFinish) for (const part of [ground, rails, roof])
       (part.children[0] as T.Mesh).material = tunnelFinish
@@ -285,7 +315,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
   const copies = (set: T.Group[]) => {
     const result: T.Group[] = []
     for (let i = 0; i < slots; i++) {
-      const copy = set[i % set.length].clone()
+      const copy = set[trunk && set === roofs ? 0 : i % set.length].clone()
       world.add(copy)
       result.push(copy)
     }
@@ -309,7 +339,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     }
   }
   const current = station(world, line), upcoming = station(world, line)
-  const signals = lineSignals(world, line.span, 1.74, 11, at)
+  const signals = lineSignals(world, line.span, 1.74, 11, curve)
   return (trip: Trip, cutaway: boolean, _dt: number, time: number, low: boolean) => {
     const { distance, leg, station, next } = trip
     current(distance, station, cutaway)
@@ -325,8 +355,17 @@ export function* outing(world: T.Group, line: Trip['line']) {
       const period = line.span / size
       const tile = (n + period) % period
       const coastBridge = shore && inlet(milepost(worldTile * size + size / 2))
-      const variant = shore ? (coastBridge ? 3 : dryTiles[(worldTile + dryTiles.length * 3) % dryTiles.length])
-        : ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
+      const edge = trunk ? mainline(leg, s, 'edge') : undefined
+      let variant = j
+      if (trunk) {
+        if (edge.structure === 'bridge') {
+          const bridge = (offset: number) => mainline(leg, s + offset, 'edge').structure === 'bridge'
+          variant = !bridge(-size) ? 3 : !bridge(size) ? 7 : 10
+        } else {
+          const offset = edge.left === 'city' ? 2 : edge.left === 'woodland' ? 4 : 0
+          variant = dryTiles[(tile + offset) % dryTiles.length]
+        }
+      } else if (shore) variant = coastBridge ? 3 : dryTiles[(worldTile + dryTiles.length * 3) % dryTiles.length]
       const z = distance - s
       // Leave an extra tile beyond the fog and allow for the rear coach.
       const onScreen = Math.abs(z - 25) < (ny ? low ? 272 : 355 : low ? 490 : 910)
@@ -338,32 +377,44 @@ export function* outing(world: T.Group, line: Trip['line']) {
         mesh.geometry = originals.get(source)!
       }
       place(rails[i], track[j], 0, onScreen)
-      const y0 = shore ? railHeight(worldTile * size) : 0
-      const y1 = shore ? railHeight((worldTile + 1) * size) : 0
+      const y0 = trunk ? mainline(leg, s - size / 2, 'y') : shore ? railHeight(worldTile * size) : 0
+      const y1 = trunk ? mainline(leg, s + size / 2, 'y') : shore ? railHeight((worldTile + 1) * size) : 0
       const slope = (y0 - y1) / size, height = (y0 + y1) / 2
-      if (shore && onScreen) {
+      const a = curve(s - size / 2, leg), b = curve(s + size / 2, leg)
+      if ((shore || trunk) && onScreen) {
         const bed = rails[i]
         bed.matrixAutoUpdate = false
-        bed.matrix.set(1,0,0,0, 0,1,slope,height, 0,0,1,z, 0,0,0,1)
+        bed.matrix.set(1,0,trunk ? (a-b)/size : 0,trunk ? (a+b)/2 : 0, 0,1,slope,height, 0,0,1,z, 0,0,0,1)
         bed.matrixWorldNeedsUpdate = true
       }
       place(ground[i], terrain[variant], at(s), onScreen)
       if (shore) shore.tiles[i].visible = onScreen
       // Shear along the chord so the full width of neighbouring fields joins.
       if (!ny && (onScreen || plant)) {
-        const a = at(s - size / 2), b = at(s + size / 2)
         const patch = ground[i]
         patch.matrixAutoUpdate = false
         patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, slope, height, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
         if (shore && shore.tiles[i].visible) shore.place(i, worldTile, patch.matrix)
-        if (plant) {
+        if (plant && variant !== 10 && edge?.structure !== 'tunnel') {
           const range = Math.abs(i - slots / 2 + 1)
           if (range <= (low ? 8 : 15)) detail?.plant(patch, variant, worldTile, distance, range > (low ? 4 : 6))
         }
       }
-      place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)
+      if (trunk) {
+        const bore = ceiling[i]
+        bore.visible = onScreen && !cutaway && edge.structure === 'tunnel'
+        if (bore.visible) {
+          bore.matrixAutoUpdate = false
+          bore.matrix.copy(ground[i].matrix)
+          bore.matrixWorldNeedsUpdate = true
+        }
+      } else place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)
     }
-    for (const [i, tower] of towers.entries()) tower.position.set(-58, -1, distance - 120 * (Math.floor(distance / 120) + i - 8))
+    for (const [i, tower] of towers.entries()) {
+      const s = 120 * (Math.floor(distance / 120) + i - 8)
+      tower.visible = mainline(leg, s, 'edge').structure !== 'bridge'
+      tower.position.set(curve(s, leg) - 58, mainline(leg, s, 'y') - 1, distance - s)
+    }
   }
 }

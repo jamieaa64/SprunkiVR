@@ -137,12 +137,22 @@ export function cabControls(train: T.Group, coach: number, art: PanelArt) {
       let closest = Infinity, key = ''
       if (!driving && !outside && !car.userData.footplate) {
         const { style, dining } = car.userData
-        const chairs = seatLayout(style, dining)
+        if (style === 'pacific' && car.userData.tail && ray.origin.z > 1.2 && ray.origin.z <= 3.68) {
+          cushion.setFromCenterAndSize(centre.set(0, 1.14, 4.14), size.set(.8, 1.42, .09))
+          if (ray.intersectBox(cushion, hit)) {
+            closest = hit.distanceTo(ray.origin)
+            bounds?.copy(cushion)
+            key = 'balcony'
+          }
+        }
+        const chairs = seatLayout(style, dining, coach)
         for (const [i, chair] of chairs.entries()) {
-          if (!seatExists(style, dining, i)) continue
+          if (!seatExists(style, dining, i, coach)) continue
           const length = chairs.length > 8 ? .55 : chairs.length === 8 ? .64 : 1.13
           centre.set(chair.x, .84, chair.z)
-          size.set(pairedSeats(style) || dining ? .32 : .64, .69, length)
+          const width = style === 'pacific' && coach === 1 && chair.x > 0 ? .48 :
+            style === 'pacific' && coach === 2 ? .4 : pairedSeats(style) || dining ? .32 : .64
+          size.set(width, .69, length)
           cushion.setFromCenterAndSize(centre, size)
           if (!ray.intersectBox(cushion, hit)) continue
           const distance = hit.distanceTo(ray.origin)

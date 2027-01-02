@@ -33,7 +33,7 @@ export function signal(world: T.Group, x: number, at: number, suspended = false)
   }
 }
 
-export function lineSignals(world: T.Group, span: number, x: number, at: number, curve?: (s: number) => number) {
+export function lineSignals(world: T.Group, span: number, x: number, at: number, curve?: (s: number, leg?: number) => number) {
   const departure = signal(world, x, at)
   const caution = span - approach(span)
   const warning = group(world, curve?.(caution) ?? 0)
@@ -42,6 +42,7 @@ export function lineSignals(world: T.Group, span: number, x: number, at: number,
   return (trip: ReturnType<typeof service>) => {
     const { distance } = trip
     departure(distance, distance < at ? cabAspect(trip) : 'red')
+    if (curve) warning.position.x = curve(caution, trip.leg)
     warning.position.y = elevation(trip, caution)
     distant(distance, 'amber')
     arrival(distance, 'red')

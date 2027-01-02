@@ -252,7 +252,7 @@ export function country(world, coast) {
       clock.value = time
       travel.value = distance
       tide(distance, low, leg)
-      hills(distance)
+      hills(distance, leg)
       const key = first + '-' + leg
       if (previous === key && reduced === low) return false
       previous = key

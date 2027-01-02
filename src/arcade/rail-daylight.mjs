@@ -1,3 +1,4 @@
+import { mainline, mainlineSpan } from './rail-mainline.mjs'
 // Route-local shaders. Everything follows Rail's moving origin, so textures
 // stay put when the camera moves and a track tile is recycled.
 import * as T from 'three'
@@ -72,6 +73,8 @@ export function tidalWater(world, noise, coast, clock) {
   surface.position.y = -4.12
   world.add(surface)
   return (distance, low, leg) => {
+    // Centre the inland grid on the actual viaduct, including on return.
+    if (!coast) surface.position.x = mainline(leg, mainlineSpan / 2, 'x')
     material.uniforms.origin.value = (leg % seasideLine.calls.length) * seasideLine.span
     waterDetail(surface.geometry, low)
     material.uniforms.low.value = low
@@ -393,8 +396,23 @@ export function downland(world, coast, noise) {
   }
   const mesh = new T.Mesh(geo, material)
   world.add(mesh)
-  return (distance) => {
-    mesh.position.z = distance - Math.round(distance / 600) * 600
+  let previous
+  return (distance, leg) => {
+    const origin = Math.round(distance / 600) * 600
+    mesh.position.z = distance - origin
+    if (coast || previous === leg * mainlineSpan + origin) return
+    previous = leg * mainlineSpan + origin
+    // Rebase the ridges with the same chords as the fields. Otherwise a
+    // bend can put the mountainside directly over the track and river.
+    const position = geo.attributes.position
+    for (let i = 0; i < position.count; i += cols + 1) {
+      const s = origin - position.getZ(i)
+      const x = mainline(leg, s, 'x'), y = mainline(leg, s, 'y')
+      for (let j = i; j <= i + cols; j++) position.setXY(j, positions[j * 3] + x, positions[j * 3 + 1] + y)
+    }
+    position.needsUpdate = true
+    geo.computeVertexNormals()
+    geo.computeBoundingSphere()
   }
 }
 

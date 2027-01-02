@@ -5,7 +5,7 @@ import { inspectorKit } from './rail-kit'
 import { createCompanion, createHero, type Hero } from '../characters'
 import { passengerBadge } from './city-names'
 import { group, vec } from './common'
-import { atDoor, coaches, coachAt, depth, doorZ, footplatePose, level, onPlatform, passageStep, passageX, rear, saloonZ, seatKeys, seatLayout, seatYaw, startWalk, walk } from './rail-walk.mjs'
+import { atDoor, coaches, coachAt, depth, doorZ, teakPose, footplatePose, level, onPlatform, passageStep, passageX, rear, saloonZ, seatKeys, seatLayout, seatYaw, startWalk, walk } from './rail-walk.mjs'
 
 type Role = 'walk' | `seat${number}` | 'drive'
 export type Pose = [number, number, number, Role, string | false]
@@ -75,7 +75,7 @@ export function visitor(cars = () => coaches.length, footplate = () => false) {
       if (role !== 'walk') return
       const step = 1.75 / 60 / Math.max(1, Math.hypot(dx, dz))
       if (passage) passageStep(p, dx * step, dz * step)
-      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops, end)
+      else walk(p, dx * step, dz * step, open && !scheduled, central, below, scheduled ? 2 : cars(), shops, end, footplate(), footplate())
       if (!passage && footplate() && this.aboard) p.z = Math.max(-0.39, p.z)
     },
     act(key: string, open: boolean) {
@@ -156,12 +156,16 @@ export function avatar(world: T.Group, train: T.Group[], name: Hero) {
     const parent = coach ?? (role === 'walk' && (stairs || onPlatform({ x })) ? world : train[index])
     const { style, dining } = parent.userData
     node.scale.x = indoor ? 1 : 1 / breadth
-    const chairs = seatLayout(style, dining)
+    const chairs = seatLayout(style, dining, index)
     const seat = chairs[Number(role.slice(4))] ?? chairs[0]
     const rise = stairs ? depth * (Number(below) - level(z)) : 0
     if (indoor) target.set(x, 0, z)
     else if (seated) target.set(seat.x, 0.45, seat.z)
     else if (role === 'drive') target.set(0, 0.48, -2.74)
+    else if (style === 'pacific' && !onPlatform({ x })) {
+      const point = teakPose(x, z, parent.userData.tail ? index + 1 : train.length)
+      target.set(point.x, .4, point.z - doorZ(z))
+    }
     else target.set(x, 0.4 + rise, onPlatform({ x }) ? (train[1].scale.z > 1 ? saloonZ(z) : z) : z - doorZ(z))
     if (!index && parent === train[0] && role === 'walk' && train[0].userData.footplate) {
       const local = footplatePose(x, z)

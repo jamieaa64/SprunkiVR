@@ -1,11 +1,10 @@
-import { banks } from './rail-dimensions.mjs'
 // Pacific fittings in Rail metres, with the cab at z=0 and the train trailing +Z.
 // All coaches share their wood, cloth and ironwork geometry.
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { V, tex, box, cyl, tor, PI, rng } from './rail-study.mjs'
 import { saloonLight, grainNormal, windowLight } from './rail-finish.mjs'
-import { spacing } from './rail-walk.mjs'
+import { spacing, pacificCoaches, seatLayout } from './rail-walk.mjs'
 
 const sides = [-1, 1],
   brass = 0xdba754,
@@ -208,39 +207,31 @@ export function railwayFittings(Kit, train, engine, sky) {
           add(0x867c68, tor(0.027, 0.006, 5, 9), [0.208, 0.288 - j * 0.042, e * 0.392], [0, j % 2 ? 1.1 : 0, 0])
       }
     }
-    // Bellows fold around the top corners as well as the flanks. The centre
-    // rubbing plates and overlapping steel treads carry the walking surface.
-    block(0x332e28, 0, 0.393, 0, 0.916, 0.049, 1.19)
-    block(0x272421, 0, 1.969, 0, 0.91, 0.066, 1.19)
+    // Two overlapping steel fall plates, open to daylight above the coupler.
     for (const side of sides) {
-      block(0x2e2a27, side * 0.428, 1.18, 0, 0.063, 1.59, 1.19)
-      if (detailed) rod(0x927748, [side * 0.37, 1.059, -0.53], [side * 0.37, 1.059, 0.53], 0.015)
+      block(steel, 0, .41 + .008 * side, side * .24, .89, .034, .62)
+      const x = side * .43
+      for (const end of sides) rod(iron, [x, .41, end * .46], [x, 1.14, end * .46], .023)
+      for (const y of [.72, 1.14]) rod(brass, [x, y, -.52], [x, y, .52], .021)
     }
-    for (let i = -5; i <= 5; i++) {
-      const z = i * 0.091,
-        edge = i === 0 || Math.abs(i) === 5
-      const c = edge ? 0x1a1918 : i % 2 ? 0x48423c : 0x37332e
-      for (const s of sides) block(c, s * 0.45, 1.17, z, edge ? 0.15 : 0.121, 1.57, edge ? 0.07 : 0.043)
-      block(c, 0, 1.964, z, edge ? 1.05 : 1.015, 0.115, edge ? 0.07 : 0.043)
-      if (detailed) {
-        for (const s of sides) block(0x514d44, s * 0.4, 1.18, z, 0.029, 1.5, 0.029)
-        block(0x938b7c, 0, 0.423, z, 0.794, 0.009, 0.015)
-      }
+    if (detailed) for (let j = -5; j <= 5; j++) {
+      block(iron, 0, .44, j * .09, .815, .012, .018)
+      for (const side of sides) add(brass, cyl(.012, .012, .012, 6), [side * .38, .449, j * .09])
     }
     return build()
   }
 
   // Anchor the unit-length connection to the actual end planes. A sheared
   // basis keeps the passage and drawgear centred as adjacent coaches turn.
-  const bellows = connection(false),
-    closeBellows = connection(true)
+  const plates = connection(false),
+    closePlates = connection(true)
   const inverse = new T.Matrix4(),
     point = V()
   const joints = train.slice(1).map((next, i) => {
     const car = train[i],
       mount = new T.Group()
-    const far = bellows.clone(),
-      near = closeBellows.clone()
+    const far = plates.clone(),
+      near = closePlates.clone()
     mount.add(near, far)
     car.add(mount)
     mount.matrixAutoUpdate = false
@@ -253,7 +244,7 @@ export function railwayFittings(Kit, train, engine, sky) {
       inverse.copy(car.matrix).invert()
       point.set(0, 0, -saloonEnd).applyMatrix4(next.matrix).applyMatrix4(inverse)
       const dz = point.z - start
-      mount.matrix.set(1, 0, point.x, point.x / 2, 0, 1, 0, 0, 0, 0, dz, start + dz / 2, 0, 0, 0, 1)
+      mount.matrix.set(1, 0, point.x, point.x / 2, 0, 1, point.y, point.y / 2, 0, 0, dz, start + dz / 2, 0, 0, 0, 1)
       mount.matrixWorldNeedsUpdate = true
     }
   })
@@ -378,10 +369,10 @@ export function railwayFittings(Kit, train, engine, sky) {
   const platform = footplate()
   engine.add(platform)
 
-  // Open saloon with facing moquette seats, antimacassars, panelled end
-  // vestibules, clerestory lamps and a central runner. The two seat banks
-  // stay on the original passenger and player interaction coordinates.
-  function saloon() {
+  // Each physical cushion is also a camera anchor and a clickable seat.
+  function saloon(kind) {
+    const privateBays = kind === 2
+    const first = kind === 1
     const { add, block, round, rod, panel, build } = pieces(true)
     // Moulded ceiling ribs below the existing curved roof.
     for (let j = -6; j <= 6; j++) {
@@ -412,51 +403,82 @@ export function railwayFittings(Kit, train, engine, sky) {
       }
     }
     block(0x442619, 0, 0.377, 0, 2.061, 0.109, 8.57, 'wood')
-    block(0xffffff, 0, 0.435, 0, 0.641, 0.009, 8.48, 'rug')
-    for (const s of sides) {
-      const x = s * 0.661
-      for (const offset of banks) for (const z of [-2.94, -1.59, 1.59, 2.94]) {
-        const x = s * offset
-        const back = Math.abs(z) > 2 ? Math.sign(z) : -Math.sign(z)
-        const bz = z + back * 0.301
-        block(ebony, x, 0.509, z, .298, 0.156, 0.474)
-        block(teak, x, 0.567, z, .319, 0.061, 0.566, 'wood')
-        round(0xffffff, x, 0.633, z, .312, 0.121, 0.528, 0.046, 'cloth')
-        round(walnut, x, 1.009, bz, .325, 0.939, 0.136, 0.057, 'wood')
-        panel(x, 1.029, bz + back * 0.059, .288, 0.728)
-        round(0xffffff, x, 1.049, bz - back * 0.081, .303, 0.773, 0.147, 0.06, 'cloth')
-        round(0xfff4d9, x, 1.399, bz - back * 0.14, .231, 0.183, 0.062, 0.024)
-        round(cream, x, 1.461, bz, .218, 0.045, 0.228, 0.021)
-        for (const a of sides) {
-          const ax = x + a * .149
-          block(walnut, ax, 0.735, z, .023, .202, 0.528, 'wood')
-          round(0xb66d2a, ax, 0.839, z, .03, .061, 0.593, 0.026, 'wood')
-          add(brass, cyl(0.026, 0.026, 0.022, 10), [ax, 0.781, z - back * 0.273], face)
-        }
-        if (z === -1.59) block(gold, x, 0.682, z + 0.23, .26, .014, 0.045)
+    if (!privateBays) block(0xffffff, 0, .435, 0, .641, .009, 8.48, 'rug')
+    else for (const e of sides) {
+      // Two six-seat compartments alongside a glazed corridor, with a
+      // clear transverse vestibule at the centre boarding doors.
+      const z = e * 2.265
+      block(0xffffff, .64, .435, z, .51, .009, 2.53, 'rug')
+      block(0x25454b, -.32, .435, z, 1.27, .009, 2.43)
+      for (const side of sides) {
+        const end = z + side * 1.22, mid = z + side * .81
+        block(walnut, -.32, 1.23, end, 1.31, 1.59, .062, 'wood')
+        panel(-.32, 1.22, end + side * .038, 1.18, 1.37)
+        block(teak, .34, .744, mid, .05, .61, .81, 'wood')
+        block(0xb4dfdf, .34, 1.43, mid, .01, .75, .81, 'glass')
+        for (const dz of [.405, .805, 1.217]) block(walnut, .34, 1.44, z + side * dz, .06, .86, .042, 'wood')
+        for (const y of [.99, 1.81]) block(brass, .34, y, mid, .063, .04, .81)
       }
+      block(teak, .34, 1.93, z, .06, .24, 2.47, 'wood')
+      block(brass, .34, .444, z, .083, .017, .81)
+    }
+    for (const { x, z } of seatLayout('pacific', false, kind)) {
+        const width = first && x > 0 ? 1.55 : privateBays ? 1.24 : 1
+        const cloth = first ? 'cloth' : 'plain'
+        const colour = first ? 0xffffff : privateBays ? 0x24655f : 0x284969
+      const back = Math.abs(z) > 2 ? Math.sign(z) : -Math.sign(z)
+      const bz = z + back * 0.301
+      block(ebony, x, 0.509, z, .298 * width, 0.156, 0.474)
+      block(teak, x, 0.567, z, .319 * width, 0.061, 0.566, 'wood')
+      round(colour, x, 0.633, z, .312 * width, 0.121, 0.528, 0.046, cloth)
+      round(walnut, x, 1.009, bz, .325 * width, 0.939, 0.136, 0.057, 'wood')
+      panel(x, 1.029, bz + back * 0.059, .288 * width, 0.728)
+      round(colour, x, 1.049, bz - back * 0.081, .303 * width, 0.773, 0.147, 0.06, cloth)
+      round(0xfff4d9, x, 1.399, bz - back * 0.14, .231 * width, 0.183, 0.062, 0.024)
+      round(cream, x, 1.461, bz, .218 * width, 0.045, 0.228, 0.021)
+      for (const a of sides) {
+        const ax = x + a * .149 * width
+        block(walnut, ax, 0.735, z, .023, .202, 0.528, 'wood')
+        round(0xb66d2a, ax, 0.839, z, .03, .061, 0.593, 0.026, 'wood')
+        add(brass, cyl(0.026, 0.026, 0.022, 10), [ax, 0.781, z - back * 0.273], face)
+      }
+      if (z === -1.59) block(gold, x, 0.682, z + 0.23, .26 * width, .014, 0.045)
+    }
+    for (const s of sides) {
+      const x = s * .661
       // Polished side tables and pleated lamps leave a clear aisle.
       for (const e of sides) {
         const z = e * 2.265
-        rod(brass, [x, 0.449, z], [x, 0.913, z], 0.026)
-        add(ebony, cyl(0.122, 0.139, 0.042, 14), [x, 0.456, z])
-        round(walnut, x, 0.901, z, 0.632, 0.073, 0.442, 0.022, 'wood')
-        block(brass, x, 0.929, z, 0.602, 0.009, 0.416)
-        block(oak, x, 0.94, z, 0.58, 0.014, 0.396, 'wood')
-        const lamp = s * 0.861
-        add(brass, cyl(0.044, 0.081, 0.033, 16), [lamp, 0.97, z])
-        rod(brass, [lamp, 0.971, z], [lamp, 1.24, z], 0.014)
-        add(0xffdf92, cyl(0.066, 0.105, 0.147, 16), [lamp, 1.258, z], undefined, 'light')
-        for (const y of [1.183, 1.33]) add(brass, tor(y > 1.3 ? 0.067 : 0.105, 0.006, 4, 16), [lamp, y, z], face)
-        for (let i = 0; i < 10; i++) {
-          const a = (i * PI) / 5
-          rod(
-            0xdda14a,
-            [lamp + 0.105 * Math.cos(a), 1.187, z + 0.105 * Math.sin(a)],
-            [lamp + 0.067 * Math.cos(a), 1.33, z + 0.067 * Math.sin(a)],
-            0.003,
-            4,
-          )
+        if (!privateBays) {
+          rod(brass, [x, 0.449, z], [x, 0.913, z], 0.026)
+          add(ebony, cyl(0.122, 0.139, 0.042, 14), [x, 0.456, z])
+          round(walnut, x, 0.901, z, 0.632, 0.073, 0.442, 0.022, 'wood')
+          block(brass, x, 0.929, z, 0.602, 0.009, 0.416)
+          block(oak, x, 0.94, z, 0.58, 0.014, 0.396, 'wood')
+          const lamp = s * 0.861
+          add(brass, cyl(0.044, 0.081, 0.033, 16), [lamp, 0.97, z])
+          rod(brass, [lamp, 0.971, z], [lamp, 1.24, z], 0.014)
+          add(0xffdf92, cyl(0.066, 0.105, 0.147, 16), [lamp, 1.258, z], undefined, 'light')
+          for (const y of [1.183, 1.33]) add(brass, tor(y > 1.3 ? 0.067 : 0.105, 0.006, 4, 16), [lamp, y, z], face)
+          for (let i = 0; i < 10; i++) {
+            const a = (i * PI) / 5
+            rod(
+              0xdda14a,
+              [lamp + 0.105 * Math.cos(a), 1.187, z + 0.105 * Math.sin(a)],
+              [lamp + 0.067 * Math.cos(a), 1.33, z + 0.067 * Math.sin(a)],
+              0.003,
+              4,
+            )
+          }
+          if (first) {
+            // Linen place mats and tied-back velvet drapes.
+            block(cream, x, .951, z, .32, .009, .37)
+            for (const end of sides) for (let j = 0; j < 5; j++) {
+              const pos = z + end * (1.06 + j * .04)
+              block(j % 2 ? 0x7d2030 : 0x9a3542, s * .91, 1.34, pos, .053, .55, .041)
+              block(gold, s * .88, 1.29, pos, .019, .056, .041)
+            }
+          }
         }
         // Window ledges and brass luggage nets follow each bank of seats.
         block(0x67381f, s * 0.972, 0.832, z, 0.103, 0.411, 3.112, 'wood')
@@ -464,6 +486,7 @@ export function railwayFittings(Kit, train, engine, sky) {
         block(gold, s * 0.878, 1.028, z, 0.026, 0.019, 3.082)
         block(teak, s * 0.98, 1.817, z, 0.111, 0.471, 3.015, 'wood')
         for (const y of [1.611, 1.955]) block(oak, s * 0.913, y, z, 0.128, 0.058, 3.122, 'wood')
+        if (privateBays && s > 0) continue
         for (let j = 0; j < 5; j++)
           rod(
             j === 0 ? brass : walnut,
@@ -527,12 +550,17 @@ export function railwayFittings(Kit, train, engine, sky) {
     }
     return build()
   }
-  const interior = saloon(),
-    distant = distantSaloon()
+  const rooms = new Map(), distant = distantSaloon()
+  function interior(kind) {
+    if (!rooms.has(kind)) {
+      const room = saloon(kind)
+      room.add(windowLight(materials.daylight))
+      rooms.set(kind, room)
+    }
+    return rooms.get(kind).clone()
+  }
 
-  // Sliding glazed vestibule doors close the endless sightline through the
-  // train. Approaching from either end parts the leaves before the crossing.
-  interior.add(windowLight(materials.daylight))
+  // Brass handles on both faces of the glazed teak leaves.
   const door = pieces()
   door.panel(0, 0.786, 0, 0.397, 0.686)
   door.block(teak, 0, 1.781, 0, 0.399, 0.146, 0.064, 'wood')
@@ -545,33 +573,86 @@ export function railwayFittings(Kit, train, engine, sky) {
   for (const side of sides) door.rod(brass, [0.127, 0.91, side * 0.05], [0.127, 1.173, side * 0.05], 0.014)
   const leaf = door.build()
   const tail = pieces()
-  tail.block(walnut, 0, 1.23, 0, 2.07, 1.65, 0.114, 'wood')
-  tail.block(iron, 0, 0.276, 0, 2, 0.277, 0.1)
+  tail.block(iron, 0, .31, .54, 1.91, .17, 1.1)
+  for (let i = 0; i < 10; i++) tail.block(i % 2 ? teak : oak, 0, .413, .055 + i * .108, 1.86, .042, .104, 'wood')
+  for (let i = -7; i <= 7; i++) {
+    const x = i * .126
+    tail.block(cream, x, 2.21 - .21 * x * x, .54, .139, .063, 1.14, 'plain', [0, 0, -Math.atan(.42 * x)])
+    tail.rod(iron, [x, .42, 1.04], [x, 1.09, 1.04], .014)
+  }
+  for (const y of [.49, .81, 1.1]) {
+    const metal = y === 1.1 ? brass : iron
+    tail.rod(metal, [-.9, y, 1.04], [.9, y, 1.04], .026)
+    for (const s of sides) tail.rod(metal, [s * .9, y, 0], [s * .9, y, 1.04], .026)
+  }
   for (const s of sides) {
-    tail.panel(s * 0.424, 1.183, 0, 0.67, 1.24)
-    tail.add(iron, cyl(0.079, 0.079, 0.218, 12), [s * 0.733, 0.235, 0.119], face)
-    tail.add(steel, cyl(0.137, 0.137, 0.038, 16), [s * 0.733, 0.235, 0.232], face)
-    tail.add(0xff3520, cyl(0.066, 0.066, 0.044, 14), [s * 0.753, 0.833, 0.086], face, 'light')
+    for (let i = 1; i <= 6; i++) tail.rod(iron, [s * .9, .44, i * .15], [s * .9, 1.1, i * .15], .014)
+    tail.rod(iron, [s * .9, .42, 1.04], [s * .9, 2.07, 1.04], .032)
+    for (const y of [.55, 1.1, 1.91]) tail.add(brass, cyl(.048, .048, .074, 12), [s * .9, y, 1.04])
+    tail.add(iron, cyl(.079, .079, .218, 12), [s * .733, .235, 1.17], face)
+    tail.add(steel, cyl(.137, .137, .038, 16), [s * .733, .235, 1.29], face)
+    tail.block(iron, s * .753, .833, 1.09, .18, .22, .14)
+    tail.add(0xff3520, cyl(.066, .066, .044, 14), [s * .753, .833, 1.17], face, 'light')
   }
   const last = tail.build()
+  function plaques(coach, index) {
+    const map = tex(512, 80, (g, w, h) => {
+      g.fillStyle = index === 1 ? '#60152b' : index === 2 ? '#144643' : '#152e47'
+      g.fillRect(0, 0, w, h)
+      g.strokeStyle = '#e3b14e'
+      g.lineWidth = 3
+      g.strokeRect(5, 5, w - 10, h - 10)
+      g.textAlign = 'center'
+      g.fillStyle = '#fff2c1'
+      g.font = 'bold 46px Georgia, serif'
+      g.fillText(pacificCoaches[index].toUpperCase(), w / 2, 55, w - 38)
+    })
+    const sign = new T.Mesh(new T.PlaneGeometry(1.19, .186), new T.MeshBasicMaterial({ map }))
+    for (const end of sides) {
+      const inside = sign.clone()
+      inside.position.set(0, 2.047, end * 4.14)
+      inside.rotation.y = end > 0 ? PI : 0
+      const outside = sign.clone()
+      outside.position.set(end * 1.046, .76, 2.26)
+      outside.rotation.y = end * PI / 2
+      coach.add(inside, outside)
+    }
+  }
   const coaches = train.slice(1).map((parent, i) => {
     const coach = new T.Group(),
-      room = interior.clone(),
+      room = interior(Math.min(i + 1, 3)),
       outline = distant.clone(),
       back = last.clone()
     coach.add(room, outline, back)
+    plaques(coach, i + 1)
     back.position.z = 4.256
-    const doors = sides.map((s) => {
+    const doors = sides.flatMap(end => sides.map(side => {
+      const hinge = new T.Group(), panel = leaf.clone()
+      hinge.position.set(side * .397, 0, end * 4.135)
+      panel.rotation.y = side < 0 ? 0 : PI
+      panel.position.x = -side * .198
+      hinge.add(panel)
+      coach.add(hinge)
+      return { hinge, side, end }
+    }))
+    const partitions = i === 1 ? sides.flatMap(end => sides.map(side => {
       const panel = leaf.clone()
-      panel.rotation.y = s < 0 ? 0 : PI
-      panel.position.z = 4.167
+      panel.rotation.y = side * PI / 2
+      panel.position.x = .405
       coach.add(panel)
-      return panel
-    })
+      return { panel, side, end }
+    })) : []
     parent.add(coach)
-    return { coach, doors, back, room, outline }
+    return { coach, doors, partitions, back, room, outline }
   })
-  return (active, count, walkZ, focus, preview, lights, otherZ, travel) => {
+  let swing = 0
+  return (active, count, walkZ, focus, preview, lights, otherZ, travel, balcony, dt) => {
+    const tailZ = (count - 1) * spacing + 4.16
+    const nearTail = Math.min(Math.abs(walkZ - tailZ), Math.abs(otherZ - tailZ))
+    const target = balcony && nearTail < 3 ? 1 : 0
+    swing += T.MathUtils.clamp(target - swing, -dt * 3, dt * 3)
+    // A fast step, rejoin or suspended frame must never put a leaf through a rider.
+    if (balcony && nearTail < .67) swing = 1
     // Breaks in the passing tree line move through the beam at train speed.
     materials.daylight.value = 0.84 + 0.16 * Math.sin(travel * 0.62) + 0.08 * Math.sin(travel * 1.74)
     materials.lamps.value = lights ? 1 : 0
@@ -579,17 +660,25 @@ export function railwayFittings(Kit, train, engine, sky) {
     for (const [i, update] of joints.entries()) {
       const near = Math.abs(focus - i) <= 1
       update(active && !preview && i + 1 < count, near)
-      const { coach, doors, back, room, outline } = coaches[i]
+      const { coach, doors, partitions, back, room, outline } = coaches[i]
       coach.visible = active
       if (!active) continue
       room.visible = preview || Math.abs(focus - i - 1) <= 1
       outline.visible = !room.visible
       back.visible = i + 2 === count
-      const z = (i + 1) * spacing + 4.16
-      const open = 1 - T.MathUtils.smoothstep(Math.min(Math.abs(walkZ - z), Math.abs(otherZ - z)), 1.04, 2.64)
-      for (const [j, part] of doors.entries()) {
-        part.visible = !back.visible
-        part.position.x = sides[j] * (0.2 + open * 0.418)
+      const centre = (i + 1) * spacing
+      const distance = z => Math.min(Math.abs(walkZ - z), Math.abs(otherZ - z))
+      for (const { hinge, side, end } of doors) {
+        hinge.visible = room.visible || (back.visible && end > 0)
+        const rear = back.visible && end > 0
+        const open = rear ? swing : 1 - T.MathUtils.smoothstep(distance(centre + end * 4.16), 1.04, 2.64)
+        hinge.rotation.y = -end * side * open * 1.51
+      }
+      for (const { panel, side, end } of partitions) {
+        panel.visible = room.visible
+        const approach = 1 - T.MathUtils.smoothstep(distance(centre + end * 2.265), .36, 1.18)
+        const open = end > 0 ? Math.max(approach, train[i + 1].userData.platformDoor ?? 0) : approach
+        panel.position.z = end * 2.265 + side * (.2 + open * .41)
       }
     }
   }

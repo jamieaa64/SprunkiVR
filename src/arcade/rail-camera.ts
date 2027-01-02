@@ -4,7 +4,7 @@ import { clamp, vec } from './common'
 import { aerial, chase, cinematic, fly, inside, cinematicSpeed, orbit, startingElevation, type explorer } from './rail-explore'
 import { depotScale } from './rail-car'
 import { branchX, skyX, outingX, type service } from './valley.mjs'
-import { depth, footplatePose, level, rear, saloonZ, spacing, seatLayout, seatYaw, type startWalk } from './rail-walk.mjs'
+import { depth, teakPose, footplatePose, level, rear, saloonZ, spacing, seatLayout, seatYaw, type startWalk } from './rail-walk.mjs'
 import type { passengerService } from './rail-timetable.mjs'
 import type { blinkers } from './train-comfort'
 
@@ -90,15 +90,15 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           dir += 2.21
           down += 0.22
         } else if (mode === 'walk') {
-          // Follow the continuous centreline through the flexible gangways.
-          if (options.routeFrame) local = options.routeFrame(options.detailed ? Math.max(-.39, walker.z) : walker.z)
+          const position = options.detailed && walker.x <= .73 ? teakPose(walker.x, Math.max(-.39, walker.z), count) : walker
+          if (options.routeFrame) local = options.routeFrame(position.z)
           else if (ride) {
             const s = ride.platform.distance - rear + walker.z
-            const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : outingX(trip.line, n)
+            const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : outingX(trip.line, n, ride!.platform.leg)
             offset.set(track(s) - (sky ? 3.8 : 3), railLevel(ride.platform, s), rear - walker.z)
             rotation = Math.PI - Math.atan2(track(s + 1) - track(s - 1), 2)
           } else {
-            const localZ = options.detailed && walker.x <= 0.73 ? Math.max(-0.39, walker.z) : walker.z
+            const localZ = position.z
             const z = long ? saloonZ(localZ) : localZ
             const s = (trip.detached ? 0 : trip.distance) - z
             offset.set(forward(s), railLevel(trip, s), z)
@@ -108,7 +108,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           if (options.detailed && walker.z < 5 && walker.x <= 0.73) {
             const at = footplatePose(walker.x, walker.z)
             eye.set(at.x, 1.42 + at.rise, 0)
-          } else eye.set(walker.x, 1.42 + rise, 0)
+          } else eye.set(position.x, 1.42 + rise, 0)
           fov = clamp(2 * Math.atan(0.59 / aspect) * 180 / Math.PI, 76, 111)
         } else if (mode === 'drive') {
           if (options.detailed) {
@@ -130,7 +130,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           }
         } else {
           const { style, dining } = anchor.userData
-          const chair = seatLayout(style, dining)[seat] ?? seatLayout(style, dining)[seat % 2]
+          const chair = seatLayout(style, dining, anchor.userData.coachIndex)[seat] ?? seatLayout(style, dining, anchor.userData.coachIndex)[seat % 2]
           eye.set(chair.x, 1.23, chair.z * (options.routeFrame ? 1 : anchor.scale.z))
           dir += Math.PI - seatYaw(style, chair, dining)
           if (paired && !vr) down += 0.15

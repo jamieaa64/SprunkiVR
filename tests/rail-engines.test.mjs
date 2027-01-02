@@ -41,7 +41,8 @@ test('all engines have distinct performance and the advertised braking distance'
   const specifications = new Set()
   for (const [id] of fleet) {
     const engine = handling(id)
-    const train = ready(id)
+    // Published coasting and stopping distances assume level track.
+    const train = ready(id, { ...network().distance.line })
     train.update(0.05, -1)
     assert.equal(train.speed, 0.05 * engine.pull)
     for (let i = 0; i < 720; i++) train.update(0.05, -1)

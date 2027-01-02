@@ -106,7 +106,7 @@ export function traffic(world: T.Group, pack: Parts['pack'], stock: ReturnType<t
     const local = schedule(line, time)
     const { phase, cycle, distance: progress, index, doors } = local
     const sky = line === skyrailLine, gap = sky ? 3.8 : 3
-    const track = (s: number) => (sky ? skyX(s) : trip.split ? branchX(s, -1) : outingX(line, s)) - gap
+    const track = (s: number) => (sky ? skyX(s) : trip.split ? branchX(s, -1) : outingX(line, s, leg)) - gap
     for (const [i, p] of platforms.entries()) {
       p.position.set(-gap - 1.85, 0, distance - i * line.span)
       p.visible = Math.abs(p.position.z) < 214

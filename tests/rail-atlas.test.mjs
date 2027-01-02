@@ -5,7 +5,9 @@ import { standardAtlas, starter, selectLine, drawTrack, removePoint, project, pr
 import { breadth, tread, capWidth, gauge, banks } from '../src/arcade/rail-dimensions.mjs'
 import { riverBands } from '../src/arcade/rail-rivers.mjs'
 import { driveRoute, readRoute, vehicles } from '../src/arcade/rail-route.mjs'
-import { seatLayout, seatKeys } from '../src/arcade/rail-walk.mjs'
+import { mainline } from '../src/arcade/rail-mainline.mjs'
+import { career } from '../src/arcade/rail-career.mjs'
+import { seatLayout, seatKeys, spacing, seatExists, coachAt, passengerX, teakPose, balconyDoor, walk } from '../src/arcade/rail-walk.mjs'
 import { network, metres } from '../src/arcade/valley.mjs'
 
 const read = file => readRoute(JSON.stringify(file))
@@ -131,5 +133,68 @@ test('the catalogue agrees with the schema and a plain reader can still follow t
     assert.equal(plain.name, line.name)
     assert.deepEqual(read(plain).stops, read(f).stops)
     assert.equal(read(plain).length, read(f).length)
+  }
+})
+
+test('the Northport return follows the same hills, crossing and tunnel in Career and Free Play', () => {
+  const { span } = network().distance.line
+  assert.equal(mainline(1, 1350, 'edge').structure, 'bridge')
+  assert.equal(mainline(2, 1500, 'edge').structure, 'tunnel')
+  assert.ok(mainline(2, 1500, 'y') > 40)
+  for (let leg = 0; leg < 4; leg++) {
+    for (let s = 0; s <= span; s += 15) {
+      const y = mainline(leg, s, 'y')
+      assert.ok(Math.abs(mainline(7 - leg, span - s, 'y') - y) < 1e-8)
+      assert.ok(Math.abs(mainline(7 - leg, span - s, 'x') + mainline(leg, s, 'x')) < 1e-8)
+      assert.ok(Math.abs(y - mainline(leg, s - 15, 'y')) < 1)
+      if (s <= 120 || s >= span - 120 || mainline(leg, s, 'edge').structure === 'bridge') assert.equal(y, 0)
+    }
+  }
+  for (const saved of [undefined, [70, 19, [1,1,1,1,0,0,0], 0, 0, 10, [[8, [0,0,0,0,0,0,0], 0, 0]]]]) {
+    const trip = network().distance
+    if (saved) trip.useCareer(career(saved))
+    trip.action('pilot')
+    const stops = []
+    for (let i = 0; i < 60000 && trip.leg < 8; i++) {
+      trip.update(.05)
+      if (trip.leg > stops.length) stops.push(trip.line.stations[trip.station])
+    }
+    assert.deepEqual(stops, ['Foxglove', 'River Vale', 'Cairn Moor', 'Northport',
+      'Cairn Moor', 'River Vale', 'Foxglove', 'Sprunki Central'])
+    assert.ok(trip.money > 70)
+  }
+})
+
+test('Pacific seats, side corridor and the balcony follow the actual train length', () => {
+  for (const coach of [1, 2, 4]) {
+    const seats = seatLayout('pacific', false, coach)
+    assert.equal(seats.length, coach === 4 ? 16 : 12)
+    assert.equal(seatExists('pacific', false, 12, coach), coach === 4)
+    for (const side of [-1, 1]) assert.ok(seats.some(s => s.x === passengerX('pacific', coach, side)))
+  }
+  const bay = { x: 0, z: spacing * 2 + 2.265 }
+  assert.ok(teakPose(bay.x, bay.z, 6).x > .5)
+  walk(bay, -.66, 0, false, false, false, 6, false, 0, true)
+  assert.ok(teakPose(bay.x, bay.z, 6).x < -.3)
+  walk(bay, 0, 2, false, false, false, 6, false, 0, true)
+  assert.ok(bay.z < spacing * 2 + 2.5)
+  for (const cars of [2, 3, 6]) {
+    const p = { x: 0, z: 0 }, door = balconyDoor(), end = (cars - 1) * spacing
+    const step = (x, z) => walk(p, x, z, false, false, false, cars, false, 0, true, door.open)
+    step(0, end + 6)
+    assert.ok(p.z > end + 3.6 && p.z <= end + 3.68)
+    door.toggle(p.z, cars)
+    step(0, 3)
+    const deck = teakPose(p.x, p.z, cars)
+    assert.ok(deck.z > end + 4.9 && deck.z < end + 5.3)
+    assert.equal(coachAt(p.z), cars - 1)
+    door.toggle(p.z, cars)
+    assert.ok(door.open)
+    step(2, 0)
+    assert.ok(p.x > .6 && p.x < .7)
+    step(Math.sin(Math.PI), -5)
+    assert.ok(p.z < end)
+    door.update(p.z, cars)
+    assert.ok(!door.open)
   }
 })

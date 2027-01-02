@@ -1,4 +1,4 @@
-import { breadth, banks, pairedSeats } from './rail-dimensions.mjs'
+import { breadth } from './rail-dimensions.mjs'
 import { rearPair } from './rail-jobs.mjs'
 import { bayFacing } from './rail-fittings'
 import { attention } from './rail-attention.mjs'
@@ -14,7 +14,20 @@ import { actorId, origin, destination } from './rail-career.mjs'
 import { connection, hasConnection, labels, routes } from './rail-timetable.mjs'
 import { platformFriends } from './rail-friends'
 import { reliefDriver } from './rail-driver'
-import { passengerLevel, spacing, saloonZ } from './rail-walk.mjs'
+import { passengerLevel, passengerX, spacing, saloonZ } from './rail-walk.mjs'
+
+// Walk along the corridor before turning into the bay. Reversing the
+// transfer progress walks a departing passenger back out the same way.
+function compartmentRider(t: number, platform: number, seat: number, row: number) {
+  const board = T.MathUtils.smoothstep(t, .15, .46)
+  const along = T.MathUtils.smoothstep(t, .46, .69)
+  const enter = T.MathUtils.smoothstep(t, .69, .87)
+  const sit = T.MathUtils.smoothstep(t, .87, 1)
+  return {
+    x: T.MathUtils.lerp(T.MathUtils.lerp(platform, .64, board), seat, enter),
+    z: T.MathUtils.lerp(2.265 * along, row, sit),
+  }
+}
 
 type Position = { x: number; z: number }
 type Rider = {
@@ -300,8 +313,12 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const side = seat % 2 ? 1 : -1
       const sit = T.MathUtils.smoothstep(t, 0.83, 1)
       const stride = t > 0 && t < 1 ? Math.sin(time * (dash ? 24 : 12)) : 0
-      const x = (2.22 + seat % 2 * 0.82) * Math.max(0, 1 - t / 0.52) + sit * side * (pairedSeats(run.style) ? banks[0] : .59)
-      const z = (seat < 2 ? 1.59 : 2.94) * T.MathUtils.smoothstep(t, 0.48, 0.85) +
+      const style = train[coach].userData.style
+      const cushion = passengerX(style, coach, side, .59)
+      const platform = 2.22 + seat % 2 * .82, row = seat < 2 ? 1.59 : 2.94
+      const bay = style === 'pacific' && coach === 2 ? compartmentRider(t, platform, cushion, row) : undefined
+      const x = bay?.x ?? (platform * Math.max(0, 1 - t / .52) + sit * cushion)
+      const z = (bay?.z ?? row * T.MathUtils.smoothstep(t, .48, .85)) +
         (leaving ? -1 : 1) * (0.85 + Math.floor(seat / 2) * 0.85) * clamp(1 - t * 4, 0, 1)
       const parent = t === 1 ? train[coach] : world
       if (parent !== root.parent) parent.add(root)
@@ -354,7 +371,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const saloon = pair === 2 && trip.line === distanceLine && rearPair(style)
       const coach = saloon ? 4 : locomotive ? Math.max(1, pair) : pair
       const extra = locomotive && pair === 0
-      const cushion = pairedSeats(style) ? banks[0] : .54
+      const cushion = passengerX(style, coach, seat ? 1 : -1)
       const role = (groupId - party + 3) % 3
       if (detached) {
         // While an unattended train passes, keep its seated party attached
@@ -365,7 +382,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
         const parent = riding ? train[coach] : world
         if (root.parent !== parent) parent.add(root)
         actor.place = riding ? 'seat' : queue ? 'queue' : ''
-        actor.x = riding ? (seat ? cushion : -cushion) : 2.25 + seat * 0.52
+        actor.x = riding ? cushion : 2.25 + seat * 0.52
         const z = riding ? (extra || saloon ? 2.94 : 1.59) : 0.75 + seat * 0.8 + (extra ? 0 : locomotive && coach === 1 ? 1.6 : 0)
         actor.z = z + coach * spacing
         root.position.set(actor.x, riding ? 0.68 : 0.4, riding ? z : platformZ(actor.z))
@@ -386,7 +403,6 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
       const parent = riding ? train[coach] : world
       if (root.parent !== parent) parent.add(root)
-      const side = seat % 2 ? 1 : -1
       const row = extra || saloon ? 2.94 : 1.59
       // Stagger the queue. Pairs use their own coach door, then turn
       // down the aisle before sliding into their own reserved seat.
@@ -401,8 +417,9 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       const sit = T.MathUtils.smoothstep(t, 0.84, 1)
       const walk = t > 0 && t < 1
       const stride = walk ? Math.sin(time * (dash ? 24 : 12)) : 0
-      const x = 2.25 * Math.max(0, 1 - t / 0.56) + queue * (seat * 0.52 + (arriving ? 1 : 0)) + sit * side * cushion
-      const z = queue * (arriving ? -1 : 1) * (0.75 + order * 0.8) + row * aisle
+      const bay = style === 'pacific' && coach === 2 ? compartmentRider(t, 2.25, cushion, row) : undefined
+      const x = (bay?.x ?? (2.25 * Math.max(0, 1 - t / .56) + sit * cushion)) + queue * (seat * .52 + (arriving ? 1 : 0))
+      const z = queue * (arriving ? -1 : 1) * (.75 + order * .8) + (bay?.z ?? row * aisle)
       const place = walk ? '' : t === 1 ? 'seat' : arriving ? 'exit' : outside ? '' : 'queue'
       if (actor.place !== place) {
         actor.move = ''

@@ -603,12 +603,21 @@ try {
     ['Cab walk', 0, 0], ['Coal chute', -0.36, -2.91, 0.49], ['Passage', 1.66], ['Tank end', 3.68],
     ['Through tender', 4.49], ['Saloon', 5.64], ['Lamp', 6.65, 2.4, 0.31],
     ['Table', 9.46, 2.72, 0.19], ['Gangway', 12.16], ['Mid crossing', 13.57], ['Return', 15.67, 0],
+    ['Side corridor', 15.16], ['Compartment', 20.365, -Math.PI / 2, .22],
+    ['Second class', 36.65], ['Balcony door', 48.35],
   ]) {
     await page.evaluate(args => window.passage(...args), [z,angle,tilt])
     await frames()
     assert.ok(await page.evaluate(() => window.renderStats.render.triangles > 5000), name)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,name+'.jpg')})
   }
+  await tap('tool-balcony')
+  await frames()
+  assert.equal(await page.getAttribute('#tool-balcony', 'aria-label'), 'Close balcony')
+  await page.evaluate(() => window.passage(49.65, Math.PI, .38))
+  await frames()
+  assert.equal(await page.locator('#tool-balcony').count(), 0)
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS, 'Balcony.jpg')})
   await view('Board the engine', 'distance', 0, 0)
   await page.evaluate(() => window.doorState('boarding', 1))
   await frames()
@@ -804,6 +813,15 @@ try {
   assert.deepEqual([stage, leg, money, visible], ['running', 1, 0, true])
   assert.ok(speed > 19)
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Miss.jpg') })
+  for (const [name, leg, distance, camera] of [
+    ['River Vale bridge', 1, 1390, [18, 1.03, 65, 1.14, .52]],
+    ['Cairn Moor climb', 2, 1100, 2],
+    ['Cairn Moor tunnel', 2, 1450, 1],
+    ['Northport return', 4, 840, 3],
+  ]) {
+    await view(name, 'distance', leg, distance, camera)
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, name + '.jpg') })
+  }
   await view('Dining service', 'distance', 1, 825)
   await page.evaluate(() => window.advanceFrames(85))
   const lunch = () => page.evaluate(() => window.diningHands.slice(0, 4).map(hand => {

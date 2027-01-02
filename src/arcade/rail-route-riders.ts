@@ -3,14 +3,14 @@ import * as T from 'three'
 import { clamp, group, vec, type Parts } from './common'
 import { reliefDriver } from './rail-driver'
 import { passengerFigure } from './rail-passengers'
-import { spacing } from './rail-walk.mjs'
+import { passengerX, spacing } from './rail-walk.mjs'
 import { conversations } from './valley.mjs'
 import { ticketDesk, ticketPaper } from './rail-tickets'
 import { reach, type inspection } from './rail-inspection.mjs'
 
 // Imported services have no platform queues or saved wallet. Use the same
 // figures, conversations and driver as regular Rail with a fixed seat plan.
-export function onboard(world: T.Group, train: T.Group[], pack: Parts['pack'], duty: ReturnType<typeof inspection>) {
+export function onboard(world: T.Group, train: T.Group[], pack: Parts['pack'], duty: ReturnType<typeof inspection>, style: string) {
   const driver = reliefDriver(train[0], pack), chat = conversations()
   const seats = train.slice(1).flatMap((car, coach) =>
     [1.59, 2.94].flatMap(z => [-1, 1].map(side => ({ car, coach, z, side }))))
@@ -19,7 +19,7 @@ export function onboard(world: T.Group, train: T.Group[], pack: Parts['pack'], d
   const paper = ticketPaper()
   const riders = crew.flatMap((_, i) => i === driverIndex ? [] : [i]).slice(0, seats.length).map((index, i) => {
     const { car, coach, z, side } = seats[i]
-    const root = group(car, side * banks[0], .68, z)
+    const root = group(car, passengerX(style, coach + 1, side, banks[0]), .68, z)
     root.scale.set(1 / breadth, 1, 1 / car.scale.z)
     root.name = 'Passenger · ' + pack.cards[index].name
     root.rotation.y = -side * 2.08

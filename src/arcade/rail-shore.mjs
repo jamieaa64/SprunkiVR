@@ -1,6 +1,7 @@
+import { mainline } from './rail-mainline.mjs'
 // Distances follow the service from Central to Sunset Pier. Fold the return
 // trip back along the same shore, including the tiles beyond each platform.
-import { outingX, seasideLine } from './valley.mjs'
+import { outingX, seasideLine, distanceLine } from './valley.mjs'
 
 export const coastLength = seasideLine.span * seasideLine.end
 export const step = 2.5
@@ -41,6 +42,7 @@ export function railHeight(distance) {
   return heights[i] + ((heights[i + 1] ?? 0) - heights[i]) * (n - i)
 }
 export function elevation(trip, s) {
+  if (trip.line === distanceLine) return mainline(trip.leg, s, 'y')
   return trip.line === seasideLine ? railHeight(trip.leg * seasideLine.span + s) : 0
 }
 export function incline(trip, s) {

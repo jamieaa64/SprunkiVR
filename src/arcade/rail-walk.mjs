@@ -43,16 +43,24 @@ const metro = layout([-1.297, 1.297, 2.647, -1.883, 1.883, 3.233])
 const buckets = layout([-1.59, 1.59, 2.94, 2.265])
 const bench = layout([-1.59, 1.59, 2.94, 2.265, -1.07, -1.99, 1.045, 3.48])
 export const seatKeys = bench.map((_, i) => 'seat' + i)
-export function seatLayout(style, dining = false) {
-  if (style === 'pacific') return teak
+export const pacificCoaches = ['Cab', 'First Class', 'Second Class · Compartments', 'Dining Car', 'Second Class', 'Observation']
+const facing = xs => [-1.59, 1.59, 2.94, -2.94].flatMap(z => xs.map(x => ({ x, z })))
+const firstClass = facing([-banks[0], .65, -banks[1]])
+const compartments = facing([-.74, .1, -.32])
+export function passengerX(style, coach, side, fallback = .54) {
+  if (style === 'pacific') return seatLayout(style, false, coach)[side > 0 ? 1 : 0].x
+  return side * (pairedSeats(style) ? banks[0] : fallback)
+}
+export function seatLayout(style, dining = false, coach = 0) {
+  if (style === 'pacific') return coach === 1 ? firstClass : coach === 2 ? compartments : teak
   if (dining || pairedSeats(style)) return transverse
   if (style === 'metro') return metro
   if (style === 'gotham') return buckets
   if (style === 'tube' || style === 'coast' || style === 'rivet') return bench
   return seats
 }
-export function seatExists(style, dining, i) {
-  const pos = seatLayout(style, dining)[i]
+export function seatExists(style, dining, i, coach = 0) {
+  const pos = seatLayout(style, dining, coach)[i]
   if (!pos) return false
   return i < 6 || dining || !((style === 'coast' && pos.x > 0) || (style === 'rivet' && pos.x < 0))
 }
@@ -73,7 +81,34 @@ export const stairX = 8.7
 export const level = z => Math.min(1, Math.max(0, (z - landing) / (rear - landing * 2)))
 export const onSteps = p => p.x >= 7.4 && p.z > landing && p.z < rear - landing
 export const hasShops = (line, station) => station === 0 || station === line.end
-export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
+// Keep the same coach IDs on the wire even on the projecting rear deck.
+// The side corridor returns to centre at both ends and the boarding doors.
+export function teakPose(x, z, cars) {
+  const coach = coachAt(z), local = z - coach * spacing
+  if (coach === 2) {
+    const t = Math.min(1, Math.max(0, (Math.abs(local) - .48) / .49),
+      Math.max(0, (4.1 - Math.abs(local)) / .62))
+    const corridor = .64 + .52 * x + Math.min(0, x + .25) * 2.25
+    x += (corridor - x) * t * t * (3 - 2 * t)
+  }
+  if (coach === cars - 1) z += Math.max(0, local - 3.68) * .8
+  return { x, z }
+}
+export function balconyDoor() {
+  let open = false
+  return {
+    get open() { return open },
+    near(z, cars) { return z > (cars - 1) * spacing + 1.2 },
+    canToggle(z, cars) { return this.near(z, cars) && z <= (cars - 1) * spacing + 3.68 },
+    toggle(z, cars) {
+      if (this.canToggle(z, cars)) open = !open
+    },
+    update(z, cars) {
+      if (!this.near(z, cars)) open = false
+    },
+  }
+}
+export function walkable(x, z, open, central = false, below = false, cars = coaches.length, shops = false, end = 0, pacific = false, balcony = false) {
   if (onPromenade(x, z, end)) return true
   if (shops && x > 5.57 && x < 7.4 && Math.abs(z - spacing) < 1.75) return false
   if (central && x > 6.12) {
@@ -88,19 +123,24 @@ export function walkable(x, z, open, central = false, below = false, cars = coac
       !(x > 4.65 && (z < -5.7 || z > back + 4.62)) &&
       !(cars <= 3 && Math.abs(x - 3.45) < 0.35 && Math.abs(z - rear - 6.3) < 0.35)
   const local = z - doorZ(z)
-  if (z > (cars - 1) * spacing + 3.68) return false
+  if (z > (cars - 1) * spacing + 3.68)
+    return pacific && balcony && z <= (cars - 1) * spacing + 4.49 && Math.abs(x) <= (local > 4.13 ? .69 : .25)
   if (x > insideEdge) return open && Math.abs(local) <= 0.39
   if (x < -insideEdge || z < -2.02) return false
+  if (pacific && coachAt(z) === 2 && Math.abs(Math.abs(local) - 2.265) < .23 && x < 0) return true
   // Clear the seat backs, riders and the grab rails. Allow crossing the
   // aisle in the vestibule but never crossing the wall alongside a window.
   return Math.abs(x) <= 0.25 || Math.abs(local) < 0.51
 }
-export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false, end = 0) {
+export function walk(p, dx, dz, open, central = false, below = false, cars = coaches.length, shops = false, end = 0, pacific = false, balcony = false) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.06))
   for (let i = 0; i < steps; i++) {
-    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops, end)) p.x += dx / steps
-    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops, end)) p.z += dz / steps
+    // Guide a rider standing at a corner of the deck back between the leaves.
+    if (pacific && balcony && dz < 0 && Math.abs(dx) < -.2 * dz && p.z > (cars - 1) * spacing + 4.13)
+      p.x -= Math.sign(p.x) * Math.min(Math.abs(p.x), -dz / steps)
+    if (walkable(p.x + dx / steps, p.z, open, central, below, cars, shops, end, pacific, balcony)) p.x += dx / steps
+    if (walkable(p.x, p.z + dz / steps, open, central, below, cars, shops, end, pacific, balcony)) p.z += dz / steps
   }
 }
 
@@ -134,10 +174,10 @@ export function guestWalk() {
   return {
     reset() { active = false; age = 0; duration = 0; pending.length = 0 },
     get position() { return active ? eye : undefined },
-    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack, end = 0) {
+    update(host, received, dt, dx, dz, passage, open, central, below, cars, shops, sequence, ack, end = 0, pacific = false) {
       const advance = (p, step) => {
         if (passage) passageStep(p, step.x, step.z)
-        else walk(p, step.x, step.z, open, central, below, cars, shops, end)
+        else walk(p, step.x, step.z, open, central, below, cars, shops, end, pacific, pacific)
       }
       age = received ? 0 : age + dt
       // Freeze on missing snapshots before falling back to the last safe

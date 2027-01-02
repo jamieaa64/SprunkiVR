@@ -1,7 +1,6 @@
 // A project is a rail-route 0.1 graph with one active journey. The optional
 // atlas catalogue is an index into the SAME tracks, including shared trunks.
-import { valleyLine, cavernLine, distanceLine, metroLine, newYorkLine, seasideLine, skyrailLine, metres } from './valley.mjs'
-import { railHeight, inlet } from './rail-shore.mjs'
+import standard from './rail-standard.rail.json' with { type: 'json' }
 import { engine } from './rail-fleet.mjs'
 import { readRoute, vehicles } from './rail-route.mjs'
 
@@ -21,86 +20,7 @@ export function selectLine(file, index) {
 }
 
 export function standardAtlas() {
-  const file = { format: 'rail-route', version: '0.1', seed: 4472,
-    nodes: [{ id: 'central', at: [0, 0, 0], station: valleyLine.stations[0] }],
-    tracks: [], atlas: { active: 0, lines: [], rivers: [
-      // Headwaters near River Vale flow past both Valley branches and
-      // Crystal Lake to a tidal inlet. The city channel joins the same sea.
-      [[-5710, 4990], [-4790, 4745], [-3380, 4090], [-2500, 3000], [-520, 2550],
-        [485, 2268], [970, 2100], [1240, 1300], [1450, 990], [1517, 230], [1540, 130]],
-      [[-970, 780], [-310, 355], [45, 230], [445, -90], [775, -210], [1210, -690], [1640, -900]],
-      [[-650, 3420], [670, 2950], [1760, 2250], [2350, 1650], [2720, 352], [2780, 210]],
-      [[5810, 2260], [6010, 1820], [6400, 910], [6420, 810]],
-    ] } }
-  // Bearings fan out from one Central. Authored districts and vertical
-  // profiles leave the individual trees, buildings and beaches to the seed.
-  function line(source, style, angle, heights, districts, crossings = []) {
-    const tracks = [], stops = []
-    let from = 'central'
-    const prefix = style + '_'
-    const coastal = source === seasideLine
-    const underground = source === cavernLine || source === newYorkLine
-    const steps = coastal ? source.span / 60 : source === distanceLine ? 10 : 6
-    const point = (s, lateral, h) => [
-      Math.round(s * Math.cos(angle) - lateral * Math.sin(angle)),
-      Math.round(s * Math.sin(angle) + lateral * Math.cos(angle)), h,
-    ]
-    for (let leg = 0; leg < source.calls.length / 2; leg++) {
-      const [left, right] = districts[leg]
-      const start = tracks.length
-      for (let k = 1; k <= steps; k++) {
-        const u = k / steps, smooth = Math.max(0, Math.min(1, (u - .16) / .68))
-        const s = (leg + u) * source.span
-        const h = coastal ? railHeight(Math.round(s)) : heights[leg] +
-          Math.round((heights[leg + 1] - heights[leg]) * smooth ** 2 * (3 - 2 * smooth))
-        const offset = Math.sin(Math.PI * smooth) ** 2 * (leg % 2 ? -1 : 1) * source.span * .048
-        const id = prefix + tracks.length
-        const node = { id, at: point(s * metres, offset, h) }
-        if (k === steps) node.station = source.stations[source.calls[leg + 1]]
-        file.nodes.push(node)
-        const track = { id, from, to: id, left, right }
-        if (underground || crossings.includes('-' + id)) track.structure = 'tunnel'
-        if (crossings.includes(id) || coastal && inlet(s - 30)) track.structure = 'bridge'
-        file.tracks.push(track)
-        tracks.push(id)
-        from = id
-      }
-      stops.push(start)
-    }
-    file.atlas.lines.push({ name: source.name, style, tracks })
-    if (source !== valleyLine) return
-    // Millbrook diverges from and rejoins the Pine Hollow service.
-    const alternate = tracks.slice()
-    const first = stops[1] + 1, last = stops[3] - 2
-    for (let i = first; i <= last; i++) {
-      const id = 'mill_' + i, t = file.tracks[i]
-      if (i < last) {
-        const s = source.span * (i + 1) / steps
-        const at = point(s * metres, -175 * Math.sin(Math.PI * (i - first + 1) / (last - first)) ** 2, file.nodes[i + 1].at[2])
-        const node = { id, at }
-        if (i === stops[2] - 1) node.station = source.stations[3]
-        file.nodes.push(node)
-      }
-      file.tracks.push({ ...t, id, from: i === first ? t.from : alternate[i - 1], to: i === last ? t.to : id, left: 'cropland' })
-      alternate[i] = id
-    }
-    file.atlas.lines.push({ name: source.name + ' · Millbrook', style, tracks: alternate })
-  }
-  line(valleyLine, 'express', 1.35, [0, 15, 30, 9, 0],
-    [['city', 'meadow'], ['woodland', 'hill'], ['woodland', 'hill'], ['cropland', 'beach']],
-    ['express_1', '-express_8', 'express_14', 'express_15', 'express_19'])
-  line(distanceLine, 'pacific', 2.38, [0, 42, 6, 90, 4],
-    [['city', 'cropland'], ['woodland', 'hill'], ['mountain', 'hill'], ['hill', 'open water']],
-    ['pacific_14', '-pacific_24', '-pacific_25'])
-  line(seasideLine, 'coast', .15, [], [['city', 'beach'], ['hill', 'beach'], ['meadow', 'beach'], ['city', 'beach']])
-  line(metroLine, 'metro', -.53, [0, -10, 0, 5, 4],
-    [['city', 'city'], ['city', 'city'], ['city', 'meadow'], ['meadow', 'city']],
-    ['-metro_2', '-metro_3', 'metro_14', 'metro_15'])
-  line(skyrailLine, 'mono', .73, [0, 13, 19, 12, 24],
-    [['city', 'city'], ['city', 'meadow'], ['open water', 'city'], ['city', 'city']])
-  line(cavernLine, 'tube', -1.34, [0, -18, -23, -32, -39], Array(4).fill(['hill', 'city']))
-  line(newYorkLine, 'gotham', -2.45, [0, -13, -18, -23, -19], Array(4).fill(['city', 'city']))
-  return selectLine(file, 0)
+  return structuredClone(standard)
 }
 
 export function starter() {
