@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atDoor, coachAt, coaches, longCoaches, footplatePose, onPlatform, rear, seatExists, seatKeys, seatLayout, seatYaw, spacing, startWalk, walk, walkable } from '../src/arcade/rail-walk.mjs'
+import { fleet } from '../src/arcade/rail-fleet.mjs'
 import { career } from '../src/arcade/rail-career.mjs'
 import { cast } from '../src/characters/catalog.mjs'
 import { lineup } from '../src/characters/lineup.mjs'
-import { branchX, conversations, distanceLine, seasideLine, outingX, fork, manifest, merge, metres, service, span, stations } from '../src/arcade/valley.mjs'
+import { branchX, conversations, distanceLine, seasideLine, outingX, fork, manifest, merge, metres, service, span, stations, valleyLine } from '../src/arcade/valley.mjs'
 
 function until(train, condition) {
   for (let i = 0; i < 12000; i++) {
@@ -280,8 +281,21 @@ test('full power carries the train through consecutive stations without collecti
   assert.equal(train.stage, 'arrived')
 })
 
+test('every depot train can drive a passenger service on all three surface lines', () => {
+  for (const line of [valleyLine, seasideLine, distanceLine]) {
+    for (const [style] of fleet) {
+      const train = service(0, style, line)
+      train.action('pilot')
+      for (let i = 0; i < 10000 && !train.station; i++) train.update(0.05)
+      assert.equal(train.station, 1, style + ' on ' + line.name)
+      assert.equal(train.speed, 0)
+      assert.ok(train.money > 0, style + ' on ' + line.name)
+    }
+  }
+})
+
 test('Auto Dock stays available past the engine and expires only after the last saloon', () => {
-  for (const style of ['express', 'pacific']) {
+  for (const style of ['express', 'pacific', 'swift', 'king']) {
     const train = service(0, style, distanceLine)
     const span = distanceLine.span
     const seek = offset => {
@@ -292,7 +306,7 @@ test('Auto Dock stays available past the engine and expires only after the last 
     seek(-105)
     assert.ok(train.dock)
     seek(train.tailClearance - .2)
-    assert.ok(train.distance > span + (style === 'pacific' ? 65 : 45))
+    assert.ok(train.distance > span + (style === 'express' ? 45 : 65))
     assert.ok(train.dock)
     train.action('dock')
     assert.equal(train.stage, 'docking')
@@ -308,7 +322,7 @@ test('Auto Dock stays available past the engine and expires only after the last 
 })
 
 test('each row has seat targets facing along its cushions or across the aisle', () => {
-  for (const [style, count] of [['express', 6], ['pacific', 8], ['metro', 12], ['gotham', 8],
+  for (const [style, count] of [['express', 6], ['pacific', 8], ['swift', 8], ['king', 8], ['metro', 12], ['gotham', 8],
     ['tube', 16], ['coast', 11], ['rivet', 11]]) {
     const chairs = seatLayout(style)
     assert.equal(seatKeys.filter((_, i) => seatExists(style, false, i)).length, count)

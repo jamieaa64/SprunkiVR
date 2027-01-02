@@ -322,7 +322,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const choices = panel || simon || games.gear || games.railMenu || games.has('continue') ||
       hop && (games.has('jumpPads') || games.has('levels') || games.has('levelsBack')) ||
       chess && !games.has('settings')
-    const depot = rail && games.has('kind0')
+    const depot = rail && games.has('previous') && games.has('next')
     const next = panel ? 'menu' : games.counter ? 'counter' : choices ? mode + '-menu' : mode
     const contextChanged = context !== next || modal !== dialog
     if (contextChanged) {

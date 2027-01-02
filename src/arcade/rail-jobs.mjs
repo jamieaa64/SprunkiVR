@@ -4,7 +4,7 @@ import { coachAt, insideEdge, spacing } from './rail-walk.mjs'
 
 export const tip = 5
 export const basket = 12 // Two rack positions per coach, then the shared basket.
-export const offersMeals = style => ['pacific', 'express', 'electric', 'coast', 'gotham', 'rivet', 'metro', 'local'].includes(style)
+export const offersMeals = style => ['pacific', 'king', 'swift', 'express', 'electric', 'coast', 'gotham', 'rivet', 'metro', 'local'].includes(style)
 export const rearPair = style => ['electric', 'gotham', 'metro', 'tube'].includes(style)
 export const rackSide = (style, coach, leg, dining) => !dining && style === 'coast' ? 1 :
   !dining && style === 'rivet' ? -1 : (coach + leg) % 2 ? 1 : -1
@@ -111,7 +111,7 @@ export function separateJobs() {
       const inReach = (job, stow) => {
         const car = job >> 1, side = job % 2
         const rear = car === 4 && long && rearPair(style)
-        if (!rear && (!['express', 'coast', 'rivet', 'local', 'swift', 'pacific', 'heritage'].includes(style) || car !== coach(car))) return false
+        if (!rear && (!['express', 'coast', 'rivet', 'local', 'king', 'swift', 'pacific', 'heritage'].includes(style) || car !== coach(car))) return false
         if ((rear ? 4 : car * 2) + side >= count || rackSide(style, car, leg, rear) !== (side ? 1 : -1)) return false
         if (stow) return coachAt(z) === car && Math.abs(z - car * spacing - (rear ? 2.94 : 1.59)) < 3.9
         return ['waiting', 'opening', 'boarding'].includes(stage) && Math.abs(z - car * spacing - 1.59) < 5

@@ -20,6 +20,7 @@ fleet.push(
   ['coast', 'Sunbeam', '#fffcee', '#ffca0b', 410],
   ['gotham', 'Hudson Star', '#c6d4de', '#17629b', 345],
   ['rivet', 'Borough Red', '#9d3444', '#ffd078', 302],
+  ['king', 'King Sprunki', '#682b86', '#ffd36a', 268],
 )
 careerFleet.push(...fleet.slice(careerFleet.length))
 export const lastTrain = fleet.length - 1

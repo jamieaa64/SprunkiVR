@@ -1,7 +1,7 @@
 import { spacing, saloonZ } from './rail-walk.mjs'
 import { inspection } from './rail-inspection.mjs'
 import { relationships } from '../characters/catalog.mjs'
-import { handling, manualLimit, metres, perMph, stopDistance } from './rail-engines.mjs'
+import { handling, manualLimit, metres, tenderEngine, perMph, stopDistance } from './rail-engines.mjs'
 export { metres }
 
 export const stations = ['Sprunki Central', 'Valley Park', 'Pine Hollow', 'Millbrook', 'Highbridge', 'Starfish Bay']
@@ -167,7 +167,7 @@ export function service(balance = 0, style = 'express', line = valleyLine, walle
   // the tail has cleared the platform, even on the long teak train.
   const trainEnd = () => {
     const rear = ((run?.cars ?? (line === distanceLine ? 6 : 3)) - 1) * spacing
-    return rear > 20 && style === 'pacific' ? saloonZ(rear) + 16 : rear + 16
+    return rear > 20 && tenderEngine(style) ? saloonZ(rear) + 16 : rear + 16
   }
   const approach = line === distanceLine ? 112 : line === cavernLine ? 48 : 36
   const canDock = () => moving() && distance >= span - approach && distance <= span + trainEnd()

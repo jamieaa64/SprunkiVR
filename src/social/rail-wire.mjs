@@ -1,7 +1,7 @@
 import { onPromenade, promenade, seatKeys } from '../arcade/rail-walk.mjs'
 import { jobActions, basket } from '../arcade/rail-jobs.mjs'
 import { hallMessage } from './hall-wire.mjs'
-import { careerLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
+import { careerLine, openLine, maxCareerSpeed, validRun } from '../arcade/rail-career.mjs'
 import { careerFleet, lastTrain, trainMask } from '../arcade/rail-fleet.mjs'
 
 // Guest actions are requests. Only a host can place a rider, allocate the
@@ -97,7 +97,7 @@ export function railMessage(kind, a, host) {
       const owned = parked.reduce((mask, [id]) => mask | (1 << id), 1 << active)
       // Original Valley-only peers also marked Free Play's default express as owned.
       const legacy = a[11][0].length === 5 && a[9][1] === 258
-      if (route !== careerLine(active) || a[4] !== active || a[9][0] !== active ||
+      if ((!openLine(route) && route !== careerLine(active)) || a[4] !== active || a[9][0] !== active ||
           (!legacy && a[9][1] !== owned) || a[9][2] !== (1 | (1 << paint)) ||
           balance !== a[8][12] || paint !== a[5]) return false
     }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build, preview } from 'vite'
 import { chromium } from 'playwright'
+import { tenderEngine } from '../src/arcade/rail-engines.mjs'
 import { fleet } from '../src/arcade/rail-fleet.mjs'
 
 // Only this temporary build can seek a service or read renderer statistics.
@@ -30,9 +31,9 @@ const probe = {
     if (id.endsWith('/arcade/rail-car.ts')) {
       // Record the actual lounge furniture before it is merged with the shell.
       // The Pacific builds its separate teak saloon in rail-teak.
-      source = inject(source, "  if (style !== 'pacific') coat(coachFinish('body'), shell)", `
-        if (style !== 'pacific') coat(coachFinish('body'), shell)
-        if (index === 1 && style !== 'pacific') {
+      source = inject(source, "  if (!tenderEngine(style)) coat(coachFinish('body'), shell)", `
+        if (!tenderEngine(style)) coat(coachFinish('body'), shell)
+        if (index === 1 && !tenderEngine(style)) {
           const p = shell.children[0].geometry.attributes.position
           const points = []
           for (let i = 0; i < p.count; i++) {
@@ -137,6 +138,25 @@ const probe = {
     pitch = -.07
   }
   window.selectEngine = style => loans.set('distance', style)
+  // Sample the outward-facing surface on both sides, away from lettering
+  // and handrails. A wall inside the passage used to hide one tank side.
+  window.enginePaint = () => {
+    const lead = train[0], meshes = []
+    lead.traverseVisible(n => { if (n.isMesh) meshes.push(n) })
+    return [-1, 1].flatMap(side => [1.26, 3.74, -.673, .25].map(z => {
+      const origin = lead.localToWorld(vec(side * 2, z < 0 ? 1.91 : z < 1 ? .95 : 1.19, z))
+      const direction = vec(-side, 0, 0).transformDirection(lead.matrixWorld)
+      const [hit] = new T.Raycaster(origin, direction).intersectObjects(meshes, false)
+      return hit.object.material.color.getHexString()
+    }))
+  }
+  window.boilers = () => {
+    const visible = []
+    train[0].traverseVisible(node => {
+      if (node.name === 'King Sprunki' || node.name === 'Blue Skimmer' || node.name === 'Flying Sprunkiman') visible.push(node.name)
+    })
+    return visible
+  }
   window.wheels = () => {
     const angles = []
     train[0].traverseVisible(node => {
@@ -472,6 +492,22 @@ try {
     if (label === 'Coastal') assert.ok(stats.calls < 155 && stats.triangles < 195000)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
   }
+  await page.evaluate(() => window.selectEngine('swift'))
+  const skimmer = await view('Blue Skimmer', 'distance', 0, 516, 3)
+  assert.ok(skimmer.calls < 610 && skimmer.triangles < 485000)
+  assert.deepEqual(await page.evaluate(() => window.boilers()), ['Blue Skimmer'])
+  assert.deepEqual(await page.evaluate(() => window.enginePaint()), Array(8).fill('2352a1'))
+  await view('Skimmer nose', 'distance', 0, 566, [-6.5, 1.25, 9, -2.43, .16])
+  if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Skimmer.jpg') })
+  await page.evaluate(() => window.selectEngine('king'))
+  const king = await view('King Sprunki', 'distance', 0, 516, 3)
+  assert.ok(king.calls < 610 && king.triangles < 485000)
+  assert.deepEqual(await page.evaluate(() => window.boilers()), ['King Sprunki'])
+  assert.deepEqual(await page.evaluate(() => window.enginePaint()), Array(8).fill('682b86'))
+  await page.evaluate(() => window.selectEngine('pacific'))
+  await view('Return to Flying Sprunkiman', 'distance', 0, 516, 3)
+  assert.deepEqual(await page.evaluate(() => window.boilers()), ['Flying Sprunkiman'])
+  assert.deepEqual(await page.evaluate(() => window.enginePaint()), Array(8).fill('257044'))
   for (const [name, leg, distance, camera] of [
     ['Shingle', 0, 210, [2, 2, 32, -1.1, .41]],
     ['Coast road', 0, 745, [6, 1, 80, -.92, .56]],
@@ -609,6 +645,7 @@ try {
     assert.ok(await page.evaluate(() => window.renderStats.render.triangles > 5000), name)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({path:join(process.env.RAIL_SCREENSHOTS,name+'.jpg')})
   }
+  await page.evaluate(() => window.selectEngine('swift'))
   await view('Board the engine', 'distance', 0, 0)
   await page.evaluate(() => window.doorState('boarding', 1))
   await frames()
@@ -629,6 +666,8 @@ try {
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Firing.jpg') })
   await page.evaluate(() => window.advanceFrames(34))
   assert.deepEqual(await shovelState(), [false, 1, 0, 0])
+  await page.evaluate(() => window.selectEngine('pacific'))
+  await frames()
   // Pull the wooden grip and drop short. Keep the coal and the camera still.
   async function dragShovel(x, y, endX, endY) {
     await page.mouse.move(x, y)
@@ -860,7 +899,7 @@ try {
     const [riders, cases] = await page.evaluate(() => window.bagCounts())
     const porters = await page.evaluate(() => window.porters())
     assert.ok(porters.length > 0 && porters.length < riders, style + ' needs a mix of passengers with and without bags')
-    if (style === 'swift') assert.equal(cases, 10, 'No bags in the locomotive')
+    if (tenderEngine(style)) assert.equal(cases, 20, 'Four cases in each teak coach and none in the locomotive')
     // Aim at each real case, then at the corresponding empty rack.
     const state = () => page.evaluate(() => window.caseState())
     for (const job of porters) {
@@ -883,7 +922,7 @@ try {
     for (const stars of [0, 1, 5]) {
       await page.evaluate(args => window.insideTrain(...args), [style, stars])
       await frames()
-      if (style !== 'pacific') {
+      if (!tenderEngine(style)) {
         const layout = await page.evaluate(() => window.seating())
         assert.ok(layout && layout.length > 200, style + ' lounge must have seats')
         if (!stars) {
@@ -897,7 +936,7 @@ try {
       }
     }
   }
-  assert.equal(layouts.size, fleet.length - 1, 'Each regular train has its own lounge geometry')
+  assert.equal(layouts.size, fleet.filter(([id]) => !tenderEngine(id)).length, 'Each regular train has its own lounge geometry')
   await page.evaluate(() => { window.insideTrain('express', undefined) })
   await view('Climbing to the headland', 'seaside', 1, 165, 2)
   const ascent = await page.evaluate(() => window.coastalPose())
@@ -1005,7 +1044,7 @@ try {
   }
   // Use a close Orbit view, including a full-speed pass where the spokes
   // can repeat between frames. A zoom or a stopped train must not add spin.
-  for (const [style, count, z] of [['steam', 4, -5.35], ['wood', 3, -5], ['swift', 7, -8.2], ['pacific', 10, -5.22]]) {
+  for (const [style, count, z] of [['steam', 4, -5.35], ['wood', 3, -5], ['king', 9, -4.2225], ['swift', 10, -5.22], ['pacific', 10, -5.22]]) {
     await page.evaluate(id => window.selectEngine(id), style)
     await view(style + ' wheels', 'distance', 0, 510, [z, .38, 3.2, -Math.PI / 2, .04])
     await page.evaluate(() => window.doorState('running', 0))
@@ -1019,8 +1058,8 @@ try {
     const after = await page.evaluate(() => window.wheels())
     assert.ok(after.angles.every((a, i) => Math.abs(a - before.angles[i]) > .35), style + ' rolling axles')
     assert.ok(await changedPixels(image, await page.screenshot({ clip })) > 500, style + ' moving wheel detail')
-    if (style === 'pacific') {
-      const angle = (after.travel - before.travel) / (1.016 * .665)
+    if (tenderEngine(style)) {
+      const angle = (after.travel - before.travel) / ((style === 'king' ? .9905 : 1.016) * .665)
       for (let i = 0; i < 3; i++) assert.ok(Math.abs(after.angles[i] - before.angles[i] - angle) < .0001)
       await film(0, 27.68)
       assert.deepEqual(errors, [])

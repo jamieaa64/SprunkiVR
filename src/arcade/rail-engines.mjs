@@ -2,6 +2,7 @@
 // vehicle dimensions and saved fleet indexes. Rates use track units per s².
 const engines = {
   pacific: { mph: 96, pull: 0.94, brake: 1.55, coast: 0.075 },
+  king: { mph: 94, pull: 1.34, brake: 1.92, coast: 0.067 },
   swift: { mph: 112, pull: 1.14, brake: 1.84, coast: 0.062 },
   coast: { mph: 78, pull: 1.58, brake: 2.23, coast: 0.13 },
   gotham: { mph: 55, pull: 1.98, brake: 2.91, coast: 0.15 },
@@ -29,8 +30,8 @@ export function manualLimit(mph, effort) {
 }
 
 export const handling = style => Object.hasOwn(engines, style) ? engines[style] : engines.express
-export const pacific = style => style === 'pacific' || style === 'swift'
-export const steamPowered = style => pacific(style) || style === 'steam' || style === 'wood'
+export const tenderEngine = style => style === 'pacific' || style === 'swift' || style === 'king'
+export const steamPowered = style => tenderEngine(style) || style === 'steam' || style === 'wood'
 export const metres = 1.55
 export const perMph = 0.44704 / metres
 export const stopDistance = (speed, brake) => speed ** 2 / (2 * brake)

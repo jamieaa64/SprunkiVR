@@ -1,12 +1,13 @@
 import { trainAcoustics } from './rail-acoustics'
 import { railRecordings } from './rail-recordings'
-import { pacific, steamPowered } from './rail-engines.mjs'
+import { tenderEngine, steamPowered } from './rail-engines.mjs'
 import type { service } from './valley.mjs'
 
 // Motor fundamental, gearing, running noise resonance, rail joint spacing,
 // door actuator frequency and closing bell. A zero interval means rubber tyres.
 const voices: Record<string, number[]> = {
   pacific: [42, 2, 145, 8.8, 134, 0],
+  king: [43, 4, 176, 8.5, 133, 0],
   swift: [49, 3, 195, 9.2, 142, 0],
   coast: [72, 13, 303, 8.2, 267, 988],
   gotham: [85, 17, 334, 6.1, 280, 1046],
@@ -128,13 +129,14 @@ export function runningSound(output: GainNode) {
       const steam = steamPowered(id), moving = Math.min(1, speed / 12)
       const pull = Math.max(0, effort), pitch = base + ratio * speed
       const joint = interval ? Math.floor(travel / interval) : 0
-      const beats = pacific(id) ? 6 : 4
-      const radius = id === 'pacific' ? 1.016 * 0.665 : pacific(id) ? 0.61 : 0.38
+      const tender = tenderEngine(id)
+      const beats = tender && id !== 'king' ? 6 : 4
+      const radius = tender ? (id === 'king' ? 0.9905 : 1.016) * 0.665 : 0.38
       const cadence = speed * beats / (2 * Math.PI * radius)
-      const blend = id === 'pacific' ? Math.min(1, Math.max(0, (cadence - 6) / 10)) : 0
+      const blend = tender ? Math.min(1, Math.max(0, (cadence - 6) / 10)) : 0
       if (blend || roar) (roar ??= fastExhaust())(cadence, pull, blend)
       const stroke = Math.floor(travel * beats / (2 * Math.PI * radius))
-      draught(310 + pull * 390, id === 'pacific' ? 0.078 + 0.04 * pull + 0.017 * (1 - blend) * Math.cos(travel * beats / radius) : 0)
+      draught(310 + pull * 390, tender ? 0.078 + 0.04 * pull + 0.017 * (1 - blend) * Math.cos(travel * beats / radius) : 0)
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
         // Keep load and gearing audible after the recorded acceleration
@@ -154,7 +156,7 @@ export function runningSound(output: GainNode) {
           hit('triangle', base * 2, base, 0.076 * (1 - .6 * blend), 0.12, Math.min(0.18, 0.78 / speed))
         }
         const load = effort > 0.15 ? 1 : effort < -0.15 ? -1 : 0
-        if (pacific(id) && load && tension !== load && speed > 0) {
+        if (tender && load && tension !== load && speed > 0) {
           // Slack travels down the consist as the buffers compress or draw hooks take load.
           for (let n = 0; n < 4; n++) {
             hit('noise', 690, 95, 0.32 / (n + 1), 0.16, n * 0.094)

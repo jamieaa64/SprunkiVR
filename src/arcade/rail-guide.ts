@@ -27,8 +27,8 @@ export function railGuide(career: boolean, paired: boolean) {
       __GAME__ === 'rail' && !paired ? 'Find shops at Central and the last stop on each line.' :
         'Help wanted gives you shop credit. Find your last three creations on each counter.'],
     ['yard', 'Visit the depot',
-      'Tap the twin trains. Pick a tab or choose All to see every train.',
-      career ? 'Buy a train for another line to open that route.' : 'Pick a train, then open Colours. Drag the model to turn it.',
+      'Tap the twin trains. Browse the whole fleet with the arrows.',
+      career ? 'Take any train you own on Valley, Seaside or Long Distance.' : 'Pick a train, then open Colours. Drag the model to turn it.',
       career ? 'Open Workshop to improve the train or add more carriages.' : 'On Long Distance, pick High Speed or Electric for basket service in coach 04.'],
     ['inspector', 'Check tickets',
       paired ? 'One player can drive while the other checks tickets.' : 'Take the hat by the cab door. Auto will drive for you.',

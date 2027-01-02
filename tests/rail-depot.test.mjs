@@ -1,61 +1,52 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { careerOrder } from '../src/arcade/rail-career.mjs'
 import { depot, paints } from '../src/arcade/rail-depot.mjs'
 import { careerFleet, fleet } from '../src/arcade/rail-fleet.mjs'
 import { service } from '../src/arcade/valley.mjs'
 
-test('category tabs filter train previews without changing ownership or selected paint', () => {
+test('one list cycles through the entire fleet without changing the active train or paint', () => {
   const shop = depot()
+  shop.begin(8)
   shop.preview(3)
-  for (const [i, ids] of [['express', 'local', 'wood', 'brick', 'electric', 'steam'], ['tube', 'heritage'], ['metro'], ['mono']].entries()) {
-    shop.browse(i + 1)
-    assert.equal(shop.count, ids.length)
-    for (const id of ids) {
-      assert.equal(shop.example[0], id)
-      shop.cycle(1)
-    }
-    assert.equal(shop.example[0], ids[0])
-    assert.equal(shop.tint, 3)
-    assert.equal(shop.selected[0], 'express')
-    assert.equal(shop.paint, 0)
-  }
-  shop.browse(0)
   assert.equal(shop.count, fleet.length)
-  assert.equal(shop.example[0], 'mono')
-  shop.begin()
-  assert.equal(shop.equipped, true)
+  for (const id of careerOrder) {
+    assert.equal(shop.example, careerFleet[id])
+    shop.cycle(1)
+  }
+  assert.equal(shop.candidate, 8)
+  shop.cycle(-1)
+  assert.equal(shop.example[1], 'King Sprunki')
+  shop.inspect(fleet.length)
+  assert.equal(shop.candidate, 15)
+  assert.equal(shop.tint, 3)
+  assert.equal(shop.selected[0], 'express')
+  assert.equal(shop.paint, 0)
 })
 
-test('every saved train opens the same tab and bay in both modes, with All opt-in', () => {
+test('the free paint restores the engine’s own livery after a custom colour', () => {
+  const shop = depot()
+  for (const [bay, name] of [[10, 'Sprunkiman green'], [11, 'Skimmer blue'], [15, 'Royal purple']]) {
+    shop.inspect(bay)
+    shop.preview(2)
+    assert.equal(shop.paintName(), 'Forest green')
+    shop.preview(0)
+    assert.equal(shop.paintName(), name)
+    assert.equal(shop.cost(), 0)
+  }
+})
+
+test('every saved train opens the same bay in both modes', () => {
   for (const [style, train] of fleet.entries()) {
     const bay = careerFleet.findIndex(([key]) => key === train[0])
     const shop = depot({ style })
     shop.begin()
-    const tab = shop.tab
-    assert.notEqual(tab.id, 0)
     assert.equal(shop.candidate, bay)
     assert.equal(shop.example, train)
     assert.equal(shop.equipped, true)
     shop.begin(bay)
-    assert.equal(shop.tab, tab)
     assert.equal(shop.candidate, bay)
     assert.equal(shop.example, train)
-  }
-})
-
-test('hidden bay actions cannot leave the Underground tab or change the preview', () => {
-  const shop = depot()
-  for (const mode of [-1, 8]) {
-    shop.begin(mode)
-    shop.browse(2)
-    shop.inspect(6)
-    shop.inspect(8)
-    assert.equal(shop.tab.id, 2)
-    assert.equal(shop.example[0], 'heritage')
-    shop.cycle(1)
-    assert.equal(shop.example[0], 'tube')
-    shop.cycle(-1)
-    assert.equal(shop.example[0], 'heritage')
   }
 })
 
@@ -67,7 +58,7 @@ test('the original train stays High Speed and the new Electric is free to equip 
   assert.equal(shop.example[1], 'Electric')
   assert.equal(shop.cost(), 0)
   assert.ok(shop.apply(trip))
-  assert.deepEqual(shop.stock(), [8, 32767, 1])
+  assert.deepEqual(shop.stock(), [8, 65535, 1])
   const reload = depot({ ...shop.save(), paint: shop.paint })
   assert.equal(reload.selected[0], 'electric')
   reload.inspect(1)
@@ -101,10 +92,8 @@ test('Free Play keeps Electric at 8 while Career has two distinct railcars', () 
   assert.equal(shop.example[0], 'electric')
   shop.begin(8)
   assert.equal(shop.example[0], 'local')
-  shop.browse(1)
-  assert.equal(shop.count, 6)
+  assert.equal(shop.count, fleet.length)
   shop.inspect(9)
-  assert.equal(shop.tab.id, 1)
   assert.equal(shop.example[0], 'electric')
   shop.begin()
   assert.equal(shop.example[0], 'electric')
@@ -146,7 +135,6 @@ test('unlock everything covers every design and paint, reset keeps all trains an
   const shop = depot()
   const ids = new Set()
   shop.unlock()
-  shop.browse(0)
   for (const _ of fleet) {
     shop.cycle(-1)
     ids.add(shop.example[0])
@@ -158,7 +146,6 @@ test('unlock everything covers every design and paint, reset keeps all trains an
   assert.deepEqual(ids, new Set(fleet.map(([id]) => id)))
   const reset = depot()
   assert.equal(reset.unlocked, false)
-  reset.browse(0)
   for (const _ of fleet) {
     reset.cycle(1)
     assert.equal(reset.trainCost(), 0)
@@ -168,15 +155,13 @@ test('unlock everything covers every design and paint, reset keeps all trains an
 
 test('visitors can spawn modern and steam trains but cannot equip unowned paint', () => {
   const shop = depot()
-  shop.browse(5, true)
-  assert.deepEqual(shop.tab.bays, [10, 11, 1, 9])
   const before = shop.save()
   shop.inspect(10)
   shop.preview(2)
   assert.equal(shop.spawn(), false)
   assert.deepEqual(shop.save(), before)
   shop.preview(0)
-  for (const i of shop.tab.bays) {
+  for (const i of careerOrder) {
     shop.inspect(i)
     assert.ok(shop.spawn())
     assert.equal(shop.selected, careerFleet[i])

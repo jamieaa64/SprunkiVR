@@ -103,7 +103,7 @@ test('host unlocks update a guest depot without changing the preview or unlockin
   guest.begin()
   assert.equal(guest.tint, 0)
   assert.equal(guest.selected[0], 'steam')
-  guest.browse(2)
+  guest.inspect(5)
   assert.equal(guest.example[0], 'tube')
   assert.equal(guest.trainCost(), 0)
   host.unlock()

@@ -2,6 +2,8 @@
 // Keep the source model in metres (+Z forward). Only the mounts below
 // convert it into Rail space. All animation runs on the game's clock.
 import * as T from 'three'
+import { skimmer, lining, outlets, whistleZ } from './rail-skimmer.mjs'
+import { kingEngine, kingOffset } from './rail-king.mjs'
 import { firingTools } from './rail-shovel.mjs'
 import { skyReflection, groundShadows, fireBed, grainNormal, locomotiveLight } from './rail-finish.mjs'
 import { railwayFittings, saloonEnd } from './rail-teak.mjs'
@@ -88,7 +90,8 @@ export function buildPacific(train, pack, pilot) {
       roughnessMap: tGrime,
     })
   const mt = {
-    green: paint(0x257044),
+    body: paint(0x257044),
+    wheel: paint(0x257044),
     black: paint(0x0c0c0d, 0.34),
     soot: M(0x201e1c, 0.76, 0.34, {
       roughnessMap: tGrime,
@@ -322,7 +325,7 @@ export function buildPacific(train, pack, pilot) {
   const sweep = { value: 0 }
   const spinning = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
   spinning.forceSinglePass = true
-  spinning.color = mt.green.color
+  spinning.color = mt.wheel.color
   spinning.onBeforeCompile = shader => {
     shader.uniforms.shutter = sweep
     shader.vertexShader = 'varying vec2 wheelPoint; varying vec2 pitch;\n' + shader.vertexShader.replace(
@@ -340,7 +343,7 @@ export function buildPacific(train, pack, pilot) {
         diffuseColor.a *= mix(spoke, width, smoothstep(.22, .62, arc));
       `)
   }
-  function wheel(k, bars, blur, r, x, sgn, { spokes = 12, paintMat = mt.green, crank = 0, crankAng = 0, weight = 0 }) {
+  function wheel(k, bars, blur, r, x, sgn, { spokes = 12, paintMat = mt.wheel, crank = 0, crankAng = 0, weight = 0 }) {
     const tw = 0.14,
       pr = [
         [r - 0.075, -tw / 2],
@@ -422,7 +425,7 @@ export function buildPacific(train, pack, pilot) {
       k = new Kit()
     const bars = new Kit(), blur = new Kit()
     wheel(k, bars, blur, r, GA + 0.03, 1, { ...o, crankAng: 0 })
-    wheel(k, bars, blur, r, -GA - 0.03, -1, { ...o, crankAng: TAU / 3 })
+    wheel(k, bars, blur, r, -GA - 0.03, -1, { ...o, crankAng: o.quarter ?? TAU / 3 })
     const solid = bars.build(), moving = blur.build(new T.Group(), false)
     g.add(solid, moving)
     wheelsets.push({ solid, moving, spacing: TAU * r / o.spokes })
@@ -436,22 +439,25 @@ export function buildPacific(train, pack, pilot) {
 
   /* ───────── locomotive ───────── origin: rail level under middle driving axle, +z forward, +x left */
   const loco = new T.Group(),
+    chassis = new T.Group(),
+    frameKit = new Kit(),
     LK = new Kit()
+  loco.add(chassis)
   const DR = 1.016,
     CR = 0.3302,
     DZ = [2.21, 0, -2.21],
     BY = 2.86 // boiler centreline
-  const drivers = DZ.map((z, i) => axle(loco, DR, z, { spokes: 20, crank: CR, weight: i === 1 ? 0.62 : 0.42 }))
+  const drivers = DZ.map((z, i) => axle(chassis, DR, z, { spokes: 20, crank: CR, weight: i === 1 ? 0.62 : 0.42 }))
   const bogie = new T.Group()
-  loco.add(bogie)
+  chassis.add(bogie)
   bogie.position.z = 4.84
   const small = [
     axle(bogie, 0.4825, 0.9525, { spokes: 10 }),
     axle(bogie, 0.4825, -0.9525, { spokes: 10 }),
-    axle(loco, 0.559, -5.106, { spokes: 10 }),
+    axle(chassis, 0.559, -5.106, { spokes: 10 }),
   ]
   {
-    const k = LK
+    const k = frameKit
     // frames, buffer beam, bogie frame
     for (const s of [1, -1]) {
       k.add(
@@ -499,6 +505,8 @@ export function buildPacific(train, pack, pilot) {
     }
     bk.add(mt.frame, box(1.1, 0.16, 0.7), [0, 0.62, 0])
     bk.build(bogie)
+  }
+  function conventional(k) {
     k.add(mt.red, box(2.56, 0.42, 0.05), [0, 1.1, 6.93])
     k.add(mt.black, box(2.6, 0.03, 0.08), [0, 1.325, 6.92])
     for (const s of [1, -1]) {
@@ -549,7 +557,7 @@ export function buildPacific(train, pack, pilot) {
     k.add(mt.black, side([...top, ...under], -1.32, 2.64))
     for (const s of [1, -1]) {
       k.add(
-        mt.green,
+        mt.body,
         side(
           [...top.map((p) => [p[0], p[1] - 0.02]), ...top.map((p) => [p[0], p[1] - 0.2]).reverse()],
           s > 0 ? 1.27 : -1.3,
@@ -572,7 +580,7 @@ export function buildPacific(train, pack, pilot) {
           m = tor(1.13, 0.012, 6, 30, 2 * a)
         m.rotateZ(PI / 2 - a)
         m.rotateY(PI / 2)
-        k.add(mt.green, side(arcp(z, DR, 1.13, PI / 2 - a, PI / 2 + a), s > 0 ? 0.86 : -1.26, 0.4))
+        k.add(mt.body, side(arcp(z, DR, 1.13, PI / 2 - a, PI / 2 + a), s > 0 ? 0.86 : -1.26, 0.4))
         k.add(mt.brass, m, [s * 1.26, DR, z])
       }
     // smokebox and boiler: parallel front ring then taper to 6'5"
@@ -592,7 +600,7 @@ export function buildPacific(train, pack, pilot) {
       [6.0, 0.915],
       [6.03, 0.9],
     ])
-    lath(mt.green, [
+    lath(mt.body, [
       [-1.75, 0.978],
       [1.6 - 3.35, 0.978],
       [1.6, 0.884],
@@ -663,14 +671,14 @@ export function buildPacific(train, pack, pilot) {
       return p
     }
     k.add(
-      mt.green,
+      mt.body,
       loft([
         { z: -1.72, p: fb(0.98, 0.9, 2.0) },
         { z: -2.1, p: fb(0.985, 1.0, 1.8) },
         { z: -4.72, p: fb(0.975, 1.08, 1.72) },
       ]),
     )
-    k.add(mt.green, ext(shape(fb(0.975, 0.89, 2.0)), 0.03), [0, 0, -1.77])
+    k.add(mt.body, ext(shape(fb(0.975, 0.89, 2.0)), 0.03), [0, 0, -1.77])
     for (const z of [-1.78, -3.2, -4.4]) {
       const p = (q) => fb(0.988 + q, 1.03 + q * 1.4, 1.74),
         w = 0.037
@@ -716,7 +724,7 @@ export function buildPacific(train, pack, pilot) {
       [0, BY + 0.905 - 0.13 + 0.12, 4.95],
     )
     k.add(
-      mt.green,
+      mt.body,
       new T.LatheGeometry(
         [
           [0.5, -0.16],
@@ -772,9 +780,28 @@ export function buildPacific(train, pack, pilot) {
       )
     }
     k.add(mt.steel, tor(0.86, 0.015, 6, 40, 1.95), [0, BY, 6.17], [0, 0, PI / 2 - 0.975], [0.86, 0.86, 1])
-    k.add(mt.green, bar([-1.0, 2.95, -4.6], [-0.93, 2.95, 4.1], 0.055))
+    k.add(mt.body, bar([-1.0, 2.95, -4.6], [-0.93, 2.95, 4.1], 0.055))
     // front footplating and steps
     k.add(mt.black, box(1.5, 0.05, 1.0), [0, 1.36, 6.35])
+    // Exposed cylinders and steam chests
+    for (const s of [1, -1]) {
+      const x = s * 1.27
+      k.add(mt.body, cyl(0.33, 0.33, 0.86, 36), [x, 1.02, 4.84], Z)
+      for (const z of [4.4, 5.28]) k.add(mt.steel, cyl(0.31, 0.335, 0.05, 36), [x, 1.02, z], Z)
+      k.add(mt.steel, cyl(0.13, 0.2, 0.08, 24), [x, 1.02, 5.33], Z)
+      k.add(mt.body, cyl(0.2, 0.2, 1.06, 28), [s * 1.22, 1.5, 4.84], Z)
+      for (const z of [4.28, 5.4]) k.add(mt.steel, cyl(0.12, 0.19, 0.06, 24), [s * 1.22, 1.5, z], Z)
+      k.add(mt.body, box(0.42, 0.4, 0.84), [s * 1.24, 1.3, 4.84])
+      for (const z of [4.52, 5.16])
+        for (const d of [-0.03, 0.03]) k.add(mt.white, cyl(0.332, 0.332, 0.008, 36, true), [x, 1.02, z + d], Z)
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU
+        k.add(mt.steel, sph(0.017, 6, 5), [x + Math.cos(a) * 0.28, 1.02 + Math.sin(a) * 0.28, 5.31])
+      }
+    }
+  }
+  {
+    const k = frameKit
     for (const s of [1, -1])
       for (const [y, z] of [
         [0.55, -5.95],
@@ -792,21 +819,9 @@ export function buildPacific(train, pack, pilot) {
         )
         k.add(mt.frame, box(0.05, 0.8, 0.07), [s * 0.72, 1.55 - 0.15, z + 1.03])
       }
-    // cylinders, steam chest, slide bars
+    // Drains and slide bars are common to both Pacific designs.
     for (const s of [1, -1]) {
       const x = s * 1.27
-      k.add(mt.green, cyl(0.33, 0.33, 0.86, 36), [x, 1.02, 4.84], Z)
-      for (const z of [4.4, 5.28]) k.add(mt.steel, cyl(0.31, 0.335, 0.05, 36), [x, 1.02, z], Z)
-      k.add(mt.steel, cyl(0.13, 0.2, 0.08, 24), [x, 1.02, 5.33], Z)
-      k.add(mt.green, cyl(0.2, 0.2, 1.06, 28), [s * 1.22, 1.5, 4.84], Z)
-      for (const z of [4.28, 5.4]) k.add(mt.steel, cyl(0.12, 0.19, 0.06, 24), [s * 1.22, 1.5, z], Z)
-      k.add(mt.green, box(0.42, 0.4, 0.84), [s * 1.24, 1.3, 4.84])
-      for (const z of [4.52, 5.16])
-        for (const d of [-0.03, 0.03]) k.add(mt.white, cyl(0.332, 0.332, 0.008, 36, true), [x, 1.02, z + d], Z)
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU
-        k.add(mt.steel, sph(0.017, 6, 5), [x + Math.cos(a) * 0.28, 1.02 + Math.sin(a) * 0.28, 5.31])
-      }
       for (const z of [4.5, 5.2])
         k.add(
           mt.copper,
@@ -847,7 +862,7 @@ export function buildPacific(train, pack, pilot) {
         [-6.28, 1.4],
       ]
       k.add(
-        mt.green,
+        mt.body,
         side(
           pts.slice().reverse(),
           s > 0 ? w - 0.03 : -w,
@@ -928,7 +943,7 @@ export function buildPacific(train, pack, pilot) {
       [s * 1.26, 3.2],
       [s * 1.0, 3.4],
     ]
-    k.add(mt.green, ext(shape(o, [h, wn(1), wn(-1)]), 0.03), [0, 0, -4.64])
+    k.add(mt.body, ext(shape(o, [h, wn(1), wn(-1)]), 0.03), [0, 0, -4.64])
     k.add(mt.cabin, ext(shape(o, [h, wn(1), wn(-1)]), 0.006), [0, 0, -4.647])
     for (const s of [1, -1]) {
       const rim = wn(s)
@@ -1224,45 +1239,66 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     doorL.position.set(-0.31, FHY, CZ - 0.12)
     loco.add(doorL)
   }
-  const body = LK.build()
-  for (const mesh of body.children) {
-    // Keep the switchable lamps shared. Link the new shell enamel to
-    // the player's paint colour, including depot previews.
-    if (mesh.material === mt.lamp) continue
-    const paint = mesh.material === mt.green
-    locomotiveLight(mesh, spill)
-    if (paint) mesh.material.color = mt.green.color
+  function finish(k, casing) {
+    const body = k.build()
+    for (const mesh of body.children) {
+      if (mesh.material === mt.lamp) continue
+      const cabin = mesh.material === mt.cabin
+      const nose = mesh.material === casing
+      const enamel = nose || mesh.material === mt.body
+      locomotiveLight(mesh, spill, nose ? lining : '')
+      if (enamel) mesh.material.color = mt.body.color
+      if (cabin) mesh.material.color = mt.cabin.color
+    }
+    return body
   }
-  loco.add(body)
-  /* lettering */
-  for (const s of [1, -1]) {
-    const n = decal(1.0, 0.36, 512, 184, (g, w, h) => gilt(g, 'S729', w / 2, h / 2, 170))
-    n.position.set(s * 1.364, 1.98, -5.45)
-    n.rotation.y = (s * PI) / 2
-    loco.add(n)
-    const p = decal(1.5, 0.17, 1024, 116, (g, w, h) => {
-      g.fillStyle = '#d2a23c'
-      g.fillRect(0, 0, w, h)
-      g.fillStyle = '#141414'
-      g.fillRect(8, 8, w - 16, h - 16)
-      g.fillStyle = '#e6bd5c'
-      g.font = '700 74px "Gill Sans","Gill Sans MT",Cabin,sans-serif'
-      g.textAlign = 'center'
-      g.textBaseline = 'middle'
-      g.letterSpacing = '8px'
-      g.fillText('FLYING SPRUNKIMAN', w / 2, h / 2 + 4)
-    })
-    p.position.set(s * 1.275, 1.98, 0)
-    p.rotation.y = (s * PI) / 2
-    loco.add(p)
-  }
-  {
-    const n = decal(1.5, 0.3, 768, 154, (g, w, h) => {
-      gilt(g, 'No', w * 0.13, h / 2, 110)
-      gilt(g, 'S729', w * 0.8, h / 2, 130)
-    })
-    n.position.set(0, 1.1, 6.962)
-    loco.add(n)
+  loco.add(finish(LK))
+  chassis.add(finish(frameKit))
+  // Each engine shares the cab, tender, fire, crew and coaches. Only the
+  // Pacifics share a chassis. Build the King and its own gear on demand.
+  let king
+  const boilers = new Map()
+  function boiler(streamlined) {
+    const k = new Kit()
+    let casing
+    if (streamlined) casing = skimmer(k, mt, { loft, side, bar, ext, shape, gauge: GA })
+    else conventional(k)
+    const body = finish(k, casing)
+    loco.add(body)
+    body.name = streamlined ? 'Blue Skimmer' : 'Flying Sprunkiman'
+    const number = streamlined ? 'S318' : 'S729'
+    /* lettering */
+    for (const s of [1, -1]) {
+      const n = decal(1.0, 0.36, 512, 184, (g, w, h) => gilt(g, number, w / 2, h / 2, 170))
+      n.position.set(s * 1.364, 1.98, -5.45)
+      n.rotation.y = (s * PI) / 2
+      body.add(n)
+      const p = decal(1.5, 0.17, 1024, 116, (g, w, h) => {
+        g.fillStyle = '#d2a23c'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#141414'
+        g.fillRect(8, 8, w - 16, h - 16)
+        g.fillStyle = '#e6bd5c'
+        g.font = streamlined ? '700 92px sans-serif' : '700 74px "Gill Sans","Gill Sans MT",Cabin,sans-serif'
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.letterSpacing = '8px'
+        g.fillText(streamlined ? 'BLUE SKIMMER' : 'FLYING SPRUNKIMAN', w / 2, h / 2 + 4)
+      })
+      if (streamlined) p.position.set(s * 1.056, 2.5, 2.9)
+      else p.position.set(s * 1.275, 1.98, 0)
+      p.rotation.y = (s * PI) / 2
+      body.add(p)
+    }
+    {
+      const n = decal(1.5, 0.3, 768, 154, (g, w, h) => {
+        gilt(g, 'No', w * (streamlined ? .24 : .13), h / 2, 110)
+        gilt(g, number, w * (streamlined ? .71 : .8), h / 2, streamlined ? 100 : 130)
+      })
+      n.position.set(0, 1.1, streamlined ? 7.312 : 6.962)
+      body.add(n)
+    }
+    return body
   }
 
   /* ───────── motion: rods and Walschaerts gear, solved from the crank angle ───────── */
@@ -1271,7 +1307,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     CY = 1.02
   const gear = [1, -1].map((s, i) => {
     const g = new T.Group()
-    loco.add(g)
+    chassis.add(g)
     g.position.x = s * 0.24
     const xc = s * 0.93,
       xr = s * 1.03,
@@ -1449,7 +1485,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     // A through corridor under the coal bunker connects to the saloons.
     // Leave it open at the footplate and at the rear gangway.
     k.add(
-      mt.green,
+      mt.body,
       loft(
         [
           { z: z(-7.5), p: prof },
@@ -1494,7 +1530,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         )
       }
       k.add(mt.black, box(0.03, 0.4, 4.1), [s * 1.0, 3.42, z(-9.6)])
-      k.add(mt.green, box(0.03, 0.95, 0.85), [s * W, 1.87, z(-7.05)])
+      k.add(mt.body, box(0.03, 0.95, 0.85), [s * W, 1.87, z(-7.05)])
       k.add(mt.steel, bar([s * W, 2.34, z(-6.66)], [s * W, 1.45, z(-6.66)], 0.016))
       k.add(mt.black, box(0.2, 0.025, 0.32), [s * 1.2, 0.55, z(-6.95)])
       k.add(mt.black, box(0.2, 0.025, 0.32), [s * 1.2, 0.95, z(-6.95)])
@@ -1976,7 +2012,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
     car.children[0].position.y = -0.424
     car.position.y = -0.22
   }
-  const fittings = railwayFittings(Kit, train, engine, sky)
+  const fittings = railwayFittings(Kit, train, engine, sky, mt.body, mt.cabin)
   const shadows = groundShadows(train)
   const plume = Array.from({ length: 46 }, () => {
     const m = new T.SpriteMaterial({ map: tPuff, transparent: true, depthWrite: false })
@@ -1988,6 +2024,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   // Taking the shovel gives the player the firing job independently of
   // the throttle. The crew relieves them after a pause or when they leave.
   let relief = 0
+  let previous, outlet = 0
   let next = 0,
     timer = 0,
     seconds = 0,
@@ -2021,8 +2058,24 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       whistling = 0.55
       timer = 0
     },
-    update(active, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low, atFire = hideDriver) {
-      fittings(active, count, walkZ, focus, preview, lights, otherZ, travel)
+    update(style, dt, travel, speed, effort, preview, view, lights, hideDriver, enamel, count, walkZ, focus, otherZ, low, atFire = hideDriver) {
+      const active = !!style
+      const streamlined = style === 'swift'
+      const royal = style === 'king'
+      if (style !== previous) {
+        previous = style
+        mt.cabin.color.set(royal ? 0x35223e : streamlined ? 0x203752 : 0x223a32)
+        timer = whistling = outlet = 0
+        for (const p of plume) p.age = 10
+        chassis.visible = !royal
+        if (royal && !king) {
+          king = kingEngine(mt, { Kit, axle, side, loft, shape, ext, arcp, bar, pipe, gilt, finish, GA, X, Z })
+          loco.add(king.body)
+          boilers.set(style, king.body)
+        } else if (active && !boilers.has(style)) boilers.set(style, boiler(streamlined))
+        for (const [id, body] of boilers) body.visible = id === style
+      }
+      fittings(active, count, walkZ, focus, preview, lights, otherZ, travel, style)
       shadows(active && !preview)
       engine.visible = active
       for (const car of coaches) car.visible = active
@@ -2036,10 +2089,11 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         target = crew.t = crew.rest = crew.n = 0
       }
       if (!active) return []
-      mt.green.color.set(enamel)
+      mt.body.color.set(enamel)
+      mt.wheel.color.set(streamlined ? 0xa6221b : enamel)
       seconds += dt
       wheelTravel = preview ? wheelTravel + dt * 1.3 : travel
-      const th = wheelTravel / (DR * 0.665)
+      const distance = wheelTravel / 0.665
       if (dt > 0) exposure += (clamp(dt, 1 / 120, 1 / 24) - exposure) * .12
       sweep.value = (preview ? 1.3 : Math.abs(speed)) * exposure / .665
       for (const set of wheelsets) {
@@ -2047,7 +2101,12 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         set.solid.visible = !set.moving.visible
       }
       cutoff = 0.23 + 0.55 * Math.max(0, effort)
-      motion(th)
+      if (royal) king.motion(distance)
+      else {
+        motion(distance / DR)
+        small[0].rotation.x = small[1].rotation.x = distance / 0.4825
+        small[2].rotation.x = distance / 0.559
+      }
       // Regulator travel and instrument movements follow the simulated
       // controls. Gauge sweep is illustrative, not a pressure simulation.
       regulator.rotation.z = 0.06 - 0.35 * Math.max(0, effort)
@@ -2061,9 +2120,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       needles.forEach((n, i) => {
         n.rotation.z = lerp(n.rotation.z, swings[i], 1 - Math.exp(-dt * 7))
       })
-      small[0].rotation.x = small[1].rotation.x = (th * DR) / 0.4825
-      small[2].rotation.x = (th * DR) / 0.559
-      for (const a of tAx) a.rotation.x = (th * DR) / 0.635
+      for (const a of tAx) a.rotation.x = distance / 0.635
       for (const [i, car] of coaches.entries()) {
         const { b, w, distant } = car.userData
         const simple = low && !preview && Math.abs(focus - i - 1) > 1
@@ -2096,10 +2153,16 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
         p.whistle = whistling > 0
         p.age = 0
         p.drift = rt() - 0.5
-        p.cloud.position.set(p.whistle ? -0.266 : 0, 2.54, p.whistle ? -2.23 : -8.51)
+        if (streamlined || royal) {
+          const z = royal ? kingOffset + (p.whistle ? -2.9 : 6.05) : p.whistle ? whistleZ : outlets[outlet++ % outlets.length]
+          const height = royal ? (p.whistle ? 3.83 : 4.08) : (p.whistle ? 3.48 : 4)
+          p.cloud.position.set(0, height, z).multiply(loco.scale)
+          p.cloud.position.z *= -1
+          p.cloud.position.add(loco.position)
+        } else p.cloud.position.set(p.whistle ? -0.266 : 0, 2.54, p.whistle ? -2.23 : -8.51)
         p.cloud.material.rotation = rt() * TAU
         p.cloud.material.color.setScalar(p.whistle ? 1 : 0.86 - 0.4 * crew.fired)
-        timer += (low ? 1.8 : 1) * (p.whistle ? 0.06 : Math.max(0.035, 0.708 / Math.max(1.5, speed)))
+        timer += (low ? 1.8 : 1) * (p.whistle ? 0.06 : Math.max(0.035, (royal ? 1.035 : 0.708) / Math.max(1.5, speed)))
       }
       for (const p of plume) {
         const c = p.cloud,

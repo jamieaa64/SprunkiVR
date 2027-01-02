@@ -1,3 +1,5 @@
+import { tenderEngine } from './rail-engines.mjs'
+
 // Train-local coordinates. The gap between the two safe areas is walkable
 // only across the threshold of the fully open, aligned sliding doors.
 export const coaches = ['Cab', 'Lounge', 'Lookout']
@@ -41,7 +43,7 @@ const buckets = layout([-1.59, 1.59, 2.94, 2.265])
 const bench = layout([-1.59, 1.59, 2.94, 2.265, -1.07, -1.99, 1.045, 3.48])
 export const seatKeys = bench.map((_, i) => 'seat' + i)
 export function seatLayout(style, dining = false) {
-  if (style === 'pacific') return teak
+  if (tenderEngine(style)) return teak
   if (dining) return seats
   if (style === 'metro') return metro
   if (style === 'gotham') return buckets
@@ -56,11 +58,11 @@ export function seatExists(style, dining, i) {
 
 // Heading relative to +Z for the camera and the seated Sprunki.
 export function seatYaw(style, { x, z }, dining = false) {
-  if (style === 'pacific') return (Math.abs(z) > 2) === (z > 0) ? Math.PI : 0
+  if (tenderEngine(style)) return (Math.abs(z) > 2) === (z > 0) ? Math.PI : 0
   if (dining) return z > 2 ? Math.PI : 0
   if (['wood', 'brick', 'heritage', 'tube', 'metro', 'gotham', 'mono'].includes(style) ||
     (style === 'coast' && x < 0) || (style === 'rivet' && x > 0)) return -Math.sign(x) * Math.PI / 2
-  return z > 2 || (z > 0 && ['express', 'swift'].includes(style)) ? Math.PI : 0
+  return z > 2 || (z > 0 && style === 'express') ? Math.PI : 0
 }
 // Both levels share the same horizontal coordinates. The staircase runs
 // alongside the tracks between the first and last coach at Central.

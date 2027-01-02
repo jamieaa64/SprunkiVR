@@ -3,7 +3,7 @@ import { fine } from './rail-inspection.mjs'
 import { careerLine, careerName, driverRank, upgrades, type career } from './rail-career.mjs'
 import { careerFleet as fleet } from './rail-fleet.mjs'
 import { steamPowered, specification, perMph, stopDistance, metres } from './rail-engines.mjs'
-import { paints, type depot } from './rail-depot.mjs'
+import { liveries, paints, trainPaint, type depot } from './rail-depot.mjs'
 
 export const glyph: Record<string, string> = {
   graphics: 'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M15 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
@@ -141,7 +141,8 @@ function bayIcon(id: number, locked: boolean) {
     '<path d="M4 13H20V17H4Z" fill="' + stripe + '" stroke="none"/>' +
     '<rect x="5" y="5" width="14" height="7" rx="' + (round ? 3.5 : 1) + '" fill="#243951"/>' +
     '<path d="M7 8L9 6M11 10L14 7" stroke="#94dffc"/>'
-  const front = face + '<path d="M7 17H8M16 17H17" stroke="#ffed99" stroke-width="2"/>'
+  const crown = style === 'king' ? '<path fill="#ffd36a" d="M6 2L10 5L12 1L14 5L18 2L16 8H8Z"/>' : ''
+  const front = face + crown + '<path d="M7 17H8M16 17H17" stroke="#ffed99" stroke-width="2"/>'
   const padlock = '<path d="' + glyph.lock + '" stroke="#a0b4cc" stroke-width="2"/>'
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19L5 23M16 19L19 23"/>' +
     (locked ? padlock : front) + '</svg>'
@@ -194,7 +195,8 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   }
   const swatch = key.startsWith('paint')
   if (swatch) {
-    el.style.backgroundColor = paints[Number(key.slice(5))][1]
+    const original = Object.values(liveries).find(([name]) => label.startsWith(name))
+    el.style.backgroundColor = (original ?? paints[Number(key.slice(5))])[1]
     el.classList.toggle('locked', label.includes('Locked'))
   }
   if (key === 'apply') el.toggleAttribute('data-short', label.startsWith('Need'))
@@ -271,7 +273,7 @@ export function upgradeInfo(run: ReturnType<typeof career>, i: number) {
     step(mph, next.mph) + ' mph',
     step(run.capacity, run.capacity + (run.price(3) ? 4 : 0)) + ' seats',
     '★'.repeat(run.stars) + ' · ' + ['Wooden benches', 'Cushioned seats', 'Warm lighting', 'Velvet lounge', 'Gold trim'][run.stars - 1],
-    paints[run.paint][0] + ' stripe',
+    trainPaint(fleet[run.style][0], run.paint)[0] + (liveries[fleet[run.style][0]] ? '' : ' stripe'),
     ['Classic', 'Deep', 'High'][run.horn] + ' horn',
   ][i]
 }
@@ -497,7 +499,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
           write(train, careerName(id) + ownership(cost))
           const starting = !run.total && id === 8 && !role
           write(paint, state.openMap ? name + ' unlocked' : starting ? name + ' · Earn fares to buy trains' :
-            (run.forLine(line) === undefined ? 'Unlocks ' : '') + name)
+            run.forLine(line) === undefined ? 'Unlocks ' + name : trip.line.name)
           write(stats, mph + ' mph · ' + maxMph + ' max · ' + seats + ' seats · ' + stars + '★')
         } else {
           write(stats, specification(store.example[0]))

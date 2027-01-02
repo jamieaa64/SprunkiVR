@@ -2,9 +2,11 @@ import { careerFleet as fleet } from './rail-fleet.mjs'
 import { handling, perMph, steamPowered } from './rail-engines.mjs'
 
 // Indexed by permanent fleet ID. Prices never depend on purchase order.
-const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0, 325, 1450, 1750, 750, 950, 820]
-export const careerOrder = [8, 2, 3, 9, 0, 1, 5, 6, 7, 4, 10, 11, 12, 13, 14]
-export const careerLine = id => id >= 13 ? 'newyork' : id === 12 ? 'seaside' :
+const trainPrices = [400, 550, 150, 250, 1250, 700, 850, 1000, 0, 325, 1450, 1750, 750, 950, 820, 1600]
+export const careerOrder = [8, 2, 3, 9, 0, 1, 5, 6, 7, 4, 10, 11, 12, 13, 14, 15]
+// A train's home line is its Career starting point and specialist unlock.
+export const openLine = line => ['valley', 'seaside', 'distance'].includes(line)
+export const careerLine = id => id === 13 || id === 14 ? 'newyork' : id === 12 ? 'seaside' :
   id >= 10 ? 'distance' : id === 4 ? 'skyrail' : id === 7 ? 'metro' :
   id === 5 || id === 6 ? 'underground' : 'valley'
 export const careerName = id => fleet[id][1]
@@ -32,7 +34,7 @@ const tuning = [
   [7, 7, 4], // Metro
   [4, 4, 3], // Valley Local
   [6, 5, 5], // Electric
-  [5, 6, 3], [6, 6, 3], [5, 5, 4], [6, 7, 4], [5, 6, 4],
+  [5, 6, 3], [6, 6, 3], [5, 5, 4], [6, 7, 4], [5, 6, 4], [6, 6, 4],
 ]
 const limits = tuning.map((parts, id) => [...parts, 2 - locomotive(id), 4, 1, 1])
 const bounded = (v, max) => Number.isInteger(v) && v >= 0 && v <= max
@@ -110,7 +112,7 @@ export function career(saved) {
     balance, total, levels: levels.slice(), paint, horn, style,
     owns(id) { return id === run.style || garage.has(id) },
     forLine(line) {
-      return run.line === line ? run.style : careerOrder.find(id => careerLine(id) === line && run.owns(id))
+      return openLine(line) || run.line === line ? run.style : careerOrder.find(id => careerLine(id) === line && run.owns(id))
     },
     get line() { return careerLine(run.style) },
     get mask() { return careerOrder.reduce((bits, id) => run.owns(id) ? bits | (1 << id) : bits, 0) },

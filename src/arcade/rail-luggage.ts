@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { bake, box, clamp, group, vec, type Parts } from './common'
+import { tenderEngine } from './rail-engines.mjs'
 import { coachAt, saloonZ, spacing } from './rail-walk.mjs'
 import { basket, rackSide, rearPair, type Jobs } from './rail-jobs.mjs'
 import { blueprint } from './rail-kit'
@@ -60,7 +61,7 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
     enter('rack')
     slots.length = 0
     train.slice(0, count).forEach((car, i) => {
-      if (!i && (style === 'pacific' || style === 'swift')) return
+      if (!i && tenderEngine(style)) return
       // One of each pair travels light. On a mixed layout the shelf is
       // always on the transverse side, even when the other side is a bench.
       const side = rackSide(style, i, leg, car.userData.dining)
@@ -79,10 +80,10 @@ export function luggage(world: T.Group, train: T.Group[], pack: Parts['pack'],
         } else if (style === 'heritage') {
           add(.765, 1.822, 1.59, s > 0 ? '#914932' : '#486765')
           add(.765, 1.822, 2.82, '#b57041')
-        } else if (style === 'pacific' && i) {
+        } else if (tenderEngine(style)) {
           add(.746, 1.823, 1.59, '#b57041')
           add(.746, 1.823, s * 2.45, '#844029')
-        } else if (style === 'local' || style === 'swift' ||
+        } else if (style === 'local' ||
           (style === 'coast' && s > 0) || (style === 'rivet' && s < 0)) {
           add(.678, 1.899, 1.59, s > 0 ? '#618375' : '#bb6040')
         }

@@ -171,7 +171,7 @@ function saloon(g: T.Group, s: number, heritage: boolean) {
 // Keep the six reserved positions but change which way each bay faces.
 // The same plan guides seated passengers and the carriage builders.
 export function bayFacing(style: string, side: number, rear: boolean) {
-  if (style === 'express' || style === 'swift') return -1
+  if (style === 'express') return -1
   if (style === 'coast' && side < 0 || style === 'rivet' && side > 0) return 0
   if (['local', 'electric', 'steam', 'pacific', 'coast', 'rivet'].includes(style)) return rear ? -1 : 1
   return 0
@@ -180,10 +180,10 @@ export function bayFacing(style: string, side: number, rear: boolean) {
 // Sunbeam has a window sofa facing across the aisle towards the sea.
 // Borough Red mixes a side bench with a pair of transverse seats.
 function mixed(g: T.Group, style: string, s: number, lead: boolean) {
-  const local = style === 'local', seaside = style === 'coast', swift = style === 'swift'
-  const frame = local ? '#714333' : seaside ? '#154668' : swift ? '#372d57' : '#49372c'
-  const fabric = local ? '#ba483c' : seaside ? '#15839c' : swift ? '#334f9b' : '#ad613b'
-  const piping = seaside ? '#ffcc47' : swift ? '#d9bc81' : '#f0d3a3'
+  const local = style === 'local', seaside = style === 'coast'
+  const frame = local ? '#714333' : seaside ? '#154668' : '#49372c'
+  const fabric = local ? '#ba483c' : seaside ? '#15839c' : '#ad613b'
+  const piping = seaside ? '#ffcc47' : '#f0d3a3'
   const x = s * .637
   const bench = !bayFacing(style, s, false)
   for (const z of rows) {
@@ -204,28 +204,22 @@ function mixed(g: T.Group, style: string, s: number, lead: boolean) {
       continue
     }
     const back = z - along * .398
-    const top = lead && z < 0 ? 1.16 : swift ? 1.49 : local ? 1.077 : 1.25
+    const top = lead && z < 0 ? 1.16 : local ? 1.077 : 1.25
     box(g, frame, x, .532, z, .39, .206, .49)
     box(g, seatColour(z, fabric), x, .64, z, .58, .12, .72)
     box(g, frame, x, (top + .56) / 2, back, .584, top - .56, .109)
     box(g, fabric, x, (top + .655) / 2, back + along * .067, .535, top - .69, .08)
     box(g, piping, x, top, back, .6, .043, .134)
-    if (swift) {
-      box(g, ivory, x, top - .1, back, .428, .188, .231)
-      box(g, brass, s * .349, .79, z, .048, .064, .55)
-      box(g, '#7a4c39', x, 1.012, back - along * .07, .42, .252, .036)
-    }
   }
   if (seaside && !bench) {
     box(g, frame, x, .635, 2.265, .08, .417, .15)
     box(g, ivory, x, .855, 2.265, .573, .054, .452)
     box(g, piping, x, .842, 2.265, .59, .032, .47)
   }
-  // A short rack on the local, continuous brass rails in the streamlined
-  // saloon and a luggage shelf above the transverse side of the mixed cars.
+  // A short rack above each transverse bay.
   if (!bench) {
-    const length = swift ? 7.52 : 2.92
-    const mid = swift ? 0 : 2.27
+    const length = 2.92
+    const mid = 2.27
     for (const edge of [.515, .667, .819]) box(g, piping, s * edge, 1.797, mid, .043, .047, length)
     for (const d of sides) box(g, frame, s * .718, 1.772, mid + d * (length / 2 - .06), .486, .066, .067)
   } else {
@@ -289,7 +283,7 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
     }
     switch (style) {
       case 'express': express(g, s, lead); break
-      case 'swift': case 'local': case 'coast': case 'rivet': mixed(g, style, s, lead); break
+      case 'local': case 'coast': case 'rivet': mixed(g, style, s, lead); break
       case 'gotham': hudson(g, s); break
       case 'electric': commuterSeats(g, s); break
       case 'mono': pod(g, s); break

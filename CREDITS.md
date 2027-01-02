@@ -17,7 +17,11 @@ The supplied **Sprunki oc ultimate deluxe** Scratch project credits @MarioSwitch
 
 The Flying Sprunkiman adapts JavaScript from the contributor’s original HTML study made with Claude, *LNER Class A3 4472*. The locomotive, valve motion, tender, fire shader, shovelling keyframes, teak coach construction, sky and procedural plants and textures are adapted in `rail-pacific.mjs`, `rail-country.mjs` and `rail-study.mjs`. The game uses its own train simulation, cast, interactive doors, walking, camera controls, sound and scenery layout. We changed the gauge and proportions, added a passage through the tender, fitted Sprunki crew and replaced the name, lettering and number with fictional markings. The cab controls, connecting gear, materials and furnished interiors include original Rail work in `rail-pacific.mjs`, `rail-finish.mjs` and `rail-teak.mjs`.
 
-Blue Skimmer is an original procedural interpretation of a streamlined British Pacific. Sunbeam, Hudson Star and Borough Red draw on British commuter trains and New York subway rolling stock.
+Blue Skimmer adapts the streamlined casing from `trains.js` in the contributor’s original AI-generated `train-kit.zip`. We reshaped the side panels for Rail’s wider gauge, added model-space lining, working twin exhausts and fictional S318 markings, and fitted it to the shared Pacific mechanism, cab and tender. See `rail-skimmer.mjs` and `rail-pacific.mjs`.
+
+King Sprunki adapts the same contributor’s AI-generated King study from `train-kit.zip`. We fitted the four-wheel bogie, six driving wheels and quartered rods to Rail’s gauge, aligned the firebox with the working cab and added a purple and gold finish, curved nameplates and matching upholstery. See `rail-king.mjs` and `rail-teak.mjs`.
+
+Sunbeam, Hudson Star and Borough Red draw on British commuter trains and New York subway rolling stock.
 
 ## Rail sound effects
 

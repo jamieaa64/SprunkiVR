@@ -15,8 +15,7 @@ const sides = [-1, 1],
 const walnut = 0x522815,
   teak = 0x955124,
   oak = 0xb9773f,
-  cream = 0xffebbd,
-  green = 0x244c3a
+  cream = 0xffebbd
 const face = [PI / 2, 0, 0],
   across = [0, 0, PI / 2]
 export const saloonEnd = 4.28,
@@ -31,33 +30,31 @@ function fabrics(sky) {
       g.fillRect(w * r(), h * r(), 1 + r(), 9 + r() * 147)
     }
   })
-  const cloth = tex(
-    256,
-    256,
-    (g, w, h) => {
-      g.fillStyle = '#6f1824'
-      g.fillRect(0, 0, w, h)
-      for (let y = 0; y <= h; y += 32)
-        for (let x = 0; x <= w; x += 32) {
-          g.fillStyle = '#471523'
-          g.beginPath()
-          g.moveTo(x, y - 14)
-          g.lineTo(x + 14, y)
-          g.lineTo(x, y + 14)
-          g.lineTo(x - 14, y)
-          g.fill()
-          for (let i = 0; i < 4; i++) {
-            g.fillStyle = i % 2 ? '#cf9351' : '#bd5242'
-            g.fillRect(x + Math.sin((i * PI) / 2) * 5 - 1.5, y + Math.cos((i * PI) / 2) * 5 - 1.5, 3, 3)
-          }
+  function moquette(g, w, h, style = 'pacific') {
+    const blue = style === 'swift', royal = style === 'king'
+    g.fillStyle = royal ? '#512766' : blue ? '#203e72' : '#6f1824'
+    g.fillRect(0, 0, w, h)
+    for (let y = 0; y <= h; y += 32)
+      for (let x = 0; x <= w; x += 32) {
+        g.fillStyle = royal ? '#301a41' : blue ? '#132849' : '#471523'
+        g.beginPath()
+        g.moveTo(x, y - 14)
+        g.lineTo(x + 14, y)
+        g.lineTo(x, y + 14)
+        g.lineTo(x - 14, y)
+        g.fill()
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = i % 2 ? '#cf9351' : royal ? '#dbadde' : blue ? '#72a4c8' : '#bd5242'
+          g.fillRect(x + Math.sin((i * PI) / 2) * 5 - 1.5, y + Math.cos((i * PI) / 2) * 5 - 1.5, 3, 3)
         }
-      for (let i = 0; i < w; i += 2) {
-        g.fillStyle = '#fff1'
-        g.fillRect(i, 0, 1, h)
       }
-    },
-    { rep: [2, 2] },
-  )
+    for (let i = 0; i < w; i += 2) {
+      g.fillStyle = '#fff1'
+      g.fillRect(i, 0, 1, h)
+    }
+  }
+  const cloth = tex(256, 256, moquette, { rep: [2, 2] })
+  let fabric = 'pacific'
   const rug = tex(
     256,
     256,
@@ -108,6 +105,13 @@ function fabrics(sky) {
     daylight,
     plain: mat({}),
     wood: saloonLight(varnish, lamps, daylight),
+    upholstery(style) {
+      if (style === fabric) return
+      fabric = style
+      const c = cloth.image
+      moquette(c.getContext('2d'), c.width, c.height, style)
+      cloth.needsUpdate = true
+    },
     cloth: saloonLight(mat({ map: cloth }), lamps, daylight),
     rug: saloonLight(mat({ map: rug }), lamps, daylight),
     coach: saloonLight(mat({}), lamps, daylight),
@@ -117,11 +121,13 @@ function fabrics(sky) {
   }
 }
 
-export function railwayFittings(Kit, train, engine, sky) {
+export function railwayFittings(Kit, train, engine, sky, enamel, cabin) {
   const materials = fabrics(sky)
   function pieces(room = false) {
     const k = new Kit()
     function add(c, geo, position, rotation, mat = 'plain') {
+      // Keep the cab and tender paint live when swapping engines or liveries.
+      if (c.isMaterial) return k.add(c, geo, position, rotation)
       if (mat === 'plain' && c === brass) mat = 'brass'
       else if (mat === 'plain' && room) mat = 'coach'
       k.add(materials[mat], geo, position, rotation, 1, c)
@@ -295,11 +301,11 @@ export function railwayFittings(Kit, train, engine, sky) {
     for (const s of sides) {
       // Narrow open cab entry with steps, polished grab rails and roof overhang.
       for (const z of [-0.673, 0.603]) {
-        block(green, s * 0.998, 1.427, z, 0.061, 1.637, 0.098)
+        block(enamel, s * 0.998, 1.427, z, 0.061, 1.637, 0.098)
         rod(brass, [s * 1.051, 0.818, z], [s * 1.051, 1.782, z], 0.018)
         for (const y of [0.826, 1.765]) rod(steel, [s * 0.98, y, z], [s * 1.075, y, z], 0.024)
       }
-      block(0x183828, s * 0.993, 2.13, -0.12, 0.083, 0.102, 1.73)
+      block(enamel, s * 0.993, 2.13, -0.12, 0.083, 0.102, 1.73)
       for (const y of [0.22, 0.424, 0.622]) {
         block(iron, s * 1.037, y, -0.011, 0.189, 0.038, 0.69)
         for (let i = -1; i <= 1; i++) block(steel, s * (1.051 + 0.043 * i), y + 0.023, -0.011, 0.012, 0.012, 0.644)
@@ -325,17 +331,19 @@ export function railwayFittings(Kit, train, engine, sky) {
 
     // Right-hand passage beside a sealed bunker. Coal lands on the steel
     // shelf opposite the shovel. Bulkheads keep it out of the walking path.
-    block(0x394235, -0.425, 1.324, 1.97, 1.114, 1.248, 2.77)
-    block(0x343e31, 0.963, 1.324, 2.394, 0.155, 1.248, 3.6)
-    block(0x393b30, 0, 1.84, 2.39, 1.98, 0.179, 3.64)
+    // The tank sides sit at ±1.020 m and roll inward above 1.675 m.
+    // Keep the liner below the shoulder and inside the paint on both sides.
+    block(cabin, -0.425, 1.24, 1.97, 1.114, 1.08, 2.77)
+    block(cabin, 0.94, 1.24, 2.394, 0.108, 1.08, 3.6)
+    block(cabin, 0, 1.794, 2.39, 1.88, 0.087, 3.64)
     block(0x41352d, 0, 0.713, 2.39, 1.96, 0.068, 3.67, 'wood')
     for (const x of [0.13, 0.88]) {
-      block(0x6e775c, x, 1.236, 2.032, 0.043, 1.06, 2.91)
+      block(cabin, x, 1.236, 2.032, 0.043, 1.06, 2.91)
       const edge = x < 0.5 ? 1 : -1
       rod(brass, [x + edge * 0.056, 1.162, 0.685], [x + edge * 0.056, 1.162, 3.432], 0.018)
       for (let i = 0; i < 6; i++) {
         const z = 0.687 + i * 0.544
-        block(0x515b46, x + edge * 0.023, 1.238, z, 0.032, 1.055, 0.037)
+        block(iron, x + edge * 0.023, 1.238, z, 0.032, 1.055, 0.037)
         rod(steel, [x, 1.162, z], [x + edge * 0.056, 1.162, z], 0.011)
         for (const y of [0.838, 1.368, 1.682])
           add(0xa19a83, cyl(0.013, 0.013, 0.012, 7), [x + edge * 0.044, y, z], across)
@@ -348,7 +356,7 @@ export function railwayFittings(Kit, train, engine, sky) {
       for (const n of [-1, 0, 1]) block(steel, 0.49, 1.691, z + n * 0.065, 0.151, 0.01, 0.008)
     }
     for (let i = 0; i < 31; i++) block(0x645e4c, 0.5, 0.75, 0.725 + 0.104 * i, 0.73, 0.011, 0.022)
-    block(0x42483a, -0.5, 1.272, 0.58, 1.202, 1.22, 0.068)
+    block(cabin, -0.5, 1.272, 0.58, 1.202, 1.22, 0.068)
     for (const x of [-0.907, -0.673, -0.464, -0.255, -0.018]) {
       block(iron, x, 1.315, 0.536, 0.044, 1.142, 0.04)
       for (let i = 0; i < 8; i++) add(steel, cyl(0.011, 0.011, 0.019, 7), [x, 0.808 + i * 0.14, 0.507], face)
@@ -358,18 +366,18 @@ export function railwayFittings(Kit, train, engine, sky) {
     block(0x645c50, -0.319, 0.951, 0.161, 0.75, 0.057, 0.68)
     for (const x of [-0.685, 0.049]) block(iron, x, 1.016, 0.163, 0.037, 0.17, 0.681)
     for (const x of [-0.742, -0.12]) {
-      block(0x203428, x, 1.601, 0.487, 0.505, 0.29, 0.08)
-      block(0x405446, x, 1.599, 0.432, 0.455, 0.24, 0.035)
+      block(iron, x, 1.601, 0.487, 0.505, 0.29, 0.08)
+      block(cabin, x, 1.599, 0.432, 0.455, 0.24, 0.035)
       rod(brass, [x - 0.084, 1.599, 0.392], [x + 0.084, 1.599, 0.392], 0.015)
     }
     // The rear of the corridor opens out behind the coal space.
-    block(0x394235, -0.754, 1.324, 3.777, 0.55, 1.248, 0.85)
-    block(0x394235, 0.754, 1.324, 4.14, 0.55, 1.248, 0.167)
-    block(0x545e49, 0, 0.552, 4.169, 1.96, 0.218, 0.221)
+    block(cabin, -0.733, 1.24, 3.777, 0.508, 1.08, 0.85)
+    block(cabin, 0.733, 1.24, 4.14, 0.508, 1.08, 0.167)
+    block(iron, 0, 0.552, 4.169, 1.96, 0.218, 0.221)
     for (let i = 0; i < 3; i++) block(0x605b52, 0, 0.686 - i * 0.105, 3.758 + i * 0.183, 0.889, 0.117, 0.192)
     for (const s of sides) {
-      block(0x22372b, s * 0.763, 1.302, 4.21, 0.539, 1.291, 0.081)
-      block(0x26382e, s * 1.008, 1.299, 4.143, 0.06, 1.241, 0.274)
+      block(enamel, s * 0.763, 1.302, 4.21, 0.539, 1.291, 0.081)
+      block(enamel, s * 1.008, 1.299, 4.143, 0.06, 1.241, 0.274)
       for (let i = 0; i < 9; i++) add(steel, cyl(0.009, 0.009, 0.011, 7), [s * 1.042, 0.848 + i * 0.12, 4.118], across)
     }
     return build()
@@ -569,7 +577,8 @@ export function railwayFittings(Kit, train, engine, sky) {
     parent.add(coach)
     return { coach, doors, back, room, outline }
   })
-  return (active, count, walkZ, focus, preview, lights, otherZ, travel) => {
+  return (active, count, walkZ, focus, preview, lights, otherZ, travel, style) => {
+    if (active) materials.upholstery(style)
     // Breaks in the passing tree line move through the beam at train speed.
     materials.daylight.value = 0.84 + 0.16 * Math.sin(travel * 0.62) + 0.08 * Math.sin(travel * 1.74)
     materials.lamps.value = lights ? 1 : 0

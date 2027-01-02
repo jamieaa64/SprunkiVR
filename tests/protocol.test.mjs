@@ -182,7 +182,8 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
   for (const bad of [service.with(4, 'boarding'), service.with(8, true), service.with(5, 1), service.with(3, 4)])
     assert.ok(!validMessage({ ...arrival, data: data.with(8, bad) }, 'host'))
   assert.ok(validMessage({ ...commuter, data: commuter.data.with(4, 9).with(9, [9, 514, 3]) }, 'host'))
-  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 15).with(9, [15, 32770, 3]) }, 'host'))
+  assert.ok(validMessage({ ...commuter, data: commuter.data.with(4, 15).with(9, [15, 32770, 3]) }, 'host'))
+  assert.ok(!validMessage({ ...commuter, data: commuter.data.with(4, 16).with(9, [16, 65538, 3]) }, 'host'))
   const relief = { ...timed, pilot: 18, data: data.with(8, service.with(8, true)) }
   assert.ok(validMessage(relief, 'host'))
   assert.ok(!validMessage(relief, 'guest'))
@@ -252,7 +253,7 @@ test('Rail accepts only host-owned stock and balances and bounded guest requests
       { ...frame, data: data.with(8, service.with(12, 1000000)) },
       { ...commuter, data: commuter.data.with(9, [8, 2, 3]) },
       { ...commuter, data: commuter.data.with(4, 9) },
-      ...[[1, 32770, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
+      ...[[1, 65538, 3], [1, 256, 3], [1, 2, 64], [2, 2, 3], [1, 2, 1], [0, 1, 3], [1, 2, 2], [1, 2, 3, 4]]
         .map(stock => ({ ...frame, data: data.with(9, stock) })),
       { ...tap, data: tap.data.with(3, 'apply') },
       { ...frame, money: 50 }, { ...frame, data: data.with(3, pose.with(0, Infinity)) },

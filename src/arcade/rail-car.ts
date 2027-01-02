@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bake, box, disk, group, smallDisk } from './common'
-import { steamPowered } from './rail-engines.mjs'
+import { tenderEngine, steamPowered } from './rail-engines.mjs'
 import { coaches, longCoaches, spacing } from './rail-walk.mjs'
 import { fittings } from './rail-fittings'
 import { windowPane, ink, steel, gold, snow, sides, type Body } from './rail-body'
@@ -8,7 +8,7 @@ import { express, skyline, skyPod } from './rail-modern'
 import { excursion, tube, heritage } from './rail-classic'
 import { commuter, commuterDoors } from './rail-commuter'
 import { valleyLocal } from './rail-valley-local'
-import { mainline, subway } from './rail-specials'
+import { subway } from './rail-specials'
 import { coachFinish, coat, vehicleShade } from './rail-surfaces'
 import { castle } from './rail-bricks'
 
@@ -33,7 +33,7 @@ function wheels(b: Body, style: string) {
 }
 
 const doorColours: Record<string, string> = {
-  teak: '#8c4822', pacific: '#23643c', swift: '#245290', coast: '#ffcf04', gotham: '#b1bfca', rivet: '#8d263a',
+  teak: '#8c4822', coast: '#ffcf04', gotham: '#b1bfca', rivet: '#8d263a',
   local: '#d59b39', mono: '#19beba', metro: '#804bd9', tube: '#ffad38', heritage: '#8c2136',
   brick: '#ffc929', express: '#195588', steam: '#a73137', wood: '#965029',
 }
@@ -41,9 +41,9 @@ function door(parent: T.Group, style: string, side: number) {
   const panel = group(parent, 1.084)
   if (style === 'electric') return commuterDoors(panel, side)
   const tint = doorColours[style]
-  if (style === 'pacific') {
+  if (tenderEngine(style)) {
     // Half-height cab gates give a clear sightline over the footplate.
-    box(panel, '#244c3a', 0, 0.947, 0, 0.033, 0.482, 0.647)
+    // Bake the brass separately so the gate can take the locomotive paint.
     for (const y of [0.755, 1.14]) box(panel, '#9c8554', 0.018, y, 0, 0.008, 0.009, 0.54)
     for (const end of sides) box(panel, '#9c8554', 0.018, 0.947, end * 0.27, 0.008, 0.39, 0.009)
     box(panel, '#c39045', 0, 1.206, 0, 0.055, 0.032, 0.644)
@@ -120,15 +120,11 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   const shell = group(frame), paint = group(frame), glass = group(frame), lights = group(frame)
   const car = { shell, paint, glass, lights, lead, last }
   frame.name = style + ' · ' + longCoaches[index]
-  if (style !== 'mono' && style !== 'brick' && style !== 'pacific') wheels(car, style)
+  if (style !== 'mono' && style !== 'brick' && !tenderEngine(style)) wheels(car, style)
   let display: ((stop: string) => void) | undefined
   switch (style) {
-    // The detailed Pacific has its own animated body, axles and teak coaches.
-    case 'pacific':
-      break
-    case 'swift':
-      if (lead) mainline(car, frame)
-      else excursion(car, false)
+    // Tender engines have their own animated bodies, axles and teak coaches.
+    case 'pacific': case 'swift': case 'king':
       break
     case 'coast': display = commuter(car, frame); break
     case 'gotham': case 'rivet': display = subway(car, frame, style === 'rivet'); break
@@ -144,20 +140,25 @@ function vehicle(style: string, index: number, stars: number, through = false) {
     case 'brick': castle(car); break
     default: throw Error('Unknown train ' + style)
   }
+  const cabGate = lead && tenderEngine(style)
+  function gate(parent: T.Group, x = 0, z = 0) {
+    box(parent, '#ffffff', x, 0.947, z, 0.033, 0.482, 0.647)
+  }
   // Fixed track-side doors back onto the map panel. Only the platform
   // side slides, so the other pair can be merged into the body.
   for (const s of sides) {
-    const fixed = door(shell, style === 'pacific' && !lead ? 'teak' : style, s)
+    const fixed = door(shell, tenderEngine(style) && !lead ? 'teak' : style, s)
     if (style === 'coast') windowPane(glass, '#81b7c6', -1.056, 1.42, -s * .326, .445, .83).rotation.y = -Math.PI / 2
+    if (cabGate) gate(paint, -1.055, -s * 0.326)
     fixed.rotation.y = Math.PI
     fixed.position.set(-1.055, 0, -s * 0.326)
   }
   const glassFloor = style === 'mono' && !lead && !last
-  if (!glassFloor && style !== 'pacific') {
+  if (!glassFloor && !tenderEngine(style)) {
     box(shell, ink, 0, 0.24, 0, 1.92, 0.26, 8)
     box(shell, steel, 0, 0.38, 0, 1.96, 0.04, 7.96)
   }
-  if (style === 'pacific') {
+  if (tenderEngine(style)) {
     if (!lead && stars) for (const side of sides)
       box(paint, gold, side * 1.039, 0.672, 0, 0.014, stars * 0.011, 8.51)
   } else {
@@ -184,15 +185,20 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   }
   bake(shell)
   bake(paint)
-  if (style !== 'pacific') coat(coachFinish('body'), shell)
+  if (!tenderEngine(style)) coat(coachFinish('body'), shell)
   const finish = coachFinish('paint')
   coat(finish, paint)
   bake(glass)
   if (glass.children.length) coat(coachFinish('glass', style === 'mono' ? .55 : .63), glass)
   bake(lights)
   for (const mesh of lights.children) (mesh as T.Mesh).material = new T.MeshBasicMaterial({ vertexColors: true })
-  const panels = sides.map(s => bake(door(frame, style === 'pacific' && !lead ? 'teak' : style, s)))
-  if (style !== 'pacific') coat(coachFinish('door'), ...panels)
+  const panels = sides.map(s => bake(door(frame, tenderEngine(style) && !lead ? 'teak' : style, s)))
+  if (cabGate) for (const panel of panels) {
+    const infill = group(panel)
+    gate(infill)
+    coat(finish, bake(infill))
+  }
+  if (!tenderEngine(style)) coat(coachFinish('door'), ...panels)
   if (style === 'coast') {
     const glazing = coachFinish('glass', .36)
     glazing.side = T.DoubleSide
@@ -245,7 +251,7 @@ export function rollingStock() {
 
 // Balance the driving car about the spindle, including its overhang.
 const overhang: Record<string, number> = {
-  pacific: 5.88, swift: 5.88, coast: 0.69, gotham: 0.44, rivet: 0.38,
+  pacific: 5.88, swift: 5.88, king: 5.88, coast: 0.69, gotham: 0.44, rivet: 0.38,
   local: 0.3, steam: 2.94, express: 3.04, electric: 0.69, wood: 2.25, mono: 1.48, metro: 0.63, tube: 0.21, heritage: 0.55, brick: 0.8,
 }
 export const depotOffset = (style: string) => overhang[style] / 2
@@ -332,13 +338,13 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
   return (door: number, lights: boolean, colour: string, style: string, preview: boolean, stop: string, cars = coaches.length, stars = 0) => {
     root.userData.style = style
     root.userData.dining = index >= 3 && !stars && !steamPowered(style) && style !== 'mono' && style !== 'brick' && style !== 'heritage'
-    shade.visible = style !== 'pacific' && style !== 'mono' && !preview
-    ledge.visible = style !== 'pacific'
-    shell.visible = style !== 'pacific'
-    connection.visible = style !== 'pacific' && !preview && index < cars - 1
-    cap.visible = style !== 'pacific' && !last && (preview || index === cars - 1 && index < coaches.length - 1)
+    shade.visible = !tenderEngine(style) && style !== 'mono' && !preview
+    ledge.visible = !tenderEngine(style)
+    shell.visible = !tenderEngine(style)
+    connection.visible = !tenderEngine(style) && !preview && index < cars - 1
+    cap.visible = !tenderEngine(style) && !last && (preview || index === cars - 1 && index < coaches.length - 1)
     const through = index === coaches.length - 1 && cars > coaches.length
-    end.visible = style !== 'pacific' && !through
+    end.visible = !tenderEngine(style) && !through
     const key = style + stars + (through ? ':through' : '')
     // Build only the designs actually used during this visit. The depot
     // can browse the cabs without building unused coaches.
@@ -358,7 +364,7 @@ export function carriage(root: T.Group, index: number, stock: ReturnType<typeof 
     current.lights.visible = lights
     for (const [i, panel] of current.panels.entries()) {
       const side = i ? 1 : -1
-      if (style === 'pacific' && lead) {
+      if (tenderEngine(style) && lead) {
         const swing = door * 1.52
         panel.rotation.y = side * swing
         panel.position.x = 1.084 - 0.326 * Math.sin(swing)

@@ -159,7 +159,7 @@ test('only a host sends a consistent career, validated upgrades, tickets and wal
 
 test('the whole catalogue is available to save for and prices stay fixed across purchases', () => {
   const { run, train } = start(2500)
-  assert.deepEqual(careerOrder.map(id => run.cost(id)), [0, 150, 250, 325, 400, 550, 700, 850, 1000, 1250, 1450, 1750, 750, 950, 820])
+  assert.deepEqual(careerOrder.map(id => run.cost(id)), [0, 150, 250, 325, 400, 550, 700, 850, 1000, 1250, 1450, 1750, 750, 950, 820, 1600])
   assert.equal(run.forLine('underground'), undefined)
   assert.equal(run.select(4, train), true)
   assert.equal(train.money, 1250)
@@ -275,7 +275,7 @@ test('every upgraded train carries passengers on its own line and only sends val
     trip.useCareer(run)
     trip.visit(0, true)
     assert.equal(run.cars, 3)
-    assert.equal(run.capacity, [0, 2, 10, 11].includes(id) ? 8 : 12)
+    assert.equal(run.capacity, [0, 2, 10, 11, 15].includes(id) ? 8 : 12)
     assert.equal(run.price(3), 0)
     const before = trip.money
     const route = run.line === 'valley' ? false : run.line === 'underground' ? true : run.line
@@ -284,7 +284,11 @@ test('every upgraded train carries passengers on its own line and only sends val
     const atSpeed = mph => frame.with(8, frame[8].with(3, mph * perMph))
     assert.ok(railMessage('frame', atSpeed(run.engine.mph), true))
     assert.equal(railMessage('frame', atSpeed(128), true), false)
-    assert.equal(railMessage('frame', frame.with(0, !route), true), false)
+    for (const line of ['valley', 'seaside', 'distance']) {
+      assert.equal(run.forLine(line), id)
+      assert.ok(railMessage('frame', frame.with(0, line === 'valley' ? false : line), true))
+    }
+    assert.equal(railMessage('frame', frame.with(0, route === true ? 'metro' : true), true), false)
     assert.equal(railMessage('frame', frame.with(9, [id, 256, 1]), true), false)
     const guest = career()
     guest.follow(frame[11])

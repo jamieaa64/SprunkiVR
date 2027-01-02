@@ -240,12 +240,13 @@ export function fireBed(loco, z, uniforms) {
 
 // Shade the body in source-model coordinates. Apply the treatment to the
 // static shell only. Moving rods, gauge hands and wheels share its finishes.
-export function locomotiveLight(mesh, fire) {
+export function locomotiveLight(mesh, fire, lining = '') {
   const shell = mesh.material.clone()
   mesh.material = shell
-  shell.customProgramCacheKey = () => 'pacific-body'
+  shell.customProgramCacheKey = () => lining ? 'pacific-lined' : 'pacific-body'
   shell.onBeforeCompile = (shader) => {
     shader.uniforms.firePower = fire
+    if (lining) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + lining)
     shader.vertexShader =
       'varying vec3 shellPoint;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n shellPoint=position;')
