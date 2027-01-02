@@ -1097,9 +1097,26 @@ try {
     // Even a player who missed every patrol sees the three shield helpers
     // get captured and released. Never add these visitors to the rescue total.
     {
-      check(profiles().saveHop([2, 7, 2, 3, 10, 0, 0, 0, 0, 0, ...Array(levelCount).fill(0)]), 'empty team flag')
-      const game = make()
-      game.action('continue')
+      const book = profiles()
+      check(book.saveHop([1, 7, 5, 1, 6, 22, 17, 3, 3, 0]), 'campaign before practice')
+      const saved = JSON.stringify(book.current.run)
+      const game = hop({ pack: resources('sprunki'), book: { ...book,
+        saveHop() { throw Error('practice tried to save over the campaign') },
+        collect() { throw Error('practice tried to award a card') },
+      }, room: { live: false }, sound() {} }, 'J')
+      const skip = () => ['levels', 'world0', 'boss2'].forEach(key => game.action(key))
+      skip()
+      check(game.pack().at(-4) === 5, 'cannot skip while cheats are off')
+      document.body.classList.add('dev-unlocked')
+      const shared = make('host', 'sprunki', 7)
+      shared.action('pause')
+      for (const key of ['levels', 'world0', 'boss2']) shared.action(key)
+      check(!shared.controls().some(([id]) => id === 'levels') && shared.pack().at(-6) === 1,
+        'room cannot teleport')
+      shared.close()
+      check(game.controls().some(([id]) => id === 'levels'), 'practice from Continue')
+      skip()
+      check(game.pack().at(-4) === 2 && game.pack()[6] > 38, 'Act 2 boss shortcut')
       let captured = false, danced = false
       for (let i = 0; i < 1500 && !game.status().includes('Friends Meadow'); i++) {
         const f = game.pack()
@@ -1121,7 +1138,15 @@ try {
       }
       check(captured && danced && game.status().includes('Friends Meadow  •  0 rescued'),
         'no bonus credit for shield helpers ' + game.status() + game.pack().slice(0, 10))
+      check(game.best() === 0, 'no practice distance record')
+      game.action('pause')
+      for (const key of ['levels', 'world6', 'boss1']) game.action(key)
+      check(game.pack().at(-4) === 13 && game.pack()[6] > 38, 'Guardian from meadow')
+      game.action('again')
+      check(game.pack().at(-4) === 13 && game.pack()[6] > 38, 'replay practice fight')
       game.close()
+      document.body.classList.remove('dev-unlocked')
+      check(JSON.stringify(profiles().current.run) === saved, 'practice preserved the original flag')
     }
     // The warning, sound and collision must agree in the running game.
     // Use the same middle-height flag once standing still and once jumping.

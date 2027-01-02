@@ -130,3 +130,45 @@ body[data-game='hop'] #game-bar {
     filter: saturate(1.5);
   }
 }
+
+/* The solo practice picker shares the controller and XR action targets. */
+.arcade[data-game='hop'] #tools:has(#tool-levels),
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) {
+  margin: auto;
+  width: min(94vw, 570px);
+  left: 0;
+  right: 0;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px 14px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  background: #352957ed;
+  box-shadow: 0 5px var(--ink);
+}
+.arcade[data-game='hop'] #tools:is(:has(#tool-levels), :has(#tool-levelsBack)) button {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: clamp(38px, 8dvh, 58px);
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 16px;
+  font-size: clamp(15px, 3.7vw, 21px);
+  background: #fffdf5;
+}
+.arcade[data-game='hop'] #tools:has(#tool-levelsBack) button[aria-pressed=true],
+.arcade[data-game='hop'] #tools #tool-levels { background: #ffe266 }
+.arcade[data-game='hop'] #tools #tool-levelsBack { background: #dfccff }
+.arcade[data-game='hop'] #tools #tool-boss1 { background: #8be1ff }
+.arcade[data-game='hop'] #tools #tool-boss2 { background: #edbaff }
+.arcade[data-game='hop'] #tools:has(#tool-act1) #tool-levelsBack { grid-column: 1 / -1 }
+@media (max-height: 400px) and (min-width: 500px) {
+  .arcade[data-game='hop'] #tools:has(#tool-world0) { grid-template-columns: repeat(4, 1fr) }
+}

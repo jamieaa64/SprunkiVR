@@ -1,3 +1,4 @@
+import { keyboardCode } from '../deck-input'
 import { releaseGraphics } from '../release-graphics'
 import * as T from 'three'
 import { thumbstick } from './thumbstick'
@@ -32,6 +33,9 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   let game: Game | undefined,
     mode: Mode = 'vanilla'
   const keys = new Set<string>()
+  const sideways = (code: string) => code === 'KeyA' || code === 'KeyD' ||
+    code === 'ArrowLeft' || code === 'ArrowRight'
+  let pendingW = 0
   const desktop = { x: 0, z: 0, fire: false }
   const strip = document.getElementById('tools')!,
     title = document.getElementById('game-title')!,
@@ -195,7 +199,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
+        const onClick = mode === 'hop' && actions.some(([key]) => key === 'levelsBack' || key === 'levels') ||
+          mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
           if (pickingGear || onClick) return
@@ -337,6 +342,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     game?.chessInput?.cancel()
     game?.railInput?.cancel()
     keys.clear()
+    pendingW = 0
     feedback?.clear()
     motion?.reset()
     gripping = false
@@ -398,19 +404,39 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
       }
     }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code))
-      e.preventDefault()
-    // WASD diagonals mean running. W must not spend the jump before Space.
-    if (mode === 'hop' && e.code === 'KeyW') return
-    if (mode === 'hop' && (e.code === 'ArrowUp' || e.code === 'Space')) {
-      if (!e.repeat) game.action('jump')
+    const code = mode === 'hop' ? keyboardCode(e) : e.code
+    if (mode === 'hop' && (buttons.has('levelsBack') || buttons.has('levels'))) {
+      if (code === 'Escape' && !e.repeat) game.action(buttons.has('levelsBack') ? 'levelsBack' : 'pause')
       return
     }
-    if (!e.repeat) game.railInput?.key(e.code, true)
-    keys.add(e.code)
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code))
+      e.preventDefault()
+    if (mode === 'hop') {
+      if (e.repeat) return
+      if (sideways(code)) pendingW = 0
+      if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
+        // If W leads a diagonal, give the sideways key a moment to arrive.
+        // A tap or a W press while already running jumps immediately.
+        if (code === 'KeyW' && !keys.has('KeyA') && !keys.has('KeyD') &&
+            !keys.has('ArrowLeft') && !keys.has('ArrowRight')) {
+          pendingW = performance.now() + 50
+        } else {
+          pendingW = 0
+          game.action('jump')
+        }
+        return
+      }
+    }
+    if (!e.repeat) game.railInput?.key(code, true)
+    keys.add(code)
   })
   window.addEventListener('keyup', (e) => {
-    keys.delete(e.code)
+    const code = mode === 'hop' ? keyboardCode(e) : e.code
+    if (code === 'KeyW' && pendingW) {
+      pendingW = 0
+      game?.action('jump')
+    }
+    keys.delete(code)
     game?.railInput?.key(e.code, false)
   })
   function select(m: Mode, who: Player, pack?: Parts['pack'], opening?: Opening, phaseAllowed = false) {
@@ -634,6 +660,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     stick.show(xr ? undefined : game.railInput?.walking ? 'xz' : axis)
     const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
     let horizontal = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    if (mode === 'hop' && pendingW && performance.now() >= pendingW) {
+      pendingW = 0
+      game.action('jump')
+    }
     if (mode === 'hop' && !horizontal) {
       // Set keeps press order, including when the OS repeats an older key.
       for (const code of keys) {

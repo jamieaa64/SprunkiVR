@@ -45,7 +45,7 @@
     "test:rail-render": "node tests/rail-render.mjs",
     "test:city:quest": "node tests/city-quest.mjs",
     "test:render": "node tests/render-cost.mjs",
-    "test:rescue": "node tests/rescue.mjs && node tests/hop-audio.mjs",
+    "test:rescue": "node tests/rescue.mjs && node tests/hop-audio.mjs && node tests/jump-controls.mjs",
     "test:dino": "node tests/dino-browser.mjs",
     "test:night": "node tests/night.mjs",
     "test:motion": "node tests/stage-motion.mjs",

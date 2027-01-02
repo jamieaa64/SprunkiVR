@@ -117,7 +117,11 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     saveFailed = false
   const protectedTeam = () => !!(boosts & shield) && !(boosts & spent)
   yield
-  const rescue = rescueParty(world, { pack, sound, book })
+  // Practice uses the current seed so a repeat visit has the same terrain.
+  let practice: { level: number; boss: boolean } | undefined
+  let picker: 'worlds' | number | undefined
+  const cheats = () => !pair && document.body.classList.contains('dev-unlocked')
+  const rescue = rescueParty(world, { pack, sound, book }, () => !practice)
   yield
   let courseSeed = room.match?.seed
   let seed = 0,
@@ -216,7 +220,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     paused = false,
     record = 0
   function save(clear = false) {
-    if (pair || book.active !== slot) return
+    saving = false
+    if (pair || practice || book.active !== slot) return
     const flag = arrival >= 0 ? 3 : route.flags.findIndex((f) => f.x === me.checkpoint) + 1
     const collected = notes.reduce((bits, n, i) => (n.available ? bits : bits | (1 << i)), 0)
     saveFailed = !book.saveHop(
@@ -238,7 +243,6 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           ],
     )
     savedAt = time
-    saving = false
   }
   function respawn(p: Runner, resetCamera = true) {
     if (p === companion) {
@@ -359,9 +363,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       freed = run?.[6] ?? 0
       record = ((run?.[2] ?? 1) - 1) * levelDistance
     }
+    const bossStart = !nextLevel && practice?.boss
     yield* build(
-      nextLevel ? seed : (run?.[1] ?? courseSeed ?? newSeed()),
-      nextLevel ? level + 1 : (run?.[2] ?? 1),
+      nextLevel || practice ? seed : (run?.[1] ?? courseSeed ?? newSeed()),
+      nextLevel ? level + 1 : (practice?.level ?? run?.[2] ?? 1),
       run?.[8],
     )
     if (run)
@@ -370,7 +375,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       })
     // Fresh starts, retries and act changes all enter through the same gate.
     // A saved flag is already partway through the act, far from that gate.
-    enteringAt = run ? -1 : 0
+    enteringAt = run || bossStart ? -1 : 0
     leavingAt = -1
     entrance(0, true, 0)
     time = visualTime = 0
@@ -379,7 +384,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     for (const p of runners) {
       p.waitForRelease = false
       p.feedback.react(Cue.None, 0)
-      p.checkpoint = run?.[3] ? route.flags[run[3] - 1].x : 0
+      p.checkpoint = bossStart ? route.flags[2].x : run?.[3] ? route.flags[run[3] - 1].x : 0
       p.left = p.right = p.keyHeld = false
       respawn(p)
       if (!p.checkpoint) p.safe = 0
@@ -635,6 +640,34 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
   const hud = jumpHud()
   let tip = ''
   let choosing = !pair && !!book.current.run
+  function controls(): Button[] {
+    if (ended) return [['again', 'Play again', true]]
+    if (paused && cheats()) {
+      const back: Button = ['levelsBack', '← Back']
+      if (picker === 'worlds') return [
+        ...themes.map(({ name }, i): Button => ['world' + i, name, i === route.biome]), back,
+      ]
+      if (picker !== undefined) return [
+        ['act1', 'Act 1'], ['act2', 'Act 2'],
+        ['boss1', 'Guardian'], ['boss2', 'Mr Black'], back,
+      ]
+    }
+    if (choosing || (paused && cheats())) {
+      const options: Button[] = choosing
+        ? [['continue', 'Continue', true], ['fresh', 'New run']]
+        : [['pause', '▶']]
+      if (cheats()) options.push(['levels', '⚡ Levels'])
+      return options
+    }
+    const pause: Button = ['pause', paused ? '▶' : 'Ⅱ']
+    if (arrival < 0 && rescue.freeing) return [pause]
+    return [
+      ['left', '◀', me.left],
+      ['right', '▶', me.right],
+      ...(arrival < 0 && route.biome === 4 ? [['dive', '↓'] as Button] : []),
+      ['jump', '↑', true], pause,
+    ]
+  }
   yield* reset(false, choosing ? book.current.run : undefined)
   return {
     world: root,
@@ -658,24 +691,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       const music = world.visible ? rescue.music(time) : level === levelCount ? partyMusic : []
       band.nearby(stop || paused || ended ? [] : music, time)
     },
-    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with Space, ↑ or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
-    controls: () =>
-      choosing
-        ? [
-            ['continue', 'Continue', true],
-            ['fresh', 'New run'],
-          ]
-        : ended
-          ? [['again', 'Play again', true]]
-          : arrival < 0 && rescue.freeing
-            ? [['pause', paused ? '▶' : 'Ⅱ']]
-            : [
-                ['left', '◀', me.left],
-                ['right', '▶', me.right],
-                ...(arrival < 0 && route.biome === 4 ? [['dive', '↓'] as Button] : []),
-                ['jump', '↑', true],
-                ['pause', paused ? '▶' : 'Ⅱ'],
-              ],
+    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    controls,
     result() {
       if (!ended) return
       const won = ended === 'Finish!'
@@ -696,12 +713,16 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     hud(bar) {
       const cumulative = arrival >= 0 || !!ended
       return hud.draw(bar, me.lives, rescue.count() + (cumulative ? freed : 0),
-        cumulative ? rescueLimit(level) : rescue.total, score, tip)
+        cumulative ? rescueLimit(level) : rescue.total, score, practice && !tip ? '⚡ Practice' : tip)
     },
     status() {
       tip = ''
       const saved = rescue.count()
       const place = route.theme.name + ' · Act ' + route.act
+      if (picker !== undefined && cheats()) {
+        tip = (picker === 'worlds' ? 'Choose a world' : themes[picker].name) + ' · No saves'
+        return tip
+      }
       if (arrival >= 0 && !ended) {
         tip = saveFailed ? 'Save failed' : ''
         return 'Friends Meadow  •  ' + (freed + saved) + ' rescued  •  ' + tip
@@ -765,9 +786,28 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
           : progress)
       )
     },
-    best: () => (ended === 'Finish!' ? campaignDistance : record),
+    best: () => practice ? 0 : (ended === 'Finish!' ? campaignDistance : record),
     action(key, i = 0) {
       const p = runners[i]
+      if (paused && cheats()) {
+        if (key === 'levels') {
+          picker = 'worlds'
+          return
+        }
+        if (picker !== undefined) {
+          if (key === 'levelsBack') picker = picker === 'worlds' ? undefined : 'worlds'
+          else if (picker === 'worlds') {
+            const world = themes.findIndex((_, index) => key === 'world' + index)
+            if (world >= 0) picker = world
+          } else if (/^(act|boss)[12]$/.test(key)) {
+            practice = { level: picker * 2 + Number(key.at(-1)), boss: key.startsWith('boss') }
+            picker = undefined
+            choosing = saveFailed = false
+            finish(reset())
+          }
+          return
+        }
+      }
       if (choosing) {
         if (key === 'continue') {
           choosing = paused = false
@@ -783,7 +823,8 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       }
       if (key === 'again') {
         if (courseSeed) courseSeed = (courseSeed * 48271) % 999999 + 1
-        choosing = !pair && ended === 'Try again' && !!book.current.run
+        if (practice && level !== practice.level) practice = { level, boss: false }
+        choosing = !pair && !practice && ended === 'Try again' && !!book.current.run
         finish(reset(false, choosing ? book.current.run : undefined))
       }
       if (key === 'pause') {

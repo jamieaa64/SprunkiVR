@@ -1,0 +1,123 @@
+import { randomInt } from 'node:crypto'
+import { preview } from 'vite'
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { themes } from '../src/arcade/hop-course.mjs'
+
+const pin = String(randomInt(10000, 100000))
+process.env.SPRUNKI_PREVIEW_PASSWORD = pin
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  for (const profile of ['xbox', 'wasd']) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    page.setDefaultTimeout(7000)
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(profile => {
+      localStorage.setItem('sprunkivr.deck', profile)
+      window.scenes = []
+      window.__THREE_DEVTOOLS__ = new EventTarget()
+      __THREE_DEVTOOLS__.addEventListener('observe', e => {
+        if (e.detail.isScene) scenes.push(e.detail)
+      })
+    }, profile)
+    const key = page.keyboard
+    const click = id => page.click('#' + id)
+    const tool = id => click('tool-' + id)
+    const wait = test => page.waitForFunction(test)
+    const shot = name => process.env.ARCADE_PREVIEW &&
+      page.screenshot({ path: process.env.ARCADE_PREVIEW + '/jump-' + name + '.png' })
+    await page.goto(server.resolvedUrls.local[0])
+    if (profile === 'wasd') {
+      await click('settings')
+      await click('settings-dev')
+      await key.type(pin)
+      await page.waitForSelector('#settings-dev[aria-pressed=true]')
+      await click('settings-back')
+    }
+    await click('other')
+    await click('hop')
+    const [a, b] = (await page.innerText('#prompt')).match(/\d+/g).map(Number)
+    for (const digit of String(a + b)) await click('key-' + digit)
+    await click('allow-phase2')
+    await click('parent-done')
+    await click('hero-J')
+    await page.waitForSelector('#tool-jump')
+    await page.evaluate(() => {
+      window.runner = scenes.map(s => s.getObjectByName('Local movement')).find(Boolean).children[0]
+    })
+    await wait(() => runner.children[0].scale.x === 1 && runner.children[0].position.y === 0)
+    await key.press('w')
+    await wait(() => runner.position.y > 1)
+    await wait(() => runner.position.y === 0)
+    // Space must not click the button under the Steam pointer.
+    await page.hover('#tool-pause')
+    await key.down('d')
+    await wait(() => runner.position.x > 0.65)
+    await key.press('Space')
+    await wait(() => runner.position.y > 1)
+    await key.down('a')
+    await key.down('d') // repeat on the older key
+    await wait(() => runner.position.y === 0)
+    const landed = await page.evaluate(() => runner.position.x)
+    assert.ok(landed < 0, profile + ' turned left in the air')
+    await page.waitForFunction(x => runner.position.x < x - 0.16, landed)
+    await key.up('a')
+    await wait(() => runner.position.x > -1.1)
+    // W jumps while already moving. Keep W down after landing. Turn again
+    // without releasing D, and check Space remains an independent jump.
+    await key.down('w')
+    await wait(() => runner.position.y > 1)
+    await key.down('a')
+    await wait(() => runner.position.y === 0)
+    await key.up('d')
+    await key.down('s')
+    await key.down('d')
+    await key.press('Space')
+    await wait(() => runner.position.y > 0.5 && runner.position.x > -2)
+    for (const code of ['w', 'a', 's', 'd']) await key.up(code)
+    await wait(() => runner.position.y === 0)
+    await tool('pause')
+    if (profile === 'xbox') {
+      assert.equal(await page.locator('#tool-levels').count(), 0)
+    } else {
+      await tool('levels')
+      await shot('worlds')
+      await tool('world4')
+      await shot('acts')
+      await tool('levelsBack')
+      await tool('levelsBack')
+      await tool('pause')
+      await page.setViewportSize({ width: 375, height: 720 })
+      await tool('pause')
+      await tool('levels')
+      await shot('phone')
+      for (const [i, { name }] of themes.entries()) {
+        for (const act of [1, 2]) {
+          await tool('world' + i)
+          await tool('act' + act)
+          await page.waitForSelector('#tool-jump')
+          assert.ok((await page.textContent('#score')).includes(name + ' · Act ' + act))
+          assert.equal(await page.textContent('#jump-hud small'), '⚡ Practice')
+          await tool('pause')
+          await tool('levels')
+        }
+      }
+      await tool('world6')
+      await tool('boss2')
+      await wait(() => runner.position.x > 38)
+      await click('games')
+      await click('hop')
+      await click('hero-J')
+      await page.waitForSelector('#tool-jump')
+      assert.match(await page.textContent('#score'), /Meadow · Act 1/)
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+    console.log(profile + ' Jump keyboard, midair reversals and practice access passed')
+  }
+} finally {
+  await browser.close()
+  await server.close()
+}

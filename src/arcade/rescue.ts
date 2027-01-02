@@ -76,6 +76,7 @@ type Runner = { pos: T.Vector3; vx: number; vy: number; safe: number; facing: nu
 export function rescueParty(
   world: T.Group,
   { pack, sound, book }: Pick<Parts, 'pack' | 'sound' | 'book'>,
+  awardCards = () => true,
 ) {
   let route: ReturnType<typeof course>
   let islands: number[][] = []
@@ -512,7 +513,7 @@ export function rescueParty(
       if (defeated) {
         if (!trophy) {
           trophy = true
-          book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
+          if (awardCards()) book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
         }
         gems.visible = shade.visible = false
         crests.get(route.biome)!.visible = false
@@ -534,7 +535,7 @@ export function rescueParty(
       else m.path.clear()
       if (saved) {
         prepareFriend(m)
-        if (!freed.visible && !trapped && escape < 0)
+        if (!freed.visible && !trapped && escape < 0 && awardCards())
           book.collect(pack.cards[m.index].pack, pack.cards[m.index].index, true)
         order++
       }
