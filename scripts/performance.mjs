@@ -293,7 +293,8 @@ try {
       ['skyrail', 'Skyrail', 4, 'Cloud Tower'],
       ['valley', 'Valley Line', 0, 'Sprunki Central'],
     ]) {
-      for (const key of ['line', 'stations', 'tab-' + id])
+      const type = id === 'valley' ? 'trains' : id
+      for (const key of ['line', 'stations', 'type-' + type, 'tab-' + id])
         await page.click('#tool-' + key)
       await page.waitForSelector('#tool-' + id + stop)
       await measure(pass, id, destination, line, 'tool-' + id + stop)
