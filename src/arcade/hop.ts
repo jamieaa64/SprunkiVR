@@ -77,13 +77,15 @@ export function hop(parts: Parts, who: Hero): Game {
   return finish(createHop(parts, who))
 }
 
-function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Generator<void, Game> {
+function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, who: Hero): Generator<void, Game> {
   const root = new T.Group()
   const world = group(root)
   const entrance = gateway(world, -1.24, 1.14)
   const warmup = idleWork()
   let enteringAt = -1, leavingAt = -1
-  const arriving = () => enteringAt >= 0 && time - enteringAt < 1.18
+  const showingGear = () => arrival < 0 && route.biome >= 3 && route.biome <= 5 &&
+    (route.act === 1 || practice?.level === level)
+  const arriving = () => enteringAt >= 0 && time - enteringAt < 1.18 + (showingGear() ? 3.12 : 0)
   const leaving = () => leavingAt >= 0 ? T.MathUtils.smoothstep(time - leavingAt, 0, 0.88) :
     arrival < 0 ? rescue.departure(time) : 0
   let reunion: Generator<void> | undefined
@@ -397,7 +399,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     }
     if (nextLevel) save()
     items.pose(time, boosts)
-    land.animate(route, time)
+    land.animate(route, time, runners)
     land.scroll(cameraX)
     runners.forEach(pose)
   }
@@ -440,7 +442,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     rescue.approach(Math.max(runners[0].pos.x, runners[1]?.pos.x ?? 0))
     rescue.pose(time)
     items.pose(time, boosts)
-    land.animate(route, time)
+    land.animate(route, time, runners)
     for (const item of notes) item.pose(time)
   }
   // The shadow shares the local offset but stays on the floor during a bounce.
@@ -487,9 +489,38 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     const transit = inside || out > 0
     const active = arrival < 0 && !ended && !rescue.freeing && !transit
     const flying = p.feedback.knocked() && clock - p.feedback.at >= 0.36
-    p.gear(clock, active ? route.biome : -1, p.airUsed && !p.diving,
-      p.dash, p.facing, flying, active && protectedTeam(), active && p.safe > 0)
+    const demo = inside && showingGear() ? time - enteringAt - 1.18 : -1
     const { model } = player
+    if (demo >= 0) {
+      // Keep the demonstration on the starting island. The rendered jump
+      // never moves a collision body, collects notes or consumes a charge.
+      const ease = T.MathUtils.smoothstep
+      const reach = ease(demo, 0, 0.65)
+      const dip = Math.sin(Math.PI * ease(demo, 0.47, 0.98))
+      const cheer = Math.sin(Math.PI * ease(demo, 0.94, 1.45))
+      const jump = Math.max(0, demo - 1.45)
+      const boost = Math.max(0, demo - 1.93)
+      const first = jump * (4.8 - 5 * jump)
+      const rise = route.biome === 3 ? 1.15 + boost * (3.72 - 5.4 * boost) :
+        route.biome === 4 ? 1.15 - boost * 0.35 - Math.max(0, boost - 0.64) * 3 :
+          1.15 + boost * (0.84 - 2.3 * boost)
+      const lift = boost ? Math.max(0, rise) : first
+      const dash = route.biome === 5 ? ease(boost, 0, 0.43) * 0.88 : 0
+      player.pose(clock, Math.sin(demo * 12) * (1 - reach), cheer > 0 || lift > 0)
+      player.root.rotation.y = 0
+      player.shade.visible = true
+      model.visible = true
+      model.scale.setScalar(1)
+      model.position.set((0.58 * reach + dash) * (1 - ease(demo, 2.52, 3.12)) / width,
+        (lift + cheer * 0.18) / size, 0)
+      model.rotation.set(dip * 0.46, 0.55 * (1 - reach), -dip * 0.23 + cheer * 0.13)
+      player.shade.position.x += model.position.x * width
+      if (p.rex) p.rex.root.visible = true
+      p.feedback.hide()
+    }
+    p.gear(clock, active || demo >= 0 ? route.biome : -1, p.airUsed,
+      p.dash, p.facing, flying, active && protectedTeam(), active && p.safe > 0, p.diving, demo)
+    if (demo >= 0) return
     const t = inside ? 1 - T.MathUtils.smoothstep(time - enteringAt, 0.4, 1.18) : out
     model.visible = t < 1
     model.scale.setScalar(1 - t * t)
@@ -652,14 +683,17 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
         ['boss1', 'Guardian'], ['boss2', 'Mr Black'], back,
       ]
     }
-    if (choosing || (paused && cheats())) {
+    if (paused) {
       const options: Button[] = choosing
         ? [['continue', 'Continue', true], ['fresh', 'New run']]
         : [['pause', '▶']]
+      if (!choosing && !xr?.isPresenting) {
+        options.push(['jumpPads', 'On-screen controls\n' + hud.controls], ['jumpGuide', 'Controller guide'])
+      }
       if (cheats()) options.push(['levels', '⚡ Levels'])
       return options
     }
-    const pause: Button = ['pause', paused ? '▶' : 'Ⅱ']
+    const pause: Button = ['pause', 'Ⅱ']
     if (arrival < 0 && rescue.freeing) return [pause]
     return [
       ['left', '◀', me.left],
@@ -691,7 +725,7 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       const music = world.visible ? rescue.music(time) : level === levelCount ? partyMusic : []
       band.nearby(stop || paused || ended ? [] : music, time)
     },
-    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Press P or Enter for settings. On a controller, use the stick or D-pad to move, A to jump, Down to dive and B to pause. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls,
     result() {
       if (!ended) return
@@ -789,6 +823,10 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
     best: () => practice ? 0 : (ended === 'Finish!' ? campaignDistance : record),
     action(key, i = 0) {
       const p = runners[i]
+      if (paused && !choosing && picker === undefined) {
+        if (key === 'jumpPads') return hud.cycle()
+        if (key === 'jumpGuide') return openSetting('controller-settings')
+      }
       if (paused && cheats()) {
         if (key === 'levels') {
           picker = 'worlds'
@@ -961,6 +999,13 @@ function* createHop({ pack, sound, room, book, band }: Parts, who: Hero): Genera
       if (paused || ended) return
       if (!pair) soloStep = dt
       time += dt
+      if (arriving() && time - enteringAt >= 1.18 && showingGear()) {
+        const age = time - enteringAt - 1.18
+        for (const beat of [0.88, 1.45, 1.93]) {
+          if (age >= beat && age - dt < beat) sound(beat === 1.93 ? 680 : 350, 1280, 0.19)
+        }
+        if (input.jump || guest?.jump || runners.some(p => p.queued > 0)) enteringAt = -1
+      }
       if (arriving()) {
         for (const p of runners) {
           // Keep short taps from the keyboard, touch and either seat until landing.

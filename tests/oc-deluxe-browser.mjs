@@ -529,7 +529,7 @@ try {
   await click('games')
   await click('hop')
   await click('hero-J')
-  await page.waitForSelector('#tool-right')
+  await page.waitForSelector('#tool-pause')
   await page.waitForTimeout(600)
   await shot('hop-oc')
   await page.goto(server.resolvedUrls.local[0])

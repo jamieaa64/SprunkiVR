@@ -39,6 +39,7 @@ export function fullscreen(button: HTMLElement) {
   doc.addEventListener('webkitfullscreenerror', fallback)
   doc.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && compact()) {
+      event.preventDefault()
       root.classList.remove('compact')
       update()
     }

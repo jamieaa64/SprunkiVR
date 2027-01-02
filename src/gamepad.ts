@@ -52,7 +52,8 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     if (!menu.open && games.mode !== 'chess') games.resetInput()
     unlock()
     ui.draw('', false, false, false)
-    guide.show(games.mode, menu.open, layout, canLook, look, atFork())
+    guide.show(games.mode, menu.open, games.mode === 'hop' && !menu.open ? 'hop' : layout,
+      canLook, look, atFork())
   }
   const modeButton = document.createElement('button')
   modeButton.id = 'pointer-mode'
@@ -313,7 +314,7 @@ export function desktopControls(canvas: HTMLCanvasElement, games: ReturnType<typ
     const train = (rail || city) && games.has('forward') && games.has('brake')
     const table = chess || city && !games.has('exit')
     const choices = panel || simon || games.gear || games.railMenu || games.has('continue') ||
-      hop && (games.has('levels') || games.has('levelsBack')) ||
+      hop && (games.has('jumpPads') || games.has('levels') || games.has('levelsBack')) ||
       chess && !games.has('settings')
     const depot = rail && games.has('kind0')
     const next = panel ? 'menu' : games.counter ? 'counter' : choices ? mode + '-menu' : mode

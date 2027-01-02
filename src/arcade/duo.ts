@@ -11,6 +11,8 @@ export function duo(board: Game, room: Link, xp = 0): Game {
     ...board,
     get sky() { return board.sky },
     action(key) {
+      // HUD preferences and the diagram belong to this screen only.
+      if (key === 'jumpPads' || key === 'jumpGuide') return board.action(key)
       if (key === 'left' || key === 'right') held = key === 'left' ? -1 : 1
       // Sample taps like Space so a phone jump participates in prediction.
       else if (key === 'jump') jumpUntil = performance.now() + 70

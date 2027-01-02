@@ -106,13 +106,8 @@ body[data-game='hop'] #game-bar {
   [data-game='hop'] #tools #tool-continue {
     background: #ffe266;
   }
-  [data-game='hop'] #tools #tool-pause {
-    margin-left: auto;
-    background: #dfccff;
-    height: calc(var(--pad) * 0.83);
-    border-radius: 60px;
-    font-size: calc(var(--pad) * 0.205);
-  }
+  [data-game='hop'] #tools #tool-dive,
+  [data-game='hop'] #tools:not(:has(#tool-dive)) #tool-jump { margin-left: auto }
   [data-game='hop'] #tools #tool-jump {
     order: 1;
     width: calc(var(--pad) * 1.16);
@@ -132,6 +127,7 @@ body[data-game='hop'] #game-bar {
 }
 
 /* The solo practice picker shares the controller and XR action targets. */
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads),
 .arcade[data-game='hop'] #tools:has(#tool-levels),
 .arcade[data-game='hop'] #tools:has(#tool-levelsBack) {
   margin: auto;
@@ -152,7 +148,7 @@ body[data-game='hop'] #game-bar {
   background: #352957ed;
   box-shadow: 0 5px var(--ink);
 }
-.arcade[data-game='hop'] #tools:is(:has(#tool-levels), :has(#tool-levelsBack)) button {
+.arcade[data-game='hop'] #tools:is(:has(#tool-jumpPads), :has(#tool-levels), :has(#tool-levelsBack)) button {
   width: auto;
   min-width: 0;
   height: auto;
@@ -171,4 +167,27 @@ body[data-game='hop'] #game-bar {
 .arcade[data-game='hop'] #tools:has(#tool-act1) #tool-levelsBack { grid-column: 1 / -1 }
 @media (max-height: 400px) and (min-width: 500px) {
   .arcade[data-game='hop'] #tools:has(#tool-world0) { grid-template-columns: repeat(4, 1fr) }
+}
+
+[data-game='hop'] nav #tool-pause { width: max(44px, 1.8em); height: max(44px, 1.8em); background: #dfccff }
+[data-game='hop'][data-jump-pads='Off'] #tools:has(#tool-jump),
+[data-game='hop'][data-jump-pads='Auto'].using-pad #tools:has(#tool-jump) { visibility: hidden }
+@media not all and (any-pointer: coarse) {
+  [data-game='hop'][data-jump-pads='Auto'] #tools:has(#tool-jump) { visibility: hidden }
+}
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) {
+  background: #352957ed;
+  padding: 14px 14px 18px;
+  border-radius: 24px;
+  border: 3px solid var(--ink);
+}
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) button { flex: 1 1 40% }
+.arcade[data-game='hop'] #tools:has(#tool-jumpPads) #tool-pause { background: #85edc1 }
+.arcade[data-game='hop'] #tools #tool-jumpPads { flex-direction: column; gap: 1px; white-space: normal }
+[data-game='hop'] #tool-jumpPads small { color: #5832a2 }
+@media (max-width: 405px) {
+  [data-game='hop'] nav { gap: 4px }
+  [data-game='hop'] #vr { padding: 0 7px }
+  [data-game='hop'] #vr svg { display: none }
+  [data-game='hop'] #tools:has(#tool-jumpPads) button { white-space: normal }
 }

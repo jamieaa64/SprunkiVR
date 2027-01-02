@@ -251,6 +251,16 @@ try {
       'blocked at first crate',
     )
     shot('training-block')
+    const crate = solo.world.getObjectByName('Jump crate')
+    let compressed = false
+    for (let i = 0; i < 90; i++) {
+      solo.update(dt, control(i < 20 ? 1 : 0, i === 0))
+      if (crate.scale.y < 0.9) {
+        compressed = true
+        shot('crate-impact')
+      }
+    }
+    check(compressed && Math.abs(crate.scale.y - 1) < 0.01, 'crate springs back')
     solo.action('again')
     for (let i = 0; i < 3000 && !solo.status().startsWith('Try again'); i++)
       runIntoPatrol(solo, false)
@@ -636,6 +646,8 @@ try {
       const healthIndex = 6 + (pair ? 18 : 9) + 27
       const states = new Set()
       let current = 1
+      let introLives, introNotes
+      const demonstrations = new Set()
       const attacks = new Set()
       const stops = new Set()
       const crowd = (game) =>
@@ -655,6 +667,33 @@ try {
         const level = frame.at(pair ? -6 : -4)
         const charge = frame[healthIndex + 59]
         const arrival = frame.at(pair ? -8 : -6)
+        if (game === solo && arrival < 0 && [7, 9, 11].includes(level) && frame[0] < 4.25) {
+          const t = frame[0]
+          if (t < 1) {
+            introLives = frame[1]
+            introNotes = frame[2]
+          }
+          if (t > 1.46 && t < 1.5) {
+            check(game.world.getObjectByName('New equipment').visible, 'discover gear ' + level)
+            shot('find-' + level)
+          }
+          if (t > 2.32 && t < 2.36) {
+            check(game.world.getObjectByName('Equipment stars').visible, 'equip ' + level)
+            shot('equip-' + level)
+          }
+          if (t > 3.4 && t < 3.44) {
+            check(frame[9] && frame[7] === 0, 'demonstration leaves player grounded ' + level)
+            check(frame[1] === introLives && frame[2] === introNotes, 'safe demonstration ' + level)
+            const wings = game.world.getObjectByName('Glider')
+            check(wings.parent.position.y > 0.65, 'airborne demonstration ' + level)
+            if (level === 7) check(!game.world.getObjectByName('Boot glow').visible &&
+              game.world.getObjectByName('Jump ripple').visible, 'second jump')
+            if (level === 9) check(wings.visible && wings.scale.x === 1, 'demo wings')
+            if (level === 11) check(game.world.getObjectByName('Booster exhaust').visible, 'demo dash')
+            demonstrations.add(level)
+            shot('demo-' + level)
+          }
+        }
         if (level !== current) {
           check(
             level === current + 1 && frame.at(pair ? -7 : -5) === firstSeed,
@@ -712,6 +751,12 @@ try {
         }
         if (level === 2 && escape >= 0 && !pair) {
           check(!game.world.getObjectByName('Phase 2 cage').visible, 'cage opened')
+          if (frame[0] - escape > 0.22 && frame[0] - escape < 0.3) {
+            check(game.world.getObjectByName('Cage burst').visible, 'cage splits apart')
+            shot('cage-burst', game)
+          }
+          if (frame[0] - escape > 1)
+            check(!game.world.getObjectByName('Cage burst').visible, 'cage clears before exit')
           if (frame[0] - escape > 0.83) shot('dance')
           const actor = game.world.getObjectByName('Glider').parent
           if (arrival < 0 && actor.visible && actor.scale.x < 0.72) {
@@ -854,6 +899,7 @@ try {
       )
       check(sawRunaway && sawRejection && (pair || sawDeparture),
         'boss exit, rejected portal, automatic departure ' + [sawRunaway, sawRejection, sawDeparture])
+      if (game === solo) check(demonstrations.size === 3, 'all three introductions')
       check(stops.size === levelCount / 2, 'every reunion')
       check(attacks.size === levelCount, 'friends attack every shield')
       check(game.result().symbols.includes('♫') && !/[a-z]/i.test(game.result().symbols), 'symbol score')
@@ -1068,7 +1114,13 @@ try {
       if (level === 9) {
         check(glider.visible && glider.scale.x === 1, 'glider opens')
         const height = game.pack()[7]
+        const wing = glider.getObjectByName('Left sky wing')
+        const flap = wing.rotation.z
+        game.update(dt, control())
+        check(wing.rotation.z !== flap, 'wings flap while gliding')
         for (let i = 0; i < 6; i++) game.update(dt, { ...control(), z: 1 })
+        check(game.world.getObjectByName('Dive streaks').visible && Math.abs(wing.rotation.y) > 0.5 && Math.abs(wing.rotation.z) > 0.75, 'wings fold')
+        shot('sky-dive', game)
         check(game.pack()[7] < height - 0.7 && glider.scale.x < 1, 'fast descent')
       } else check(!lamp.visible && plume.visible === (level === 11), 'gear spent')
       for (let i = 0; i < 95; i++) game.update(dt, control())

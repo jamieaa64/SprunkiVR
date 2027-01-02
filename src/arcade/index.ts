@@ -134,6 +134,7 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
   function clearButtons() {
     // Rail puts Emotes in the header while retaining the same controller action.
     buttons.get('emotes')?.remove()
+    buttons.get('pause')?.remove()
     strip.replaceChildren()
     buttons.clear()
   }
@@ -195,14 +196,17 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     } else delete strip.dataset.kit
     if (changed) {
       clearButtons()
+      const hopMenu = mode === 'hop' && actions.some(([key, label]) =>
+        key === 'levelsBack' || key === 'levels' || (key === 'pause' && label === '▶'))
       for (const [id] of actions) {
         const button = document.createElement('button')
         button.id = 'tool-' + id
         // Wait for release when a menu replaces its buttons under the pointer.
-        const onClick = mode === 'hop' && actions.some(([key]) => key === 'levelsBack' || key === 'levels') ||
+        const onClick = hopMenu ||
           mode === 'chess' || mode === 'rail' && ['apply', 'depot', 'yard', 'trains', 'workshop', 'travelYes', 'travelNo', 'meet', 'output', 'vr', 'games'].includes(id)
         button.onpointerdown = (e) => {
           if (e.button !== 0) return
+          if (hopMenu) e.preventDefault()
           if (pickingGear || onClick) return
           // Keep Space bound to the rail context action after a mouse tap.
           // Buttons reached through Tab still accept normal keyboard clicks.
@@ -235,6 +239,8 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
         }
         buttons.set(id, button)
         if (mode === 'rail' && id === 'emotes') document.getElementById('rail-settings')!.before(button)
+        else if (mode === 'hop' && id === 'pause' && !hopMenu)
+          document.getElementById('fullscreen')!.after(button)
         else strip.append(button)
       }
     }
@@ -313,6 +319,10 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
               left: 'Left', right: 'Right', jump: 'Jump', dive: 'Dive', pause: label === '▶' ? 'Resume' : 'Pause',
             }
             if (names[id]) el.setAttribute('aria-label', names[id])
+            if (id === 'pause' && label === 'Ⅱ') {
+              el.title = 'Pause and settings (P)'
+              el.replaceChildren(document.querySelector('#settings svg')!.cloneNode(true))
+            }
           }
           if (price) {
             const small = document.createElement('small')
@@ -405,9 +415,20 @@ export function arcade(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.
     }
     if (game.railInput && e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     const code = mode === 'hop' ? keyboardCode(e) : e.code
-    if (mode === 'hop' && (buttons.has('levelsBack') || buttons.has('levels'))) {
-      if (code === 'Escape' && !e.repeat) game.action(buttons.has('levelsBack') ? 'levelsBack' : 'pause')
-      return
+    if (mode === 'hop') {
+      // Escape can be reserved by the browser. P works in fullscreen too.
+      const escape = code === 'Escape' && !e.defaultPrevented &&
+        document.getElementById('fullscreen')?.getAttribute('aria-pressed') !== 'true'
+      const inSettings = buttons.has('jumpPads') || buttons.has('levelsBack') || buttons.has('levels')
+      const activating = code === 'Enter' && inSettings && e.target instanceof HTMLButtonElement &&
+        strip.contains(e.target)
+      if (!activating && (code === 'KeyP' || code === 'Enter' || escape) &&
+          (buttons.has('pause') || buttons.has('levelsBack'))) {
+        e.preventDefault()
+        if (!e.repeat) game.action(buttons.has('levelsBack') ? 'levelsBack' : 'pause')
+        return
+      }
+      if (inSettings) return
     }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code))
       e.preventDefault()

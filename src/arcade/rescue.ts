@@ -504,7 +504,7 @@ export function rescueParty(
     const portalScale = route.act === 1 ? 1 : health ? 0 :
       T.MathUtils.smoothstep(time - mobs[mobs.length - 1].hit, 0, 0.45)
     portal(time, !health && (!trapped || !gone(time)), portalScale, shake)
-    cage(time, trapped ? ageOfCharge : -1, gone(time), -shake)
+    cage(time, trapped ? ageOfCharge : -1, gone(time), -shake, opened)
     for (const [i, m] of mobs.entries()) {
       const { root, boss, freed, shade } = m
       const saved = m.owner >= 0

@@ -127,12 +127,18 @@ export function meadowBank(land: T.Group, x: number, y: number, w: number) {
   layer('#754861', 2.61, 6.61, 2.035)
 }
 
+export type Crate = {
+  body: T.Group; dust: T.Group; mid: number; width: number; top: number
+  hit: number; occupied: boolean
+}
+
 // A sloped box uses the exact rise and run from the collision surface.
 // Its vertical ends meet the flat banks without stairs or tiny gaps.
 export function terrainLinks(
   land: T.Group,
   links: ReturnType<typeof course>['links'],
   biome: number,
+  crates: Crate[],
 ) {
   const banks = [
     null,
@@ -163,7 +169,20 @@ export function terrainLinks(
     }
     if (block) {
       const h = base - floor
-      const crate = group(land, mid, floor + h / 2, 0)
+      // Keep the moving shell separate from the merged terrain.
+      const body = group(land.parent!, mid, floor)
+      body.name = 'Jump crate'
+      const crate = group(body, 0, h / 2)
+      const dust = group(land.parent!, mid, base, 0.5)
+      dust.visible = false
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          ball(dust, i % 2 ? '#fff9d2' : '#ffce51', side * (w / 2 + i * 0.13),
+            0.38 - i * 0.1, 0.06 * i, 0.07, 0.14, 0.07).rotation.z = -side * (0.38 + i * 0.25)
+        }
+      }
+      bake(dust)
+      crates.push({ body, dust, mid, width: w, top: base, occupied: false, hit: -1 })
       const panel = h - 0.24
       box(crate, '#93432f', 0, 0, 0, w, panel, 1.37)
       box(crate, '#ec8d31', 0, 0, 0.694, w - 0.12, panel, 0.05)
@@ -174,6 +193,7 @@ export function terrainLinks(
         for (const top of [-1, 1])
           ball(crate, '#813d3d', side * (w / 2 - 0.09), top * (h / 2 - 0.12), 0.756, 0.041)
       }
+      bake(body)
     } else if (hollow) {
       // The arrow sits behind the runner and points at the reachable bank.
       const sign = group(land, mid, base, -0.51)

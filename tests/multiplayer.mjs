@@ -732,7 +732,7 @@ try {
   await click(host, 'hop')
   await click(host, 'hero-J')
   await solve(guest)
-  await wait(guest, '#tool-right')
+  await wait(guest, '#tool-pause')
   await status(guest, '♥ 10')
   await status(host, '♥ 10')
   await guest.keyboard.down('ArrowRight')

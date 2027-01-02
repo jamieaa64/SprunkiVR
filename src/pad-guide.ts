@@ -28,7 +28,7 @@ const layouts = {
   counter: { RS: 'Cursor', A: 'Use tool', RT: 'Draw or drag', B: 'Leave' },
   simon: { LS: 'Navigate', 'D-pad': 'Letters', A: 'Select', X: 'Delete', Y: 'Go!', B: 'Games', RS: 'Cursor', 'LB/RB': 'Cycle' },
   train: { LS: 'Look', A: 'Select', X: 'Stop', Y: 'Forward', 'LB/RB': 'Tools', B: 'Leave' },
-  hop: { LS: 'Run', 'D-pad': 'Run', A: 'Jump', B: 'Pause / resume', RS: 'Cursor', Menu: 'Pause / resume' },
+  hop: { LS: 'Run / ↓ Dive', 'D-pad': 'Run / ↓ Dive', A: 'Jump / use gear', B: 'Pause / resume', RS: 'Cursor', Menu: 'Settings' },
   blaster: {
     LS: 'Move', RS: 'Aim', A: 'Select', RT: 'Fire', X: 'Nearest target',
     Y: 'Auto fire', B: 'Pause / resume', 'D-pad': 'Tools',

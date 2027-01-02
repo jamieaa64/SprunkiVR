@@ -77,7 +77,7 @@ try {
       )
     }
     assert.ok(left.x < width * 0.1 && left.x + left.width < right.x && right.x + right.width < width / 2)
-    assert.ok(pause.x > width / 2 && pause.x + pause.width < jump.x && jump.x + jump.width > width * 0.9)
+    assert.ok(pause.x > width / 2 && pause.y < height * 0.2 && jump.x + jump.width > width * 0.9)
     assert.equal(await phone.isVisible('#game-title'), false)
     assert.deepEqual(await phone.locator('#jump-hud b').allTextContents(), ['10', '0/7', '0'])
     const nav = await phone.locator('header nav').boundingBox()
