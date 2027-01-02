@@ -224,6 +224,30 @@ try {
     for (let i = 0; i < 81; i++) early.update(dt, control(1))
     check(early.pack()[6] > 0.3 && early.pack()[7] > 0.8, 'opening tap jumps in held direction')
     early.close()
+    // Hold A, override it with D and release D. Check each step including
+    // the very first tick of a reversal and the tick the runner lands.
+    for (const hz of [30, 60, 120]) {
+      const groundPath = []
+      for (const jumpAt of [-1, 0, 1, 2]) {
+        let frame = 0
+        const game = make()
+        const tick = 1 / hz
+        for (let i = 0; i < hz * 1.25; i++) game.update(tick, control())
+        for (let leg = 0; leg < 9; leg++) {
+          const dir = leg % 2 ? 1 : -1
+          for (let i = 0; i < hz * 0.2; i++) {
+            const x = game.pack()[6]
+            game.update(tick, control(dir, leg === jumpAt && i === 0))
+            const dx = game.pack()[6] - x
+            check(dx * dir > 0, 'reversal ' + [hz, jumpAt, leg, i, dx])
+            if (jumpAt === -1) groundPath.push(dx)
+            else check(dx === groundPath[frame++], 'jump changed horizontal motion')
+          }
+        }
+        check(game.pack()[9], 'reversals continued through landing')
+        game.close()
+      }
+    }
     const runIntoPatrol = (game, pair) => {
       const f = game.pack()
       game.update(

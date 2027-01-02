@@ -56,6 +56,39 @@ try {
     await tool('jumpPads')
     await key.press('p')
     await page.waitForSelector('#tool-jump')
+    // Keep A down for the whole sequence. Verify actual travel as well as
+    // the arrows, including when D is released by a focused UI control.
+    await page.focus('#fullscreen')
+    await page.evaluate(() => document.activeElement.addEventListener('keydown',
+      event => event.stopPropagation(), { once: true }))
+    await key.down('a')
+    await wait(() => runner.position.x < -0.45)
+    for (const jump of [null, 'Space', 'w']) {
+      await key.down('d')
+      await key.down('a') // auto-repeat must not steal priority from D
+      await wait(() => runner.position.x > 0.2)
+      if (jump) {
+        await key.down(jump)
+        await wait(() => runner.position.y > 0.85)
+      } else {
+        await page.focus('#fullscreen')
+        await page.evaluate(() => document.activeElement.addEventListener('keyup',
+          event => event.stopPropagation(), { once: true }))
+      }
+      await key.up('d')
+      await page.waitForSelector('#tool-left[aria-pressed=true]')
+      await wait(() => runner.position.x < -0.45)
+      if (jump) {
+        await key.up(jump)
+        // Run back to the middle before hitting the end of the island.
+        await key.down('d')
+        await wait(() => runner.position.y === 0)
+        await key.up('d')
+        await wait(() => runner.position.x < -0.45)
+      }
+    }
+    await key.up('a')
+    await page.waitForSelector('#tool-left[aria-pressed=false]')
     await key.down('d')
     await page.waitForSelector('#tool-right[aria-pressed=true]')
     await key.down('a')

@@ -600,10 +600,13 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     if (input.x < 0.1) p.waitForRelease = false
     const step = (p.waitForRelease ? 0 : input.x) || Number(p.right) - Number(p.left)
     if (p.grounded) p.dash = 0
+    // A turn starts on this tick. Jumping changes the vertical motion,
+    // but held directions accelerate identically before and after takeoff.
+    if (step * p.vx < 0) p.vx = 0
     p.vx = T.MathUtils.damp(
       p.vx,
       step * (p.dash > 0 ? 9.4 : 4.45),
-      p.dash > 0 ? 30 : p.grounded ? 24 : 13,
+      p.dash > 0 ? 30 : step || p.grounded ? 24 : 13,
       dt,
     )
     p.dash = Math.max(0, p.dash - dt)
