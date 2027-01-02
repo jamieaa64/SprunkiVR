@@ -41,6 +41,14 @@ test('both sides of each station keep their scenery through arrival and return',
   }
 })
 
+test('Starfish Bay is one continuous beach between its two viaducts', () => {
+  for (let s = -240; s <= 200; s += 20) {
+    const kind = s < -220 ? 7 : s < 120 ? 5 : s < 200 ? 6 : 1
+    assert.equal(valleyTerrain(sectionAt(legAt(valleyLine, 3), 600 + s)), kind)
+    assert.equal(valleyTerrain(sectionAt(legAt(valleyLine, 4), s)), kind)
+  }
+})
+
 test('the lake crossing stays behind Crystal Lake and ahead of Sky Gardens', () => {
   assert.equal(sectionAt(legAt(skyrailLine, 1), 540).sector, 2)
   assert.equal(sectionAt(legAt(skyrailLine, 3), -140).sector, 2)

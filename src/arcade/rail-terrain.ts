@@ -37,7 +37,7 @@ function distant(detail: T.Group) {
   return bakeStreet(copy)
 }
 
-type Water = { x: number; y: number; z: number; width: number; banks?: 1 | 2 }
+type Water = { x: number; y: number; z: number; width: number; banks?: 1 | 2; beach?: [number, number] }
 
 // Keep the wide ground and water out of the bounding sphere for buildings
 // and trees. One instanced draw each covers land and water along the line.
@@ -57,7 +57,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
   const noise = terrainNoise()
   const buildings = streetMaterial(clock, travel, span, noise)
   const waves = new T.InstancedMesh(waveGrid(1, 20, span === 400 ? 76 : 44, 6), waterMaterial(noise, clock, span), capacity)
-  const banks = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
+  const banks = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
   waves.geometry.setAttribute('shoreSides', banks)
   waves.frustumCulled = false
   waves.name = 'Moving water'
@@ -133,7 +133,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       for (const { water: w, x, z } of channels) {
         if (Math.abs(slice * 20 + z + w.z) > (reduced ? 340 : 460)) continue
         matrix.makeScale(w.width, 1, 1).setPosition(x + w.x, w.y, z + w.z)
-        banks.setX(waves.count, w.banks ?? 0)
+        banks.setXYZ(waves.count, w.banks ?? 0, w.beach?.[0] ?? 0, w.beach?.[1] ?? 0)
         waves.setMatrixAt(waves.count++, matrix)
       }
       waves.visible = waves.count > 0

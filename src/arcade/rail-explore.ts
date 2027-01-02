@@ -1,8 +1,27 @@
 import type { Group, Vector3 } from 'three'
 import { clamp, vec, type Button } from './common'
+import { perMph } from './rail-engines.mjs'
 import { saloonZ, spacing } from './rail-walk.mjs'
 
-export const orbit = 3, aerial = 4, cinematic = 5, fly = 7
+export const chase = 2, orbit = 3, aerial = 4, cinematic = 5, fly = 7, inside = 8
+
+export const startingElevation = (view: number) => view === aerial ? 1.18 : .38
+
+// Clamp the input itself so a reversed drag responds even at the horizon.
+export function viewPitch(view: number, pitch: number) {
+  if (view === aerial || view === chase) {
+    const start = startingElevation(view)
+    return clamp(pitch, .02 - start, 1.52 - start)
+  }
+  return view === orbit || view === fly ? clamp(pitch, -1.55, 1.52) : clamp(pitch, -.95, 1.1)
+}
+
+// Read the continuous speed. Using the rounded speedometer makes the
+// camera jump by a few pixels at every change of the displayed mph.
+export function cinematicSpeed(speed: number) {
+  const t = clamp((speed / perMph - 5) / 90, 0, 1)
+  return t * t * (3 - 2 * t)
+}
 
 // The engine leads the moving room. Find the actual closest coach on bends
 // to keep the right interior and diners visible during flight.
@@ -30,7 +49,7 @@ export function explorer() {
     if (key === 'nearer' || key === 'farther') {
       const delta = (key === 'nearer' ? 1 : -1) * amount
       if (view === fly) dolly += delta * 0.65
-      else if (view === aerial) state.radius = clamp(state.radius * Math.exp(-.23 * delta), 7, 85)
+      else if (view === aerial || view === chase) state.radius = clamp(state.radius * Math.exp(-.23 * delta), view === chase ? 8 : 7, 85)
       else state.radius = clamp(state.radius * Math.exp(-0.23 * delta), 0.28, 99)
     } else if (view === fly && flight.some(([id]) => id === key)) {
       taps.add(key)

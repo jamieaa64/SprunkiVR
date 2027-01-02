@@ -135,7 +135,15 @@ const probe = {
     yaw = -.65
     pitch = -.07
   }
-  window.relativeEye = () => eye.clone().applyMatrix4(train[0].matrix.clone().invert()).toArray()
+  window.relativeEye = (car = 0) => eye.clone().applyMatrix4(train[car].matrix.clone().invert()).toArray()
+  window.film = (phase, speed) => {
+    const data = trip.frame()
+    data[3] = speed
+    data[4] = 'running'
+    trip.follow(data)
+    camera.state.shotTime = phase
+  }
+  window.filmPose = () => [eye.distanceTo(look), camera.state.shotTime, ...window.relativeEye()]
   window.explorePose = () => [explore.state.radius, ...explore.state.position.toArray(), yaw, pitch, notch]
   window.switchPoint = auto => {
     const pos = train[0].getObjectByName(auto ? 'Auto switch' : 'Drive switch').getWorldPosition(vec())
@@ -393,6 +401,8 @@ try {
   assert.ok(Math.abs(left.calls - right.calls) < 5)
   await compare('Metro', { x: 300, y: 180, width: 500, height: 170 },
     ['metro', 0, 359.999, 0, 0, -0.22], ['metro', 1, 0, 0, 0, -0.22], 500)
+  await compare('Starfish Bay', { x: 260, y: 160, width: 300, height: 220 },
+    ['valley', 3, 599.999, [0, 1, 55, -1.05, .66]], ['valley', 4, 0, [0, 1, 55, -1.05, .66]], 550)
   const chase = await view('Sky Gardens Chase', 'skyrail', 1, 399.99, 2)
   assert.ok(chase.calls < 190 && chase.triangles < 240000)
   await compare('Sky Gardens', { x: 313, y: 180, width: 482, height: 180 },
@@ -409,7 +419,7 @@ try {
     ['Tender coupling', 'distance', 184, [4.55, 0.162, 0.87, -1.64, -0.18]],
     ['Coach coupling', 'distance', 271, [13.575, 0.162, 0.87, -1.64, -0.18]],
     ['Drawbar', 'distance', 188, [-0.32, 0.163, 2.62, -1.85, 0.012]],
-    ['Chase', 'distance', 516, 2], ['Rear', 'distance', 516, 8], ['Aerial', 'distance', 516, 4],
+    ['Chase', 'distance', 516, 2], ['Inside', 'distance', 516, 8], ['Aerial', 'distance', 516, 4],
     ['Platform', 'distance', 0, 6], ['Look ahead', 'distance', 658, 1], ['Steam cab', 'distance', 658, 0],
     ['Viaduct', 'distance', 835, [18, 1.03, 65, 1.14, 0.84]], ['Coastal', 'seaside', 320, 3],
     ['City street', 'metro', 125, [4, 2, 11, 1.04, .1]],
@@ -421,6 +431,11 @@ try {
       // Catch accidental per-tree draws or a second full-scene reflection.
       assert.ok(stats.calls < 610 && stats.triangles < 485000)
       assert.ok(await page.evaluate(() => window.roll()) > 1)
+    }
+    if (label === 'Chase') assert.ok((await page.evaluate(() => window.relativeEye(5)))[2] > 5)
+    if (label === 'Inside') {
+      const [x, y, z] = await page.evaluate(() => window.relativeEye(1))
+      assert.ok(Math.abs(x) < .01 && y > 1.5 && y < 2 && z < -1 && z > -3)
     }
     if (label === 'Coastal') assert.ok(stats.calls < 155 && stats.triangles < 195000)
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
@@ -683,8 +698,27 @@ try {
       await page.mouse.wheel(0, -220)
       await frames()
       assert.ok((await pose())[0] < height, 'Aerial has its own zoom')
+      const aerialHeight = (await page.evaluate(() => window.relativeEye()))[1]
+      await page.mouse.move(535, 100)
+      await page.mouse.down()
+      await page.mouse.move(535, 525, { steps: 8 })
+      await page.mouse.up()
+      await frames()
+      assert.ok((await page.evaluate(() => window.relativeEye()))[1] < aerialHeight * .8, 'Drag Aerial down from overhead')
       await page.touchscreen.tap(550, 330)
       await page.waitForSelector('#tool-cameras[aria-label*="Aerial"]')
+      await tap('tool-cameras')
+      await tap('tool-angle2')
+      await frames()
+      const [rear] = await pose()
+      await page.mouse.wheel(0, -220)
+      await frames()
+      assert.ok((await pose())[0] < rear, 'Chase zooms from the rear coach')
+      await page.mouse.move(500, 330)
+      await page.mouse.down()
+      await page.mouse.move(665, 245, { steps: 5 })
+      await page.mouse.up()
+      assert.ok(Math.abs((await pose())[4]) > .15, 'Chase turns on drag')
       await tap('tool-cameras')
       await tap('tool-angle7')
       await page.waitForSelector('#move-stick[data-axis=xz]')
@@ -909,6 +943,11 @@ try {
   assert.equal(await page.locator('#tool-dock').count(), 0)
   await tap('tool-cameras')
   assert.equal(await page.locator('#tool-angle1').count(), 0)
+  await tap('tool-angle8')
+  await page.waitForSelector('#tool-cameras[aria-label*="Inside"]')
+  await frames()
+  assert.ok((await page.evaluate(() => window.relativeEye()))[2] < -1, 'Stay inside the seated coach')
+  await tap('tool-cameras')
   await tap('tool-angle5')
   await page.touchscreen.tap(575, 320)
   await page.waitForSelector('#tool-cameras[aria-label*="Cinematic"]')
@@ -917,6 +956,21 @@ try {
     window.doorState('running', 0)
   })
   await page.waitForSelector('#tool-dock')
+  await view('Cinematic', 'distance', 0, 520, 5)
+  const film = async (phase, speed) => {
+    await page.evaluate(([phase, speed]) => {
+      window.film(phase, speed)
+      window.stepTime = .02
+    }, [phase, speed])
+    await frames()
+    return page.evaluate(() => window.filmPose())
+  }
+  const slow = await film(0, 1), fast = await film(0, 27)
+  assert.ok(fast[0] > slow[0] * 1.4 && fast[1] < slow[1], 'Faster passes are wider and last longer')
+  for (const boundary of [1, 2, 3, 4]) {
+    const before = await film(boundary - .003, 27), after = await film(boundary + .003, 27)
+    assert.ok(Math.hypot(...before.slice(2).map((v, i) => v - after[i + 2])) < 1, 'Continuous pass at ' + boundary)
+  }
   // Visit both water shaders a second time. Their noise textures are held
   // by uniforms, so a missing disposal will otherwise leak across visits.
   await page.evaluate(() => window.seek('seaside', 0, 320, 3))

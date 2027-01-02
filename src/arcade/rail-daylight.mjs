@@ -137,7 +137,7 @@ export function waterMaterial(noise, clock, span, profile = null) {
     ${swell}
     uniform float travel;
     #ifdef USE_INSTANCING
-      attribute float shoreSides;
+      attribute vec3 shoreSides;
     #endif
     varying vec3 eye; varying vec2 place;
     varying float amplitude; varying vec2 shore;
@@ -146,17 +146,20 @@ export function waterMaterial(noise, clock, span, profile = null) {
       #ifdef USE_INSTANCING
         // Spend the vertex budget beside the viaduct or beach, not on
         // the horizon. The lake is narrow enough for a uniform grid.
-        if(shoreSides==0.) point.x*=.21+.79*pow(abs(2.*point.x),4.);
-        if(shoreSides==1.){
+        if(shoreSides.x==0.) point.x*=.21+.79*pow(abs(2.*point.x),4.);
+        if(shoreSides.x==1.){
           float t=.5-point.x;
           point.x=.5-t*(.37+.63*t*t*t);
         }
         float width=instanceMatrix[0][0];
-        shore=vec2(shoreSides==2. ? width*(.5-abs(point.x)) :
-                   shoreSides==1. ? width*(.5-point.x) : 12.,point.x);
+        shore=vec2(shoreSides.x==2. ? width*(.5-abs(point.x)) :
+                   shoreSides.x==1. ? width*(.5-point.x) : 12.,point.x);
         point=(instanceMatrix*vec4(point,1.)).xyz;
+        // Bay and viaduct share a wave grid. Measure surf from the
+        // sloping shore instead of the outer edge of the water mesh.
+        if(shoreSides.y<0.) shore.x=mix(shoreSides.y,shoreSides.z,.5-position.z/20.)-point.x;
         place=point.xz;
-        amplitude=shoreSides==2. ? 1. : 1.-smoothstep(23.,78.,abs(point.x));
+        amplitude=shoreSides.x==2. ? 1. : 1.-smoothstep(23.,78.,abs(point.x));
       #else
         place=position.xz-vec2(0.,travel);
         shore=vec2(12.,0.);

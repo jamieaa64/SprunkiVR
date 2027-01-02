@@ -21,6 +21,8 @@ export function skylineTerrain({ local, sector, district }) {
 }
 
 export function valleyTerrain({ local, district, split }) {
+  // The short bank beyond the Starfish Bay viaduct is already inland.
+  if (district === 5 && split && local >= 200 && local < fork) return 1
   if (split && local >= fork && local < merge) return 8
   if (split && local >= 120 && local < 200) return 6
   if (!split && local >= 180 && local < 380) return 7

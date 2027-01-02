@@ -578,7 +578,7 @@ try {
   await tool('tunnel')
   await branch(-1)
   await p.setViewportSize({ width: 1100, height: 650 })
-  for (const name of ['Side window', 'Chase', 'Orbit', 'Aerial', 'Platform', 'Cinematic', 'Fly']) {
+  for (const name of ['Side window', 'Chase', 'Orbit', 'Aerial', 'Platform', 'Cinematic', 'Inside', 'Fly']) {
     await tool('cameras')
     await p.waitForSelector('#rail-tablet', { state: 'hidden' })
     await p.getByRole('button', { name, exact: true }).tap()
@@ -617,6 +617,8 @@ try {
     }
   }
   await notch(-2)
+  await p.keyboard.press('c')
+  await p.waitForSelector('#tool-cameras[aria-label*="Inside"]')
   await p.keyboard.press('c')
   await p.waitForSelector('#tool-cameras[aria-label*="Cab"]')
   await p.waitForSelector('#rail-tablet', { state: 'hidden' })

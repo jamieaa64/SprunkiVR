@@ -87,7 +87,7 @@ export const glyph: Record<string, string> = {
   angle4: 'M3 4h18v16H3zM8 7v10M16 7v10M6 9h12M6 15h12',
   angle6: 'M2 8l10-5 10 5H2zM6 8v11m12-11v11M3 20h18M10 12h4',
   angle7: 'M2 11 22 2 13 22l-3-9-8-2M10 13 22 2',
-  angle8: 'M4 4h16v13H4zM5 11h14M8 14h.4m7.2 0h.4M7 17l-2 4m12-4 2 4',
+  angle8: 'M3 20V4h18v16M3 4l6 5h6l6-5M9 9v6l-4 5m10-11v6l4 5M9 15h6M3 12h3v4H3m18-4h-3v4h3',
   ahead: 'M12 21V3M4 11l8-8 8 8',
   astern: 'M12 3v18M4 13l8 8 8-8',
   leftward: 'M21 12H3M11 4l-8 8 8 8',
