@@ -78,7 +78,7 @@ try {
     assert.ok(!files.includes('covers/oc-deluxe.webp'))
     assert.ok(!files.some((file) => /\/deluxe-rig-.*\.js$/.test(file)))
     assert.ok(!files.some(file => file.endsWith('.wasm') || file.includes('licences/cheetah.txt')))
-    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all')
+    assert.equal(files.includes('licences/rail.txt'), id === 'rail' || id === 'all' || id === 'hop')
     for (const name of ['chess', 'js-chess-engine'])
       assert.equal(files.includes('licences/' + name + '.txt'), id === 'chess' || id === 'all')
     const audio = files.filter((f) => /\.(mp3|wav)$/.test(f))

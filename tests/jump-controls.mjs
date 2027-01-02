@@ -208,7 +208,8 @@ try {
           await tool('act' + act)
           await page.waitForSelector('nav #tool-pause')
           assert.ok((await page.textContent('#score')).includes(name + ' · Act ' + act))
-          assert.equal(await page.textContent('#jump-hud small'), '⚡ Practice')
+          assert.equal(await page.isVisible('#jump-hud small'), false)
+          assert.doesNotMatch(await page.innerText('#jump-hud'), /practi[cs]e/i)
           if (i === 3 && act === 1) {
             await wait(() => runner.getObjectByName('New equipment').visible)
             // Even a held jump must not skip the fitting or launch the

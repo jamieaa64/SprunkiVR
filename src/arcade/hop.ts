@@ -157,8 +157,8 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     land.activate(prepared.scene, route)
     yield
     items.build(route)
-    if (route.biome === 6) metro ??= flyingMetro(world, sound)
-    metro?.(0, 0, false)
+    if (route.biome === 6) metro ??= flyingMetro(world, sound, band)
+    metro?.update(0, 0, false)
     pack = casts[route.biome]
     rescue.arrange(route, friends, pack, prepared.rigs)
   }
@@ -442,7 +442,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     const age = time - enteringAt
     entrance(time, true, enteringAt < 0 ? 0 : T.MathUtils.smoothstep(age, 0.08, 0.44) *
       (1 - T.MathUtils.smoothstep(age, 1.04, 1.44)))
-    metro?.(time, me.pos.x, route.biome === 6 && rescue.waiting && !arriving())
+    metro?.update(time, me.pos.x, route.biome === 6 && rescue.waiting && !arriving() && !ended)
     rescue.approach(Math.max(runners[0].pos.x, runners[1]?.pos.x ?? 0))
     rescue.pose(time)
     items.pose(time, boosts)
@@ -703,6 +703,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
   return {
     world: root,
     close() {
+      metro?.close()
       hud.close()
       warmup.cancel()
       upcoming = undefined
@@ -714,6 +715,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     },
     title: 'Sprunki Jump',
     music(stop = false) {
+      if (stop || paused || ended || arrival >= 0) metro?.quiet()
       if (!stop && playing !== pack) {
         if (playing) band.leaveArcade()
         band.arcadeMode(pack.cards)
@@ -722,7 +724,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
       const music = world.visible ? rescue.music(time) : level === levelCount ? partyMusic : []
       band.nearby(stop || paused || ended ? [] : music, time)
     },
-    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Press P or Enter for settings. On a controller, use the stick or D-pad to move, A to jump, Down to dive and B to pause. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
+    help: 'Seven worlds, two acts each. Jump again in midair to use the glowing boots, glider or booster. Press Down to descend quickly while gliding. In Robot Works, jump from a piston to reach the next roof. Flashing arrows and a short horn warn of the purple Metro. Stay low or jump over it. Move with Left and Right or A/D. Jump with W, Space, ↑ or the Quest trigger. Press P or Enter for settings. On a controller, use the stick or D-pad to move, A to jump, Down to dive and B to pause. Run up slopes and jump over blocks. In a hollow, jump back left to retry. Jump onto shelves from the side. Bounce on heads to add friends to your music. Each blue flag restores up to two hearts per runner and saves solo progress. Follow the high path for a shield. The red magnet pulls notes towards you. Let your friends break the barrier. Bounce twice to free the trapped friend in Act 1. Drive Mr Black away with three bounces in Act 2, then jump on the cage. After Act 2, visit your rescued friends in the meadow. Walk right to continue. Both runners must reach the portal.',
     controls,
     result() {
       if (!ended) return
@@ -744,7 +746,7 @@ function* createHop({ pack, sound, room, book, band, xr, openSetting }: Parts, w
     hud(bar) {
       const cumulative = arrival >= 0 || !!ended
       return hud.draw(bar, me.lives, rescue.count() + (cumulative ? freed : 0),
-        cumulative ? rescueLimit(level) : rescue.total, score, practice && !tip ? '⚡ Practice' : tip)
+        cumulative ? rescueLimit(level) : rescue.total, score, tip)
     },
     status() {
       tip = ''

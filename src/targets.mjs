@@ -180,6 +180,7 @@ export function recordings(id) {
       for (const take of [0, 1]) files.push(soundURL(person.id, take, night).slice(2))
     }
   }
+  if (id === 'hop') files.push('rail/roll.wav', 'rail/joint.wav')
   if (id === 'rail' || id === 'all')
     for (const effect of new Set(Object.values(timbres).flatMap(samplesFor))) files.push('rail/' + effect + '.wav')
   return files
@@ -197,7 +198,7 @@ export function includesAsset(id, file) {
   if (file.endsWith('.wav')) return recordings(id).includes(file)
   if (/^(band|phase2)\/\d+-[abc]\.svg$/.test(file)) return !!target.tiles
   return (
-    ((id === 'all' || id === 'rail') && file === 'licences/rail.txt') ||
+    ((id === 'all' || id === 'rail' || id === 'hop') && file === 'licences/rail.txt') ||
     ((id === 'all' || id === 'chess') && /^licences\/(js-chess-engine|chess)\.txt$/.test(file)) ||
     (id === 'all' && file === 'licences/cheetah.txt') ||
     file === 'licences/three.txt' ||

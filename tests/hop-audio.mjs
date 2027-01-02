@@ -159,6 +159,50 @@ try {
       check(!band.voices.size && !band.running, 'exit')
       check(band.sound === 'Calls', 'Jump changed the saved dinosaur sound mode')
     }
+    // Measure both output channels on the real effects path. Keep the
+    // test speakers silent, and isolate the horn from the short chimes.
+    const { Group } = await import('/node_modules/three/build/three.module.js')
+    const { flyingMetro } = await import('/src/arcade/hop-metro.ts')
+    const metro = flyingMetro(new Group(), () => {}, band)
+    const splitter = band.ctx.createChannelSplitter(2)
+    band.effectsOutput.connect(splitter)
+    const meters = [0, 1].map(channel => {
+      const meter = band.ctx.createAnalyser()
+      splitter.connect(meter, channel)
+      const data = new Float32Array(meter.fftSize)
+      return () => {
+        meter.getFloatTimeDomainData(data)
+        return Math.max(...data.map(Math.abs))
+      }
+    })
+    const levels = async () => {
+      await wait(240)
+      return meters.map(read => read())
+    }
+    // At x = 22 the train arrives from the right at exactly six seconds.
+    metro.update(3.7, 22, true)
+    await wait(300)
+    metro.update(3.94, 22, true)
+    check((await levels())[0] > 0.005, 'no Metro warning horn')
+    await wait(500)
+    metro.update(5.65, 22, true)
+    const right = await levels()
+    check(right[1] > 0.01 && right[1] > 2 * right[0], 'missing approach from right ' + right)
+    metro.update(6.35, 22, true)
+    const left = await levels()
+    check(left[0] > 0.01 && left[0] > 2 * left[1], 'missing departure to left ' + left)
+    metro.quiet()
+    check(Math.max(...await levels()) < 0.0001, 'Metro continued through pause')
+    metro.update(6.38, 22, true)
+    check((await levels())[0] > 0.01, 'silent after unpausing')
+    metro.update(7.2, 22, true)
+    check(Math.max(...await levels()) < 0.0001, 'Metro continued after crossing')
+    band.muted = true
+    metro.update(16, 22, true)
+    check(Math.max(...await levels()) < 0.0001, 'muted Metro made sound')
+    band.muted = false
+    metro.close()
+    console.log('Metro warning, stereo pass, pause, resume, end and mute passed')
     return results
   })
   assert.deepEqual(failures, [])

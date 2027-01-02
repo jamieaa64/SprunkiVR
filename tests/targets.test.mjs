@@ -64,7 +64,8 @@ test('standalone music banks match the playable cast and phases', () => {
     }
     if (id === 'all' || id === 'rail')
       expected.push(...readdirSync('public/rail').filter(f => f.endsWith('.wav')).map(f => 'rail/' + f))
-    assert.equal(includesAsset(id, 'licences/rail.txt'), id === 'all' || id === 'rail')
+    if (id === 'hop') expected.push('rail/roll.wav', 'rail/joint.wav')
+    assert.equal(includesAsset(id, 'licences/rail.txt'), id === 'all' || id === 'rail' || id === 'hop')
     assert.deepEqual(recordings(id).sort(), expected.sort(), id)
     for (const path of expected) assert.ok(existsSync('public/' + path))
     assert.equal(includesAsset(id, 'band/19-1.wav'), false)
