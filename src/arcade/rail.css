@@ -76,7 +76,9 @@ body:has(#tool-cameras) #rail-wallet { right: calc(var(--rail-edge) + var(--rail
   line-height: 1.8;
 }
 #rail-hud.over #rail-speed { background: #ae3346 }
-#rail-tips:empty { display: none }
+#rail-tips:has(> :empty + :empty) { display: none }
+#rail-camera-name { color: #fff; white-space: nowrap; font-size: max(14px, 1em) }
+#rail-camera-name:not(:empty):has(+ :not(:empty))::after { content: ' · ' }
 #rail-tips {
   bottom: max(13px, env(safe-area-inset-bottom));
   left: 50%;
@@ -303,7 +305,7 @@ body:has(#tool-stand) #rail-tips { max-width: calc(100vw - 2 * (var(--rail-edge)
     right: calc(var(--rail-edge) + var(--tablet-height) * 5 / 7 + 8px);
     bottom: max(45px, calc(env(safe-area-inset-bottom) + 40px));
   }
-  #rail-hud:has(#rail-tablet:not([hidden])) #rail-tips {
+  #rail-hud:has(#rail-tablet:not([hidden])) #rail-tips:has(#rail-camera-name:empty) {
     left: calc(50% - var(--tablet-height) * 5 / 14);
     max-width: 42vw;
   }

@@ -281,7 +281,7 @@ export const ownership = (cost: number) => cost ? ' · Locked £' + cost : ' · 
 type HudState = {
   pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
   page: number; arriving?: boolean; exterior?: boolean
-  mode: string; amount?: number; hint: string; menu: string; pad: boolean
+  mode: string; amount?: number; viewName?: string; hint: string; menu: string; pad: boolean
   store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
 }
@@ -328,7 +328,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       <output aria-label="${role ? 'Host’s wallet' : 'Wallet'}"></output>
     </div>
     <div id="rail-speed"><strong></strong><span>mph</span><b aria-label="Speed limit"></b></div>
-    <div id="rail-tips"></div>
+    <div id="rail-tips"><strong id="rail-camera-name" role="status"></strong><span></span></div>
     <div id="rail-stub" role="status"></div>
     <button id="rail-lock" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph.lock}"/></svg>
@@ -356,7 +356,8 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
   const speed = el.querySelector('#rail-speed strong')!
   const limit = el.querySelector('#rail-speed b')!
   const stub = el.querySelector<HTMLElement>('#rail-stub')!
-  const tips = el.querySelector('#rail-tips')!
+  const cameraName = el.querySelector('#rail-camera-name')!
+  const tips = el.querySelector('#rail-tips span')!
   const lock = el.querySelector<HTMLButtonElement>('#rail-lock')!
   const price = lock.querySelector('b')!
   lock.disabled = role === 'Guest'
@@ -415,6 +416,7 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
       write(wallet, amount === undefined ? '…' : '£' + amount.toLocaleString('en-GB'))
       write(speed, String(mph))
       write(limit, String(max))
+      write(cameraName, state.viewName ?? '')
       write(tips, hint)
       const inspector = trip.duty?.owner === 2 ? 'guest' : trip.duty?.owner ? 'host' : ''
       if (el.dataset.inspector !== inspector) el.dataset.inspector = inspector

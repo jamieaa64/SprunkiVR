@@ -277,6 +277,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (!band.muted && spoken) pa?.announce(lineNumber(), stop, arriving)
   }
   let stopHorn: (() => void) | undefined
+  let viewName = '', viewUntil = 0
   let message = '', until = 0, destinationHint = '', destinationUntil = 0
   let snapped = false, head = 0
   let waitForNeutral = false
@@ -354,6 +355,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
   const cameraNames = () => views.map((name, i) => mode !== 'drive' ? name :
     i === 0 ? 'Cab' : i === 1 && detailed() ? 'Look ahead' : name)
   const availableCamera = (i: number) => i !== 1 || mode === 'drive'
+  const viewCaption = () => time < viewUntil && !activeMenu() ? viewName : ''
   const nextCamera = () => (view + (availableCamera(view + 1) ? 1 : 2)) % cameraNames().length
   const exploring = () => view === chase || view === orbit || view === aerial || view === fly
   const workshop = () => !!run && upgrade >= 0
@@ -624,6 +626,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (arrival && !menu) return trip.line.stations[trip.station] + ' · ' + currentTrain()[1] + ' arriving'
     if (stairs) return stairs > 0 ? '↓ Underground · Cavern Line' : '↑ Valley Line'
     if (time < until) return message
+    if (xr?.isPresenting && viewCaption()) return viewName
     if (menu === 'market') return trip.line.stations[atStation()] + ' · Station shops'
     const { stations, span } = trip.line
     if (passage >= 0) {
@@ -811,6 +814,11 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
       notch = 0
       seatedAt = time
     }
+    // Announce only a change of camera, never boarding or standing up.
+    if (next === mode && view !== nextView) {
+      viewName = cameraNames()[nextView]
+      viewUntil = time + 1.6
+    } else viewUntil = 0
     view = nextView
     if (exploring()) {
       explore.reset(ride ? 2 : cars(), detailed())
@@ -2652,7 +2660,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         hud.partner(partnerRole + ' ' + other, peer[4] ? gestures[peer[4]] : location)
       }
       const activity = reserved ? 'reserved' : ride ? (mode === 'walk' ? 'aisle' : 'passenger') : hall() ? 'hall' : mode
-      hud.update({ mode: activity, exterior: view >= 2 && !activeMenu() && !visit.activity && !travel.active, arriving: !!arrival, amount: synced ? trip.money : undefined, hint: hint(pad), menu: activeMenu(), page, pad,
+      hud.update({ mode: activity, viewName: viewCaption(), exterior: view >= 2 && !activeMenu() && !visit.activity && !travel.active, arriving: !!arrival, amount: synced ? trip.money : undefined, hint: hint(pad), menu: activeMenu(), page, pad,
         pilot, goal, openMap, fittedLuxury, store, coach: coach() + 1, trip: shown(), outside: outside(), aboard: aboard(), notch: position, slide, upgrade })
     },
     camera(aspect, vr) {
