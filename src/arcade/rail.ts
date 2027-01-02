@@ -744,7 +744,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     if (!usedDoors && run && !menu && outside() && !trip.detached && trip.stage === 'waiting') return 'Tap the train doors to open · Step aboard to drive'
     if (menu === 'depot' && sky()) return 'Free on Skyrail · Choose a train for the Valley Line'
     if (menu === 'depot') return pad ? 'Move the stick to rotate' : 'Drag to rotate'
-    if (menu === 'cameras') return ''
+    if (menu === 'cameras') return pad || xr?.isPresenting ? '' : 'Press C to cycle views'
     if (menu === 'stations') return inRoom ? 'Invite ' + other + ' to come along' : ''
     if (menu === 'line' && trip.away >= 0) return 'Wait here or jump back aboard'
     if (menu === 'line' && aboard()) return 'Tap a stop to leave the train on Auto'
@@ -1385,6 +1385,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     }
     if (visit.busy || visit.activity) return visit.action(key)
     if (settings || key === 'options') return settingsAction(key)
+    if (menu === 'cameras' && key === 'view') return change(mode, nextCamera())
     if (paired && key === 'emotes') {
       menu = 'emotes'
       return

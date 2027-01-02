@@ -22,6 +22,8 @@ function wheels(b: Body, style: string) {
     box(g, ink, s * 0.756, 0.105, axle, 0.26, 0.206, 1.569)
     box(g, steel, s * .925, .15, axle, .064, .052, 1.28)
     for (const y of [.005, .063, .121]) box(g, '#485365', s * .928, y, axle, .11, .035, .28)
+    // The locomotive's carrying wheels rotate independently in rail-steam.
+    if (steam && b.lead) continue
     for (const z of [axle - 0.42, axle + 0.42]) {
       disk(g, ink, s * 0.762, radius - 0.22, z, radius, 0.251).rotation.z = Math.PI / 2
       disk(g, steam ? gold : steel, s * 0.893, radius - 0.22, z, radius * 0.714, 0.049).rotation.z = Math.PI / 2

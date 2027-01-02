@@ -450,6 +450,9 @@ try {
     if (tablet) assert.ok(tablet.y + tablet.height < exit.y || tablet.x + tablet.width < exit.x)
   }
   await checkShortcuts()
+  assert.equal(await p.getAttribute('#tool-cameras', 'aria-keyshortcuts'), 'C')
+  assert.match(await p.getAttribute('#tool-cameras', 'title'), /Press C to cycle views/)
+  await tool('cameras')
   await p.keyboard.press('c')
   await p.waitForSelector('#tool-cameras[aria-label*="Chase"]')
   await p.touchscreen.tap(550, 315)

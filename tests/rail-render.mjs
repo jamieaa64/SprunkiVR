@@ -71,6 +71,7 @@ const probe = {
       source = inject(source, 'const hand = group(facing)', 'const hand = group(facing); window.diningHands.push(hand)')
       return inject(source, 'const cafe = group(train[3])', 'window.diningHands = []; const cafe = group(train[3])')
     }
+    if (id.endsWith('/arcade/rail-audio.ts')) return source + '\nwindow.runningSound = runningSound'
     if (id.endsWith('/arcade/rail-acoustics.ts')) return source + '\nwindow.trainAcoustics = trainAcoustics'
     if (id.endsWith('/arcade/rail.ts')) {
       source = inject(source, 'const stars = sample?.stars', 'const stars = window.luxury ?? sample?.stars')
@@ -134,6 +135,14 @@ const probe = {
     explore.state.position.set(-12, -16, 14)
     yaw = -.65
     pitch = -.07
+  }
+  window.selectEngine = style => loans.set('distance', style)
+  window.wheels = () => {
+    const angles = []
+    train[0].traverseVisible(node => {
+      if (node.name === 'Driving axle' || node.name === 'Carrying axle') angles.push(node.rotation.x)
+    })
+    return { angles, travel: trip.travel }
   }
   window.relativeEye = (car = 0) => eye.clone().applyMatrix4(train[car].matrix.clone().invert()).toArray()
   window.film = (phase, speed) => {
@@ -343,6 +352,29 @@ try {
     return levels
   })
   console.log('Rail audio RMS', levels)
+  // A fast Pacific used to restart an exhaust clip and a burst of noise
+  // up to 39 times per second. Only rail joints should trigger at speed.
+  const starts = await page.evaluate(async () => {
+    const context = new OfflineAudioContext(1, 24000, 48000)
+    const bus = context.createGain()
+    bus.connect(context.destination)
+    const create = context.createBufferSource.bind(context)
+    let count = 0
+    context.createBufferSource = () => { count++; return create() }
+    const sound = window.runningSound(bus)
+    const trip = { speed: 27.68, travel: 0, effort: 1, stage: 'running', door: 0 }
+    sound.listen({ origin: { x: -3, y: 1, z: -5 }, direction: { x: 1, z: 0 } },
+      [{ position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, scale: { z: 1 } }], 1, true, false)
+    for (let frame = 0; frame < 60; frame++) {
+      trip.travel = trip.speed * frame / 60
+      sound.update('pacific', trip, 1, false)
+    }
+    const buffer = await context.startRendering()
+    sound.close()
+    const tail = buffer.getChannelData(0).slice(-4800)
+    return { count, peak: Math.max(...tail.map(Math.abs)) }
+  })
+  assert.ok(starts.count < 20 && starts.peak > .01 && starts.peak < 1, 'Continuous full-speed exhaust')
   assert.ok(levels.engine[0] > 10 * levels.engine[1])
   assert.ok(levels.fire[0] > 20 * levels.fire[1])
   assert.ok(levels.track[1] > levels.track[0])
@@ -970,6 +1002,36 @@ try {
   for (const boundary of [1, 2, 3, 4]) {
     const before = await film(boundary - .003, 27), after = await film(boundary + .003, 27)
     assert.ok(Math.hypot(...before.slice(2).map((v, i) => v - after[i + 2])) < 1, 'Continuous pass at ' + boundary)
+  }
+  // Use a close Orbit view, including a full-speed pass where the spokes
+  // can repeat between frames. A zoom or a stopped train must not add spin.
+  for (const [style, count, z] of [['steam', 4, -5.35], ['wood', 3, -5], ['swift', 7, -8.2], ['pacific', 10, -5.22]]) {
+    await page.evaluate(id => window.selectEngine(id), style)
+    await view(style + ' wheels', 'distance', 0, 510, [z, .38, 3.2, -Math.PI / 2, .04])
+    await page.evaluate(() => window.doorState('running', 0))
+    await frames()
+    const before = await page.evaluate(() => window.wheels())
+    assert.equal(before.angles.length, count)
+    const clip = { x: 365, y: 165, width: 420, height: 370 }
+    const image = await page.screenshot({ clip })
+    await page.evaluate(() => window.advanceFrames(6))
+    await frames()
+    const after = await page.evaluate(() => window.wheels())
+    assert.ok(after.angles.every((a, i) => Math.abs(a - before.angles[i]) > .35), style + ' rolling axles')
+    assert.ok(await changedPixels(image, await page.screenshot({ clip })) > 500, style + ' moving wheel detail')
+    if (style === 'pacific') {
+      const angle = (after.travel - before.travel) / (1.016 * .665)
+      for (let i = 0; i < 3; i++) assert.ok(Math.abs(after.angles[i] - before.angles[i] - angle) < .0001)
+      await film(0, 27.68)
+      assert.deepEqual(errors, [])
+    }
+    await page.evaluate(() => window.doorState('arrived', 0))
+    await frames()
+    const stopped = await page.evaluate(() => window.wheels())
+    await page.mouse.move(520, 300)
+    await page.mouse.wheel(0, -80)
+    await page.evaluate(() => window.advanceFrames(3))
+    assert.deepEqual(await page.evaluate(() => window.wheels()), stopped)
   }
   // Visit both water shaders a second time. Their noise textures are held
   // by uniforms, so a missing disposal will otherwise leak across visits.

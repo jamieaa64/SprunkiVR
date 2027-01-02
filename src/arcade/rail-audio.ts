@@ -33,7 +33,7 @@ export function runningSound(output: GainNode) {
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   const sources = new Set<AudioScheduledSourceNode>()
-  function layer(kind: 'noise' | 'sine' | 'triangle', q = 1, destination = mix.track) {
+  function layer(kind: 'noise' | 'sine' | 'triangle', q = 1, destination: AudioNode = mix.track) {
     const gain = ctx.createGain()
     gain.gain.value = 0
     gain.connect(destination)
@@ -59,7 +59,7 @@ export function runningSound(output: GainNode) {
     source.onended = () => { sources.delete(source); gain.disconnect() }
     return { source, pitch, volume: gain.gain }
   }
-  function continuous(kind: Parameters<typeof layer>[0], q = 1, destination = mix.track) {
+  function continuous(kind: Parameters<typeof layer>[0], q = 1, destination: AudioNode = mix.track) {
     const { source, pitch, volume } = layer(kind, q, destination)
     source.start()
     return (hz: number, level: number) => {
@@ -78,6 +78,26 @@ export function runningSound(output: GainNode) {
     source.start(t)
     source.stop(t + duration)
   }
+  // At line speed the Pacific has nearly 40 exhaust beats per second.
+  // Modulate one continuous column of steam on the audio clock instead
+  // of restarting a recording and a short hiss on each rendered frame.
+  function fastExhaust() {
+    const pulse = ctx.createOscillator(), depth = ctx.createGain(), flow = ctx.createGain()
+    pulse.connect(depth).connect(flow.gain)
+    flow.connect(mix.engine)
+    sources.add(pulse)
+    pulse.start()
+    const rumble = continuous('noise', 1.45, flow)
+    const steam = continuous('noise', .72, flow)
+    return (hz: number, load: number, blend: number) => {
+      pulse.frequency.setTargetAtTime(hz, ctx.currentTime, .04)
+      depth.gain.setTargetAtTime(.65 - .39 * blend, ctx.currentTime, .06)
+      const pressure = blend * (.29 + .71 * load)
+      rumble(156 + hz * 2.2, .36 * pressure)
+      steam(530 + hz * 6, .135 * pressure)
+    }
+  }
+  let roar: ReturnType<typeof fastExhaust> | undefined
   const roll = continuous('noise', 1.35), axleTone = continuous('sine')
   const motor = continuous('triangle', 1, mix.engine), gear = continuous('sine', 1, mix.engine), brake = continuous('noise', 14)
   const draught = continuous('noise', 0.7, mix.fire)
@@ -110,8 +130,11 @@ export function runningSound(output: GainNode) {
       const joint = interval ? Math.floor(travel / interval) : 0
       const beats = pacific(id) ? 6 : 4
       const radius = id === 'pacific' ? 1.016 * 0.665 : pacific(id) ? 0.61 : 0.38
+      const cadence = speed * beats / (2 * Math.PI * radius)
+      const blend = id === 'pacific' ? Math.min(1, Math.max(0, (cadence - 6) / 10)) : 0
+      if (blend || roar) (roar ??= fastExhaust())(cadence, pull, blend)
       const stroke = Math.floor(travel * beats / (2 * Math.PI * radius))
-      draught(310 + pull * 390, id === 'pacific' ? 0.078 + 0.04 * pull + 0.017 * Math.cos(travel * beats / radius) : 0)
+      draught(310 + pull * 390, id === 'pacific' ? 0.078 + 0.04 * pull + 0.017 * (1 - blend) * Math.cos(travel * beats / radius) : 0)
       if (level !== previous) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.07)
       if (level || previous > 0) {
         // Keep load and gearing audible after the recorded acceleration
@@ -126,9 +149,9 @@ export function runningSound(output: GainNode) {
         brake(900 + resonance + speed * 12, glide ? 0 : synth * Math.max(0, -effort) * Math.min(speed, 1) * 0.095)
       }
       if (level > 0 && previous >= 0) {
-        if (interval && axle !== joint && speed > 0 && !recordings.joint(speed)) {
-          hit('noise', resonance * 2, 80, 0.24, 0.14)
-          hit('triangle', base * 2, base, 0.076, 0.12, Math.min(0.18, 0.78 / speed))
+        if (interval && axle !== joint && speed > 0 && !recordings.joint(speed, blend)) {
+          hit('noise', resonance * 2, 80, 0.24 * (1 - .6 * blend), 0.14)
+          hit('triangle', base * 2, base, 0.076 * (1 - .6 * blend), 0.12, Math.min(0.18, 0.78 / speed))
         }
         const load = effort > 0.15 ? 1 : effort < -0.15 ? -1 : 0
         if (pacific(id) && load && tension !== load && speed > 0) {
@@ -139,9 +162,9 @@ export function runningSound(output: GainNode) {
           }
         }
         if (load || !speed) tension = load
-        if (steam && stroke !== exhaust && speed > 0) {
-          const recorded = recordings.stroke(stroke, speed, pull, beats)
-          const pressure = (stroke % 2 ? 0.29 : 0.4) * (0.45 + pull)
+        if (steam && blend < 1 && stroke !== exhaust && speed > 0) {
+          const recorded = recordings.stroke(stroke, speed, pull, beats, 1 - blend)
+          const pressure = (stroke % 2 ? 0.29 : 0.4) * (0.45 + pull) * (1 - blend)
           if (recorded) hit('noise', 2150, 515, pressure * 0.45, Math.min(0.47, 1.17 / speed), 0, mix.engine)
           else hit('noise', resonance * 4, 145, pressure, Math.min(0.45, 1.6 / speed), 0, mix.engine)
         }

@@ -14,7 +14,7 @@ export function railGuide(career: boolean, paired: boolean) {
       'Auto Dock lines you up while any carriage is near the platform.',
       'Power past the platform and you miss the stop and its fares.'],
     ['cameras', 'Ride and look around',
-      'Tap the robot on the dashboard to let a driver take over.',
+      'Tap the robot for Auto. Tap the purple camera or press C to change views.',
       'Pinch or scroll in Chase, Orbit and Aerial. In Fly, look where you want to go and push the stick forward.',
       'Choose Seat or Cab in the camera menu to return. Use the red exit button to stand up.'],
     ['line', 'Explore the lines',

@@ -165,6 +165,10 @@ export function railButton(el: HTMLButtonElement, key: string, title: string) {
   const [label, levels] = title.split('\n')
   el.replaceChildren()
   el.title = levels ? label + ' · ' + levels : label
+  if (key === 'cameras') {
+    el.title += ' · Press C to cycle views'
+    el.setAttribute('aria-keyshortcuts', 'C')
+  } else el.removeAttribute('aria-keyshortcuts')
   el.setAttribute('aria-label', el.title)
   if (key.startsWith('bay')) {
     const locked = label.includes('Locked')

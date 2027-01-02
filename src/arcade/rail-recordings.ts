@@ -194,14 +194,15 @@ export function railRecordings(mix: { engine: AudioNode; fire: AudioNode; track:
       }
       return clips.has(drive)
     },
-    joint(speed: number) {
-      return !!voice.joints && start('joint', 0.235 * voice.joints * Math.min(1, speed / 4), 0.75 + speed * 0.052)
+    joint(speed: number, blend: number) {
+      const level = .235 * voice.joints * Math.min(1, speed / 4) * (1 - .62 * blend)
+      return !!voice.joints && start('joint', level, .75 + speed * .052 * (1 - .72 * blend))
     },
-    stroke(stroke: number, speed: number, pull: number, beats = 4) {
+    stroke(stroke: number, speed: number, pull: number, beats: number, level: number) {
       const beat = stroke % beats
       const stress = beat === 0 ? 1 : beat === 2 ? 0.88 : 0.72
       const rate = voice.rate * (1 + speed * 0.052 + beat * 0.022 + 0.033 * Math.sin(stroke * 2.12))
-      return start(voice.drive, stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)
+      return start(voice.drive, level * stress * (0.075 + 0.39 * pull) / Math.sqrt(1 + speed * 0.14), rate)
     },
     doors(shut: boolean) {
       const [open, close] = voice.doors

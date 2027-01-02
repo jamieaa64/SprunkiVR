@@ -1062,7 +1062,23 @@ body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) {
   gap: 1px;
 }
 [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: 1 / -1; width: 100% }
-#rail-hud[data-menu='cameras'] #rail-tips { display: none }
+@media (hover: hover) and (pointer: fine) {
+  [data-game='rail'] #tool-cameras::after {
+    content: 'C';
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    padding: 1px 4px;
+    border: 1px solid #352279;
+    border-radius: 5px;
+    background: #fff;
+    color: #352279;
+    font: 700 12px/1.15 system-ui;
+  }
+}
+@media (hover: none), (pointer: coarse), (max-height: 480px) {
+  #rail-hud[data-menu='cameras'] #rail-tips { display: none }
+}
 @media (max-height: 510px) and (min-width: 540px) {
   body[data-game='rail']:not(.picking) #tools:has(#tool-angle0) { grid-template-columns: repeat(5, 1fr) }
   [data-game='rail'] #tools:has(#tool-angle8) #tool-back { grid-column: auto }

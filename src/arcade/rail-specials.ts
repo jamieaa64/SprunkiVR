@@ -29,11 +29,6 @@ export function mainline(b: Body, frame: T.Group) {
   box(g, steel, 0, 2.56, -1.84, 0.86, 0.051, 1.03)
   for (const s of sides) {
     const x = s * 0.98
-    for (const z of [-8.61, -7.81, -2.36]) {
-      disk(g, iron, s * 0.755, 0.106, z, 0.326, 0.145).rotation.z = Math.PI / 2
-      disk(g, enamel, s * 0.84, 0.106, z, 0.26, 0.052).rotation.z = Math.PI / 2
-      disk(g, brass, s * 0.888, 0.106, z, 0.087, 0.052).rotation.z = Math.PI / 2
-    }
     box(g, iron, x * 0.88, 0.65, -6.57, 0.45, 0.076, 5.2)
     box(g, brass, s * 1.105, 0.66, -6.57, 0.021, 0.034, 5.14)
     disk(g, iron, s * 0.71, 0.39, -9.5, 0.084, 0.41).rotation.x = Math.PI / 2
@@ -44,12 +39,6 @@ export function mainline(b: Body, frame: T.Group) {
     for (const z of [-3.94, -2.47, -0.77, 0.77]) box(g, enamel, x, 1.66, z, 0.12, 1.11, 0.145)
     box(g, enamel, x, 2.105, -1.6, 0.13, 0.24, 4.82)
     for (const y of [0.45, 1.13]) box(g, brass, s * 1.056, y, -2.34, 0.018, 0.028, 3.31)
-    // Complete the eight-wheel tender around the walk-through gangway.
-    for (const z of [0.76, 1.59]) {
-      disk(g, iron, s * 0.762, 0.093, z, 0.313, 0.251).rotation.z = Math.PI / 2
-      disk(g, brass, s * 0.89, 0.093, z, 0.224, 0.049).rotation.z = Math.PI / 2
-      disk(g, iron, s * 0.928, 0.093, z, 0.104, 0.04).rotation.z = Math.PI / 2
-    }
     for (let i = 0; i < 15; i++) {
       const height = 1.52 + 0.07 * Math.sin(i * 1.9)
       ball(g, i % 2 ? iron : '#34363b', s * 0.83, height, 0.95 + i * 0.201, 0.2, 0.21, 0.18)

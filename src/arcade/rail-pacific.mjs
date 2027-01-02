@@ -314,7 +314,33 @@ export function buildPacific(train, pack, pilot) {
 
   /* ───────── wheels ─────────  sizes from the class: 6'8", 3'2", 3'8" and 4'2" tender */
   const GA = 0.752 / 0.76 - 0.03
-  function wheel(k, r, x, sgn, { spokes = 12, paintMat = mt.green, crank = 0, crankAng = 0, weight = 0 }) {
+  // Identical spokes can appear stationary when the train advances one
+  // spoke spacing per frame. At speed, integrate their swept area instead.
+  // The tyre marks, balance weights, crankpins and rods always move at
+  // the real axle angle, including when the train backs into a station.
+  const wheelsets = []
+  const sweep = { value: 0 }
+  const spinning = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
+  spinning.forceSinglePass = true
+  spinning.color = mt.green.color
+  spinning.onBeforeCompile = shader => {
+    shader.uniforms.shutter = sweep
+    shader.vertexShader = 'varying vec2 wheelPoint; varying vec2 pitch;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n wheelPoint = position.yz; pitch = uv;')
+    shader.fragmentShader = 'varying vec2 wheelPoint; varying vec2 pitch; uniform float shutter;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        float period = 6.2831853 / pitch.x;
+        float width = clamp(.057 / (length(wheelPoint) * period), .04, .95);
+        float arc = shutter / (pitch.y * period);
+        float phase = atan(wheelPoint.y, wheelPoint.x) / period;
+        float gap = abs(fract(phase + .5) - .5);
+        float blur = min(.48, arc * .48);
+        float spoke = 1. - smoothstep(.5 * width - blur, .5 * width + blur, gap);
+        diffuseColor.a *= mix(spoke, width, smoothstep(.22, .62, arc));
+      `)
+  }
+  function wheel(k, bars, blur, r, x, sgn, { spokes = 12, paintMat = mt.green, crank = 0, crankAng = 0, weight = 0 }) {
     const tw = 0.14,
       pr = [
         [r - 0.075, -tw / 2],
@@ -346,13 +372,21 @@ export function buildPacific(train, pack, pilot) {
     const hub = r * 0.17 + 0.03
     k.add(paintMat, cyl(hub, hub, 0.17, 24), [x, 0, 0], X)
     k.add(mt.steel, cyl(hub * 0.55, hub * 0.55, 0.2, 20), [x + sgn * 0.004, 0, 0], X)
+    const ring = new T.RingGeometry(hub * .96, ri - .055, 48)
+    for (let i = 0; i < ring.attributes.uv.count; i++) ring.attributes.uv.setXY(i, spokes, r)
+    blur.add(spinning, ring, [x, 0, 0], [0, PI / 2, 0])
+    // A witness stripe crosses the tyre and painted rim. Only one per
+    // wheel, so it can be followed even when the spokes blur together.
+    const mark = crankAng + PI * .64
+    k.add(mt.white, box(.012, .112, .037), [x + sgn * .074, Math.cos(mark) * (r - .073),
+      Math.sin(mark) * (r - .073)], [mark, 0, 0])
     for (let i = 0; i < spokes; i++) {
       const a = (i / spokes) * TAU,
         l = ri - 0.05 - hub * 0.8,
         c = hub * 0.8 + l / 2
       const g = new T.CylinderGeometry(0.021 + r * 0.006, 0.03 + r * 0.012, l, 8)
       g.scale(0.8, 1, 1)
-      k.add(paintMat, g, [x, Math.cos(a) * c, Math.sin(a) * c], [a, 0, 0])
+      bars.add(paintMat, g, [x, Math.cos(a) * c, Math.sin(a) * c], [a, 0, 0])
     }
     if (crank) {
       const c = crank
@@ -376,13 +410,23 @@ export function buildPacific(train, pack, pilot) {
         )
       g.rotateY(PI / 2)
       k.add(paintMat, g, [x + (sgn > 0 ? 0.02 : -0.09), 0, 0], [a - PI / 2 + PI, 0, 0])
+      for (const end of [-1, 1]) {
+        const angle = a + end * weight * .7
+        k.add(mt.steel, cyl(.031, .031, .02, 8),
+          [x + sgn * .095, Math.cos(angle) * ri * .81, Math.sin(angle) * ri * .81], X)
+      }
     }
   }
   function axle(parent, r, z, o = {}) {
     const g = new T.Group(),
       k = new Kit()
-    wheel(k, r, GA + 0.03, 1, { ...o, crankAng: 0 })
-    wheel(k, r, -GA - 0.03, -1, { ...o, crankAng: TAU / 3 })
+    const bars = new Kit(), blur = new Kit()
+    wheel(k, bars, blur, r, GA + 0.03, 1, { ...o, crankAng: 0 })
+    wheel(k, bars, blur, r, -GA - 0.03, -1, { ...o, crankAng: TAU / 3 })
+    const solid = bars.build(), moving = blur.build(new T.Group(), false)
+    g.add(solid, moving)
+    wheelsets.push({ solid, moving, spacing: TAU * r / o.spokes })
+    g.name = o.crank ? 'Driving axle' : 'Carrying axle'
     k.add(mt.iron, cyl(0.085, 0.085, 1.98, 14), [0, 0, 0], X)
     k.build(g)
     g.position.set(0, r, z)
@@ -1947,7 +1991,7 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
   let next = 0,
     timer = 0,
     seconds = 0,
-    wheelTravel = 0
+    exposure = 1 / 60, wheelTravel = 0
   return {
     get loaded() {
       return manual && target === loadedAt
@@ -1996,6 +2040,12 @@ vec3 ramp(float x){return vec3(1.,.13,.012)*smoothstep(.12,.55,x)*1.1+vec3(1.,.3
       seconds += dt
       wheelTravel = preview ? wheelTravel + dt * 1.3 : travel
       const th = wheelTravel / (DR * 0.665)
+      if (dt > 0) exposure += (clamp(dt, 1 / 120, 1 / 24) - exposure) * .12
+      sweep.value = (preview ? 1.3 : Math.abs(speed)) * exposure / .665
+      for (const set of wheelsets) {
+        set.moving.visible = sweep.value > set.spacing * .14
+        set.solid.visible = !set.moving.visible
+      }
       cutoff = 0.23 + 0.55 * Math.max(0, effort)
       motion(th)
       // Regulator travel and instrument movements follow the simulated

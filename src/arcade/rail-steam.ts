@@ -34,6 +34,10 @@ function runningGear(parent: T.Group, side: number, large = false) {
     disk(wheel, '#9e2a24', side * 0.079, 0, 0, 0.295, 0.015).rotation.z = Math.PI / 2
     for (let i = 0; i < 5; i++)
       box(wheel, gold, side * 0.089, 0, 0, 0.016, 0.037, 0.6).rotation.x = i * Math.PI / 5
+    // A balance weight opposite the pin makes each revolution legible.
+    for (let i = -2; i <= 2; i++)
+      box(wheel, iron, side * .105, -.237 * Math.cos(i * .21), -.237 * Math.sin(i * .21),
+        .023, .096, .064).rotation.x = i * .21
     disk(wheel, iron, side * 0.1, 0, 0, 0.087, 0.024).rotation.z = Math.PI / 2
     return bake(wheel)
   })
@@ -71,9 +75,43 @@ function runningGear(parent: T.Group, side: number, large = false) {
   }
 }
 
+// The smaller axles roll at their own radii. Keep the springs and axle
+// boxes on the stationary frame, and share one mesh across each pair.
+function carryingWheels(parent: T.Group, style: string) {
+  const root = group(parent)
+  const axles: { wheel: T.Group; radius: number }[] = []
+  function axle(z: number, radius: number, paint: string, hub: string) {
+    const wheel = group(root, 0, radius - .22, z)
+    wheel.name = 'Carrying axle'
+    for (const side of [-1, 1]) {
+      const face = side * .862
+      disk(wheel, iron, side * .75, 0, 0, radius, .21).rotation.z = Math.PI / 2
+      disk(wheel, paint, face, 0, 0, radius * .79, .032).rotation.z = Math.PI / 2
+      for (let i = 0; i < 5; i++)
+        box(wheel, '#393b40', side * .88, 0, 0, .014, .019, radius * 1.52).rotation.x = i * Math.PI / 5
+      disk(wheel, hub, side * .895, 0, 0, radius * .31, .036).rotation.z = Math.PI / 2
+      box(wheel, silver, side * .887, radius * .83, 0, .016, radius * .23, .036)
+    }
+    axles.push({ wheel: bake(wheel), radius })
+  }
+  if (style === 'swift') {
+    for (const z of [-8.61, -7.81, -2.36]) axle(z, .326, '#245290', gold)
+    for (const z of [.76, 1.59]) axle(z, .313, gold, iron)
+  } else {
+    const wood = style === 'wood'
+    for (const z of wood ? [-5] : [-5.345, -6.124]) axle(z, .266, wood ? '#964327' : '#b42132', gold)
+  }
+  for (const z of [2.42, 3.26]) axle(z, .313, gold, iron)
+  return (visible: boolean, distance: number) => {
+    root.visible = visible
+    if (visible) for (const { wheel, radius } of axles) wheel.rotation.x = -distance / radius
+  }
+}
+
 export function steamEngine(train: T.Group) {
   const root = group(train)
   const small = group(root), big = group(root)
+  const carriers = new Map<string, ReturnType<typeof carryingWheels>>()
   const left = runningGear(small, -1), right = runningGear(small, 1)
   const port = runningGear(big, -1, true), starboard = runningGear(big, 1, true)
   // A small reusable pool avoids creating or disposing meshes in the frame loop.
@@ -108,7 +146,10 @@ export function steamEngine(train: T.Group) {
       // Forward travel is along negative Z, so the rim rolls back at rail height.
       big.visible = pacific(style)
       small.visible = !big.visible
-      const angle = -(preview ? demo : travel) / (big.visible ? 0.61 : 0.38)
+      const distance = preview ? demo : travel
+      if (!carriers.has(style)) carriers.set(style, carryingWheels(root, style))
+      for (const [id, roll] of carriers) roll(id === style, distance)
+      const angle = -distance / (big.visible ? 0.61 : 0.38)
       if (big.visible) { port(angle); starboard(angle) }
       else { left(angle); right(angle) }
       const velocity = preview ? 1.2 : speed
