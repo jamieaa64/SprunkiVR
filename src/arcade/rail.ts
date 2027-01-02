@@ -1,3 +1,4 @@
+import { visibility } from './rail-sight.mjs'
 import { carriageAir } from './rail-air'
 import { surfaceDetail, tunnelLight } from './rail-surfaces'
 import { loadingBudget } from './idle-work'
@@ -1989,8 +1990,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
     world: session,
     get station() { return visit.counter },
     get sightDistance() {
-      if (trip === lines.distance || trip === lines.seaside) return lowDetail() ? 245 : 510
-      return lowDetail() ? 130 : 165
+      return visibility(trip.line, lowDetail())
     },
     get sky() { return visit.activity ? visit.counter ? '#ffe5bd' : '#77d9ff' : (below() || trip === lines.newyork) && menu !== 'depot' ? '#0e1324' : trip === lines.distance || trip === lines.seaside ? '#c9dce6' : '#91d9ff' },
     get title() { return visit.activity ? visit.title : who + (paired ? ' · ' + role : '') + (run ? ' · Career' : ' · ' + trip.line.name) },
@@ -2524,7 +2524,7 @@ export function rail(parts: Parts, who: Hero, start: RailStart): Game {
         if (run || !classicCentral()) interchange.hall.visible = false
         else interchange.update(below(), platformTrip, view >= 2)
         if (ride) crowd.hide()
-        else crowd.update(trip, dt, time, locomotive(), platformTrip.leg,
+        else crowd.update(trip, dt, time, locomotive(), platformTrip.leg, design[0],
           inspecting() ? walker : trip.duty.owner ? { x: peer[0], z: peer[1] } : undefined, railwayTime)
         crowd.friends.update(platformTrip, railwayTime, dt, maiden && !motion.matches)
       }

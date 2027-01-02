@@ -1,3 +1,4 @@
+import { bayFacing } from './rail-fittings'
 import { attention } from './rail-attention.mjs'
 import { star } from '../characters/actions/festive'
 import { ticketPaper } from './rail-tickets'
@@ -324,7 +325,7 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
   }
 
   const platformZ = (z: number) => train[1].scale.z > 1 ? saloonZ(z) : z
-  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, inspector?: Position, now = time) {
+  function update(trip: ReturnType<typeof service>, dt: number, time: number, locomotive: boolean, platformLeg: number, style: string, inspector?: Position, now = time) {
     const { leg, stage, transfer, distance } = trip
     const { span } = trip.line
     const detached = trip.detached
@@ -416,7 +417,10 @@ export function passengers(world: T.Group, train: T.Group[], pack: Parts['pack']
       }
       root.scale.z = root.parent === world ? 1 : 1 / (root.parent?.scale.z ?? 1)
       const b = a.partner
-      let yaw = a.place === 'seat' ? (seat % 2 ? -2.08 : 2.08) : -1.95
+      const side = seat % 2 ? 1 : -1
+      const facing = a.place === 'seat' ? bayFacing(style, side, root.position.z > 2) : 0
+      const angle = facing === 1 ? .33 : facing === -1 ? Math.PI - .33 : Math.PI / 2
+      let yaw = a.place === 'seat' ? -side * angle : -1.95
       if (!a.place && stage === 'leaving') yaw = 1.65
       if (a.move && b && b.place === a.place)
         yaw = Math.atan2(b.x - a.x, b.z - a.z)

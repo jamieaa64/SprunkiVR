@@ -23,9 +23,17 @@ function distant(detail: T.Group) {
   })
   if (!reduced) return
   const copy = detail.clone()
+  // At this range small individual fence posts and window trim are
+  // subpixel. Keep roof pitches, cabin glass and the larger silhouettes.
+  const trim: T.Mesh[] = []
   copy.traverse(child => {
-    if (child instanceof T.Mesh) child.geometry = distantShape(child.geometry)
+    if (!(child instanceof T.Mesh)) return
+    const { x, y, z } = child.scale
+    if (child.geometry instanceof T.BoxGeometry && !child.userData.finish &&
+      !child.parent?.userData.boat && x * y * z < .055 && Math.max(x, y, z) < 1.85) trim.push(child)
+    child.geometry = distantShape(child.geometry)
   })
+  for (const mesh of trim) mesh.removeFromParent()
   return bakeStreet(copy)
 }
 
@@ -62,6 +70,8 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
   templates.visible = false
   parent.add(mesh, templates)
   const matrix = new T.Matrix4()
+  const channels: { water: Water; x: number; z: number }[] = []
+  let lastSlice = -1
   let from = -1, to = -1, branch = false, reduced = false, dirty = false
   return {
     // Positions are relative to the origin of the leg. Only a different
@@ -77,7 +87,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       to = next
       branch = split
       if (dirty) {
-        waves.count = mesh.count = 0
+        channels.length = mesh.count = 0
         waterDetail(waves.geometry, low)
       }
       return dirty
@@ -102,12 +112,7 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       // Switch to the existing simplified skyline closer to the train on Low.
       lod.levels[1].distance = reduced ? 52 : 89
       const { x, z } = section.position
-      if (tile.water) {
-        const w = tile.water
-        matrix.makeScale(w.width, 1, 1).setPosition(x + w.x, w.y, z + w.z - start)
-        banks.setX(waves.count, w.banks ?? 0)
-        waves.setMatrixAt(waves.count++, matrix)
-      }
+      if (tile.water) channels.push({ water: tile.water, x, z: z - start })
       for (const { position, size, colour } of tile.slabs) {
         matrix.makeScale(size.x, size.y, size.z).setPosition(x + position.x, position.y, z + position.z - start)
         mesh.setMatrixAt(mesh.count, matrix)
@@ -115,12 +120,25 @@ export function groundBatch(parent: T.Group, capacity: number, span: number) {
       }
     },
     end() {
-      if (!dirty) return
+      if (dirty) {
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
+      // Retain a complete leg of bank data, but only submit the portions
+      // within sight. Refresh the water draw as we enter each 20 m section.
+      const slice = Math.floor(travel.value / 20)
+      if (!dirty && slice === lastSlice) return
+      lastSlice = slice
+      waves.count = 0
+      for (const { water: w, x, z } of channels) {
+        if (Math.abs(slice * 20 + z + w.z) > (reduced ? 340 : 460)) continue
+        matrix.makeScale(w.width, 1, 1).setPosition(x + w.x, w.y, z + w.z)
+        banks.setX(waves.count, w.banks ?? 0)
+        waves.setMatrixAt(waves.count++, matrix)
+      }
       waves.visible = waves.count > 0
       banks.needsUpdate = true
       waves.instanceMatrix.needsUpdate = true
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     },
   }
 }

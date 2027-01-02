@@ -1,3 +1,4 @@
+import { margin } from './rail-sight.mjs'
 import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
@@ -257,9 +258,9 @@ export function* skyrail(parent: T.Group) {
   const crossings = [bridge.clone(), bridge, bridge.clone()]
   parent.add(...crossings)
   const blocks = yield* pieces(stations.length, id => Array.from({ length: 4 }, (_, i) => block(id, i)))
-  const ground = groundBatch(parent, 2 * (span + 440) / 20, span)
+  const ground = groundBatch(parent, 2 * (span + 2 * margin) / 20, span)
   const tiles: { tile: T.Group; s: number; streets: T.Group }[] = []
-  for (let s = -190; s < span + 220; s += 20) {
+  for (let s = 10 - margin; s < span + margin; s += 20) {
     const tile = group(parent)
     tile.add(viaduct(s))
     const streets = group(tile)
@@ -272,12 +273,12 @@ export function* skyrail(parent: T.Group) {
     const changed = ground.begin(distance, station, next, low, time)
     for (const { tile, s, streets } of tiles) {
       tile.position.z = distance - s
-      tile.visible = Math.abs(tile.position.z) < 208
+      tile.visible = Math.abs(tile.position.z) < (low ? 312 : 436)
       if (!changed) continue
       const { sector, local, district } = sectionAt(trip, s)
       const id = sector === 2 && local > 70 && local < span - 70 ? 3 : district
       streets.position.x = (id === 3 ? 13 : skyX(s)) - gap / 2
-      ground.put(blocks[id][(s + 190) / 20 % 4], streets, s)
+      ground.put(blocks[id][(s + 590) / 20 % 4], streets, s)
     }
     ground.end()
     for (let i = 0; i < crossings.length; i++) {
@@ -288,7 +289,7 @@ export function* skyrail(parent: T.Group) {
     }
     for (const [id, stop] of stops.entries()) {
       stop.root.position.z = distance - (station === id ? 0 : span)
-      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < 226
+      stop.root.visible = (station === id || next === id) && Math.abs(stop.root.position.z) < (low ? 290 : 356)
       if (!stop.root.visible) continue
       stop.cover.visible = stop.glass.visible = !cutaway
       stop.board(trip, id === next)

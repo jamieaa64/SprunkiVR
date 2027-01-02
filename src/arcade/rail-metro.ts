@@ -1,3 +1,4 @@
+import { margin } from './rail-sight.mjs'
 import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt } from './rail-landscape.mjs'
@@ -175,9 +176,9 @@ export function* cityMetro(parent: T.Group) {
   const bridge = crossing(), tunnel = underpass()
   yield
   const blocks = yield* pieces(stations.length * 3, i => district(Math.floor(i / 3), i % 3))
-  const floor = groundBatch(parent, (span + 440) / 20, span)
+  const floor = groundBatch(parent, (span + 2 * margin) / 20, span)
   const sections: { s: number; root: T.Group; scenery: T.Group; bore: T.Group; tunnel: boolean }[] = []
-  for (let s = -220; s < span + 220; s += 20) {
+  for (let s = -margin; s < span + margin; s += 20) {
     const root = group(parent)
     root.add(rail.clone())
     const scenery = group(root, 0, 0, -10)
@@ -192,18 +193,18 @@ export function* cityMetro(parent: T.Group) {
     const { distance, station, next } = trip
     for (const [id, stop] of platforms.entries()) {
       stop.root.position.z = distance - (id === station ? 0 : span)
-      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < 226
+      stop.root.visible = (id === station || id === next) && Math.abs(stop.root.position.z) < (low ? 290 : 356)
       stop.roof.visible = !cutaway
       if (stop.root.visible) stop.board(trip, id === next)
     }
     park.root.position.z = distance - (station === 4 ? 0 : span)
-    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < 208
+    park.root.visible = (station === 4 || next === 4) && Math.abs(park.root.position.z) < (low ? 312 : 436)
     park.ring.rotation.x = time * 0.13
     const changed = floor.begin(distance, station, next, low, time)
     for (const section of sections) {
       const { s, root, scenery, bore } = section
       root.position.z = distance - s
-      root.visible = Math.abs(root.position.z - 10) < 208
+      root.visible = Math.abs(root.position.z - 10) < (low ? 312 : 436)
       if (changed) {
         const { sector, local, district } = sectionAt(trip, s)
         section.tunnel = sector === 0 && local >= 120 && local < 240

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build, preview } from 'vite'
 import { chromium } from 'playwright'
+import { fleet } from '../src/arcade/rail-fleet.mjs'
 
 // Only this temporary build can seek a service or read renderer statistics.
 // Freeze simulation time so a passing train can't hide a scenery regression.
@@ -16,6 +17,19 @@ const probe = {
   enforce: 'pre',
   transform(source, id) {
     if (id.endsWith('/arcade/rail-car.ts')) {
+      // Record the actual lounge furniture before it is merged with the shell.
+      // The Pacific builds its separate teak saloon in rail-teak.
+      source = inject(source, "  if (style !== 'pacific') coat(coachFinish('body'), shell)", `
+        if (style !== 'pacific') coat(coachFinish('body'), shell)
+        if (index === 1 && style !== 'pacific') {
+          const p = shell.children[0].geometry.attributes.position
+          const points = []
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+            if (Math.abs(x) < .9 && y > .55 && y < 1.65 && z > .78) points.push(x,y,z)
+          }
+          frame.userData.seating = JSON.stringify(points)
+        }`)
       return inject(source, 'const frame = new T.Group()', `
         if (window.prepared && ['tube', 'metro', 'mono'].includes(style) && !stars)
           throw Error('Rebuilt a warmed train on a line switch')
@@ -46,6 +60,7 @@ const probe = {
     }
     if (id.endsWith('/arcade/rail-acoustics.ts')) return source + '\nwindow.trainAcoustics = trainAcoustics'
     if (id.endsWith('/arcade/rail.ts')) {
+      source = inject(source, 'const stars = sample?.stars', 'const stars = window.luxury ?? sample?.stars')
       source = inject(source, 'const crowd = passengers', 'window.bodies = window.steps = 0; const crowd = passengers')
       source = inject(source, '      frame = dt', '      dt = window.stepTime || 0; window.stepTime = 0; frame = dt')
       source = inject(source, '      const position = mode ===',
@@ -78,6 +93,12 @@ const probe = {
     yaw = angle
     pitch = tilt
   }
+  window.insideTrain = (style, stars) => {
+    window.luxury = stars
+    loans.set(activeLine(), style)
+    window.passage(spacing + .32, Math.PI - .05, .21)
+  }
+  window.seating = () => train[1].children.find(part => part.visible && part.userData.seating)?.userData.seating
   window.lowerSkyline = () => {
     change('drive', 7)
     explore.state.position.set(-12, -16, 14)
@@ -446,6 +467,14 @@ try {
     if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, name + '.jpg') })
   }
   await waterfront('High')
+  for (const [route, leg, d] of [
+    ['valley', 0, 245], ['skyrail', 2, 97], ['metro', 2, 108], ['seaside', 0, 310],
+    ['distance', 0, 707], ['underground', 0, 83], ['newyork', 0, 112],
+  ]) {
+    const label = 'Horizon ' + route
+    await view(label, route, leg, d, [5, 2, 34, .43, .04])
+    if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
+  }
   // Switch in the same loaded scene. The VR preference must not change
   // this camera. Compare submitted work, not simulated GPU frame times.
   const graphics = async key => {
@@ -459,12 +488,12 @@ try {
   }
   const pose = ['distance', 0, 516, 3]
   const full = await view('Screen High', ...pose)
-  assert.ok(await page.evaluate(() => window.fogStart > 250), 'Nearby fields stay clear on High')
+  assert.ok(await page.evaluate(() => window.fogStart > 600), 'Nearby fields stay clear on High')
   if (process.env.RAIL_SCREENSHOTS) await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, 'Pacific High.jpg') })
   await graphics('vrHigh')
-  assert.equal(await page.evaluate(() => window.fogRange), 510)
+  assert.equal(await page.evaluate(() => window.fogRange), 780)
   await graphics('screenLow')
-  assert.equal(await page.evaluate(() => window.fogRange), 245)
+  assert.equal(await page.evaluate(() => window.fogRange), 380)
   const light = await view('Screen Low', ...pose)
   assert.ok(light.calls < full.calls * 0.9, 'Distant bogies should share a draw per coach')
   assert.ok(light.triangles < full.triangles * 0.85, 'Low should reduce geometry at the same camera')
@@ -472,7 +501,7 @@ try {
   await waterfront('Low')
   await view('Coast Low', 'seaside', 0, 320, 3)
   await view('Valley Low', 'valley', 0, 125, 3)
-  assert.equal(await page.evaluate(() => window.fogRange), 130)
+  assert.equal(await page.evaluate(() => window.fogRange), 220)
   await view('Central Low', 'valley', 0, 0)
   assert.deepEqual(await page.evaluate(() => window.surfaceMaps()), [true, true, false])
   assert.deepEqual(await page.evaluate(() => window.air()), [false, false, false])
@@ -488,7 +517,7 @@ try {
   await tap('tool-back')
   await page.setViewportSize({ width: 1152, height: 648 })
   const restored = await view('Screen restored', ...pose)
-  assert.equal(await page.evaluate(() => window.fogRange), 510)
+  assert.equal(await page.evaluate(() => window.fogRange), 780)
   assert.equal(restored.calls, full.calls)
   assert.ok(Math.abs(restored.triangles - full.triangles) < 500)
   await view('Coach interior', 'distance', 0, 172)
@@ -706,6 +735,29 @@ try {
     if (coach) assert.ok(await page.evaluate(i => window.diningHands[i + 3].visible, coach), 'Diner received ' + text)
   }
   assert.match(await page.textContent('#rail-tips'), /4\/4/)
+  await view('Fleet interiors', 'valley', 0, 116)
+  const layouts = new Set()
+  for (const [style] of fleet) {
+    let original
+    for (const stars of [0, 1, 5]) {
+      await page.evaluate(args => window.insideTrain(...args), [style, stars])
+      await frames()
+      if (style !== 'pacific') {
+        const layout = await page.evaluate(() => window.seating())
+        assert.ok(layout && layout.length > 200, style + ' lounge must have seats')
+        if (!stars) {
+          original = layout
+          layouts.add(layout)
+        } else assert.ok(layout === original, style + ' lost its seating on upgrade')
+      }
+      if (process.env.RAIL_SCREENSHOTS && stars !== 1) {
+        const label = (stars ? 'Luxury ' : 'Seats ') + style
+        await page.screenshot({ path: join(process.env.RAIL_SCREENSHOTS, label + '.jpg') })
+      }
+    }
+  }
+  assert.equal(layouts.size, fleet.length - 1, 'Each regular train has its own lounge geometry')
+  await page.evaluate(() => { window.insideTrain('express', undefined) })
   await view('Central return', 'valley', 8, 0)
 
   async function leave() {

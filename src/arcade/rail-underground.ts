@@ -181,7 +181,7 @@ export function* underground(parent: T.Group) {
   bake(bed)
   trackFinish('tunnel', tunnel, rim, ...lining, bed)
   const sections: { tile: T.Group; shell: T.Group | null; edge: T.Group | null; walls: T.Group[]; start: number }[] = []
-  for (let start = -220; start < span + 220; start += 20) {
+  for (let start = -360; start < span + 360; start += 20) {
     const tile = group(parent)
     tile.add(bed.clone())
     const n = (start + span) % span
@@ -200,11 +200,11 @@ export function* underground(parent: T.Group) {
     const { station, distance, next } = trip
     for (const { tile, start } of sections) {
       tile.position.z = distance - start
-      tile.visible = Math.abs(tile.position.z - 10) < 208
+      tile.visible = Math.abs(tile.position.z - 10) < 354
     }
     for (const [id, p] of platforms.entries()) {
       p.root.position.z = distance - (station === id ? 0 : span)
-      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 226
+      p.root.visible = (station === id || next === id) && Math.abs(p.root.position.z) < 332
       if (p.root.visible) p.board?.(trip, next === id)
     }
     signals(trip)

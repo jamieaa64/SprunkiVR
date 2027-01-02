@@ -135,19 +135,15 @@ function vehicle(style: string, index: number, stars: number, through = false) {
   if (style === 'pacific') {
     if (!lead && stars) for (const side of sides)
       box(paint, gold, side * 1.039, 0.672, 0, 0.014, stars * 0.011, 8.51)
-  } else if (stars && !(lead && steamPowered(style))) {
-    // A simple local railcar. Keep both gold player seats clear of the
-    // four ticketed places in the two rows behind the doors.
-    for (const s of sides) {
-      const x = s * 0.635
-      for (const z of [-1.59, 1.59, 2.94]) {
-        const trim = z < 0 ? gold : stars >= 4 ? '#922055' : stars >= 2 ? '#168684' : '#95603b'
-        const back = z + (z < 2 ? -0.396 : 0.396)
-        box(shell, steel, x, 0.5, z, 0.44, 0.18, 0.46)
-        box(shell, trim, x, 0.63, z, 0.59, 0.13, 0.69)
-        box(shell, trim, x, 0.9, back, 0.59, stars > 1 ? 0.72 : 0.51, 0.13)
-        if (stars >= 2) box(shell, snow, x, 1.18, back, 0.5, 0.14, 0.164)
-        if (stars >= 4) box(shell, gold, s * 0.362, 0.77, z, 0.052, 0.077, 0.49)
+  } else {
+    // Luxury is an overlay. A Career train keeps its own floor, seats and
+    // handrails at every upgrade level, including the workshop preview.
+    fittings(shell, style, lead, glassFloor, index >= 3 && !stars)
+    if (stars && !(lead && steamPowered(style))) for (const s of sides) {
+      const x = s * .635
+      if (stars >= 2) {
+        box(shell, '#f4dda4', s * .93, 1.832, 2.28, .056, .051, 2.92)
+        box(shell, '#f4dda4', s * .93, 1.832, -1.59, .056, .051, 1.36)
       }
       box(paint, snow, s * 1.034, 0.71, 0, 0.026, 0.19, 7.94)
       if (stars >= 3) box(lights, '#ffe28c', x, 1.909, 0, 0.167, 0.046, 7.86)
@@ -156,8 +152,11 @@ function vehicle(style: string, index: number, stars: number, through = false) {
         box(lights, '#ffb9de', s * 0.929, 1.823, 0, 0.049, 0.065, 7.9)
       }
     }
-    if (stars >= 4) box(shell, '#771439', 0, 0.414, 0, 0.562, 0.016, 7.96)
-  } else fittings(shell, style, lead, glassFloor, index >= 3)
+    if (stars >= 4 && !(lead && steamPowered(style))) {
+      if (!glassFloor) box(shell, '#771439', 0, .427, 0, .562, .009, 7.96)
+      for (const s of sides) box(shell, gold, s * .282, .434, 0, .026, .008, 7.96)
+    }
+  }
   bake(shell)
   bake(paint)
   if (style !== 'pacific') coat(coachFinish('body'), shell)

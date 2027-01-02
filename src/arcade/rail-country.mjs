@@ -214,6 +214,9 @@ export function country(world, coast) {
     elm = batch(gElm, 12, 0x739643, tLeaf)
   const hedge = batch(gBush, 24, 0x577632, tLeaf),
     trunk = batch(gTrunk, 24, 0x52351e)
+  // Use the same seeded positions out to the horizon, with a solid
+  // silhouette instead of dozens of leaf cards per distant tree.
+  const distantTrees = batch(new T.IcosahedronGeometry(1, 0).scale(3.1, 4.6, 3.1).translate(0, 6.3, 0), 48, 0x647f3c)
   const grass = batch(gTuft, 100, 0x91a944, tTuft)
   const blooms = batch(gTuft, 32, 0xffffff, flowers)
   // Broad, dappled shadows under each crown, submitted together. Keep the
@@ -269,7 +272,7 @@ export function country(world, coast) {
       }
       return true
     },
-    plant(tile, variant, worldTile, distance) {
+    plant(tile, variant, worldTile, distance, distant) {
       if (variant === 3 || variant === 7) return
       const rand = rng(worldTile + 237), verge = rng(worldTile + 695)
       base.copy(tile.matrix)
@@ -285,9 +288,9 @@ export function country(world, coast) {
         const sea = coast && side === 1
         for (let i = 0; i < 50; i++) {
           spot(side * (3.8 + rand() * 3.6) - 1.5, -0.62, rand() * 60 - 30, 0.75 + rand())
-          if (!reduced) add(grass)
+          if (!reduced && !distant) add(grass)
         }
-        if (!reduced) {
+        if (!reduced && !distant) {
           for (let patch = 0; patch < 4; patch++) {
             const centre = verge() * 56 - 28
             for (let i = 0; i < 4; i++) {
@@ -303,17 +306,20 @@ export function country(world, coast) {
         for (let i = 0; i < 12; i++) {
           if (!sea || (meadow && i < 5)) {
             spot(side * ((sea ? 34 : 13) + rand() * (sea ? 11 : 22)), sea ? -.64 : -.87, rand() * 56 - 28, 0.36 + rand() * 0.72)
-            add(i % 2 ? oak : elm)
-            add(trunk)
-            const scale = dummy.scale.x
-            dummy.position.add(V(1.35 * scale, 0.069, -1.66 * scale))
-            dummy.rotation.y = 0.76
-            dummy.updateMatrix()
-            add(shade)
+            if (distant) add(distantTrees)
+            else {
+              add(i % 2 ? oak : elm)
+              add(trunk)
+              const scale = dummy.scale.x
+              dummy.position.add(V(1.35 * scale, 0.069, -1.66 * scale))
+              dummy.rotation.y = 0.76
+              dummy.updateMatrix()
+              add(shade)
+            }
           }
           if (i !== 7 && rand() > (sea ? 0.83 : 0.25)) {
             spot(side * 9.35 - 1.5, -0.69, 5 * i - 28, 0.8 + rand() * 0.65)
-            add(hedge)
+            if (!distant) add(hedge)
           }
         }
       }

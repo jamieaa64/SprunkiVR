@@ -67,7 +67,7 @@ export function tidalWater(world, noise, coast, clock) {
     profile.needsUpdate = true
   }
   const material = waterMaterial(noise, clock, 600, profile)
-  const surface = new T.Mesh(waveGrid(1400, 1400, 94, 52), material)
+  const surface = new T.Mesh(waveGrid(2000, 2000, 94, 52), material)
   surface.position.y = -4.12
   world.add(surface)
   return (distance, low, leg) => {
@@ -235,9 +235,9 @@ export function waterMaterial(noise, clock, span, profile = null) {
       water=mix(water,vec3(.82,.97,.93),clamp(foam,0.,1.));
       water*=shadow;
       #ifdef USE_INSTANCING
-        water=mix(water,vec3(.41,.67,.83),smoothstep(96.,204.,range));
+        water=mix(water,vec3(.41,.67,.83),smoothstep(low ? 162. : 266.,low ? 218. : 340.,range));
       #endif
-      water=mix(water,vec3(.585,.716,.79),smoothstep(low ? 124. : 248.,low ? 240. : 500.,range));
+      water=mix(water,vec3(.585,.716,.79),smoothstep(low ? 300. : 624.,low ? 380. : 780.,range));
       gl_FragColor=vec4(water,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -328,11 +328,11 @@ export function downland(world, coast, noise) {
     moor = new T.Color(0x274c43)
   const tint = new T.Color()
   const cols = 20,
-    step = 8
+    step = 10
   for (const side of coast ? [-1] : [-1, 1]) {
     const base = positions.length / 3
-    for (let j = 0; j <= 1920 / step; j++) {
-      const z = j * step - 960,
+    for (let j = 0; j <= 2400 / step; j++) {
+      const z = j * step - 1200,
         phase = ((z + 1200) % 600) / 600
       for (let i = 0; i <= cols; i++) {
         const x = 78 + i * 11
@@ -378,7 +378,7 @@ export function downland(world, coast, noise) {
      float trees=texture2D(pattern,hill.xz/vec2(17.,30.)).b;
      float vale=texture2D(pattern,hill.xz/vec2(58.,100.)).b;
      outgoingLight*=.59+.41*trees+.44*vale;
-     outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.025+.17*smoothstep(100.,280.,abs(hill.x)));
+     outgoingLight=mix(outgoingLight,vec3(.49,.64,.74),.012+.07*smoothstep(170.,292.,abs(hill.x)));
      ${grade}
      #include <opaque_fragment>
    `,

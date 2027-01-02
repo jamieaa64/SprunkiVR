@@ -164,6 +164,97 @@ function saloon(g: T.Group, s: number, heritage: boolean) {
   }
 }
 
+// Keep the six reserved positions but change which way each bay faces.
+// The same plan guides seated passengers and the carriage builders.
+export function bayFacing(style: string, side: number, rear: boolean) {
+  if (style === 'express' || style === 'swift') return -1
+  if (style === 'coast' && side < 0 || style === 'rivet' && side > 0) return 0
+  if (['local', 'electric', 'steam', 'pacific', 'coast', 'rivet'].includes(style)) return rear ? -1 : 1
+  return 0
+}
+
+// Sunbeam has a window sofa facing across the aisle towards the sea.
+// Borough Red mixes a side bench with a pair of transverse seats.
+function mixed(g: T.Group, style: string, s: number, lead: boolean) {
+  const local = style === 'local', seaside = style === 'coast', swift = style === 'swift'
+  const frame = local ? '#714333' : seaside ? '#154668' : swift ? '#372d57' : '#49372c'
+  const fabric = local ? '#ba483c' : seaside ? '#15839c' : swift ? '#334f9b' : '#ad613b'
+  const piping = seaside ? '#ffcc47' : swift ? '#d9bc81' : '#f0d3a3'
+  const x = s * .637
+  const bench = !bayFacing(style, s, false)
+  for (const z of rows) {
+    const along = z < 0 ? (bench ? 0 : 1) : bayFacing(style, s, z > 2)
+    if (along === 0) {
+      if (z > 2) continue
+      const length = z < 0 ? 1.31 : 2.89, mid = z < 0 ? z : 2.265
+      box(g, frame, x, .535, mid, .58, .21, length)
+      box(g, seatColour(z, fabric), x, .639, mid, .612, .12, length)
+      box(g, frame, s * .913, .856, mid, .103, .52, length)
+      const panels = z < 0 ? 3 : 7
+      for (let j = 0; j < panels; j++) {
+        const at = mid + length * ((j + .5) / panels - .5)
+        box(g, fabric, s * .859, .892, at, .101, .431, length / panels - .012)
+        box(g, piping, s * .798, 1.023, at, .03, .032, length / panels - .012)
+      }
+      for (const d of sides) box(g, frame, x, .779, mid + d * length / 2, .59, .185, .07)
+      continue
+    }
+    const back = z - along * .398
+    const top = lead && z < 0 ? 1.16 : swift ? 1.49 : local ? 1.077 : 1.25
+    box(g, frame, x, .532, z, .39, .206, .49)
+    box(g, seatColour(z, fabric), x, .64, z, .58, .12, .72)
+    box(g, frame, x, (top + .56) / 2, back, .584, top - .56, .109)
+    box(g, fabric, x, (top + .655) / 2, back + along * .067, .535, top - .69, .08)
+    box(g, piping, x, top, back, .6, .043, .134)
+    if (swift) {
+      box(g, ivory, x, top - .1, back, .428, .188, .231)
+      box(g, brass, s * .349, .79, z, .048, .064, .55)
+      box(g, '#7a4c39', x, 1.012, back - along * .07, .42, .252, .036)
+    }
+  }
+  if (seaside && !bench) {
+    box(g, frame, x, .635, 2.265, .08, .417, .15)
+    box(g, ivory, x, .855, 2.265, .573, .054, .452)
+    box(g, piping, x, .842, 2.265, .59, .032, .47)
+  }
+  // A short rack on the local, continuous brass rails in the streamlined
+  // saloon and a luggage shelf above the transverse side of the mixed cars.
+  if (!bench) {
+    const length = swift ? 7.52 : 2.92
+    const mid = swift ? 0 : 2.27
+    for (const edge of [.515, .667, .819]) box(g, piping, s * edge, 1.797, mid, .043, .047, length)
+    for (const d of sides) box(g, frame, s * .718, 1.772, mid + d * (length / 2 - .06), .486, .066, .067)
+    if (local) {
+      box(g, '#54665b', x, 1.906, 2.8, .31, .17, .78)
+      for (const d of sides) box(g, '#b98753', x, 1.906, 2.8 + d * .22, .328, .182, .046)
+    }
+  } else {
+    disk(g, piping, s * .46, 1.169, .811, .024, 1.49)
+    box(g, frame, s * .66, 1.901, .811, .477, .044, .06)
+  }
+}
+
+// Stainless steel islands of moulded bucket seats and split grab poles.
+function hudson(g: T.Group, s: number) {
+  const steel = '#b5c6cc'
+  for (const [mid, count] of [[-1.59, 1], [2.265, 3]]) {
+    box(g, steel, s * .692, .542, mid, .49, .153, count * .672)
+    for (let i = 0; i < count; i++) {
+      const z = mid + (i - (count - 1) / 2) * .675
+      box(g, seatColour(mid, '#3a92df'), s * .635, .65, z, .565, .119, .644)
+      box(g, '#2d71ae', s * .873, .892, z, .103, .478, .634).rotation.z = -s * .19
+      box(g, steel, s * .362, .671, z, .049, .08, .629)
+    }
+    const edge = mid + Math.sign(mid) * count * .333
+    for (const at of [mid - count * .333, mid + count * .333]) {
+      box(g, steel, s * .65, .856, at, .564, .473, .042)
+      box(g, '#536978', s * .65, 1.1, at, .58, .039, .054)
+    }
+    disk(g, steel, s * .402, 1.193, edge, .028, 1.523)
+    box(g, steel, s * .438, 1.921, mid, .055, .056, count * .69)
+  }
+}
+
 function throne(g: T.Group, s: number) {
   for (const z of rows) {
     box(g, '#cc302a', s * 0.665, 0.532, z, 0.53, 0.23, 0.894)
@@ -198,11 +289,13 @@ export function fittings(g: T.Group, style: string, lead: boolean, glassFloor: b
     }
     switch (style) {
       case 'express': express(g, s, lead); break
-      case 'coast': case 'electric': commuterSeats(g, s); break
+      case 'swift': case 'local': case 'coast': case 'rivet': mixed(g, style, s, lead); break
+      case 'gotham': hudson(g, s); break
+      case 'electric': commuterSeats(g, s); break
       case 'mono': pod(g, s); break
-      case 'rivet': case 'gotham': case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
+      case 'tube': case 'metro': rapid(g, s, style === 'metro'); break
       case 'wood': timber(g, s); break
-      case 'pacific': case 'swift': case 'steam': case 'heritage': saloon(g, s, style === 'heritage'); break
+      case 'pacific': case 'steam': case 'heritage': saloon(g, s, style === 'heritage'); break
       case 'brick': throne(g, s); break
     }
   }

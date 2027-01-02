@@ -86,7 +86,7 @@ function station(parent: T.Group, line: Trip['line']) {
   bake(canopy)
   platformFinish(ny ? 'subway' : 'rail', g, canopy)
   return (z: number, stop: number, cutaway: boolean) => {
-    root.visible = Math.abs(z) < (ny ? 380 : 670)
+    root.visible = Math.abs(z) < (ny ? 380 : 940)
     root.position.z = z
     canopy.visible = !cutaway
     if (root.visible) for (const write of signs) write(line.stations[stop])
@@ -200,7 +200,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
   const detail = ny ? undefined : country(world, line === seasideLine)
   if (detail) applyFinishes(detail.fieldMaterial, detail.clock, detail.travel, line.span)
   const tunnelFinish = ny ? tunnelMaterial() : undefined
-  const slots = ny ? 12 : 24
+  const slots = ny ? 18 : 34
   const track: T.Group[] = [], terrain: T.Group[] = [], roofs: T.Group[] = []
   const at = (s: number) => outingX(line, s)
   for (let i = 0; i < 10; i++) {
@@ -264,7 +264,7 @@ export function* outing(world: T.Group, line: Trip['line']) {
     pylon(mast)
     bake(mast)
     towers.push(mast)
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       const copy = mast.clone()
       world.add(copy)
       towers.push(copy)
@@ -287,11 +287,11 @@ export function* outing(world: T.Group, line: Trip['line']) {
       const period = line.span / size
       const tile = (n + period) % period
       const coastBridge = shore && inlet(milepost(worldTile * size + size / 2))
-      const variant = shore ? (coastBridge ? 3 : dryTiles[(worldTile + 16) % dryTiles.length])
+      const variant = shore ? (coastBridge ? 3 : dryTiles[(worldTile + dryTiles.length * 3) % dryTiles.length])
         : ny ? j : tile === 0 ? 0 : tile >= period - 2 ? 6 : (worldTile + 30 + Math.floor(worldTile / 10) * 3) % 10
       const z = distance - s
       // Leave an extra tile beyond the fog and allow for the rear coach.
-      const onScreen = low ? Math.abs(z - 40) < (ny ? 207 : 365) : ny ? Math.abs(z) < 244 : Math.abs(z - 40) < 645
+      const onScreen = Math.abs(z - 25) < (ny ? low ? 272 : 355 : low ? 490 : 910)
       const place = (target: T.Group, source: T.Group, x: number, show: boolean) => {
         target.visible = show
         if (!show) return
@@ -310,10 +310,13 @@ export function* outing(world: T.Group, line: Trip['line']) {
         patch.matrix.set(1, 0, (a - b) / size, (a + b) / 2, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 1)
         patch.matrixWorldNeedsUpdate = true
         if (shore && shore.tiles[i].visible) shore.place(i, worldTile, patch.matrix)
-        if (plant && Math.abs(i - slots / 2 + 1) <= (low ? 5 : 8)) detail?.plant(patch, variant, worldTile, distance)
+        if (plant) {
+          const range = Math.abs(i - slots / 2 + 1)
+          if (range <= (low ? 8 : 15)) detail?.plant(patch, variant, worldTile, distance, range > (low ? 4 : 6))
+        }
       }
       place(ceiling[i], roofs[j], 0, ny && !cutaway && onScreen)
     }
-    for (const [i, tower] of towers.entries()) tower.position.set(-58, -1, distance - 120 * (Math.floor(distance / 120) + i - 6))
+    for (const [i, tower] of towers.entries()) tower.position.set(-58, -1, distance - 120 * (Math.floor(distance / 120) + i - 8))
   }
 }

@@ -1,3 +1,4 @@
+import { margin } from './rail-sight.mjs'
 import { clad } from './rail-facades'
 import { platformFinish, trackFinish } from './rail-surfaces'
 import { sectionAt, valleyTerrain } from './rail-landscape.mjs'
@@ -287,51 +288,99 @@ export function* valley(world: T.Group) {
   const platforms = yield* stages(stations.length, i => platform(world, stations[i], i))
   const tiles = yield* pieces(9, kind =>
     Array.from({ length: kind === 6 || kind === 7 ? 1 : 3 }, (_, v) => landscape(kind, v)))
-  const floor = groundBatch(world, 2 * ((span + 440) / 20), span)
-  const sections: { variant: number; start: number; g: T.Group; main: T.Group; split: T.Group | null; scenery: T.Group }[] = []
+  const floor = groundBatch(world, 2 * ((span + 2 * margin) / 20), span)
+  const sections: { variant: number; start: number; g: T.Group; split: T.Group | null; scenery: T.Group }[] = []
+  // Beyond the individual sleepers, keep the beds and the fork visible in
+  // a single draw. Refill only as a section crosses the detail boundary.
+  const distant = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial({ color: '#715f5a' }),
+    3 * (span + 2 * margin) / 20)
+  distant.frustumCulled = false
+  world.add(distant)
+  const bed = new T.Matrix4()
   const straight = new T.Group()
   track(straight, 0, 0, -1)
   track(straight, 0, -3, -1)
   bake(straight)
   trackFinish('track', straight)
-  for (let start = -220; start < span + 220; start += 20) {
+  // Keep forward and rear batches separate for camera culling.
+  const rail = straight.children[0] as T.Mesh
+  const tracks = [0, 1].map(() => new T.InstancedMesh(rail.geometry, rail.material, 10))
+  world.add(...tracks)
+  for (let start = -margin; start < span + margin; start += 20) {
     const g = group(world)
-    const main = straight.clone()
-    g.add(main)
     const split = start >= fork && start < merge ? group(g) : null
     if (split) {
       track(split, start, 0, -1, true)
       track(split, start, -3, -1)
       track(split, start, 0, 1, true)
-      if (start >= 280 && start < 340) tunnel(split)
+      if (start >= 280 && start < 340) {
+        const bore = group(g)
+        tunnel(bore)
+        bake(bore)
+        trackFinish('track', bore)
+        bore.name = 'Branch tunnel'
+      }
       bake(split)
       trackFinish('track', split)
     }
     const variant = ((start + span) / 20) % 3
     const scenery = group(g)
     if (sections.length % 5 === 0) yield
-    sections.push({ variant, start, g, main, split, scenery })
+    sections.push({ variant, start, g, split, scenery })
   }
   const signals = lineSignals(world, span, 1.74, 13)
   const points = junction(world)
+  let previous = -1
   return (trip: ReturnType<typeof service>, cutaway: boolean, dt: number, time: number, low: boolean) => {
     const { distance, station, next, split } = trip
     for (let i = 0; i < platforms.length; i++) {
       const { station: stop, roof } = platforms[i]
       roof.visible = !cutaway
       stop.position.z = distance - (i === station ? 0 : span)
-      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < 226
+      stop.visible = (i === station || i === next) && Math.abs(stop.position.z) < (low ? 290 : 356)
     }
     const changed = floor.begin(distance, station, next, low, time, split)
-    for (const { variant, start, g, main, split: branch, scenery } of sections) {
+    const slice = Math.floor(distance / 20)
+    const refresh = changed || slice !== previous
+    previous = slice
+    distant.position.z = distance
+    if (refresh) distant.count = 0
+    for (const track of tracks) {
+      track.position.z = distance
+      if (refresh) track.count = 0
+    }
+    for (const { variant, start, g, split: branch, scenery } of sections) {
       g.position.z = distance - start
-      g.visible = Math.abs(g.position.z - 10) < 208
-      if (!changed) continue
+      g.visible = Math.abs(g.position.z - 10) < (low ? 312 : 436)
+      if (!refresh) continue
       const forked = !!branch && split
-      main.visible = !forked
-      if (branch) branch.visible = forked
+      const close = Math.abs(slice - start / 20) <= (low ? 5 : 7)
+      if (close && !forked) {
+        const track = tracks[start < slice * 20 ? 0 : 1]
+        track.setMatrixAt(track.count++, bed.makeTranslation(0, 0, -start))
+      }
+      if (branch) branch.visible = close && forked
+      if (!close) {
+        for (let route = -1; route <= (forked ? 1 : 0); route++) {
+          const a = forked ? branchX(start, route) : 0
+          const b = forked ? branchX(start + 20, route) : 0
+          bed.set(2.34, 0, a - b, (a + b) / 2 - (route === 0 ? 3 : 0),
+            0, .23, 0, -.29, 0, 0, 20, -start - 10, 0, 0, 0, 1)
+          distant.setMatrixAt(distant.count++, bed)
+        }
+      }
+      if (!changed) continue
+      const bore = g.getObjectByName('Branch tunnel')
+      if (bore) bore.visible = forked
       const kind = valleyTerrain(sectionAt(trip, start))
       floor.put(tiles[kind][variant % tiles[kind].length], scenery, start)
+    }
+    if (refresh) {
+      distant.instanceMatrix.needsUpdate = true
+      for (const track of tracks) {
+        track.instanceMatrix.needsUpdate = true
+        track.computeBoundingSphere()
+      }
     }
     floor.end()
     signals(trip)
