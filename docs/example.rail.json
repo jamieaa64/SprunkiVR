@@ -1,0 +1,21 @@
+{
+  "format": "rail-route", "version": "0.1",
+  "name": "Brook Valley", "seed": 73,
+  "nodes": [
+    { "id": "a", "at": [0, 0, 0], "station": "Meadow" },
+    { "id": "b", "at": [0, 160, 0] },
+    { "id": "c", "at": [80, 240, 0] },
+    { "id": "d", "at": [180, 340, 6] },
+    { "id": "e", "at": [180, 500, 10], "station": "Pine Hill" }
+  ],
+  "tracks": [
+    { "id": "town", "from": "a", "to": "b", "left": "city", "right": "cropland" },
+    { "id": "river", "from": "b", "to": "c", "structure": "bridge" },
+    { "id": "climb", "from": "c", "to": "d", "left": "woodland", "right": "mountain" },
+    { "id": "ridge", "from": "d", "to": "e", "left": "hill", "right": "woodland" }
+  ],
+  "journey": {
+    "tracks": ["town", "river", "climb", "ridge"], "index": 0, "fraction": 0.75,
+    "moving": true, "traction": "steam", "engine": "Valley Special", "cars": 2
+  }
+}

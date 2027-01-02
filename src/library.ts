@@ -85,7 +85,8 @@ export function library(
     requestId = 0
   type PickerMode = Exclude<Mode, 'studio'>
   let career = false
-  let choose: { id: PickerMode; players: readonly Player[] } | undefined
+  type Route = ReturnType<typeof import('./arcade/rail-route.mjs').readRoute>
+  let choose: { id: PickerMode; players: readonly Player[]; route?: Route; fromBuilder?: boolean; notice?: string } | undefined
   let selected: Mode = 'vanilla'
   const code = konami()
   const credits = byId('credits')
@@ -271,6 +272,7 @@ export function library(
     unlock()
     const ticket = ++request
     const game: GameRequest = { mode, hero, mask, night }
+    const route = mode === 'rail' && !room.live && !career ? choose?.route : undefined
     const careerMode = career && (!room.live || room.role === 'host')
     section.setAttribute('aria-busy', 'true')
     try {
@@ -281,7 +283,11 @@ export function library(
         game.opening = { bakery: await build.bakery(current) }
       if (current() && build?.hop)
         game.opening = { hop: await build.hop(mask, hero, current) }
-      if (current() && build?.rail)
+      if ((__GAME__ === 'all' || __GAME__ === 'rail') && current() && build?.rail && route) {
+        const { runRoute } = await import('./arcade/rail-run')
+        if (room.state !== 'idle') return
+        game.opening = { route: (hero, parts) => runRoute(route, hero, parts) }
+      } else if (current() && build?.rail)
         game.opening = { rail: await build.rail(book, room, mask, careerMode, current) }
       if (current() && build?.chess)
         game.opening = { chess: await build.chess(room, hero, current) }
@@ -589,6 +595,30 @@ export function library(
       },
     }
   }
+  function selectRail(value: boolean) {
+    career = value
+    if (choose) choose.route = choose.notice = undefined
+    reflect()
+  }
+  async function loadRoute(source: File | string) {
+    const menu = choose
+    if (!menu || menu.id !== 'rail' || room.state !== 'idle') return
+    if (__GAME__ !== 'all' && __GAME__ !== 'rail') return
+    try {
+      const { readRoute, routeBytes } = await import('./arcade/rail-route.mjs')
+      if (source instanceof File && source.size > routeBytes) throw Error('Choose a route under 1 MiB.')
+      const route = readRoute(typeof source === 'string' ? source : await source.text())
+      if (menu !== choose || room.state !== 'idle') return
+      menu.route = route
+      menu.fromBuilder = typeof source === 'string'
+      menu.notice = undefined
+      career = false
+    } catch (error) {
+      if (menu !== choose) return
+      menu.notice = error instanceof Error ? error.message : 'Could not open route.'
+    }
+    reflect()
+  }
   function items(): Item[] {
     if (settings === 'options')
       return [
@@ -664,10 +694,11 @@ export function library(
         picture: hero,
         action: () => play(id, hero),
       }))
-      if (id !== 'rail') return heroes
+      // The builder already selected a train and a journey. Only ask who is playing.
+      if (id !== 'rail' || choose.fromBuilder) return heroes
       return [
-        { id: 'rail-career', label: 'Career', lit: career, action: () => { career = true; reflect() } },
-        { id: 'rail-free', label: 'Free Play', lit: !career, action: () => { career = false; reflect() } },
+        { id: 'rail-career', label: 'Career', lit: career, action: () => selectRail(true) },
+        { id: 'rail-free', label: 'Free Play', lit: !career && !choose.route, action: () => selectRail(false) },
         ...heroes,
       ]
     }
@@ -1042,7 +1073,7 @@ export function library(
               : editing
                 ? 'Parental Controls'
                 : choose
-                  ? choose.id === 'rail' && career ? 'Career · Valley Line' : 'Choose your character'
+                  ? choose.notice ?? choose.route?.name ?? (choose.id === 'rail' && career ? 'Career · Valley Line' : 'Choose your character')
                   : ''
     prompt.hidden = !prompt.textContent
     const explain = byId('explain')
@@ -1142,12 +1173,48 @@ export function library(
       shelf.append(b)
       if (b.id === focus && !renderer.xr.isPresenting) b.focus()
     }
+    if ((__GAME__ === 'all' || __GAME__ === 'rail') && choose?.id === 'rail' && !choose.fromBuilder && !settings && !challenge &&
+        !editing && !renderer.xr.isPresenting && room.state === 'idle') {
+      const button = document.createElement('button')
+      button.id = 'rail-route'
+      button.textContent = choose.route ? 'Change route' : 'Open route'
+      button.setAttribute('aria-pressed', String(!!choose.route))
+      button.onclick = () => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.json,application/json'
+        input.onchange = () => { if (input.files?.[0]) void loadRoute(input.files[0]) }
+        input.click()
+      }
+      shelf.append(button)
+    }
     draw()
   }
   byId('games').onclick = () => games()
   byId('players').onclick = showPeople
   byId('regular').onclick = () => category(false)
   byId('other').onclick = () => category(true)
+  // A PIN redirect can discard the original fragment. Accept the greeting
+  // only from an explicitly configured builder in the tab that opened us.
+  if ((__GAME__ === 'all' || __GAME__ === 'rail') && window.opener && import.meta.env.VITE_RAIL_BUILDER) {
+    const builder = window.opener
+    const origins = new Set<string>(import.meta.env.VITE_RAIL_BUILDER.split(','))
+    let ready = ''
+    const receive = (e: MessageEvent) => {
+      if (e.source !== builder || !origins.has(e.origin) || !atShelf()) return
+      if (e.data?.type === 'rail-route-hello') {
+        ready = e.origin
+        builder.postMessage({ type: 'rail-route-ready' }, ready)
+        return
+      }
+      if (e.origin !== ready || e.data?.type !== 'rail-route' || typeof e.data.text !== 'string') return
+      window.removeEventListener('message', receive)
+      entry('rail').action()
+      void loadRoute(e.data.text)
+    }
+    window.addEventListener('message', receive)
+    setTimeout(() => window.removeEventListener('message', receive), 180000)
+  }
   document.fonts.ready.then(draw)
   reflect()
   const ray = new T.Ray(),

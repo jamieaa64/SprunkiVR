@@ -227,6 +227,14 @@ Simon Says words stay on this device. The Cheat tools keypad sends the PIN to th
 
 ## Sprunki Rail
 
+**Open route.** In solo play, choose **Open route** and a file such as [Brook Valley](example.rail.json) before choosing your character. From First Spike you can also select a train and choose **Ride in Sprunki Rail**. First Spike supplies the train and route. **Free Play** clears the import and returns to the usual railway.
+
+Tap **Drive** on the opening view to take over in the cab. The button disappears when you change views. A stopped train starts in the driver's exterior view with the tablet.
+
+On a moving train, Auto drives until you take over. Tap the scenery to return to your seat. Tap a Sprunki to say hello. Use **×** to stand, then follow the signs through the coaches to **Cab · 01**. Tap the cab door to drive or take the inspector kit beside it. Tap a gold seat to sit down again.
+
+The camera menu and gold lever work as on the usual railway. Driving outside the cab brings up the tablet. Use the robot switch to hand back control. **Reverse** at a standstill lets you return on the same track. Tap the little route map outside, in the cab or on the coach wall to enlarge it, or press **L**. Inspector fines last for this run. Use **Games** to leave. Open files before entering VR. See the [route format](rail-route.md) for details.
+
 Choose **Play as J** or **Play as E**. Use an exterior camera to see your own avatar.
 
 **Two players.** [Join a room](#play-together) and have the host pick **Other Sprunki Games → Sprunki Rail**. The guest gets the other character. Find each other by the letter above your heads, or check the coach number under the station name. Tap the hand beside **Settings** at the top for **Wave**, **Dance**, **Cheer** or **Bow**. You each control your own camera and can sit opposite one another.

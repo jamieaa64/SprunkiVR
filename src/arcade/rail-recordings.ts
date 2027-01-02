@@ -2,6 +2,8 @@ import { handling, steamPowered } from './rail-engines.mjs'
 import { samplesFor, timbres } from './rail-timbres.mjs'
 import { cavernLine, newYorkLine, type service } from './valley.mjs'
 
+export type SoundRoute = Partial<Pick<ReturnType<typeof service>, 'career'>> & { line: { name: string } }
+
 type Playing = { node: AudioBufferSourceNode; gain: GainNode }
 
 // Keep one decoded copy per clip for this game. Switching trains silences
@@ -130,7 +132,7 @@ export function railRecordings(mix: { engine: AudioNode; fire: AudioNode; track:
       node.stop(now + duration)
       return true
     },
-    update(id: string, trip: ReturnType<typeof service>, audible: boolean,
+    update(id: string, trip: SoundRoute, audible: boolean,
       motion: Pick<ReturnType<typeof service>, 'speed' | 'effort'>) {
       const train = audible ? id : ''
       if (train !== previous) {

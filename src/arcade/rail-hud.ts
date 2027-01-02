@@ -282,11 +282,13 @@ type HudState = {
   pilot?: number; goal?: number[]; openMap?: boolean; fittedLuxury?: boolean
   page: number; arriving?: boolean; exterior?: boolean
   mode: string; amount?: number; viewName?: string; hint: string; menu: string; pad: boolean
-  store: ReturnType<typeof depot>; coach: number; trip: ReturnType<typeof service>
+  store: ReturnType<typeof depot>; coach: number
+  trip: Pick<ReturnType<typeof service>, 'mph' | 'limit' | 'door' | 'stage' | 'automatic' | 'duty'> &
+    Partial<Pick<ReturnType<typeof service>, 'career' | 'route'>> & { line: { name: string } }
   outside: boolean; aboard: boolean; notch: number; slide: number; upgrade: number
 }
 
-export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElement, role: 'Host' | 'Guest' | '', tablet: HTMLElement, action: (key: string) => void, guide: string[][]) {
+export function railHud(diagram: HTMLCanvasElement | undefined, departures: HTMLCanvasElement | undefined, role: 'Host' | 'Guest' | '', tablet: HTMLElement, action: (key: string) => void, guide: string[][]) {
   const nav = document.querySelector('header nav')!
   const settings = document.createElement('button')
   settings.id = 'rail-settings'
@@ -343,7 +345,9 @@ export function railHud(diagram: HTMLCanvasElement, departures: HTMLCanvasElemen
     <aside id="rail-todo" hidden><strong>Rail · To do</strong><ul></ul></aside>
     <div id="rail-highlight" aria-hidden="true" hidden></div>
     <div id="rail-aim" hidden></div>`
-  el.append(diagram, departures, tablet)
+  if (diagram) el.append(diagram)
+  if (departures) el.append(departures)
+  el.append(tablet)
   document.body.append(el)
   const partner = document.createElement('span')
   partner.id = 'rail-partner'

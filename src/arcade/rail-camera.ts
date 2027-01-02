@@ -14,11 +14,15 @@ const up = vec(0, 1, 0), right = vec(1, 0, 0)
 type View = {
   aspect: number; vr: boolean; yaw: number; pitch: number; explore: ReturnType<typeof explorer>['state']; view: number
   mode: 'walk' | 'drive' | 'seat'; walker: ReturnType<typeof startWalk>; seat: number; paired: boolean
-  trip: ReturnType<typeof service>; ride?: ReturnType<typeof passengerService>
+  trip: Pick<ReturnType<typeof service>, 'distance' | 'speed' | 'line' | 'leg'> & { detached?: boolean }
+  // Imported routes curve and climb in world space. Supply a frame at an
+  // offset from the locomotive for the aisle and a fixed trackside view.
+  routeFrame?: (behind: number) => T.Matrix4
+  ride?: ReturnType<typeof passengerService>
   vehicles: T.Group[]; count: number; coach: number; mainline: boolean; detailed: boolean; locomotive: boolean
   corridor: boolean; reserved: boolean; hall: boolean; sky: boolean; underground: boolean
   forward: (distance: number) => number; headingAt: (distance: number) => number
-  comfort: boolean; frame: number; display: T.Object3D
+  comfort: boolean; frame: number; display?: T.Object3D
 }
 
 // Reuse the same eye and target for rendering and picking. XR applies the
@@ -57,6 +61,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
       const anchor = vehicles[Math.min(count - 1, index)]
       let rotation = vr && view >= 2 ? (ride ? Math.PI : 0) : anchor.rotation.y
       offset.copy(anchor.position)
+      let local: T.Matrix4 | undefined
       if (corridor) {
         rotation = 0
         offset.set(0, 0, 0)
@@ -85,7 +90,8 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           down += 0.22
         } else if (mode === 'walk') {
           // Follow the continuous centreline through the flexible gangways.
-          if (ride) {
+          if (options.routeFrame) local = options.routeFrame(walker.z)
+          else if (ride) {
             const s = ride.platform.distance - rear + walker.z
             const track = (n: number) => sky ? skyX(n) : ride!.platform.split ? branchX(n, -1) : outingX(trip.line, n)
             offset.set(track(s) - (sky ? 3.8 : 3), railLevel(ride.platform, s), rear - walker.z)
@@ -126,8 +132,10 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
           eye.set(chair.x, 1.23, chair.z * anchor.scale.z)
           dir += Math.PI - seatYaw(style, chair, dining)
           if (paired && !vr) down += 0.15
+          if (options.routeFrame && !vr && aspect < 1) dir += (seat ? -1 : 1) * .35
           fov = 85
         }
+        if (options.routeFrame && (mode !== 'walk' || view === 1)) local = anchor.matrix
         look.set(Math.sin(dir), -Math.tan(down), -Math.cos(dir)).add(eye)
       } else if (view === inside) {
         // Look through the vestibule from above the seats. Keep both doors
@@ -209,8 +217,13 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         eye.setFromSphericalCoords(direction.length(), Math.PI / 2 - elevation, bearing).add(look)
         if (view === orbit) eye.y = Math.max(-0.12, eye.y)
       }
-      eye.applyAxisAngle(up, rotation).add(offset)
-      look.applyAxisAngle(up, rotation).add(offset)
+      if (local) {
+        eye.applyMatrix4(local)
+        look.applyMatrix4(local)
+      } else {
+        eye.applyAxisAngle(up, rotation).add(offset)
+        look.applyAxisAngle(up, rotation).add(offset)
+      }
       const bearing = Math.atan2(look.x - eye.x, eye.z - look.z)
       if (tablet.visible) {
         // Anchor beside the train, independent of head motion, above the XR action strip.
@@ -218,7 +231,7 @@ export function railCamera(tablet: T.Object3D, shade: ReturnType<typeof blinkers
         tablet.position.set(0.5, -0.26, -1.02).applyAxisAngle(up, -bearing).add(eye)
         tablet.updateMatrix()
       }
-      if (display.visible) {
+      if (display?.visible) {
         display.rotation.y = -bearing
         display.position.set(Math.sin(bearing), -0.14, -Math.cos(bearing)).add(eye)
       }

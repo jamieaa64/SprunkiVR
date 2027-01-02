@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rail route 0.1 · single run",
+  "type": "object",
+  "required": ["format", "version", "name", "seed", "nodes", "tracks", "journey"],
+  "properties": {
+    "format": { "const": "rail-route" },
+    "version": { "const": "0.1" },
+    "name": { "$ref": "#/$defs/label" },
+    "seed": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+    "nodes": {
+      "type": "array", "minItems": 1, "maxItems": 2048,
+      "items": {
+        "type": "object", "required": ["id", "at"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "station": { "$ref": "#/$defs/label" },
+          "at": {
+            "type": "array", "minItems": 3, "maxItems": 3,
+            "items": { "type": "number", "minimum": -1000000, "maximum": 1000000 }
+          }
+        }
+      }
+    },
+    "tracks": {
+      "type": "array", "minItems": 1, "maxItems": 2048,
+      "items": {
+        "type": "object", "required": ["id", "from", "to"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "from": { "$ref": "#/$defs/id" },
+          "to": { "$ref": "#/$defs/id" },
+          "left": { "$ref": "#/$defs/label" },
+          "right": { "$ref": "#/$defs/label" },
+          "structure": { "enum": ["bridge", "tunnel"] }
+        }
+      }
+    },
+    "journey": {
+      "type": "object", "required": ["tracks", "index", "fraction", "moving", "engine", "traction", "cars"],
+      "properties": {
+        "tracks": { "type": "array", "minItems": 1, "maxItems": 2048, "items": { "$ref": "#/$defs/id" } },
+        "index": { "type": "integer", "minimum": 0, "maximum": 2047 },
+        "fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "moving": { "type": "boolean" },
+        "engine": { "$ref": "#/$defs/label" },
+        "traction": { "enum": ["steam", "modern"] },
+        "cars": { "type": "integer", "minimum": 0, "maximum": 32 }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,40}$" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" }
+  }
+}

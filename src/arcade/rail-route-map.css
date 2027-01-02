@@ -1,0 +1,39 @@
+#route-map {
+  position: absolute;
+  height: auto;
+  top: calc(100% + 9px);
+  left: -6px;
+  width: clamp(156px, 21vw, 300px);
+  background: #b77d3c;
+  border: 3px solid #392d26;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: inset 2px 2px #ffe197, inset -2px -2px #80512d, 0 3px 8px #182a3245;
+  cursor: zoom-in;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: none;
+  transform: none;
+}
+#route-map canvas { display: block; width: 100%; height: auto; border: 1px solid #493929 }
+#route-map[aria-expanded=true] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88vw, 110vh, 850px);
+  z-index: 5;
+  cursor: zoom-out;
+}
+@media (max-height: 540px) {
+  #route-map { width: min(26vw, 37vh) }
+}
+
+/* Leave the window clear when the map is on the instrument panel or wall. */
+#route-map.mounted[aria-expanded=false]:not(:focus-visible) { opacity: 0; pointer-events: none }
+
+body:has(#route-map) #rail-speed { top: calc(var(--rail-top) + 4px) }
+#route-map:not(.mounted)[aria-expanded=false] { top: calc(100% + 80px) }
+body:has(#route-map:not(.mounted)) #tool-line { display: none }
+body:has(#route-map) #rail-hud[data-menu=cameras] #rail-speed { display: none }
+body:has(#route-map) #rail-hud[data-mode=walk] #rail-speed { display: none }

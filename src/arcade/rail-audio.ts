@@ -1,5 +1,5 @@
 import { trainAcoustics } from './rail-acoustics'
-import { railRecordings } from './rail-recordings'
+import { railRecordings, type SoundRoute } from './rail-recordings'
 import { pacific, steamPowered } from './rail-engines.mjs'
 import type { service } from './valley.mjs'
 
@@ -118,7 +118,7 @@ export function runningSound(output: GainNode) {
       }
     },
     prepare: recordings.prepare, preview: recordings.preview, stopPreview: recordings.stopPreview,
-    update(id: string, trip: ReturnType<typeof service>, level: number, cabOpen: boolean,
+    update(id: string, trip: SoundRoute & Pick<ReturnType<typeof service>, 'stage' | 'door' | 'speed' | 'effort' | 'travel'>, level: number, cabOpen: boolean,
       motion: Pick<ReturnType<typeof service>, 'speed' | 'effort' | 'travel'> = trip) {
       const [base, ratio, resonance, interval, slide, bell] = voices[id]
       const { speed, effort, travel } = motion
